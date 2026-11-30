@@ -442,6 +442,8 @@ public sealed record FormAcceptedCommandRevocationQuery(TenantId Tenant, string 
 /// and timestamps are audit evidence only. A winning compromise or tenant suspension refuses the pending command
 /// atomically in the claim call. A valid claim retains its decision and evidence; this lookup returns no winning
 /// revocations for it, including after restart, rather than reconstructing applicability from current revocation clocks.
+/// Only the claiming store's fence lookup can confirm a fenced claim with an empty result. A fence lookup must fail
+/// if it cannot find the retained decision for the queried tenant, submitter and claim.
 /// A compromise or suspension committed after a valid claim leaves the command to run; after the fence, the result stands.
 /// Any undo is a separately authorized amend or delete. Ordinary revocations do not re-decide an accepted command.
 /// For a conforming host the revocation branch of resumed-claim quarantine is unreachable; binding-failure and
@@ -727,6 +729,9 @@ internal sealed class FormAcceptedCommandExecution(
                 throw new InvalidOperationException("The fence lookup requires the exact retained claim and its evidence.");
 
             var winners = await fence.FindAsync(query, cancellationToken).ConfigureAwait(false);
+            // A separate lookup's empty list cannot attest to a decision made by the claiming store.
+            if (winners.Count == 0 && !ReferenceEquals(fence, commands))
+                throw new InvalidOperationException();
             var refusal = RevocationRefusal(winners, legacyClaimInstant: null);
             if (refusal is not null || ReferenceEquals(lookup, fence)) return refusal;
         }

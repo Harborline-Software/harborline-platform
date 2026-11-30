@@ -1051,7 +1051,31 @@ public sealed class FormAcceptedRecordCommandTests
 
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Empty(sink.Records.Executions);
+        Assert.Empty(sink.Queries);
         Assert.Equal(Now, Assert.Single(state.Commands.Values).Command.StateChangedAt);
+    }
+
+    // Slice acceptance 1 and R-0229 require a retained fence decision before the worker can execute.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptySeparateFenceLookupLeavesMatchingClaimPending(bool claimStoreHasFence)
+    {
+        var state = await AcceptedAsync();
+        var sink = new HostFenceSink();
+        var worker = await RevokingWorkerAsync(state, sink,
+            storeDecorator: claimStoreHasFence ? null : inner => new ObservedStore(inner, []));
+
+        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
+
+        var query = Assert.Single(sink.Queries);
+        Assert.Equal("tenant-engine", query.Tenant.Value);
+        Assert.Equal("alice", query.SubmitterId);
+        Assert.Equal(FormAcceptedCommandState.Claimed, query.Command.State);
+        Assert.False(query.Command.StateSnapshot.IsEmpty);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
+        Assert.Empty(sink.Records.Executions);
+        Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
     }
 
     // Slice acceptance 1: the claim store's fence decision still applies with a separate legacy lookup.
