@@ -21,10 +21,10 @@
     "projections/react/ui/hlp.ui.segmented-control/src/test-setup.ts": "097040beeb2cc914b87790306bc835eef4a06321fa3594a6938b6754641ac2ff",
     "projections/react/ui/hlp.ui.segmented-control/tsconfig.build.json": "41ba5be091b227107a89484e3e5a88f270089c64c87239349379a2f98cb0d498",
     "projections/react/ui/hlp.ui.segmented-control/vitest.config.ts": "df21036b580fea26b29fba8698d29a0923263c5c275f759b751a3868b512b8e5",
-    "specs/modules/ui/hlp.ui.segmented-control/interface.yaml": "dec3da35f4e962268e2de32e5161c9acaf0956ac6e31f0a6a90b3ebe07080582",
+    "specs/modules/ui/hlp.ui.segmented-control/interface.yaml": "57e42071a77282ad9fb68b3103d38faec76f2ccfd526aa8529b041b65b980b6f",
     "specs/modules/ui/hlp.ui.segmented-control/quality.yaml": "9788b55108160a6939e58b4c8389c07654984a28704c8b06729eca8283895007",
     "specs/modules/ui/hlp.ui.segmented-control/scenarios.json": "59b4489e4ce6ad5a9a7083c7f1f93e7de5e40b2210efb2df9a7008aa4782e23a",
-    "specs/modules/ui/hlp.ui.segmented-control/style.css": "c8cf2469c80a18d92d3613777b6d528e8817566d5a638ea14b63a37e036483de"
+    "specs/modules/ui/hlp.ui.segmented-control/style.css": "bcdb47493f35a50d2672abea1d9d41d4bd25efd3cc98d7f4021268d21efbcdc2"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }
