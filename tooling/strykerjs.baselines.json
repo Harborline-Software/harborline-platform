@@ -81,14 +81,14 @@
     "projections/react/ui/hlp.ui.booking-authoring": {
       "baseline": 96,
       "break": 96,
-      "score": 96.76,
+      "score": 96.93,
       "tested": 586,
       "observed": [
-        96.76
+        96.93
       ],
       "report": "projections/react/ui/hlp.ui.booking-authoring/reports/mutation/mutation.json",
       "measured": "2026-11-30, Windows PC writer lane, every mutable file (--all), StrykerJS 10.1.1 vitest-runner, 15 workers",
-      "note": "Full run: 566 killed, 1 timeout, 19 survived, none without coverage."
+      "note": "Full run: 567 killed, 1 timeout, 18 survived, none without coverage."
     },
     "projections/react/ui/hlp.ui.breadcrumb": {
       "baseline": 72,
