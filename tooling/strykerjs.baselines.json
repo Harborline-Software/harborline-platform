@@ -79,16 +79,16 @@
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
     "projections/react/ui/hlp.ui.booking-authoring": {
-      "baseline": 91,
-      "break": 91,
-      "score": 91.13,
+      "baseline": 96,
+      "break": 96,
+      "score": 96.08,
       "tested": 586,
       "observed": [
-        91.13
+        96.08
       ],
       "report": "projections/react/ui/hlp.ui.booking-authoring/reports/mutation/mutation.json",
       "measured": "2026-11-30, Windows PC writer lane, every mutable file (--all), StrykerJS 10.1.1 vitest-runner, 15 workers",
-      "note": "Full run: 533 killed, 1 timeout, 52 survived, none without coverage."
+      "note": "Full run: 562 killed, 1 timeout, 23 survived, none without coverage."
     },
     "projections/react/ui/hlp.ui.breadcrumb": {
       "baseline": 72,
