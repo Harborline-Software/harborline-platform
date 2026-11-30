@@ -202,7 +202,7 @@ describe('hlp.ui.booking-authoring (T-606/member-editors)', () => {
   })
 
   it('a non-numeric stored duration renders as an empty input', () => {
-    editor({ identity: 'bookable.x', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: ['invalid'] } })
+    editor({ identity: 'bookable.x', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: ['42'] } })
     expect(screen.getByLabelText('Duration 1 minutes')).toHaveValue(null)
   })
 
