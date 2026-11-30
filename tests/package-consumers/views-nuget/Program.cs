@@ -94,13 +94,27 @@ async Task ProveAuthoredAndBoundQuery()
     var validate = ViewDefinitionCatalogue.Admission(registers with { Environment = storeEvidence });
     typeof(AdmittedEnvironment).GetField("<CanonicalJson>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(storeEvidence, "invalid");
     await Refuses(() => { validate(new(ViewDefinitionCatalogue.KeyOf("team-a", "work.queue"), "1.0.0", "1.0.0", "{}"), DefinitionAdmissionPhase.Author); return Task.CompletedTask; }, "rule.environment.not_admitted");
+    var interactions = new HelmViewInteractionRegistry(new HelmWidgetRegistry([new("helm.counter", "Counter")]), new QueryInteractions());
+    var widgetAdmission = new ViewDefinitionAdmission(kinds, records, measures, new ViewExpressionFunctionRegistry(),
+        interactions, ViewsExpressionEnvironment.Admitted);
+    var knownWidget = binding with { Widget = new("helm.counter", new Dictionary<string, string>()) };
+    await widgetAdmission.ValidateAsync(new(definition, knownWidget));
+    try
+    {
+        await widgetAdmission.ValidateAsync(new(definition, knownWidget with { Widget = new("helm.missing", new Dictionary<string, string>()) }));
+        throw new Exception("VIEWS FIXTURE FAILED: unknown widget admitted");
+    }
+    catch (ViewDefinitionAdmissionException error)
+    {
+        Check(error.Refusals.Count == 1 && error.Refusals[0].Code == "view_definition.widget_unknown", "unknown widget refusal");
+    }
     var authoring = new ViewDefinitionAuthoring(
         new ViewDefinitionAdmission(
             kinds,
             records,
             measures,
             new ViewExpressionFunctionRegistry(),
-            new QueryInteractions(), ViewsExpressionEnvironment.Admitted),
+            interactions, ViewsExpressionEnvironment.Admitted),
         store);
     await authoring.CreateDraftAsync(new(definition, binding));
     var published = await store.PublishAsync("team-a", "work.queue", "1.0.0");
