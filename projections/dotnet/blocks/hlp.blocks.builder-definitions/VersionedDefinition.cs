@@ -118,7 +118,10 @@ public interface IVersionedDefinitionStore
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        throw new DefinitionRefusalException(DefinitionAdmissionPhase.Author,
-            [new("definition.dependencies_unsupported", "/dependencies")]);
+        return RefuseDependencies();
     }
+
+    private static ValueTask<DefinitionDependencies> RefuseDependencies()
+        => throw new DefinitionRefusalException(DefinitionAdmissionPhase.Author,
+            [new("definition.dependencies_unsupported", "/dependencies")]);
 }
