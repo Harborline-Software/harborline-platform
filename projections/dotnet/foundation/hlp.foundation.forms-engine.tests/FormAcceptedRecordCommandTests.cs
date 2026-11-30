@@ -1017,6 +1017,114 @@ public sealed class FormAcceptedRecordCommandTests
         AssertTerminalAudit(state, "accepted-command-refused", Worker, code, afterClaim: true);
     }
 
+    // R-0229 and slice acceptance 1 require a retained fence decision before delivery.
+    [Fact]
+    public async Task ClaimedWithoutARevocationLookupDoesNotDeliver()
+    {
+        var state = await AcceptedAsync();
+        var sink = new RecordsSink();
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink, actorId: "sys.forms-recovery",
+            storeDecorator: inner => new ObservedStore(inner, []));
+
+        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
+        Assert.Empty(sink.Executions);
+        Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptyFenceLookupCannotAuthorizeAnUnverifiedClaim(bool omitEvidence)
+    {
+        var state = await AcceptedAsync();
+        var sink = new HostFenceSink();
+        var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedStore(inner, [])
+        {
+            ReportClaim = command => omitEvidence
+                ? command with { StateSnapshot = ReadOnlyMemory<byte>.Empty }
+                : command with { StateChangedAt = Now.AddMinutes(1) },
+        });
+
+        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
+        Assert.Empty(sink.Records.Executions);
+        Assert.Equal(Now, Assert.Single(state.Commands.Values).Command.StateChangedAt);
+    }
+
+    // Slice acceptance 1: the claim store's fence decision still applies with a separate legacy lookup.
+    [Fact]
+    public async Task LegacyLookupCannotOverrideTheClaimStoresFenceWinner()
+    {
+        var state = await AcceptedAsync();
+        var sink = new RevokingSink();
+        var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedFenceStore(inner));
+
+        await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Empty(sink.Records.Executions);
+        Assert.Empty(sink.Queries);
+        var command = Assert.Single(state.Commands.Values).Command;
+        Assert.Equal(FormAcceptedCommandState.Refused, command.State);
+        Assert.Equal("records.command.revoked_compromise", command.RefusalCode);
+    }
+
+    // Revision 20 supplies the eligible times and literal refusal code. An unknown reason cannot authorize delivery.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndefinedLegacyReasonDoesNotAuthorizeDelivery(bool eligibleCompromise)
+    {
+        var state = await AcceptedAsync();
+        var sink = new RevokingSink();
+        sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-2)));
+        if (eligibleCompromise)
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
+        var worker = await RevokingWorkerAsync(state, sink);
+
+        await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Empty(sink.Records.Executions);
+        var command = Assert.Single(state.Commands.Values).Command;
+        Assert.Equal(eligibleCompromise ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Claimed, command.State);
+        if (eligibleCompromise)
+        {
+            Assert.Equal("records.command.revoked_compromise", command.RefusalCode);
+            AssertTerminalAudit(state, "accepted-command-refused", "sys.forms-worker", "records.command.revoked_compromise", afterClaim: true);
+            Assert.Equal(new FormProjectionRecoveryResult(0, 0, 0), await worker.Engine.RecoverProjectionsAsync(10));
+        }
+    }
+
+    // R-0229 makes the winning row authoritative irrespective of skew. Revision 16 defines the refusal audit shape.
+    [Fact]
+    public async Task FenceWinnerDatedAfterClaimRefusesTerminallyWithAudit()
+    {
+        var state = await AcceptedAsync();
+        var row = Assert.Single(state.Pending.Values);
+        var sink = new HostFenceSink();
+        sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-1)));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1)));
+        var worker = await RevokingWorkerAsync(state, sink);
+
+        await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Empty(sink.Records.Executions);
+        Assert.Equal(Now, Assert.Single(sink.Queries).Command.StateChangedAt);
+        var refused = Assert.Single(state.Commands.Values).Command;
+        Assert.Equal(FormAcceptedCommandState.Refused, refused.State);
+        Assert.Equal("records.command.revoked_tenant_suspension", refused.RefusalCode);
+        Assert.Equal(new FormProjectionRecoveryResult(0, 0, 0), await worker.Engine.RecoverProjectionsAsync(10));
+        AssertTerminalAudit(state, "accepted-command-refused", "sys.forms-worker", "records.command.revoked_tenant_suspension", afterClaim: true);
+        var audit = Assert.Single(state.Audits.Values, envelope => envelope.ActorId == "sys.forms-worker");
+        var payload = JsonNode.Parse(audit.Payload.Span)!.AsObject();
+        Assert.Equal(6, payload.Count);
+        Assert.Equal(row.OutboxId, payload["command_id"]!.GetValue<string>());
+        Assert.Equal(row.InstanceId.ToString(), payload["operation_id"]!.GetValue<string>());
+        Assert.Equal("notes.entry", payload["record_type_id"]!.GetValue<string>());
+    }
+
     [Theory]
     [InlineData(FormAcceptedCommandRevocationReason.Compromise, "records.command.revoked_compromise")]
     [InlineData(FormAcceptedCommandRevocationReason.TenantSuspension, "records.command.revoked_tenant_suspension")]
@@ -1145,10 +1253,11 @@ public sealed class FormAcceptedRecordCommandTests
     }
 
     // AcceptingAsync with the configured worker and a sink that also answers the host's revocation lookup.
-    private static Task<Harness> RevokingWorkerAsync(InMemoryFormSubmissionState state, RevokingSink sink, string actorId = "sys.forms-recovery") =>
+    private static Task<Harness> RevokingWorkerAsync(InMemoryFormSubmissionState state, RevokingSink sink, string actorId = "sys.forms-recovery",
+        Func<IFormSubmissionTransactionStore, IFormSubmissionTransactionStore>? storeDecorator = null) =>
         Harness.CreateAsync(state: state, definitionFactory: Targeted, submitGates: Port(new Decider()),
             recordTypePolicies: new FormOnlyReader(), projectionSink: sink,
-            options: new FormEngineOptions { AcceptedCommandWorkerId = Worker }, actorId: actorId);
+            options: new FormEngineOptions { AcceptedCommandWorkerId = Worker }, actorId: actorId, storeDecorator: storeDecorator);
 
     // The host's sink with its revocation record (ADR-0110 open item 6): the revocations are literal test state.
     private class RevokingSink : IFormProjectionSink, IFormAcceptedRecordBodies, IFormAcceptedCommandRevocations
@@ -1470,9 +1579,10 @@ internal static class AcceptedCommandFixtures
     }
 
     // Logs each store scope begin and commit into a shared event list; forwards everything, including the command port.
-    internal sealed class ObservedStore(IFormSubmissionTransactionStore inner, List<string> events) : IFormSubmissionTransactionStore, IFormAcceptedCommandStore
+    internal class ObservedStore(IFormSubmissionTransactionStore inner, List<string> events) : IFormSubmissionTransactionStore, IFormAcceptedCommandStore
     {
         private IFormAcceptedCommandStore Commands => (IFormAcceptedCommandStore)inner;
+        internal Func<FormAcceptedRecordCommand, FormAcceptedRecordCommand>? ReportClaim { get; init; }
 
         public async ValueTask<IFormSubmissionTransactionScope> BeginTransactionAsync(CancellationToken cancellationToken = default)
         {
@@ -1488,7 +1598,13 @@ internal static class AcceptedCommandFixtures
         public ValueTask CompleteProjectionAsync(string outboxId, IReadOnlyList<FormProjectionSkip> skips, CancellationToken cancellationToken = default) => inner.CompleteProjectionAsync(outboxId, skips, cancellationToken);
         public ValueTask RetryProjectionAsync(string outboxId, string stableErrorCode, CancellationToken cancellationToken = default) => inner.RetryProjectionAsync(outboxId, stableErrorCode, cancellationToken);
         public ValueTask<FormAcceptedRecordCommand?> GetAcceptedCommandAsync(TenantId tenant, string commandId, CancellationToken cancellationToken = default) => Commands.GetAcceptedCommandAsync(tenant, commandId, cancellationToken);
-        public ValueTask<FormAcceptedCommandTransition?> ClaimAcceptedCommandAsync(string commandId, string workerId, DateTimeOffset at, CancellationToken cancellationToken = default) => Commands.ClaimAcceptedCommandAsync(commandId, workerId, at, cancellationToken);
+        public async ValueTask<FormAcceptedCommandTransition?> ClaimAcceptedCommandAsync(string commandId, string workerId, DateTimeOffset at, CancellationToken cancellationToken = default)
+        {
+            var claim = await Commands.ClaimAcceptedCommandAsync(commandId, workerId, at, cancellationToken);
+            return claim is not null && ReportClaim is { } report
+                ? claim with { Command = report(claim.Command) }
+                : claim;
+        }
         public ValueTask<FormAcceptedCommandTransition?> CancelAcceptedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.CancelAcceptedCommandAsync(tenant, commandId, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> RefuseAcceptedCommandAsync(string commandId, FormAcceptedCommandState expectedState, string refusalCode, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.RefuseAcceptedCommandAsync(commandId, expectedState, refusalCode, audit, cancellationToken);
         public ValueTask<FormProjectionEnvelope?> LeasePendingProjectionAsync(TenantId tenant, string outboxId, CancellationToken cancellationToken = default) => Commands.LeasePendingProjectionAsync(tenant, outboxId, cancellationToken);
@@ -1508,6 +1624,21 @@ internal static class AcceptedCommandFixtures
             public ValueTask RollbackAsync(CancellationToken cancellationToken = default) => inner.RollbackAsync(cancellationToken);
             public ValueTask DisposeAsync() => inner.DisposeAsync();
         }
+    }
+
+    // Supplies a retained winner to the consumer. The built-in stores exercise actual fence retention separately.
+    internal sealed class ObservedFenceStore(IFormSubmissionTransactionStore inner)
+        : ObservedStore(inner, []), IFormAcceptedCommandFenceStore
+    {
+        public ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
+            CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<IReadOnlyList<FormAcceptedCommandRevocation>>(
+                [new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(1))]);
+
+        public ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+            FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+            ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 
     internal sealed class FixedClock(DateTimeOffset instant) : TimeProvider
