@@ -27,6 +27,28 @@ const replay = (steps: readonly FixtureStep[]) => { for (const step of steps) { 
 const resourceDraft = (body: Record<string, unknown>, extra: Partial<BookingDraft> = {}): BookingDraft => ({ identity: 'resource.room', versionId: '1.0.0', expectedRevision: '3', body: { kind: 'resource', ...body }, ...extra })
 
 describe('hlp.ui.booking-authoring (T-606/member-editors)', () => {
+  it('server rendering emits empty values for nonnumeric and new duration inputs', () => {
+    const html = renderToStaticMarkup(<BookingAuthoringEditor value={{ identity: 'b', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: ['42'] } }} onDraftChange={() => {}} />)
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    expect(document.querySelector('input[aria-label="Duration 1 minutes"]')?.getAttribute('value')).toBe('')
+    expect(document.querySelector('input[aria-label="New duration minutes"]')?.getAttribute('value')).toBe('')
+  })
+
+  it('server rendering selects the empty choice for absent type, capacity and kind', () => {
+    const resource = renderToStaticMarkup(<BookingAuthoringEditor value={resourceDraft({})} catalogue={{ resourceTypes: ['type.room'] }} onDraftChange={() => {}} />)
+    const fresh = renderToStaticMarkup(<BookingAuthoringEditor value={{ identity: '', versionId: '', body: {} }} onDraftChange={() => {}} />)
+    const resourceDocument = new DOMParser().parseFromString(resource, 'text/html')
+    const freshDocument = new DOMParser().parseFromString(fresh, 'text/html')
+    for (const label of ['Resource record type', 'Capacity']) {
+      expect(resourceDocument.querySelector(`select[aria-label="${label}"] option[value=""]`)?.getAttribute('selected')).toBe('')
+    }
+    expect(freshDocument.querySelector('select[aria-label="Definition kind"] option[value=""]')?.getAttribute('selected')).toBe('')
+  })
+
+  it('an absent resource type does not select an offered id', () => {
+    editor(resourceDraft({}), { catalogue: { resourceTypes: ['Stryker was here!'] } })
+    expect(screen.getByLabelText('Resource record type')).toHaveValue('')
+  })
   it('server rendering includes an acceptable initial draft', () => {
     const html = renderToStaticMarkup(<BookingAuthoringEditor value={resourceDraft({ name: 'Room' })} catalogue={catalogue} onDraftChange={() => {}} />)
     expect(html).toContain('value="Room"')
