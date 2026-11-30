@@ -6,6 +6,29 @@ namespace Harborline.Foundation.Definitions.Tests;
 
 public sealed class DefinitionRefusalTelemetryTests
 {
+    [Theory]
+    [InlineData(null, "definition-a")]
+    [InlineData(" ", "definition-a")]
+    [InlineData("opaque-a", null)]
+    [InlineData("opaque-a", " ")]
+    public void MissingIdentityDoesNotEmit(string? tenant, string? definition)
+    {
+        var calls = 0;
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, owner) =>
+        {
+            if (instrument.Meter.Name == "Harborline.Definitions" && instrument.Name == "definition.refusals")
+                owner.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, _, _, _) => calls++);
+        listener.Start();
+        var refusal = new DefinitionRefusalException(DefinitionAdmissionPhase.Author, [new("fixture.code", "/fixture")]);
+
+        DefinitionRefusalTelemetry.Record(tenant, definition, refusal);
+
+        Assert.Equal(0, calls);
+    }
+
     [Fact]
     public void ThrowingListenerCannotEscapeOrStopTheRemainingRefusals()
     {

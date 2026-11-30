@@ -16,30 +16,28 @@ public static class DefinitionRefusalTelemetry
     public static void Record(string? tenantId, string? definitionId, DefinitionRefusalException refusal)
     {
         if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(definitionId)) return;
-        Counter<long> refusals;
         try
         {
-            refusals = Meter.CreateCounter<long>(InstrumentName);
+            var refusals = Meter.CreateCounter<long>(InstrumentName);
+            foreach (var item in refusal.Refusals)
+            {
+                try
+                {
+                    refusals.Add(1,
+                        new KeyValuePair<string, object?>("tenant_id", tenantId),
+                        new KeyValuePair<string, object?>("stage", refusal.Stage.ToString()),
+                        new KeyValuePair<string, object?>("definition_id", definitionId),
+                        new KeyValuePair<string, object?>("code", item.Code));
+                }
+                catch (Exception)
+                {
+                    // A diagnostic listener must never replace an admission refusal.
+                }
+            }
         }
         catch (Exception)
         {
             // Publication callbacks can throw; retry on the next refusal without poisoning a type initializer.
-            return;
-        }
-        foreach (var item in refusal.Refusals)
-        {
-            try
-            {
-                refusals.Add(1,
-                    new KeyValuePair<string, object?>("tenant_id", tenantId),
-                    new KeyValuePair<string, object?>("stage", refusal.Stage.ToString()),
-                    new KeyValuePair<string, object?>("definition_id", definitionId),
-                    new KeyValuePair<string, object?>("code", item.Code));
-            }
-            catch (Exception)
-            {
-                // A diagnostic listener must never replace an admission refusal.
-            }
         }
     }
 }
