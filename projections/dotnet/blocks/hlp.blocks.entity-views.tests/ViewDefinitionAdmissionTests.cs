@@ -198,7 +198,48 @@ public sealed class ViewDefinitionAdmissionTests
 
         await admission.ValidateAsync(Draft("helm.counter"));
         var error = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await admission.ValidateAsync(Draft("helm.missing")));
-        Assert.Contains(error.Refusals, refusal => refusal.Code == "view_definition.widget_unknown");
+        Assert.Equal(["view_definition.widget_unknown:/binding/widget/widget"], error.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+    }
+
+    [Fact(DisplayName = "views-bound-5: fallback widget and forwarded interactions are admitted or refused")]
+    public async Task ViewsBound5FallbackAndForwardedInteractions()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var interactions = new HelmViewInteractionRegistry(registry, new Interactions());
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
+        ViewDefinitionDraft Draft(Dictionary<string, string> parameters, bool actions = false) => new(Definition(),
+            new ViewBinding("layout.table", new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+                RowBehavior: actions ? new("work.open", false) : null, Widget: new("helm.counter", parameters),
+                BoardMoveTransition: actions ? "work.advance" : null));
+
+        Assert.Null(await interactions.ResolveWidgetAsync(" "));
+        Assert.Null(await interactions.ResolveWidgetAsync(null!));
+        await admission.ValidateAsync(Draft([]));
+        var error = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () =>
+            await admission.ValidateAsync(Draft(new() { ["extra"] = "value" }, true)));
+        Assert.Equal(["view_definition.widget_parameter_unknown:/binding/widget/parameters/extra",
+            "view_definition.row_action_unknown:/binding/rowBehavior/openAction",
+            "view_definition.workflow_transition_unknown:/binding/boardMoveTransition"],
+            error.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+    }
+
+    [Fact(DisplayName = "views-bound-5: registry rejects null constructor arguments")]
+    public void ViewsBound5RegistryRejectsNullArguments()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        Assert.Equal("widgets", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(null!, new Interactions())).ParamName);
+        Assert.Equal("interactions", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(registry, null!)).ParamName);
+    }
+
+    [Fact(DisplayName = "views-bound-5: cancellation precedes unknown widget lookup")]
+    public async Task ViewsBound5CancellationPrecedesUnknownWidgetLookup()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var interactions = new HelmViewInteractionRegistry(registry, new Interactions());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await interactions.ResolveWidgetAsync("helm.missing", cancellation.Token));
     }
 
     [Fact(DisplayName = "unknown widget, row action, and Board transition bindings refuse together")]

@@ -11,9 +11,10 @@ public sealed class HelmViewInteractionRegistry(IHelmWidgetRegistry widgets, IVi
     /// <inheritdoc />
     public async ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default)
     {
-        if (_widgets.Resolve(widget) is null)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(widget) || _widgets.Resolve(widget) is not { } resolved)
             return null;
-        return await _interactions.ResolveWidgetAsync(widget, cancellationToken).ConfigureAwait(false) ?? new(widget, []);
+        return await _interactions.ResolveWidgetAsync(resolved.Id, cancellationToken).ConfigureAwait(false) ?? new(resolved.Id, []);
     }
 
     /// <inheritdoc />
