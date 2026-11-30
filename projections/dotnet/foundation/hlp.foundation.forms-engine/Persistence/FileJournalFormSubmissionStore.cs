@@ -32,7 +32,7 @@ public sealed class FileJournalFormSubmissionStoreOptions
 /// Single-process durable Forms submission store backed by a checksummed append-only journal.
 /// One exclusive lock is held for the adapter lifetime; multi-node leasing is intentionally not claimed.
 /// </summary>
-public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionStore, IFormAcceptedCommandStore, IDisposable
+public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionStore, IFormAcceptedCommandStore, IFormAcceptedCommandFenceStore, IDisposable
 {
     private const uint Magic = 0x4A464C48; // HLFJ in little-endian byte order.
     // Format 2 adds the D3 binding members (schema reference and record type target) to the submission and projection
@@ -245,6 +245,46 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
             return new(ApplyClaim(commandId, workerId, at), true);
         }
         finally { _gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+        FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+        ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actorId);
+        if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason));
+        if (authoritySnapshot.IsEmpty) throw new ArgumentException("Revocation requires authority evidence.", nameof(authoritySnapshot));
+        var snapshot = authoritySnapshot.ToArray();
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_commands.TryGetValue(commandId, out var entry) || entry.Tenant != tenant) return null;
+            // Commit order under the existing gate decides; recordedAt is never an order witness.
+            if (entry.Command.State != FormAcceptedCommandState.Pending || reason == FormAcceptedCommandRevocationReason.Ordinary)
+                return new(FormSubmissionStoreModel.Clone(entry.Command), false);
+            var code = reason == FormAcceptedCommandRevocationReason.Compromise
+                ? FormAcceptedCommandAuthority.RevokedForCompromise : FormAcceptedCommandAuthority.RevokedForTenantSuspension;
+            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code)
+                with { AuthoritySnapshot = snapshot };
+            var envelope = AuditOf(commandId, tenant, audit, snapshotRequired: true);
+            await AppendAsync(JournalRecordType.CommandRefused,
+                new RefuseDto(commandId, (int)FormAcceptedCommandState.Pending, code, ToDto(envelope)),
+                cancellationToken, CommandFormatVersion).ConfigureAwait(false);
+            return new(ApplyRefuse(commandId, code, envelope), true);
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var retained = await GetAcceptedCommandAsync(query.Tenant, query.Command.CommandId, cancellationToken).ConfigureAwait(false);
+        if (retained is not { State: FormAcceptedCommandState.Claimed })
+            throw new InvalidOperationException("Revocation lookup requires a retained valid claim.");
+        return [];
     }
 
     /// <inheritdoc />
@@ -682,6 +722,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         ApplyTransition(commandId, command => command with
         {
             State = FormAcceptedCommandState.Claimed, StateActorId = workerId, StateChangedAt = at,
+            StateSnapshot = command.AcceptanceSnapshot.ToArray(),
         }, settle: false);
 
     private FormAcceptedRecordCommand ApplyCancel(string commandId, FormMutationAuditEnvelope audit)
@@ -700,6 +741,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         var next = ApplyTransition(commandId, command => command with
         {
             State = FormAcceptedCommandState.Refused, StateActorId = audit.ActorId, StateChangedAt = audit.RecordedAt, RefusalCode = refusalCode,
+            StateSnapshot = audit.AuthoritySnapshot.ToArray(),
         }, settle: true);
         _audits.Add(audit.AuditId, audit);
         return next;

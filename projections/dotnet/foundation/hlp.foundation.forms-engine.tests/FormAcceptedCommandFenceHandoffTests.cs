@@ -10,14 +10,9 @@ using Harness = Harborline.Foundation.Forms.Engine.Tests.FormEngineOrchestration
 namespace Harborline.Foundation.Forms.Engine.Tests;
 
 /// <summary>
-/// T-616 fence-handoff acceptance lines 2 and 4: the built-in producer stores, as contract fixtures, retain
-/// lifecycle decisions and evidence across restart; the public consumer honours those decisions with either audit-clock
-/// offset, and a refusal returned during claim is terminal with no effect. Oracles: literal lifecycle states, audit
-/// payload/authority bytes, worker identity and effect/interaction counts, with identity binding from the accepted receipt.
-/// The empty lookup for a valid claim is a supplied host-contract input from the revision-22 invariant, not a tested
-/// production lookup. These cases do not exercise the legacy timestamp filter or qualify host retention conformance.
-/// That conformance belongs to T-619/acceptance-revocation-fence: the T-616 Scope assigns the API adapter there, and
-/// T-619's recorded footprint has no API implementation yet. PR 591 does not qualify that missing host implementation.
+/// Bounded built-in-store fence proofs through the public consumer. The API's shared SQLite transaction proofs remain
+/// on T-619. Oracle: ADR-0110 open item 2 (commit order and audit-only times), revision 16 (six audit members),
+/// and ADR-0068's snapshot grammar. Expected identities bind to submission inputs/receipts; counts and states are literals.
 /// </summary>
 public sealed class FormAcceptedCommandFenceHandoffTests
 {
@@ -32,7 +27,7 @@ public sealed class FormAcceptedCommandFenceHandoffTests
     [InlineData(true, true, 60)]
     [InlineData(true, false, -60)]
     [InlineData(true, false, 60)]
-    public async Task ProducerDecisionAndConsumerOutcomeSurviveAuditClockOffsetsAndRestart(bool journal, bool revocationFirst, int auditSkewMinutes)
+    public async Task BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(bool journal, bool revocationFirst, int auditSkewMinutes)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"forms-fence-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -49,64 +44,48 @@ public sealed class FormAcceptedCommandFenceHandoffTests
             var leased = Assert.Single(await store.LeasePendingAsync(1));
             var commandId = leased.AcceptedCommand!.CommandId;
             await store.ReleaseProjectionLeaseAsync(leased.OutboxId);
+            var sink = new RecordsSink { FailuresBeforeEffect = revocationFirst ? 0 : 1 };
+            async Task Recover() => await (await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery",
+                storeDecorator: _ => store)).Engine.RecoverProjectionsAsync(10);
+            if (!revocationFirst)
+            {
+                // The public consumer commits a real claim, then the sink fails before any effect.
+                await Recover();
+                AssertClaimEvidence((await ((IFormAcceptedCommandStore)store).GetAcceptedCommandAsync(Tenant, commandId))!);
+                Assert.Empty(sink.Records);
+            }
+            var result = await ((IFormAcceptedCommandFenceStore)store).RevokeAcceptedCommandAsync(Tenant, commandId,
+                FormAcceptedCommandRevocationReason.Compromise, "sys.forms-worker", Now.AddMinutes(auditSkewMinutes),
+                "host-fence-refusal"u8.ToArray());
+            Assert.Equal(revocationFirst, result!.Changed);
+            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Claimed, result.Command.State);
+            // Restart after the decision, before the consumer's next attempt; journal replay supplies all retained evidence.
+            (store as IDisposable)?.Dispose();
+            store = Open();
             var commands = (IFormAcceptedCommandStore)store;
-            var refusalAuditAt = Now.AddMinutes(auditSkewMinutes);
-            var audit = new KernelAuditEvidence("fence-refusal", "sys.forms-worker", refusalAuditAt,
-                JsonSerializer.SerializeToUtf8Bytes(new
-                {
-                    op = "accepted-command-refused",
-                    command_id = leased.OutboxId,
-                    operation_id = receipt.InstanceId.ToString(),
-                    record_type_id = "notes.entry",
-                    code = "records.command.revoked_compromise",
-                    after_claim = false,
-                }))
-                { AuthoritySnapshot = "host-fence-refusal"u8.ToArray() };
-            if (!revocationFirst)
-            {
-                // Oracle: ADR-0110 items 2/6 and the store contract: claim wins, a Pending-only refusal loses.
-                Assert.True((await commands.ClaimAcceptedCommandAsync(commandId, Worker, Now))!.Changed);
-                Assert.False((await commands.RefuseAcceptedCommandAsync(commandId, FormAcceptedCommandState.Pending,
-                    "records.command.revoked_compromise", audit))!.Changed);
-            }
-            (store as IDisposable)?.Dispose();
-            store = Open();
-            commands = (IFormAcceptedCommandStore)store;
             var retained = (await commands.GetAcceptedCommandAsync(Tenant, commandId))!;
-            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Pending : FormAcceptedCommandState.Claimed, retained.State);
-            if (!revocationFirst)
-            {
-                AssertClaimEvidence(retained);
-            }
+            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Claimed, retained.State);
             Assert.Equal(ExpectedAcceptanceSnapshot(), retained.AcceptanceSnapshot.ToArray());
-
-            // Revision-22 host-contract INPUT: a valid claim has an empty revocation lookup. This stub does not
-            // prove that a production host persisted or looked up its decision. Both audit offsets are inputs only.
-            var sink = new ContractEmptyLookupSink();
-            // Keep the row pending until the consumer claims it. The fixture then returns the host's audited refusal.
-            var refusingStore = new RefusingClaimStore(store, audit);
-            var worker = await Harness.CreateAsync(definitionFactory: Targeted, submitGates: Port(new Decider()),
-                recordTypePolicies: new FormOnlyReader(), projectionSink: sink, storeDecorator: _ => revocationFirst ? refusingStore : store,
-                options: new FormEngineOptions { AcceptedCommandWorkerId = Worker }, actorId: "sys.forms-recovery");
-            await worker.Engine.RecoverProjectionsAsync(10);
-            await worker.Engine.RecoverProjectionsAsync(10);
-            // Consumer oracle: literal claim/execution counts; T-616 acceptance 1 requires honouring terminal refusal.
-            Assert.Equal(revocationFirst ? 1 : 0, refusingStore.ClaimCalls);
-            Assert.Equal(revocationFirst ? 0 : 1, sink.Records.Executions.Count);
+            var repeatedClaim = (await commands.ClaimAcceptedCommandAsync(commandId, Worker, Now.AddDays(1)))!;
+            Assert.False(repeatedClaim.Changed);
+            Assert.Equal(retained.State, repeatedClaim.Command.State);
+            await Recover();
+            await Recover();
             (store as IDisposable)?.Dispose();
             store = Open();
-            commands = (IFormAcceptedCommandStore)store;
-            var settled = (await commands.GetAcceptedCommandAsync(Tenant, commandId))!;
-            var audits = store is FileJournalFormSubmissionStore durable
-                ? await durable.AuditsAsync()
-                : state.Audits.Values.ToArray();
+            var settled = (await ((IFormAcceptedCommandStore)store).GetAcceptedCommandAsync(Tenant, commandId))!;
+            var audits = store is FileJournalFormSubmissionStore durable ? await durable.AuditsAsync() : state.Audits.Values.ToArray();
+            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Completed, settled.State);
+            Assert.Equal(revocationFirst ? 0 : 1, sink.Records.Count);
+            Assert.Equal(ExpectedAcceptanceSnapshot(), settled.AcceptanceSnapshot.ToArray());
             if (revocationFirst)
             {
-                var refusalAudit = Assert.Single(audits, entry => entry.AuditId == "fence-refusal");
+                Assert.Empty(sink.Executions);
+                Assert.Equal(2, audits.Count);
+                var refusalAudit = Assert.Single(audits, entry => entry.AuditId != settled.AcceptanceAuditId);
+                Assert.False(string.IsNullOrWhiteSpace(refusalAudit.AuditId));
                 Assert.Equal("sys.forms-worker", refusalAudit.ActorId);
                 Assert.Equal(Now.AddMinutes(auditSkewMinutes), refusalAudit.RecordedAt);
-                // Frozen interface revision 16, M1: all six lifecycle-audit members, including false after_claim.
-                // Literal member names/values come from the contract; identity binding uses the accepted receipt/outbox.
                 using var refusalPayload = JsonDocument.Parse(refusalAudit.Payload);
                 var payload = refusalPayload.RootElement;
                 Assert.Equal(6, payload.EnumerateObject().Count());
@@ -117,28 +96,129 @@ public sealed class FormAcceptedCommandFenceHandoffTests
                 Assert.Equal("records.command.revoked_compromise", payload.GetProperty("code").GetString());
                 Assert.False(payload.GetProperty("after_claim").GetBoolean());
                 Assert.Equal("host-fence-refusal"u8.ToArray(), refusalAudit.AuthoritySnapshot.ToArray());
+                Assert.Equal("host-fence-refusal"u8.ToArray(), settled.StateSnapshot.ToArray());
                 Assert.Equal("sys.forms-worker", settled.StateActorId);
                 Assert.Equal(Now.AddMinutes(auditSkewMinutes), settled.StateChangedAt);
+                Assert.Equal("records.command.revoked_compromise", settled.RefusalCode);
             }
             else
             {
                 AssertClaimEvidence(settled);
-                // Consumer oracle: literal Completed, null refusal and one effect, given the empty-lookup input.
-                Assert.Equal(FormAcceptedCommandState.Completed, settled.State);
-                Assert.Null(settled.RefusalCode); // No revocation quarantine, irrespective of either audit clock.
-                Assert.Single(sink.Records.Records);
+                Assert.Null(settled.RefusalCode);
+                Assert.Equal(2, sink.Executions.Count);
+                Assert.All(sink.Executions, execution => Assert.Equal("sys.forms-worker", execution.WorkerId));
                 Assert.Equal(ExpectedAcceptanceSnapshot(), Assert.Single(audits).AuthoritySnapshot.ToArray());
+                Assert.Equal(ExpectedAcceptanceSnapshot(), settled.StateSnapshot.ToArray());
             }
-            Assert.Equal(ExpectedAcceptanceSnapshot(), settled.AcceptanceSnapshot.ToArray());
-            // Consumer oracles: literal terminal states, zero/one effects and lookup counts, worker id/refusal code.
-            // The records require the same semantic outcome for either audit timestamp, not a two-clock ordering proof.
-            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Completed, settled.State);
-            Assert.Equal(revocationFirst ? 0 : 1, sink.Records.Records.Count);
-            Assert.Equal(revocationFirst ? 0 : 1, sink.Lookups);
-            if (!revocationFirst)
-                Assert.Equal("sys.forms-worker", Assert.Single(sink.Records.Executions).WorkerId);
-            else
-                Assert.Equal("records.command.revoked_compromise", settled.RefusalCode);
+        }
+        finally
+        {
+            (store as IDisposable)?.Dispose();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BuiltInClaimWinsAgainstPendingOnlyRefusal(bool journal)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"forms-fence-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        IFormSubmissionTransactionStore store = journal
+            ? new FileJournalFormSubmissionStore(new() { JournalPath = Path.Combine(directory, "submission.hlfj") })
+            : new InMemoryFormSubmissionStore();
+        try
+        {
+            var submitter = await AcceptingAsync(storeDecorator: _ => store);
+            using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+            await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "losing-refusal"));
+            var command = Assert.Single(await store.LeasePendingAsync(1)).AcceptedCommand!;
+            var commands = (IFormAcceptedCommandStore)store;
+            // Oracle: existing Pending-only store contract and ADR-0110 open item 2; real store Changed semantics.
+            Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+            var audit = FormAcceptedCommandAudit.Refused(command, FormAcceptedCommandState.Pending, Worker, Now,
+                "records.command.revoked_compromise");
+            Assert.False((await commands.RefuseAcceptedCommandAsync(command.CommandId, FormAcceptedCommandState.Pending,
+                "records.command.revoked_compromise", audit))!.Changed);
+        }
+        finally
+        {
+            (store as IDisposable)?.Dispose();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, FormAcceptedCommandRevocationReason.Ordinary, false)]
+    [InlineData(true, FormAcceptedCommandRevocationReason.Ordinary, false)]
+    [InlineData(false, FormAcceptedCommandRevocationReason.TenantSuspension, true)]
+    [InlineData(true, FormAcceptedCommandRevocationReason.TenantSuspension, true)]
+    public async Task BuiltInFencePreservesOrdinaryRevocationAndRefusesTenantSuspension(bool journal,
+        FormAcceptedCommandRevocationReason reason, bool refuses)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"forms-fence-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        IFormSubmissionTransactionStore store = journal
+            ? new FileJournalFormSubmissionStore(new() { JournalPath = Path.Combine(directory, "submission.hlfj") })
+            : new InMemoryFormSubmissionStore();
+        try
+        {
+            var submitter = await AcceptingAsync(storeDecorator: _ => store);
+            using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+            await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "fence-reasons"));
+            var row = Assert.Single(await store.LeasePendingAsync(1));
+            await store.ReleaseProjectionLeaseAsync(row.OutboxId);
+            var fence = (IFormAcceptedCommandFenceStore)store;
+            // Oracle: ADR-0110 decision 3 and open item 2; tenant isolation is the public store contract.
+            Assert.Null(await fence.RevokeAcceptedCommandAsync(new("other-tenant"), row.OutboxId, reason, Worker, Now, "authority"u8.ToArray()));
+            var transition = (await fence.RevokeAcceptedCommandAsync(Tenant, row.OutboxId, reason, Worker, Now, "authority"u8.ToArray()))!;
+            Assert.Equal(refuses, transition.Changed);
+            var sink = new RecordsSink();
+            var worker = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery", storeDecorator: _ => store);
+            await worker.Engine.RecoverProjectionsAsync(10);
+            var command = (await ((IFormAcceptedCommandStore)store).GetAcceptedCommandAsync(Tenant, row.OutboxId))!;
+            Assert.Equal(refuses ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Completed, command.State);
+            Assert.Equal(refuses ? "records.command.revoked_tenant_suspension" : null, command.RefusalCode);
+            Assert.Equal(refuses ? 0 : 1, sink.Records.Count);
+        }
+        finally
+        {
+            (store as IDisposable)?.Dispose();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, -60)]
+    [InlineData(false, 60)]
+    [InlineData(true, -60)]
+    [InlineData(true, 60)]
+    public async Task ConsumerHonoursProductionRefusalCommittedAfterLeaseBeforeClaim(bool journal, int auditSkewMinutes)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"forms-fence-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var state = new InMemoryFormSubmissionState();
+        IFormSubmissionTransactionStore store = journal
+            ? new FileJournalFormSubmissionStore(new() { JournalPath = Path.Combine(directory, "submission.hlfj") })
+            : new InMemoryFormSubmissionStore(state);
+        try
+        {
+            var submitter = await AcceptingAsync(storeDecorator: _ => store);
+            using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+            await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "lease-race"));
+            var schedulingStore = new RevokeBeforeClaimStore(store, Now.AddMinutes(auditSkewMinutes));
+            var sink = new RecordsSink();
+            var worker = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery", storeDecorator: _ => schedulingStore);
+            await worker.Engine.RecoverProjectionsAsync(10);
+            await worker.Engine.RecoverProjectionsAsync(10);
+            // Oracle: ADR-0110 open item 2 and the claim contract: real terminal refusal is never executed.
+            Assert.Equal(1, schedulingStore.ClaimCalls);
+            Assert.Empty(sink.Executions);
+            Assert.Empty(sink.Records);
+            Assert.Empty(await store.LeasePendingAsync(10));
+            var audits = store is FileJournalFormSubmissionStore durable ? await durable.AuditsAsync() : state.Audits.Values.ToArray();
+            Assert.Equal(2, audits.Count);
         }
         finally
         {
@@ -184,8 +264,8 @@ public sealed class FormAcceptedCommandFenceHandoffTests
         Assert.Empty(state.Pending);
     }
 
-    // Lifecycle fixture only: the API must prove the actual single-database revocation/check transaction.
-    private sealed class RefusingClaimStore(IFormSubmissionTransactionStore inner, KernelAuditEvidence audit)
+    // Scheduling fixture only: commit a production revocation after lease, before the real production claim.
+    private sealed class RevokeBeforeClaimStore(IFormSubmissionTransactionStore inner, DateTimeOffset revocationAt)
         : IFormSubmissionTransactionStore, IFormAcceptedCommandStore
     {
         private IFormAcceptedCommandStore Commands => (IFormAcceptedCommandStore)inner;
@@ -203,8 +283,9 @@ public sealed class FormAcceptedCommandFenceHandoffTests
         {
             ClaimCalls++;
             Assert.Equal("sys.forms-worker", workerId);
-            return await Commands.RefuseAcceptedCommandAsync(commandId, FormAcceptedCommandState.Pending,
-                "records.command.revoked_compromise", audit, cancellationToken);
+            await ((IFormAcceptedCommandFenceStore)inner).RevokeAcceptedCommandAsync(Tenant, commandId,
+                FormAcceptedCommandRevocationReason.Compromise, workerId, revocationAt, "host-fence-refusal"u8.ToArray(), cancellationToken);
+            return await Commands.ClaimAcceptedCommandAsync(commandId, workerId, at, cancellationToken);
         }
         public ValueTask<FormAcceptedCommandTransition?> CancelAcceptedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.CancelAcceptedCommandAsync(tenant, commandId, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> RefuseAcceptedCommandAsync(string commandId, FormAcceptedCommandState expectedState, string refusalCode, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.RefuseAcceptedCommandAsync(commandId, expectedState, refusalCode, audit, cancellationToken);

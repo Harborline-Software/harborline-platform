@@ -1,20 +1,42 @@
-# T-616 / PR 591 BLOCK fix qualification
+# T-616 / PR 591 fence handoff qualification
 
-Candidate: this commit, based on `a7a710b25c9d915a8278380965e383b918a96f18`. The built-in stores demonstrate bounded producer lifecycle persistence; the public consumer tests demonstrate its response to supplied decisions. Host retention and the shared database fence remain for T-619 qualification.
+Candidate: the commit containing this record, based on b831ae579fa4a240f86a32d75fff3cb484dc02d4.
 
-Oracle: ADR-0110 items 2 and 6 and the public store contract supply lifecycle outcomes and Changed semantics. Literal states, audit fields, refusal codes, zero/one effect counts and authority snapshot bytes are checked against production execution. The new legacy selection test uses literal Compromise at Now-2, TenantSuspension at Now-1, and the independent literal `records.command.revoked_compromise`, with zero effects. It does not prove host ordering or retention.
+ADR-0110 open item 2 is the decision. Research: control ruling record R-0229 at `research/R-0229-how-does-the-host-prove-fence-order-between-a-revocation-and-a-claim/note.md` on harborline-control main, verified at dd7dcadaf76a28ecf9ebaa98198b42e2f03a5e0b.
 
-Reuse: based on a7a710b2, checked the interface revision 24, ADR-0110, existing built-in stores, public consumer and existing tests, plus docs/engineering-reuse.md. Reuse the existing harness and store transitions; this routine test repair adds no production mechanism or dependency. The host must supply the shared fence and retained decision.
+The built-in command-specific revocation operation and claim share the existing store gate. Production builds the refusal audit and reuses the atomic journal refusal frame. Claimed state and its acceptance authority survive replay; fenced refusal retains its revocation authority. The engine uses the real retained-decision port by default for these stores. Explicit legacy ports retain their timestamp-based compatibility path; those tests do not qualify a fence.
+
+This slice proves its own bounded public-consumer, commit-order, audit-skew and restart behavior. The API shared SQLite adapter and interleaved-transaction proofs remain T-619; host enablement remains held.
+
+Oracle: `BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart` uses ADR-0110 open item 2 for literal outcomes and audit-only times, interface revision 16 for all six audit fields, fixture input bytes for revocation authority, ADR-0068 snapshot grammar for literal acceptance bytes, and receipt/outbox identity-binding properties. The test supplies inputs only; the store builds the audit.
+
+Oracle: `ConsumerHonoursProductionRefusalCommittedAfterLeaseBeforeClaim` uses ADR-0110 open item 2 and the claim contract for one real claim call, terminal refusal and zero effects; its forwarding fixture schedules a production revocation and forwards the production claim.
+
+Oracle: `BuiltInClaimWinsAgainstPendingOnlyRefusal` uses the Pending-only public store contract for Changed true on claim and false on the stale refusal, in both stores. Its audit is a production-built input, never an expected audit.
+
+Oracle: `BuiltInFencePreservesOrdinaryRevocationAndRefusesTenantSuspension` uses ADR-0110 decision 3/open item 2 and tenant isolation for literal states, refusal code and zero/one effects. `WorkerAuthorizationDenialRetainsClaimAndRetries` uses the separate worker authorization requirement and public sink retry contract; its empty lookup is a supplied input, not a fence proof.
+
+Oracle: existing `EarliestNonOrdinaryRevocationDeterminesRefusalCode` uses revision-20 compatibility semantics with independent compromise at Now-2, suspension at Now-1, the literal compromise code and zero effects.
+
+Interface history: revisions 22-24 remain unchanged. The 21-to-24 jump awaits the frozen-interface rule; no collapse or historical rewrite. Appended revision 25 describes the new seam and host obligations; catalog synchronized.
 
 ## Evidence
 
-Windows SDK 11.0.100, locked restore. The new `Harborline.Foundation.Forms.Engine.Tests.FormAcceptedRecordCommandTests.EarliestNonOrdinaryRevocationDeterminesRefusalCode` fails under M4 (ascending changed to descending) and passes after byte-identical restoration. Focused: 119 passed; whole forms-engine: 688 passed. Receipts: `%TEMP%\harborline\pc-591-fix2-20261127`.
+Windows SDK 11.0.100, locked restore with the repository nuget.config. Restored focused accepted-command suite: 129 passed. Restored full forms-engine suite: 698 passed. Zero failures or skips. Catalog preflight (the repository existing allow-stale-gate mode) and provenance checks passed. Full gate validation requires renewed gallery/gate evidence and is not claimed here.
 
-At previous head a7a710b2, review receipts `%TEMP%\harborline\pc-591-tb-sol-20261127T120602Z` establish:
+Production hand mutants (each source restored byte-for-byte):
 
-- M1 (`<=` to `<`): killed by `FormAcceptedRecordCommandTests.NonOrdinaryRevocationBeforeTheClaimRefusesTheCommand(Compromise,0,"records.command.revoked_compromise")`.
-- M2 (claim Changed false to true): killed by `FormAcceptedRecordCommandTests.RevocationFoundOnAResumedClaimQuarantinesAndTheRecordStands` and `TerminalRefusalAfterAResumedClaimIsQuarantined`.
-- M3 (remove refusal expected-state guard): killed by `FormAcceptedCommandFenceHandoffTests.ProducerDecisionAndConsumerOutcomeSurviveAuditClockOffsetsAndRestart` (in-memory claim-first, both audit offsets) and `FormAcceptedRecordCommandTests.RefusalWithAStaleExpectedStateChangesNothing`.
-- M4 (descending revocation order): killed by the new test on this candidate.
+- M1: Open item 6: a compromise or tenant suspension at or before the claim refuses the command, audited, with no Records effect(reason: Compromise, minutes: 0, code: "records.command.revoked_compromise").
+- M2: Open item 6: a resumed claim is never refused for a revocation, since its interrupted run may have committed; it is quarantined, audited, and the record stands; R2-M1: a Records refusal after a resumed claim (an earlier run may have committed) quarantines the command instead of refusing it.
+- M3: Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInClaimWinsAgainstPendingOnlyRefusal(journal: False); L2: a refusal names the state it saw; a stale expected state changes nothing and adds no audit.
+- M4: Harborline.Foundation.Forms.Engine.Tests.FormAcceptedRecordCommandTests.EarliestNonOrdinaryRevocationDeterminesRefusalCode.
+- S-memory-ahead: Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: False, revocationFirst: True, auditSkewMinutes: 60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: False, revocationFirst: False, auditSkewMinutes: -60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.ConsumerHonoursProductionRefusalCommittedAfterLeaseBeforeClaim(journal: False, auditSkewMinutes: 60).
+- S-memory-behind: Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: False, revocationFirst: False, auditSkewMinutes: 60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: False, revocationFirst: True, auditSkewMinutes: -60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.ConsumerHonoursProductionRefusalCommittedAfterLeaseBeforeClaim(journal: False, auditSkewMinutes: -60).
+- S-journal-ahead: Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: True, revocationFirst: True, auditSkewMinutes: 60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: True, revocationFirst: False, auditSkewMinutes: -60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.ConsumerHonoursProductionRefusalCommittedAfterLeaseBeforeClaim(journal: True, auditSkewMinutes: 60).
+- S-journal-behind: Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.ConsumerHonoursProductionRefusalCommittedAfterLeaseBeforeClaim(journal: True, auditSkewMinutes: -60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: True, revocationFirst: True, auditSkewMinutes: -60); Harborline.Foundation.Forms.Engine.Tests.FormAcceptedCommandFenceHandoffTests.BuiltInFenceCommitOrderSurvivesAuditClockSkewAndRestart(journal: True, revocationFirst: False, auditSkewMinutes: 60).
 
-The Mac mini gate at a7a710b2 passed 23/23 (receipts `mini-591-gate-20261127T120638Z`); this new head needs a fresh gate. The 3eacedbe and 92d915ac fixture, gate and mutant results are historical, not qualification of this candidate.
+The skew mutants replace the Pending-state guard with an audit-time comparison (> or < against StateChangedAt, falling back to AcceptedAt). Together they kill every store/order/skew case and every after-lease skew case. These are executed hand mutants, not Stryker scores.
+
+The M1 initial attempt failed to compile because the temporary mutation writer doubled CRLFs; that attempt is retained as build-only evidence and is not counted as a kill. The writer was corrected, sources restored and every mutant rerun with test failures in TRX reports.
+
+Receipts: `C:\Users\Chris\AppData\Local\Temp\harborline\pc-591-fix3-20261130T132815Z`, with SHA256SUMS. The Mac mini gate at b831ae57 passed 23/23 and is superseded. This head needs a fresh Mac mini gate.

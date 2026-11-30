@@ -4,6 +4,20 @@ using Harborline.Kernel.Core;
 
 namespace Harborline.Foundation.Forms.Engine.Persistence;
 
+/// <summary>
+/// Command-specific revocation handoff for hosts that already identified an applicable revocation. Revocation and claim
+/// contend on the store's existing fence. A pending compromise or suspension becomes an audited terminal refusal;
+/// ordinary revocation and a revocation losing to a claim leave the decision unchanged. Times are audit data only.
+/// This is not a grant/roster database adapter: the API must enlist its check and claim in its own shared transaction.
+/// </summary>
+public interface IFormAcceptedCommandFenceStore : IFormAcceptedCommandRevocations
+{
+    /// <summary>Commits a command-specific revocation decision and its production-built audit atomically.</summary>
+    ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+        FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+        ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Stores the protected, tenant-scoped record created by a form submission.</summary>
 /// <param name="InstanceId">The form instance.</param>
 /// <param name="Tenant">The submission tenant.</param>
@@ -127,7 +141,7 @@ public sealed record FormAcceptedRecordCommand(
     /// </summary>
     public int BindingFailures { get; init; }
 
-    /// <summary>The cancel decision's own authority snapshot, committed with the cancellation; otherwise empty.</summary>
+    /// <summary>The retained transition authority: acceptance evidence on claim, revocation evidence on fenced refusal, or cancellation evidence.</summary>
     public ReadOnlyMemory<byte> StateSnapshot { get; init; }
 
     /// <summary>

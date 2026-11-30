@@ -722,8 +722,10 @@ internal sealed class FormAcceptedCommandExecution(
     private async ValueTask<string?> RevocationRefusalAsync(FormProjectionEnvelope row, FormAcceptedRecordCommand claimed, CancellationToken cancellationToken)
     {
         if (revocations is null) return null;
-        var claimedAt = claimed.StateChangedAt ?? throw new InvalidOperationException("A claimed command carries its claim instant.");
         var found = await revocations.FindAsync(new(row.Tenant, row.ActorId, claimed), cancellationToken).ConfigureAwait(false);
+        // The built-in fence port reads the persisted decision. Its valid claim is not re-decided by audit clocks.
+        if (revocations is IFormAcceptedCommandFenceStore) return null;
+        var claimedAt = claimed.StateChangedAt ?? throw new InvalidOperationException("A claimed command carries its claim instant.");
         var first = found
             .Where(revocation => revocation.Reason != FormAcceptedCommandRevocationReason.Ordinary && revocation.RevokedAt <= claimedAt)
             .OrderBy(revocation => revocation.RevokedAt)

@@ -26,7 +26,7 @@ public sealed class InMemoryFormSubmissionState
 }
 
 /// <summary>Provides a process-local transactional submission store for non-production hosts.</summary>
-public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStore, IFormAcceptedCommandStore
+public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStore, IFormAcceptedCommandStore, IFormAcceptedCommandFenceStore
 {
     private readonly InMemoryFormSubmissionState _state;
     private readonly Func<FormSubmissionCommit, Exception?>? _commitFailure;
@@ -255,9 +255,53 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
             return new(Transition(entry, entry.Command with
             {
                 State = FormAcceptedCommandState.Claimed, StateActorId = workerId, StateChangedAt = at,
+                StateSnapshot = entry.Command.AcceptanceSnapshot.ToArray(),
             }, settle: false), true);
         }
         finally { _state.Gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+        FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+        ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actorId);
+        if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason));
+        if (authoritySnapshot.IsEmpty) throw new ArgumentException("Revocation requires authority evidence.", nameof(authoritySnapshot));
+        var snapshot = authoritySnapshot.ToArray();
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_state.Commands.TryGetValue(commandId, out var entry) || entry.Tenant != tenant) return null;
+            // Commit order under the existing gate decides; recordedAt is never an order witness.
+            if (entry.Command.State != FormAcceptedCommandState.Pending || reason == FormAcceptedCommandRevocationReason.Ordinary)
+                return new(FormSubmissionStoreModel.Clone(entry.Command), false);
+            var code = reason == FormAcceptedCommandRevocationReason.Compromise
+                ? FormAcceptedCommandAuthority.RevokedForCompromise : FormAcceptedCommandAuthority.RevokedForTenantSuspension;
+            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code)
+                with { AuthoritySnapshot = snapshot };
+            var envelope = AuditOf(commandId, tenant, audit, snapshotRequired: true);
+            var next = Transition(entry, entry.Command with
+            {
+                State = FormAcceptedCommandState.Refused, StateActorId = actorId, StateChangedAt = recordedAt,
+                RefusalCode = code, StateSnapshot = snapshot,
+            }, settle: true);
+            _state.Audits.Add(envelope.AuditId, envelope);
+            return new(next, true);
+        }
+        finally { _state.Gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var retained = await GetAcceptedCommandAsync(query.Tenant, query.Command.CommandId, cancellationToken).ConfigureAwait(false);
+        if (retained is not { State: FormAcceptedCommandState.Claimed })
+            throw new InvalidOperationException("Revocation lookup requires a retained valid claim.");
+        return [];
     }
 
     /// <inheritdoc />
@@ -301,6 +345,7 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
             var next = Transition(entry, entry.Command with
             {
                 State = FormAcceptedCommandState.Refused, StateActorId = audit.ActorId, StateChangedAt = audit.RecordedAt, RefusalCode = refusalCode,
+                StateSnapshot = audit.AuthoritySnapshot.ToArray(),
             }, settle: true);
             _state.Audits.Add(envelope.AuditId, envelope);
             return new(next, true);
