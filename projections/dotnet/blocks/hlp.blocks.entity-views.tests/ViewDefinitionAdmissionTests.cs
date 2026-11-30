@@ -184,6 +184,23 @@ public sealed class ViewDefinitionAdmissionTests
         Assert.Collection(offered, kind => Assert.Equal("layout.table", kind.Kind));
     }
 
+    [Fact(DisplayName = "views-bound-5: the Helm registry admits a known widget and refuses an unknown widget")]
+    public async Task ViewsBound5HelmRegistryControlsWidgetAdmission()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var interactions = new HelmViewInteractionRegistry(registry, new KnownInteractions());
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
+        ViewDefinitionDraft Draft(string widget) => new(Definition(), new ViewBinding("layout.table",
+            new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+            RowBehavior: new("work.open", false), Widget: new(widget, new Dictionary<string, string> { ["measure"] = "work.open-count" }),
+            BoardMoveTransition: "work.advance"));
+
+        await admission.ValidateAsync(Draft("helm.counter"));
+        var error = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await admission.ValidateAsync(Draft("helm.missing")));
+        Assert.Contains(error.Refusals, refusal => refusal.Code == "view_definition.widget_unknown");
+    }
+
     [Fact(DisplayName = "unknown widget, row action, and Board transition bindings refuse together")]
     public async Task UnknownInteractionBindingsRefuseTogether()
     {

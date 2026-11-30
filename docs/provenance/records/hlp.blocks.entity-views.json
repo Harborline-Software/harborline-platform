@@ -28,7 +28,8 @@
     "projections/dotnet/blocks/hlp.blocks.entity-views/ViewDefinitionAdmission.cs": "540e1c31801c29de1e2c370885c08d572982b4a125280cd24da3e428d23931d3",
     "projections/dotnet/blocks/hlp.blocks.entity-views/ViewDefinitionStore.cs": "3a7d402ea93746f30f4e6197adbce786fed5d0f0bb3c61a745d2f3bc7a339155",
     "projections/dotnet/blocks/hlp.blocks.entity-views/ViewFilterGrammar.cs": "0e4c463c8d343aea25f2fafef721461584ca9c7e63972a1d593a59ce297d208a",
-    "projections/dotnet/blocks/hlp.blocks.entity-views.tests/ViewDefinitionAdmissionTests.cs": "66218ae082958157e91759a2338c1bdb8efeab894e32dd7206e15e08469dac6e"
+    "projections/dotnet/blocks/hlp.blocks.entity-views.tests/ViewDefinitionAdmissionTests.cs": "d707ee00a0e395390b58223a3d9633fda8fc9c6908df93ed34e6532342907bc4",
+    "projections/dotnet/blocks/hlp.blocks.entity-views/HelmViewInteractionRegistry.cs": "c0da168bdc49f7b4b7e1a11495c924333a639dd3a2fb5e86fd8106082dfa3922"
   },
   "nextGate": "Wave B: re-prove the 20 route rows at the narrowed Harborline persistence/API seam (loopback WebApplication) and build the views-capability-vertical package fixture (9 anchors + four-pair fallback/store indistinguishability); only that vertical flips the views gate."
 }
