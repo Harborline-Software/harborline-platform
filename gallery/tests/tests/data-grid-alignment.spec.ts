@@ -1,0 +1,69 @@
+import { expect, test, type Page } from '@playwright/test'
+import { openWithSubresourceRetry, readWithReload } from './navigation-resilience.ts'
+
+type Projection = 'react' | 'blazor'
+type StoryIndex = { entries: Record<string, { id: string; title: string; name: string; type: string }> }
+const bases = {
+  react: process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106',
+  blazor: process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107',
+}
+
+async function openStory(page: Page, projection: Projection) {
+  const base = bases[projection]
+  const index = projection === 'react'
+    ? await (await page.request.get(`${base}/index.json`)).json() as StoryIndex
+    : await readWithReload(page, base, 'BlazingStory.getStoryIndex()', async () => {
+      await page.waitForFunction(() => {
+        const host = globalThis as typeof globalThis & { BlazingStory?: { getStoryIndex?: unknown } }
+        return typeof host.BlazingStory?.getStoryIndex === 'function'
+      })
+      return page.evaluate(() => {
+        const host = globalThis as typeof globalThis & { BlazingStory: { getStoryIndex(): Promise<StoryIndex> } }
+        return host.BlazingStory.getStoryIndex()
+      })
+    }, 15_000)
+  const entries = Object.values(index.entries).filter(entry => entry.type === 'story' && entry.title === 'Platform/Data Grid' && entry.name === 'Column alignment')
+  expect(entries).toHaveLength(1)
+  const grid = page.getByRole('grid', { name: 'Column alignment' })
+  await openWithSubresourceRetry(page, `${base}/iframe.html?id=${encodeURIComponent(entries[0]!.id)}&viewMode=story`, base,
+    timeout => expect(grid).toBeVisible({ timeout }), 40_000)
+  return grid
+}
+
+for (const projection of ['react', 'blazor'] as const) {
+  test(`${projection} aligns every cell with its header at both scroll edges and wide widths`, async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 720 })
+    const grid = await openStory(page, projection)
+    await grid.evaluate(node => { (node.parentElement as HTMLElement).style.inlineSize = '1100px' })
+    const headers = grid.locator('.hl-data-grid__header-cell')
+    const rows = grid.locator('.hl-data-grid__row--leaf')
+    await expect(headers).toHaveCount(5)
+    await expect(rows).toHaveCount(2)
+    const scroller = grid.locator('.hl-data-grid__scroller')
+    for (const width of [500, 1100]) {
+      await scroller.evaluate((node, value) => { (node as HTMLElement).style.inlineSize = `${value}px` }, width)
+      for (const edge of width === 500 ? ['start', 'end'] : ['start']) {
+        await scroller.evaluate((node, value) => { node.scrollLeft = value === 'start' ? 0 : node.scrollWidth }, edge)
+        if (width === 500) {
+          expect(await scroller.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+          if (edge === 'end') expect(await scroller.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
+        }
+        for (let row = 0; row < 2; row++) {
+          const cells = rows.nth(row).locator('[role="gridcell"]')
+          await expect(cells).toHaveCount(5)
+          for (let column = 0; column < 5; column++) {
+            const header = await headers.nth(column).boundingBox()
+            const cell = await cells.nth(column).boundingBox()
+            expect(Math.abs(cell!.x - header!.x), `${projection} width ${width} ${edge} row ${row} column ${column} left`).toBeLessThanOrEqual(1)
+            expect(Math.abs(cell!.width - header!.width), `${projection} width ${width} ${edge} row ${row} column ${column} width`).toBeLessThanOrEqual(1)
+          }
+        }
+      }
+    }
+    const long = rows.nth(1).locator('[role="gridcell"]').first()
+    await expect(long).toHaveText('W'.repeat(80))
+    expect(await long.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+    await expect(long).toHaveCSS('text-overflow', 'ellipsis')
+    await expect(rows.first().locator('[role="gridcell"]').first()).toHaveText('W'.repeat(20))
+  })
+}

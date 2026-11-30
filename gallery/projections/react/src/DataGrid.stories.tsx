@@ -12,6 +12,7 @@ type ScenarioId =
   | 'data-grid.replacement-state'
   | 'data-grid.keyboard-focus'
   | 'data-grid.large-data'
+  | 'data-grid.column-alignment'
   | 'data-grid.locale-pseudo'
   | 'data-grid.locale-ar'
   | 'data-grid.theme-light'
@@ -46,6 +47,7 @@ const copy: Record<ScenarioId, readonly [string, string]> = {
   'data-grid.app-grouped-report': ['Harborline grouped report', 'Three first-seen property groups retain every visible column and name mixed child values.'],
   'data-grid.replacement-state': ['Complete replacement', 'Rows, columns, groups, focus, and expansion follow the latest caller state without stale content.'],
   'data-grid.keyboard-focus': ['Keyboard and focus', 'One tab stop supports arrows, Home, End, corner navigation, and group disclosure.'],
+  'data-grid.column-alignment': ['Column alignment', 'Short and long values retain aligned columns.'],
   'data-grid.large-data': ['Bounded large data', 'Ten thousand rows and twenty columns preserve total-row semantics through a bounded rendered window.'],
   'data-grid.locale-pseudo': ['Pseudo locale', 'Expanded caller labels remain readable and reachable without changing source order.'],
   'data-grid.locale-ar': ['Arabic RTL', 'Direction and scrolling use logical edges while row, column, and grouping order remain caller-owned.'],
@@ -123,6 +125,12 @@ function DataGridFixture({ scenarioId }: { scenarioId: ScenarioId }) {
     id: `large-${rowIndex + 1}`,
     values: Array.from({ length: 20 }, (_, columnIndex) => `R${rowIndex + 1} C${columnIndex + 1}`),
   })), [])
+
+  if (scenarioId === 'data-grid.column-alignment') {
+    const columns = largeColumns.slice(0, 5)
+    const rows: readonly LargeRow[] = [20, 80].map(length => ({ id: `alignment-${length}`, values: Array.from({ length: 5 }, () => 'W'.repeat(length)) }))
+    return <DataGrid accessibleName="Column alignment" columns={columns} getRowId={row => row.id} rows={rows} />
+  }
 
   if (isLarge) {
     return <DataGrid accessibleName="Large asset inventory" columns={largeColumns} getRowId={row => row.id} rows={largeRows} zebra />
@@ -205,6 +213,7 @@ export const AppGridDump: Story = { name: 'Harborline grid dump', args: { scenar
 export const AppGroupedReport: Story = { name: 'Harborline grouped report', args: { scenarioId: 'data-grid.app-grouped-report' } }
 export const CompleteReplacement: Story = { name: 'Complete replacement', args: { scenarioId: 'data-grid.replacement-state' } }
 export const KeyboardAndFocus: Story = { name: 'Keyboard and focus', args: { scenarioId: 'data-grid.keyboard-focus' } }
+export const ColumnAlignment: Story = { name: 'Column alignment', args: { scenarioId: 'data-grid.column-alignment' } }
 export const BoundedLargeData: Story = { name: 'Bounded large data', args: { scenarioId: 'data-grid.large-data' } }
 export const PseudoLocale: Story = { name: 'Pseudo locale', args: { scenarioId: 'data-grid.locale-pseudo' } }
 export const ArabicRtl: Story = { name: 'Arabic RTL', args: { scenarioId: 'data-grid.locale-ar' } }

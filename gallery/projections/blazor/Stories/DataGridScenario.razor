@@ -6,7 +6,11 @@
       {
         <button type="button" @onclick="@(() => replacementRevision++)">Replace rows and columns</button>
       }
-      @if (IsLarge)
+      @if (ScenarioId == "data-grid.column-alignment")
+      {
+        <HarborlineDataGrid TRow="LargeRow" AccessibleLabel="Column alignment" Columns="@AlignmentColumns" GetRowId="@(row => row.Id)" Rows="@AlignmentRows" />
+      }
+      else if (IsLarge)
       {
         <HarborlineDataGrid TRow="LargeRow" AccessibleLabel="Large asset inventory" Columns="@LargeColumns" GetRowId="@(row => row.Id)" Rows="@LargeRows" Zebra />
       }
@@ -42,6 +46,7 @@
     ["data-grid.app-grouped-report"] = ("Harborline grouped report", "Three first-seen property groups retain every visible column and name mixed child values."),
     ["data-grid.replacement-state"] = ("Complete replacement", "Rows, columns, groups, focus, and expansion follow the latest caller state without stale content."),
     ["data-grid.keyboard-focus"] = ("Keyboard and focus", "One tab stop supports arrows, Home, End, corner navigation, and group disclosure."),
+    ["data-grid.column-alignment"] = ("Column alignment", "Short and long values retain aligned columns."),
     ["data-grid.large-data"] = ("Bounded large data", "Ten thousand rows and twenty columns preserve total-row semantics through a bounded rendered window."),
     ["data-grid.locale-pseudo"] = ("Pseudo locale", "Expanded caller labels remain readable and reachable without changing source order."),
     ["data-grid.locale-ar"] = ("Arabic RTL", "Direction and scrolling use logical edges while row, column, and grouping order remain caller-owned."),
@@ -76,6 +81,9 @@
 
   private static readonly IReadOnlyList<DataGridColumn<LargeRow>> LargeColumns = Enumerable.Range(1, 20)
     .Select(index => new DataGridColumn<LargeRow>($"column-{index}", $"Column {index}", row => row.Values[index - 1], RemovalPriority: 21 - index)).ToArray();
+  private static readonly IReadOnlyList<DataGridColumn<LargeRow>> AlignmentColumns = LargeColumns.Take(5).ToArray();
+  private static readonly IReadOnlyList<LargeRow> AlignmentRows = new[] { 20, 80 }
+    .Select(length => new LargeRow($"alignment-{length}", Enumerable.Repeat(new string('W', length), 5).ToArray())).ToArray();
   private static readonly IReadOnlyList<LargeRow> LargeRows = Enumerable.Range(1, 10_000)
     .Select(row => new LargeRow($"large-{row}", Enumerable.Range(1, 20).Select(column => $"R{row} C{column}").ToArray())).ToArray();
 
