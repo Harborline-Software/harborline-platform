@@ -1017,6 +1017,23 @@ public sealed class FormAcceptedRecordCommandTests
         AssertTerminalAudit(state, "accepted-command-refused", Worker, code, afterClaim: true);
     }
 
+    [Theory]
+    [InlineData(FormAcceptedCommandRevocationReason.Compromise, "records.command.revoked_compromise")]
+    [InlineData(FormAcceptedCommandRevocationReason.TenantSuspension, "records.command.revoked_tenant_suspension")]
+    public async Task HostFenceWinningRevocationPreventsEffect(FormAcceptedCommandRevocationReason reason, string code)
+    {
+        var state = await AcceptedAsync();
+        var sink = new HostFenceSink();
+        sink.Revocations.Add(new(reason, Now.AddMinutes(-1)));
+        var worker = await RevokingWorkerAsync(state, sink);
+
+        await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Empty(sink.Records.Executions);
+        var command = Assert.Single(state.Commands.Values).Command;
+        Assert.Equal(FormAcceptedCommandState.Refused, command.State);
+        Assert.Equal(code, command.RefusalCode);
+    }
     [Fact]
     public async Task EarliestNonOrdinaryRevocationDeterminesRefusalCode()
     {
@@ -1134,7 +1151,7 @@ public sealed class FormAcceptedRecordCommandTests
             options: new FormEngineOptions { AcceptedCommandWorkerId = Worker }, actorId: actorId);
 
     // The host's sink with its revocation record (ADR-0110 open item 6): the revocations are literal test state.
-    private sealed class RevokingSink : IFormProjectionSink, IFormAcceptedRecordBodies, IFormAcceptedCommandRevocations
+    private class RevokingSink : IFormProjectionSink, IFormAcceptedRecordBodies, IFormAcceptedCommandRevocations
     {
         public RecordsSink Records { get; } = new();
         public List<FormAcceptedCommandRevocation> Revocations { get; } = [];
@@ -1160,6 +1177,13 @@ public sealed class FormAcceptedRecordCommandTests
         }
     }
 
+    private sealed class HostFenceSink : RevokingSink, IFormAcceptedCommandFenceStore
+    {
+        public ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+            FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+            ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
     // The one terminal or quarantining transition's audit envelope beside the acceptance audit (review M1, R2-M1).
     private static void AssertTerminalAudit(InMemoryFormSubmissionState state, string operation, string actor, string code, bool afterClaim)
     {

@@ -723,8 +723,14 @@ internal sealed class FormAcceptedCommandExecution(
     {
         if (revocations is null) return null;
         var found = await revocations.FindAsync(new(row.Tenant, row.ActorId, claimed), cancellationToken).ConfigureAwait(false);
-        // The built-in fence port reads the persisted decision. Its valid claim is not re-decided by audit clocks.
-        if (revocations is IFormAcceptedCommandFenceStore) return null;
+        // A fence store returns retained winners; audit timestamps do not decide their order.
+        if (revocations is IFormAcceptedCommandFenceStore && found.Count > 0)
+            return found[0].Reason switch
+            {
+                FormAcceptedCommandRevocationReason.Compromise => FormAcceptedCommandAuthority.RevokedForCompromise,
+                FormAcceptedCommandRevocationReason.TenantSuspension => FormAcceptedCommandAuthority.RevokedForTenantSuspension,
+                _ => throw new InvalidOperationException("A fence lookup returned an unexpected revocation."),
+            };
         var claimedAt = claimed.StateChangedAt ?? throw new InvalidOperationException("A claimed command carries its claim instant.");
         var first = found
             .Where(revocation => revocation.Reason != FormAcceptedCommandRevocationReason.Ordinary && revocation.RevokedAt <= claimedAt)

@@ -1,6 +1,6 @@
 # T-616 / PR 591 fence handoff qualification
 
-Candidate: the commit containing this record, based on b831ae579fa4a240f86a32d75fff3cb484dc02d4.
+Candidate: 812208a38e327de4b8217d038f71d2b83c41209b, based on b831ae579fa4a240f86a32d75fff3cb484dc02d4.
 
 ADR-0110 open item 2 is the decision. Research: control ruling record R-0229 at `research/R-0229-how-does-the-host-prove-fence-order-between-a-revocation-and-a-claim/note.md` on harborline-control main, verified at dd7dcadaf76a28ecf9ebaa98198b42e2f03a5e0b.
 
@@ -18,7 +18,7 @@ Oracle: `BuiltInFencePreservesOrdinaryRevocationAndRefusesTenantSuspension` uses
 
 Oracle: existing `EarliestNonOrdinaryRevocationDeterminesRefusalCode` uses revision-20 compatibility semantics with independent compromise at Now-2, suspension at Now-1, the literal compromise code and zero effects.
 
-Interface history: revisions 22-24 remain unchanged. The 21-to-24 jump awaits the frozen-interface rule; no collapse or historical rewrite. Appended revision 25 describes the new seam and host obligations; catalog synchronized.
+Interface history at this candidate: revisions 22 to 25 await the frozen-interface rule; the diff adds a public port and runtime changes.
 
 ## Evidence
 
