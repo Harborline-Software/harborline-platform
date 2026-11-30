@@ -18,13 +18,13 @@
     "projections/blazor/ui/hlp.ui.data-grid.tests/DataGridLazyTests.cs": "37a6724b27862fd407c92cf761b07d067b0b9e5ce18aeeffd8578412062c4d34",
     "projections/blazor/ui/hlp.ui.data-grid.tests/DataGridLifecycleTests.cs": "e41233a44109ed7d4ab208d8ef08a1ed8e34471308134f965c95cde0b8b0eb7c",
     "projections/blazor/ui/hlp.ui.data-grid.tests/DataGridSelectionTests.cs": "8682b62eb5b860ca6b1bacae1982e771b5596a6a98bf100c6aece4b0ba2049ee",
-    "projections/blazor/ui/hlp.ui.data-grid.tests/DataGridTests.cs": "d5cb3c17be20c8619bb5bf4392e922b0cb87ef6889407707437914d614e0a76e",
+    "projections/blazor/ui/hlp.ui.data-grid.tests/DataGridTests.cs": "8bdd0814db4aaa8d353d5fd0fb96226c5337a3ce5bd627ea4a73fec9f64fd375",
     "projections/blazor/ui/hlp.ui.data-grid/DataGridTypes.cs": "33f8b91709586e1a30f4e8dcb2a1ee4c497e8f0205a489a924f672e98769d8b6",
-    "projections/blazor/ui/hlp.ui.data-grid/HarborlineDataGrid.razor": "7c3186217c25e203b7d40f63a90c1645faba833adde422c201e2bb080e3f58dd",
+    "projections/blazor/ui/hlp.ui.data-grid/HarborlineDataGrid.razor": "cccccab96095ca02ad33a1c82116aae5cb12d4ba09ee9f75ae2baee219fa447d",
     "projections/blazor/ui/hlp.ui.data-grid/wwwroot/data-grid-component.js": "8835a8dd32b2f1afb81b83aef7beb3efca333608384b339ab14b935854479475",
     "projections/react/ui/hlp.ui.data-grid/src/DataGrid.tsx": "78c0ca2ddac35184ec04f3a14c555bc1e02aee09b72312d33ceb1d9a57182fa0",
     "projections/react/ui/hlp.ui.data-grid/src/DataGrid.types.ts": "fa889499779e9e10d393930a5be409d48bf91ef3405382722a3ea6e6b3bf4495",
-    "projections/react/ui/hlp.ui.data-grid/src/__tests__/DataGrid.conformance.test.tsx": "9b5b18d17e222c2dc0f6914c7280f601b59929a9fe9af2d6470f49fcb0c3448a",
+    "projections/react/ui/hlp.ui.data-grid/src/__tests__/DataGrid.conformance.test.tsx": "70f266e97f0fec2a3c9669887e62b0157103a94d0a5f122f5b3d69950c4043cb",
     "projections/react/ui/hlp.ui.data-grid/src/__tests__/DataGrid.invariants.test.tsx": "9e93bd58dd2e268df24c19ea021f6b1ccd61fdd1d265236e01b31856a7755ef4",
     "projections/react/ui/hlp.ui.data-grid/src/__tests__/DataGrid.lazy.test.tsx": "3084c6fcad83510389554103472156deba8a9c0df7d67156d601b4929b61cee6",
     "projections/react/ui/hlp.ui.data-grid/src/__tests__/DataGrid.native.test.tsx": "3cbec367d5c8ea7d3df935578bf0103d1b790be2433faeb7dbadf6fd80c81cd4",
@@ -39,7 +39,7 @@
     "specs/modules/ui/hlp.ui.data-grid/interface.yaml": "502126f29cab4780cb097944152cfa165c8b918162d180ab1f685e45ff58b4d8",
     "specs/modules/ui/hlp.ui.data-grid/quality.yaml": "7be010880cb1a39aed9f91c3ad74742f7bb9df47a9c7e84aec6bc559710cf30d",
     "specs/modules/ui/hlp.ui.data-grid/scenarios.json": "68f16bef929215c9cbd494f4a441f2327d36e0e6233956bafd7468cd1b6d182d",
-    "specs/modules/ui/hlp.ui.data-grid/style.css": "9ae84850adc98a3d9e0492930ffc1c5bb444d94154df9790392861d90e54c9ce"
+    "specs/modules/ui/hlp.ui.data-grid/style.css": "f5525ad33f0162dcdceb2f42cf7b455461c04e2ffd6a8033094f9f53cfed50db"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

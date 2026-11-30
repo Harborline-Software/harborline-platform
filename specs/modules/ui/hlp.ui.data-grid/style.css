@@ -24,7 +24,7 @@
 
 .hl-data-grid__header,
 .hl-data-grid__viewport {
-  inline-size: max(100%, calc(var(--hl-data-grid-column-count) * 10rem));
+  inline-size: max(100%, calc(var(--hl-data-grid-column-count, 1) * 10rem));
 }
 
 /* The viewport scrolls vertically and reserves a stable scrollbar gutter; the header does not scroll
@@ -77,9 +77,9 @@
 
 .hl-data-grid__header-cell,
 .hl-data-grid__cell {
-  align-items: center;
+  align-content: center;
   border-inline-end: 1px solid var(--hl-data-grid-border);
-  display: flex;
+  display: block;
   min-block-size: 44px;
   min-inline-size: 0;
   overflow: hidden;
@@ -117,6 +117,8 @@
 }
 
 .hl-data-grid__group-cell {
+  align-items: center;
+  display: flex;
   min-block-size: 44px;
 }
 
@@ -160,6 +162,13 @@
   grid-template-columns: 1rem minmax(0, 1fr);
   gap: 0 0.5rem;
   padding-block: 0.25rem;
+}
+
+.hl-data-grid__group-cell-content {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hl-data-grid__row[data-children-state] .hl-data-grid__disclosure { grid-row: 1 / span 2; }

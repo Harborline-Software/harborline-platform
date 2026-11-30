@@ -59,9 +59,9 @@
     },
     {
       "scenarioId": "data-grid.column-alignment",
-      "sha256": "c8f2dcb108bc98771ae134111c5fc09c992ba1504bc40e79005d41e195e45d47",
-      "bytes": 15040,
-      "artifact": "../baselines/sha256/c8f2dcb108bc98771ae134111c5fc09c992ba1504bc40e79005d41e195e45d47.png"
+      "sha256": "08923727a2433d4a74af5ab57a7c0f6c6c5564b6ff2bdf8b95028158ed9b7a86",
+      "bytes": 13848,
+      "artifact": "../baselines/sha256/08923727a2433d4a74af5ab57a7c0f6c6c5564b6ff2bdf8b95028158ed9b7a86.png"
     }
   ]
 }

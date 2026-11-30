@@ -10,18 +10,33 @@ const bases = {
 
 async function openStory(page: Page, projection: Projection) {
   const base = bases[projection]
-  const index = projection === 'react'
-    ? await (await page.request.get(`${base}/index.json`)).json() as StoryIndex
-    : await readWithReload(page, base, 'BlazingStory.getStoryIndex()', async () => {
+  let index: StoryIndex
+  if (projection === 'react') {
+    let loaded: StoryIndex | undefined
+    await expect(async () => {
+      const response = await page.request.get(`${base}/index.json`)
+      expect(response.ok()).toBe(true)
+      loaded = await response.json() as StoryIndex
+    }).toPass({ intervals: [250, 500, 1_000], timeout: 5_000 })
+    index = loaded!
+  } else {
+    index = await readWithReload(page, base, 'BlazingStory.getStoryIndex()', async () => {
       await page.waitForFunction(() => {
         const host = globalThis as typeof globalThis & { BlazingStory?: { getStoryIndex?: unknown } }
         return typeof host.BlazingStory?.getStoryIndex === 'function'
       })
-      return page.evaluate(() => {
-        const host = globalThis as typeof globalThis & { BlazingStory: { getStoryIndex(): Promise<StoryIndex> } }
-        return host.BlazingStory.getStoryIndex()
-      })
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return await page.evaluate(() => {
+            const host = globalThis as typeof globalThis & { BlazingStory: { getStoryIndex(): Promise<StoryIndex> } }
+            return host.BlazingStory.getStoryIndex()
+          })
+        } catch (error) {
+          if (attempt === 2 || !String(error).includes('Resulting promise was garbage collected')) throw error
+        }
+      }
     }, 15_000)
+  }
   const entries = Object.values(index.entries).filter(entry => entry.type === 'story' && entry.title === 'Platform/Data Grid' && entry.name === 'Column alignment')
   expect(entries).toHaveLength(1)
   const grid = page.getByRole('grid', { name: 'Column alignment' })
@@ -34,17 +49,17 @@ for (const projection of ['react', 'blazor'] as const) {
   test(`${projection} aligns every cell with its header at both scroll edges and wide widths`, async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 720 })
     const grid = await openStory(page, projection)
-    await grid.evaluate(node => { (node.parentElement as HTMLElement).style.inlineSize = '1100px' })
     const headers = grid.locator('.hl-data-grid__header-cell')
     const rows = grid.locator('.hl-data-grid__row--leaf')
-    await expect(headers).toHaveCount(5)
     await expect(rows).toHaveCount(2)
     const scroller = grid.locator('.hl-data-grid__scroller')
-    for (const width of [500, 1100]) {
-      await scroller.evaluate((node, value) => { (node as HTMLElement).style.inlineSize = `${value}px` }, width)
-      for (const edge of width === 500 ? ['start', 'end'] : ['start']) {
+    for (const width of [900, 1100]) {
+      await page.evaluate(value => { document.documentElement.style.fontSize = value === 900 ? '32px' : '16px' }, width)
+      await grid.evaluate((node, value) => { (node.parentElement as HTMLElement).style.inlineSize = `${value}px` }, width)
+      await expect(headers).toHaveCount(5)
+      for (const edge of width === 900 ? ['start', 'end'] : ['start']) {
         await scroller.evaluate((node, value) => { node.scrollLeft = value === 'start' ? 0 : node.scrollWidth }, edge)
-        if (width === 500) {
+        if (width === 900) {
           expect(await scroller.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
           if (edge === 'end') expect(await scroller.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
         }
@@ -64,6 +79,10 @@ for (const projection of ['react', 'blazor'] as const) {
     await expect(long).toHaveText('W'.repeat(80))
     expect(await long.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
     await expect(long).toHaveCSS('text-overflow', 'ellipsis')
-    await expect(rows.first().locator('[role="gridcell"]').first()).toHaveText('W'.repeat(20))
+    await expect(long).toHaveCSS('display', 'block')
+    await expect(headers.first()).toHaveCSS('display', 'block')
+    const short = rows.first().locator('[role="gridcell"]').first()
+    await expect(short).toHaveText('i'.repeat(20))
+    expect(await short.evaluate(node => node.scrollWidth)).toBe(await short.evaluate(node => node.clientWidth))
   })
 }

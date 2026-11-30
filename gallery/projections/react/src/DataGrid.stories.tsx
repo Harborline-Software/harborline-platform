@@ -128,7 +128,7 @@ function DataGridFixture({ scenarioId }: { scenarioId: ScenarioId }) {
 
   if (scenarioId === 'data-grid.column-alignment') {
     const columns = largeColumns.slice(0, 5)
-    const rows: readonly LargeRow[] = [20, 80].map(length => ({ id: `alignment-${length}`, values: Array.from({ length: 5 }, () => 'W'.repeat(length)) }))
+    const rows: readonly LargeRow[] = [20, 80].map(length => ({ id: `alignment-${length}`, values: Array.from({ length: 5 }, () => (length === 20 ? 'i' : 'W').repeat(length)) }))
     return <DataGrid accessibleName="Column alignment" columns={columns} getRowId={row => row.id} rows={rows} />
   }
 

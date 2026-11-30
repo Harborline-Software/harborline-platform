@@ -83,7 +83,7 @@
     .Select(index => new DataGridColumn<LargeRow>($"column-{index}", $"Column {index}", row => row.Values[index - 1], RemovalPriority: 21 - index)).ToArray();
   private static readonly IReadOnlyList<DataGridColumn<LargeRow>> AlignmentColumns = LargeColumns.Take(5).ToArray();
   private static readonly IReadOnlyList<LargeRow> AlignmentRows = new[] { 20, 80 }
-    .Select(length => new LargeRow($"alignment-{length}", Enumerable.Repeat(new string('W', length), 5).ToArray())).ToArray();
+    .Select(length => new LargeRow($"alignment-{length}", Enumerable.Repeat(new string(length == 20 ? 'i' : 'W', length), 5).ToArray())).ToArray();
   private static readonly IReadOnlyList<LargeRow> LargeRows = Enumerable.Range(1, 10_000)
     .Select(row => new LargeRow($"large-{row}", Enumerable.Range(1, 20).Select(column => $"R{row} C{column}").ToArray())).ToArray();
 
