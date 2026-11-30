@@ -68,7 +68,7 @@ async Task ProveAuthoredAndBoundQuery()
     // there over the same registers, so the publish below is re-admitted inside the store, and the record type it reads is
     // published first. Its fields pin the host's admitted text kind, so the Title role is checked at the commit (T-1177).
     var registers = new ViewAdmissionRegisters(
-        await kinds.ListAsync(), [new("work.count", ["format"])], new ViewExpressionFunctionRegistry(), [], ["work.open"], [],
+        await kinds.ListAsync(), [new("work.count", ["format"])], new ViewExpressionFunctionRegistry(), [new("helm.counter", [])], ["work.open"], [],
         [QueryFieldKinds.Text, QueryFieldKinds.Integer], ViewsExpressionEnvironment.Admitted);
     var shared = new InMemoryVersionedDefinitionStore(
         new Dictionary<DefinitionKind, DefinitionAdmission>
@@ -106,7 +106,8 @@ async Task ProveAuthoredAndBoundQuery()
     }
     catch (ViewDefinitionAdmissionException error)
     {
-        Check(error.Refusals.Count == 1 && error.Refusals[0].Code == "view_definition.widget_unknown", "unknown widget refusal");
+        Check(error.Refusals.Count == 1 && error.Refusals[0].Code == "view_definition.widget_unknown"
+            && error.Refusals[0].Pointer == "/binding/widget/widget", "unknown widget refusal");
     }
     var authoring = new ViewDefinitionAuthoring(
         new ViewDefinitionAdmission(
@@ -116,8 +117,9 @@ async Task ProveAuthoredAndBoundQuery()
             new ViewExpressionFunctionRegistry(),
             interactions, ViewsExpressionEnvironment.Admitted),
         store);
-    await authoring.CreateDraftAsync(new(definition, binding));
+    await authoring.CreateDraftAsync(new(definition, knownWidget));
     var published = await store.PublishAsync("team-a", "work.queue", "1.0.0");
+    Check(published.Binding.Widget?.Widget == "helm.counter", "Helm widget survives shared store publication");
 
     var access = new AccessProvider(new FixtureAuthorizationGate());
     var accessClock = new FixedTimeProvider(FixtureAuthorizationGate.Epoch);
