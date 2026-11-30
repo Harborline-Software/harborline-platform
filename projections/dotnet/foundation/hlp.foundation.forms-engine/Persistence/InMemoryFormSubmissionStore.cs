@@ -242,6 +242,9 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
         finally { _state.Gate.Release(); }
     }
 
+    // Test scheduling seam: invoked while the existing gate is held, before the state read.
+    internal Func<ValueTask>? AcceptedCommandFenceEntered { get; set; }
+
     /// <inheritdoc />
     public async ValueTask<FormAcceptedCommandTransition?> ClaimAcceptedCommandAsync(string commandId, string workerId, DateTimeOffset at, CancellationToken cancellationToken = default)
     {
@@ -250,6 +253,7 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
         await EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (AcceptedCommandFenceEntered is { } entered) await entered().ConfigureAwait(false);
             if (!_state.Commands.TryGetValue(commandId, out var entry)) return null;
             if (entry.Command.State != FormAcceptedCommandState.Pending) return new(FormSubmissionStoreModel.Clone(entry.Command), false);
             return new(Transition(entry, entry.Command with
@@ -274,6 +278,7 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
         await EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (AcceptedCommandFenceEntered is { } entered) await entered().ConfigureAwait(false);
             if (!_state.Commands.TryGetValue(commandId, out var entry) || entry.Tenant != tenant) return null;
             // Commit order under the existing gate decides; recordedAt is never an order witness.
             if (entry.Command.State != FormAcceptedCommandState.Pending || reason == FormAcceptedCommandRevocationReason.Ordinary)

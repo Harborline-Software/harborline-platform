@@ -19,6 +19,77 @@ public sealed class FormAcceptedCommandFenceHandoffTests
     private static readonly TenantId Tenant = new("tenant-engine");
 
     [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public async Task ContendedFenceRereadsWinnerUnderGateAndRetainsIt(bool journal, bool revocationFirst)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"forms-fence-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var state = new InMemoryFormSubmissionState();
+        IFormSubmissionTransactionStore Open() => journal
+            ? new FileJournalFormSubmissionStore(new() { JournalPath = Path.Combine(directory, "submission.hlfj") })
+            : new InMemoryFormSubmissionStore(state);
+        IFormSubmissionTransactionStore store = Open();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            var submitter = await AcceptingAsync(storeDecorator: _ => store);
+            using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+            await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "contended-fence"));
+            var row = Assert.Single(await store.LeasePendingAsync(1));
+            await store.ReleaseProjectionLeaseAsync(row.OutboxId);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            async ValueTask PauseWinner()
+            {
+                entered.SetResult();
+                await release.Task;
+            }
+            void SetHook(Func<ValueTask>? hook)
+            {
+                if (store is FileJournalFormSubmissionStore durable) durable.AcceptedCommandFenceEntered = hook;
+                else ((InMemoryFormSubmissionStore)store).AcceptedCommandFenceEntered = hook;
+            }
+            SetHook(PauseWinner);
+            Task<FormAcceptedCommandTransition?> Claim() => ((IFormAcceptedCommandStore)store)
+                .ClaimAcceptedCommandAsync(row.OutboxId, Worker, Now).AsTask();
+            Task<FormAcceptedCommandTransition?> Revoke() => ((IFormAcceptedCommandFenceStore)store)
+                .RevokeAcceptedCommandAsync(Tenant, row.OutboxId, FormAcceptedCommandRevocationReason.Compromise,
+                    Worker, Now.AddMinutes(60), "host-fence-refusal"u8.ToArray()).AsTask();
+            var winner = revocationFirst ? Revoke() : Claim();
+            await entered.Task;
+            SetHook(null);
+            // Async methods run synchronously to their first incomplete await. The winner holds the gate;
+            // this call queues the loser at EnterAsync, after any mutant's outside-gate Pending read.
+            var loser = revocationFirst ? Claim() : Revoke();
+            try { Assert.False(loser.IsCompleted); }
+            finally { release.TrySetResult(); }
+            var winning = (await winner)!;
+            var losing = (await loser)!;
+            // Oracle: ADR-0110 open item 2: earlier committed revocation fences claim; earlier claim stands.
+            Assert.True(winning.Changed);
+            Assert.False(losing.Changed);
+            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Claimed, losing.Command.State);
+            (store as IDisposable)?.Dispose();
+            store = Open();
+            var retained = (await ((IFormAcceptedCommandStore)store).GetAcceptedCommandAsync(Tenant, row.OutboxId))!;
+            Assert.Equal(revocationFirst ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Claimed, retained.State);
+            Assert.Equal(revocationFirst ? "host-fence-refusal"u8.ToArray() : ExpectedAcceptanceSnapshot(), retained.StateSnapshot.ToArray());
+            var sink = new RecordsSink();
+            var worker = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery", storeDecorator: _ => store);
+            await worker.Engine.RecoverProjectionsAsync(10);
+            Assert.Equal(revocationFirst ? 0 : 1, sink.Records.Count);
+        }
+        finally
+        {
+            release.TrySetResult();
+            (store as IDisposable)?.Dispose();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData(false, true, -60)]
     [InlineData(false, true, 60)]
     [InlineData(false, false, -60)]
