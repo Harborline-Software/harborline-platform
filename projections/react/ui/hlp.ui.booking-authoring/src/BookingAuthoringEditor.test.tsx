@@ -26,6 +26,53 @@ const replay = (steps: readonly FixtureStep[]) => { for (const step of steps) { 
 const resourceDraft = (body: Record<string, unknown>, extra: Partial<BookingDraft> = {}): BookingDraft => ({ identity: 'resource.room', versionId: '1.0.0', expectedRevision: '3', body: { kind: 'resource', ...body }, ...extra })
 
 describe('hlp.ui.booking-authoring (T-606/member-editors)', () => {
+  it('a host echo clears a pending replacement without overwriting local edits', () => {
+    const draft = resourceDraft({ name: 'Room' })
+    const { view, changes } = editor(draft)
+    type('Name', 'Local')
+    view.rerender(<BookingAuthoringEditor value={{ ...draft, expectedRevision: '4' }} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    view.rerender(<BookingAuthoringEditor value={{ ...draft }} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('Name')).toHaveValue('Local')
+  })
+
+  it('an invalid initial revision can be followed by an acceptable host draft', () => {
+    const draft = resourceDraft({ name: 'Room' }, { expectedRevision: '03' })
+    const { view, changes } = editor(draft)
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    view.rerender(<BookingAuthoringEditor value={resourceDraft({ name: 'Accepted' })} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.getByLabelText('Name')).toHaveValue('Accepted')
+    type('Name', 'Edited')
+    expect(changes[0].draft.body).toEqual({ kind: 'resource', name: 'Edited' })
+  })
+
+  it('choosing pool preserves an existing pool size in the emitted draft', () => {
+    const { last } = editor(resourceDraft({ capacity_kind: 'exclusive', pool_size: 7 }))
+    type('Capacity', 'pool')
+    expect(last().draft.body).toEqual({ kind: 'resource', capacity_kind: 'pool', pool_size: 7 })
+  })
+
+  it('a non-numeric stored duration renders as an empty input', () => {
+    editor({ identity: 'bookable.x', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: ['invalid'] } })
+    expect(screen.getByLabelText('Duration 1 minutes')).toHaveValue(null)
+  })
+
+  it('a Bookable shows its name and the visible numbered duration labels', () => {
+    editor({ identity: 'bookable.x', versionId: '1', body: { kind: 'bookable', name: 'Class', duration_intervals_minutes: [30, 60] } })
+    expect(screen.getByLabelText('Name')).toHaveValue('Class')
+    expect(screen.getByText('Duration 1 minutes', { selector: 'label' })).toBeInTheDocument()
+    expect(screen.getByText('Duration 2 minutes', { selector: 'label' })).toBeInTheDocument()
+  })
+
+  it('a new definition offers both kinds before selection', () => {
+    editor({ identity: '', versionId: '', body: {} })
+    const kind = screen.getByLabelText('Definition kind')
+    expect(kind).toBeEnabled()
+    expect(kind).toHaveValue('')
+    expect(within(kind).getAllByRole('option').map(option => option.textContent)).toEqual(['Choose a definition kind', 'Resource', 'Bookable'])
+  })
+
   it('booking-eng-20, booking-auth-1, -2, -3, -5: a Resource authored from nothing is exactly the fixture body, envelope carried unchanged', () => {
     const item = fixtureCase('booking-authoring.resource-from-nothing')
     const { last } = editor(item.input.draft)
