@@ -317,6 +317,9 @@ internal static class HarborlineJsonLogic
             if (v.TryGetValue<string>(out var s)) return MoneyDecimal.Parse(s);
             if (v.TryGetValue<long>(out var l)) return MoneyDecimal.FromInteger(l);
             if (v.TryGetValue<int>(out var iv)) return MoneyDecimal.FromInteger(iv);
+            // T-588: an integer token beyond long keeps its exact digits for money; a generic
+            // result is a double and has no token, so it falls through to its exact double below.
+            if (v.TryGetValue<JsonElement>(out var token) && IsIntegerToken(token.GetRawText())) return MoneyDecimal.Parse(token.GetRawText());
             // Reject non-integer JSON numbers: float parsing cannot recover exact decimal cross-tier.
             if (v.TryGetValue<double>(out var d) && double.IsFinite(d) && d == Math.Floor(d))
             {
@@ -327,6 +330,10 @@ internal static class HarborlineJsonLogic
         }
         throw new FormatException("money operand must be a decimal string or an integer");
     }
+
+    // RFC 8259 section 6: an integer token is [ minus ] int, with no fraction or exponent.
+    private static bool IsIntegerToken(string raw)
+        => !raw.AsSpan(raw.StartsWith('-') ? 1 : 0).ContainsAnyExceptInRange('0', '9');
 
     internal static JsonNode DateAdd(List<JsonNode?> args, EvalContext ctx)
     {

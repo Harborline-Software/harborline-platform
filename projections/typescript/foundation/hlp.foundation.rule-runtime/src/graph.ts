@@ -25,6 +25,7 @@ import {
 import type { ContextAdapter, RuleEvalScope } from './context-adapter.js'
 import { evaluate, isTruthy, toNumber } from './jsonlogic.js'
 import { MoneyDecimal } from './money-decimal.js'
+import { isIntegerToken } from './integer-token.js'
 
 const computedExports = new WeakMap<object, ComputedValue>()
 const outcomeExports = new WeakMap<object, RuleOutcome>()
@@ -893,7 +894,7 @@ function assertInstanceStructure(fields: Record<string, Json>, tables: Record<st
   }
   const visit = (value: Json, containerDepth: number): void => {
     addNode()
-    if (value === null || typeof value !== 'object') return
+    if (value === null || typeof value !== 'object' || isIntegerToken(value)) return
     if (containerDepth + 1 > INPUT_MAX_DEPTH) throw new RangeError('rule instance exceeds depth ceiling')
     if (Array.isArray(value)) {
       for (const child of value) visit(child, containerDepth + 1)

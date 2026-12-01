@@ -1,3 +1,4 @@
+import { isIntegerToken, keepIntegerToken, nearestDouble } from './integer-token.js'
 import type { Json } from './model.js'
 
 /**
@@ -22,7 +23,7 @@ export function parseBoundedJsonText(jsonText: string, label: string): Json {
   if (utf8ByteLength(jsonText) > INPUT_MAX_UTF8_BYTES) throw new RangeError(`${label} exceeds byte ceiling`)
   let parsed: unknown
   try {
-    parsed = JSON.parse(jsonText)
+    parsed = JSON.parse(jsonText, keepIntegerToken)
   } catch (error) {
     throw new TypeError(`${label} is not valid JSON`, { cause: error })
   }
@@ -110,6 +111,7 @@ export class JsonStringifyByteCounter {
 
   countValue(value: Json): void {
     if (value === null) { this.addPunctuation(4); return }
+    if (isIntegerToken(value)) { this.addPunctuation(String(nearestDouble(value)).length); return }
     switch (typeof value) {
       case 'string': this.countString(value); return
       case 'boolean': this.addPunctuation(value ? 4 : 5); return
@@ -147,7 +149,7 @@ function validateJsonEnvelope(value: unknown, label: string): void {
   const visit = (current: unknown, containerDepth: number): void => {
     if (++nodes > INPUT_MAX_NODES) throw new RangeError(`${label} exceeds node ceiling`)
     if (typeof current === 'string' && !isWellFormed(current)) throw new TypeError(loneSurrogate(label))
-    if (current === null || typeof current === 'string' || typeof current === 'number' || typeof current === 'boolean') return
+    if (current === null || typeof current === 'string' || typeof current === 'number' || typeof current === 'boolean' || isIntegerToken(current)) return
     if (Array.isArray(current)) {
       if (containerDepth + 1 > INPUT_MAX_DEPTH) throw new RangeError(`${label} exceeds depth ceiling`)
       for (const child of current) visit(child, containerDepth + 1)

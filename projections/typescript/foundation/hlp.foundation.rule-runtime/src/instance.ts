@@ -1,6 +1,7 @@
 import type { Json } from './model.js'
 import { Codes } from './codes.js'
 import { parseBoundedJsonText } from './input-envelope.js'
+import { isIntegerToken } from './integer-token.js'
 
 const instanceBrand = new WeakSet<object>()
 const valueBrand = new WeakSet<object>()
@@ -34,9 +35,9 @@ export class RuleRowSnapshot {
 
   static fromJsonText(jsonText: string): RuleRowSnapshot {
     const parsed: unknown = parseBoundedJsonText(jsonText, 'rule row')
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new TypeError('rule row must be a JSON object')
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || isIntegerToken(parsed)) throw new TypeError('rule row must be a JSON object')
     const value = parsed as Record<string, Json>
-    if (typeof value.id !== 'string' || value.fields === null || typeof value.fields !== 'object' || Array.isArray(value.fields))
+    if (typeof value.id !== 'string' || value.fields === null || typeof value.fields !== 'object' || Array.isArray(value.fields) || isIntegerToken(value.fields))
       throw new TypeError('rule row must contain id and fields')
     const snapshot = new RuleRowSnapshot()
     rowBrand.add(snapshot)
@@ -61,11 +62,11 @@ export class RuleInstance {
   /** Parses and owns an inert instance before it crosses into graph evaluation. */
   static fromJsonText(jsonText: string): RuleInstance {
     const json: unknown = parseBoundedJsonText(jsonText, 'rule instance')
-    if (json === null || typeof json !== 'object' || Array.isArray(json)) throw new TypeError('rule instance must be a JSON object')
+    if (json === null || typeof json !== 'object' || Array.isArray(json) || isIntegerToken(json)) throw new TypeError('rule instance must be a JSON object')
     const fields = emptyRecord<Json>()
     const tables = emptyRecord<RuleRow[]>()
     for (const [key, value] of Object.entries(json as Record<string, Json>)) {
-      if (Array.isArray(value) && value.length > 0 && value.every((e) => typeof e === 'object' && e !== null && !Array.isArray(e))) {
+      if (Array.isArray(value) && value.length > 0 && value.every((e) => typeof e === 'object' && e !== null && !Array.isArray(e) && !isIntegerToken(e))) {
         const rows: RuleRow[] = value.map((el, i) => {
           const rowObj = el as Record<string, Json>
           const id = typeof rowObj['_id'] === 'string' ? rowObj['_id'] : String(i)
@@ -119,7 +120,8 @@ export function detachJson(value: Json): Json {
 
 function cloneJson(value: Json): Json {
   if (Array.isArray(value)) return value.map(cloneJson)
-  if (value !== null && typeof value === 'object') return cloneRecord(value as Record<string, Json>)
+  // An exact integer token (integer-token.ts) is a frozen scalar, kept as itself.
+  if (value !== null && typeof value === 'object' && !isIntegerToken(value)) return cloneRecord(value as Record<string, Json>)
   return value
 }
 
