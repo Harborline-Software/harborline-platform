@@ -130,6 +130,7 @@ public sealed class RecordStructuredListDefinitionTests
         { "both targets", Part("party", "eam.party", "eam.ghosts"), "records.reference.target_ambiguous", Part1 },
         { "blank trait", Part("party", "eam.party", trait: " "), "records.reference.trait_invalid", Part1 + "/required_trait_id" },
         { "unpublished target", Part("party", "eam.ghost"), "records.reference.target_unresolved", Part1 + "/target_type_id" },
+        { "trait the target lacks", Part("party", "eam.party", trait: "contactable"), "records.reference.trait_absent", Part1 + "/required_trait_id" },
     };
 
     // T-618: the preview resolves only the edges a refused body soundly reaches, so a part reference admission refuses
@@ -243,6 +244,14 @@ public sealed class RecordStructuredListDefinitionTests
         + """{"field_key":"p","display_name":"P","reference":{"target_type_id":"eam.meter","cardinality":"one","on_delete":"block","pin":{"package_id":"eam-core","definition_id":"eam.meter","version":"1.0.0","interface_version":1}}}]}""",
         ListPath + "/parts/1/reference/pin/digest")]
     [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"r","display_name":"R","structured_list":{"parts":[]}}]}""", ListPath + "/parts/0/structured_list/constraints")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"r","display_name":"R","defaults_provenance":{"kind_version":"1.0.0"}}]}""", ListPath + "/parts/0/defaults_provenance/kind_id")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"p","display_name":"P","reference":{"target_type_id":"eam.meter","cardinality":"one","on_delete":"block","pin":{"definition_id":"eam.meter","version":"1.0.0","digest":"d","interface_version":1}}}]}""", ListPath + "/parts/0/reference/pin/package_id")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"p","display_name":"P","reference":{"target_type_id":"eam.meter","cardinality":"one","on_delete":"block","pin":{"package_id":"eam-core","version":"1.0.0","digest":"d","interface_version":1}}}]}""", ListPath + "/parts/0/reference/pin/definition_id")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"p","display_name":"P","reference":{"target_type_id":"eam.meter","cardinality":"one","on_delete":"block","pin":{"package_id":"eam-core","definition_id":"eam.meter","digest":"d","interface_version":1}}}]}""", ListPath + "/parts/0/reference/pin/version")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"r","display_name":"R","binding":{"kind":{"version":"1.0.0","parameters":{}},"constraints":""" + Bound + "}}]}", ListPath + "/parts/0/binding/kind/kind_id")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"r","display_name":"R","binding":{"kind":{"kind_id":"text","parameters":{}},"constraints":""" + Bound + "}}]}", ListPath + "/parts/0/binding/kind/version")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"r","display_name":"R","binding":{"kind":{"kind_id":"text","version":"1.0.0"},"constraints":""" + Bound + "}}]}", ListPath + "/parts/0/binding/kind/parameters")]
+    [InlineData("""{"constraints":""" + Bound + ""","parts":[{"field_key":"r","display_name":"R","binding":{"kind":""" + Kind + ""","constraints":{"required":false,"minimum_count":0,"maximum_count":2}}}]}""", ListPath + "/parts/0/binding/constraints/read_role_ids")]
     public async Task a_structured_list_missing_a_required_member_is_refused_before_any_write(string list, string pointer)
     {
         var host = Host();
