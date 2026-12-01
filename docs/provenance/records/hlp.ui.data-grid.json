@@ -39,7 +39,7 @@
     "specs/modules/ui/hlp.ui.data-grid/interface.yaml": "502126f29cab4780cb097944152cfa165c8b918162d180ab1f685e45ff58b4d8",
     "specs/modules/ui/hlp.ui.data-grid/quality.yaml": "7be010880cb1a39aed9f91c3ad74742f7bb9df47a9c7e84aec6bc559710cf30d",
     "specs/modules/ui/hlp.ui.data-grid/scenarios.json": "68f16bef929215c9cbd494f4a441f2327d36e0e6233956bafd7468cd1b6d182d",
-    "specs/modules/ui/hlp.ui.data-grid/style.css": "8b505ac1e953f2f9d2e976b0ce7c9b770732aa0270e3ff6c6dd3801c3cf8faea"
+    "specs/modules/ui/hlp.ui.data-grid/style.css": "4bd826886d8186b4481e2be8a1536730c9fcc879edda06a1fae7605b5bc128d2"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

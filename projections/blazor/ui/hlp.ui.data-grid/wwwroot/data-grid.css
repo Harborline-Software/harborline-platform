@@ -24,7 +24,6 @@
   overflow-x: auto;
 }
 
-.hl-data-grid__header,
 .hl-data-grid__viewport {
   inline-size: 100%;
   min-inline-size: max-content;
@@ -37,13 +36,16 @@
    offset, which is why an earlier pass measured columns 0, 7 and 19 as identical and found nothing.
    Reserving the same gutter on the header makes the two boxes the same width. */
 .hl-data-grid__header {
+  contain: inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
   overflow-y: scroll;
+  scrollbar-color: transparent transparent;
   scrollbar-gutter: stable;
 }
 
 /* The header reserves the gutter but never scrolls, so its scrollbar must not paint. */
-.hl-data-grid__header::-webkit-scrollbar,
-.hl-data-grid__viewport::-webkit-scrollbar { background: transparent; }
+.hl-data-grid__header::-webkit-scrollbar { background: transparent; }
 .hl-data-grid__header::-webkit-scrollbar-thumb { background: transparent; }
 
 .hl-data-grid__viewport {
@@ -51,6 +53,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-color: var(--hl-data-grid-foreground) var(--hl-data-grid-background);
   scrollbar-gutter: stable;
 }
 

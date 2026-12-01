@@ -46,24 +46,45 @@ async function openStory(page: Page, projection: Projection) {
 }
 
 for (const projection of ['react', 'blazor'] as const) {
-  test(`${projection} keeps the last cells reachable with a classic scrollbar`, async ({ page }) => {
+  for (const [mode, scrollbarWidth] of [['classic', 15], ['overlay', 0]] as const) {
+  test(`${projection} keeps the last cells reachable with a ${mode} scrollbar`, async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 720 })
     const grid = await openStory(page, projection)
-    await page.addStyleTag({ content: '::-webkit-scrollbar { width: 15px; }' })
     await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
     await grid.evaluate(node => { (node.parentElement as HTMLElement).style.inlineSize = '900px' })
     await expect(grid.locator('.hl-data-grid__header-cell')).toHaveCount(5)
+    const viewport = grid.locator('.hl-data-grid__viewport')
+    const colors = await viewport.evaluate(node => getComputedStyle(node).scrollbarColor)
+    const channels = [...colors.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)].map(match => match.slice(1).map(Number))
+    expect(channels).toHaveLength(2)
+    const luminance = (rgb: number[]) => rgb.map(value => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }).reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i]!, 0)
+    const light = channels.map(luminance).sort((a, b) => a - b)
+    expect((light[1]! + 0.05) / (light[0]! + 0.05)).toBeGreaterThanOrEqual(3)
+    await page.addStyleTag({ content: `.hl-data-grid__header, .hl-data-grid__viewport { scrollbar-color: auto; } ::-webkit-scrollbar { width: ${scrollbarWidth}px; }` })
+    const headers = grid.locator('.hl-data-grid__header-cell')
+    await headers.first().evaluate(node => { node.textContent = 'W'.repeat(80) })
     const scroller = grid.locator('.hl-data-grid__scroller')
+    // Five 10rem tracks at 32px, plus at most a 15px classic gutter.
+    expect(await scroller.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(1615)
+    expect(await headers.first().evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+    await expect(headers.first()).toHaveCSS('text-overflow', 'ellipsis')
     await scroller.evaluate(node => { node.scrollLeft = node.scrollWidth })
     expect(await scroller.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
-    const viewport = grid.locator('.hl-data-grid__viewport')
-    expect(await viewport.evaluate(node => (node as HTMLElement).offsetWidth - node.clientWidth)).toBe(15)
+    expect(await viewport.evaluate(node => (node as HTMLElement).offsetWidth - node.clientWidth)).toBe(scrollbarWidth)
+    const cells = grid.locator('.hl-data-grid__row--leaf').first().locator('[role="gridcell"]')
+    for (let column = 0; column < 5; column++) {
+      const header = await headers.nth(column).boundingBox()
+      const cell = await cells.nth(column).boundingBox()
+      expect(Math.abs(cell!.x - header!.x)).toBeLessThanOrEqual(1)
+      expect(Math.abs(cell!.width - header!.width)).toBeLessThanOrEqual(1)
+    }
     const right = await viewport.evaluate(node => node.getBoundingClientRect().left + node.clientLeft + node.clientWidth)
     for (const cell of [grid.locator('.hl-data-grid__header-cell').last(), grid.locator('.hl-data-grid__row--leaf').first().locator('[role="gridcell"]').last()]) {
       const box = await cell.boundingBox()
       expect(box!.x + box!.width).toBeLessThanOrEqual(right + 1)
     }
   })
+  }
 
   test(`${projection} aligns every cell with its header at both scroll edges and wide widths`, async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 720 })
