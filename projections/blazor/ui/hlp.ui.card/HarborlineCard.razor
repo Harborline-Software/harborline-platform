@@ -2,7 +2,7 @@
 @inherits HarborlineComponentBase
 
 <CascadingValue Value="Context" IsFixed="false">
-<div class="@CombineClasses("hl-card")" style="@CombineStyles()" @attributes="AdditionalAttributes"
+<div class="@CombineClasses("hl-card")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes"
      data-hl-variant="@Name(Appearance)" data-hl-padding="@PaddingName" data-hl-orientation="@Name(Orientation)"
      data-hl-separators="@Separators.ToString().ToLowerInvariant()">@ChildContent</div>
 </CascadingValue>

@@ -17,6 +17,22 @@ public sealed class CardTests : BunitContext
         Assert.Null(cut.Find(".hl-card").GetAttribute("role"));
     }
 
+    // T-1317 page-card-projection-parity and T-1316: the React lane (Card.parity.test.tsx) asserts these same literals.
+    [Fact]
+    public void MarkupMatchesTheSharedLiteral()
+    {
+        var cut = Render<HarborlineCard>(p => p.AddChildContent<HarborlineCardHeader>(h => h.AddChildContent<HarborlineCardTitle>(t => t.AddChildContent("Inspection summary"))).AddChildContent<HarborlineCardContent>(c => c.AddChildContent("Three rooms remain ready for review.")));
+        cut.MarkupMatches("<div class=\"hl-card\" data-hl-variant=\"outlined\" data-hl-padding=\"md\" data-hl-orientation=\"vertical\" data-hl-separators=\"false\"><div class=\"hl-card__header\" data-hl-padding=\"md\"><h3 class=\"hl-card__title\">Inspection summary</h3></div><div class=\"hl-card__content\" data-hl-flex=\"false\" data-hl-padding=\"md\">Three rooms remain ready for review.</div></div>");
+        Assert.DoesNotContain("style", cut.Markup);
+    }
+
+    [Fact]
+    public void RegionsOutsideACardDefaultToMediumPadding()
+    {
+        Render<HarborlineCardHeader>(p => p.AddChildContent("Header")).MarkupMatches("<div class=\"hl-card__header\" data-hl-padding=\"md\">Header</div>");
+        Render<HarborlineCardContent>(p => p.AddChildContent("Body")).MarkupMatches("<div class=\"hl-card__content\" data-hl-flex=\"false\" data-hl-padding=\"md\">Body</div>");
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.card")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.card", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
