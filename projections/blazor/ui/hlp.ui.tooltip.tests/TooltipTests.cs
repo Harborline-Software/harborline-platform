@@ -7,6 +7,39 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class TooltipTests : BunitContext
 {
+    private const string ModulePath = "./_content/Harborline.UIAdapters.Blazor/tooltip.js";
+    private readonly BunitJSModuleInterop module;
+
+    public TooltipTests()
+    {
+        module = JSInterop.SetupModule(ModulePath);
+        module.SetupVoid("contain", _ => true);
+    }
+
+    [Fact]
+    public void DefaultTriggerCarriesTheTooltipButtonLookAndACallerClassReplacesIt()
+    {
+        var plain = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger()));
+        Assert.Equal("hl-tooltip__button", plain.Find("button").GetAttribute("class"));
+
+        var styled = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger("hl-icon-button")));
+        Assert.Equal("hl-icon-button", styled.Find("button").GetAttribute("class"));
+    }
+
+    [Fact]
+    public void AnOpenBubbleIsHandedToTheModuleToStayInsideTheViewport()
+    {
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.ChildContent, Trigger()));
+        var call = module.VerifyInvoke("contain");
+        Assert.Equal(cut.Find("[role=tooltip]").GetAttribute("blazor:elementreference"), Assert.IsType<ElementReference>(call.Arguments[0]).Id);
+    }
+
+    [Fact]
+    public void AClosedTooltipNeverCallsTheModule()
+    {
+        Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger()));
+        module.VerifyNotInvoke("contain");
+    }
     [Fact]
     public void ActualTriggerOwnsDescriptionAndCombinedHoverFocusOwnership()
     {
@@ -39,14 +72,38 @@ public sealed class TooltipTests : BunitContext
         SharedFixtureBatch.Run(caseId, rawFixture, () => {
             var raw = SharedFixtureBatch.Current; if (string.IsNullOrWhiteSpace(raw)) return;
             using var fixture = System.Text.Json.JsonDocument.Parse(raw); Assert.StartsWith("tooltip.", fixture.RootElement.GetProperty("id").GetString());
+            var input = fixture.RootElement.GetProperty("input");
+            var expected = fixture.RootElement.GetProperty("expected");
+            switch (caseId)
+            {
+                case "tooltip.content-width":
+                    var bubble = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Repo("specs/modules/ui/hlp.ui.tooltip/style.css")), @"\.hl-tooltip__content \{([^}]*)\}").Groups[1].Value;
+                    Assert.Matches($@"(^|\s)inline-size: {expected.GetProperty("inlineSize").GetString()};", bubble);
+                    Assert.Contains($"max-inline-size: {expected.GetProperty("maxInlineSize").GetString()};", bubble, StringComparison.Ordinal);
+                    Assert.Equal(expected.GetProperty("wrapsPerCharacter").GetBoolean(), bubble.Contains("overflow-wrap: anywhere", StringComparison.Ordinal));
+                    return;
+                case "tooltip.viewport-contained":
+                    var open = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.Open, true).Add(x => x.ChildContent, Trigger()));
+                    Assert.Equal(open.Find("[role=tooltip]").GetAttribute("blazor:elementreference"), Assert.IsType<ElementReference>(module.VerifyInvoke("contain").Arguments[0]).Id);
+                    return;
+                case "tooltip.trigger-untouched":
+                    Assert.Equal(expected.GetProperty("triggerClass").GetString(), Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger(input.GetProperty("callerClass").GetString()))).Find("button").GetAttribute("class"));
+                    Assert.Equal(expected.GetProperty("defaultTriggerClass").GetString(), Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger())).Find("button").GetAttribute("class"));
+                    return;
+            }
             Assert.Empty(Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger())).FindAll("[role=tooltip]"));
         });
     }
 
-    private static RenderFragment Trigger() => builder =>
+    private static string Repo(string relative) => Path.Combine(
+        Environment.GetEnvironmentVariable("HARBORLINE_REPO_ROOT") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../../")),
+        relative);
+
+    private static RenderFragment Trigger(string? cssClass = null) => builder =>
     {
         builder.OpenComponent<HarborlineTooltipTrigger>(0);
         builder.AddAttribute(1, nameof(HarborlineTooltipTrigger.ChildContent), (RenderFragment)(b => b.AddContent(0, "Help")));
+        if (cssClass is not null) builder.AddAttribute(2, nameof(HarborlineTooltipTrigger.Class), cssClass);
         builder.CloseComponent();
     };
 }

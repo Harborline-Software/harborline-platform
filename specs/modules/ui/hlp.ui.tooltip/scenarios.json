@@ -163,6 +163,37 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "tooltip.icon-trigger",
+      "name": "Icon trigger",
+      "surface": "layout",
+      "sourceCaseIds": [
+        "tooltip.content-width",
+        "tooltip.viewport-contained",
+        "tooltip.trigger-untouched"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A narrow icon-only trigger keeps a one-line bubble sized to its text, not to the trigger.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Tooltip content=\"Open a surface in the end panel\" side=\"bottom\" delayDuration={0} defaultOpen><button aria-label=\"Open a surface\" className=\"hl-tooltip__button\" type=\"button\">+</button></Tooltip>",
+            "blazor": "<HarborlineTooltip Content=\"Open a surface in the end panel\" Side=\"TooltipSide.Bottom\" DelayDuration=\"0\" DefaultOpen=\"true\"><HarborlineTooltipTrigger aria-label=\"Open a surface\">+</HarborlineTooltipTrigger></HarborlineTooltip>",
+            "rationale": "The closed control vocabulary has no icon-only trigger; this reproduces the bubble that shrank to its trigger and wrapped one character per line."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }

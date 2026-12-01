@@ -82,7 +82,6 @@ describe('Tooltip React projection', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     expect(css).toContain('--hl-tooltip-surface')
     expect(css).toContain('max-inline-size')
-    expect(css).toContain('overflow-wrap: anywhere')
     expect(css).toContain('inset-inline-start')
     expect(css).toContain("[data-theme='dark'] .hl-tooltip__content")
     expect(css).toContain('@media (forced-colors: active)')
@@ -90,6 +89,41 @@ describe('Tooltip React projection', () => {
     expect(css).toMatch(/animation:\s*none/)
   })
 })
+  it('sizes the bubble to its content on one line up to a 260px wrap width', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const bubble = css.match(/\.hl-tooltip__content \{([^}]*)\}/)![1]
+    expect(bubble).toMatch(/(^|;|\s)inline-size: max-content;/)
+    expect(bubble).toContain('max-inline-size: min(260px, calc(100vw - 16px));')
+    expect(bubble).not.toContain('overflow-wrap: anywhere')
+  })
+
+  it('leaves the styling of the element inside the trigger wrapper alone', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const reached = [...css.matchAll(/\.hl-tooltip__trigger\s*[> ]\s*([^{,]+)/g)].map(match => match[1].trim())
+    expect(reached.filter(selector => !selector.startsWith('.hl-tooltip__content'))).toEqual([])
+  })
+
+  it('nudges an open bubble back inside the viewport with an 8px margin', () => {
+    const rects: Record<string, Partial<DOMRect>> = {
+      'start-overflow': { left: -40, right: 180, top: 20, bottom: 44, width: 220, height: 24 },
+      'end-overflow': { left: 900, right: 1100, top: 20, bottom: 44, width: 200, height: 24 },
+      'block-overflow': { left: 100, right: 300, top: -30, bottom: -6, width: 200, height: 24 },
+      inside: { left: 100, right: 300, top: 20, bottom: 44, width: 200, height: 24 },
+    }
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(768)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return (rects[this.className.split(' ').find(name => name in rects) ?? 'inside'] ?? {}) as DOMRect
+    })
+    const expected: Record<string, string> = { 'start-overflow': '48px 0px', 'end-overflow': '-84px 0px', 'block-overflow': '0px 38px', inside: '' }
+    for (const [name, translate] of Object.entries(expected)) {
+      const { unmount } = render(<Tooltip className={name} content="Details" open><button type="button">Trigger</button></Tooltip>)
+      expect(screen.getByRole('tooltip').style.translate).toBe(translate)
+      unmount()
+    }
+    vi.restoreAllMocks()
+  })
+
   it('consumes every frozen quality case', () => {
     expect([...new Set(qualityCases.map(value => value.id))]).toEqual([
       'tooltip.quality.relationship',

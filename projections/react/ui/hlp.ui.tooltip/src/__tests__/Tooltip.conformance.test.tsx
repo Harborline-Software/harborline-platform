@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -120,5 +123,35 @@ describe('Tooltip shared fixtures', () => {
     const tooltip = screen.getByRole('tooltip')
     expect(screen.getByRole('button', { name: 'Trigger' })).toHaveAttribute('aria-describedby', tooltip.id)
     expect(tooltip).toHaveAttribute('data-side', 'right')
+  })
+
+  it('tooltip.content-width', () => {
+    const { expected } = fixture(sharedCases, 'tooltip.content-width')
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const bubble = css.match(/\.hl-tooltip__content \{([^}]*)\}/)![1]
+    expect(bubble).toMatch(new RegExp(`(^|\\s)inline-size: ${expected.inlineSize};`))
+    expect(bubble).toContain(`max-inline-size: ${expected.maxInlineSize};`)
+    expect(bubble.includes('overflow-wrap: anywhere')).toBe(expected.wrapsPerCharacter)
+  })
+
+  it('tooltip.viewport-contained', () => {
+    const { input, expected } = fixture(sharedCases, 'tooltip.viewport-contained') as unknown as {
+      input: { viewport: [number, number], bubble: DOMRect }, expected: { translate: string }
+    }
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(input.viewport[0])
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(input.viewport[1])
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(input.bubble)
+    render(<Tooltip content="Details" open><button type="button">Trigger</button></Tooltip>)
+    expect(screen.getByRole('tooltip').style.translate).toBe(expected.translate)
+    vi.restoreAllMocks()
+  })
+
+  it('tooltip.trigger-untouched', () => {
+    const { input, expected } = fixture(sharedCases, 'tooltip.trigger-untouched')
+    render(<Tooltip content="Details" open><button className={String(input.callerClass)} type="button">Trigger</button></Tooltip>)
+    expect(screen.getByRole('button', { name: 'Trigger' }).className).toBe(expected.triggerClass)
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    expect(/\.hl-tooltip__trigger\s*>\s*button/.test(css)).toBe(expected.stylesheetReachesCallerTrigger)
+    expect(css).toContain(`.${expected.defaultTriggerClass} {`)
   })
 })

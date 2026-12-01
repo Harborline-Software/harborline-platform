@@ -23,6 +23,25 @@ function mergeDescriptionIds(existing: string | undefined, tooltipId: string): s
   return [...new Set(`${existing ?? ''} ${tooltipId}`.trim().split(/\s+/).filter(Boolean))].join(' ')
 }
 
+const VIEWPORT_MARGIN = 8
+
+function overflowShift(start: number, end: number, limit: number): number {
+  if (start < VIEWPORT_MARGIN) return VIEWPORT_MARGIN - start
+  if (end > limit - VIEWPORT_MARGIN) return Math.max(VIEWPORT_MARGIN - start, limit - VIEWPORT_MARGIN - end)
+  return 0
+}
+
+// Keeps an open bubble inside the viewport: it is measured where the side rule placed it and moved
+// back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge.
+// ponytail: measured once on open; a page that scrolls under an open tooltip is not re-clamped.
+function containInViewport(bubble: HTMLElement) {
+  bubble.style.translate = ''
+  const rect = bubble.getBoundingClientRect()
+  const x = overflowShift(rect.left, rect.right, window.innerWidth)
+  const y = overflowShift(rect.top, rect.bottom, window.innerHeight)
+  if (x !== 0 || y !== 0) bubble.style.translate = `${x}px ${y}px`
+}
+
 export function Tooltip({
   children,
   className,
@@ -73,6 +92,11 @@ export function Tooltip({
 
   React.useEffect(() => clearPending, [clearPending])
 
+  const bubble = React.useRef<HTMLSpanElement>(null)
+  React.useLayoutEffect(() => {
+    if (visible && bubble.current) containInViewport(bubble.current)
+  }, [visible, side, content])
+
   const childCount = React.Children.count(children)
   const canonicalTrigger = childCount === 1 && React.isValidElement<Record<string, unknown>>(children)
     ? children
@@ -120,6 +144,7 @@ export function Tooltip({
           className={classes('hl-tooltip__content', className)}
           data-side={side}
           id={tooltipId}
+          ref={bubble}
           role="tooltip"
         >
           {content}

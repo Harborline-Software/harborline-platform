@@ -1,11 +1,14 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Feedback
 @inherits HarborlineComponentBase
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JavaScript
 
 <span class="hl-tooltip__trigger">
  <CascadingValue Value="Context" IsFixed="true">@ChildContent</CascadingValue>
  @if (IsOpen)
  {
-  <span id="@Context.ContentId" role="tooltip" data-side="@SideName"
+  <span @ref="bubble" id="@Context.ContentId" role="tooltip" data-side="@SideName"
         class="@CombineClasses("hl-tooltip__content", "hl-tooltip", $"hl-tooltip--{SideName}")"
         style="@CombineStyles()" @attributes="AdditionalAttributes">@Content</span>
  }
@@ -69,6 +72,26 @@
         if (Open is null) localOpen = next;
         await OpenChanged.InvokeAsync(next);
         StateHasChanged();
+    }
+
+    private ElementReference bubble;
+    private IJSObjectReference? module;
+    private bool contained;
+
+    // Keeps an open bubble inside the viewport (tooltip.js measures it and moves it back by the overflow).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsOpen) { contained = false; return; }
+        if (contained) return;
+        contained = true;
+        module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tooltip.js");
+        await module.InvokeVoidAsync("contain", bubble);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null) return;
+        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
     }
 
     private void CancelPending() { pending?.Cancel(); pending?.Dispose(); pending = null; }
