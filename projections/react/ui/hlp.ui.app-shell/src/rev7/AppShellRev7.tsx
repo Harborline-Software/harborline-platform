@@ -1,5 +1,14 @@
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
-import { REV7_SHELL_BUDGETS, validateRev7ShellId } from './shell-layout-state'
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
+import {
+  REV7_PANE_RESIZE,
+  REV7_SHELL_BUDGETS,
+  keyRev7PaneSize,
+  resetRev7PaneSize,
+  setRev7PaneSize,
+  validateRev7ShellId,
+  type Rev7PaneResize,
+  type Rev7ResizablePane,
+} from './shell-layout-state'
 
 export type AppShellRev7RailMode = 'rail' | 'no-rail' | 'settings' | 'workshop'
 
@@ -58,6 +67,14 @@ export interface AppShellRev7Props {
   liveAnnouncement?: string
   /** DOM id of the optional polite live region (defaults to `hl-shell-rev7-live`). */
   liveId?: string
+  /**
+   * Called when a pane's resize handle sets a new size (drag, arrows, Home, End, Enter or double-click). The frame stays
+   * controlled: the host stores the size and passes it back as railWidth, navWidth, panelWidth or bottomWidth. Handles
+   * render only when this is given, and only for present panes, on desktop and tablet widths.
+   */
+  onPaneResize?: (pane: Rev7ResizablePane, size: number) => void
+  /** Called when the rail handle folds the rail to icons (false) or unfolds it (true); the host passes it back as railLabels. */
+  onRailLabelsChange?: (railLabels: boolean) => void
   /** Esc ladder callback triggered when Escape reaches the shell boundary. */
   onEscape?: (event: KeyboardEvent<HTMLDivElement>) => void
   /** Optional component inspection marker. */
@@ -101,6 +118,8 @@ export function AppShellRev7({
   liveAnnouncement,
   liveId = 'hl-shell-rev7-live',
   onEscape,
+  onPaneResize,
+  onRailLabelsChange,
   'data-hl-ui': dataHlUi = 'app-shell-rev7',
 }: AppShellRev7Props) {
   validateRev7ShellId(shellId)
@@ -120,6 +139,21 @@ export function AppShellRev7({
     }
   }
 
+  const split = (pane: Rev7ResizablePane, size: number | undefined) =>
+    onPaneResize ? (
+      <PaneSplit
+        pane={pane}
+        size={size || REV7_PANE_RESIZE[pane].def}
+        railLabels={railLabels}
+        rtl={dir === 'rtl'}
+        apply={change => {
+          if (!change) return
+          if (change.size !== undefined) onPaneResize(pane, change.size)
+          if (change.railLabels !== undefined && change.railLabels !== railLabels) onRailLabelsChange?.(change.railLabels)
+        }}
+      />
+    ) : null
+
   return (
     <div
       className={className ? `hl-app-shell ${className}` : 'hl-app-shell'}
@@ -134,6 +168,7 @@ export function AppShellRev7({
       onKeyDown={onEscape ? handleKeyDown : undefined}
     >
       {present(navigation) && railMode !== 'no-rail' ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
+      {present(navigation) && railMode === 'rail' ? split('rail', railWidth) : null}
       <div className="hl-app-shell__main">
         {present(banner) ? <div className="hl-app-shell__banner" data-pane="banner">{banner}</div> : null}
         {notice}
@@ -152,10 +187,12 @@ export function AppShellRev7({
                 {startSidebar}
               </nav>
             ) : null}
+            {present(startSidebar) ? split('start-sidebar', navWidth) : null}
             <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" id={mainId} data-pane="main">
               {main}
             </main>
             {present(endSidebar) ? <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar">{endSidebar}</div> : null}
+            {present(endPanel) && !endPanelOverlay ? split('end-panel', panelWidth) : null}
             {present(endPanel) ? (
               <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={endPanelOverlay ? 'true' : undefined}>
                 {endPanel}
@@ -163,6 +200,7 @@ export function AppShellRev7({
             ) : null}
           </div>
         </div>
+        {present(bottomPanel) ? split('bottom-panel', bottomWidth) : null}
         {present(bottomPanel) ? <div className="hl-app-shell__bottom-panel" data-pane="bottom-panel">{bottomPanel}</div> : null}
       </div>
       {overlays}
@@ -172,5 +210,70 @@ export function AppShellRev7({
         </div>
       ) : null}
     </div>
+  )
+}
+
+const SPLIT_LABELS: Record<Rev7ResizablePane, string> = {
+  rail: 'Resize the rail',
+  'start-sidebar': 'Resize the start sidebar',
+  'end-panel': 'Resize the end panel',
+  'bottom-panel': 'Resize the bottom panel',
+}
+
+const HORIZONTAL_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter']
+const VERTICAL_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter']
+
+/**
+ * A pane's resize handle, the DES-0008 Harness v7 prototype's `.v7-split`: a focusable separator on the pane's edge.
+ * Dragging moves the edge with the pointer (captured, as the rev5 DockDivider does); keys and double-click follow the
+ * prototype's onSplitKey and reset. Every change goes to `apply`; the handle holds no size of its own.
+ */
+function PaneSplit({ pane, size, railLabels, rtl, apply }: { pane: Rev7ResizablePane; size: number; railLabels: boolean; rtl: boolean; apply: (change: Rev7PaneResize | null) => void }) {
+  const drag = useRef<{ pointer: number; start: number; position: number } | null>(null)
+  const vertical = pane !== 'bottom-panel'
+  const folded = pane === 'rail' && !railLabels
+  const now = folded ? REV7_SHELL_BUDGETS.compactRailWidthPx : size
+  // The rail and Start sidebar grow away from their start edge, the End and Bottom panels away from their end edge.
+  const grow = (pane === 'rail' || pane === 'start-sidebar' ? 1 : -1) * (vertical && rtl ? -1 : 1)
+  const at = (event: PointerEvent) => (vertical ? event.clientX : event.clientY)
+  const end = () => { drag.current = null }
+  return (
+    <div
+      className="hl-app-shell__split"
+      data-split={pane}
+      role="separator"
+      tabIndex={0}
+      aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      aria-label={SPLIT_LABELS[pane]}
+      aria-valuemin={folded ? REV7_SHELL_BUDGETS.compactRailWidthPx : REV7_PANE_RESIZE[pane].min}
+      aria-valuemax={REV7_PANE_RESIZE[pane].max}
+      aria-valuenow={now}
+      title="Drag to resize · double-click to reset"
+      onPointerDown={event => {
+        if (event.button !== 0 || drag.current) return
+        event.preventDefault()
+        event.currentTarget.focus()
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        drag.current = { pointer: event.pointerId, start: now, position: at(event) }
+      }}
+      onPointerMove={event => {
+        const d = drag.current
+        if (!d || d.pointer !== event.pointerId) return
+        const change = setRev7PaneSize(pane, d.start + grow * (at(event) - d.position), railLabels)
+        apply(change)
+        // As in the prototype, a fold or unfold redraws the rail, so the drag ends there.
+        if (change?.railLabels !== undefined) end()
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+      onDoubleClick={() => apply(resetRev7PaneSize(pane))}
+      onKeyDown={event => {
+        // Bare keys along the handle's axis only; a Mod chord belongs to the shell, as on the rev5 DockDivider.
+        if (event.ctrlKey || event.metaKey || event.altKey || !(vertical ? HORIZONTAL_KEYS : VERTICAL_KEYS).includes(event.key)) return
+        event.preventDefault()
+        apply(keyRev7PaneSize(pane, { size, railLabels, key: event.key, shiftKey: event.shiftKey, rtl }))
+      }}
+    />
   )
 }

@@ -9,6 +9,10 @@
     {
         <div class="hl-app-shell__rail" data-pane="navigation">@Navigation</div>
     }
+    @if (Navigation is not null && RailMode == AppShellRev7RailMode.Rail)
+    {
+        @Split(AppShellRev7ResizablePane.Rail, RailWidth)
+    }
     <div class="hl-app-shell__main">
         @if (Banner is not null)
         {
@@ -30,6 +34,7 @@
                 @if (StartSidebar is not null)
                 {
                     <nav class="hl-app-shell__start-sidebar" aria-label="@StartSidebarLabel" data-pane="start-sidebar">@StartSidebar</nav>
+                    @Split(AppShellRev7ResizablePane.StartSidebar, NavWidth)
                 }
                 <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" id="@MainId" data-pane="main">@Main</main>
                 @if (EndSidebar is not null)
@@ -38,12 +43,17 @@
                 }
                 @if (EndPanel is not null)
                 {
+                    @if (!EndPanelOverlay)
+                    {
+                        @Split(AppShellRev7ResizablePane.EndPanel, PanelWidth)
+                    }
                     <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EndPanelOverlay ? "true" : null)">@EndPanel</div>
                 }
             </div>
         </div>
         @if (BottomPanel is not null)
         {
+            @Split(AppShellRev7ResizablePane.BottomPanel, BottomWidth)
             <div class="hl-app-shell__bottom-panel" data-pane="bottom-panel">@BottomPanel</div>
         }
     </div>
@@ -109,6 +119,14 @@
     [Parameter] public string LiveId { get; set; } = "hl-shell-rev7-live";
     /// <summary>Called when Escape reaches the shell. With no delegate, the root binds no key handler, as in React.</summary>
     [Parameter] public EventCallback<KeyboardEventArgs> OnEscape { get; set; }
+    /// <summary>
+    /// Called when a pane's resize handle sets a new size (drag, arrows, Home, End, Enter or double-click). The frame
+    /// stays controlled: the host stores the size and passes it back as RailWidth, NavWidth, PanelWidth or BottomWidth.
+    /// Handles render only when this has a delegate, and only for present panes, on desktop and tablet widths.
+    /// </summary>
+    [Parameter] public EventCallback<AppShellRev7PaneResize> OnPaneResize { get; set; }
+    /// <summary>Called when the rail handle folds the rail to icons (false) or unfolds it (true); <c>@bind-RailLabels</c> wires it.</summary>
+    [Parameter] public EventCallback<bool> RailLabelsChanged { get; set; }
     /// <summary>The component inspection marker.</summary>
     [Parameter] public string DataHlUi { get; set; } = "app-shell-rev7";
 
@@ -154,6 +172,24 @@
         AppShellRev7RailMode.NoRail => "no-rail",
         _ => "rail",
     };
+
+    // A zero or missing size falls back to the pane's default, as the width variables do.
+    private RenderFragment? Split(AppShellRev7ResizablePane pane, double? size) => !OnPaneResize.HasDelegate ? null : builder =>
+    {
+        builder.OpenComponent<AppShellRev7Split>(0);
+        builder.AddComponentParameter(1, nameof(AppShellRev7Split.Pane), pane);
+        builder.AddComponentParameter(2, nameof(AppShellRev7Split.Size), size is > 0 ? size.Value : AppShellRev7Layout.PaneResizeLimits(pane).Default);
+        builder.AddComponentParameter(3, nameof(AppShellRev7Split.RailLabels), RailLabels);
+        builder.AddComponentParameter(4, nameof(AppShellRev7Split.Rtl), Dir == "rtl");
+        builder.AddComponentParameter(5, nameof(AppShellRev7Split.Changed), EventCallback.Factory.Create<AppShellRev7PaneSizeChange>(this, change => ApplyResize(pane, change)));
+        builder.CloseComponent();
+    };
+
+    private async Task ApplyResize(AppShellRev7ResizablePane pane, AppShellRev7PaneSizeChange change)
+    {
+        if (change.Size is { } size) await OnPaneResize.InvokeAsync(new AppShellRev7PaneResize(pane, size));
+        if (change.RailLabels is { } labels && labels != RailLabels) await RailLabelsChanged.InvokeAsync(labels);
+    }
 
     private Task HandleKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnEscape.InvokeAsync(e) : Task.CompletedTask;
 }

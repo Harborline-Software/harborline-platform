@@ -155,6 +155,57 @@
   white-space: nowrap;
 }
 
+/* ---------- Pane resize handles (DES-0008 Harness v7 prototype .v7-split) ----------
+   A 9px separator on a pane's edge, laid in the flow beside the pane with negative margins so it takes no room: the
+   rail's and Start sidebar's inline-end edge, the docked End panel's inline-start edge, the Bottom panel's block-start
+   edge. A 3px line shows on hover, focus and drag. Hidden at phone width, below. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__split {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  inline-size: 9px;
+  margin-inline: -4px -5px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="rail"] {
+  grid-area: rail;
+  justify-self: end;
+  margin-inline: 0 -5px;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="end-panel"] {
+  margin-inline: -5px -4px;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="bottom-panel"] {
+  inline-size: auto;
+  block-size: 9px;
+  margin-inline: 0;
+  margin-block: -5px -4px;
+  cursor: row-resize;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 3px;
+  inline-size: 3px;
+  background: transparent;
+  transform: scaleX(.34);
+  transition: background-color .12s, transform .12s;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="bottom-panel"]::after {
+  inset-block: 3px auto;
+  inset-inline: 0;
+  inline-size: auto;
+  block-size: 3px;
+  transform: scaleY(.34);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split:is(:hover, :focus-visible, :active)::after {
+  transform: none;
+  background: var(--hl-foreground);
+}
+
 /* ---------- Time Machine read-only ghost stack ---------- */
 .hl-app-shell[data-revision="7"][data-past="true"] .hl-app-shell__ghost {
   position: absolute;
@@ -193,6 +244,9 @@
     inset: 0;
     inline-size: 100%;
     z-index: 40;
+  }
+  .hl-app-shell[data-revision="7"] .hl-app-shell__split {
+    display: none;
   }
   /* An overlay End panel matches the desktop overlay selector's specificity so it stays a full-screen push sheet on phones. */
   .hl-app-shell[data-revision="7"] .hl-app-shell__end-panel[data-overlay="true"] {
