@@ -19,6 +19,9 @@ async function contrast(page: Page) {
   }))
   return renderedContrast(page, colors.foreground, colors.background, colors.backdrop)
 }
+test('registry publicTokens omit the canvas token --hl-accent-foreground', () => {
+  expect(Object.keys(registry)).not.toContain('--hl-accent-foreground')
+})
 for (const lane of ['react', 'blazor'] as const) {
   for (const theme of ['light', 'dark'] as const) {
     for (const host of ['canvas', 'registry', 'bare'] as const) {
@@ -27,6 +30,11 @@ for (const lane of ['react', 'blazor'] as const) {
         const tokens = host === 'registry' ? Object.entries(registry).map(([name, values]) => `${name}:${values[theme]}`).join(';') : ''
         await page.setContent(`<style>${host === 'canvas' ? canvas : ''}\n${css}</style><main ${host === 'canvas' ? 'class="hl-gallery-scene"' : ''} ${theme === 'dark' ? 'data-theme="dark"' : ''} style="${tokens}"><div class="hl-segmented-control"><button class="hl-segmented-control__option" aria-checked="true">Selected</button></div></main>`)
         expect(await contrast(page)).toBeGreaterThanOrEqual(4.5)
+        if (host === 'registry') {
+          // The public-token host sets no canvas token, so the segment takes the registry's --hl-foreground (#111111 light, #f5f5f5 dark).
+          const selected = await page.locator('[aria-checked="true"]').evaluate(el => ({ accentForeground: getComputedStyle(el).getPropertyValue('--hl-accent-foreground').trim(), color: getComputedStyle(el).color }))
+          expect(selected).toEqual({ accentForeground: '', color: theme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(17, 17, 17)' })
+        }
       })
     }
   }

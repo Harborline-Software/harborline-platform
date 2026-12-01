@@ -21,7 +21,6 @@
     "--hl-primary-active": {"source": "--color-accent-active", "light": "#0043ce", "dark": "#aed4ff"},
     "--hl-success": {"source": "--color-success", "light": "#0a7c3a", "dark": "#5dd98a"},
     "--hl-accent": {"source": "--color-accent", "light": "#e8f0ff", "dark": "#1d2d44"},
-    "--hl-accent-foreground": {"source": "catalog/token-dispositions.json#--hl-accent-foreground", "light": "#111111", "dark": "#f5f5f5"},
     "--hl-danger": {"source": "--color-danger", "light": "#b42318", "dark": "#ff8a80"},
     "--hl-focus": {"source": "--color-focus-ring", "light": "#0f62fe", "dark": "#8ab4ff"}
   },
