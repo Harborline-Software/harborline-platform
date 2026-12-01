@@ -225,17 +225,15 @@
       "main"
       "rail";
   }
-  /* [data-rail-mode] (always set) lifts this to (0,4,0) so it beats the labelled and settings/workshop rail widths above. */
+  /* [data-rail-mode] (always set) lifts this to (0,4,0) so it beats the labelled and settings/workshop rail widths above.
+     No fade here: the prototype fades only the bar's scrolling destinations (.v7-rmid), which the rail's content draws, so the
+     account at the bar's end stays clear. */
   .hl-app-shell[data-revision="7"][data-rail-mode] .hl-app-shell__rail {
     inline-size: 100%;
     flex-direction: row;
     overflow-x: auto;
     border-inline-end: 0;
     border-block-start: 1px solid var(--hl-border);
-    mask-image: linear-gradient(to right, #000 92%, transparent);
-  }
-  .hl-app-shell[data-revision="7"][dir="rtl"][data-rail-mode] .hl-app-shell__rail {
-    mask-image: linear-gradient(to left, #000 92%, transparent);
   }
   .hl-app-shell[data-revision="7"] .hl-app-shell__start-sidebar,
   .hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar,

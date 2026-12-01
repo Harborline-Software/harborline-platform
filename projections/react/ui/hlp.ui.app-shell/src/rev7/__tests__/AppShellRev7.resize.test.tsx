@@ -91,6 +91,15 @@ describe('hlp.ui.app-shell rev7 pane resize handles', () => {
     expect(phone).toMatch(/\.hl-app-shell\[data-revision="7"\] \.hl-app-shell__split \{\s*display: none;/)
   })
 
+  // The prototype fades only the bar's scrolling destinations (.v7-rmid), so the account at the bar's end stays clear; the rail's
+  // content draws that fade, and a fade over the whole rail would wash out the account.
+  it('lays the phone rail out as a bar without fading the whole rail', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const phone = css.slice(css.indexOf('@media (max-width: 640px)'))
+    expect(phone).toMatch(/\.hl-app-shell__rail \{[^}]*flex-direction: row;/)
+    expect(phone).not.toMatch(/mask-image/)
+  })
+
   it('drags each pane within its min and max', () => {
     const { split, onPaneResize } = renderShell()
     const drag = (pane: string, from: number, to: number) => {
