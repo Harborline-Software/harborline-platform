@@ -31,11 +31,11 @@ function sourceSnapshot(t) {
   return cwd
 }
 
-function runTree(cwd, entries) {
+function runTree(cwd, entries, timeout = 60_000) {
   const run = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, validator, '--allow-stale-gate'], {
     cwd,
     encoding: 'utf8',
-    timeout: 60_000,
+    timeout,
     maxBuffer: 4 * 1024 * 1024,
     env: {
       ...process.env,
@@ -109,4 +109,19 @@ test('actual validator CLI counts and inspects ordinary source while excluding l
     assert.equal(observed.report.status, 'FAIL')
     assert.equal(observed.run.status, 1)
   })
+})
+
+
+test('actual validator CLI skips named pipes', t => {
+  if (process.platform === 'win32') return
+  const cwd = sourceSnapshot(t)
+  const baseline = runTree(cwd, {'ordinary-control.txt': readable})
+  const pipe = resolve(cwd, 'validator-test-pipe')
+  execFileSync('mkfifo', [pipe])
+  const observed = runTree(cwd, {'ordinary-control.txt': readable})
+  assert.equal(observed.run.signal, null)
+  assert.deepEqual(observed.sourceErrors, ['t684-validator-files/ordinary-control.txt: local package protocol'])
+  assert.deepEqual(observed.report.errors.filter(error => error.includes('validator-test-pipe')), [])
+  assert.deepEqual(observed.report.errors, baseline.report.errors)
+  assert.equal(observed.report.counts.sourceFiles, baseline.report.counts.sourceFiles)
 })
