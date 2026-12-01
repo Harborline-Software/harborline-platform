@@ -71,12 +71,15 @@ public static partial class AppShellRev7Layout
     public const double PhoneBreakpointMaxPx = 640;
     /// <summary>The Start sidebar's default width.</summary>
     public const double DefaultNavWidthPx = 260;
+    /// <summary>The approximate first download, in gigabytes, that the Qwen 2B activation asks the person to confirm.</summary>
+    public const double Qwen2bFirstDownloadApproxGb = 1.1;
 
-    /// <summary>The panes in semantic DOM and focus order.</summary>
+    /// <summary>The eight panes (ADR-0200) in semantic DOM and focus order.</summary>
     public static IReadOnlyList<string> PaneOrder { get; } =
-        ["navigation", "banner", "start-sidebar", "main", "end-sidebar", "end-panel", "bottom-panel"];
+        ["navigation", "banner", "infobar", "start-sidebar", "main", "end-sidebar", "end-panel", "bottom-panel"];
 
-    [GeneratedRegex("^[a-z0-9-]+$")]
+    // \A and \z, not ^ and $: .NET's $ also matches before a trailing newline, which JavaScript's does not.
+    [GeneratedRegex(@"\A[a-z0-9-]+\z")]
     private static partial Regex ShellIdPattern();
 
     /// <summary>Refuses a shell id that is not lowercase letters, digits and hyphens.</summary>
@@ -104,19 +107,19 @@ public static partial class AppShellRev7Layout
         var lane = body - input.DetailsWidth - input.DetailsGap - input.DetailsClear;
         var endSidebar = !isPhone && lane >= input.DetailsLane ? AppShellRev7EndSidebarMode.Inline : AppShellRev7EndSidebarMode.Popover;
         return new AppShellRev7Geometry(isPhone, rail, panelDocked, body, endSidebar,
-            CssVars(Or(input.RailWidth, ExpandedRailWidthPx), Or(input.NavWidth, DefaultNavWidthPx), panel, input.BottomWidth));
+            CssVars(input.RailWidth, input.NavWidth, input.PanelWidth, input.BottomWidth));
     }
 
-    /// <summary>The width variables the shell's styles read, in the order the shared module writes them.</summary>
+    /// <summary>The width variables the shell's styles read, in the order the shared module writes them. A zero width falls back to its default.</summary>
     public static IReadOnlyDictionary<string, string> CssVars(double railWidth, double navWidth, double panelWidth, double bottomWidth)
     {
         var vars = new Dictionary<string, string>
         {
-            ["--rail-w"] = Px(railWidth),
-            ["--nav-w"] = Px(navWidth),
-            ["--panel-w"] = Px(panelWidth),
+            ["--hl-app-shell-rail-size-labeled"] = Px(Or(railWidth, ExpandedRailWidthPx)),
+            ["--hl-app-shell-sidebar-size"] = Px(Or(navWidth, DefaultNavWidthPx)),
+            ["--hl-app-shell-panel-size"] = Px(Or(panelWidth, DockedPanelDefaultWidthPx)),
         };
-        if (bottomWidth > 0) vars["--bottom-w"] = Px(bottomWidth);
+        if (bottomWidth > 0) vars["--hl-app-shell-bottom-size"] = Px(bottomWidth);
         return vars;
     }
 

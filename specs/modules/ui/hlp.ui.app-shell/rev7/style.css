@@ -1,13 +1,16 @@
 /* hlp.ui.app-shell rev 7 authority stylesheet.
    Seven-pane shell: Navigation rail | Banner + Infobar | Start sidebar | Main | End sidebar | End panel | Bottom panel.
-   Extends rev 6 carrier tokens and responsive rules for Harness v7 + @harborline-software/ui-react shared slot boundaries. */
+   Extends rev 6 carrier tokens and responsive rules for Harness v7 + @harborline-software/ui-react shared slot boundaries.
+   Every rule is scoped to the root's data-revision="7" while rev 7 is staged beside the live rev 5, which uses the
+   same block and element names; promotion over rev 5 removes the scope. The portal containers sit outside the shell
+   root and stay unscoped. */
 
 /* ---------- Root seven-pane frame ---------- */
-.hl-app-shell {
+.hl-app-shell[data-revision="7"] {
   --hl-app-shell-rail-size: 64px;
   --hl-app-shell-rail-size-labeled: 236px;
   --hl-app-shell-sidebar-size: 260px;
-  --hl-app-shell-details-size: 320px;
+  --hl-app-shell-details-size: 280px;
   --hl-app-shell-panel-size: 480px;
   --hl-app-shell-dock-threshold: 944px;
   position: relative;
@@ -25,7 +28,7 @@
     "rail main";
 }
 
-.hl-app-shell__rail {
+.hl-app-shell[data-revision="7"] .hl-app-shell__rail {
   grid-area: rail;
   display: flex;
   flex-direction: column;
@@ -34,11 +37,11 @@
   background: var(--hl-surface);
   border-inline-end: 1px solid var(--hl-border);
 }
-.hl-app-shell[data-rail-labels="true"] .hl-app-shell__rail {
+.hl-app-shell[data-revision="7"][data-rail-labels="true"] .hl-app-shell__rail {
   inline-size: var(--hl-app-shell-rail-size-labeled);
 }
 
-.hl-app-shell__main {
+.hl-app-shell[data-revision="7"] .hl-app-shell__main {
   grid-area: main;
   display: flex;
   flex-direction: column;
@@ -46,7 +49,7 @@
   min-block-size: 0;
 }
 
-.hl-app-shell__banner {
+.hl-app-shell[data-revision="7"] .hl-app-shell__banner {
   flex: none;
   display: flex;
   align-items: center;
@@ -57,7 +60,7 @@
   background: var(--hl-surface);
 }
 
-.hl-app-shell__infobar {
+.hl-app-shell[data-revision="7"] .hl-app-shell__infobar {
   flex: none;
   display: flex;
   align-items: center;
@@ -69,7 +72,7 @@
   font-size: 12px;
 }
 
-.hl-app-shell__work {
+.hl-app-shell[data-revision="7"] .hl-app-shell__work {
   flex: 1 1 auto;
   display: flex;
   min-inline-size: 0;
@@ -77,14 +80,14 @@
   position: relative;
 }
 
-.hl-app-shell__snap {
+.hl-app-shell[data-revision="7"] .hl-app-shell__snap {
   flex: 1 1 auto;
   display: flex;
   min-inline-size: 0;
   min-block-size: 0;
 }
 
-.hl-app-shell__start-sidebar {
+.hl-app-shell[data-revision="7"] .hl-app-shell__start-sidebar {
   flex: none;
   inline-size: var(--hl-app-shell-sidebar-size);
   min-block-size: 0;
@@ -93,14 +96,14 @@
   background: var(--hl-surface);
 }
 
-.hl-app-shell__body {
+.hl-app-shell[data-revision="7"] .hl-app-shell__body {
   flex: 1 1 auto;
   min-inline-size: 0;
   min-block-size: 0;
   overflow: auto;
 }
 
-.hl-app-shell__end-sidebar {
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar {
   flex: none;
   inline-size: var(--hl-app-shell-details-size);
   min-block-size: 0;
@@ -109,7 +112,7 @@
   background: var(--hl-surface);
 }
 
-.hl-app-shell__end-panel {
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-panel {
   flex: none;
   inline-size: var(--hl-app-shell-panel-size);
   min-block-size: 0;
@@ -118,7 +121,7 @@
   border-inline-start: 1px solid var(--hl-border);
   background: var(--hl-surface);
 }
-.hl-app-shell__end-panel[data-overlay="true"] {
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-panel[data-overlay="true"] {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
@@ -126,14 +129,34 @@
   box-shadow: -8px 0 24px color-mix(in srgb, #000 32%, transparent);
 }
 
-.hl-app-shell__bottom-panel {
+.hl-app-shell[data-revision="7"] .hl-app-shell__bottom-panel {
   flex: none;
   border-block-start: 1px solid var(--hl-border);
   background: var(--hl-surface);
 }
 
+/* ---------- Rail modes, Bottom panel size and the live region ---------- */
+.hl-app-shell[data-revision="7"][data-rail-mode="no-rail"] .hl-app-shell__rail {
+  display: none;
+}
+.hl-app-shell[data-revision="7"][data-rail-mode="settings"] .hl-app-shell__rail,
+.hl-app-shell[data-revision="7"][data-rail-mode="workshop"] .hl-app-shell__rail {
+  inline-size: var(--hl-app-shell-sidebar-size);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__bottom-panel {
+  block-size: var(--hl-app-shell-bottom-size, auto);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---------- Time Machine read-only ghost stack ---------- */
-.hl-app-shell[data-past="true"] .hl-app-shell__ghost {
+.hl-app-shell[data-revision="7"][data-past="true"] .hl-app-shell__ghost {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -144,14 +167,14 @@
 
 /* ---------- Phone bottom tab bar & push sheets (<= 640px) ---------- */
 @media (max-width: 640px) {
-  .hl-app-shell {
+  .hl-app-shell[data-revision="7"] {
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "main"
       "rail";
   }
-  .hl-app-shell__rail {
+  .hl-app-shell[data-revision="7"] .hl-app-shell__rail {
     inline-size: 100%;
     flex-direction: row;
     overflow-x: auto;
@@ -159,9 +182,9 @@
     border-block-start: 1px solid var(--hl-border);
     mask-image: linear-gradient(to inline-end, #000 92%, transparent);
   }
-  .hl-app-shell__start-sidebar,
-  .hl-app-shell__end-sidebar,
-  .hl-app-shell__end-panel {
+  .hl-app-shell[data-revision="7"] .hl-app-shell__start-sidebar,
+  .hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar,
+  .hl-app-shell[data-revision="7"] .hl-app-shell__end-panel {
     position: fixed;
     inset: 0;
     inline-size: 100%;
@@ -177,29 +200,29 @@
   z-index: 90;
 }
 
-.hl-app-shell__inline-slot-badge {
+.hl-app-shell[data-revision="7"] .hl-app-shell__inline-slot-badge {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
 }
 
-.hl-app-shell__inline-slot-empty {
+.hl-app-shell[data-revision="7"] .hl-app-shell__inline-slot-empty {
   width: 100%;
   margin: 8px 0;
 }
 
 /* ---------- Numeric counts, accessible focus, coarse targets & reduced motion ---------- */
-.hl-app-shell__count,
-.hl-app-shell__needs-count,
-.hl-app-shell__key-hint {
+.hl-app-shell[data-revision="7"] .hl-app-shell__count,
+.hl-app-shell[data-revision="7"] .hl-app-shell__needs-count,
+.hl-app-shell[data-revision="7"] .hl-app-shell__key-hint {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.hl-app-shell__count:empty,
-.hl-app-shell__needs-count:empty {
+.hl-app-shell[data-revision="7"] .hl-app-shell__count:empty,
+.hl-app-shell[data-revision="7"] .hl-app-shell__needs-count:empty {
   display: none;
 }
-.hl-app-shell__needs-count {
+.hl-app-shell[data-revision="7"] .hl-app-shell__needs-count {
   min-inline-size: 16px;
   block-size: 16px;
   padding-inline: 4px;
@@ -212,33 +235,33 @@
   text-align: center;
 }
 
-.hl-app-shell :focus-visible {
+.hl-app-shell[data-revision="7"] :focus-visible {
   outline: 2px solid var(--hl-focus, var(--hl-primary, #0f62fe));
   outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
-  .hl-app-shell :focus-visible { outline-color: Highlight; }
-  .hl-app-shell__rail [aria-current="page"] { outline: 1px solid Highlight; }
+  .hl-app-shell[data-revision="7"] :focus-visible { outline-color: Highlight; }
+  .hl-app-shell[data-revision="7"] .hl-app-shell__rail [aria-current="page"] { outline: 1px solid Highlight; }
 }
 
 @media (pointer: coarse) {
-  .hl-app-shell :is(button, [role="button"], [role="menuitem"], a[href], input, select) {
+  .hl-app-shell[data-revision="7"] :is(button, [role="button"], [role="menuitem"], a[href], input, select) {
     min-block-size: 44px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hl-app-shell *,
-  .hl-app-shell *::before,
-  .hl-app-shell *::after {
+  .hl-app-shell[data-revision="7"] *,
+  .hl-app-shell[data-revision="7"] *::before,
+  .hl-app-shell[data-revision="7"] *::after {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
   }
 }
 
 /* ---------- Carrier semantic & status tokens ---------- */
-.hl-app-shell {
+.hl-app-shell[data-revision="7"] {
   --font-ui: 'Hanken Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
   --color-background: #121212;
@@ -275,8 +298,8 @@
   font-family: var(--font-ui);
 }
 
-[data-theme="light"] .hl-app-shell,
-.hl-app-shell[data-theme="light"] {
+[data-theme="light"] .hl-app-shell[data-revision="7"],
+.hl-app-shell[data-revision="7"][data-theme="light"] {
   --color-background: #fafafa;
   --color-foreground: #111111;
   --color-card: #ffffff;

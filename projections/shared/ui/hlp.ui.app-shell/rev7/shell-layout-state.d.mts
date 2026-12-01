@@ -1,6 +1,7 @@
 export type Rev7PaneId =
   | 'navigation'
   | 'banner'
+  | 'infobar'
   | 'start-sidebar'
   | 'main'
   | 'end-sidebar'

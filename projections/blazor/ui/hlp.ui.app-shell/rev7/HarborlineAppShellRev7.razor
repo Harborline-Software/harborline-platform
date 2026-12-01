@@ -1,91 +1,105 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @using Microsoft.AspNetCore.Components.Web
 
-@* The Blazor projection of hlp.ui.app-shell rev7, the same markup as the React AppShellRev7: Navigation, then the
-   Banner, notice and Infobar over the work area (Start sidebar and Main, End sidebar, End panel), then the Bottom panel. *@
-<div class="@(Class ?? RootClass(RailMode))" data-shell-id="@ShellId" data-revision="7" data-hl-ui="@DataHlUi"
-     data-past="@(Past ? "" : null)" dir="@Dir" style="@StyleText" @onkeydown="HandleKeyDown">
-    @Navigation
-    <div class="v7-main">
-        @Banner
+@* The Blazor projection of hlp.ui.app-shell rev7, the same markup as the React AppShellRev7 and styled by the rev7
+   authority stylesheet (app-shell-rev7.css), which scopes itself to data-revision="7" while rev7 is staged beside rev5.
+   Pane order: Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel. *@
+<div @attributes="RootAttributes">
+    @if (Navigation is not null && RailMode != AppShellRev7RailMode.NoRail)
+    {
+        <div class="hl-app-shell__rail" data-pane="navigation">@Navigation</div>
+    }
+    <div class="hl-app-shell__main">
+        @if (Banner is not null)
+        {
+            <div class="hl-app-shell__banner" data-pane="banner">@Banner</div>
+        }
         @Notice
-        @Infobar
-        <div class="v7-work">
+        @if (Infobar is not null)
+        {
+            <div class="hl-app-shell__infobar" data-pane="infobar">@Infobar</div>
+        }
+        <div class="hl-app-shell__work">
             @if (Past)
             {
-                <div class="v7-ghost" style="--g: 3" aria-hidden="true"></div>
-                <div class="v7-ghost" style="--g: 2" aria-hidden="true"></div>
-                <div class="v7-ghost" style="--g: 1" aria-hidden="true"></div>
+                <div class="hl-app-shell__ghost" style="--g: 3" aria-hidden="true"></div>
+                <div class="hl-app-shell__ghost" style="--g: 2" aria-hidden="true"></div>
+                <div class="hl-app-shell__ghost" style="--g: 1" aria-hidden="true"></div>
             }
-            <div class="v7-snap">
-                <main @ref="MainElement" tabindex="-1" class="v7-body" id="@MainId" data-pane="main">
-                    @if (StartSidebar is not null)
-                    {
-                        <div class="v7-navgrid">
-                            <nav class="v7-nav" aria-label="@StartSidebarLabel">@StartSidebar</nav>
-                            <div class="v7-navmain">@Main</div>
-                        </div>
-                    }
-                    else
-                    {
-                        @Main
-                    }
-                </main>
-                @EndSidebar
-                @EndPanel
+            <div class="hl-app-shell__snap">
+                @if (StartSidebar is not null)
+                {
+                    <nav class="hl-app-shell__start-sidebar" aria-label="@StartSidebarLabel" data-pane="start-sidebar">@StartSidebar</nav>
+                }
+                <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" id="@MainId" data-pane="main">@Main</main>
+                @if (EndSidebar is not null)
+                {
+                    <div class="hl-app-shell__end-sidebar" data-pane="end-sidebar">@EndSidebar</div>
+                }
+                @if (EndPanel is not null)
+                {
+                    <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EndPanelOverlay ? "true" : null)">@EndPanel</div>
+                }
             </div>
         </div>
-        @BottomPanel
+        @if (BottomPanel is not null)
+        {
+            <div class="hl-app-shell__bottom-panel" data-pane="bottom-panel">@BottomPanel</div>
+        }
     </div>
     @Overlays
     @if (LiveAnnouncement is not null)
     {
-        <div class="hx-vh" id="@LiveId" role="status" aria-live="polite">@LiveAnnouncement</div>
+        <div class="hl-app-shell__live" id="@LiveId" role="status" aria-live="polite">@LiveAnnouncement</div>
     }
 </div>
 
 @code {
     /// <summary>Required lowercase hyphenated identifier (app-shell-id-required).</summary>
     [Parameter, EditorRequired] public string ShellId { get; set; } = "";
-    /// <summary>A class for the root in place of the one the rail mode gives.</summary>
+    /// <summary>Extra classes on the shell root, after <c>hl-app-shell</c>.</summary>
     [Parameter] public string? Class { get; set; }
     /// <summary>Inline style, written after the width variables so it can override them.</summary>
     [Parameter] public string? Style { get; set; }
-    /// <summary>The rail layout when <see cref="Class"/> is not given.</summary>
+    /// <summary>What the Navigation pane holds: the rail, nothing, or the settings or Workshop sidebar.</summary>
     [Parameter] public AppShellRev7RailMode RailMode { get; set; } = AppShellRev7RailMode.Rail;
+    /// <summary>Whether the rail shows labels (the expanded width) or icons only (the compact width).</summary>
+    [Parameter] public bool RailLabels { get; set; } = true;
     /// <summary>Reading direction, <c>ltr</c> or <c>rtl</c>.</summary>
     [Parameter] public string? Dir { get; set; }
-    /// <summary>A Time Machine past or comparison view: stacks ghost layers behind Main.</summary>
+    /// <summary>A Time Machine past or comparison view: stacks ghost layers behind the work area.</summary>
     [Parameter] public bool Past { get; set; }
-    /// <summary>The Navigation pane's width (--rail-w).</summary>
+    /// <summary>The rail's labelled width (--hl-app-shell-rail-size-labeled).</summary>
     [Parameter] public double? RailWidth { get; set; }
-    /// <summary>The Start sidebar's width (--nav-w).</summary>
+    /// <summary>The Start sidebar's width (--hl-app-shell-sidebar-size).</summary>
     [Parameter] public double? NavWidth { get; set; }
-    /// <summary>The End panel's width (--panel-w).</summary>
+    /// <summary>The End panel's width (--hl-app-shell-panel-size).</summary>
     [Parameter] public double? PanelWidth { get; set; }
-    /// <summary>The Bottom panel's size (--bottom-w), written only when above zero.</summary>
+    /// <summary>The Bottom panel's height (--hl-app-shell-bottom-size), written only when above zero.</summary>
     [Parameter] public double? BottomWidth { get; set; }
+    /// <summary>Whether the End panel overlays Main instead of docking beside it (the geometry's PanelDocked, negated).</summary>
+    [Parameter] public bool EndPanelOverlay { get; set; }
     /// <summary>Pane 1: the Navigation rail, or the settings or Workshop sidebar.</summary>
     [Parameter] public RenderFragment? Navigation { get; set; }
     /// <summary>Pane 2: the Banner.</summary>
     [Parameter] public RenderFragment? Banner { get; set; }
-    /// <summary>A notice strip above the Infobar.</summary>
+    /// <summary>A notice strip between the Banner and the Infobar.</summary>
     [Parameter] public RenderFragment? Notice { get; set; }
-    /// <summary>The Infobar band (Time Machine and Compare).</summary>
+    /// <summary>Pane 3: the Infobar band (Time Machine and Compare).</summary>
     [Parameter] public RenderFragment? Infobar { get; set; }
-    /// <summary>Pane 3: the Start sidebar, the navigator beside Main.</summary>
+    /// <summary>Pane 4: the Start sidebar, the navigator beside Main.</summary>
     [Parameter] public RenderFragment? StartSidebar { get; set; }
     /// <summary>The Start sidebar landmark's accessible name.</summary>
     [Parameter] public string StartSidebarLabel { get; set; } = "Start sidebar";
-    /// <summary>Pane 4: Main.</summary>
+    /// <summary>Pane 5: Main.</summary>
     [Parameter] public RenderFragment? Main { get; set; }
     /// <summary>The id of the main scroll region.</summary>
     [Parameter] public string MainId { get; set; } = "v7-body";
-    /// <summary>Pane 5: the End sidebar.</summary>
+    /// <summary>Pane 6: the End sidebar.</summary>
     [Parameter] public RenderFragment? EndSidebar { get; set; }
-    /// <summary>Pane 6: the End panel.</summary>
+    /// <summary>Pane 7: the End panel.</summary>
     [Parameter] public RenderFragment? EndPanel { get; set; }
-    /// <summary>Pane 7: the Bottom panel.</summary>
+    /// <summary>Pane 8: the Bottom panel.</summary>
     [Parameter] public RenderFragment? BottomPanel { get; set; }
     /// <summary>Menus, previews, the palette and tooltips anchored to the shell root.</summary>
     [Parameter] public RenderFragment? Overlays { get; set; }
@@ -93,7 +107,7 @@
     [Parameter] public string? LiveAnnouncement { get; set; }
     /// <summary>The live region's id.</summary>
     [Parameter] public string LiveId { get; set; } = "hl-shell-rev7-live";
-    /// <summary>Called when Escape reaches the shell.</summary>
+    /// <summary>Called when Escape reaches the shell. With no delegate, the root binds no key handler, as in React.</summary>
     [Parameter] public EventCallback<KeyboardEventArgs> OnEscape { get; set; }
     /// <summary>The component inspection marker.</summary>
     [Parameter] public string DataHlUi { get; set; } = "app-shell-rev7";
@@ -103,24 +117,43 @@
 
     protected override void OnParametersSet() => AppShellRev7Layout.ValidateShellId(ShellId);
 
+    private Dictionary<string, object> RootAttributes
+    {
+        get
+        {
+            var attributes = new Dictionary<string, object>
+            {
+                ["class"] = string.IsNullOrEmpty(Class) ? "hl-app-shell" : "hl-app-shell " + Class,
+                ["data-shell-id"] = ShellId,
+                ["data-revision"] = "7",
+                ["data-hl-ui"] = DataHlUi,
+                ["data-rail-mode"] = RailModeName(RailMode),
+                ["data-rail-labels"] = RailLabels ? "true" : "false",
+                ["style"] = StyleText,
+            };
+            if (Past) attributes["data-past"] = "true";
+            if (!string.IsNullOrEmpty(Dir)) attributes["dir"] = Dir;
+            if (OnEscape.HasDelegate) attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown);
+            return attributes;
+        }
+    }
+
     private string StyleText
     {
         get
         {
-            var vars = AppShellRev7Layout.CssVars(RailWidth ?? AppShellRev7Layout.ExpandedRailWidthPx,
-                NavWidth ?? AppShellRev7Layout.DefaultNavWidthPx, PanelWidth ?? AppShellRev7Layout.DockedPanelDefaultWidthPx, BottomWidth ?? 0);
+            var vars = AppShellRev7Layout.CssVars(RailWidth ?? 0, NavWidth ?? 0, PanelWidth ?? 0, BottomWidth ?? 0);
             return string.Join("; ", vars.Select(v => v.Key + ": " + v.Value).Append(Style).Where(s => !string.IsNullOrEmpty(s)));
         }
     }
 
-    private static string RootClass(AppShellRev7RailMode mode) => mode switch
+    private static string RailModeName(AppShellRev7RailMode mode) => mode switch
     {
-        AppShellRev7RailMode.Settings => "v7 has-rail is-set",
-        AppShellRev7RailMode.Workshop => "v7 has-rail is-ws",
-        AppShellRev7RailMode.NoRail => "v7 no-rail",
-        _ => "v7 has-rail",
+        AppShellRev7RailMode.Settings => "settings",
+        AppShellRev7RailMode.Workshop => "workshop",
+        AppShellRev7RailMode.NoRail => "no-rail",
+        _ => "rail",
     };
 
-    private Task HandleKeyDown(KeyboardEventArgs e) =>
-        e.Key == "Escape" && OnEscape.HasDelegate ? OnEscape.InvokeAsync(e) : Task.CompletedTask;
+    private Task HandleKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnEscape.InvokeAsync(e) : Task.CompletedTask;
 }

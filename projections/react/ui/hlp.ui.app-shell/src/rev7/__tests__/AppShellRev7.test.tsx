@@ -11,12 +11,13 @@ describe('hlp.ui.app-shell rev7', () => {
     expect(() => render(<AppShellRev7 shellId="BAD" />)).toThrow('app-shell-id-required')
   })
 
-  it('renders all 7 panes in canonical semantic DOM and focus order', () => {
+  it('renders all 8 panes in canonical semantic DOM and focus order', () => {
     const { container } = render(
       <AppShellRev7
         shellId="harness-v7"
         navigation={<nav className="v7-rail" aria-label="Navigation"><button type="button">Nav btn</button></nav>}
         banner={<header className="v7-top"><button type="button">Banner btn</button></header>}
+        infobar={<button type="button">Infobar btn</button>}
         startSidebar={<button type="button">Start btn</button>}
         main={<button type="button">Main btn</button>}
         endSidebar={<aside className="v7-details-in" aria-label="Details"><button type="button">End sidebar btn</button></aside>}
@@ -33,6 +34,7 @@ describe('hlp.ui.app-shell rev7', () => {
     expect(labels).toEqual([
       'Nav btn',
       'Banner btn',
+      'Infobar btn',
       'Start btn',
       'Main btn',
       'End sidebar btn',
@@ -42,6 +44,7 @@ describe('hlp.ui.app-shell rev7', () => {
     expect(REV7_PANE_ORDER).toEqual([
       'navigation',
       'banner',
+      'infobar',
       'start-sidebar',
       'main',
       'end-sidebar',
@@ -91,11 +94,61 @@ describe('hlp.ui.app-shell rev7', () => {
 
     const root = container.querySelector('[data-shell-id="tm-shell"]')!
     expect(root).toHaveAttribute('dir', 'rtl')
-    expect(root).toHaveAttribute('data-past', '')
-    expect(container.querySelectorAll('.v7-ghost')).toHaveLength(3)
+    expect(root).toHaveAttribute('data-past', 'true')
+    expect(container.querySelectorAll('.hl-app-shell__ghost')).toHaveLength(3)
     expect(screen.getAllByRole('status').map(node => node.textContent)).toContain('Switched to historical snapshot')
 
     fireEvent.keyDown(root, { key: 'Escape' })
     expect(onEscape).toHaveBeenCalledTimes(1)
+  })
+
+  // The rev7 authority stylesheet (specs/modules/ui/hlp.ui.app-shell/rev7/style.css) styles these elements, scoped
+  // to data-revision="7"; the literals below are its selectors, so a markup drift leaves this test red.
+  it('emits the authority stylesheet structure: root attributes, one element per pane, overlay and live region', () => {
+    const { container } = render(
+      <AppShellRev7
+        shellId="s"
+        className="host"
+        railMode="settings"
+        railLabels={false}
+        endPanelOverlay
+        bottomWidth={320}
+        navigation={<span>n</span>}
+        banner={<span>b</span>}
+        infobar={<span>i</span>}
+        startSidebar={<span>s</span>}
+        main={<span>m</span>}
+        endSidebar={<span>e</span>}
+        endPanel={<span>p</span>}
+        bottomPanel={<span>t</span>}
+        liveAnnouncement="Saved"
+      />,
+    )
+
+    const root = container.firstElementChild!
+    expect(root).toHaveAttribute('class', 'hl-app-shell host')
+    expect(root).toHaveAttribute('data-revision', '7')
+    expect(root).toHaveAttribute('data-rail-mode', 'settings')
+    expect(root).toHaveAttribute('data-rail-labels', 'false')
+    expect(root.getAttribute('style')).toContain('--hl-app-shell-bottom-size: 320px')
+    expect(Array.from(container.querySelectorAll('[data-pane]')).map(node => [node.getAttribute('data-pane'), node.className])).toEqual([
+      ['navigation', 'hl-app-shell__rail'],
+      ['banner', 'hl-app-shell__banner'],
+      ['infobar', 'hl-app-shell__infobar'],
+      ['start-sidebar', 'hl-app-shell__start-sidebar'],
+      ['main', 'hl-app-shell__body'],
+      ['end-sidebar', 'hl-app-shell__end-sidebar'],
+      ['end-panel', 'hl-app-shell__end-panel'],
+      ['bottom-panel', 'hl-app-shell__bottom-panel'],
+    ])
+    expect(container.querySelector('.hl-app-shell__end-panel')).toHaveAttribute('data-overlay', 'true')
+    expect(container.querySelector('[role="status"]')).toHaveClass('hl-app-shell__live')
+  })
+
+  it('leaves out empty panes and drops the rail in no-rail mode', () => {
+    const { container } = render(<AppShellRev7 shellId="s" railMode="no-rail" navigation={<span>n</span>} main={<span>m</span>} />)
+    expect(Array.from(container.querySelectorAll('[data-pane]')).map(node => node.getAttribute('data-pane'))).toEqual(['main'])
+    expect(container.querySelector('[data-past]')).toBeNull()
+    expect(container.querySelector('[data-overlay]')).toBeNull()
   })
 })

@@ -5,6 +5,7 @@
 export type Rev7PaneId =
   | 'navigation'
   | 'banner'
+  | 'infobar'
   | 'start-sidebar'
   | 'main'
   | 'end-sidebar'
@@ -51,6 +52,7 @@ export const REV7_SHELL_BUDGETS = Object.freeze({
 export const REV7_PANE_ORDER: readonly Rev7PaneId[] = Object.freeze([
   'navigation',
   'banner',
+  'infobar',
   'start-sidebar',
   'main',
   'end-sidebar',
@@ -114,12 +116,12 @@ export function resolveRev7ShellGeometry({
     !isPhone && bodyWidth - detailsWidth - detailsGap - detailsClear >= detailsLane ? 'inline' : 'popover'
 
   const cssVars: Record<string, string> = {
-    '--rail-w': `${railWidth || REV7_SHELL_BUDGETS.expandedRailWidthPx}px`,
-    '--nav-w': `${navWidth || 260}px`,
-    '--panel-w': `${effectivePanelWidth}px`,
+    '--hl-app-shell-rail-size-labeled': `${railWidth || REV7_SHELL_BUDGETS.expandedRailWidthPx}px`,
+    '--hl-app-shell-sidebar-size': `${navWidth || 260}px`,
+    '--hl-app-shell-panel-size': `${effectivePanelWidth}px`,
   }
   if (bottomWidth && bottomWidth > 0) {
-    cssVars['--bottom-w'] = `${bottomWidth}px`
+    cssVars['--hl-app-shell-bottom-size'] = `${bottomWidth}px`
   }
 
   return {

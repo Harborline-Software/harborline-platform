@@ -6,47 +6,51 @@ export type AppShellRev7RailMode = 'rail' | 'no-rail' | 'settings' | 'workshop'
 export interface AppShellRev7Props {
   /** Required lowercase hyphenated identifier (validated against app-shell-id-required). */
   shellId: string
-  /** Optional class override on the shell root; falls back to mode-derived `.v7` classes. */
+  /** Extra classes on the shell root, after `hl-app-shell`. */
   className?: string
-  /** Inline style or CSS variable overrides (--rail-w, --nav-w, --panel-w, --bottom-w). */
+  /** Inline style, after the width variables, so it can override them. */
   style?: CSSProperties
-  /** Rail layout mode when `className` is omitted. */
+  /** What the Navigation pane holds: the rail, nothing, or the settings or Workshop sidebar. */
   railMode?: AppShellRev7RailMode
+  /** Whether the rail shows labels (the expanded width) or icons only (the compact width). */
+  railLabels?: boolean
   /** Reading direction for LTR / RTL hosts. */
   dir?: 'ltr' | 'rtl'
-  /** Time Machine historical/compare indicator; renders ghost stack behind main workspace. */
+  /** Time Machine historical/compare indicator; renders the ghost stack behind the work area. */
   past?: boolean
-  /** Width token in pixels for Navigation pane (--rail-w). */
+  /** The rail's labelled width in pixels (--hl-app-shell-rail-size-labeled). */
   railWidth?: number
-  /** Width token in pixels for Start sidebar (--nav-w). */
+  /** The Start sidebar's width in pixels (--hl-app-shell-sidebar-size). */
   navWidth?: number
-  /** Width token in pixels for End panel (--panel-w). */
+  /** The End panel's width in pixels (--hl-app-shell-panel-size). */
   panelWidth?: number
-  /** Width/height token in pixels for Bottom panel (--bottom-w). */
+  /** The Bottom panel's height in pixels (--hl-app-shell-bottom-size), written only when above zero. */
   bottomWidth?: number
+  /** Whether the End panel overlays Main instead of docking beside it (resolveRev7ShellGeometry's panelDocked, negated). */
+  endPanelOverlay?: boolean
   /** Pane 1: Navigation rail or layout/settings sidebar. */
   navigation?: ReactNode
   /** Pane 2: Banner top bar. */
   banner?: ReactNode
-  /** Optional notice strip rendered above the Infobar inside `.v7-main`. */
+  /** Optional notice strip rendered between the Banner and the Infobar. */
   notice?: ReactNode
   /** Pane 3 (band): Infobar (Time Machine / Compare strip). */
   infobar?: ReactNode
-  /** Pane 3/4: Start sidebar (navigator beside Main). */
+  /** Pane 4: Start sidebar (navigator beside Main). */
   startSidebar?: ReactNode
   /** Accessible label for the Start sidebar landmark. */
   startSidebarLabel?: string
-  /** Pane 4: Main workspace body. */
+  /** Pane 5: Main workspace body. */
   main?: ReactNode
   /** DOM id of the main scroll region (defaults to `v7-body`). */
   mainId?: string
   /** Ref forwarded to the `<main>` region. */
   mainRef?: Ref<HTMLElement>
-  /** Pane 5: End sidebar (inline details/context rail). */
+  /** Pane 6: End sidebar (inline details/context rail). */
   endSidebar?: ReactNode
-  /** Pane 6: End panel (docked or overlay secondary panel). */
+  /** Pane 7: End panel (docked or overlay secondary panel). */
   endPanel?: ReactNode
-  /** Pane 7: Bottom panel (resizable utility/timeline strip). */
+  /** Pane 8: Bottom panel (resizable utility/timeline strip). */
   bottomPanel?: ReactNode
   /** Menus, peek preview, palette, undo bar, or tooltips anchored to the shell root. */
   overlays?: ReactNode
@@ -60,36 +64,24 @@ export interface AppShellRev7Props {
   'data-hl-ui'?: string
 }
 
-function resolveDefaultClassName(railMode: AppShellRev7RailMode): string {
-  switch (railMode) {
-    case 'settings':
-      return 'v7 has-rail is-set'
-    case 'workshop':
-      return 'v7 has-rail is-ws'
-    case 'no-rail':
-      return 'v7 no-rail'
-    case 'rail':
-    default:
-      return 'v7 has-rail'
-  }
-}
-
 /**
- * Projected 7-pane Harborline v7 application shell (`hlp.ui.app-shell` rev7).
- * Enforces canonical semantic pane order:
- * Navigation -> Banner -> Start sidebar -> Main -> End sidebar -> End panel -> Bottom panel.
+ * Projected Harborline v7 application shell (`hlp.ui.app-shell` rev7), styled by the rev7 authority stylesheet,
+ * which scopes itself to `data-revision="7"` while rev7 is staged beside rev5. Canonical semantic pane order:
+ * Navigation -> Banner -> Infobar -> Start sidebar -> Main -> End sidebar -> End panel -> Bottom panel.
  */
 export function AppShellRev7({
   shellId,
   className,
   style,
   railMode = 'rail',
+  railLabels = true,
   dir,
   past = false,
   railWidth,
   navWidth,
   panelWidth,
   bottomWidth,
+  endPanelOverlay = false,
   navigation,
   banner,
   notice,
@@ -111,16 +103,13 @@ export function AppShellRev7({
   validateRev7ShellId(shellId)
 
   const cssVars: Record<string, string> = {
-    '--rail-w': `${railWidth ?? REV7_SHELL_BUDGETS.expandedRailWidthPx}px`,
-    '--nav-w': `${navWidth ?? 260}px`,
-    '--panel-w': `${panelWidth ?? REV7_SHELL_BUDGETS.dockedPanelDefaultWidthPx}px`,
+    '--hl-app-shell-rail-size-labeled': `${railWidth || REV7_SHELL_BUDGETS.expandedRailWidthPx}px`,
+    '--hl-app-shell-sidebar-size': `${navWidth || 260}px`,
+    '--hl-app-shell-panel-size': `${panelWidth || REV7_SHELL_BUDGETS.dockedPanelDefaultWidthPx}px`,
   }
   if (bottomWidth !== undefined && bottomWidth > 0) {
-    cssVars['--bottom-w'] = `${bottomWidth}px`
+    cssVars['--hl-app-shell-bottom-size'] = `${bottomWidth}px`
   }
-
-  const mergedStyle = { ...cssVars, ...style } as CSSProperties
-  const rootClassName = className ?? resolveDefaultClassName(railMode)
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' && onEscape) {
@@ -130,50 +119,52 @@ export function AppShellRev7({
 
   return (
     <div
-      className={rootClassName}
+      className={className ? `hl-app-shell ${className}` : 'hl-app-shell'}
       data-shell-id={shellId}
       data-revision="7"
       data-hl-ui={dataHlUi}
-      data-past={past ? '' : undefined}
+      data-rail-mode={railMode}
+      data-rail-labels={railLabels ? 'true' : 'false'}
+      data-past={past ? 'true' : undefined}
       dir={dir}
-      style={mergedStyle}
+      style={{ ...cssVars, ...style } as CSSProperties}
       onKeyDown={onEscape ? handleKeyDown : undefined}
     >
-      {navigation}
-      <div className="v7-main">
-        {banner}
+      {navigation !== undefined && railMode !== 'no-rail' ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
+      <div className="hl-app-shell__main">
+        {banner !== undefined ? <div className="hl-app-shell__banner" data-pane="banner">{banner}</div> : null}
         {notice}
-        {infobar}
-        <div className="v7-work">
+        {infobar !== undefined ? <div className="hl-app-shell__infobar" data-pane="infobar">{infobar}</div> : null}
+        <div className="hl-app-shell__work">
           {past ? (
             <>
-              <div className="v7-ghost" style={{ '--g': 3 } as CSSProperties} aria-hidden="true" />
-              <div className="v7-ghost" style={{ '--g': 2 } as CSSProperties} aria-hidden="true" />
-              <div className="v7-ghost" style={{ '--g': 1 } as CSSProperties} aria-hidden="true" />
+              <div className="hl-app-shell__ghost" style={{ '--g': 3 } as CSSProperties} aria-hidden="true" />
+              <div className="hl-app-shell__ghost" style={{ '--g': 2 } as CSSProperties} aria-hidden="true" />
+              <div className="hl-app-shell__ghost" style={{ '--g': 1 } as CSSProperties} aria-hidden="true" />
             </>
           ) : null}
-          <div className="v7-snap">
-            <main ref={mainRef} tabIndex={-1} className="v7-body" id={mainId} data-pane="main">
-              {startSidebar ? (
-                <div className="v7-navgrid">
-                  <nav className="v7-nav" aria-label={startSidebarLabel}>
-                    {startSidebar}
-                  </nav>
-                  <div className="v7-navmain">{main}</div>
-                </div>
-              ) : (
-                main
-              )}
+          <div className="hl-app-shell__snap">
+            {startSidebar !== undefined ? (
+              <nav className="hl-app-shell__start-sidebar" aria-label={startSidebarLabel} data-pane="start-sidebar">
+                {startSidebar}
+              </nav>
+            ) : null}
+            <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" id={mainId} data-pane="main">
+              {main}
             </main>
-            {endSidebar}
-            {endPanel}
+            {endSidebar !== undefined ? <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar">{endSidebar}</div> : null}
+            {endPanel !== undefined ? (
+              <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={endPanelOverlay ? 'true' : undefined}>
+                {endPanel}
+              </div>
+            ) : null}
           </div>
         </div>
-        {bottomPanel}
+        {bottomPanel !== undefined ? <div className="hl-app-shell__bottom-panel" data-pane="bottom-panel">{bottomPanel}</div> : null}
       </div>
       {overlays}
       {liveAnnouncement !== undefined ? (
-        <div className="hx-vh" id={liveId} role="status" aria-live="polite">
+        <div className="hl-app-shell__live" id={liveId} role="status" aria-live="polite">
           {liveAnnouncement}
         </div>
       ) : null}
