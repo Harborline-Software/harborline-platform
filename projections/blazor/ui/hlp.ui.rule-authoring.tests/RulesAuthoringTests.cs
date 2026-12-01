@@ -54,6 +54,35 @@ public sealed class RulesAuthoringTests : BunitContext
         Assert.Null(button.GetAttribute("aria-label"));
     }
 
+    [Fact]
+    public void PresetTriggerIsDisabledWithoutCatalogueCallback()
+    {
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", ColumnValueType.Number)]).Add(x => x.Catalogue, new RulesRuleCatalogue([])));
+        var trigger = cut.FindButton("Apply NonNegative to Amount");
+        Assert.Equal("button", trigger.GetAttribute("type"));
+        Assert.True(trigger.HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("field.amount.NonNegative", true)]
+    [InlineData("other", false)]
+    [InlineData("", false)]
+    public void PresetTriggerOnlyDisablesForItsOwnIdentity(string identity, bool disabled)
+    {
+        var existing = RulesDraft.Empty with { Identity = identity, Name = "Existing" };
+        RulesRuleCatalogue? changed = null;
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", ColumnValueType.Number)]).Add(x => x.Catalogue, new RulesRuleCatalogue([existing])).Add(x => x.CatalogueChanged, value => changed = value));
+        var trigger = cut.FindButton("Apply NonNegative to Amount");
+        Assert.Equal(disabled, trigger.HasAttribute("disabled"));
+        if (!disabled)
+        {
+            trigger.Click();
+            Assert.Equal(2, changed!.Rules.Count);
+            Assert.Equal("field.amount.NonNegative", changed.Rules[1].Identity);
+            Assert.Equal("amount NonNegative", changed.Rules[1].Name);
+        }
+    }
+
     [Fact(DisplayName = "rules-auth-18: offers promotion only for the shared field-check cases")]
     public void FieldCheckEligibility()
     {
