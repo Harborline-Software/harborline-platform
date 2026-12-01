@@ -5,6 +5,13 @@ using Xunit;
 namespace Harborline.UIAdapters.Blazor.Tests;
 public sealed class ChipCountTests : BunitContext
 {
+ [Theory]
+ [InlineData(null)] [InlineData("")] [InlineData("   ")]
+ public void BlankAccessibleLabelUsesVisibleText(string? label)
+ {
+  var cut = Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, 12).Add(x => x.AriaLabel, label));
+  Assert.Equal("Open 12", cut.Find(".hl-chip__body").GetAttribute("aria-label"));
+ }
  // T-1303 acceptance 2 and 3: ticket literals are the oracle.
  [Theory]
  [InlineData(12, "Open 12")]
@@ -16,6 +23,27 @@ public sealed class ChipCountTests : BunitContext
   var body = cut.Find(".hl-chip__body");
   Assert.Equal(expected, body.GetAttribute("aria-label"));
   Assert.Contains(count.ToString()!, body.TextContent);
+ }
+ [Fact]
+ public void LargeIntegerCountKeepsItsExactDigits()
+ {
+  var cut = Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, 9007199254740993L));
+  Assert.Equal("Open 9007199254740993", cut.Find(".hl-chip__body").GetAttribute("aria-label"));
+  Assert.Equal("9007199254740993", cut.Find(".hl-chip__count").TextContent);
+ }
+ [Fact]
+ public void UnsignedAndDecimalCountsKeepTheirExactDigits()
+ {
+  var unsigned = Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, ulong.MaxValue));
+  Assert.Equal("Open 18446744073709551615", unsigned.Find(".hl-chip__body").GetAttribute("aria-label"));
+  var exact = Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, 9007199254740993.00m));
+  Assert.Equal("Open 9007199254740993", exact.Find(".hl-chip__body").GetAttribute("aria-label"));
+ }
+ [Fact]
+ public void FractionalDecimalCountIsRejectedWithoutRounding()
+ {
+  var error = Assert.Throws<InvalidOperationException>(() => Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, 1.0000000000000000000000000001m)));
+  Assert.Contains("invalid-count", error.Message);
  }
  [Theory]
  [InlineData(-1)] [InlineData(1.5)] [InlineData("")] [InlineData("   ")]

@@ -93,7 +93,7 @@ export function Chip({
   if (!(text?.trim() || effectiveLabel?.trim())) throw new Error('accessible-content-required')
   if (count !== undefined && (typeof count === 'number' ? !Number.isFinite(count) || !Number.isInteger(count) || count < 0 : typeof count !== 'string' || !count.trim())) throw new Error('invalid-count')
   const countText = count === undefined ? undefined : String(count)
-  const bodyLabel = countText === undefined ? effectiveLabel : `${effectiveLabel ?? text} ${countText}`
+  const bodyLabel = countText === undefined ? (effectiveLabel?.trim() ? effectiveLabel : undefined) : `${effectiveLabel?.trim() ? effectiveLabel : text} ${countText}`
 
   const styleAttributes = {
     'data-hl-fill-mode': fillMode,

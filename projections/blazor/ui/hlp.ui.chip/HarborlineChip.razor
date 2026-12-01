@@ -53,7 +53,7 @@ else
   ["data-hl-selected"] = SelectedState ? "true" : null
  };
  private string? countText;
- private string? BodyLabel => countText is null ? AriaLabel : $"{AriaLabel ?? Text} {countText}";
+ private string? BodyLabel => countText is null ? (string.IsNullOrWhiteSpace(AriaLabel) ? null : AriaLabel) : $"{(string.IsNullOrWhiteSpace(AriaLabel) ? Text : AriaLabel)} {countText}";
  private string RemoveAccessibleLabel=>LocaleContext?.ResolveString("feedback.removeItem",new Dictionary<string,object?>{{"label",Text??AriaLabel??""}},RemoveLabel)??RemoveLabel??$"Remove {Text??AriaLabel}";
  private RenderFragment Content=>b=>{var i=0;if(Avatar is not null)b.AddMarkupContent(i++,$"<img src=\"{System.Net.WebUtility.HtmlEncode(Avatar)}\" alt=\"\" class=\"hl-chip__avatar\" />");if(Icon is not null){b.OpenElement(i++,"span");b.AddAttribute(i++,"aria-hidden","true");b.AddAttribute(i++,"class","hl-chip__icon");b.AddContent(i++,Icon);b.CloseElement();}if(Text is not null){b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__text");b.AddContent(i++,Text);b.CloseElement();}if(countText is not null){b.AddContent(i++," ");b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__count");b.AddContent(i++,countText);b.CloseElement();}};
  private RenderFragment BodyElement=>b=>{var i=0;if(Selectable){b.OpenElement(i++,"button");b.AddAttribute(i++,"type","button");b.AddAttribute(i++,"class","hl-chip__body");b.AddAttribute(i++,"disabled",Disabled);b.AddAttribute(i++,"aria-pressed",SelectedState.ToString().ToLowerInvariant());b.AddAttribute(i++,"aria-label",BodyLabel);b.AddAttribute(i++,"onclick",EventCallback.Factory.Create(this,ToggleAsync));foreach(var attribute in StyleAttributes)b.AddAttribute(i++,attribute.Key,attribute.Value);b.AddContent(i++,Content);b.CloseElement();}else{b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__body");b.AddAttribute(i++,"aria-label",BodyLabel);foreach(var attribute in StyleAttributes)b.AddAttribute(i++,attribute.Key,attribute.Value);b.AddContent(i++,Content);b.CloseElement();}};
@@ -62,7 +62,12 @@ else
  {
   if (count is null) return null;
   if (count is string text) return string.IsNullOrWhiteSpace(text) ? throw new InvalidOperationException("invalid-count") : text;
-  if (count is not (byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal)) throw new InvalidOperationException("invalid-count");
+  if (count is sbyte and < 0 or short and < 0 or int and < 0 or long and < 0) throw new InvalidOperationException("invalid-count");
+  if (count is byte or sbyte or short or ushort or int or uint or long or ulong)
+   return ((IFormattable)count).ToString(null, System.Globalization.CultureInfo.InvariantCulture);
+  if (count is decimal exact)
+   return exact < 0 || decimal.Truncate(exact) != exact ? throw new InvalidOperationException("invalid-count") : exact.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+  if (count is not (float or double)) throw new InvalidOperationException("invalid-count");
   var number = Convert.ToDouble(count, System.Globalization.CultureInfo.InvariantCulture);
   if (!double.IsFinite(number) || number < 0 || Math.Truncate(number) != number) throw new InvalidOperationException("invalid-count");
   if (number == 0) return "0";

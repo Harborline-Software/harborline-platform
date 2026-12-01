@@ -3,6 +3,14 @@ import { afterEach, it, expect } from 'vitest'
 import { Chip } from '../Chip'
 import { fixture, sharedCases } from './fixtures'
 afterEach(cleanup)
+it.each(['', '   ', undefined])('uses visible text for a blank accessible label %s', label => {
+  render(<Chip text="Open" count={12} accessibleLabel={label} />)
+  expect(screen.getByRole('button', { name: 'Open 12' })).toBeInTheDocument()
+})
+it('uses visible text for a whitespace label without a count', () => {
+  render(<Chip text="Open" accessibleLabel="   " />)
+  expect(screen.getByRole('button', { name: 'Open' })).not.toHaveAttribute('aria-label')
+})
 it('keeps the label and count as the only flex items', () => {
   render(<Chip text="Open" count={12} defaultSelected />)
   const body = screen.getByRole('button', { name: 'Open 12' })

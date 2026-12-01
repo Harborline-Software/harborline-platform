@@ -5,14 +5,14 @@
   },
   "phase4Evidence": "specs/modules/ui/hlp.ui.chip/interface.yaml",
   "sourceExtracted": true,
-  "sourceState": "Interface revision 1 preserves the exact pinned hlp.ui.chip source surface and proves every registered projection through native, shared-conformance, package-only, and applicable gallery/performance gates.",
+  "sourceState": "Interface revision 2 preserves the exact pinned hlp.ui.chip source surface and proves every registered projection through native, shared-conformance, package-only, and applicable gallery/performance gates.",
   "contentHashes": {
     "conformance/hlp.ui.chip/fixtures.yaml": "c77ebbd6eb1247d224668e2100d8090ab46402fb7310f8a4542c0f8d0b42bc64",
     "conformance/hlp.ui.chip/quality-fixtures.yaml": "4d50ffc08e8b1a7c7eb6a01bc5d7b6b429abc46064e604bc214ba6757b554360",
     "conformance/hlp.ui.chip/runners/run-shared.mjs": "ec3deab602fc4c565b30ea635c098888dbe60430e041a219110bd262e064bb15",
     "projections/blazor/ui/hlp.ui.chip/ChipTypes.cs": "e5d7ca317b0e3ffe698b3288aa189a99971e079361c07d680745493175e79195",
-    "projections/blazor/ui/hlp.ui.chip/HarborlineChip.razor": "ac26788fe5dde6ad48759e67ad06db312e339dae43577750d92000572b7be859",
-    "projections/react/ui/hlp.ui.chip/src/Chip.tsx": "722174a3b8e4dafd5638d2069713e9f5d0f263d2051773f732ce75826139cf63",
+    "projections/blazor/ui/hlp.ui.chip/HarborlineChip.razor": "d86274f2d1bc8580fa258afd7880f82964b344082c59f7f725c75024d1c63dc6",
+    "projections/react/ui/hlp.ui.chip/src/Chip.tsx": "0da04771568d5bca51ac79bc4a779c0d095e6d090e2bcb56e4c0151001ced72d",
     "projections/react/ui/hlp.ui.chip/src/__tests__/Chip.conformance.test.tsx": "4654ebee54f89bf07c8eb93a73d18be13cda82b05eeb5fc8921ba7626cabb608",
     "projections/react/ui/hlp.ui.chip/src/__tests__/Chip.native.test.tsx": "b2289fa24b82d01edb3338de895cca5122f44b8af40dba57f60dc9c4b5efcc07",
     "projections/react/ui/hlp.ui.chip/src/__tests__/fixtures.ts": "ac4be72be4457db79df2be8ea37fe4cdb18ba62fb221144496ea669ed5221f3f",
@@ -23,7 +23,7 @@
     "specs/modules/ui/hlp.ui.chip/interface.yaml": "3fadb807e81a8425af7eff9946d41ffdf50ec6319f93ea533bec9e2825c2e597",
     "specs/modules/ui/hlp.ui.chip/quality.yaml": "1e245afbb513a31a27f6ffe744c6ce574c98f609dea6d16d58e6916e1f4541cf",
     "specs/modules/ui/hlp.ui.chip/scenarios.json": "7535b548caed101066d6974d45de54a48f5fa459b38c9d76af0d3e048c143881",
-    "specs/modules/ui/hlp.ui.chip/style.css": "46cb531606f802c6f73fab787bf908aa35745a17a9b783233cb399b7df80e73f"
+    "specs/modules/ui/hlp.ui.chip/style.css": "e9bc283de08384831402f4028a894e824e0bed8765997f77c7a513e9cc3a8477"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }
