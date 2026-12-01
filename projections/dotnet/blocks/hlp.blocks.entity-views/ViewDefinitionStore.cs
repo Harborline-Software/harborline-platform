@@ -101,7 +101,11 @@ public sealed record ViewAdmissionRegisters(
     IReadOnlyList<AdmittedFieldKind> FieldKinds,
     AdmittedEnvironment? Environment = null)
 {
-    /// <summary>Snapshots Helm widget descriptors resolved through the host interaction registry.</summary>
+    /// <summary>
+    /// Populates an empty host widget list from Helm through the interaction registry. A non-empty host list is checked
+    /// against Helm and retained unchanged. A missing widget or an inconsistent registry returning null refuses with
+    /// <see cref="ViewDefinitionCodes.WidgetUnknown"/>.
+    /// </summary>
     public async ValueTask<ViewAdmissionRegisters> WithHelmWidgetsAsync(
         IHelmWidgetRegistry helm, IViewInteractionRegistry interactions, CancellationToken cancellationToken = default)
     {
