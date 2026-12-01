@@ -64,6 +64,27 @@ public sealed class RecordsStructuredListTests
         "part-reference-many" => Rows(TwoRows, Role(), Party(ReferenceCardinality.Many)),
         "part-reference-no-cardinality" => Rows(TwoRows, Role(), Party(null)),
         "part-reference-parent" => Rows(TwoRows, Role(), Party(parent: true)),
+        "part-reference-type-and-class" => Rows(TwoRows, Role(), Party() with
+        {
+            Reference = new("party.person", "party", ReferenceCardinality.One, ReferenceDeleteBehavior.Block),
+        }),
+        "part-reference-no-target" => Rows(TwoRows, Role(), Party() with
+        {
+            Reference = new(null, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block),
+        }),
+        "part-reference-cardinality-undefined" => Rows(TwoRows, Role(), Party((ReferenceCardinality)99)),
+        "part-reference-no-on-delete" => Rows(TwoRows, Role(), Party() with
+        {
+            Reference = new("party.person", null, ReferenceCardinality.One, null),
+        }),
+        "part-reference-on-delete-undefined" => Rows(TwoRows, Role(), Party() with
+        {
+            Reference = new("party.person", null, ReferenceCardinality.One, (ReferenceDeleteBehavior)99),
+        }),
+        "part-reference-blank-trait" => Rows(TwoRows, Role(), Party() with
+        {
+            Reference = new("party.person", null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block, " "),
+        }),
         "part-governance" => Rows(TwoRows, Role() with { Governance = new(false, false, false, null) }, Party()),
         "part-defaults-provenance" => Rows(TwoRows, Role() with { DefaultsProvenance = new("text", "1") }, Party()),
         "part-required-condition" => Rows(TwoRows,
@@ -108,6 +129,13 @@ public sealed class RecordsStructuredListTests
     [InlineData("part-reference-many", "records.structured_list.reference_cardinality", List + "/parts/1/reference/cardinality")]
     [InlineData("part-reference-no-cardinality", "records.reference.cardinality_required", List + "/parts/1/reference/cardinality")]
     [InlineData("part-reference-parent", "records.structured_list.reference_parent", List + "/parts/1/reference/parent")]
+    // A part's reference takes the refusals a field's own reference takes, at the part's pointer.
+    [InlineData("part-reference-type-and-class", "records.reference.target_ambiguous", List + "/parts/1/reference")]
+    [InlineData("part-reference-no-target", "records.reference.target_ambiguous", List + "/parts/1/reference")]
+    [InlineData("part-reference-cardinality-undefined", "records.reference.cardinality_invalid", List + "/parts/1/reference/cardinality")]
+    [InlineData("part-reference-no-on-delete", "records.reference.on_delete_required", List + "/parts/1/reference/on_delete")]
+    [InlineData("part-reference-on-delete-undefined", "records.reference.on_delete_invalid", List + "/parts/1/reference/on_delete")]
+    [InlineData("part-reference-blank-trait", "records.reference.trait_invalid", List + "/parts/1/reference/required_trait_id")]
     [InlineData("part-governance", "records.structured_list.part_member_unsupported", List + "/parts/0/governance")]
     [InlineData("part-defaults-provenance", "records.structured_list.part_member_unsupported", List + "/parts/0/defaults_provenance")]
     [InlineData("part-required-condition", "records.structured_list.part_member_unsupported", List + "/parts/0/required_condition")]
@@ -172,6 +200,22 @@ public sealed class RecordsStructuredListTests
     [Fact]
     public void The_ruled_related_party_declaration_passes_the_intent_validator()
         => Assert.Empty(new RecordsIntentValidator().Validate(new("ticket", [Rows(TwoRows, Role(), Party(), Note())]), null));
+
+    // A part reference names one type or one class, and may require a trait of it (records-ck-10), as a field's does.
+    [Theory]
+    [InlineData("party.person", null, null)]
+    [InlineData("party.person", null, "contactable")]
+    [InlineData(null, "party", null)]
+    [InlineData(null, "party", "contactable")]
+    public void A_part_reference_to_one_type_or_one_class_passes_the_intent_validator(string? type, string? @class, string? trait)
+    {
+        var party = Party() with
+        {
+            Reference = new(type, @class, ReferenceCardinality.One, ReferenceDeleteBehavior.Block, trait),
+        };
+
+        Assert.Empty(new RecordsIntentValidator().Validate(new("ticket", [Rows(TwoRows, Role(), party)]), null));
+    }
 
     // Ruling 2026-12-01 names a text part for relatedParty.role. A kind's governance values are creation defaults for a
     // Records field (records-ck-13, records-ck-38), editable afterwards, so they neither bar the kind from a row part
