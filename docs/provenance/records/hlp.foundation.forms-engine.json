@@ -62,7 +62,7 @@
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandRestartTests.cs": "0088a2e594346091ae81e36ce94bef9469b431b357a8c086f93729af566b1ee8",
     "projections/dotnet/foundation/hlp.foundation.forms-engine/Persistence/FormStoreReentrancy.cs": "4e5de9722c7c0904a9dd2ce923671afb6483ba26f990974e9c7a2bd546692dfc",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandGuardTests.cs": "388db64811253ab045fb4c5092a675a03d59ec8733db8b0ae48a6a135da2021e",
-    "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandFenceHandoffTests.cs": "bfc6eae9baec9f3ff1c10031abc80e82b119df59e7b5aa7829323d979e4b0afc"
+    "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandFenceHandoffTests.cs": "738e7fe4c5c58be19334164d1cfeb8b1d470b52d0b73f958952f131e5587f131"
   },
   "nextGate": "Prove the first authenticated inspection vertical: active-tenant list/detail, tenant-authored form, idempotent submit and calculation, durable inspection-review work item, approve/rework transition, and indistinguishable unknown/cross-tenant failures."
 }

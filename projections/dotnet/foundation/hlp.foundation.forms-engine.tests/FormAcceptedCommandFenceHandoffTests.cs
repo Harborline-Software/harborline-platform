@@ -20,6 +20,8 @@ public sealed class FormAcceptedCommandFenceHandoffTests
 
     // Revision 25 requires the exact submitter and retained claim, including both evidence snapshots.
     [Theory]
+    [InlineData(false, "tenant")]
+    [InlineData(true, "tenant")]
     [InlineData(false, "submitter")]
     [InlineData(true, "submitter")]
     [InlineData(false, "claim")]
@@ -36,6 +38,7 @@ public sealed class FormAcceptedCommandFenceHandoffTests
         IFormSubmissionTransactionStore store = journal
             ? new FileJournalFormSubmissionStore(new() { JournalPath = journalPath })
             : new InMemoryFormSubmissionStore();
+        using var lookupTimeout = new CancellationTokenSource();
         try
         {
             var submitter = await AcceptingAsync(storeDecorator: _ => store);
@@ -52,22 +55,29 @@ public sealed class FormAcceptedCommandFenceHandoffTests
 
             var fence = (IFormAcceptedCommandFenceStore)store;
             var query = new FormAcceptedCommandRevocationQuery(Tenant, "alice", claimed);
-            Assert.Empty(await fence.FindAsync(query));
+            lookupTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+            Assert.Empty(await fence.FindAsync(query, lookupTimeout.Token));
 
             var invalid = mismatch switch
             {
+                "tenant" => query with { Tenant = new TenantId("other-tenant") },
                 "submitter" => query with { SubmitterId = "Alice" },
                 "claim" => query with { Command = claimed with { StateChangedAt = Now.AddMinutes(1) } },
                 "claim snapshot" => query with { Command = claimed with { StateSnapshot = "other claim"u8.ToArray() } },
                 "acceptance snapshot" => query with { Command = claimed with { AcceptanceSnapshot = "other acceptance"u8.ToArray() } },
                 _ => throw new ArgumentOutOfRangeException(nameof(mismatch)),
             };
-            await Assert.ThrowsAsync<InvalidOperationException>(async () => await fence.FindAsync(invalid));
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await fence.FindAsync(invalid, lookupTimeout.Token));
+            Assert.Empty(await fence.FindAsync(query, lookupTimeout.Token));
         }
         finally
         {
-            (store as IDisposable)?.Dispose();
-            Directory.Delete(directory, recursive: true);
+            // The journal's Dispose takes the same gate. A timed-out lookup may have stranded it.
+            if (!lookupTimeout.IsCancellationRequested)
+            {
+                (store as IDisposable)?.Dispose();
+                Directory.Delete(directory, recursive: true);
+            }
         }
     }
 
