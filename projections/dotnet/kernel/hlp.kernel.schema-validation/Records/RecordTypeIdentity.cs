@@ -41,6 +41,9 @@ public sealed record FieldDefinition(
     FieldKindDefaultProvenance? DefaultsProvenance = null,
     RecordReferenceDefinition? Reference = null)
 {
+    /// <summary>Optional parent-owned structured rows; exclusive with Binding and Reference.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StructuredListDeclaration? StructuredList { get; init; }
     /// <summary>
     /// The Rules expression over the record that requires this field when true (records-ck-8, records-ck-42).
     /// Absent on a new field; attachment evidence conditions have no implicit default.
@@ -68,6 +71,11 @@ public sealed record FieldDefinition(
     /// </summary>
     public FieldCalculationPin? Calculation { get; init; }
 }
+
+/// <summary>Constraints on a parent-owned row collection and its declared parts.</summary>
+/// <param name="Constraints">Collection constraints, including a finite maximum count.</param>
+/// <param name="Parts">The fields owned by each row.</param>
+public sealed record StructuredListDeclaration(FieldConstraintDefinition Constraints, IReadOnlyList<FieldDefinition> Parts);
 
 /// <summary>The exact pin of the named calculation that derives a field (DES-0018 rules-ck-23). Nothing floats.</summary>
 /// <param name="Name">The calculation's name.</param>
