@@ -35,7 +35,7 @@
     }
     @if (Catalogue is not null && FieldBindings.Count > 0)
     {
-        <fieldset><legend>Field properties</legend>@foreach (var field in FieldBindings) { <div>@foreach (var checkbox in FieldCheckboxes) { <label><input aria-label="@($"{field.Label} is {checkbox.Label}")" type="checkbox" checked="@Checked(field, checkbox)" disabled="@(!CatalogueChanged.HasDelegate)" @onchange="eventArgs => ChangeFieldCheckbox(field, checkbox, eventArgs)" />@field.Label is @checkbox.Label</label> }</div> }</fieldset>
+        <fieldset><legend>Field properties</legend>@foreach (var field in FieldBindings) { <div>@if (field.Kind is { } kind) { @foreach (var preset in FieldRuleBindings.PresetsFor(kind)) { <button type="button" aria-label="@($"Apply {preset} to {field.Label}")" disabled="@(!CatalogueChanged.HasDelegate || Catalogue.Rules.Any(rule => rule.Identity == $"field.{field.Key}.{preset}"))" @onclick="() => ApplyPreset(field, kind, preset)">Apply @preset to @field.Label</button> } } @foreach (var checkbox in FieldCheckboxes) { <label><input aria-label="@($"{field.Label} is {checkbox.Label}")" type="checkbox" checked="@Checked(field, checkbox)" disabled="@(!CatalogueChanged.HasDelegate)" @onchange="eventArgs => ChangeFieldCheckbox(field, checkbox, eventArgs)" />@field.Label is @checkbox.Label</label> }</div> }</fieldset>
         <section aria-label="Rule catalogue"><h2>Rule catalogue</h2><ul aria-label="Rule catalogue">@foreach (var rule in Catalogue.Rules) { <li data-rule-id="@rule.Identity">@rule.Name<HarborlineButton ButtonType="ButtonType.Button" Variant="ButtonVariant.Secondary" Size="ButtonSize.Small" OnClick="() => Edit(rule)">Edit @rule.Name</HarborlineButton></li> }</ul></section>
     }
     <div role="status" aria-label="Promotion status">@_promotionNotice</div>
@@ -135,6 +135,15 @@
         var rules = Catalogue.Rules.Where(rule => rule.Identity != identity).ToList();
         if (eventArgs.Value is true) rules.Add(new RulesDraft(identity, "", $"{field.Label} {checkbox.Action}", "Draft", "", new FormulaDraft { Scope = RuleScope.Field, ScopeTarget = field.Key, OutputType = checkbox.Action, Inputs = [], Expression = new FormulaExpr.Literal(checkbox.Value, ColumnValueType.Boolean) }));
         return CatalogueChanged.InvokeAsync(new RulesRuleCatalogue(rules));
+    }
+    private Task ApplyPreset(RulesFieldBinding field, ColumnValueType kind, FieldPreset preset)
+    {
+        if (Catalogue is null || !CatalogueChanged.HasDelegate) return Task.CompletedTask;
+        var identity = $"field.{field.Key}.{preset}";
+        if (Catalogue.Rules.Any(rule => rule.Identity == identity)) return Task.CompletedTask;
+        var envelope = new RuleDefinitionEnvelope(identity, "", "", "", new System.Text.Json.Nodes.JsonObject(), [], null);
+        var document = FieldRuleBindings.Preset(envelope, field.Key, kind, preset);
+        return CatalogueChanged.InvokeAsync(new RulesRuleCatalogue([.. Catalogue.Rules, new RulesDraft(identity, "", document.Name, "Draft", "", document.Draft)]));
     }
     private static bool ReadsSelf(FormulaExpr? expression) => expression switch
     {
