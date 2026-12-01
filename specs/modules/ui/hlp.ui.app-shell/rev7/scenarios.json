@@ -36,7 +36,7 @@
       "decisionIds": ["H1", "H2", "H3", "ADR-0188"],
       "sourceCaseIds": [
         "app-shell.home-blocks-and-search",
-        "app-shell.seven-pane-frame"
+        "app-shell.eight-pane-frame"
       ],
       "sourceQualityCaseIds": [
         "app-shell.quality.landmarks",
@@ -50,7 +50,7 @@
         "state": { "dest": "home", "viewer": "MO", "stage": 0 }
       },
       "expect": [
-        "Seven-pane landmark structure renders in Navigation, Banner, Start sidebar, Main, End sidebar, End panel, Bottom panel order.",
+        "Eight-pane landmark structure (ADR-0200) renders in Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel order.",
         "Home Search & Ask super-input opens unified matching records, navigation actions, and Ask Pilot on Ctrl+K or typing."
       ]
     },

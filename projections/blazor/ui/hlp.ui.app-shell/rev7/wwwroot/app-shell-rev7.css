@@ -1,11 +1,11 @@
 /* hlp.ui.app-shell rev 7 authority stylesheet.
-   Seven-pane shell: Navigation rail | Banner + Infobar | Start sidebar | Main | End sidebar | End panel | Bottom panel.
+   Eight-pane shell (ADR-0200): Navigation rail | Banner | Infobar | Start sidebar | Main | End sidebar | End panel | Bottom panel.
    Extends rev 6 carrier tokens and responsive rules for Harness v7 + @harborline-software/ui-react shared slot boundaries.
    Every rule is scoped to the root's data-revision="7" while rev 7 is staged beside the live rev 5, which uses the
    same block and element names; promotion over rev 5 removes the scope. The portal containers sit outside the shell
    root and stay unscoped. */
 
-/* ---------- Root seven-pane frame ---------- */
+/* ---------- Root eight-pane frame (ADR-0200) ---------- */
 .hl-app-shell[data-revision="7"] {
   --hl-app-shell-rail-size: 64px;
   --hl-app-shell-rail-size-labeled: 236px;
