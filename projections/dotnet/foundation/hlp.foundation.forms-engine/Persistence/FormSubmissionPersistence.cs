@@ -169,6 +169,14 @@ public sealed record FormAcceptedRecordCommand(
     /// acceptance.
     /// </summary>
     public string? BodyDigest { get; init; }
+
+    // Detached reads and replay can hold equal evidence in different buffers.
+    internal bool MatchesRetainedClaim(FormAcceptedRecordCommand claimed) =>
+        State == FormAcceptedCommandState.Claimed
+        && !StateSnapshot.IsEmpty
+        && this == (claimed with { AcceptanceSnapshot = AcceptanceSnapshot, StateSnapshot = StateSnapshot })
+        && AcceptanceSnapshot.Span.SequenceEqual(claimed.AcceptanceSnapshot.Span)
+        && StateSnapshot.Span.SequenceEqual(claimed.StateSnapshot.Span);
 }
 
 /// <summary>Which pending rows a lease may take (review M2, I-1).</summary>

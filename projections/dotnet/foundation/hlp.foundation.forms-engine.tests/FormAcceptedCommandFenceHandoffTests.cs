@@ -18,6 +18,59 @@ public sealed class FormAcceptedCommandFenceHandoffTests
 {
     private static readonly TenantId Tenant = new("tenant-engine");
 
+    // Revision 25 requires the exact submitter and retained claim, including both evidence snapshots.
+    [Theory]
+    [InlineData(false, "submitter")]
+    [InlineData(true, "submitter")]
+    [InlineData(false, "claim")]
+    [InlineData(true, "claim")]
+    [InlineData(false, "claim snapshot")]
+    [InlineData(true, "claim snapshot")]
+    [InlineData(false, "acceptance snapshot")]
+    [InlineData(true, "acceptance snapshot")]
+    public async Task BuiltInFenceLookupRejectsMismatchedQuery(bool journal, string mismatch)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"forms-fence-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var journalPath = Path.Combine(directory, "submission.hlfj");
+        IFormSubmissionTransactionStore store = journal
+            ? new FileJournalFormSubmissionStore(new() { JournalPath = journalPath })
+            : new InMemoryFormSubmissionStore();
+        try
+        {
+            var submitter = await AcceptingAsync(storeDecorator: _ => store);
+            using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+            await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "exact-claim"));
+            var row = Assert.Single(await store.LeasePendingAsync(10));
+            var claim = await ((IFormAcceptedCommandStore)store).ClaimAcceptedCommandAsync(row.OutboxId, Worker, Now);
+            var claimed = Assert.IsType<FormAcceptedCommandTransition>(claim).Command;
+            if (store is FileJournalFormSubmissionStore durable)
+            {
+                durable.Dispose();
+                store = new FileJournalFormSubmissionStore(new() { JournalPath = journalPath });
+            }
+
+            var fence = (IFormAcceptedCommandFenceStore)store;
+            var query = new FormAcceptedCommandRevocationQuery(Tenant, "alice", claimed);
+            Assert.Empty(await fence.FindAsync(query));
+
+            var invalid = mismatch switch
+            {
+                "submitter" => query with { SubmitterId = "Alice" },
+                "claim" => query with { Command = claimed with { StateChangedAt = Now.AddMinutes(1) } },
+                "claim snapshot" => query with { Command = claimed with { StateSnapshot = "other claim"u8.ToArray() } },
+                "acceptance snapshot" => query with { Command = claimed with { AcceptanceSnapshot = "other acceptance"u8.ToArray() } },
+                _ => throw new ArgumentOutOfRangeException(nameof(mismatch)),
+            };
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await fence.FindAsync(invalid));
+        }
+        finally
+        {
+            (store as IDisposable)?.Dispose();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, true)]

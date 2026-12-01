@@ -1036,15 +1036,20 @@ public sealed class FormAcceptedRecordCommandTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task EmptyFenceLookupCannotAuthorizeAnUnverifiedClaim(bool omitEvidence)
+    public async Task FenceLookupRequiresMatchingClaimWithRetainedEvidence(bool omitEvidence)
     {
         var state = await AcceptedAsync();
         var sink = new HostFenceSink();
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
         var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedStore(inner, [])
         {
             ReportClaim = command => omitEvidence
                 ? command with { StateSnapshot = ReadOnlyMemory<byte>.Empty }
                 : command with { StateChangedAt = Now.AddMinutes(1) },
+            // Both views omit evidence in this case so exact equality alone would let the lookup run.
+            ReportRetainedClaim = command => omitEvidence
+                ? command with { StateSnapshot = ReadOnlyMemory<byte>.Empty }
+                : command,
         });
 
         var recovered = await worker.Engine.RecoverProjectionsAsync(10);
@@ -1171,8 +1176,8 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-2)));
         sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(-1)));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-2)));
         var worker = await RevokingWorkerAsync(state, sink);
 
         await worker.Engine.RecoverProjectionsAsync(10);
@@ -1252,15 +1257,16 @@ public sealed class FormAcceptedRecordCommandTests
         AssertTerminalAudit(harness.State, "accepted-command-quarantined", Worker, "records.command.revoked_compromise", afterClaim: true);
     }
 
-    [Fact(DisplayName = "Open item 6: a failing revocation lookup executes nothing and leaves the command claimed and pending")]
-    public async Task FailingRevocationLookupLeavesTheCommandPending()
+    [Fact]
+    public async Task FailingFenceLookupLeavesTheCommandClaimedAndPending()
     {
         var state = await AcceptedAsync();
-        var sink = new RevokingSink { FailLookup = true };
+        var sink = new HostFenceSink { FailLookup = true };
         var worker = await RevokingWorkerAsync(state, sink);
 
         var recovered = await worker.Engine.RecoverProjectionsAsync(10);
 
+        Assert.Single(sink.Queries);
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Empty(sink.Records.Executions);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
@@ -1607,6 +1613,7 @@ internal static class AcceptedCommandFixtures
     {
         private IFormAcceptedCommandStore Commands => (IFormAcceptedCommandStore)inner;
         internal Func<FormAcceptedRecordCommand, FormAcceptedRecordCommand>? ReportClaim { get; init; }
+        internal Func<FormAcceptedRecordCommand, FormAcceptedRecordCommand>? ReportRetainedClaim { get; init; }
 
         public async ValueTask<IFormSubmissionTransactionScope> BeginTransactionAsync(CancellationToken cancellationToken = default)
         {
@@ -1621,7 +1628,11 @@ internal static class AcceptedCommandFixtures
         public ValueTask ReleaseProjectionLeaseAsync(string outboxId, CancellationToken cancellationToken = default) => inner.ReleaseProjectionLeaseAsync(outboxId, cancellationToken);
         public ValueTask CompleteProjectionAsync(string outboxId, IReadOnlyList<FormProjectionSkip> skips, CancellationToken cancellationToken = default) => inner.CompleteProjectionAsync(outboxId, skips, cancellationToken);
         public ValueTask RetryProjectionAsync(string outboxId, string stableErrorCode, CancellationToken cancellationToken = default) => inner.RetryProjectionAsync(outboxId, stableErrorCode, cancellationToken);
-        public ValueTask<FormAcceptedRecordCommand?> GetAcceptedCommandAsync(TenantId tenant, string commandId, CancellationToken cancellationToken = default) => Commands.GetAcceptedCommandAsync(tenant, commandId, cancellationToken);
+        public async ValueTask<FormAcceptedRecordCommand?> GetAcceptedCommandAsync(TenantId tenant, string commandId, CancellationToken cancellationToken = default)
+        {
+            var retained = await Commands.GetAcceptedCommandAsync(tenant, commandId, cancellationToken);
+            return retained is not null && ReportRetainedClaim is { } report ? report(retained) : retained;
+        }
         public async ValueTask<FormAcceptedCommandTransition?> ClaimAcceptedCommandAsync(string commandId, string workerId, DateTimeOffset at, CancellationToken cancellationToken = default)
         {
             var claim = await Commands.ClaimAcceptedCommandAsync(commandId, workerId, at, cancellationToken);

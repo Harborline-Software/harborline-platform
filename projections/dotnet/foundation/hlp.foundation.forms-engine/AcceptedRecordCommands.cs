@@ -725,7 +725,7 @@ internal sealed class FormAcceptedCommandExecution(
             // Bind the lookup to the durable claim for this delivery row. Hosts can return detached copies of the
             // evidence, so compare snapshot contents instead of ReadOnlyMemory identity.
             var retained = await commands.GetAcceptedCommandAsync(row.Tenant, row.OutboxId, cancellationToken).ConfigureAwait(false);
-            if (retained is not { StateSnapshot.IsEmpty: false } || !MatchesRetainedClaim(retained, claimed))
+            if (retained is null || !retained.MatchesRetainedClaim(claimed))
                 throw new InvalidOperationException("The fence lookup requires the exact retained claim and its evidence.");
 
             var winners = await fence.FindAsync(query, cancellationToken).ConfigureAwait(false);
@@ -742,11 +742,6 @@ internal sealed class FormAcceptedCommandExecution(
         var found = await lookup.FindAsync(query, cancellationToken).ConfigureAwait(false);
         return RevocationRefusal(found, claimedAt);
     }
-
-    private static bool MatchesRetainedClaim(FormAcceptedRecordCommand retained, FormAcceptedRecordCommand claimed) =>
-        retained == (claimed with { AcceptanceSnapshot = retained.AcceptanceSnapshot, StateSnapshot = retained.StateSnapshot })
-        && retained.AcceptanceSnapshot.Span.SequenceEqual(claimed.AcceptanceSnapshot.Span)
-        && retained.StateSnapshot.Span.SequenceEqual(claimed.StateSnapshot.Span);
 
     private static string? RevocationRefusal(IReadOnlyList<FormAcceptedCommandRevocation> found, DateTimeOffset? legacyClaimInstant)
     {

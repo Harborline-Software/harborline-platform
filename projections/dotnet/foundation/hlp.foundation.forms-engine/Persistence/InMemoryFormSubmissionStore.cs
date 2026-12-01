@@ -303,10 +303,20 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
     public async ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
         CancellationToken cancellationToken = default)
     {
-        var retained = await GetAcceptedCommandAsync(query.Tenant, query.Command.CommandId, cancellationToken).ConfigureAwait(false);
-        if (retained is not { State: FormAcceptedCommandState.Claimed })
-            throw new InvalidOperationException("Revocation lookup requires a retained valid claim.");
-        return [];
+        var commandId = query.Command.CommandId;
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_state.Commands.TryGetValue(commandId, out var entry) || entry.Tenant != query.Tenant
+                || !entry.Command.MatchesRetainedClaim(query.Command))
+                throw new InvalidOperationException("Revocation lookup requires the exact retained claim.");
+            var submission = _state.Submissions[(entry.Tenant, _state.CommandInstances[commandId].ToString())];
+            if (!StringComparer.Ordinal.Equals(submission.ActorId, query.SubmitterId))
+                throw new InvalidOperationException("Revocation lookup requires the original submitter.");
+            return [];
+        }
+        finally { _state.Gate.Release(); }
     }
 
     /// <inheritdoc />
