@@ -14,3 +14,7 @@ export type { PackDocumentSpineNode, PackNavigationAction, PackNavigationDeclara
 export type { ShellPanelOpenItem } from './AppShell'
 export { AppShellRev6TabHost } from './rev6/AppShellRev6'
 export type { AppShellRev6Props, AppShellRev6Owner, AppShellRev6Presentation, AppShellRev6Tab, AppShellRev6TabKind, AppShellRev6Intent } from './rev6/AppShellRev6'
+export { AppShellRev7 } from './rev7/AppShellRev7'
+export type { AppShellRev7Props, AppShellRev7RailMode } from './rev7/AppShellRev7'
+export { REV7_PANE_ORDER, REV7_SHELL_BUDGETS, isRev7PhoneWidth, resolveRev7ShellGeometry, validateRev7ShellId } from './rev7/shell-layout-state'
+export type { Rev7EndSidebarMode, Rev7PaneId, Rev7ShellGeometry, Rev7ShellGeometryInput } from './rev7/shell-layout-state'
