@@ -290,6 +290,7 @@
   --hl-background: var(--color-background);
   --hl-surface: var(--color-card);
   --hl-card: var(--color-card);
+  --hl-card-foreground: var(--color-foreground);
   --hl-foreground: var(--color-foreground);
   --hl-muted: var(--color-muted);
   --hl-muted-foreground: var(--color-muted-foreground);
