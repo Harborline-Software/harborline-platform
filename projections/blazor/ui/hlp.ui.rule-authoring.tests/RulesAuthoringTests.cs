@@ -27,11 +27,31 @@ public sealed class RulesAuthoringTests : BunitContext
         RulesRuleCatalogue? changed = null;
         RulesDraft? edited = null;
         var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", kind)]).Add(x => x.Catalogue, new RulesRuleCatalogue([])).Add(x => x.CatalogueChanged, value => changed = value).Add(x => x.ValueChanged, value => edited = value));
-        cut.Find($"button[aria-label='Apply {preset} to Amount']").Click();
+        var trigger = cut.FindAll("button").Single(button => button.TextContent.Trim() == $"Apply {preset} to Amount");
+        Assert.Contains("hl-button", trigger.ClassList);
+        trigger.Click();
         Assert.Equivalent(expected.Draft, Assert.Single(changed!.Rules).Draft, strict: true);
         cut.Render(p => p.Add(x => x.Catalogue, changed));
         cut.FindAll("button").Single(button => button.TextContent.Trim() == $"Edit amount {preset}").Click();
         Assert.Equivalent(expected.Draft, edited!.Draft, strict: true);
+    }
+
+    [Fact]
+    public void FieldBindingRetainsTwoArgumentConstructor()
+    {
+        var constructor = typeof(RulesFieldBinding).GetConstructor([typeof(string), typeof(string)]);
+        Assert.NotNull(constructor);
+        var binding = Assert.IsType<RulesFieldBinding>(constructor.Invoke(["amount", "Amount"]));
+        Assert.Null(binding.Kind);
+    }
+
+    [Fact]
+    public void PresetUsesSecondarySmallButtonWithoutRedundantLabel()
+    {
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", ColumnValueType.Number)]).Add(x => x.Catalogue, new RulesRuleCatalogue([])).Add(x => x.CatalogueChanged, _ => { }));
+        var button = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Apply NonNegative to Amount");
+        Assert.Contains("hl-button", button.ClassList);
+        Assert.Null(button.GetAttribute("aria-label"));
     }
 
     [Fact(DisplayName = "rules-auth-18: offers promotion only for the shared field-check cases")]
