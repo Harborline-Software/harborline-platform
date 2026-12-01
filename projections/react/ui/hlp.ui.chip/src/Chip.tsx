@@ -57,7 +57,7 @@ function ChipContent({ avatar, icon, text, count }: ChipContentProps) {
     {avatar ? <img alt="" className="hl-chip__avatar" src={avatar} /> : null}
     {icon ? <span aria-hidden="true" className="hl-chip__icon">{icon}</span> : null}
     {text ? <span className="hl-chip__text">{text}</span> : null}
-    {count !== undefined ? <><span aria-hidden="true"> </span><span className="hl-chip__count">{count}</span></> : null}
+    {count !== undefined ? <> <span className="hl-chip__count">{count}</span></> : null}
   </>
 }
 

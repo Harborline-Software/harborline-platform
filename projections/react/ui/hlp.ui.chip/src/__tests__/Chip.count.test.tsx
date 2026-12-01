@@ -3,6 +3,11 @@ import { afterEach, it, expect } from 'vitest'
 import { Chip } from '../Chip'
 import { fixture, sharedCases } from './fixtures'
 afterEach(cleanup)
+it('keeps the label and count as the only flex items', () => {
+  render(<Chip text="Open" count={12} defaultSelected />)
+  const body = screen.getByRole('button', { name: 'Open 12' })
+  expect(Array.from(body.children, child => child.className)).toEqual(['hl-chip__text', 'hl-chip__count'])
+})
 // T-1303 acceptance 2–3: ticket literals are the oracle.
 it.each(['chip.count-number', 'chip.count-zero', 'chip.count-string'])('%s renders its fixture count and name', id => {
   const { input, expected } = fixture(sharedCases, id)
