@@ -19,12 +19,15 @@
 }
 
 .hl-data-grid__scroller {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
   overflow-x: auto;
 }
 
 .hl-data-grid__header,
 .hl-data-grid__viewport {
-  inline-size: max(100%, calc(var(--hl-data-grid-column-count, 1) * 10rem));
+  inline-size: 100%;
+  min-inline-size: max-content;
 }
 
 /* The viewport scrolls vertically and reserves a stable scrollbar gutter; the header does not scroll
@@ -39,7 +42,9 @@
 }
 
 /* The header reserves the gutter but never scrolls, so its scrollbar must not paint. */
-.hl-data-grid__header::-webkit-scrollbar { inline-size: 0; block-size: 0; }
+.hl-data-grid__header::-webkit-scrollbar,
+.hl-data-grid__viewport::-webkit-scrollbar { background: transparent; }
+.hl-data-grid__header::-webkit-scrollbar-thumb { background: transparent; }
 
 .hl-data-grid__viewport {
   block-size: min(28rem, 70vh);
@@ -51,6 +56,7 @@
 
 .hl-data-grid__canvas {
   inline-size: 100%;
+  min-inline-size: calc(var(--hl-data-grid-column-count, 1) * 10rem);
   position: relative;
 }
 

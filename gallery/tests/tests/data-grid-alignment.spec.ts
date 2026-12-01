@@ -46,6 +46,25 @@ async function openStory(page: Page, projection: Projection) {
 }
 
 for (const projection of ['react', 'blazor'] as const) {
+  test(`${projection} keeps the last cells reachable with a classic scrollbar`, async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 720 })
+    const grid = await openStory(page, projection)
+    await page.addStyleTag({ content: '::-webkit-scrollbar { width: 15px; }' })
+    await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
+    await grid.evaluate(node => { (node.parentElement as HTMLElement).style.inlineSize = '900px' })
+    await expect(grid.locator('.hl-data-grid__header-cell')).toHaveCount(5)
+    const scroller = grid.locator('.hl-data-grid__scroller')
+    await scroller.evaluate(node => { node.scrollLeft = node.scrollWidth })
+    expect(await scroller.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
+    const viewport = grid.locator('.hl-data-grid__viewport')
+    expect(await viewport.evaluate(node => (node as HTMLElement).offsetWidth - node.clientWidth)).toBe(15)
+    const right = await viewport.evaluate(node => node.getBoundingClientRect().left + node.clientLeft + node.clientWidth)
+    for (const cell of [grid.locator('.hl-data-grid__header-cell').last(), grid.locator('.hl-data-grid__row--leaf').first().locator('[role="gridcell"]').last()]) {
+      const box = await cell.boundingBox()
+      expect(box!.x + box!.width).toBeLessThanOrEqual(right + 1)
+    }
+  })
+
   test(`${projection} aligns every cell with its header at both scroll edges and wide widths`, async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 720 })
     const grid = await openStory(page, projection)
