@@ -51,6 +51,56 @@ for (const lane of ['react', 'blazor'] as const) {
   })
 }
 
+// Visual lines: a rect opens a new line when it starts at or below the previous line's bottom, so a glyph from a
+// fallback font with a different ascent on the same line does not count as a second line.
+const lineCount = (rects: { top: number; bottom: number }[]) => rects.filter(rect => rect.bottom > rect.top)
+  .sort((a, b) => a.top - b.top)
+  .reduce((lines, rect) => (lines.length && rect.top < lines[lines.length - 1] ? lines : [...lines, rect.bottom]), [] as number[]).length
+
+for (const lane of ['react', 'blazor'] as const) {
+  test(`${lane} rich label with an inline icon truncates with an ellipsis on one line`, async ({ page }) => {
+    await page.setContent(`<style>${readFileSync(resolve(root, sheets[lane]), 'utf8')}</style><div style="width:120px"><div class="hl-segmented-control hl-segmented-control--full-width"><button role="radio" aria-label="Week view" class="hl-segmented-control__option"><span aria-hidden="true">▦</span> Weekly structural certification overview</button></div></div>`)
+    const radio = page.getByRole('radio', { name: 'Week view' })
+    await expect(radio).toHaveCSS('text-overflow', 'ellipsis')
+    const geometry = await radio.evaluate(el => {
+      const range = document.createRange(); range.selectNodeContents(el)
+      return { rects: [...range.getClientRects()].map(rect => ({ top: rect.top, bottom: rect.bottom })), clipped: el.scrollWidth > el.clientWidth, overflow: el.parentElement!.parentElement!.scrollWidth > el.parentElement!.parentElement!.clientWidth }
+    })
+    expect({ lines: lineCount(geometry.rects), clipped: geometry.clipped, overflow: geometry.overflow }).toEqual({ lines: 1, clipped: true, overflow: false })
+  })
+  test(`${lane} rich label with a block element is clipped at the option edge without overflow`, async ({ page }) => {
+    await page.setContent(`<style>${readFileSync(resolve(root, sheets[lane]), 'utf8')}</style><div style="width:120px"><div class="hl-segmented-control hl-segmented-control--full-width"><button role="radio" aria-label="Week view" class="hl-segmented-control__option"><span style="display:block">Weekly structural certification overview</span></button></div></div>`)
+    const geometry = await page.getByRole('radio', { name: 'Week view' }).evaluate(el => {
+      const block = el.firstElementChild as HTMLElement; const option = el.getBoundingClientRect(); const host = el.parentElement!.parentElement!
+      return { blockTextOverflow: getComputedStyle(block).textOverflow, clipped: block.scrollWidth > el.clientWidth, insideOption: block.getBoundingClientRect().right <= option.right + 0.5, overflow: host.scrollWidth > host.clientWidth }
+    })
+    expect(geometry).toEqual({ blockTextOverflow: 'clip', clipped: true, insideOption: true, overflow: false })
+  })
+  for (const layout of ['inline', 'full-width'] as const) {
+    test(`${lane} six ${layout} touch options keep 44px targets and 8px separation at 320px`, async ({ page }) => {
+      const options = Array.from({ length: 6 }, (_, i) => `<button role="radio" aria-checked="${i === 0}" class="hl-segmented-control__option">Awaiting structural certification review ${i + 1}</button>`).join('')
+      await page.setContent(`<style>${readFileSync(resolve(root, sheets[lane]), 'utf8')}</style><div id="host" style="width:320px"><div class="hl-segmented-control${layout === 'full-width' ? ' hl-segmented-control--full-width' : ''}" data-hl-size="touch">${options}</div></div>`)
+      const geometry = await page.locator('#host').evaluate(host => {
+        const rects = [...host.querySelectorAll('.hl-segmented-control__option')].map(el => el.getBoundingClientRect())
+        const control = host.firstElementChild!.getBoundingClientRect()
+        return {
+          narrowest: Math.min(...rects.map(rect => rect.width)),
+          shortest: Math.min(...rects.map(rect => rect.height)),
+          tightestGap: Math.min(...rects.slice(1).map((rect, i) => rect.left - rects[i].right)),
+          controlRight: control.right - host.getBoundingClientRect().right,
+          overflow: host.scrollWidth > host.clientWidth,
+          ellipsis: [...host.querySelectorAll('.hl-segmented-control__option')].every(el => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth),
+        }
+      })
+      expect(geometry.narrowest).toBeGreaterThanOrEqual(44)
+      expect(geometry.shortest).toBeGreaterThanOrEqual(44)
+      expect(geometry.tightestGap).toBeGreaterThanOrEqual(8)
+      expect(geometry.controlRight).toBeLessThanOrEqual(0)
+      expect({ overflow: geometry.overflow, ellipsis: geometry.ellipsis }).toEqual({ overflow: false, ellipsis: true })
+    })
+  }
+}
+
 // WCAG 2.2 contrast ratios apply to the colours after alpha compositing.
 async function renderedContrast(page: Page, foreground: string, background: string, backdrop: string) {
   return page.evaluate(({ foreground, background, backdrop }) => {
