@@ -1267,9 +1267,28 @@ public sealed class FormAcceptedRecordCommandTests
         var recovered = await worker.Engine.RecoverProjectionsAsync(10);
 
         Assert.Single(sink.Queries);
-        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Empty(sink.Records.Executions);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
+        var pending = Assert.Single(state.Pending.Values);
+        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+    }
+
+    [Fact]
+    public async Task FailingLegacyLookupLeavesTheCommandClaimedAndPending()
+    {
+        var state = await AcceptedAsync();
+        var sink = new RevokingSink { FailLookup = true };
+        var worker = await RevokingWorkerAsync(state, sink);
+
+        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Single(sink.Queries);
+        Assert.Empty(sink.Records.Executions);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
+        Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
+        var pending = Assert.Single(state.Pending.Values);
+        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
     }
 
     // One accepted, unexecuted command of alice's in a fresh state.
