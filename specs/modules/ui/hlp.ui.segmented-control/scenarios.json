@@ -495,8 +495,8 @@
         "body": [
           {
             "control": "raw",
-            "react": "<SegmentedControl accessibleName=\"Content cases\" options={[{value:'long-label',label:'Awaiting third-party structural certification review'},{value:'large-number',label:'1,284,905'},{value:'hostile-text',label:'Bay 4 <grid C-7> & 8'},{value:'unusual-name',label:'Ordnance Survey — Niño Ångström'}]} value=\"large-number\" onValueChange={()=>{}} />",
-            "blazor": "<HarborlineSegmentedControl AccessibleName=\"Content cases\" Options=\"@[new(\"long-label\", \"Awaiting third-party structural certification review\"), new(\"large-number\", \"1,284,905\"), new(\"hostile-text\", \"Bay 4 <grid C-7> & 8\"), new(\"unusual-name\", \"Ordnance Survey — Niño Ångström\")]\" Value=\"large-number\" ValueChanged=\"SetContentValue\" Direction=\"ltr\" />",
+            "react": "<div style={{ width: 180 }}><SegmentedControl fullWidth accessibleName=\"Content cases\" options={[{value:'long-label',label:'Awaiting third-party structural certification review'},{value:'large-number',label:'1,284,905'},{value:'hostile-text',label:'Bay 4 <grid C-7> & 8'},{value:'unusual-name',label:'Ordnance Survey — Niño Ångström'}]} value=\"large-number\" onValueChange={()=>{}} /></div>",
+            "blazor": "<div style=\"width:180px\"><HarborlineSegmentedControl FullWidth AccessibleName=\"Content cases\" Options=\"@[new(\"long-label\", \"Awaiting third-party structural certification review\"), new(\"large-number\", \"1,284,905\"), new(\"hostile-text\", \"Bay 4 <grid C-7> & 8\"), new(\"unusual-name\", \"Ordnance Survey — Niño Ångström\")]\" Value=\"large-number\" ValueChanged=\"SetContentValue\" Direction=\"ltr\" /></div>",
             "rationale": "The closed descriptor vocabulary has no segmented radiogroup control and cannot express four hostile-but-valid option labels with one controlled selection."
           }
         ],

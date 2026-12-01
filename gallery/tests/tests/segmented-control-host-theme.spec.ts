@@ -12,15 +12,12 @@ const registry = JSON.parse(readFileSync(resolve(root, 'catalog/ui-theme-registr
 const canvas = readFileSync(resolve(root, 'gallery/styles/canvas.css'), 'utf8')
 
 async function contrast(page: Page) {
-  return page.locator('[aria-checked="true"]').evaluate(el => {
-    const style = getComputedStyle(el)
-    const luminance = (color: string) => {
-      const rgb = color.match(/\d+/g)!.slice(0, 3).map(Number).map(c => c / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
-    }
-    const values = [luminance(style.color), luminance(style.backgroundColor)].sort((a, b) => b - a)
-    return (values[0] + 0.05) / (values[1] + 0.05)
-  })
+  const colors = await page.locator('[aria-checked="true"]').evaluate(el => ({
+    foreground: getComputedStyle(el).color,
+    background: getComputedStyle(el).backgroundColor,
+    backdrop: getComputedStyle(el.parentElement!).backgroundColor,
+  }))
+  return renderedContrast(page, colors.foreground, colors.background, colors.backdrop)
 }
 for (const lane of ['react', 'blazor'] as const) {
   for (const theme of ['light', 'dark'] as const) {
@@ -43,5 +40,42 @@ for (const lane of ['react', 'blazor'] as const) {
     await expect(radio).toHaveCSS('text-overflow', 'ellipsis')
     const geometry = await radio.evaluate(el => { const range = document.createRange(); range.selectNodeContents(el); return { lines: new Set([...range.getClientRects()].map(rect => rect.top)).size, clipped: el.scrollWidth > el.clientWidth, overflow: el.parentElement!.scrollWidth > el.parentElement!.clientWidth } })
     expect(geometry).toEqual({ lines: 1, clipped: true, overflow: false })
+  })
+}
+
+// WCAG 2.2 contrast ratios apply to the colours after alpha compositing.
+async function renderedContrast(page: Page, foreground: string, background: string, backdrop: string) {
+  return page.evaluate(({ foreground, background, backdrop }) => {
+    const color = (value: string) => {
+      const numbers = value.match(/[\d.]+/g)!.map(Number)
+      return [numbers[0], numbers[1], numbers[2], numbers[3] ?? 1]
+    }
+    const blend = (top: number[], bottom: number[]) => top.slice(0, 3).map((v, i) => v * top[3] + bottom[i] * (1 - top[3])).concat(1)
+    const bg = blend(color(background), color(backdrop))
+    const fg = blend(color(foreground), bg)
+    const luminance = (rgb: number[]) => rgb.slice(0, 3).map(c => c / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const values = [luminance(fg), luminance(bg)].sort((a, b) => b - a)
+    return (values[0] + 0.05) / (values[1] + 0.05)
+  }, { foreground, background, backdrop })
+}
+
+for (const lane of ['react', 'blazor'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${lane} ${theme} AppShell rendered selection meets WCAG`, async ({ page }) => {
+      const shell = readFileSync(resolve(root, `projections/${lane === 'react' ? 'react/ui/hlp.ui.app-shell/src/style.css' : 'blazor/ui/hlp.ui.app-shell/wwwroot/app-shell.css'}`), 'utf8')
+      const css = readFileSync(resolve(root, sheets[lane]), 'utf8')
+      await page.setContent(`<style>${shell}\n${css}</style><main class="hl-app-shell" data-theme="${theme}"><div class="hl-segmented-control"><button class="hl-segmented-control__option" aria-checked="true">Selected</button></div></main>`)
+      const colors = await page.locator('[aria-checked="true"]').evaluate(el => ({ fg: getComputedStyle(el).color, bg: getComputedStyle(el).backgroundColor, backdrop: getComputedStyle(el.parentElement!).backgroundColor }))
+      expect(await renderedContrast(page, colors.fg, colors.bg, colors.backdrop)).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+  for (const part of ['text', 'indicator'] as const) test(`${lane} dark surface host renders readable ${part}`, async ({ page }) => {
+    const css = readFileSync(resolve(root, sheets[lane]), 'utf8')
+    await page.setContent(`<style>${css}</style><main data-theme="dark" style="--hl-surface:#2b2b2b"><div class="hl-segmented-control"><button class="hl-segmented-control__option" aria-checked="true">Selected</button><button class="hl-segmented-control__option" aria-checked="false">Other</button></div></main>`)
+    const colors = await page.locator('.hl-segmented-control').evaluate(el => {
+      const selected = getComputedStyle(el.children[0]); const other = getComputedStyle(el.children[1]); const control = getComputedStyle(el)
+      return { surface: control.backgroundColor, indicator: selected.borderTopColor, text: other.color }
+    })
+    expect(await renderedContrast(page, colors[part], colors.surface, 'rgb(255, 255, 255)')).toBeGreaterThanOrEqual(part === 'text' ? 4.5 : 3)
   })
 }

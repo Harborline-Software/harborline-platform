@@ -23,8 +23,8 @@
     "projections/react/ui/hlp.ui.segmented-control/vitest.config.ts": "df21036b580fea26b29fba8698d29a0923263c5c275f759b751a3868b512b8e5",
     "specs/modules/ui/hlp.ui.segmented-control/interface.yaml": "1a54e0b4d015e4c244ba927d40ba4bb81ba28a8af6cbdcce7f815c1ebd5bdac7",
     "specs/modules/ui/hlp.ui.segmented-control/quality.yaml": "9788b55108160a6939e58b4c8389c07654984a28704c8b06729eca8283895007",
-    "specs/modules/ui/hlp.ui.segmented-control/scenarios.json": "59b4489e4ce6ad5a9a7083c7f1f93e7de5e40b2210efb2df9a7008aa4782e23a",
-    "specs/modules/ui/hlp.ui.segmented-control/style.css": "d41679c02d9ffd6ca360e07367002fc5855da4c4b9e218a63344b55ffb00bb75"
+    "specs/modules/ui/hlp.ui.segmented-control/scenarios.json": "ec9eff935c3b704cf6a98bf4c4df866d663625ddb1c4cf33bb2a268951638a08",
+    "specs/modules/ui/hlp.ui.segmented-control/style.css": "72fd3d3ee6fa0b007618e84345a7e0baf13d8f7d39257d48371c434d823342e0"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }
