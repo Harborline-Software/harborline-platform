@@ -108,10 +108,21 @@ public sealed record ViewAdmissionRegisters(
         ArgumentNullException.ThrowIfNull(helm);
         ArgumentNullException.ThrowIfNull(interactions);
         var registry = new HelmViewInteractionRegistry(helm, interactions);
+        if (Widgets.Count > 0)
+        {
+            foreach (var widget in Widgets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (helm.Resolve(widget.Widget) is null)
+                    throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
+            }
+            return this;
+        }
         var widgets = new List<ViewWidgetDescriptor>();
         foreach (var widget in helm.Widgets)
         {
-            var descriptor = (await registry.ResolveWidgetAsync(widget.Id, cancellationToken).ConfigureAwait(false))!;
+            var descriptor = await registry.ResolveWidgetAsync(widget.Id, cancellationToken).ConfigureAwait(false)
+                ?? throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
             widgets.Add(descriptor with { ParameterNames = Array.AsReadOnly(descriptor.ParameterNames.ToArray()) });
         }
         return this with { Widgets = Array.AsReadOnly(widgets.ToArray()) };

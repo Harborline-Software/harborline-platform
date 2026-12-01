@@ -191,7 +191,7 @@ public sealed class ViewDefinitionAdmissionTests
         var host = new KnownInteractions();
         var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
             new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(helm, host), ViewsExpressionEnvironment.Admitted);
-        var registers = await ViewStores.Registers().WithHelmWidgetsAsync(helm, host);
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
         var catalogue = ViewStores.Create(registers).Catalogue;
         var draft = new ViewDefinitionDraft(Definition(), new ViewBinding("layout.table",
             new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
@@ -218,7 +218,7 @@ public sealed class ViewDefinitionAdmissionTests
         var host = new DescribedCounter();
         var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
             new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(helm, host), ViewsExpressionEnvironment.Admitted);
-        var registers = await ViewStores.Registers().WithHelmWidgetsAsync(helm, host);
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
         var catalogue = ViewStores.Create(registers).Catalogue;
         var parameters = supplyParameter ? new Dictionary<string, string> { ["measure"] = "work.count" } : new();
         var draft = new ViewDefinitionDraft(Definition(), new ViewBinding("layout.table",
@@ -236,7 +236,7 @@ public sealed class ViewDefinitionAdmissionTests
     {
         var parameters = new List<string> { "measure" };
         var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
-        var registers = await ViewStores.Registers().WithHelmWidgetsAsync(helm, new MutableCounter(parameters));
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, new MutableCounter(parameters));
         var refusing = ViewStores.Create(registers).Catalogue;
         var admitting = ViewStores.Create(registers).Catalogue;
         if (addToList)
