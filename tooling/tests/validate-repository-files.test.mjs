@@ -112,13 +112,16 @@ test('actual validator CLI counts and inspects ordinary source while excluding l
 })
 
 
-test('actual validator CLI skips named pipes', {skip: process.platform === 'win32'}, t => {
+test('actual validator CLI skips named pipes', t => {
+  if (process.platform === 'win32') return
   const cwd = sourceSnapshot(t)
-  const baseline = runTree(cwd, {})
+  const baseline = runTree(cwd, {'ordinary-control.txt': readable})
   const pipe = resolve(cwd, 'validator-test-pipe')
   execFileSync('mkfifo', [pipe])
-  const observed = runTree(cwd, {}, 5_000)
+  const observed = runTree(cwd, {'ordinary-control.txt': readable})
   assert.equal(observed.run.signal, null)
-  assert.ok(observed.report.errors.every(error => !error.includes('validator-test-pipe')))
+  assert.deepEqual(observed.sourceErrors, ['t684-validator-files/ordinary-control.txt: local package protocol'])
+  assert.deepEqual(observed.report.errors.filter(error => error.includes('validator-test-pipe')), [])
+  assert.deepEqual(observed.report.errors, baseline.report.errors)
   assert.equal(observed.report.counts.sourceFiles, baseline.report.counts.sourceFiles)
 })
