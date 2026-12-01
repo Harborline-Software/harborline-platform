@@ -1,4 +1,4 @@
-import { isIntegerToken, keepIntegerToken, nearestDouble } from './integer-token.js'
+import { isIntegerToken, keepIntegerToken } from './integer-token.js'
 import type { Json } from './model.js'
 
 /**
@@ -111,7 +111,8 @@ export class JsonStringifyByteCounter {
 
   countValue(value: Json): void {
     if (value === null) { this.addPunctuation(4); return }
-    if (isIntegerToken(value)) { this.addPunctuation(String(nearestDouble(value)).length); return }
+    // JSON.stringify writes an exact integer token (integer-token.ts) as its own ASCII digits.
+    if (isIntegerToken(value)) { this.addPunctuation(value.rawJSON.length); return }
     switch (typeof value) {
       case 'string': this.countString(value); return
       case 'boolean': this.addPunctuation(value ? 4 : 5); return

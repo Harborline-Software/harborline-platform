@@ -132,6 +132,9 @@ public sealed class IntegerTokenParityTests
         var sum = FromContext("{\"n\":9007199254740993}", """{"+":[{"var":"n"},0]}""");
         Assert.Equal("9007199254740992", sum.Value!.ToJsonString());
         Assert.Equal("9007199254740992", Resolved(FromContext("{\"n\":9007199254740993}", """{"cat":[{"var":"n"}]}""")));
+        Assert.True(FromContext("{\"n\":9007199254740993}", """{"===":[9007199254740992,{"var":"n"}]}""").Value!.GetValue<bool>());
+        Assert.True(FromContext("{\"n\":9007199254740993}", """{"==":[{"var":"n"},"9007199254740992"]}""").Value!.GetValue<bool>());
+        Assert.True(FromContext("{\"n\":9007199254740993}", """{"==":["9007199254740992",{"var":"n"}]}""").Value!.GetValue<bool>());
     }
 
     // The exact token is a scalar: a path into it reads null.

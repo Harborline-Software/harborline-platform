@@ -439,7 +439,6 @@ export function asString(n: Json): string | null {
 
 function coerceNumber(n: Json): [boolean, number] {
   if (typeof n === 'number') return [true, n]
-  if (isIntegerToken(n)) return [true, nearestDouble(n)]
   if (typeof n === 'boolean') return [true, n ? 1 : 0]
   if (typeof n === 'string') {
     const t = n.trim()

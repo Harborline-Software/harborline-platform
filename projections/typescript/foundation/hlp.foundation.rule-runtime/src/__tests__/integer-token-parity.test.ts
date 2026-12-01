@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 
+import { serializeComputedValue } from '../canonical.js'
 import { compile } from '../compiler.js'
 import { FormRuleGraph } from '../graph.js'
 import { GuardEvaluator, RuleContextSnapshot } from '../guard.js'
@@ -104,6 +105,20 @@ describe('T-588 integer-token representation parity', () => {
     expect(fromContext('{"n":9007199254740993}', { '===': [{ var: 'n' }, 9007199254740992] })).toEqual({ state: 'Resolved', value: true })
     expect(fromContext('{"n":9007199254740993}', { '+': [{ var: 'n' }, 0] })).toEqual({ state: 'Resolved', value: 9007199254740992 })
     expect(fromContext('{"n":9007199254740993}', { cat: [{ var: 'n' }] })).toEqual(resolved('9007199254740992'))
+    expect(fromContext('{"n":9007199254740993}', { '===': [9007199254740992, { var: 'n' }] })).toEqual({ state: 'Resolved', value: true })
+    expect(fromContext('{"n":9007199254740993}', { '==': [{ var: 'n' }, '9007199254740992'] })).toEqual({ state: 'Resolved', value: true })
+    expect(fromContext('{"n":9007199254740993}', { '==': ['9007199254740992', { var: 'n' }] })).toEqual({ state: 'Resolved', value: true })
+  })
+
+  it('writes a token canonically as its nearest double', () => {
+    expect(serializeComputedValue(fromContext('{"n":9007199254740993}', { var: 'n' }))).toBe('{"state":"Resolved","value":9007199254740992}')
+  })
+
+  it('types an integer token literal as a number at compile time', () => {
+    // date.add takes a string date; a number literal there is refused, exact token or not.
+    const dateOf = (literal: string) => () => compile([compute(`{"date.add":[${literal},1,"day"]}`)])
+    expect(dateOf('5')).toThrow("operator 'date.add' cannot coerce")
+    expect(dateOf('9007199254740993')).toThrow("operator 'date.add' cannot coerce")
   })
 
   // The exact token is a scalar: it is no JSON object to walk into, and no context or instance root.
