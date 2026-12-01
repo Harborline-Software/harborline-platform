@@ -121,7 +121,7 @@ function files(path) {
     if (skippedDirectories.has(entry.name)) return []
     if (entry.isSymbolicLink()) return []
     const child = resolve(path, entry.name)
-    if (!entry.isDirectory()) return [child]
+    if (!entry.isDirectory()) return entry.isFile() ? [child] : []
     // A directory holding its own .git is a nested checkout -- an agent worktree, a sibling
     // clone -- and its files belong to that tree, not this one. Walking them applied
     // prohibitedPath, the vitest-config check and the sourceFiles count to another branch.
