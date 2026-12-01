@@ -454,6 +454,69 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
+    [Fact]
+    public void TypeScript_process_timeout_stops_the_tree_and_reports_the_config()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), $"telemetry-child-{Guid.NewGuid():N}");
+        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1],String(process.pid));setTimeout(()=>process.exit(0),3000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),3000)""";
+        using var process = StartCompilerFixture(script, marker);
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(10)));
+            var childId = int.Parse(File.ReadAllText(marker));
+            var failure = Record.Exception(() => ReadCompilerResult(process, "projections/react/ui/timeout-fixture/tsconfig.build.json", TimeSpan.FromMilliseconds(200)));
+            Assert.NotNull(failure);
+            Assert.Contains("projections/react/ui/timeout-fixture/tsconfig.build.json: TypeScript timed out", failure.Message);
+            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId), TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (File.Exists(marker)) File.Delete(marker);
+        }
+    }
+
+    [Fact]
+    public void TypeScript_process_reports_success_and_failure_output()
+    {
+        using var success = StartCompilerFixture("process.stdout.write('compiler-ok')");
+        Assert.Equal("compiler-ok", ReadCompilerResult(success, "success.json", TimeSpan.FromSeconds(10)));
+        using var failure = StartCompilerFixture("process.stderr.write('planted compiler error');process.exitCode=3");
+        var exception = Record.Exception(() => ReadCompilerResult(failure, "failure-config.json", TimeSpan.FromSeconds(10)));
+        Assert.NotNull(exception);
+        Assert.Contains("failure-config.json: TypeScript failed", exception.Message);
+        Assert.Contains("planted compiler error", exception.Message);
+    }
+
+    private static Process StartCompilerFixture(string script, string? argument = null)
+    {
+        var start = new ProcessStartInfo("node") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        start.ArgumentList.Add("-e");
+        start.ArgumentList.Add(script);
+        if (argument is not null) start.ArgumentList.Add(argument);
+        return Process.Start(start)!;
+    }
+
+    private static bool ProcessRunning(int id)
+    {
+        try { using var child = Process.GetProcessById(id); return !child.HasExited; }
+        catch (ArgumentException) { return false; }
+    }
+
+    private static string ReadCompilerResult(Process process, string config, TimeSpan timeout)
+    {
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeout))
+        {
+            try { process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* The process exited as the timeout elapsed. */ }
+            Assert.Fail($"{config}: TypeScript timed out");
+        }
+        Assert.True(process.ExitCode == 0, $"{config}: TypeScript failed\n{output.Result}\n{error.Result}");
+        return output.Result;
+    }
+
     private static string RunTypeScript(string config, string arguments)
     {
         var compiler = Path.Combine(RepositoryRoot(), "projections", "react", "ui", "hlp.ui.button", "node_modules", ".bin", OperatingSystem.IsWindows() ? "tsc.cmd" : "tsc");
@@ -468,11 +531,7 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
             CreateNoWindow = true,
         };
         using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, $"{config}: TypeScript failed\n{output.Result}\n{error.Result}");
-        return output.Result;
+        return ReadCompilerResult(process, config, TimeSpan.FromMinutes(2));
     }
 
     private sealed record Finding(string Path, int Line, string Text);
@@ -506,6 +565,9 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         }
     }
 
+    // The walk skips test-like names. Packable projects add compiled files back through project items
+    // and the Directory.Build import chain; React builds add bundled files inside or outside the lanes.
+    // An unreadable MSBuild import or import specifier is itself a finding.
     private static Finding[] Scan(string root)
     {
         var findings = new List<Finding>();
