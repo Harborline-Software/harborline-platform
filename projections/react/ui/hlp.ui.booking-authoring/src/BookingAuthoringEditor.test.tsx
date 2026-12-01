@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { BookingAuthoringEditor } from './BookingAuthoringEditor'
 import { BookingAuthoringScreen } from './BookingAuthoringScreen'
-import { hasAcceptableBookingRevision, isCanonicalBookingRevision, type BookingCatalogue, type BookingDiagnosticSet, type BookingDraft, type BookingDraftChange } from './BookingDraftTypes'
+import { emptyBookingDraft, hasAcceptableBookingRevision, isCanonicalBookingRevision, type BookingCatalogue, type BookingDiagnosticSet, type BookingDraft, type BookingDraftChange } from './BookingDraftTypes'
 
 // The shared conformance fixture both lanes read. Expected bodies are literals written from the Booking grammar, never captured
 // from an editor (T-724 ruling 121); hlp.blocks.calendar.tests admits the same bodies through BookingDefinitionAdmission.
@@ -26,6 +27,222 @@ const replay = (steps: readonly FixtureStep[]) => { for (const step of steps) { 
 const resourceDraft = (body: Record<string, unknown>, extra: Partial<BookingDraft> = {}): BookingDraft => ({ identity: 'resource.room', versionId: '1.0.0', expectedRevision: '3', body: { kind: 'resource', ...body }, ...extra })
 
 describe('hlp.ui.booking-authoring (T-606/member-editors)', () => {
+  it('server rendering emits empty values for nonnumeric and new duration inputs', () => {
+    const html = renderToStaticMarkup(<BookingAuthoringEditor value={{ identity: 'b', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: ['42'] } }} onDraftChange={() => {}} />)
+    const document = new DOMParser().parseFromString(html, 'text/html')
+    expect(document.querySelector('input[aria-label="Duration 1 minutes"]')?.getAttribute('value')).toBe('')
+    expect(document.querySelector('input[aria-label="New duration minutes"]')?.getAttribute('value')).toBe('')
+  })
+
+  it('server rendering selects the empty choice for absent type, capacity and kind', () => {
+    const resource = renderToStaticMarkup(<BookingAuthoringEditor value={resourceDraft({})} catalogue={{ resourceTypes: ['type.room'] }} onDraftChange={() => {}} />)
+    const fresh = renderToStaticMarkup(<BookingAuthoringEditor value={{ identity: '', versionId: '', body: {} }} onDraftChange={() => {}} />)
+    const resourceDocument = new DOMParser().parseFromString(resource, 'text/html')
+    const freshDocument = new DOMParser().parseFromString(fresh, 'text/html')
+    for (const label of ['Resource record type', 'Capacity']) {
+      expect(resourceDocument.querySelector(`select[aria-label="${label}"] option[value=""]`)?.getAttribute('selected')).toBe('')
+    }
+    expect(freshDocument.querySelector('select[aria-label="Definition kind"] option[value=""]')?.getAttribute('selected')).toBe('')
+  })
+
+  it('an absent resource type does not select an offered id', () => {
+    editor(resourceDraft({}), { catalogue: { resourceTypes: ['Stryker was here!'] } })
+    expect(screen.getByLabelText('Resource record type')).toHaveValue('')
+  })
+  it('server rendering includes an acceptable initial draft', () => {
+    const html = renderToStaticMarkup(<BookingAuthoringEditor value={resourceDraft({ name: 'Room' })} catalogue={catalogue} onDraftChange={() => {}} />)
+    expect(html).toContain('value="Room"')
+  })
+
+  it('a Resource kind does not add an unknown-kind option', () => {
+    editor(resourceDraft({}))
+    expect(within(screen.getByLabelText('Definition kind')).getAllByRole('option').map(option => option.textContent)).toEqual(['Resource', 'Bookable'])
+  })
+
+  it('an absent current type adds no unavailable option', () => {
+    editor(resourceDraft({}), { catalogue: {} })
+    expect(within(screen.getByLabelText('Resource record type')).getAllByRole('option').map(option => option.textContent)).toEqual(['Not set'])
+  })
+  it('the empty draft has no identity, version or body members', () => {
+    expect(emptyBookingDraft()).toEqual({ identity: '', versionId: '', body: {} })
+  })
+
+  it('duration inputs expose distinct explicit accessible labels', () => {
+    editor({ identity: 'b', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: [30, 60] } })
+    const inputs = screen.getAllByRole('spinbutton')
+    expect(inputs.map(input => input.getAttribute('aria-label'))).toEqual(['Duration 1 minutes', 'Duration 2 minutes', 'New duration minutes'])
+  })
+
+  it('a Bookable name refusal marks the Name input invalid', () => {
+    const draft: BookingDraft = { identity: 'b', versionId: '1', body: { kind: 'bookable' } }
+    editor(draft, { diagnostics: { identity: 'b', generation: 0, diagnostics: [{ code: 'required', pointer: '/name' }] } })
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('list', { name: 'Name refusals' })).toHaveTextContent('required')
+  })
+
+  it('an existing Bookable kind cannot be changed', () => {
+    const { changes } = editor({ identity: 'b', versionId: '1', body: { kind: 'bookable' } })
+    expect(screen.getByLabelText('Definition kind')).toBeDisabled()
+    expect(screen.getByLabelText('Definition kind')).toHaveValue('bookable')
+    type('Definition kind', 'resource')
+    expect(changes).toHaveLength(0)
+  })
+
+  it('clearing a member omits it, and pool without a size does not add one', () => {
+    const { last } = editor(resourceDraft({ from_type_id: 'type.room' }))
+    type('Resource record type', '')
+    expect(last().draft.body).toStrictEqual({ kind: 'resource' })
+    type('Capacity', 'pool')
+    expect(last().draft.body).toStrictEqual({ kind: 'resource', capacity_kind: 'pool' })
+  })
+
+  it('the same pending host revision stays dismissed after Keep', () => {
+    const draft = resourceDraft({ name: 'Room' })
+    const { view, changes } = editor(draft)
+    type('Name', 'Mine')
+    const incoming = { ...draft, expectedRevision: '4' }
+    view.rerender(<BookingAuthoringEditor value={incoming} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep edits' }))
+    view.rerender(<BookingAuthoringEditor value={{ ...incoming }} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('Name')).toHaveValue('Mine')
+  })
+
+  it('non-string body values do not become editable name text', () => {
+    editor(resourceDraft({ name: 42 }))
+    expect(screen.getByLabelText('Name')).toHaveValue('')
+  })
+
+  it('selecting Bookable preserves a supplied requires member', () => {
+    const { last } = editor({ identity: '', versionId: '', body: { requires: ['room'] } })
+    type('Definition kind', 'bookable')
+    expect(last().draft.body).toEqual({ kind: 'bookable', requires: ['room'] })
+  })
+
+  it('adding a duration clears the new duration input before the next edit', () => {
+    const { last } = editor({ identity: 'b', versionId: '1', body: { kind: 'bookable' } })
+    type('New duration minutes', '30')
+    fireEvent.click(screen.getByRole('button', { name: 'Add duration' }))
+    expect(last().draft.body.duration_intervals_minutes).toEqual([30])
+    expect(screen.getByLabelText('New duration minutes')).toHaveValue(null)
+    fireEvent.click(screen.getByRole('button', { name: 'Add duration' }))
+    expect(last().draft.body.duration_intervals_minutes).toEqual([30])
+  })
+  it('missing Resource members render empty inputs and no fallback notes when options exist', () => {
+    editor(resourceDraft({}))
+    expect(screen.getByLabelText('Name')).toHaveValue('')
+    expect(screen.getByLabelText('Availability source')).toHaveValue('')
+    expect(screen.getByLabelText('Capacity')).toHaveValue('')
+    expect(screen.getByLabelText('Resource record type')).toHaveValue('')
+    expect(screen.queryByText('No resource record types offered.')).toBeNull()
+    expect(screen.queryByText(/No maintenance sources offered/)).toBeNull()
+  })
+
+  it('missing Bookable members render empty fields and the empty catalogue note', () => {
+    editor({ identity: 'b', versionId: '1', body: { kind: 'bookable' } }, { catalogue: {} })
+    expect(screen.getByLabelText('Name')).toHaveValue('')
+    expect(screen.getByLabelText('Offered against record type')).toHaveValue('')
+    expect(screen.getByText('No record types offered.')).toBeInTheDocument()
+  })
+
+  it('a listed current type is not repeated as an unavailable option', () => {
+    editor(resourceDraft({ from_type_id: 'type.room' }))
+    const options = within(screen.getByLabelText('Resource record type')).getAllByRole('option')
+    expect(options.map(option => option.textContent)).toEqual(['Not set', 'Room', 'type.nurse'])
+    expect(screen.queryByText('type.room (not offered)')).toBeNull()
+  })
+
+  it('editing an absent name and then clearing a selected type preserves the other members', () => {
+    const { last } = editor(resourceDraft({ from_type_id: 'type.room' }))
+    type('Name', 'Room')
+    expect(last().draft.body).toEqual({ kind: 'resource', from_type_id: 'type.room', name: 'Room' })
+    type('Resource record type', '')
+    expect(last().draft.body).toEqual({ kind: 'resource', name: 'Room' })
+  })
+
+  it('filters non-string required resources before adding a chosen resource', () => {
+    const { last } = editor({ identity: 'b', versionId: '1', body: { kind: 'bookable', requires: ['pump', 42] } })
+    check('Required resource Training room')
+    expect(last().draft.body.requires).toEqual(['pump', 'room'])
+  })
+
+  it('shows diagnostics only for known fields even when the definition kind is unknown', () => {
+    const draft: BookingDraft = { identity: 'x', versionId: '1', body: { kind: 'other' } }
+    editor(draft, { diagnostics: { identity: 'x', generation: 0, diagnostics: [{ code: 'bad', pointer: '/name' }] } })
+    expect(screen.queryByRole('list', { name: 'Name refusals' })).toBeNull()
+    expect(screen.getByRole('list', { name: 'Other refusals' })).toHaveTextContent('bad at /name')
+  })
+
+  it('clears refusals after discarding edits in favour of a new revision', () => {
+    const draft = resourceDraft({ name: 'Room' })
+    const { view, changes } = editor(draft)
+    type('Name', 'Local')
+    const incoming = { ...draft, expectedRevision: '4' }
+    view.rerender(<BookingAuthoringEditor value={incoming} catalogue={catalogue} diagnostics={{ identity: 'resource.room', expectedRevision: '4', generation: 1, diagnostics: [{ code: 'old', pointer: '/name' }] }} onDraftChange={change => changes.push(change)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }))
+    expect(screen.queryByText('old')).toBeNull()
+    expect(screen.getByRole('form', { name: 'Booking definition draft' })).toHaveAttribute('data-generation', '2')
+  })
+
+  it('discards an unavailable type by choosing a listed type', () => {
+    const { last } = editor(resourceDraft({ from_type_id: 'retired' }))
+    expect(screen.getByRole('option', { name: 'retired (not offered)' })).toBeInTheDocument()
+    type('Resource record type', 'type.room')
+    expect(last().draft.body.from_type_id).toBe('type.room')
+    expect(screen.queryByRole('option', { name: 'retired (not offered)' })).toBeNull()
+  })
+
+  it('prevents native submission of the local draft', () => {
+    editor(resourceDraft({}))
+    expect(fireEvent.submit(screen.getByRole('form', { name: 'Booking definition draft' }))).toBe(false)
+  })
+  it('a host echo clears a pending replacement without overwriting local edits', () => {
+    const draft = resourceDraft({ name: 'Room' })
+    const { view, changes } = editor(draft)
+    type('Name', 'Local')
+    view.rerender(<BookingAuthoringEditor value={{ ...draft, expectedRevision: '4' }} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    view.rerender(<BookingAuthoringEditor value={{ ...draft }} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('Name')).toHaveValue('Local')
+  })
+
+  it('an invalid initial revision can be followed by an acceptable host draft', () => {
+    const draft = resourceDraft({ name: 'Room' }, { expectedRevision: '03' })
+    const { view, changes } = editor(draft)
+    expect(screen.queryByLabelText('Name')).toBeNull()
+    view.rerender(<BookingAuthoringEditor value={resourceDraft({ name: 'Accepted' })} catalogue={catalogue} onDraftChange={change => changes.push(change)} />)
+    expect(screen.getByLabelText('Name')).toHaveValue('Accepted')
+    type('Name', 'Edited')
+    expect(changes[0].draft.body).toEqual({ kind: 'resource', name: 'Edited' })
+  })
+
+  it('choosing pool preserves an existing pool size in the emitted draft', () => {
+    const { last } = editor(resourceDraft({ capacity_kind: 'exclusive', pool_size: 7 }))
+    type('Capacity', 'pool')
+    expect(last().draft.body).toEqual({ kind: 'resource', capacity_kind: 'pool', pool_size: 7 })
+  })
+
+  it('a non-numeric stored duration renders as an empty input', () => {
+    editor({ identity: 'bookable.x', versionId: '1', body: { kind: 'bookable', duration_intervals_minutes: ['42'] } })
+    expect(screen.getByLabelText('Duration 1 minutes')).toHaveValue(null)
+  })
+
+  it('a Bookable shows its name and the visible numbered duration labels', () => {
+    editor({ identity: 'bookable.x', versionId: '1', body: { kind: 'bookable', name: 'Class', duration_intervals_minutes: [30, 60] } })
+    expect(screen.getByLabelText('Name')).toHaveValue('Class')
+    expect(screen.getByText('Duration 1 minutes', { selector: 'label' })).toBeInTheDocument()
+    expect(screen.getByText('Duration 2 minutes', { selector: 'label' })).toBeInTheDocument()
+  })
+
+  it('a new definition offers both kinds before selection', () => {
+    editor({ identity: '', versionId: '', body: {} })
+    const kind = screen.getByLabelText('Definition kind')
+    expect(kind).toBeEnabled()
+    expect(kind).toHaveValue('')
+    expect(within(kind).getAllByRole('option').map(option => option.textContent)).toEqual(['Choose a definition kind', 'Resource', 'Bookable'])
+  })
+
   it('booking-eng-20, booking-auth-1, -2, -3, -5: a Resource authored from nothing is exactly the fixture body, envelope carried unchanged', () => {
     const item = fixtureCase('booking-authoring.resource-from-nothing')
     const { last } = editor(item.input.draft)
