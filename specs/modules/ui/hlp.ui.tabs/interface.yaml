@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.tabs",
+  "interfaceRevision": 1,
+  "semantics": {
+    "operation": "show an ordered strip of tabs, one selected, each owning one tab panel, with optional closable tabs and leading and trailing strip slots",
+    "observableOutput": "Equivalent tablist, tab and tabpanel relationships, roving focus, automatic or manual activation, close requests, slot placement and controlled or uncontrolled selection in React and Blazor.",
+    "priorArt": "WAI-ARIA Authoring Practices tabs pattern (tablist, tab, tabpanel; roving tabindex; Left, Right, Home, End; automatic or manual activation). Closable tabs follow Carbon's dismissible tabs: the close mark is not a tab stop and Delete closes the focused tab. Extracted from the tab lists in the rev6 app shell's TabHost, hlp.ui.detail-panel and hlp.ui.notification-center; visuals from the DES-0008 prototype End panel tab strip (.hx-tabstrip, .hx-tab, .hx-tab-btn, .hx-tab-x)."
+  },
+  "dependencies": [],
+  "vocabulary": {
+    "activation": [
+      "automatic",
+      "manual"
+    ]
+  },
+  "invariants": [
+    "Items keep caller order and stable unique ids; each has a caller-localized label, an optional icon and an optional closable flag. The caller owns the items: closing only requests it.",
+    "The tablist carries the caller's accessible label. Each tab is a button with role=tab, aria-selected and aria-controls naming the one tabpanel, which is labelled by the selected tab and is itself focusable.",
+    "Exactly one tab is selected: the controlled or uncontrolled value when it names an item, else the first item. Only the selected tab is a tab stop (tabindex 0); the others are -1.",
+    "Left and Right move focus to the previous and next tab, wrapping; Home and End move to the first and last. Only those keys (and Delete on a closable tab) are consumed.",
+    "Automatic activation (default) selects the tab focus moves to; manual activation moves focus only, and a click, Enter or Space selects.",
+    "A closable tab draws a close mark named \"Close <label>\" (caller-overridable) that is not a tab stop and is hidden from the accessibility tree, so the tablist owns only tabs; clicking it, or Delete on the focused tab, requests the close. The tab announces Delete through aria-keyshortcuts.",
+    "Closing the selected tab first selects its neighbour (the next tab, else the previous) and, from the keyboard, moves focus there; then the close is requested.",
+    "Controlled selection emits the requested value without changing the rendered selection until the host supplies it; uncontrolled selection owns the value.",
+    "Optional leading and trailing slots render in the strip before and after the tablist, outside it (the End panel's \"+\" and its close button).",
+    "With no items there is no tablist and no tabpanel; the strip and its slots still render.",
+    "Consumer class and host attributes are preserved on the root."
+  ],
+  "errors": [
+    {
+      "code": "duplicate-tab-id",
+      "when": "Two items share an id."
+    }
+  ],
+  "presentation": {
+    "disposition": "required",
+    "gallery": "gallery/scenarios/hlp.ui.tabs.json"
+  },
+  "cases": [
+    {
+      "id": "tabs.roles"
+    },
+    {
+      "id": "tabs.keyboard-automatic"
+    },
+    {
+      "id": "tabs.keyboard-manual"
+    },
+    {
+      "id": "tabs.close"
+    },
+    {
+      "id": "tabs.close-selected"
+    },
+    {
+      "id": "tabs.slots"
+    },
+    {
+      "id": "tabs.controlled"
+    },
+    {
+      "id": "tabs.empty"
+    },
+    {
+      "id": "tabs.projection-equivalence"
+    }
+  ]
+}

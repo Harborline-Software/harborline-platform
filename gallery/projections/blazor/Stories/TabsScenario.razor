@@ -1,0 +1,13 @@
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@Theme" dir="@Direction">
+  <header class="hl-gallery-heading"><h2>@Title</h2></header>
+  <div class="hl-gallery-stage">@if(ScenarioId=="tabs.content"){<HarborlineTabs Items="ContentItems" Activation="TabsActivation.Manual" Label="Open tabs"><p>Review</p></HarborlineTabs>}else if(ScenarioId=="tabs.rtl-theme"){<HarborlineTabs Items="RtlItems" Label="علامات التبويب المفتوحة" CloseLabel="@(label => $"إغلاق {label}")"><p>المهام</p></HarborlineTabs>}else{<HarborlineTabs Items="StripItems" DefaultValue="pilot" Label="Open tabs"><Leading><button aria-label="Open a surface" class="hl-tooltip__button" type="button">+</button></Leading><Trailing><button aria-label="Close the end panel" class="hl-tooltip__button" type="button">×</button></Trailing><ChildContent><p>Pilot</p></ChildContent></HarborlineTabs>}</div>
+</section>
+@code {
+  [Parameter, EditorRequired] public string ScenarioId { get; set; } = "tabs.strip";
+  private string Title => ScenarioId == "tabs.content" ? "Content resilience" : ScenarioId == "tabs.rtl-theme" ? "RTL and theme" : "End panel strip";
+  private string? Theme => ScenarioId == "tabs.rtl-theme" ? "dark" : null;
+  private string? Direction => ScenarioId == "tabs.rtl-theme" ? "rtl" : null;
+  private static IReadOnlyList<HarborlineTabItem> StripItems { get; } = [new("tasks", "Tasks"), new("pilot", "Pilot", Closable: true), new("meeting", "Meeting notes", Closable: true)];
+  private static IReadOnlyList<HarborlineTabItem> ContentItems { get; } = [new("review", "Awaiting third-party structural certification review", Closable: true), new("count", "1,284,905"), new("grid", "Bay 4 <grid C-7> & 8", Closable: true), new("name", "Ordnance Survey — Niño Ångström")];
+  private static IReadOnlyList<HarborlineTabItem> RtlItems { get; } = [new("tasks", "المهام"), new("pilot", "المساعد", Closable: true)];
+}

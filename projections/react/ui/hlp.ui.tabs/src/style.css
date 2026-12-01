@@ -1,0 +1,135 @@
+/* hlp.ui.tabs: a tab strip with one panel. The strip follows the DES-0008 Harness v7 prototype's End panel
+   (.hx-tabstrip, .hx-tabs, .hx-tab, .hx-tab-btn, .hx-tab-x): a sunken strip, tabs 112-168px wide with
+   rounded top corners, the selected tab raised with a 1px outline, and a 24px close mark. */
+.hl-tabs {
+  --hl-tabs-strip: var(--hl-muted, color-mix(in srgb, CanvasText 5%, Canvas));
+  --hl-tabs-selected: var(--hl-card, var(--hl-background, Canvas));
+  --hl-tabs-line: var(--hl-border, color-mix(in srgb, CanvasText 16%, Canvas));
+  --hl-tabs-text: var(--hl-foreground, CanvasText);
+  --hl-tabs-muted: var(--hl-muted-foreground, color-mix(in srgb, CanvasText 62%, Canvas));
+  --hl-tabs-hover: color-mix(in srgb, var(--hl-tabs-text) 8%, transparent);
+  --hl-tabs-focus: var(--hl-focus, Highlight);
+}
+
+.hl-tabs {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.hl-tabs__strip {
+  align-items: center;
+  background: var(--hl-tabs-strip);
+  border-block-end: 1px solid var(--hl-tabs-line);
+  display: flex;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: 6px 6px 0;
+}
+
+.hl-tabs__leading,
+.hl-tabs__trailing {
+  align-items: center;
+  display: inline-flex;
+  flex: none;
+  padding: 0 2px;
+}
+
+.hl-tabs__trailing { margin: 0 4px 4px; }
+
+.hl-tabs__list {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.hl-tabs__tab {
+  align-items: center;
+  border-start-end-radius: 8px;
+  border-start-start-radius: 8px;
+  color: var(--hl-tabs-muted);
+  display: flex;
+  flex: 0 0 auto;
+  block-size: 34px;
+  max-inline-size: 168px;
+  min-inline-size: 112px;
+}
+
+.hl-tabs__tab[data-selected='true'] {
+  background: var(--hl-tabs-selected);
+  box-shadow: 0 0 0 1px var(--hl-tabs-line);
+  color: var(--hl-tabs-text);
+}
+
+.hl-tabs__trigger {
+  align-items: center;
+  background: none;
+  block-size: 100%;
+  border: 0;
+  border-radius: inherit;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  font: inherit;
+  font-size: 12px;
+  gap: 6px;
+  min-inline-size: 0;
+  padding-block: 0;
+  padding-inline: 10px;
+}
+
+.hl-tabs__tab[data-closable='true'] .hl-tabs__trigger { padding-inline-end: 4px; }
+.hl-tabs__trigger:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
+
+.hl-tabs__icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.hl-tabs__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hl-tabs__close {
+  align-items: center;
+  background: none;
+  block-size: 24px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--hl-tabs-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: none;
+  inline-size: 24px;
+  justify-content: center;
+  margin-inline-end: 4px;
+  padding: 0;
+}
+
+.hl-tabs__close:hover { background: var(--hl-tabs-hover); }
+.hl-tabs__close svg { block-size: 12px; inline-size: 12px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.75; }
+
+.hl-tabs__panel { min-block-size: 0; }
+.hl-tabs__panel:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
+
+[data-theme='dark'] .hl-tabs,
+.hl-tabs[data-theme='dark'] {
+  --hl-tabs-strip: var(--hl-muted, #171b24);
+  --hl-tabs-selected: var(--hl-card, #1f2430);
+  --hl-tabs-line: var(--hl-border, #2c3340);
+  --hl-tabs-text: var(--hl-foreground, #f1f3f7);
+  --hl-tabs-muted: var(--hl-muted-foreground, #a7afbd);
+}
+
+@media (forced-colors: active) {
+  .hl-tabs__tab[data-selected='true'] { box-shadow: none; outline: 1px solid CanvasText; }
+  .hl-tabs__trigger:focus-visible,
+  .hl-tabs__panel:focus-visible { outline-color: Highlight; }
+}

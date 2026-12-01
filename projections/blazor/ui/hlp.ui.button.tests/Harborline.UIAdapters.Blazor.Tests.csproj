@@ -54,6 +54,7 @@
     <Compile Include="../hlp.ui.icon-button.tests/**/*.cs" Link="Buttons/IconButton/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.separator.tests/**/*.cs" Link="Layout/Separator/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.breadcrumb.tests/**/*.cs" Link="Navigation/Breadcrumb/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.tabs.tests/**/*.cs" Link="Navigation/Tabs/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.check-box.tests/**/*.cs" Link="Forms/CheckBox/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.collapsible.tests/**/*.cs" Link="Layout/Collapsible/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.locale-provider.tests/**/*.cs" Link="Localization/%(Filename)%(Extension)" />

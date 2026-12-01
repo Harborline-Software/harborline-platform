@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.tabs",
+  "sourceFixture": "conformance/hlp.ui.tabs/fixtures.yaml",
+  "qualityFixture": "conformance/hlp.ui.tabs/quality-fixtures.yaml",
+  "galleryInterface": {
+    "probeAttribute": "data-gallery-probe",
+    "scenarioAttribute": "data-gallery-scenario",
+    "projectionTitles": {
+      "react": "Platform/Tabs",
+      "blazor": "Platform/Tabs"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "tabs.strip",
+      "name": "End panel strip",
+      "surface": "defaults",
+      "sourceCaseIds": [
+        "tabs.roles",
+        "tabs.keyboard-automatic",
+        "tabs.close",
+        "tabs.close-selected",
+        "tabs.slots"
+      ],
+      "sourceQualityCaseIds": [
+        "tabs.quality.relationships",
+        "tabs.quality.keyboard",
+        "tabs.quality.focus"
+      ],
+      "content": {
+        "blurb": "The End panel's strip: a leading \"+\", closable tabs and a trailing close button outside the tablist.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Tabs defaultValue=\"pilot\" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label=\"Open tabs\" leading={<button aria-label=\"Open a surface\" className=\"hl-tooltip__button\" type=\"button\">+</button>} trailing={<button aria-label=\"Close the end panel\" className=\"hl-tooltip__button\" type=\"button\">×</button>}><p>Pilot</p></Tabs>",
+            "blazor": "<HarborlineTabs Items=\"StripItems\" DefaultValue=\"pilot\" Label=\"Open tabs\"><Leading><button aria-label=\"Open a surface\" class=\"hl-tooltip__button\" type=\"button\">+</button></Leading><Trailing><button aria-label=\"Close the end panel\" class=\"hl-tooltip__button\" type=\"button\">×</button></Trailing><ChildContent><p>Pilot</p></ChildContent></HarborlineTabs>",
+            "rationale": "The closed control vocabulary has no tab strip; each scenario renders the End panel's strip directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "tabs.content",
+      "name": "Content resilience",
+      "surface": "long-content",
+      "sourceCaseIds": [
+        "tabs.keyboard-manual",
+        "tabs.controlled"
+      ],
+      "sourceQualityCaseIds": [
+        "tabs.quality.reflow",
+        "tabs.quality.caller-copy"
+      ],
+      "content": {
+        "blurb": "Long, numeric, escaped and accented labels ellipsize inside 168px tabs while the strip scrolls.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Tabs activation=\"manual\" items={[{ id: 'review', label: 'Awaiting third-party structural certification review', closable: true }, { id: 'count', label: '1,284,905' }, { id: 'grid', label: 'Bay 4 <grid C-7> & 8', closable: true }, { id: 'name', label: 'Ordnance Survey — Niño Ångström' }]} label=\"Open tabs\"><p>Review</p></Tabs>",
+            "blazor": "<HarborlineTabs Items=\"ContentItems\" Activation=\"TabsActivation.Manual\" Label=\"Open tabs\"><p>Review</p></HarborlineTabs>",
+            "rationale": "The closed control vocabulary has no tab strip; each scenario renders the End panel's strip directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "tabs.rtl-theme",
+      "name": "RTL and theme",
+      "surface": "rtl-theme",
+      "sourceCaseIds": [
+        "tabs.projection-equivalence"
+      ],
+      "sourceQualityCaseIds": [
+        "tabs.quality.rtl",
+        "tabs.quality.light-dark",
+        "tabs.quality.tokens",
+        "tabs.quality.forced-colors",
+        "tabs.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Caller-localized labels and close names in RTL on the dark surface.",
+        "environment": {
+          "locale": "ar-SA",
+          "direction": "rtl",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Tabs items={[{ id: 'tasks', label: 'المهام' }, { id: 'pilot', label: 'المساعد', closable: true }]} label=\"علامات التبويب المفتوحة\" closeLabel={label => `إغلاق ${label}`}><p>المهام</p></Tabs>",
+            "blazor": "<HarborlineTabs Items=\"RtlItems\" Label=\"علامات التبويب المفتوحة\" CloseLabel=\"@(label => $\"إغلاق {label}\")\"><p>المهام</p></HarborlineTabs>",
+            "rationale": "The closed control vocabulary has no tab strip; each scenario renders the End panel's strip directly."
+          }
+        ],
+        "footer": []
+      }
+    }
+  ]
+}

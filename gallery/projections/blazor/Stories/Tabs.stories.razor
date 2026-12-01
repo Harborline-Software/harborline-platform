@@ -1,0 +1,6 @@
+@attribute [Stories("Platform/Tabs")]
+<Stories TComponent="TabsScenario">
+  <Story Name="End panel strip"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.strip"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="Content resilience"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.content"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="RTL and theme"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.rtl-theme"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+</Stories>

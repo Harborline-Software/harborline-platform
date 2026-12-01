@@ -1,0 +1,217 @@
+using System.Text.Json;
+using AngleSharp.Dom;
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Harborline.UIAdapters.Blazor.Components.Navigation;
+using Xunit;
+
+namespace Harborline.UIAdapters.Blazor.Tests;
+
+// Expected values come from the neutral fixture corpus (conformance/hlp.ui.tabs/fixtures.yaml),
+// which the component never reads.
+public sealed class TabsTests : BunitContext
+{
+    private const string ModulePath = "./_content/Harborline.UIAdapters.Blazor/tabs.js";
+    private readonly BunitJSModuleInterop module;
+
+    public TabsTests()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        module = JSInterop.SetupModule(ModulePath);
+    }
+
+    [Fact]
+    public void TheTabsModuleWithholdsTheDefaultOnlyForHandledKeys()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", true))).Add(x => x.Label, "Open tabs"));
+        Assert.Equal("ArrowLeft ArrowRight Home End Delete", cut.Find("[role=tablist]").GetAttribute("data-handled-keys"));
+        var connect = Assert.Single(module.Invocations["connect"]);
+        Assert.Equal(cut.Find("[role=tablist]").GetAttribute("blazor:elementreference"), Assert.IsType<ElementReference>(connect.Arguments[0]).Id);
+    }
+
+    [Fact]
+    public void ACallerCloseLabelNamesTheCloseMark()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true))).Add(x => x.Label, "Onglets").Add(x => x.CloseLabel, label => $"Fermer {label}"));
+        Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
+        Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close").GetAttribute("title"));
+    }
+
+    [Fact]
+    public void DuplicateIdsAreRefused()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false), ("a", "B", false))).Add(x => x.Label, "Open tabs")));
+        Assert.Equal("duplicate-tab-id", error.Message);
+    }
+
+    [Theory, Trait("ModuleConformance", "hlp.ui.tabs")]
+    [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.tabs", MemberType = typeof(SharedFixtureBatch))]
+    public void SharedFixtureConforms(string caseId, string? rawFixture)
+    {
+        SharedFixtureBatch.Run(caseId, rawFixture, () =>
+        {
+            var raw = SharedFixtureBatch.Current;
+            var fixtures = string.IsNullOrWhiteSpace(raw) ? AllCases() : [JsonDocument.Parse(raw).RootElement];
+            foreach (var fixture in fixtures) Conform(fixture);
+        });
+    }
+
+    private void Conform(JsonElement fixture)
+    {
+        var id = fixture.GetProperty("id").GetString()!;
+        var input = fixture.GetProperty("input");
+        var expected = fixture.GetProperty("expected");
+        switch (id)
+        {
+            case "tabs.roles":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, input.GetProperty("label").GetString()!).Add(x => x.DefaultValue, input.GetProperty("value").GetString()).Add(x => x.ChildContent, Text("Body")));
+                var list = cut.Find("[role=tablist]");
+                Assert.Equal(expected.GetProperty("tablistName").GetString(), list.GetAttribute("aria-label"));
+                var tabs = list.QuerySelectorAll("[role=tab]");
+                Assert.Equal(Strings(expected.GetProperty("tabs")), tabs.Select(tab => tab.TextContent).ToArray());
+                Assert.Equal(expected.GetProperty("selected").GetString(), SelectedName(cut));
+                Assert.Equal(expected.GetProperty("tabIndexes").EnumerateArray().Select(value => value.GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray(), tabs.Select(tab => tab.GetAttribute("tabindex")!).ToArray());
+                var panel = cut.Find("[role=tabpanel]");
+                Assert.All(tabs, tab => Assert.Equal(panel.Id, tab.GetAttribute("aria-controls")));
+                Assert.Equal(expected.GetProperty("panelLabelledBySelected").GetBoolean(), panel.GetAttribute("aria-labelledby") == Tab(cut, expected.GetProperty("selected").GetString()!).Id);
+                Assert.Equal(expected.GetProperty("panelTabIndex").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture), panel.GetAttribute("tabindex"));
+                return;
+            }
+            case "tabs.keyboard-automatic":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs").Add(x => x.DefaultValue, input.GetProperty("value").GetString()));
+                var refs = References(cut);
+                var focused = Strings(expected.GetProperty("focused"));
+                var selected = Strings(expected.GetProperty("selected"));
+                var current = "Tasks";
+                var keys = Strings(input.GetProperty("keys"));
+                for (var index = 0; index < keys.Length; index++)
+                {
+                    Tab(cut, current).KeyDown(new KeyboardEventArgs { Key = keys[index] });
+                    Assert.Equal(refs[focused[index]], LastFocused());
+                    Assert.Equal(selected[index], SelectedName(cut));
+                    current = focused[index];
+                }
+                return;
+            }
+            case "tabs.keyboard-manual":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs").Add(x => x.DefaultValue, input.GetProperty("value").GetString()).Add(x => x.Activation, TabsActivation.Manual));
+                var refs = References(cut);
+                var focused = Strings(expected.GetProperty("focused"));
+                var current = "Tasks";
+                var keys = Strings(input.GetProperty("keys"));
+                for (var index = 0; index < keys.Length; index++)
+                {
+                    Tab(cut, current).KeyDown(new KeyboardEventArgs { Key = keys[index] });
+                    Assert.Equal(refs[focused[index]], LastFocused());
+                    Assert.Equal(expected.GetProperty("selectedWhileMoving").GetString(), SelectedName(cut));
+                    current = focused[index];
+                }
+                if (input.GetProperty("thenActivate").GetBoolean()) Tab(cut, current).Click();
+                Assert.Equal(expected.GetProperty("selectedAfterActivate").GetString(), SelectedName(cut));
+                return;
+            }
+            case "tabs.close":
+            {
+                var closed = new List<string>();
+                var items = ItemsOf(input).ToList();
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, items.ToArray()).Add(x => x.Label, "Open tabs").Add(x => x.DefaultValue, input.GetProperty("value").GetString())
+                    .Add(x => x.OnClose, (string value) => { closed.Add(value); items.RemoveAll(item => item.Id == value); }));
+                Assert.Equal(expected.GetProperty("closeMarks").GetInt32(), cut.FindAll(".hl-tabs__close").Count);
+                var close = cut.Find($".hl-tabs__close[aria-label='{expected.GetProperty("closeName").GetString()}']");
+                Assert.Equal(expected.GetProperty("closeTabStop").GetBoolean(), int.Parse(close.GetAttribute("tabindex")!, System.Globalization.CultureInfo.InvariantCulture) >= 0);
+                Assert.Equal(expected.GetProperty("closeHidden").GetBoolean(), close.GetAttribute("aria-hidden") == "true");
+                Assert.Equal(expected.GetProperty("keyshortcuts").GetString(), Tab(cut, "Meeting").GetAttribute("aria-keyshortcuts"));
+                Assert.Null(Tab(cut, "Tasks").GetAttribute("aria-keyshortcuts"));
+                close.Click();
+                cut.Render(p => p.Add(x => x.Items, items.ToArray()));
+                Tab(cut, "Meeting").KeyDown(new KeyboardEventArgs { Key = "Delete" });
+                cut.Render(p => p.Add(x => x.Items, items.ToArray()));
+                Tab(cut, "Tasks").KeyDown(new KeyboardEventArgs { Key = "Delete" });
+                Assert.Equal(Strings(expected.GetProperty("closed")), closed.ToArray());
+                return;
+            }
+            case "tabs.close-selected":
+            {
+                var changes = new List<string>();
+                var closed = new List<string>();
+                var items = ItemsOf(input).ToList();
+                var value = input.GetProperty("value").GetString();
+                IRenderedComponent<HarborlineTabs>? cut = null;
+                void Apply() => cut!.Render(p => p.Add(x => x.Items, items.ToArray()).Add(x => x.Value, value));
+                cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, items.ToArray()).Add(x => x.Label, "Open tabs").Add(x => x.Value, value)
+                    .Add(x => x.ValueChanged, (string next) => { changes.Add(next); value = next; })
+                    .Add(x => x.OnClose, (string gone) => { closed.Add(gone); items.RemoveAll(item => item.Id == gone); }));
+                var refs = References(cut);
+                Tab(cut, "Pilot").KeyDown(new KeyboardEventArgs { Key = "Delete" });
+                Apply();
+                Assert.Equal(expected.GetProperty("selectedAfterClose").GetString(), SelectedName(cut));
+                Assert.Equal(refs[expected.GetProperty("selectedAfterClose").GetString()!], LastFocused());
+                Assert.Equal(Strings(expected.GetProperty("valueChanges")), changes.ToArray());
+                Assert.Equal(Strings(expected.GetProperty("closed")), closed.ToArray());
+                Tab(cut, "Meeting").KeyDown(new KeyboardEventArgs { Key = "Delete" });
+                Apply();
+                Assert.Equal(expected.GetProperty("lastSelectedAfterClose").GetString(), SelectedName(cut));
+                return;
+            }
+            case "tabs.slots":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs")
+                    .Add(x => x.Leading, Button(input.GetProperty("leading").GetString()!)).Add(x => x.Trailing, Button(input.GetProperty("trailing").GetString()!)));
+                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
+                Assert.Equal(Strings(expected.GetProperty("order")), order);
+                Assert.Equal(expected.GetProperty("slotsInsideTablist").GetInt32(), cut.Find("[role=tablist]").QuerySelectorAll("button:not([role=tab]):not(.hl-tabs__close)").Length);
+                return;
+            }
+            case "tabs.controlled":
+            {
+                var emitted = new List<string>();
+                var click = input.GetProperty("click").GetString()!;
+                var items = ItemsOf(input);
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, items).Add(x => x.Label, "Open tabs").Add(x => x.Value, input.GetProperty("value").GetString()).Add(x => x.ValueChanged, (string next) => emitted.Add(next)));
+                Tab(cut, items.Single(item => item.Id == click).Label).Click();
+                Assert.Equal(Strings(expected.GetProperty("emitted")), emitted.ToArray());
+                Assert.Equal(expected.GetProperty("selected").GetString(), SelectedName(cut));
+                return;
+            }
+            case "tabs.empty":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs").Add(x => x.Leading, Button(input.GetProperty("leading").GetString()!)).Add(x => x.ChildContent, Text("Body")));
+                Assert.Equal(expected.GetProperty("tablists").GetInt32(), cut.FindAll("[role=tablist]").Count);
+                Assert.Equal(expected.GetProperty("tabpanels").GetInt32(), cut.FindAll("[role=tabpanel]").Count);
+                Assert.Equal(expected.GetProperty("leading").GetInt32(), cut.FindAll(".hl-tabs__leading").Count);
+                return;
+            }
+            case "tabs.projection-equivalence":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false))).Add(x => x.Label, "Open tabs").Add(x => x.Class, "consumer").AddUnmatched("data-test", "x").Add(x => x.ChildContent, Text("Body")));
+                var root = cut.Find(".hl-tabs");
+                Assert.Contains("consumer", root.ClassList);
+                Assert.Equal("x", root.GetAttribute("data-test"));
+                Assert.Equal("Body", cut.Find("[role=tabpanel]").TextContent);
+                return;
+            }
+            default:
+                throw new InvalidOperationException($"unhandled tabs case {id}");
+        }
+    }
+
+    // bUnit writes an element reference id into the markup of the render that creates the element only,
+    // so the ids are read once, straight after the first render; @key keeps each tab's element.
+    private static Dictionary<string, string> References(IRenderedComponent<HarborlineTabs> cut) => cut.FindAll("[role=tab]").ToDictionary(tab => tab.TextContent, tab => tab.GetAttribute("blazor:elementreference")!);
+    private string? LastFocused() => JSInterop.Invocations.Where(call => call.Identifier == "Blazor._internal.domWrapper.focus").Select(call => Assert.IsType<ElementReference>(call.Arguments[0]).Id).LastOrDefault();
+    private static IElement Tab(IRenderedComponent<HarborlineTabs> cut, string name) => cut.FindAll("[role=tab]").Single(tab => tab.TextContent == name);
+    private static string? SelectedName(IRenderedComponent<HarborlineTabs> cut) => cut.FindAll("[role=tab]").SingleOrDefault(tab => tab.GetAttribute("aria-selected") == "true")?.TextContent;
+    private static HarborlineTabItem[] Items(params (string Id, string Label, bool Closable)[] items) => items.Select(item => new HarborlineTabItem(item.Id, item.Label, Closable: item.Closable)).ToArray();
+    private static HarborlineTabItem[] ItemsOf(JsonElement input) => input.GetProperty("items").EnumerateArray().Select(item => new HarborlineTabItem(item.GetProperty("id").GetString()!, item.GetProperty("label").GetString()!, Closable: item.TryGetProperty("closable", out var closable) && closable.GetBoolean())).ToArray();
+    private static string[] Strings(JsonElement array) => array.EnumerateArray().Select(value => value.GetString()!).ToArray();
+    private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
+    private static RenderFragment Button(string text) => builder => { builder.OpenElement(0, "button"); builder.AddAttribute(1, "type", "button"); builder.AddContent(2, text); builder.CloseElement(); };
+    private static string Repo(string relative) => Path.Combine(
+        Environment.GetEnvironmentVariable("HARBORLINE_REPO_ROOT") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../../")),
+        relative);
+    private static JsonElement[] AllCases() => JsonDocument.Parse(File.ReadAllText(Repo("conformance/hlp.ui.tabs/fixtures.yaml"))).RootElement.GetProperty("cases").EnumerateArray().Select(value => value.Clone()).ToArray();
+}

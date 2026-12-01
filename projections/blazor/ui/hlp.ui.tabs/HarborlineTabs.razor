@@ -1,0 +1,166 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Navigation
+@inherits HarborlineComponentBase
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JavaScript
+
+<div class="@CombineClasses("hl-tabs")" style="@NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">
+    <div class="hl-tabs__strip">
+        @if (Leading is not null) { <div class="hl-tabs__leading">@Leading</div> }
+        @if (Items.Count > 0)
+        {
+            <div @ref="tabList" class="hl-tabs__list" role="tablist" aria-label="@Label" data-handled-keys="@HandledKeys">
+                @foreach (var item in Items)
+                {
+                    var isSelected = item.Id == Selected?.Id;
+                    var closeName = (CloseLabel ?? DefaultCloseLabel)(item.Label);
+                    <div @key="item.Id" class="hl-tabs__tab" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")">
+                        <button @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__trigger" id="@TabId(item)"
+                                aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete" : null)"
+                                tabindex="@(isSelected ? 0 : -1)" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
+                            @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
+                            <span class="hl-tabs__label">@item.Label</span>
+                        </button>
+                        @if (item.Closable)
+                        {
+                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" aria-label="@closeName" title="@closeName" @onclick="() => CloseAsync(item, false)">
+                                <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (Trailing is not null) { <div class="hl-tabs__trailing">@Trailing</div> }
+    </div>
+    @if (Selected is not null)
+    {
+        <div class="hl-tabs__panel" role="tabpanel" id="@PanelId" aria-labelledby="@TabId(Selected)" tabindex="0">@ChildContent</div>
+    }
+</div>
+
+@code {
+    /// <summary>The tabs, in order, with unique ids. The caller owns them: closing only requests it.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HarborlineTabItem> Items { get; set; } = [];
+    /// <summary>Accessible name of the tablist.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    /// <summary>Controlled selected id.</summary>
+    [Parameter] public string? Value { get; set; }
+    /// <summary>Reports every requested selection.</summary>
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>Uncontrolled initial selected id; the first item when omitted.</summary>
+    [Parameter] public string? DefaultValue { get; set; }
+    /// <summary>Requests closing a closable tab; the caller removes it from Items.</summary>
+    [Parameter] public EventCallback<string> OnClose { get; set; }
+    /// <summary>Automatic (default): arrows select. Manual: arrows move focus; click, Enter or Space selects.</summary>
+    [Parameter] public TabsActivation Activation { get; set; } = TabsActivation.Automatic;
+    /// <summary>Accessible name of a tab's close mark; defaults to "Close &lt;label&gt;".</summary>
+    [Parameter] public Func<string, string>? CloseLabel { get; set; }
+    /// <summary>Rendered in the strip before the tablist (the End panel's "+").</summary>
+    [Parameter] public RenderFragment? Leading { get; set; }
+    /// <summary>Rendered in the strip after the tablist (the End panel's close button).</summary>
+    [Parameter] public RenderFragment? Trailing { get; set; }
+    /// <summary>The selected tab's panel content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private const string HandledKeys = "ArrowLeft ArrowRight Home End Delete";
+    private static readonly Func<string, string> DefaultCloseLabel = label => $"Close {label}";
+    private readonly string baseId = $"hl-tabs-{Guid.NewGuid():N}";
+    private readonly Dictionary<string, ElementReference> tabElements = new(StringComparer.Ordinal);
+    private ElementReference tabList;
+    private string? ownValue;
+    private bool initialized;
+    private string? pendingFocus;
+    private IJSObjectReference? module, connection;
+    private string? connectedId;
+
+    private HarborlineTabItem? Selected => Items.FirstOrDefault(item => item.Id == (Value ?? ownValue)) ?? Items.FirstOrDefault();
+    private string PanelId => $"{baseId}-panel";
+    private string TabId(HarborlineTabItem item) => $"{baseId}-tab-{item.Id}";
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    protected override void OnParametersSet()
+    {
+        if (!initialized) { ownValue = DefaultValue; initialized = true; }
+        if (Items.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != Items.Count) throw new InvalidOperationException("duplicate-tab-id");
+    }
+
+    private async Task SelectAsync(string id)
+    {
+        if (id == Selected?.Id) return;
+        if (Value is null) ownValue = id;
+        await ValueChanged.InvokeAsync(id);
+    }
+
+    // Closing the selected tab first selects its neighbour (the next tab, else the previous) and, from
+    // the keyboard, takes focus there once the caller's next render lands; then the close is requested.
+    private async Task CloseAsync(HarborlineTabItem item, bool fromKeyboard)
+    {
+        if (item.Id == Selected?.Id)
+        {
+            var index = Items.ToList().IndexOf(item);
+            var neighbour = index + 1 < Items.Count ? Items[index + 1] : index > 0 ? Items[index - 1] : null;
+            if (neighbour is not null)
+            {
+                await SelectAsync(neighbour.Id);
+                if (fromKeyboard) pendingFocus = neighbour.Id;
+            }
+        }
+        await OnClose.InvokeAsync(item.Id);
+    }
+
+    // Only Left, Right, Home, End and Delete are handled; tabs.js withholds their browser default, and every
+    // other key reaches the surrounding shell. Nothing stops propagation.
+    private async Task HandleKeyAsync(KeyboardEventArgs args, HarborlineTabItem item)
+    {
+        if (args.Key == "Delete")
+        {
+            if (item.Closable) await CloseAsync(item, true);
+            return;
+        }
+        var index = Items.ToList().IndexOf(item);
+        var next = args.Key switch
+        {
+            "Home" => 0,
+            "End" => Items.Count - 1,
+            "ArrowRight" => (index + 1) % Items.Count,
+            "ArrowLeft" => (index - 1 + Items.Count) % Items.Count,
+            _ => -1,
+        };
+        if (next < 0) return;
+        var target = Items[next].Id;
+        if (Activation == TabsActivation.Automatic) await SelectAsync(target);
+        if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (pendingFocus is not null && tabElements.TryGetValue(pendingFocus, out var element))
+        {
+            pendingFocus = null;
+            await element.FocusAsync();
+        }
+        if (Items.Count == 0) { await DisconnectAsync(); return; }
+        if (connection is not null && connectedId == tabList.Id) return;
+        await DisconnectAsync();
+        module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tabs.js");
+        connection = await module.InvokeAsync<IJSObjectReference>("connect", tabList);
+        connectedId = tabList.Id;
+    }
+
+    private async Task DisconnectAsync()
+    {
+        if (connection is null) return;
+        try { await connection.InvokeVoidAsync("dispose"); await connection.DisposeAsync(); } catch (JSDisconnectedException) { }
+        connection = null;
+        connectedId = null;
+    }
+
+    /// <summary>Releases the keyboard connection and the module.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await DisconnectAsync();
+        if (module is null) return;
+        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}
