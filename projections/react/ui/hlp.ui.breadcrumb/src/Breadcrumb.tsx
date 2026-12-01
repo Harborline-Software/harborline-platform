@@ -11,6 +11,8 @@ export interface BreadcrumbProps
   extends Omit<React.HTMLAttributes<HTMLElement>, 'aria-label' | 'children'> {
   items: readonly BreadcrumbItem[]
   separator?: React.ReactNode
+  /** Rendered before the trail, outside the list: an icon, or a tenant mark plus name. */
+  leading?: React.ReactNode
   accessibleLabel?: string
 }
 
@@ -33,6 +35,7 @@ function DefaultSeparator() {
 export function Breadcrumb({
   items,
   separator,
+  leading,
   accessibleLabel = 'Breadcrumb',
   className,
   ...hostAttributes
@@ -52,8 +55,9 @@ export function Breadcrumb({
     <nav
       {...hostAttributes}
       aria-label={landmarkLabel}
-      className={classes('hl-breadcrumb', className)}
+      className={classes('hl-breadcrumb', leading != null ? 'hl-breadcrumb--leading' : undefined, className)}
     >
+      {leading != null ? <span className="hl-breadcrumb__leading">{leading}</span> : null}
       <ol className="hl-breadcrumb__list">
         {items.map((item, index) => {
           const current = item.current ?? index === items.length - 1

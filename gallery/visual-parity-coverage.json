@@ -88,6 +88,7 @@
       "uncompared": [
         "breadcrumb.content",
         "breadcrumb.defaults",
+        "breadcrumb.leading",
         "breadcrumb.navigation"
       ]
     },

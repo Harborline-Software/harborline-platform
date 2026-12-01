@@ -164,6 +164,48 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "breadcrumb.leading",
+      "name": "Leading mark",
+      "surface": "leading-slot",
+      "sourceCaseIds": [
+        "breadcrumb.leading",
+        "breadcrumb.leading-absent"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A tenant mark and name lead the trail, outside the list; the current item keeps aria-current=page.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "accessibleLabel": "Location",
+          "leading": "Acme",
+          "items": [
+            {
+              "id": "home",
+              "label": "Home",
+              "href": "/"
+            },
+            {
+              "id": "forms",
+              "label": "Forms",
+              "href": "/forms"
+            },
+            {
+              "id": "current",
+              "label": "Inspection details"
+            }
+          ]
+        },
+        "state": {},
+        "body": [],
+        "footer": []
+      }
     }
   ]
 }

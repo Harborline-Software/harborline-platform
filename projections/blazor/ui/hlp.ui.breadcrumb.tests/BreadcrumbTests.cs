@@ -98,6 +98,15 @@ public sealed class BreadcrumbTests : BunitContext
         Assert.Empty(cut.FindAll("ol"));
     }
 
+    [Fact]
+    public void EmptyTrailRendersNothingEvenWithALeadingSlot()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p
+            .Add(x => x.Items, Array.Empty<HarborlineBreadcrumbItem>())
+            .Add(x => x.Leading, (RenderFragment)(b => b.AddContent(0, "Acme"))));
+        Assert.Empty(cut.Markup.Trim());
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.breadcrumb")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.breadcrumb", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
@@ -111,7 +120,10 @@ public sealed class BreadcrumbTests : BunitContext
             Assert.StartsWith("breadcrumb.", id);
 
             var expected = fixture.GetProperty("expected");
-            var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, ItemsOf(fixture)));
+            var leading = fixture.GetProperty("input").TryGetProperty("leading", out var declaredLeading) ? declaredLeading.GetString() : null;
+            var cut = Render<HarborlineBreadcrumb>(p => p
+                .Add(x => x.Items, ItemsOf(fixture))
+                .Add(x => x.Leading, leading is null ? null : (RenderFragment)(b => { b.OpenElement(0, "b"); b.AddContent(1, leading); b.CloseElement(); })));
 
             if (expected.TryGetProperty("rendered", out var rendered) && !rendered.GetBoolean())
             {
@@ -126,6 +138,24 @@ public sealed class BreadcrumbTests : BunitContext
             }
 
             Assert.Equal("page", cut.Find("[aria-current=page]").GetAttribute("aria-current"));
+
+            if (id == "breadcrumb.leading")
+            {
+                var slot = cut.Find($".{expected.GetProperty("leadingClass").GetString()}");
+                Assert.Equal(expected.GetProperty("leadingText").GetString(), slot.TextContent);
+                Assert.Contains(expected.GetProperty("rootClass").GetString()!, cut.Find("nav").ClassList);
+                Assert.Equal("OL", slot.NextElementSibling?.TagName);
+                Assert.Null(slot.Closest("li"));
+                Assert.Equal(expected.GetProperty("listItems").GetInt32(), cut.FindAll("li").Count);
+                Assert.Equal(expected.GetProperty("current").GetString(), cut.Find("[aria-current=page]").TextContent);
+                return;
+            }
+            if (id == "breadcrumb.leading-absent")
+            {
+                Assert.Equal(expected.GetProperty("leadingElements").GetInt32(), cut.FindAll(".hl-breadcrumb__leading").Count);
+                Assert.Equal(expected.GetProperty("rootHasLeadingClass").GetBoolean(), cut.Find("nav").ClassList.Contains(expected.GetProperty("rootClass").GetString()!));
+                return;
+            }
 
             if (id != "breadcrumb.current-class") return;
             Assert.Equal(Classes(expected, "currentClasses"), cut.Find("[aria-current=page]").ClassList);

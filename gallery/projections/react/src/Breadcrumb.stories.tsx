@@ -1,13 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Breadcrumb } from '@harborline-software/ui-react'
 
-type ScenarioId = 'breadcrumb.defaults' | 'breadcrumb.navigation' | 'breadcrumb.rtl-theme' | 'breadcrumb.content'
+type ScenarioId = 'breadcrumb.defaults' | 'breadcrumb.navigation' | 'breadcrumb.rtl-theme' | 'breadcrumb.content' | 'breadcrumb.leading'
 
 function BreadcrumbScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const rtl = scenarioId === 'breadcrumb.rtl-theme'
   const content = scenarioId === 'breadcrumb.content'
   const title = content
     ? 'Content resilience'
+    : scenarioId === 'breadcrumb.leading'
+    ? 'Leading mark'
     : scenarioId === 'breadcrumb.navigation'
     ? 'Current items and links'
     : rtl ? 'RTL and theme' : 'Defaults and relationships'
@@ -18,7 +20,7 @@ function BreadcrumbScenario({ scenarioId }: { scenarioId: ScenarioId }) {
 
   return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId} data-theme={rtl ? 'dark' : undefined} dir={rtl ? 'rtl' : undefined}>
     <header className="hl-gallery-heading"><h2>{title}</h2><p>Current-page semantics, logical separators, and wrapping share one neutral contract.</p></header>
-    <div className="hl-gallery-stage">{content ? <Breadcrumb accessibleLabel="Location" items={contentItems} /> : <Breadcrumb accessibleLabel="Location" items={items} />}</div>
+    <div className="hl-gallery-stage">{content ? <Breadcrumb accessibleLabel="Location" items={contentItems} /> : <Breadcrumb accessibleLabel="Location" items={items} leading={scenarioId === 'breadcrumb.leading' ? 'Acme' : undefined} />}</div>
   </section>
 }
 
@@ -29,3 +31,4 @@ export const Defaults: Story = { name: 'Defaults and relationships', args: { sce
 export const Navigation: Story = { name: 'Current items and links', args: { scenarioId: 'breadcrumb.navigation' } }
 export const RtlAndTheme: Story = { name: 'RTL and theme', args: { scenarioId: 'breadcrumb.rtl-theme' } }
 ;export const Content: Story = { name: 'Content resilience', args: { scenarioId: 'breadcrumb.content' } }
+export const Leading: Story = { name: 'Leading mark', args: { scenarioId: 'breadcrumb.leading' } }
