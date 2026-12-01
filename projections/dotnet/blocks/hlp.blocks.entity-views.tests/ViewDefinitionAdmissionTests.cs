@@ -229,6 +229,45 @@ public sealed class ViewDefinitionAdmissionTests
         Assert.Equal(ViewDefinitionStatus.Published, published.Status);
     }
 
+    [Theory(DisplayName = "views-bound-5: the store keeps the host widget parameters it was composed with")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HostParameterListChangedAfterCompositionDoesNotChangeStoreAdmission(bool addToList)
+    {
+        var parameters = new List<string> { "measure" };
+        var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var registers = await ViewStores.Registers().WithHelmWidgetsAsync(helm, new MutableCounter(parameters));
+        var refusing = ViewStores.Create(registers).Catalogue;
+        var admitting = ViewStores.Create(registers).Catalogue;
+        if (addToList)
+            parameters.Add("extra");
+        else
+            parameters.Clear();
+
+        var omitted = new ViewBinding("layout.table", new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+            Widget: new("helm.counter", new Dictionary<string, string>()));
+        var storeError = await Assert.ThrowsAsync<Harborline.Blocks.BuilderDefinitions.DefinitionRefusalException>(async () =>
+        {
+            await refusing.CreateDraftAsync(Definition(), omitted);
+            await refusing.PublishAsync("tenant-a", "work.queue", "1.0.0");
+        });
+        Assert.Equal(["view_definition.widget_parameter_missing:/binding/widget/parameters/measure"],
+            storeError.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+
+        var supplied = omitted with { Widget = new("helm.counter", new Dictionary<string, string> { ["measure"] = "work.count" }) };
+        await admitting.CreateDraftAsync(Definition(), supplied);
+        var published = await admitting.PublishAsync("tenant-a", "work.queue", "1.0.0");
+        Assert.Equal(ViewDefinitionStatus.Published, published.Status);
+    }
+
+    private sealed class MutableCounter(List<string> parameters) : IViewInteractionRegistry
+    {
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ViewWidgetDescriptor?>(widget == "helm.counter" ? new(widget, parameters) : null);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
+
     private sealed class DescribedCounter : IViewInteractionRegistry
     {
         public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) =>

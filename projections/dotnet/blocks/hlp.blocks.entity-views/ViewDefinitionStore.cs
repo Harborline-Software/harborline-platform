@@ -110,7 +110,10 @@ public sealed record ViewAdmissionRegisters(
         var registry = new HelmViewInteractionRegistry(helm, interactions);
         var widgets = new List<ViewWidgetDescriptor>();
         foreach (var widget in helm.Widgets)
-            widgets.Add((await registry.ResolveWidgetAsync(widget.Id, cancellationToken).ConfigureAwait(false))!);
+        {
+            var descriptor = (await registry.ResolveWidgetAsync(widget.Id, cancellationToken).ConfigureAwait(false))!;
+            widgets.Add(descriptor with { ParameterNames = Array.AsReadOnly(descriptor.ParameterNames.ToArray()) });
+        }
         return this with { Widgets = Array.AsReadOnly(widgets.ToArray()) };
     }
 

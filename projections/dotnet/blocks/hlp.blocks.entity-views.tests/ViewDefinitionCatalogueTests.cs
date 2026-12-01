@@ -38,6 +38,47 @@ public sealed class ViewDefinitionCatalogueTests
         public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
     }
 
+    [Fact(DisplayName = "views-bound-5: composition does not resume on the caller's synchronization context")]
+    public async Task HelmCompositionDoesNotPostToTheCallersContext()
+    {
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var host = new LateInteractions();
+        var context = new RecordingContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        ValueTask<ViewAdmissionRegisters> composing;
+        try
+        {
+            composing = ViewStores.Registers().WithHelmWidgetsAsync(helm, host);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+        host.Widget.SetResult(new("helm.counter", ["measure"]));
+        await composing;
+        Assert.Equal(0, context.Posts);
+    }
+
+    private sealed class LateInteractions : IViewInteractionRegistry
+    {
+        public TaskCompletionSource<ViewWidgetDescriptor?> Widget { get; } = new();
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) => new(Widget.Task);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
+
+    private sealed class RecordingContext : SynchronizationContext
+    {
+        private int _posts;
+        public int Posts => Volatile.Read(ref _posts);
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref _posts);
+            ThreadPool.QueueUserWorkItem(_ => d(state));
+        }
+    }
+
     [Fact(DisplayName = "views-bound-5: composition rejects null registries")]
     public async Task HelmCompositionRejectsNullRegistries()
     {
