@@ -107,9 +107,13 @@ public sealed record ViewAdmissionRegisters(
         ArgumentNullException.ThrowIfNull(helm);
         ArgumentNullException.ThrowIfNull(widgets);
         var snapshot = widgets.ToArray();
-        if (snapshot.Any(widget => helm.Resolve(widget.Widget) is null))
+        if (snapshot.Any(widget => widget is null || helm.Resolve(widget.Widget) is null)
+            || snapshot.Select(widget => widget.Widget).Distinct(StringComparer.Ordinal).Count() != snapshot.Length)
             throw new ArgumentException("Every host widget must be registered with Helm.", nameof(widgets));
-        return this with { Widgets = Array.AsReadOnly(snapshot) };
+        var described = snapshot.Select(widget => widget.Widget).ToHashSet(StringComparer.Ordinal);
+        var combined = snapshot.Concat(helm.Widgets.Where(widget => !described.Contains(widget.Id))
+            .Select(widget => new ViewWidgetDescriptor(widget.Id, []))).ToArray();
+        return this with { Widgets = Array.AsReadOnly(combined) };
     }
 }
 

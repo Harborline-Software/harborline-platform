@@ -69,8 +69,8 @@ async Task ProveAuthoredAndBoundQuery()
     // published first. Its fields pin the host's admitted text kind, so the Title role is checked at the commit (T-1177).
     var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
     var registers = new ViewAdmissionRegisters(
-        await kinds.ListAsync(), [new("work.count", ["format"])], new ViewExpressionFunctionRegistry(), [new("helm.counter", [])], ["work.open"], [],
-        [QueryFieldKinds.Text, QueryFieldKinds.Integer], ViewsExpressionEnvironment.Admitted).WithHelmWidgets(helm, [new("helm.counter", [])]);
+        await kinds.ListAsync(), [new("work.count", ["format"])], new ViewExpressionFunctionRegistry(), [], ["work.open"], [],
+        [QueryFieldKinds.Text, QueryFieldKinds.Integer], ViewsExpressionEnvironment.Admitted).WithHelmWidgets(helm, []);
     var shared = new InMemoryVersionedDefinitionStore(
         new Dictionary<DefinitionKind, DefinitionAdmission>
         {

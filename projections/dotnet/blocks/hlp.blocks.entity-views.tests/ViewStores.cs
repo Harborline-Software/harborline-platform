@@ -37,7 +37,7 @@ internal static class ViewStores
         kinds ?? [new("layout.table", "hlp.ui.data-grid", [ViewShapeRole.Title])],
         [new("work.count", ["format"])],
         new ViewExpressionFunctionRegistry(),
-        [new("helm.counter", ["measure"])],
+        [],
         [],
         [],
         FieldKinds,
