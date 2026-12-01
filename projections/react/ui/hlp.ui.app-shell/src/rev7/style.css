@@ -194,6 +194,11 @@
     inline-size: 100%;
     z-index: 40;
   }
+  /* An overlay End panel matches the desktop overlay selector's specificity so it stays a full-screen push sheet on phones. */
+  .hl-app-shell[data-revision="7"] .hl-app-shell__end-panel[data-overlay="true"] {
+    position: fixed;
+    z-index: 40;
+  }
 }
 
 /* ---------- Portal containers for @harborline-software/ui-react Dialog & ConfirmDialog ---------- */
