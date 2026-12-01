@@ -458,7 +458,7 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
     public void TypeScript_process_timeout_stops_the_tree_and_reports_the_config()
     {
         var marker = Path.Combine(Path.GetTempPath(), $"telemetry-child-{Guid.NewGuid():N}");
-        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1],String(process.pid));setTimeout(()=>process.exit(0),3000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),3000)""";
+        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1],String(process.pid));setTimeout(()=>process.exit(0),60000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),60000)""";
         using var process = StartCompilerFixture(script, marker);
         try
         {
@@ -467,7 +467,7 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
             var failure = Record.Exception(() => ReadCompilerResult(process, "projections/react/ui/timeout-fixture/tsconfig.build.json", TimeSpan.FromMilliseconds(200)));
             Assert.NotNull(failure);
             Assert.Contains("projections/react/ui/timeout-fixture/tsconfig.build.json: TypeScript timed out", failure.Message);
-            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId), TimeSpan.FromSeconds(10)));
+            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId), TimeSpan.FromSeconds(5)));
         }
         finally
         {
