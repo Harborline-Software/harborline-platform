@@ -27,7 +27,7 @@ public sealed class StructuredListAcceptanceTests
     {
         var kinds = new FieldKindRuntime(new FieldKindRegistry([new("text", "1", null)]));
         var registry = new InMemorySchemaRegistry(fieldKindRuntime: kinds);
-        var result = await new RecordTypeSchemaCompiler(fieldKindRuntime: kinds).CompileAndRegisterAsync(
+        var result = await new RecordTypeSchemaCompiler(fieldKindRuntime: kinds, valueDomainAdmission: new SharedValueDomainAdmission()).CompileAndRegisterAsync(
             new("ticket", [RelatedParty()]), null, registry);
         Assert.Empty(result.Refusals);
         return (registry, Assert.IsType<Schema>(result.Schema));

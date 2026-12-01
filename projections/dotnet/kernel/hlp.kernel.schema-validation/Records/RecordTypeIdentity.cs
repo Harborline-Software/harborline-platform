@@ -528,6 +528,35 @@ public sealed class RecordTypeSchemaCompiler
         var boundKinds = new Dictionary<string, AdmittedFieldKind>(StringComparer.Ordinal);
         foreach (var (field, index) in (candidate.Fields ?? []).Select((field, index) => (field, index)))
         {
+            if (field.StructuredList is { } list)
+            {
+                var rowProperties = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["id"] = new Dictionary<string, object> { ["type"] = "string", ["minLength"] = 1 },
+                };
+                var rowRequired = new List<string> { "id" };
+                foreach (var (part, partIndex) in list.Parts.Select((part, partIndex) => (part, partIndex)))
+                {
+                    var bound = BindField(part.Binding, $"/fields/{index}/structuredList/parts/{partIndex}/binding", refusals);
+                    rowProperties[part.FieldKey] = part.Reference is { } reference ? ReferenceSchema(reference)
+                        : bound is not null ? bound.Value.Schema : new Dictionary<string, string> { ["type"] = "string" };
+                    if (part.Reference is not null || part.Binding?.Constraints.Required == true) rowRequired.Add(part.FieldKey);
+                }
+                var rows = new Dictionary<string, object>
+                {
+                    ["type"] = "array",
+                    ["minItems"] = list.Constraints.MinimumCount,
+                    ["items"] = new Dictionary<string, object>
+                    {
+                        ["type"] = "object", ["properties"] = rowProperties,
+                        ["required"] = rowRequired, ["additionalProperties"] = false,
+                    },
+                };
+                if (list.Constraints.MaximumCount is { } maximumRows) rows["maxItems"] = maximumRows;
+                properties.Add(field.FieldKey, rows);
+                if (list.Constraints.Required) required.Add(field.FieldKey);
+                continue;
+            }
             var compiledField = BindField(field.Binding, $"/fields/{index}/binding", refusals);
             // The count bounds do not depend on the kind, so an unbound or invalid kind still reports them;
             // CompileAsync collects every refusal. They follow the binding's own refusals, as before.
