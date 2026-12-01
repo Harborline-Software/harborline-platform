@@ -837,14 +837,11 @@ public sealed class RecordTypeSchemaCompiler
             var minimum = Multiplicity(part.Binding?.Constraints, binding + "/constraints", refusals);
             if (bound is { } compiled)
             {
-                // Row-level attachments are deferred (DES-0030 section 2.1), and a part declares no governance, so a
-                // kind whose creation defaults would govern the field is refused instead of losing them.
+                // Row-level attachments are deferred (DES-0030 section 2.1). A kind's governance values are creation
+                // defaults for a Records field (records-ck-38); a part declares none, so they do not bar the kind.
                 if (compiled.Kind.ValueShape == FieldScalarValueShape.ContentReference)
                     refusals.Add(new("records.structured_list.attachment_part", binding + "/kind",
                         "Row-level attachments are not admitted in a Structured List."));
-                else if (compiled.Kind.GovernanceDefaults is not null)
-                    refusals.Add(new("records.structured_list.governed_kind_part", binding + "/kind",
-                        "A row part declares no governance, so it may not bind a kind that carries governance defaults."));
                 if (refusals.Count == 0)
                 {
                     rowProperties.Add(part.FieldKey, ValueShapes(compiled, part.Binding!.Constraints, minimum));

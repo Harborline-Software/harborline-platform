@@ -77,8 +77,6 @@ public sealed class RecordsStructuredListTests
             new("text", "1", new Dictionary<string, string> { ["bogus"] = "1" }), new(true, 1, 1, [], null))), Party()),
         "part-attachment" => Rows(TwoRows, new FieldDefinition("evidence", "Evidence",
             Text(new(false, 0, null, [], null), "attachment")), Party()),
-        "part-governed-kind" => Rows(TwoRows, new FieldDefinition("role", "Role",
-            Text(new(true, 1, 1, [], null), "name")), Party()),
         "list-required-condition-boolean" => Rows(TwoRows, Role(), Party()) with
         {
             RequiredCondition = JsonDocument.Parse("true").RootElement,
@@ -120,7 +118,6 @@ public sealed class RecordsStructuredListTests
     [InlineData("part-count-empty", "field.constraint_intersection_empty", List + "/parts/0/binding/constraints")]
     [InlineData("part-kind-parameter", "field.kind_parameter_unknown", List + "/parts/0/binding/kind/parameters/bogus")]
     [InlineData("part-attachment", "records.structured_list.attachment_part", List + "/parts/0/binding/kind")]
-    [InlineData("part-governed-kind", "records.structured_list.governed_kind_part", List + "/parts/0/binding/kind")]
     [InlineData("list-required-condition-boolean", "field.required_condition_invalid", "/fields/0/required_condition")]
     public async Task A_declaration_the_ruling_does_not_admit_is_refused_at_admission(string declaration, string code, string pointer)
     {
@@ -175,6 +172,28 @@ public sealed class RecordsStructuredListTests
     [Fact]
     public void The_ruled_related_party_declaration_passes_the_intent_validator()
         => Assert.Empty(new RecordsIntentValidator().Validate(new("ticket", [Rows(TwoRows, Role(), Party(), Note())]), null));
+
+    // Ruling 2026-12-01 names a text part for relatedParty.role. A kind's governance values are creation defaults for a
+    // Records field (records-ck-13, records-ck-38), editable afterwards, so they neither bar the kind from a row part
+    // nor materialize into the part, which declares no governance of its own.
+    [Fact]
+    public async Task A_part_may_bind_a_kind_that_carries_governance_defaults_and_takes_none_of_them()
+    {
+        var kinds = Kinds();
+        var list = Rows(TwoRows, new FieldDefinition("role", "Role", Text(new(true, 1, 1, [], null), "name")), Party());
+        var governed = new FieldDefinition("owner", "Owner", Text(new(false, 0, 1, [], null), "name"));
+
+        var materialized = new RecordFieldDefaults(kinds).Materialize(new("ticket", [list, governed]));
+        var draft = await Compiler(kinds).CompileAsync(materialized, null);
+
+        Assert.Empty(draft.Refusals.Select(refusal => (refusal.Code, refusal.JsonPointer)));
+        Assert.NotNull(draft.JsonSchemaText);
+        var part = materialized.Fields[0].StructuredList!.Parts[0];
+        Assert.Null(part.Governance);
+        Assert.Null(part.DefaultsProvenance);
+        Assert.Null(materialized.Fields[0].Governance);
+        Assert.Equal(new FieldGovernanceDefinition(true, false, false, null), materialized.Fields[1].Governance);
+    }
 
     private const string One = """{"id":"row-1","role":"assignee","party":{"type":"party.person","id":"person-1"}}""";
     private const string Two = """{"id":"row-2","role":"requester","party":{"type":"party.person","id":"person-2"}}""";
