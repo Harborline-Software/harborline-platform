@@ -33,43 +33,78 @@ public sealed class StructuredListAcceptanceTests
         return (registry, Assert.IsType<Schema>(result.Schema));
     }
 
-    private static async Task<bool> ValidAsync(InMemorySchemaRegistry registry, Schema schema, string rows)
-        => (await registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes("{\"relatedParty\":" + rows + "}"))).IsValid;
+    // Each refusal as (code, pointer); an admitted value has none. Every expected pair in this class is a literal.
+    private static async Task<(string? Code, string Pointer)[]> ErrorsAsync(InMemorySchemaRegistry registry, Schema schema, string rows)
+    {
+        var result = await registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes("{\"relatedParty\":" + rows + "}"));
+        Assert.Equal(result.Errors.Count == 0, result.IsValid);
+        return result.Errors.Select(error => (error.Code, error.JsonPointer)).Distinct().ToArray();
+    }
+
+    private static (string Code, string Pointer)[] Duplicates(string value, string pointer = "/f")
+    {
+        using var document = JsonDocument.Parse(value);
+        return new FieldKindRuntime(new FieldKindRegistry([])).ValidateRowIdentities(document.RootElement, pointer)
+            .Select(refusal => (refusal.Code, refusal.JsonPointer)).ToArray();
+    }
 
     [Fact]
-    public async Task Declared_bound_admits_two_typed_rows_and_refuses_three_without_truncation()
+    public async Task Declared_bound_admits_two_typed_rows_and_refuses_three()
     {
         var (registry, schema) = await CompileAsync();
-        Assert.True(await ValidAsync(registry, schema, $"[{First},{Second}]"));
-        var over = $"[{First},{Second},{Third}]";
-        Assert.False(await ValidAsync(registry, schema, over));
-        using var input = JsonDocument.Parse(over);
-        Assert.Equal(3, input.RootElement.GetArrayLength());
-        Assert.Equal("row-3", input.RootElement[2].GetProperty("id").GetString());
+        Assert.Empty(await ErrorsAsync(registry, schema, $"[{First},{Second}]"));
+        // The whole value is refused at the field; that nothing is stored is proved through a Records write
+        // (RecordStructuredListWriteTests in hlp.blocks.builder-definitions.tests).
+        Assert.Equal([("maxItems", "/relatedParty")], await ErrorsAsync(registry, schema, $"[{First},{Second},{Third}]"));
     }
 
     [Fact]
     public async Task Duplicate_row_identity_in_one_parent_field_is_refused()
     {
         var (registry, schema) = await CompileAsync();
-        Assert.True(await ValidAsync(registry, schema, $"[{First},{Second}]"));
+        Assert.Empty(await ErrorsAsync(registry, schema, $"[{First},{Second}]"));
         const string duplicate = """{"id":"row-1","role":"requester","party":{"type":"party.person","id":"person-2"}}""";
-        Assert.False(await ValidAsync(registry, schema, $"[{First},{duplicate}]"));
+        Assert.Equal([("field.value_duplicate", "/relatedParty/1/id")], await ErrorsAsync(registry, schema, $"[{First},{duplicate}]"));
     }
 
     [Fact]
-    public async Task Reordering_rows_keeps_ids_and_values_when_array_positions_change()
+    public void Each_repeat_of_a_row_identity_is_refused_at_its_own_row()
+    {
+        using var rows = JsonDocument.Parse("""[{"id":"a"},{"id":"b"},{"id":"a"},{"id":"a"}]""");
+
+        var refusals = new FieldKindRuntime(new FieldKindRegistry([])).ValidateRowIdentities(rows.RootElement, "/relatedParty");
+
+        Assert.Equal([
+            new FieldRefusal("field.value_duplicate", "/relatedParty/2/id", "Row identities must be unique within the field."),
+            new FieldRefusal("field.value_duplicate", "/relatedParty/3/id", "Row identities must be unique within the field."),
+        ], refusals);
+    }
+
+    [Theory]
+    [InlineData("""{"id":"a"}""")]
+    [InlineData("\"a\"")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""[{"id":"a"},{"id":"b"}]""")]
+    // Identity is compared ordinally, so case and surrounding space make different rows.
+    [InlineData("""[{"id":"a"},{"id":"A"},{"id":" a"}]""")]
+    // The schema refuses a row that is not an object or whose id is absent or not a string; identity ignores it.
+    [InlineData("""["a","a",{"id":1},{"id":1},{},{},{"id":null},{"id":null},[{"id":"a"}],[{"id":"a"}]]""")]
+    public void A_value_without_a_repeated_string_identity_has_no_identity_refusal(string value)
+        => Assert.Empty(Duplicates(value));
+
+    [Fact]
+    public void A_row_identity_refusal_counts_every_array_position_before_it()
+        => Assert.Equal([("field.value_duplicate", "/watcher/4/id")],
+            Duplicates("""["a",{"id":1},{"id":"a"},{},{"id":"a"}]""", "/watcher"));
+
+    // Row order carries no identity: either order of the same rows is admitted. That a reordered write stores each
+    // row's id and values unchanged is proved through a Records write (RecordStructuredListWriteTests).
+    [Fact]
+    public async Task Rows_are_admitted_in_either_order()
     {
         var (registry, schema) = await CompileAsync();
-        var reordered = $"[{Second},{First}]";
-        Assert.True(await ValidAsync(registry, schema, $"[{First},{Second}]"));
-        Assert.True(await ValidAsync(registry, schema, reordered));
-        using var after = JsonDocument.Parse(reordered);
-        Assert.Equal("row-2", after.RootElement[0].GetProperty("id").GetString());
-        Assert.Equal("requester", after.RootElement[0].GetProperty("role").GetString());
-        Assert.Equal("person-2", after.RootElement[0].GetProperty("party").GetProperty("id").GetString());
-        Assert.Equal("row-1", after.RootElement[1].GetProperty("id").GetString());
-        Assert.Equal("assignee", after.RootElement[1].GetProperty("role").GetString());
-        Assert.Equal("person-1", after.RootElement[1].GetProperty("party").GetProperty("id").GetString());
+        Assert.Empty(await ErrorsAsync(registry, schema, $"[{First},{Second}]"));
+        Assert.Empty(await ErrorsAsync(registry, schema, $"[{Second},{First}]"));
     }
 }
