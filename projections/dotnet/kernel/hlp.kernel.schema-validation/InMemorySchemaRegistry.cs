@@ -239,7 +239,7 @@ public sealed class InMemorySchemaRegistry : ISchemaRegistry
         JsonNode? schemaNode,
         List<SchemaValidationError> errors)
     {
-        if (keyword == FieldKindBindingKeyword.KeywordName)
+        if (keyword == FieldKindBindingKeyword.KeywordName || keyword == StructuredListIdentityKeyword.KeywordName)
         {
             foreach (var refusal in JsonSerializer.Deserialize<FieldRefusal[]>(detail)!)
                 errors.Add(new SchemaValidationError(refusal.JsonPointer, refusal.Message, refusal.Code));

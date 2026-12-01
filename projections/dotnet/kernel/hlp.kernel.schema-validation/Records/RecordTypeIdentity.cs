@@ -545,6 +545,7 @@ public sealed class RecordTypeSchemaCompiler
                 var rows = new Dictionary<string, object>
                 {
                     ["type"] = "array",
+                    ["x-harborline-row-identities"] = true,
                     ["minItems"] = list.Constraints.MinimumCount,
                     ["items"] = new Dictionary<string, object>
                     {
