@@ -41,8 +41,16 @@ internal static class ViewStores
         [],
         [],
         FieldKinds,
-        ViewsExpressionEnvironment.Admitted).WithHelmWidgets(
-            new HelmWidgetRegistry([new("helm.counter", "Counter")]), [new("helm.counter", ["measure"])]);
+        ViewsExpressionEnvironment.Admitted).WithHelmWidgetsAsync(
+            new HelmWidgetRegistry([new("helm.counter", "Counter")]), new HostInteractions()).AsTask().GetAwaiter().GetResult();
+
+    private sealed class HostInteractions : IViewInteractionRegistry
+    {
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ViewWidgetDescriptor?>(widget == "helm.counter" ? new(widget, ["measure"]) : null);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
 
     public static (ViewDefinitionCatalogue Catalogue, IVersionedDefinitionStore Shared) Create(
         ViewAdmissionRegisters? registers = null,

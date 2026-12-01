@@ -101,20 +101,19 @@ public sealed record ViewAdmissionRegisters(
     IReadOnlyList<AdmittedFieldKind> FieldKinds,
     AdmittedEnvironment? Environment = null)
 {
-    /// <summary>Snapshots host widget descriptors after checking their identifiers against Helm.</summary>
-    public ViewAdmissionRegisters WithHelmWidgets(IHelmWidgetRegistry helm, IReadOnlyList<ViewWidgetDescriptor> widgets)
+    /// <summary>Snapshots Helm widget descriptors resolved through the host interaction registry.</summary>
+    public async ValueTask<ViewAdmissionRegisters> WithHelmWidgetsAsync(
+        IHelmWidgetRegistry helm, IViewInteractionRegistry interactions, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(helm);
-        ArgumentNullException.ThrowIfNull(widgets);
-        var snapshot = widgets.ToArray();
-        if (snapshot.Any(widget => widget is null || helm.Resolve(widget.Widget) is null)
-            || snapshot.Select(widget => widget.Widget).Distinct(StringComparer.Ordinal).Count() != snapshot.Length)
-            throw new ArgumentException("Every host widget must be registered with Helm.", nameof(widgets));
-        var described = snapshot.Select(widget => widget.Widget).ToHashSet(StringComparer.Ordinal);
-        var combined = snapshot.Concat(helm.Widgets.Where(widget => !described.Contains(widget.Id))
-            .Select(widget => new ViewWidgetDescriptor(widget.Id, []))).ToArray();
-        return this with { Widgets = Array.AsReadOnly(combined) };
+        ArgumentNullException.ThrowIfNull(interactions);
+        var registry = new HelmViewInteractionRegistry(helm, interactions);
+        var widgets = new List<ViewWidgetDescriptor>();
+        foreach (var widget in helm.Widgets)
+            widgets.Add((await registry.ResolveWidgetAsync(widget.Id, cancellationToken).ConfigureAwait(false))!);
+        return this with { Widgets = Array.AsReadOnly(widgets.ToArray()) };
     }
+
 }
 
 /// <summary>
