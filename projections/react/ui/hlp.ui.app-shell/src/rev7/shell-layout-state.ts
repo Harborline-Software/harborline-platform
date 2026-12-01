@@ -1,5 +1,5 @@
 /**
- * Pure 7-pane geometry, docking, and validation primitives for hlp.ui.app-shell rev7.
+ * Pure 8-pane (ADR-0200) geometry, docking, and validation primitives for hlp.ui.app-shell rev7.
  */
 
 export type Rev7PaneId =

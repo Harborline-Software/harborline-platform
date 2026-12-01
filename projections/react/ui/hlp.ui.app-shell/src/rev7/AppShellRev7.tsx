@@ -69,6 +69,9 @@ export interface AppShellRev7Props {
  * which scopes itself to `data-revision="7"` while rev7 is staged beside rev5. Canonical semantic pane order:
  * Navigation -> Banner -> Infobar -> Start sidebar -> Main -> End sidebar -> End panel -> Bottom panel.
  */
+/** A pane renders only for real content; `null`, `undefined` and booleans (from `cond && <X />`) omit it, as Blazor omits a null RenderFragment. */
+const present = (node: ReactNode): boolean => node !== undefined && node !== null && typeof node !== 'boolean'
+
 export function AppShellRev7({
   shellId,
   className,
@@ -130,11 +133,11 @@ export function AppShellRev7({
       style={{ ...cssVars, ...style } as CSSProperties}
       onKeyDown={onEscape ? handleKeyDown : undefined}
     >
-      {navigation !== undefined && railMode !== 'no-rail' ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
+      {present(navigation) && railMode !== 'no-rail' ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
       <div className="hl-app-shell__main">
-        {banner !== undefined ? <div className="hl-app-shell__banner" data-pane="banner">{banner}</div> : null}
+        {present(banner) ? <div className="hl-app-shell__banner" data-pane="banner">{banner}</div> : null}
         {notice}
-        {infobar !== undefined ? <div className="hl-app-shell__infobar" data-pane="infobar">{infobar}</div> : null}
+        {present(infobar) ? <div className="hl-app-shell__infobar" data-pane="infobar">{infobar}</div> : null}
         <div className="hl-app-shell__work">
           {past ? (
             <>
@@ -144,7 +147,7 @@ export function AppShellRev7({
             </>
           ) : null}
           <div className="hl-app-shell__snap">
-            {startSidebar !== undefined ? (
+            {present(startSidebar) ? (
               <nav className="hl-app-shell__start-sidebar" aria-label={startSidebarLabel} data-pane="start-sidebar">
                 {startSidebar}
               </nav>
@@ -152,15 +155,15 @@ export function AppShellRev7({
             <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" id={mainId} data-pane="main">
               {main}
             </main>
-            {endSidebar !== undefined ? <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar">{endSidebar}</div> : null}
-            {endPanel !== undefined ? (
+            {present(endSidebar) ? <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar">{endSidebar}</div> : null}
+            {present(endPanel) ? (
               <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={endPanelOverlay ? 'true' : undefined}>
                 {endPanel}
               </div>
             ) : null}
           </div>
         </div>
-        {bottomPanel !== undefined ? <div className="hl-app-shell__bottom-panel" data-pane="bottom-panel">{bottomPanel}</div> : null}
+        {present(bottomPanel) ? <div className="hl-app-shell__bottom-panel" data-pane="bottom-panel">{bottomPanel}</div> : null}
       </div>
       {overlays}
       {liveAnnouncement !== undefined ? (

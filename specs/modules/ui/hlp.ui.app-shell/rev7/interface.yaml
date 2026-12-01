@@ -24,6 +24,7 @@
     ],
     "relatedAdrs": [
       "ADR-0158",
+      "ADR-0200",
       "ADR-0162",
       "ADR-0164",
       "ADR-0167",
@@ -104,6 +105,10 @@
     "pinnedRailItemsDefaultMax": 8,
     "panelDockMinMainPlusPanelWidthPx": 944,
     "dockedPanelDefaultWidthPx": 480,
+    "inlineDetailsWidthPx": 280,
+    "inlineDetailsGapPx": 12,
+    "inlineDetailsClearPx": 24,
+    "inlineDetailsMinMainLanePx": 520,
     "expandedRailWidthPx": 236,
     "compactRailWidthPx": 64,
     "phoneBreakpointMaxPx": 640,

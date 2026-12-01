@@ -151,4 +151,13 @@ describe('hlp.ui.app-shell rev7', () => {
     expect(container.querySelector('[data-past]')).toBeNull()
     expect(container.querySelector('[data-overlay]')).toBeNull()
   })
+  it('omits a pane whose content is null or false, as Blazor omits a null RenderFragment', () => {
+    const open = false
+    const { container } = render(
+      <AppShellRev7 shellId="harness-v7" main={<p>Main</p>} navigation={null} banner={false} infobar={null}
+        startSidebar={open && <p>Start</p>} endSidebar={null} endPanel={open ? <p>Panel</p> : null} bottomPanel={false} />,
+    )
+    expect(Array.from(container.querySelectorAll('[data-pane]')).map(node => node.getAttribute('data-pane'))).toEqual(['main'])
+    expect(container.querySelector('nav')).toBeNull()
+  })
 })
