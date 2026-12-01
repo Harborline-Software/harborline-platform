@@ -1,5 +1,6 @@
 import * as React from 'react'
 
+import { Avatar, avatarInitials, type AvatarPresence } from '@harborline-platform/hlp.ui.avatar'
 import { defaultStrings, interpolate, type HarborlineStringKey } from '@harborline-platform/hlp.ui.default-strings'
 import { useHarborlineStrings } from '@harborline-platform/hlp.ui.locale-provider'
 import { useCanShowRail } from '@harborline-platform/hlp.ui.use-is-mobile'
@@ -9,6 +10,8 @@ export interface UserIdentity {
   email?: string
   role?: string
   avatarUri?: string
+  /** Drawn as the trigger avatar's presence dot; it never changes the trigger's accessible name. */
+  presence?: AvatarPresence
 }
 
 interface UserMenuItemBase {
@@ -82,16 +85,8 @@ function resolveLabels(overrides: Partial<UserMenuLabels> | undefined, t: Transl
   }
 }
 
-function graphemes(value: string) {
-  if (typeof Intl.Segmenter === 'function') return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map(part => part.segment)
-  return Array.from(value)
-}
-
 export function userInitials(name: string) {
-  const parts = name.trim().split(/\s+/u).filter(Boolean)
-  if (parts.length === 0) return ''
-  if (parts.length === 1) return graphemes(parts[0]).slice(0, 2).join('').toLocaleUpperCase()
-  return `${graphemes(parts[0])[0] ?? ''}${graphemes(parts.at(-1) ?? '')[0] ?? ''}`.toLocaleUpperCase()
+  return avatarInitials(name)
 }
 
 function validate(identity: UserIdentity, items: readonly UserMenuItem[]) {
@@ -122,7 +117,6 @@ export function UserMenu({
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   const panelRef = React.useRef<HTMLDivElement>(null)
   const itemRefs = React.useRef(new Map<string, HTMLElement>())
-  const [avatarFailed, setAvatarFailed] = React.useState(false)
   const [focusId, setFocusId] = React.useState<string | null>(null)
   const customPattern = items.some(item => item.kind === 'custom')
   const surfaceId = React.useId()
@@ -223,9 +217,7 @@ export function UserMenu({
   return (
     <div {...attributes} dir={direction} className={`hl-user-menu${className ? ` ${className}` : ''}`} data-placement={placement} data-alignment={alignment}>
       <button ref={triggerRef} type="button" className="hl-user-menu__trigger" data-hl-touch={!canShowRail || undefined} aria-label={labels.trigger(identity.name)} aria-haspopup={customPattern ? 'dialog' : 'menu'} aria-expanded={open} aria-controls={open ? surfaceId : undefined} onClick={() => requestOpen(!open, open)}>
-        <span className="hl-user-menu__avatar" aria-hidden="true">
-          {identity.avatarUri && !avatarFailed ? <img src={identity.avatarUri} alt="" onError={() => setAvatarFailed(true)}/> : userInitials(identity.name)}
-        </span>
+        <Avatar className="hl-user-menu__avatar" decorative name={identity.name} presence={identity.presence} src={identity.avatarUri}/>
         <span className="hl-user-menu__trigger-name">{identity.name}</span>
       </button>
       {open ? (

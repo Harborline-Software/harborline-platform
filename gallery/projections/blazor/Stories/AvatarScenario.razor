@@ -1,0 +1,10 @@
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@Theme" dir="@Direction">
+  <header class="hl-gallery-heading"><h2>@Title</h2></header>
+  <div class="hl-gallery-stage hl-gallery-button-row">@if(ScenarioId=="avatar.content"){<HarborlineAvatar Name="Ada" /><HarborlineAvatar Name="  grace   hopper  " /><HarborlineAvatar Name="@("e\u0301va Moss")" /><HarborlineAvatar Name="Niño Ångström" Size="AvatarSize.Lg" /><HarborlineAvatar Name="Ada Lovelace" Presence="AvatarPresence.Online" Size="AvatarSize.Xl" />}else if(ScenarioId=="avatar.rtl-theme"){<HarborlineAvatar Name="ليلى حسن" Presence="AvatarPresence.Online" PresenceLabel="متصل" /><HarborlineAvatar Name="عمر خالد" Size="AvatarSize.Lg" Presence="AvatarPresence.Away" PresenceLabel="بعيد" />}else{<HarborlineAvatar Name="Ada Lovelace" Size="AvatarSize.Sm" Presence="AvatarPresence.Online" PresenceLabel="Online" /><HarborlineAvatar Name="Grace Hopper" Presence="AvatarPresence.Away" PresenceLabel="Away" /><HarborlineAvatar Name="Alan Turing" Size="AvatarSize.Lg" Presence="AvatarPresence.Busy" PresenceLabel="Busy" /><HarborlineAvatar Name="Katherine Johnson" Size="AvatarSize.Xl" Presence="AvatarPresence.Offline" PresenceLabel="Offline" />}</div>
+</section>
+@code {
+  [Parameter, EditorRequired] public string ScenarioId { get; set; } = "avatar.sizes";
+  private string Title => ScenarioId == "avatar.content" ? "Content resilience" : ScenarioId == "avatar.rtl-theme" ? "RTL and theme" : "Sizes and presence";
+  private string? Theme => ScenarioId == "avatar.rtl-theme" ? "dark" : null;
+  private string? Direction => ScenarioId == "avatar.rtl-theme" ? "rtl" : null;
+}

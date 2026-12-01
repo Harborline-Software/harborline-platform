@@ -56,6 +56,18 @@ const assertions: Record<string, (entry: Case) => void | Promise<void>> = {
     expect(document.querySelector('.hl-user-menu__avatar img') === null && document.querySelector('.hl-user-menu__avatar')!.textContent === 'AL').toBe(expected.fallbackInitials)
     expect(trigger().getAttribute('aria-label') === name).toBe(expected.triggerNameStable)
   },
+  'user-menu.presence': ({ input, expected }) => {
+    const { unmount } = render(<UserMenu identity={{ name: input.name, presence: input.presence }}/>)
+    const avatar = document.querySelector('.hl-user-menu__avatar')!
+    expect(avatar).toHaveClass(expected.avatarClass)
+    expect(avatar.getAttribute('data-presence')).toBe(expected.dataPresence)
+    expect(avatar.getAttribute('aria-hidden')).toBe(expected.ariaHidden)
+    expect(avatar.querySelectorAll('.hl-avatar__presence')).toHaveLength(expected.dots)
+    expect(trigger().getAttribute('aria-label')).toBe(expected.triggerName)
+    unmount()
+    render(<UserMenu identity={{ name: input.name }}/>)
+    expect(document.querySelectorAll('.hl-avatar__presence')).toHaveLength(expected.dotsWithoutPresence)
+  },
   'user-menu.closed': ({ input, expected }) => {
     render(<UserMenu identity={ada} open={input.open} items={[action('profile', 'Profile')]}/>)
     expect(trigger().getAttribute('aria-expanded') === 'true').toBe(expected.triggerExpanded)

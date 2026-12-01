@@ -130,6 +130,19 @@ public sealed class UserMenuTests : BunitContext
                 Assert.Equal(expected.GetProperty("triggerNameStable").GetBoolean(),cut.Find("button.hl-user-menu__trigger").GetAttribute("aria-label")==name);
                 break;
             }
+            case "user-menu.presence":
+            {
+                var presence=Enum.Parse<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence>(input.GetProperty("presence").GetString()!,ignoreCase:true);
+                var (cut,_,_)=Menu([],identity:new UserIdentity(input.GetProperty("name").GetString()!){Presence=presence});
+                var avatar=cut.Find(".hl-user-menu__avatar");
+                Assert.Contains(expected.GetProperty("avatarClass").GetString()!,avatar.ClassList);
+                Assert.Equal(expected.GetProperty("dataPresence").GetString(),avatar.GetAttribute("data-presence"));
+                Assert.Equal(expected.GetProperty("ariaHidden").GetString(),avatar.GetAttribute("aria-hidden"));
+                Assert.Equal(expected.GetProperty("dots").GetInt32(),avatar.QuerySelectorAll(".hl-avatar__presence").Length);
+                Assert.Equal(expected.GetProperty("triggerName").GetString(),cut.Find("button.hl-user-menu__trigger").GetAttribute("aria-label"));
+                Assert.Equal(expected.GetProperty("dotsWithoutPresence").GetInt32(),Menu([],identity:new UserIdentity(input.GetProperty("name").GetString()!)).Cut.FindAll(".hl-avatar__presence").Count);
+                break;
+            }
             case "user-menu.closed":
             {
                 var (cut,_,_)=Menu([Act("profile","Profile")],p=>p.Add(x=>x.Open,input.GetProperty("open").GetBoolean()));

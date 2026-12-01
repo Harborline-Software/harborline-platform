@@ -75,6 +75,13 @@
         "app-shell.switchers"
       ]
     },
+    "hlp.ui.avatar": {
+      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
+      "uncompared": [
+        "avatar.content",
+        "avatar.sizes"
+      ]
+    },
     "hlp.ui.badge": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
@@ -573,17 +580,6 @@
         "spotlight.results"
       ]
     },
-    "hlp.ui.switch-field": {
-      "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
-      "uncompared": [
-        "switch-field.activation-states",
-        "switch-field.appearance-replacement",
-        "switch-field.content",
-        "switch-field.controlled-form",
-        "switch-field.locale-ar",
-        "switch-field.locale-pseudo"
-      ]
-    },
     "hlp.ui.switch": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
@@ -595,6 +591,17 @@
         "switch.locale-pseudo",
         "switch.sizing",
         "switch.states"
+      ]
+    },
+    "hlp.ui.switch-field": {
+      "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
+      "uncompared": [
+        "switch-field.activation-states",
+        "switch-field.appearance-replacement",
+        "switch-field.content",
+        "switch-field.controlled-form",
+        "switch-field.locale-ar",
+        "switch-field.locale-pseudo"
       ]
     },
     "hlp.ui.table": {

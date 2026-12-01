@@ -91,6 +91,7 @@ const contributions = [
   ['select-field', resolve(root, '../hlp.ui.select-field'), true],
   ['switch', resolve(root, '../hlp.ui.switch'), true],
   ['toaster', resolve(root, '../hlp.ui.toaster'), true],
+  ['avatar', resolve(root, '../hlp.ui.avatar'), true],
   ['user-menu', resolve(root, '../hlp.ui.user-menu'), true],
   ['app-layout', resolve(root, '../hlp.ui.app-layout'), true],
   ['app-shell', resolve(root, '../hlp.ui.app-shell'), true],
@@ -155,6 +156,7 @@ const contributionDeclarationAliases = [
   ['../hlp.ui.use-form-rule-graph/dist/useFormRuleGraph.d.ts', '@harborline-platform/hlp.ui.form-view', '../form-view/index'],
   ['../hlp.ui.use-form-rule-graph/dist/useFormRuleGraph.d.ts', '@harborline-platform/hlp.ui.schema-form', '../schema-form/index'],
   ['../hlp.ui.app-shell/dist/AppShell.d.ts', '@harborline-platform/hlp.ui.app-layout', '../app-layout/index'],
+  ['../hlp.ui.user-menu/dist/UserMenu.d.ts', '@harborline-platform/hlp.ui.avatar', '../avatar/index'],
 ]
 for (const [relativePath, source, replacement] of contributionDeclarationAliases) {
   const declaration = resolve(root, relativePath)
@@ -213,6 +215,7 @@ const alias = {
   '@harborline-platform/hlp.ui.use-scroll-affordance': resolve(root, '../hlp.ui.use-scroll-affordance/src/index.ts'),
   '@harborline-platform/hlp.ui.side-nav-group': resolve(root, '../hlp.ui.side-nav-group/src/index.ts'),
   '@harborline-platform/hlp.ui.tooltip': resolve(root, '../hlp.ui.tooltip/src/index.ts'),
+  '@harborline-platform/hlp.ui.avatar': resolve(root, '../hlp.ui.avatar/src/index.ts'),
   '@harborline-platform/hlp.ui.switch': resolve(root, '../hlp.ui.switch/src/index.ts'),
   '@harborline-platform/hlp.ui.input': resolve(root, '../hlp.ui.input/src/index.ts'),
   '@harborline-platform/hlp.ui.dialog': resolve(root, '../hlp.ui.dialog/src/index.ts'),
@@ -280,6 +283,7 @@ writeFileSync(resolve(dist, 'style.css'), [
   readFileSync(resolve(root, '../hlp.ui.select-field/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.switch/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.toaster/src/style.css'), 'utf8'),
+  readFileSync(resolve(root, '../hlp.ui.avatar/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.user-menu/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.app-layout/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.app-shell/src/style.css'), 'utf8'),

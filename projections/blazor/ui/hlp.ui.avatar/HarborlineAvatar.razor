@@ -1,0 +1,58 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+@using System.Globalization
+
+<span class="@CombineClasses("hl-avatar")" style="@NullIfEmpty(CombineStyles())" data-size="@Size.ToString().ToLowerInvariant()"
+      data-presence="@(Presence == AvatarPresence.None ? null : Presence.ToString().ToLowerInvariant())"
+      role="@(Decorative ? null : "img")" aria-label="@(Decorative ? null : Label)" aria-hidden="@(Decorative ? "true" : null)"
+      @attributes="AdditionalAttributes">
+    @if (!string.IsNullOrWhiteSpace(Src) && failedSrc != Src)
+    {
+        <img class="hl-avatar__image" src="@Src" alt="" @onerror="() => failedSrc = Src" />
+    }
+    else
+    {
+        <span class="hl-avatar__initials">@Initials(Name)</span>
+    }
+    @if (Presence != AvatarPresence.None) { <span class="hl-avatar__presence"></span> }
+</span>
+
+@code {
+    /// <summary>The person's name: the source of the initials and of the accessible name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    /// <summary>Photo address. A load error falls back to initials until the address changes.</summary>
+    [Parameter] public string? Src { get; set; }
+    /// <summary>The presence dot; None draws none.</summary>
+    [Parameter] public AvatarPresence Presence { get; set; } = AvatarPresence.None;
+    /// <summary>Sm 24px, Md 32px (default), Lg 40px, Xl 120px with the coloured presence ring.</summary>
+    [Parameter] public AvatarSize Size { get; set; } = AvatarSize.Md;
+    /// <summary>Caller-localized presence text appended to the accessible name ("Ada Lovelace, Away").</summary>
+    [Parameter] public string? PresenceLabel { get; set; }
+    /// <summary>Inside a control that already names the person: hidden from assistive technology.</summary>
+    [Parameter] public bool Decorative { get; set; }
+
+    private string? failedSrc;
+    private string Label => string.IsNullOrWhiteSpace(PresenceLabel) ? Name : $"{Name}, {PresenceLabel}";
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Name)) throw new InvalidOperationException("avatar-name-required");
+    }
+
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+
+    /// <summary>The first grapheme of the first and last name segments, or the first two of a single segment.</summary>
+    public static string Initials(string name)
+    {
+        var segments = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0) return string.Empty;
+        if (segments.Length == 1) return string.Concat(Graphemes(segments[0]).Take(2)).ToUpperInvariant();
+        return (Graphemes(segments[0]).First() + Graphemes(segments[^1]).First()).ToUpperInvariant();
+    }
+
+    private static IEnumerable<string> Graphemes(string value)
+    {
+        var elements = StringInfo.GetTextElementEnumerator(value);
+        while (elements.MoveNext()) yield return elements.GetTextElement();
+    }
+}

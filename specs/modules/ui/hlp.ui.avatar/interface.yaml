@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.avatar",
+  "interfaceRevision": 1,
+  "semantics": {
+    "operation": "show one person as a photo or initials, at one of four sizes, with an optional presence dot",
+    "observableOutput": "Equivalent image or initials, image-error fallback, presence dot, size token, xl presence ring, accessible name or decorative hiding, and host classes in React and Blazor.",
+    "priorArt": "Extracted from hlp.ui.user-menu's trigger avatar (photo with alt=\"\", grapheme initials, fallback on error). Presence colours, dot geometry and the xl ring follow the DES-0008 Harness v7 prototype (.v7-pf-av, .v7-pf-dot, .v7-medot, .v7-hero-av)."
+  },
+  "dependencies": [],
+  "vocabulary": {
+    "size": [
+      "sm",
+      "md",
+      "lg",
+      "xl"
+    ],
+    "presence": [
+      "online",
+      "away",
+      "busy",
+      "offline",
+      "none"
+    ]
+  },
+  "invariants": [
+    "Name is required and non-blank; it is the source of the initials and of the default accessible name.",
+    "With a photo source the avatar renders the image with alt=\"\"; an image load error falls back to initials until the source changes.",
+    "Initials are the first grapheme of the first and last whitespace-separated name segments, or the first two graphemes of a single segment, upper-cased.",
+    "Size is sm (24px), md (32px, default), lg (40px) or xl (120px), exposed as data-size on the root.",
+    "Presence is online, away, busy, offline or none (default). Any value but none draws one dot at the lower inline-end corner with a ring in the surface colour, exposed as data-presence on the root; none draws no dot.",
+    "The xl size adds the prototype's coloured presence ring around the avatar, from the accent colour to the presence colour; it rotates slowly and stands still under reduced motion.",
+    "By default the root has role=img and the accessible name is the name, followed by \", \" and the caller-localized presence label when one is given. The module owns no presence copy. A decorative avatar (inside a control that already names the person) is aria-hidden and has no role or name.",
+    "Colours are tokens: the dot uses --hl-avatar-online #2e9c63, --hl-avatar-away #c8871f, --hl-avatar-busy #c2413b and --hl-avatar-offline #7d8796 by default; forced colours keep the dot visible against its ring.",
+    "Consumer class and host attributes are preserved on the root."
+  ],
+  "errors": [
+    {
+      "code": "avatar-name-required",
+      "when": "Name is empty or white space."
+    }
+  ],
+  "presentation": {
+    "disposition": "required",
+    "gallery": "gallery/scenarios/hlp.ui.avatar.json"
+  },
+  "cases": [
+    {
+      "id": "avatar.image"
+    },
+    {
+      "id": "avatar.initials"
+    },
+    {
+      "id": "avatar.image-error"
+    },
+    {
+      "id": "avatar.presence"
+    },
+    {
+      "id": "avatar.sizes"
+    },
+    {
+      "id": "avatar.accessible-name"
+    },
+    {
+      "id": "avatar.decorative"
+    },
+    {
+      "id": "avatar.xl-ring"
+    },
+    {
+      "id": "avatar.invalid-input"
+    },
+    {
+      "id": "avatar.projection-equivalence"
+    }
+  ]
+}

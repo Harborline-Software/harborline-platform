@@ -182,6 +182,7 @@ function assertNpmContributionTypeSurface(installed) {
     'select-field',
     'switch',
     'toaster',
+    'avatar',
     'user-menu',
     'app-layout',
     'scroll-affordance',
@@ -259,6 +260,7 @@ function assertNpmContributionTypeSurface(installed) {
     'select-field': ['SelectField', 'SelectFieldProps', 'SelectFieldSize', 'SelectOption'],
     switch: ['Switch', 'SwitchProps', 'SwitchSize'],
     toaster: ['Toaster', 'createToastService', 'ToastAction', 'ToastDefaults', 'ToastEntry', 'ToastOptions', 'ToastPosition', 'ToastService', 'ToastServiceOptions', 'ToastSnapshot', 'ToastVariant', 'ToasterProps', 'TrackAsyncMessages'],
+    avatar: ['Avatar', 'avatarInitials', 'AvatarPresence', 'AvatarProps', 'AvatarSize'],
     'user-menu': ['UserMenu', 'userInitials', 'UserIdentity', 'UserMenuActionItem', 'UserMenuCustomItem', 'UserMenuItem', 'UserMenuLabels', 'UserMenuLinkItem', 'UserMenuProps', 'UserMenuSeparatorItem'],
     'app-layout': ['APP_LAYOUT_RAIL_QUERY', 'AppLayout', 'AppLayoutProps', 'ContentScroll', 'SideNavMode'],
     'scroll-affordance': ['ScrollAffordance', 'ScrollAffordanceOrientation', 'ScrollAffordanceProps'],
@@ -497,6 +499,7 @@ function verifyNpm() {
     'dist/select-field/index.d.ts',
     'dist/switch/index.d.ts',
     'dist/toaster/index.d.ts',
+    'dist/avatar/index.d.ts',
     'dist/user-menu/index.d.ts',
     'dist/app-layout/index.d.ts',
   ]

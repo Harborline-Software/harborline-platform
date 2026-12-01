@@ -3,16 +3,14 @@
 @implements IAsyncDisposable
 @using Microsoft.JSInterop
 @using Harborline.UIAdapters.Blazor.Localization
+@using Harborline.UIAdapters.Blazor.Components.DataDisplay
 @inject IJSRuntime JavaScript
 
 <div @ref="Root" class="@CombineClasses("hl-user-menu")" style="@CombineStyles()" data-placement="@PlacementToken" data-alignment="@AlignmentToken" dir="@Direction" @attributes="AdditionalAttributes">
   <button @ref="Trigger" type="button" class="hl-user-menu__trigger" data-hl-touch="@(!CanShowRail ? "true" : null)"
           aria-label="@L.Trigger(Identity.Name)" aria-haspopup="@(HasCustom ? "dialog" : "menu")"
           aria-expanded="@CurrentOpen.ToString().ToLowerInvariant()" aria-controls="@(CurrentOpen ? PanelId : null)" @onclick="ToggleAsync">
-    <span aria-hidden="true" class="hl-user-menu__avatar">
-      @if (!avatarFailed && !string.IsNullOrWhiteSpace(Identity.AvatarUri)) { <img src="@Identity.AvatarUri" alt="" @onerror="() => avatarFailed = true" /> }
-      else { @Initials }
-    </span>
+    <HarborlineAvatar Class="hl-user-menu__avatar" Decorative="true" Name="@Identity.Name" Src="@Identity.AvatarUri" Presence="@Identity.Presence" />
     <span class="hl-user-menu__trigger-name">@Identity.Name</span>
   </button>
   @if (CurrentOpen)
@@ -88,7 +86,7 @@
   [Parameter] public bool DefaultOpen { get; set; }
   [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
-  private bool _localOpen, avatarFailed;
+  private bool _localOpen;
   private bool CurrentOpen => Open ?? _localOpen;
   // What the JS side is currently wired for. Observing outside pointers and moving focus are side
   // effects of the panel BEING open, not of a click -- a controlled host flipping Open has to get
@@ -104,10 +102,6 @@
   private bool HasCustom => Items.Any(item => item.Kind == UserMenuEntryKind.Custom);
   private string PlacementToken => Placement.ToString().ToLowerInvariant();
   private string AlignmentToken => Alignment switch {UserMenuAlignment.InlineStart=>"inline-start",UserMenuAlignment.Center=>"center",_=>"inline-end"};
-  private string Initials
-  {
-    get { var segments=Identity.Name.Split(' ',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);if(segments.Length==0)return string.Empty;if(segments.Length==1)return string.Concat(segments[0].EnumerateRunes().Take(2).Select(r=>r.ToString())).ToUpperInvariant();return (string.Concat(segments[0].EnumerateRunes().Take(1).Select(r=>r.ToString()))+string.Concat(segments[^1].EnumerateRunes().Take(1).Select(r=>r.ToString()))).ToUpperInvariant(); }
-  }
   private IReadOnlyList<(UserMenuEntry item,int index)> EnabledMenuItems => Items.Select((item,index)=>(item,index)).Where(pair=>pair.item.Kind is UserMenuEntryKind.Action or UserMenuEntryKind.Link && !pair.item.Disabled).ToArray();
   // The roving order: enabled actions and links in caller order, then Sign out (identity null, index
   // Items.Count) when supplied, as in React. Focus is requested by identity, never by DOM position.
