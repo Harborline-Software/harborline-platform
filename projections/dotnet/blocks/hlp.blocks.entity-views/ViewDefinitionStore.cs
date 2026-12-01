@@ -99,7 +99,19 @@ public sealed record ViewAdmissionRegisters(
     IReadOnlyList<string> RowActions,
     IReadOnlyList<string> WorkflowTransitions,
     IReadOnlyList<AdmittedFieldKind> FieldKinds,
-    AdmittedEnvironment? Environment = null);
+    AdmittedEnvironment? Environment = null)
+{
+    /// <summary>Snapshots host widget descriptors after checking their identifiers against Helm.</summary>
+    public ViewAdmissionRegisters WithHelmWidgets(IHelmWidgetRegistry helm, IReadOnlyList<ViewWidgetDescriptor> widgets)
+    {
+        ArgumentNullException.ThrowIfNull(helm);
+        ArgumentNullException.ThrowIfNull(widgets);
+        var snapshot = widgets.ToArray();
+        if (snapshot.Any(widget => helm.Resolve(widget.Widget) is null))
+            throw new ArgumentException("Every host widget must be registered with Helm.", nameof(widgets));
+        return this with { Widgets = Array.AsReadOnly(snapshot) };
+    }
+}
 
 /// <summary>
 /// The Views member of the shared definition store (T-620): each view definition is a <see cref="DefinitionKind.Views"/>

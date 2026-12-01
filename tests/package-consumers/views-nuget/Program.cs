@@ -67,9 +67,10 @@ async Task ProveAuthoredAndBoundQuery()
     // Views lives in the shared definition store (views-eng-16): its admission and record-type dependency are registered
     // there over the same registers, so the publish below is re-admitted inside the store, and the record type it reads is
     // published first. Its fields pin the host's admitted text kind, so the Title role is checked at the commit (T-1177).
+    var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
     var registers = new ViewAdmissionRegisters(
         await kinds.ListAsync(), [new("work.count", ["format"])], new ViewExpressionFunctionRegistry(), [new("helm.counter", [])], ["work.open"], [],
-        [QueryFieldKinds.Text, QueryFieldKinds.Integer], ViewsExpressionEnvironment.Admitted);
+        [QueryFieldKinds.Text, QueryFieldKinds.Integer], ViewsExpressionEnvironment.Admitted).WithHelmWidgets(helm, [new("helm.counter", [])]);
     var shared = new InMemoryVersionedDefinitionStore(
         new Dictionary<DefinitionKind, DefinitionAdmission>
         {
@@ -94,7 +95,7 @@ async Task ProveAuthoredAndBoundQuery()
     var validate = ViewDefinitionCatalogue.Admission(registers with { Environment = storeEvidence });
     typeof(AdmittedEnvironment).GetField("<CanonicalJson>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(storeEvidence, "invalid");
     await Refuses(() => { validate(new(ViewDefinitionCatalogue.KeyOf("team-a", "work.queue"), "1.0.0", "1.0.0", "{}"), DefinitionAdmissionPhase.Author); return Task.CompletedTask; }, "rule.environment.not_admitted");
-    var interactions = new HelmViewInteractionRegistry(new HelmWidgetRegistry([new("helm.counter", "Counter")]), new QueryInteractions());
+    var interactions = new HelmViewInteractionRegistry(helm, new QueryInteractions());
     var widgetAdmission = new ViewDefinitionAdmission(kinds, records, measures, new ViewExpressionFunctionRegistry(),
         interactions, ViewsExpressionEnvironment.Admitted);
     var knownWidget = binding with { Widget = new("helm.counter", new Dictionary<string, string>()) };

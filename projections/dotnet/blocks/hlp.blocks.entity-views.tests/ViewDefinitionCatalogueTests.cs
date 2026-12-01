@@ -15,6 +15,31 @@ public sealed class ViewDefinitionCatalogueTests
 {
     private const string Tenant = "tenant-a";
 
+    [Fact(DisplayName = "views-bound-5: Helm-backed store admits known widget and refuses unknown widget")]
+    public async Task ViewsBound5StoreUsesHelmBackedWidgets()
+    {
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var registers = ViewStores.Registers().WithHelmWidgets(helm, [new("helm.counter", [])]);
+        var (_, shared) = ViewStores.Create(registers);
+        var draft = Draft();
+        var known = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string>()) } };
+        await shared.SaveDraftAsync(Document(known), 0, "known");
+        await shared.PublishAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue"), "1.0.0", 1, "publish-known");
+        var unknown = draft with { Binding = draft.Binding with { Widget = new("helm.missing", new Dictionary<string, string>()) } };
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
+            await shared.SaveDraftAsync(Document(unknown) with { VersionId = "1.0.1", Version = "1.0.1" }, 2, "unknown"));
+        Assert.Contains(new DefinitionRefusal("view_definition.widget_unknown", "/binding/widget/widget"), refused.Refusals);
+    }
+
+    [Fact(DisplayName = "views-bound-5: composition rejects host widgets absent from Helm")]
+    public void ViewsBound5CompositionRejectsUnknownWidget()
+    {
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        Assert.Throws<ArgumentException>(() => ViewStores.Registers().WithHelmWidgets(helm, [new("helm.counter", []), new("helm.missing", [])]));
+        Assert.Equal("helm", Assert.Throws<ArgumentNullException>(() => ViewStores.Registers().WithHelmWidgets(null!, [])).ParamName);
+        Assert.Equal("widgets", Assert.Throws<ArgumentNullException>(() => ViewStores.Registers().WithHelmWidgets(helm, null!)).ParamName);
+    }
+
     [Fact(DisplayName = "views-eng-16: a draft saved straight through the shared store is refused by Views admission, and nothing is stored")]
     public async Task ADraftSavedStraightThroughTheSharedStoreIsAdmittedByViews()
     {

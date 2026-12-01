@@ -33,7 +33,7 @@ internal static class ViewStores
         ("title", "test.text"), ("state", "test.text"), ("assignee", "test.text"), ("priority", "test.integer"), ("tags", "test.text"),
     ];
 
-    public static ViewAdmissionRegisters Registers(IReadOnlyList<ViewKindDescriptor>? kinds = null) => new(
+    public static ViewAdmissionRegisters Registers(IReadOnlyList<ViewKindDescriptor>? kinds = null) => new ViewAdmissionRegisters(
         kinds ?? [new("layout.table", "hlp.ui.data-grid", [ViewShapeRole.Title])],
         [new("work.count", ["format"])],
         new ViewExpressionFunctionRegistry(),
@@ -41,7 +41,8 @@ internal static class ViewStores
         [],
         [],
         FieldKinds,
-        ViewsExpressionEnvironment.Admitted);
+        ViewsExpressionEnvironment.Admitted).WithHelmWidgets(
+            new HelmWidgetRegistry([new("helm.counter", "Counter")]), [new("helm.counter", ["measure"])]);
 
     public static (ViewDefinitionCatalogue Catalogue, IVersionedDefinitionStore Shared) Create(
         ViewAdmissionRegisters? registers = null,
