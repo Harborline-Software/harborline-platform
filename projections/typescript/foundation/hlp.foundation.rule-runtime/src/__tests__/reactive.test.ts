@@ -407,9 +407,17 @@ describe('runtime-owned return and program boundaries', () => {
     const exposed = first.value as Record<string, Json>
     expect(() => Object.defineProperty(exposed, 'answer', { get: () => 99, configurable: true })).toThrow()
 
+    expect(guard.evaluateValue(definition, context, testAdmission)).toEqual({ state: 'Resolved', value: { answer: 1, ok: true } })
+  })
+
+  it('returns its own copy of context data on each guard evaluation', () => {
+    const guard = new GuardEvaluator(fixedClock)
+    const definition = rule('g.copy', 'copy', 'Compute', { var: 'o' })
+    const context = RuleContextSnapshot.fromJsonText('{"o":{"a":1}}')
+    const first = guard.evaluateValue(definition, context, testAdmission)
     const second = guard.evaluateValue(definition, context, testAdmission)
-    expect(second).toEqual({ state: 'Resolved', value: { answer: 1, ok: true } })
-    // Each result is its own copy, never the program's literal by alias.
+    expect(second).toEqual({ state: 'Resolved', value: { a: 1 } })
+    // Evaluator state never crosses the result boundary by alias (detachJson).
     expect(second.value).not.toBe(first.value)
   })
 })
