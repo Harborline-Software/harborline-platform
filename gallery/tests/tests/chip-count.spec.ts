@@ -85,3 +85,31 @@ for (const lane of ['react', 'blazor'] as const) {
     await expect(page.getByRole('button')).toHaveCSS('color', 'rgb(18, 52, 86)')
   })
 }
+
+for (const lane of ['react', 'blazor'] as const) {
+  const path = lane === 'react' ? 'projections/react/ui/hlp.ui.chip/src/style.css' : 'projections/blazor/ui/hlp.ui.chip/wwwroot/chip.css'
+  test(`${lane} self-themed disabled selected solid uses disabled tokens`, async ({ page }) => {
+    const css = readFileSync(resolve(root, path), 'utf8')
+    await page.setContent(`<style>${css}</style><button disabled aria-pressed="true" class="hl-chip hl-chip__body" data-theme="dark" data-hl-fill-mode="solid" data-hl-selected="true" style="--hl-disabled:#eeeeee;--hl-disabled-foreground:#123456">Open</button>`)
+    const chip = page.getByRole('button')
+    await expect(chip).toHaveCSS('background-color', 'rgb(238, 238, 238)')
+    await expect(chip).toHaveCSS('color', 'rgb(18, 52, 86)')
+    await page.setContent(`<style>${css}</style><button disabled aria-pressed="true" class="hl-chip hl-chip__body" data-theme="dark" data-hl-fill-mode="solid" data-hl-selected="true">Open</button>`)
+    await expect(chip).toHaveCSS('background-color', 'rgb(241, 245, 249)')
+    await expect(chip).toHaveCSS('color', 'rgb(148, 163, 184)')
+  })
+  test(`${lane} no-token dark fallback contrast`, async ({ page }) => {
+    const css = readFileSync(resolve(root, path), 'utf8')
+    await page.setContent(`<style>${css}</style><div data-theme="dark" style="background:#121212"><button class="hl-chip hl-chip__body" data-hl-fill-mode="outline">Open <span class="hl-chip__count">12</span></button><button class="hl-chip hl-chip__body" data-hl-fill-mode="flat">Open <span class="hl-chip__count">12</span></button></div><button class="hl-chip hl-chip__body" data-theme="dark" data-hl-fill-mode="solid" aria-pressed="false">Open</button><button class="hl-chip hl-chip__body" data-theme="dark" data-hl-fill-mode="solid" aria-pressed="true">Open</button>`)
+    const luminance = (value: string) => { const c = value.match(/\d+/g)!.slice(0, 3).map(Number).map(v => { const x = v / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }); return .2126*c[0] + .7152*c[1] + .0722*c[2] }
+    const ratio = (a: string, b: string) => { const x = luminance(a), y = luminance(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05) }
+    for (const mode of ['outline', 'flat']) {
+      const color = await page.locator(`[data-hl-fill-mode="${mode}"] .hl-chip__count`).evaluate(e => getComputedStyle(e).color)
+      expect(ratio(color, 'rgb(18, 18, 18)')).toBeGreaterThanOrEqual(4.5)
+    }
+    const colors = await page.locator('[data-hl-fill-mode="solid"]').evaluateAll(nodes => nodes.map(e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]))
+    expect(ratio(colors[0][0], colors[0][1])).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(colors[1][0], colors[1][1])).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(colors[0][1], colors[1][1])).toBeGreaterThanOrEqual(3)
+  })
+}

@@ -146,6 +146,7 @@ button.hl-chip__body { cursor: pointer; }
 
 .hl-chip__body[data-hl-fill-mode]:disabled,
 [data-theme='dark'] .hl-chip__body[data-hl-fill-mode]:disabled,
+.hl-chip__body[data-theme='dark'][data-hl-fill-mode]:disabled,
 .hl-chip__remove:disabled,
 .hl-chip[data-disabled='true'] { --hl-chip-current-surface: var(--hl-disabled, #f1f5f9); --hl-chip-current-foreground: var(--hl-chip-disabled-foreground); cursor: not-allowed; }
 
