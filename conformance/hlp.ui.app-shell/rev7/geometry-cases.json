@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.app-shell",
+  "interfaceRevision": 7,
+  "oracle": "Expected values are worked by hand from the rev7 budgets in specs/modules/ui/hlp.ui.app-shell/rev7/interface.yaml (expanded rail 236, compact rail 64, dock when host minus rail is at least 944, docked panel 480, phone at 640 or less) and the details lane (280 + 12 + 24 + 520). Both projections' geometry must return them.",
+  "cases": [
+    { "id": "desktop-panel-open", "input": { "hostWidth": 1440, "panelOpen": true },
+      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 724, "endSidebarMode": "popover", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "wide-panel-closed", "input": { "hostWidth": 1800 },
+      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 1564, "endSidebarMode": "inline", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "narrow-panel-overlays", "input": { "hostWidth": 1100, "panelOpen": true },
+      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": false, "bodyWidth": 864, "endSidebarMode": "inline", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "phone", "input": { "hostWidth": 390, "panelOpen": true },
+      "expected": { "isPhone": true, "effectiveRailWidth": 0, "panelDocked": false, "bodyWidth": 390, "endSidebarMode": "popover", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "phone-breakpoint-inclusive", "input": { "hostWidth": 640 },
+      "expected": { "isPhone": true, "effectiveRailWidth": 0, "panelDocked": false, "bodyWidth": 640, "endSidebarMode": "popover", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "just-above-phone", "input": { "hostWidth": 641 },
+      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": false, "bodyWidth": 405, "endSidebarMode": "popover", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "compact-rail-docks-sooner", "input": { "hostWidth": 1024, "railLabels": false, "panelOpen": true },
+      "expected": { "isPhone": false, "effectiveRailWidth": 64, "panelDocked": true, "bodyWidth": 480, "endSidebarMode": "popover", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "hidden-rail-with-bottom", "input": { "hostWidth": 1280, "railVisible": false, "bottomWidth": 320 },
+      "expected": { "isPhone": false, "effectiveRailWidth": 0, "panelDocked": true, "bodyWidth": 1280, "endSidebarMode": "inline", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px", "--bottom-w": "320px" } } },
+    { "id": "zero-widths-fall-back", "input": { "hostWidth": 1440, "panelOpen": true, "railWidth": 0, "navWidth": 0, "panelWidth": 0 },
+      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 724, "endSidebarMode": "popover", "cssVars": { "--rail-w": "236px", "--nav-w": "260px", "--panel-w": "480px" } } },
+    { "id": "custom-widths", "input": { "hostWidth": 1600, "panelOpen": true, "railWidth": 200, "navWidth": 300, "panelWidth": 400 },
+      "expected": { "isPhone": false, "effectiveRailWidth": 200, "panelDocked": true, "bodyWidth": 1000, "endSidebarMode": "inline", "cssVars": { "--rail-w": "200px", "--nav-w": "300px", "--panel-w": "400px" } } }
+  ]
+}

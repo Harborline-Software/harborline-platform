@@ -1,0 +1,126 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@using Microsoft.AspNetCore.Components.Web
+
+@* The Blazor projection of hlp.ui.app-shell rev7, the same markup as the React AppShellRev7: Navigation, then the
+   Banner, notice and Infobar over the work area (Start sidebar and Main, End sidebar, End panel), then the Bottom panel. *@
+<div class="@(Class ?? RootClass(RailMode))" data-shell-id="@ShellId" data-revision="7" data-hl-ui="@DataHlUi"
+     data-past="@(Past ? "" : null)" dir="@Dir" style="@StyleText" @onkeydown="HandleKeyDown">
+    @Navigation
+    <div class="v7-main">
+        @Banner
+        @Notice
+        @Infobar
+        <div class="v7-work">
+            @if (Past)
+            {
+                <div class="v7-ghost" style="--g: 3" aria-hidden="true"></div>
+                <div class="v7-ghost" style="--g: 2" aria-hidden="true"></div>
+                <div class="v7-ghost" style="--g: 1" aria-hidden="true"></div>
+            }
+            <div class="v7-snap">
+                <main @ref="MainElement" tabindex="-1" class="v7-body" id="@MainId" data-pane="main">
+                    @if (StartSidebar is not null)
+                    {
+                        <div class="v7-navgrid">
+                            <nav class="v7-nav" aria-label="@StartSidebarLabel">@StartSidebar</nav>
+                            <div class="v7-navmain">@Main</div>
+                        </div>
+                    }
+                    else
+                    {
+                        @Main
+                    }
+                </main>
+                @EndSidebar
+                @EndPanel
+            </div>
+        </div>
+        @BottomPanel
+    </div>
+    @Overlays
+    @if (LiveAnnouncement is not null)
+    {
+        <div class="hx-vh" id="@LiveId" role="status" aria-live="polite">@LiveAnnouncement</div>
+    }
+</div>
+
+@code {
+    /// <summary>Required lowercase hyphenated identifier (app-shell-id-required).</summary>
+    [Parameter, EditorRequired] public string ShellId { get; set; } = "";
+    /// <summary>A class for the root in place of the one the rail mode gives.</summary>
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Inline style, written after the width variables so it can override them.</summary>
+    [Parameter] public string? Style { get; set; }
+    /// <summary>The rail layout when <see cref="Class"/> is not given.</summary>
+    [Parameter] public AppShellRev7RailMode RailMode { get; set; } = AppShellRev7RailMode.Rail;
+    /// <summary>Reading direction, <c>ltr</c> or <c>rtl</c>.</summary>
+    [Parameter] public string? Dir { get; set; }
+    /// <summary>A Time Machine past or comparison view: stacks ghost layers behind Main.</summary>
+    [Parameter] public bool Past { get; set; }
+    /// <summary>The Navigation pane's width (--rail-w).</summary>
+    [Parameter] public double? RailWidth { get; set; }
+    /// <summary>The Start sidebar's width (--nav-w).</summary>
+    [Parameter] public double? NavWidth { get; set; }
+    /// <summary>The End panel's width (--panel-w).</summary>
+    [Parameter] public double? PanelWidth { get; set; }
+    /// <summary>The Bottom panel's size (--bottom-w), written only when above zero.</summary>
+    [Parameter] public double? BottomWidth { get; set; }
+    /// <summary>Pane 1: the Navigation rail, or the settings or Workshop sidebar.</summary>
+    [Parameter] public RenderFragment? Navigation { get; set; }
+    /// <summary>Pane 2: the Banner.</summary>
+    [Parameter] public RenderFragment? Banner { get; set; }
+    /// <summary>A notice strip above the Infobar.</summary>
+    [Parameter] public RenderFragment? Notice { get; set; }
+    /// <summary>The Infobar band (Time Machine and Compare).</summary>
+    [Parameter] public RenderFragment? Infobar { get; set; }
+    /// <summary>Pane 3: the Start sidebar, the navigator beside Main.</summary>
+    [Parameter] public RenderFragment? StartSidebar { get; set; }
+    /// <summary>The Start sidebar landmark's accessible name.</summary>
+    [Parameter] public string StartSidebarLabel { get; set; } = "Start sidebar";
+    /// <summary>Pane 4: Main.</summary>
+    [Parameter] public RenderFragment? Main { get; set; }
+    /// <summary>The id of the main scroll region.</summary>
+    [Parameter] public string MainId { get; set; } = "v7-body";
+    /// <summary>Pane 5: the End sidebar.</summary>
+    [Parameter] public RenderFragment? EndSidebar { get; set; }
+    /// <summary>Pane 6: the End panel.</summary>
+    [Parameter] public RenderFragment? EndPanel { get; set; }
+    /// <summary>Pane 7: the Bottom panel.</summary>
+    [Parameter] public RenderFragment? BottomPanel { get; set; }
+    /// <summary>Menus, previews, the palette and tooltips anchored to the shell root.</summary>
+    [Parameter] public RenderFragment? Overlays { get; set; }
+    /// <summary>Text for the shell's one polite live region; no region when null.</summary>
+    [Parameter] public string? LiveAnnouncement { get; set; }
+    /// <summary>The live region's id.</summary>
+    [Parameter] public string LiveId { get; set; } = "hl-shell-rev7-live";
+    /// <summary>Called when Escape reaches the shell.</summary>
+    [Parameter] public EventCallback<KeyboardEventArgs> OnEscape { get; set; }
+    /// <summary>The component inspection marker.</summary>
+    [Parameter] public string DataHlUi { get; set; } = "app-shell-rev7";
+
+    /// <summary>The main region, for focus moves.</summary>
+    public ElementReference MainElement { get; private set; }
+
+    protected override void OnParametersSet() => AppShellRev7Layout.ValidateShellId(ShellId);
+
+    private string StyleText
+    {
+        get
+        {
+            var vars = AppShellRev7Layout.CssVars(RailWidth ?? AppShellRev7Layout.ExpandedRailWidthPx,
+                NavWidth ?? AppShellRev7Layout.DefaultNavWidthPx, PanelWidth ?? AppShellRev7Layout.DockedPanelDefaultWidthPx, BottomWidth ?? 0);
+            return string.Join("; ", vars.Select(v => v.Key + ": " + v.Value).Append(Style).Where(s => !string.IsNullOrEmpty(s)));
+        }
+    }
+
+    private static string RootClass(AppShellRev7RailMode mode) => mode switch
+    {
+        AppShellRev7RailMode.Settings => "v7 has-rail is-set",
+        AppShellRev7RailMode.Workshop => "v7 has-rail is-ws",
+        AppShellRev7RailMode.NoRail => "v7 no-rail",
+        _ => "v7 has-rail",
+    };
+
+    private Task HandleKeyDown(KeyboardEventArgs e) =>
+        e.Key == "Escape" && OnEscape.HasDelegate ? OnEscape.InvokeAsync(e) : Task.CompletedTask;
+}
