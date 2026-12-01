@@ -1083,6 +1083,31 @@ public sealed class FormAcceptedRecordCommandTests
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
     }
 
+    // Revision 25: an unattested or malformed lookup leaves the claim retryable and cannot deliver.
+    [Theory]
+    [InlineData("empty-fence")]
+    [InlineData("undefined-legacy")]
+    [InlineData("ordinary-fence")]
+    public async Task UnusableRevocationDecisionLeavesClaimRetryable(string scenario)
+    {
+        var state = await AcceptedAsync();
+        RevokingSink sink = scenario == "undefined-legacy" ? new RevokingSink() : new HostFenceSink();
+        if (scenario == "undefined-legacy")
+            sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-1)));
+        if (scenario == "ordinary-fence")
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Ordinary, Now.AddMinutes(-1)));
+        var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedStore(inner, []));
+
+        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
+
+        Assert.Single(sink.Queries);
+        Assert.Empty(sink.Records.Executions);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
+        Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
+        var pending = Assert.Single(state.Pending.Values);
+        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+    }
+
     // Slice acceptance 1: the claim store's fence decision still applies with a separate legacy lookup.
     [Fact]
     public async Task LegacyLookupCannotOverrideTheClaimStoresFenceWinner()

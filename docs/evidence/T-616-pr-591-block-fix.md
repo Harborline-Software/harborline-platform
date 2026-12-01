@@ -1,4 +1,6 @@
-# T-616 / PR 591 fence handoff qualification
+# T-616 / PR 591 fence handoff qualification (historical)
+
+This record describes the candidate named below, not the final PR head. Current qualification evidence is in the PR description and round 11 comment.
 
 Candidate: 812208a38e327de4b8217d038f71d2b83c41209b, based on b831ae579fa4a240f86a32d75fff3cb484dc02d4.
 
