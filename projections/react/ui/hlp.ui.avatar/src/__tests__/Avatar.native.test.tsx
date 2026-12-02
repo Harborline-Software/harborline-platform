@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { Avatar } from '../Avatar'
+import { Avatar, avatarInitials } from '../Avatar'
 import { qualityCases } from './fixtures'
 
 describe('Avatar React projection', () => {
@@ -14,6 +14,10 @@ describe('Avatar React projection', () => {
     expect(container.querySelector('img')).toBeNull()
     rerender(<Avatar name="Ada Lovelace" src="/b.png" />)
     expect(container.querySelector('img')).toHaveAttribute('src', '/b.png')
+  })
+
+  it('keeps a letter and its combining mark together as one initial', () => {
+    expect(avatarInitials('émile')).toBe('ÉM')
   })
 
   it('draws the presence dot at the lower inline-end corner with a surface-coloured ring', () => {

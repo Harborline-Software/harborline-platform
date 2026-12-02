@@ -16,9 +16,9 @@ export interface AvatarProps extends Omit<React.HTMLAttributes<HTMLSpanElement>,
   decorative?: boolean
 }
 
+// Intl.Segmenter is ES2022, this package's target, so there is no code-point fallback to split a grapheme.
 function graphemes(value: string) {
-  if (typeof Intl.Segmenter === 'function') return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map(part => part.segment)
-  return Array.from(value)
+  return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map(part => part.segment)
 }
 
 // The locale-independent simple Unicode mapping, as .NET's ToUpperInvariant: a code point whose
