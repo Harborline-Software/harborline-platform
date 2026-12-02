@@ -620,7 +620,10 @@
       "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
       "uncompared": [
         "tabs.content",
-        "tabs.strip"
+        "tabs.icons",
+        "tabs.shrinking",
+        "tabs.strip",
+        "tabs.too-many"
       ]
     },
     "hlp.ui.text-area": {

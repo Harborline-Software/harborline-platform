@@ -116,6 +116,95 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "tabs.icons",
+      "name": "Icons before and after",
+      "surface": "icons",
+      "sourceCaseIds": [
+        "tabs.trailing-icon",
+        "tabs.roles"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A decorative icon before the label and another after it, ahead of the close mark; the label stays the tab's accessible name.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Tabs defaultValue=\"pilot\" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle />, trailingIcon: <Incognito />, closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label=\"Open tabs\"><p>Pilot</p></Tabs>",
+            "blazor": "<HarborlineTabs Items=\"IconItems\" DefaultValue=\"pilot\" Label=\"Open tabs\"><p>Pilot</p></HarborlineTabs>",
+            "rationale": "The closed control vocabulary has no tab strip, and cannot express caller icon markup; each scenario renders the strip directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "tabs.shrinking",
+      "name": "Shrinking tabs",
+      "surface": "shrink",
+      "sourceCaseIds": [
+        "tabs.shrink"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "In a 320px strip the tabs shrink toward their minimum width and their labels end in an ellipsis.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<div style={{ inlineSize: '320px' }}><Tabs items={[{ id: 'platform', label: 'harborline-platform', closable: true }, { id: 'control', label: 'harborline-control', closable: true }, { id: 'meeting', label: 'Meeting notes' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle /> }]} label=\"Open tabs\"><p>harborline-platform</p></Tabs></div>",
+            "blazor": "<div style=\"inline-size: 320px;\"><HarborlineTabs Items=\"ShrinkItems\" Label=\"Open tabs\"><p>harborline-platform</p></HarborlineTabs></div>",
+            "rationale": "The closed control vocabulary has no tab strip, and cannot express caller icon markup; each scenario renders the strip directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "tabs.too-many",
+      "name": "Too many tabs",
+      "surface": "overflow",
+      "sourceCaseIds": [
+        "tabs.overflow",
+        "tabs.slots"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "Twelve tabs in a 480px strip: the tablist scrolls to the selected tab, each edge with more tabs beyond it fades, and the \"+\" and close button stay outside the scroll.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<div style={{ inlineSize: '480px' }}><Tabs defaultValue=\"handover\" items={manyItems} label=\"Open tabs\" leading={<button aria-label=\"Open a surface\" className=\"hl-tooltip__button\" type=\"button\">+</button>} trailing={<button aria-label=\"Close the end panel\" className=\"hl-tooltip__button\" type=\"button\">×</button>}><p>Handover</p></Tabs></div>",
+            "blazor": "<div style=\"inline-size: 480px;\"><HarborlineTabs Items=\"ManyItems\" DefaultValue=\"handover\" Label=\"Open tabs\"><Leading><button aria-label=\"Open a surface\" class=\"hl-tooltip__button\" type=\"button\">+</button></Leading><Trailing><button aria-label=\"Close the end panel\" class=\"hl-tooltip__button\" type=\"button\">×</button></Trailing><ChildContent><p>Handover</p></ChildContent></HarborlineTabs></div>",
+            "rationale": "The closed control vocabulary has no tab strip, and cannot express caller icon markup; each scenario renders the strip directly."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }
