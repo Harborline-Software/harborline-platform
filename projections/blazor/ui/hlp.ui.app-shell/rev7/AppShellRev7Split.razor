@@ -1,0 +1,111 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* A pane's resize handle, the DES-0008 Harness v7 prototype's .v7-split and the same markup as the React AppShellRev7
+   PaneSplit: a focusable separator on the pane's edge. Dragging moves the edge with the pointer; keys and double-click
+   follow the prototype's onSplitKey and reset. Every change goes to Changed; the handle holds no size of its own. *@
+<div @ref="element" class="hl-app-shell__split" data-split="@AppShellRev7Layout.PaneName(Pane)" role="separator" tabindex="0"
+     aria-orientation="@(Vertical ? "vertical" : "horizontal")" aria-label="@Label" aria-valuemin="@Number(Folded ? AppShellRev7Layout.CompactRailWidthPx : Limits.Min)"
+     aria-valuemax="@Number(Limits.Max)" aria-valuenow="@Number(Now)" title="Drag to resize · double-click to reset"
+     @onpointerdown="Down" @onpointermove="Move" @onpointerup="End" @onpointercancel="End" @onlostpointercapture="End"
+     @ondblclick="Reset" @onkeydown="Key"></div>
+
+@code {
+    /// <summary>The pane this handle resizes.</summary>
+    [Parameter, EditorRequired] public AppShellRev7ResizablePane Pane { get; set; }
+    /// <summary>The pane's current size; the rail's is its labelled width.</summary>
+    [Parameter] public double Size { get; set; }
+    /// <summary>Whether the rail shows labels; a folded rail reads as the compact width.</summary>
+    [Parameter] public bool RailLabels { get; set; } = true;
+    /// <summary>Right-to-left: inline drags and arrows mirror.</summary>
+    [Parameter] public bool Rtl { get; set; }
+    /// <summary>Called with what a drag, key or double-click changes.</summary>
+    [Parameter] public EventCallback<AppShellRev7PaneSizeChange> Changed { get; set; }
+
+    private static readonly string[] HorizontalKeys = ["ArrowLeft", "ArrowRight", "Home", "End", "Enter"];
+    private static readonly string[] VerticalKeys = ["ArrowUp", "ArrowDown", "Home", "End", "Enter"];
+
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private IJSObjectReference? connection;
+    private bool disposed;
+    private (long Pointer, double Start, double Position)? drag;
+
+    private bool Vertical => Pane != AppShellRev7ResizablePane.BottomPanel;
+    private bool Folded => Pane == AppShellRev7ResizablePane.Rail && !RailLabels;
+    private double Now => Folded ? AppShellRev7Layout.CompactRailWidthPx : Size;
+    private (double Default, double Min, double Max) Limits => AppShellRev7Layout.PaneResizeLimits(Pane);
+    // The rail and Start sidebar grow away from their start edge, the End and Bottom panels away from their end edge.
+    private int Grow => (Pane is AppShellRev7ResizablePane.Rail or AppShellRev7ResizablePane.StartSidebar ? 1 : -1) * (Vertical && Rtl ? -1 : 1);
+    private string Label => Pane switch
+    {
+        AppShellRev7ResizablePane.StartSidebar => "Resize the start sidebar",
+        AppShellRev7ResizablePane.EndPanel => "Resize the end panel",
+        AppShellRev7ResizablePane.BottomPanel => "Resize the bottom panel",
+        _ => "Resize the rail",
+    };
+
+    private static string Number(double value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private double At(PointerEventArgs e) => Vertical ? e.ClientX : e.ClientY;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || disposed) return;
+        var imported = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js");
+        if (disposed) { await Release(imported, false); return; }
+        module = imported;
+        if (module is null) return;
+        var attached = await module.InvokeAsync<IJSObjectReference>("attachSplit", element, Vertical ? HorizontalKeys : VerticalKeys);
+        if (disposed) { await Release(attached, true); return; }
+        connection = attached;
+    }
+
+    private void Down(PointerEventArgs e)
+    {
+        if (e.Button != 0 || drag.HasValue) return;
+        drag = (e.PointerId, Now, At(e));
+    }
+
+    private async Task Move(PointerEventArgs e)
+    {
+        if (drag is not { } d || d.Pointer != e.PointerId) return;
+        var change = AppShellRev7Layout.SetPaneSize(Pane, d.Start + Grow * (At(e) - d.Position), RailLabels);
+        // As in the prototype, a fold or unfold redraws the rail, so the drag ends there.
+        if (change?.RailLabels is not null) drag = null;
+        if (change is not null) await Changed.InvokeAsync(change);
+    }
+
+    private void End(PointerEventArgs e) => drag = null;
+
+    private Task Reset() => Changed.InvokeAsync(AppShellRev7Layout.ResetPaneSize(Pane));
+
+    private Task Key(KeyboardEventArgs e)
+    {
+        if (e.CtrlKey || e.MetaKey || e.AltKey) return Task.CompletedTask;
+        var change = AppShellRev7Layout.KeyPaneSize(Pane, Size, RailLabels, e.Key, e.ShiftKey, Rtl);
+        return change is null ? Task.CompletedTask : Changed.InvokeAsync(change);
+    }
+
+    private static async ValueTask Release(IJSObjectReference? resource, bool dispose)
+    {
+        if (resource is null) return;
+        try
+        {
+            if (dispose) await resource.InvokeVoidAsync("dispose");
+            await resource.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (disposed) return;
+        disposed = true;
+        await Release(connection, true);
+        await Release(module, false);
+    }
+}
