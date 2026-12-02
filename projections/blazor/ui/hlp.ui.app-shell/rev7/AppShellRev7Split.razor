@@ -33,6 +33,8 @@
     private IJSObjectReference? connection;
     private bool disposed;
     private (long Pointer, double Start, double Position, int Grow)? drag;
+    // The pointer of a press still awaiting splitStart, recorded before the await so a release in the meantime cancels it.
+    private long? pressing;
 
     private bool Vertical => Pane != AppShellRev7ResizablePane.BottomPanel;
     private bool Folded => Pane == AppShellRev7ResizablePane.Rail && !RailLabels;
@@ -76,10 +78,12 @@
 
     private async Task Down(PointerEventArgs e)
     {
-        if (e.Button != 0 || drag.HasValue) return;
+        if (e.Button != 0 || drag.HasValue || pressing.HasValue) return;
+        pressing = e.PointerId;
         var position = At(e);
         var (rtl, size) = await Begin();
-        if (drag.HasValue) return;
+        if (disposed || pressing != e.PointerId) return;
+        pressing = null;
         drag = (e.PointerId, Folded ? Now : size, position, Grow(rtl));
     }
 
@@ -92,7 +96,7 @@
         if (change is not null) await Changed.InvokeAsync(change);
     }
 
-    private void End(PointerEventArgs e) => drag = null;
+    private void End(PointerEventArgs e) => (drag, pressing) = (null, null);
 
     private Task Reset() => Changed.InvokeAsync(AppShellRev7Layout.ResetPaneSize(Pane));
 
@@ -100,6 +104,7 @@
     {
         if (e.CtrlKey || e.MetaKey || e.AltKey || !(Vertical ? HorizontalKeys : VerticalKeys).Contains(e.Key)) return;
         var (rtl, size) = await Begin();
+        if (disposed) return;
         var change = AppShellRev7Layout.KeyPaneSize(Pane, size, RailLabels, e.Key, e.ShiftKey, rtl);
         if (change is not null) await Changed.InvokeAsync(change);
     }

@@ -195,6 +195,20 @@ public sealed class AppShellRev7ResizeTests : BunitContext
     }
 
     [Fact]
+    public async Task A_pointerup_before_splitStart_resolves_ends_the_drag()
+    {
+        var pending = (module ??= JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js"))
+            .Setup<double[]>("splitStart", i => (string?)i.Arguments[1] == "start-sidebar");
+        var cut = Shell();
+        var down = Split(cut, "start-sidebar").PointerDownAsync(new PointerEventArgs { Button = 0, PointerId = 1, ClientX = 0 });
+        await Split(cut, "start-sidebar").PointerUpAsync(new PointerEventArgs { PointerId = 1 });
+        pending.SetResult([1, 0]);
+        await down;
+        await Split(cut, "start-sidebar").PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 40 });
+        Assert.Empty(resizes);
+    }
+
+    [Fact]
     public void Moves_from_another_pointer_or_after_release_are_ignored()
     {
         var el = Split(Shell(), "start-sidebar");
