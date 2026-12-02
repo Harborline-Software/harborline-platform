@@ -1,37 +1,34 @@
 {
   "slice": "T-491/schedule-editor",
   "machine": "macOS",
-  "sourceBaseHead": "b73fb0cd4c5f0dc1a380f45dfb2ed98a621ee787",
+  "sourceBaseHead": "63c62587aa83d01b1d638611554c896d6c1bfd0c",
   "sourceHashes": {
-    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "41d3c3674051546940a3236ced026b138a54e921f2d3b1a9225008e266174849",
-    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "8976a7d1a2873b047cf45b7d08be165e73d9e43969e4d420cd8701d719448b5d"
+    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
+    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "5f8e27d14919ba65f1750dea61c18f72ba8e368fdd68a58427a4653747c0ab61"
   },
   "tests": {
-    "react": 92,
-    "blazor": 105,
-    "tooling": 15,
-    "sharedInterfaceCases": 56,
-    "sharedResultRows": 57,
-    "moduleTypecheckExit": 0,
-    "aggregateTypecheckExit": 0
+    "react": 97,
+    "blazor": 110,
+    "redReact": "1 failed, 96 skipped against PR head 710ca3cf828280a94d0eac600032319cd97b7834",
+    "redBlazor": "1 failed on unchanged editor before fix"
   },
   "mutation": {
     "command": "node tooling/strykerjs.mjs run --all projections/react/ui/hlp.ui.scheduling-authoring",
     "exitCode": 0,
     "report": "projections/react/ui/hlp.ui.scheduling-authoring/reports/mutation/mutation.json",
-    "reportSha256": "9cc066363e648e633fe1a2df3992fed2eb04d5a212da928114467fa54a52e1e8",
-    "total": 835,
-    "tested": 811,
+    "reportSha256": "983a4ce169dbd0be9f6bd34cb4d8bdd600943fc35da31b2b1705c060fa43fd9a",
+    "total": 854,
+    "tested": 830,
     "counts": {
       "NoCoverage": 24,
-      "Killed": 523,
-      "Survived": 41,
-      "Timeout": 247
+      "Killed": 618,
+      "Survived": 53,
+      "Timeout": 159
     },
-    "score": 92.22,
+    "score": 90.98,
     "baseline": 72,
     "break": 72,
-    "limitation": "247 Timeouts count as detected in StrykerJS scoring; this is not 770 assertion kills. The historical floor is retained.",
+    "limitation": "159 timeouts count as detected in StrykerJS scoring; the historical floor remains 72. Changed line 242 has five surviving and two timed-out mutants; killed mutants on that line were killed by React scheduling-bound-2: removes an unavailable bound module without changing other bindings.",
     "sourceRestoration": "Repository runner byte-compared mutable sources and checked for strays; report source also equals restored source."
   },
   "oracles": [
@@ -43,7 +40,7 @@
     "W3C WAI ARIA21 and ARIA1: invalid controls expose aria-invalid=true and reference their own error; removed errors leave no association."
   ],
   "pending": [
-    "New-head remote checks and reviews; PR description remains unchanged by request."
+    "New-head full gate and remote review."
   ],
   "historicalPcEvidence": {
     "slice": "T-491/schedule-editor",
