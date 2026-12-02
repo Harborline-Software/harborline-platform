@@ -226,8 +226,8 @@ public static partial class AppShellRev7Layout
 
     /// <summary>
     /// The prototype's onSplitKey: a key on a pane's handle. Arrows along the handle's axis step 16px (64px with Shift,
-    /// not for the Bottom panel), Home goes to the min (the rail folds), End to the max, Enter resets. Null for any
-    /// other key.
+    /// not for the Bottom panel), Home goes to the min (the rail folds), End to the max (a folded rail unfolds
+    /// there), Enter resets. Null for any other key.
     /// </summary>
     public static AppShellRev7PaneSizeChange? KeyPaneSize(AppShellRev7ResizablePane pane, double size, bool railLabels, string key, bool shiftKey = false, bool rtl = false)
     {
@@ -247,7 +247,8 @@ public static partial class AppShellRev7Layout
         return key switch
         {
             "Home" => SetPaneSize(pane, rail ? 0 : min, railLabels),
-            "End" => SetPaneSize(pane, max, railLabels),
+            // End is the max on a folded rail too, so it unfolds there rather than at the min a drag past the fold gives.
+            "End" => rail && !railLabels ? new(max, true) : SetPaneSize(pane, max, railLabels),
             "Enter" => ResetPaneSize(pane),
             _ => null,
         };
