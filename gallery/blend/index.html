@@ -117,8 +117,7 @@
         indexes[host] = message.index
         if (indexes.react && indexes.blazor) showStories()
       }
-      else if (message.type === 'input' && host === 'react') post('blazor', {type: 'replay', event: message.event})
-    })
+      else if (message.type === 'input' && host === 'react') post('blazor', {type: 'replay', event: message.event})    })
 
     const keyOf = pair => `${pair.title}/${pair.name}`
     const element = (tag, {dataset = {}, ...props} = {}, ...children) => {

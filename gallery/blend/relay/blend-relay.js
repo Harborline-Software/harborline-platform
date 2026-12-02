@@ -71,13 +71,32 @@
       if (role === 'source') send({type: 'input', event: {kind: 'key', type, key: event.key, code: event.code, repeat: event.repeat, ...modifiers(event)}})
     }, true)
   }
-  window.addEventListener('scroll', () => {
-    if (role === 'source') send({type: 'input', event: {kind: 'scroll', x: window.scrollX, y: window.scrollY}})
+  // Synthetic keys insert no text, so edits travel as the resulting value.
+  for (const type of ['input', 'change']) {
+    window.addEventListener(type, event => {
+      const target = event.target
+      if (role !== 'source' || !('value' in target || target.isContentEditable)) return
+      const value = target.isContentEditable ? target.textContent : target.value
+      send({type: 'input', event: {kind: 'value', type, target: locate(target), value, checked: target.checked}})
+    }, true)
+  }
+  // Scroll events from an overflow container reach this capture listener too; mirror whichever scrolled.
+  window.addEventListener('scroll', event => {
+    if (role !== 'source') return
+    const element = event.target === document ? null : event.target
+    send({type: 'input', event: {kind: 'scroll', target: element && locate(element), x: element ? element.scrollLeft : window.scrollX, y: element ? element.scrollTop : window.scrollY}})
   }, true)
 
   // Sink side: replay as synthetic events.
   const COMPAT = {pointermove: 'mousemove', pointerdown: 'mousedown', pointerup: 'mouseup'}
   let hovered = null
+  let focused = null
+  function blurFocused(next) {
+    if (!focused) return
+    focused.dispatchEvent(new FocusEvent('blur', {composed: true, relatedTarget: next}))
+    focused.dispatchEvent(new FocusEvent('focusout', {bubbles: true, composed: true, relatedTarget: next}))
+    focused = null
+  }
   const ancestry = node => {
     const list = []
     for (; node; node = node.parentElement) list.push(node)
@@ -111,13 +130,38 @@
       fire(target, type, init)
       if (COMPAT[type]) fire(target, COMPAT[type], init)
     }
-    else if (event.kind === 'focus') find(event.target)?.focus()
-    else if (event.kind === 'blur') document.activeElement?.blur()
+    // focus() would pull browser focus into this frame and blur the source's element, so the sink
+    // tracks focus itself and fires the focus events. Handlers see focus; :focus styles do not apply.
+    else if (event.kind === 'focus') {
+      const target = find(event.target)
+      if (target === focused) return
+      blurFocused(target)
+      focused = target
+      focused?.dispatchEvent(new FocusEvent('focus', {composed: true}))
+      focused?.dispatchEvent(new FocusEvent('focusin', {bubbles: true, composed: true}))
+    }
+    else if (event.kind === 'blur') blurFocused(null)
     else if (event.kind === 'key') {
       const {kind, type, ...init} = event
-      ;(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, {bubbles: true, cancelable: true, composed: true, ...init}))
+      ;(focused ?? document.body).dispatchEvent(new KeyboardEvent(type, {bubbles: true, cancelable: true, composed: true, ...init}))
     }
-    else if (event.kind === 'scroll') window.scrollTo(event.x, event.y)
+    else if (event.kind === 'value') {
+      const target = find(event.target)
+      if (!target) return
+      if (target.isContentEditable) target.textContent = event.value
+      else if ('checked' in target && (target.type === 'checkbox' || target.type === 'radio')) target.checked = event.checked
+      else {
+        // The prototype's setter, so frameworks that track the value property see the change.
+        const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target), 'value')?.set
+        setter ? setter.call(target, event.value) : (target.value = event.value)
+      }
+      target.dispatchEvent(new Event(event.type, {bubbles: true}))
+    }
+    else if (event.kind === 'scroll') {
+      const target = event.target && find(event.target)
+      if (target) target.scrollTo(event.x, event.y)
+      else window.scrollTo(event.x, event.y)
+    }
   }
 
   window.addEventListener('message', async event => {
