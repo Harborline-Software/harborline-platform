@@ -16,11 +16,11 @@
 @code {
     /// <summary>The pane this handle resizes.</summary>
     [Parameter, EditorRequired] public AppShellRev7ResizablePane Pane { get; set; }
-    /// <summary>The pane's current size; the rail's is its labelled width.</summary>
+    /// <summary>The pane's size from the host, the rail's being its labelled width; 0 when the host gives none.</summary>
     [Parameter] public double Size { get; set; }
     /// <summary>Whether the rail shows labels; a folded rail reads as the compact width.</summary>
     [Parameter] public bool RailLabels { get; set; } = true;
-    /// <summary>Right-to-left: inline drags and arrows mirror.</summary>
+    /// <summary>Right-to-left: inline drags and arrows mirror. Used only until the browser reports the computed direction.</summary>
     [Parameter] public bool Rtl { get; set; }
     /// <summary>Called with what a drag, key or double-click changes.</summary>
     [Parameter] public EventCallback<AppShellRev7PaneSizeChange> Changed { get; set; }
@@ -32,14 +32,14 @@
     private IJSObjectReference? module;
     private IJSObjectReference? connection;
     private bool disposed;
-    private (long Pointer, double Start, double Position)? drag;
+    private (long Pointer, double Start, double Position, int Grow)? drag;
 
     private bool Vertical => Pane != AppShellRev7ResizablePane.BottomPanel;
     private bool Folded => Pane == AppShellRev7ResizablePane.Rail && !RailLabels;
-    private double Now => Folded ? AppShellRev7Layout.CompactRailWidthPx : Size;
+    private double Now => Folded ? AppShellRev7Layout.CompactRailWidthPx : Size > 0 ? Size : Limits.Default;
     private (double Default, double Min, double Max) Limits => AppShellRev7Layout.PaneResizeLimits(Pane);
     // The rail and Start sidebar grow away from their start edge, the End and Bottom panels away from their end edge.
-    private int Grow => (Pane is AppShellRev7ResizablePane.Rail or AppShellRev7ResizablePane.StartSidebar ? 1 : -1) * (Vertical && Rtl ? -1 : 1);
+    private int Grow(bool rtl) => (Pane is AppShellRev7ResizablePane.Rail or AppShellRev7ResizablePane.StartSidebar ? 1 : -1) * (Vertical && rtl ? -1 : 1);
     private string Label => Pane switch
     {
         AppShellRev7ResizablePane.StartSidebar => "Resize the start sidebar",
@@ -63,16 +63,30 @@
         connection = attached;
     }
 
-    private void Down(PointerEventArgs e)
+    // Read when a drag or key starts, as the React PaneSplit does: the direction the layout runs, an ancestor's dir
+    // included (as the rev5 DockDivider reads it), and the size to start from, the host's or else the pane's rendered one
+    // (a style override can move it off the default), or else the default.
+    private async Task<(bool Rtl, double Size)> Begin()
+    {
+        var measured = module is null || disposed ? null : await module.InvokeAsync<double[]?>("splitStart", element, AppShellRev7Layout.PaneName(Pane));
+        var rtl = measured is [var direction, _] ? direction < 0 : Rtl;
+        var rendered = measured is [_, var size] ? size : 0;
+        return (rtl, Size > 0 ? Size : rendered > 0 ? rendered : Limits.Default);
+    }
+
+    private async Task Down(PointerEventArgs e)
     {
         if (e.Button != 0 || drag.HasValue) return;
-        drag = (e.PointerId, Now, At(e));
+        var position = At(e);
+        var (rtl, size) = await Begin();
+        if (drag.HasValue) return;
+        drag = (e.PointerId, Folded ? Now : size, position, Grow(rtl));
     }
 
     private async Task Move(PointerEventArgs e)
     {
         if (drag is not { } d || d.Pointer != e.PointerId) return;
-        var change = AppShellRev7Layout.SetPaneSize(Pane, d.Start + Grow * (At(e) - d.Position), RailLabels);
+        var change = AppShellRev7Layout.SetPaneSize(Pane, d.Start + d.Grow * (At(e) - d.Position), RailLabels);
         // As in the prototype, a fold or unfold redraws the rail, so the drag ends there.
         if (change?.RailLabels is not null) drag = null;
         if (change is not null) await Changed.InvokeAsync(change);
@@ -82,11 +96,12 @@
 
     private Task Reset() => Changed.InvokeAsync(AppShellRev7Layout.ResetPaneSize(Pane));
 
-    private Task Key(KeyboardEventArgs e)
+    private async Task Key(KeyboardEventArgs e)
     {
-        if (e.CtrlKey || e.MetaKey || e.AltKey) return Task.CompletedTask;
-        var change = AppShellRev7Layout.KeyPaneSize(Pane, Size, RailLabels, e.Key, e.ShiftKey, Rtl);
-        return change is null ? Task.CompletedTask : Changed.InvokeAsync(change);
+        if (e.CtrlKey || e.MetaKey || e.AltKey || !(Vertical ? HorizontalKeys : VerticalKeys).Contains(e.Key)) return;
+        var (rtl, size) = await Begin();
+        var change = AppShellRev7Layout.KeyPaneSize(Pane, size, RailLabels, e.Key, e.ShiftKey, rtl);
+        if (change is not null) await Changed.InvokeAsync(change);
     }
 
     private static async ValueTask Release(IJSObjectReference? resource, bool dispose)

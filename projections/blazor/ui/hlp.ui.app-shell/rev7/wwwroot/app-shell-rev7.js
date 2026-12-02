@@ -21,3 +21,12 @@ export function attachSplit(element, keys) {
     },
   }
 }
+
+// What a drag or key on a handle starts from: [direction, rendered size]. The direction is -1 when the computed
+// direction is rtl, an ancestor's dir included, as dock-divider.js reads it; the size is the pane's rendered one, the
+// sibling before the rail's and Start sidebar's handle and after the End and Bottom panels'.
+export function splitStart(element, pane) {
+  if (!element?.isConnected) return null
+  const box = (pane === 'rail' || pane === 'start-sidebar' ? element.previousElementSibling : element.nextElementSibling)?.getBoundingClientRect()
+  return [getComputedStyle(element).direction === 'rtl' ? -1 : 1, (pane === 'bottom-panel' ? box?.height : box?.width) || 0]
+}

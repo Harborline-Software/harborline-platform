@@ -54,6 +54,7 @@
     { "id": "key-folded-rail-home-does-nothing", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "Home"}, "expected": null },
     { "id": "key-folded-rail-right-stays-folded", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "ArrowRight"}, "expected": null },
     { "id": "key-rail-end-goes-to-max", "op": "key", "pane": "rail", "input": {"size": 236, "key": "End"}, "expected": {"size": 360} },
+    { "id": "key-folded-rail-end-unfolds-at-max", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "End"}, "expected": {"size": 360, "railLabels": true} },
     { "id": "key-start-sidebar-home-goes-to-min", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "Home"}, "expected": {"size": 200} },
     { "id": "key-end-panel-end-goes-to-max", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "End"}, "expected": {"size": 900} },
     { "id": "key-bottom-panel-home-goes-to-min", "op": "key", "pane": "bottom-panel", "input": {"size": 220, "key": "Home"}, "expected": {"size": 120} },
