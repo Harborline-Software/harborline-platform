@@ -194,7 +194,7 @@ export function Tabs({
                   >
                     {item.icon != null ? <span aria-hidden="true" className="hl-tabs__icon">{item.icon}</span> : null}
                     <span className="hl-tabs__label">{item.label}</span>
-                    {item.trailingIcon != null ? <span aria-hidden="true" className="hl-tabs__icon hl-tabs__icon--trailing">{item.trailingIcon}</span> : null}
+                    {item.trailingIcon != null ? <span aria-hidden="true" className="hl-tabs__icon">{item.trailingIcon}</span> : null}
                   </button>
                   {item.closable ? (
                     <button aria-hidden="true" className="hl-tabs__close" onClick={() => close(item, false)} tabIndex={-1} title={closeLabel(item.label)} type="button">
