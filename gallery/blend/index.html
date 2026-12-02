@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blend gallery — React and Blazor</title>
+  <style>
+    :root { color-scheme: light; font: 13px/1.4 system-ui, sans-serif; }
+    body { margin: 0; background: #e8e8ec; }
+    header { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ccc; }
+    fieldset { display: flex; gap: 6px; align-items: center; border: 0; margin: 0; padding: 0; }
+    legend { float: left; margin-right: 4px; font-weight: 600; }
+    select { max-width: 360px; }
+    input[type=number] { width: 70px; }
+    #status { color: #555; }
+    details { padding: 4px 12px; background: #fff; border-bottom: 1px solid #ccc; }
+    details ul { columns: 2; margin: 4px 0; }
+    #stage { --width: 1440px; position: relative; width: var(--width); height: calc(100vh - 120px); margin: 12px auto; isolation: isolate; background: #fff; box-shadow: 0 0 0 1px #999; }
+    #stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+    #blazor { pointer-events: none; }
+    [data-mode=difference] #blazor { mix-blend-mode: difference; }
+    [data-mode=cyan-yellow] #stage { background: #000; }
+    [data-mode=cyan-yellow] #react { filter: url(#ink-react); }
+    [data-mode=cyan-yellow] #blazor { filter: url(#ink-blazor); mix-blend-mode: plus-lighter; }
+    [data-mode=side] #stage { display: flex; gap: 12px; width: calc(2 * var(--width) + 12px); background: none; box-shadow: none; }
+    [data-mode=side] #stage iframe { position: static; flex: 0 0 var(--width); box-shadow: 0 0 0 1px #999; }
+  </style>
+</head>
+<body data-mode="blend">
+  <header>
+    <label>Story <select id="story" disabled><option>Loading story indexes…</option></select></label>
+    <fieldset><legend>Width</legend>
+      <input id="width" type="number" min="200" max="3840" value="1440" aria-label="Stage width in pixels" />
+      <button type="button" data-width="1440">1440</button><button type="button" data-width="390">390</button>
+    </fieldset>
+    <fieldset id="modes"><legend>Mode</legend>
+      <label><input type="radio" name="mode" value="blend" checked /> Blend</label>
+      <label><input type="radio" name="mode" value="difference" /> Difference</label>
+      <label><input type="radio" name="mode" value="cyan-yellow" /> Cyan/Yellow</label>
+      <label><input type="radio" name="mode" value="side" /> Side by side</label>
+    </fieldset>
+    <fieldset><legend>Opacity</legend>
+      <label>React <input id="react-opacity" type="range" min="0" max="100" value="100" /></label>
+      <label>Blazor <input id="blazor-opacity" type="range" min="0" max="100" value="50" /></label>
+      <button type="button" id="preset">Blend 50/50</button>
+    </fieldset>
+    <span id="status" role="status"></span>
+  </header>
+  <details id="unpaired" hidden><summary></summary><ul></ul></details>
+  <main id="stage">
+    <iframe id="react" title="React Storybook story"></iframe>
+    <iframe id="blazor" title="Blazor Blazing Story story" tabindex="-1" aria-hidden="true"></iframe>
+  </main>
+  <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+    <filter id="ink-react" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" /></filter>
+    <filter id="ink-blazor" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" /></filter>
+  </svg>
+  <script type="module">
+    import {inkMatrix, isGalleryOrigin, pairStories} from './blend.mjs'
+
+    const $ = selector => document.querySelector(selector)
+    const params = new URLSearchParams(location.search)
+    const hosts = {react: params.get('react') ?? 'http://127.0.0.1:6106', blazor: params.get('blazor') ?? 'http://127.0.0.1:6107'}
+    const frames = {react: $('#react'), blazor: $('#blazor')}
+    // React is the bottom layer and takes the input; the relay in the Blazor frame replays it.
+    const roles = {react: 'source', blazor: 'sink'}
+    const indexes = {}
+    let pairs = []
+
+    $('#ink-react feColorMatrix').setAttribute('values', inkMatrix([0, 0.5, 0.5]).join(' '))
+    $('#ink-blazor feColorMatrix').setAttribute('values', inkMatrix([0.5, 0.5, 0]).join(' '))
+
+    const post = (host, message) => frames[host].contentWindow.postMessage({blend: true, ...message}, hosts[host])
+    for (const host of Object.keys(frames)) {
+      if (!isGalleryOrigin(hosts[host])) throw new Error(`${host} gallery ${hosts[host]} is not a localhost gallery origin`)
+      frames[host].addEventListener('load', () => post(host, {type: 'hello', role: roles[host]}))
+      frames[host].src = `${hosts[host]}/iframe.html`
+    }
+    $('#status').textContent = `Waiting for ${hosts.react} and ${hosts.blazor}…`
+
+    window.addEventListener('message', event => {
+      const host = Object.keys(frames).find(name => frames[name].contentWindow === event.source)
+      const message = event.data
+      if (!host || event.origin !== hosts[host] || message?.blend !== true) return
+      if (message.type === 'ready' && !indexes[host]) post(host, {type: 'index'})
+      else if (message.type === 'index' && !indexes[host]) {
+        indexes[host] = message.index
+        if (indexes.react && indexes.blazor) showPicker()
+      }
+      else if (message.type === 'input' && host === 'react') post('blazor', {type: 'replay', event: message.event})
+    })
+
+    const keyOf = pair => `${pair.title}/${pair.name}`
+    function showPicker() {
+      const paired = pairStories(indexes.react, indexes.blazor)
+      pairs = paired.pairs
+      const select = $('#story')
+      select.replaceChildren(...Object.entries(Object.groupBy(pairs, pair => pair.title)).map(([title, stories]) => {
+        const group = Object.assign(document.createElement('optgroup'), {label: title})
+        group.append(...stories.map(pair => new Option(pair.name, keyOf(pair))))
+        return group
+      }))
+      select.disabled = false
+      const lonely = [...paired.reactOnly.map(story => ['React only', story]), ...paired.blazorOnly.map(story => ['Blazor only', story])]
+      $('#unpaired').hidden = lonely.length === 0
+      $('#unpaired summary').textContent = `${lonely.length} stories exist in only one host`
+      $('#unpaired ul').replaceChildren(...lonely.map(([host, story]) => Object.assign(document.createElement('li'), {textContent: `${host}: ${story.title} → ${story.name}`})))
+      $('#status').textContent = `${pairs.length} paired stories`
+      const wanted = decodeURIComponent(location.hash.slice(1))
+      select.value = pairs.some(pair => keyOf(pair) === wanted) ? wanted : keyOf(pairs[0])
+      openStory()
+    }
+    function openStory() {
+      const pair = pairs.find(candidate => keyOf(candidate) === $('#story').value)
+      history.replaceState(null, '', `#${encodeURIComponent(keyOf(pair))}`)
+      for (const host of Object.keys(frames)) frames[host].src = `${hosts[host]}/iframe.html?id=${encodeURIComponent(pair[host])}&viewMode=story`
+    }
+    $('#story').addEventListener('change', openStory)
+
+    const setWidth = width => {
+      $('#width').value = width
+      $('#stage').style.setProperty('--width', `${width}px`)
+    }
+    $('#width').addEventListener('change', event => setWidth(Number(event.target.value)))
+    for (const button of document.querySelectorAll('[data-width]')) button.addEventListener('click', () => setWidth(Number(button.dataset.width)))
+
+    const setOpacity = () => {
+      frames.react.style.opacity = $('#react-opacity').value / 100
+      frames.blazor.style.opacity = $('#blazor-opacity').value / 100
+    }
+    for (const slider of ['#react-opacity', '#blazor-opacity']) $(slider).addEventListener('input', setOpacity)
+    $('#preset').addEventListener('click', () => {
+      $('#react-opacity').value = 100
+      $('#blazor-opacity').value = 50
+      setOpacity()
+    })
+    // Difference and Cyan/Yellow compare full layers; Blend is the only mode that mixes by opacity.
+    $('#modes').addEventListener('change', event => {
+      document.body.dataset.mode = event.target.value
+      const full = event.target.value !== 'blend'
+      $('#react-opacity').value = 100
+      $('#blazor-opacity').value = full ? 100 : 50
+      setOpacity()
+    })
+    setOpacity()
+  </script>
+</body>
+</html>
