@@ -50,13 +50,15 @@ interface ChipContentProps {
   readonly icon?: React.ReactNode
   readonly text?: string
   readonly count?: string
+  readonly textAlternative?: string
 }
 
-function ChipContent({ avatar, icon, text, count }: ChipContentProps) {
+function ChipContent({ avatar, icon, text, count, textAlternative }: ChipContentProps) {
   return <>
     {avatar ? <img alt="" className="hl-chip__avatar" src={avatar} /> : null}
     {icon ? <span aria-hidden="true" className="hl-chip__icon">{icon}</span> : null}
-    {text ? <span className="hl-chip__text">{text}</span> : null}
+    {textAlternative ? <span className="hl-chip__sr-only">{textAlternative}</span> : null}
+    {text ? <span aria-hidden={textAlternative ? true : undefined} className="hl-chip__text">{text}</span> : null}
     {count !== undefined ? <> <span className="hl-chip__count">{count}</span></> : null}
   </>
 }
@@ -127,11 +129,10 @@ export function Chip({
   ) : (
     <span
       {...styleAttributes}
-      aria-label={bodyLabel}
       className={cn('hl-chip__body', !removable && 'hl-chip', !removable && className)}
       dir={!removable ? direction : undefined}
     >
-      <ChipContent avatar={avatar} icon={icon} text={text} count={countText} />
+      <ChipContent avatar={avatar} icon={icon} text={text} count={countText} textAlternative={effectiveLabel?.trim() ? effectiveLabel : undefined} />
     </span>
   )
 

@@ -35,3 +35,27 @@ if (!Array.isArray(invalid.input.values) || typeof invalid.expected.error !== 's
 it.each(invalid.input.values)('rejects invalid count %s', count => {
   expect(() => render(<Chip text="Open" count={count} />)).toThrow(invalid.expected.error)
 })
+
+it.each([false, true])('non-selectable counted chip exposes text without a prohibited label, removable=%s', removable => {
+  const { container } = render(<Chip text="Visible" accessibleLabel="Open" count={12} selectable={false} removable={removable} />)
+  const body = container.querySelector('.hl-chip__body')!
+  expect(body).not.toHaveAttribute('aria-label')
+  expect(body.querySelector('[aria-hidden="true"].hl-chip__text')).toHaveTextContent('Visible')
+  expect(body.querySelector('.hl-chip__sr-only')).toHaveTextContent('Open')
+  expect(body.querySelector('.hl-chip__count')).toHaveTextContent('12')
+})
+it.each([NaN, Infinity, -Infinity])('rejects non-finite count %s', count => {
+  expect(() => render(<Chip text="Open" count={count} />)).toThrow('invalid-count')
+})
+it('non-selectable whitespace label falls back to visible text', () => {
+  const { container } = render(<Chip text="Open" accessibleLabel="   " count={12} selectable={false} />)
+  const body = container.querySelector('.hl-chip__body')!
+  expect(body.querySelector('.hl-chip__sr-only')).toBeNull()
+  expect(body.querySelector('.hl-chip__text')).not.toHaveAttribute('aria-hidden')
+  expect(body).toHaveTextContent('Open 12')
+})
+it('marks both parts of a removable non-selectable selected chip', () => {
+  const { container } = render(<Chip text="Open" selectable={false} removable selected />)
+  expect(container.querySelector('.hl-chip')).toHaveAttribute('data-hl-selected', 'true')
+  expect(container.querySelector('.hl-chip__body')).toHaveAttribute('data-hl-selected', 'true')
+})

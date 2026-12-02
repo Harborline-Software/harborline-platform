@@ -6,6 +6,7 @@ public sealed class ChipSelectedMarkupTests : BunitContext
 {
  // T-1303 acceptance 1: the selected surface applies in every fill and chip shape.
  [Theory]
+ [InlineData(true, false, true)] [InlineData(true, false, false)]
  [InlineData(true, true, true)] [InlineData(true, true, false)]
  [InlineData(false, true, true)] [InlineData(false, true, false)]
  [InlineData(false, false, true)] [InlineData(false, false, false)]
@@ -17,6 +18,7 @@ public sealed class ChipSelectedMarkupTests : BunitContext
   var body = cut.Find(".hl-chip__body");
   Assert.Contains("hl-chip__body", body.ClassList);
   Assert.Equal(selected ? "true" : null, root.GetAttribute("data-hl-selected"));
+  Assert.Equal(selected ? "true" : null, body.GetAttribute("data-hl-selected"));
   if (!removable) Assert.Contains("hl-chip", body.ClassList);
  }
  [Fact]

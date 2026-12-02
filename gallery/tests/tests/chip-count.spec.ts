@@ -47,11 +47,14 @@ for (const lane of ['react', 'blazor'] as const) {
               chip.innerHTML = 'Open <span class="hl-chip__count">12</span>'
               element.append(chip)
               const count = getComputedStyle(chip.querySelector('span')!)
-              const result = { count: count.color, canvas: getComputedStyle(element).backgroundColor, muted: getComputedStyle(element).getPropertyValue('--hl-muted-foreground').trim() }
+              const surface = getComputedStyle(chip).backgroundColor
+              const result = { count: count.color, label: getComputedStyle(chip).color, background: surface, surface: surface === 'rgba(0, 0, 0, 0)' ? getComputedStyle(element).backgroundColor : surface }
               chip.remove()
               return result
             }, { mode, selected, color })
-            expect(ratio(result.count, result.canvas)).toBeGreaterThanOrEqual(4.5)
+            expect(result.background).toBe('rgba(0, 0, 0, 0)')
+            expect(ratio(result.count, result.surface)).toBeGreaterThanOrEqual(4.5)
+            expect(ratio(result.label, result.surface)).toBeGreaterThanOrEqual(4.5)
             expect(result.count).toBe(theme === 'light' ? 'rgb(68, 68, 68)' : 'rgb(208, 208, 208)')
           }
         }
@@ -112,4 +115,17 @@ for (const lane of ['react', 'blazor'] as const) {
     expect(ratio(colors[1][0], colors[1][1])).toBeGreaterThanOrEqual(4.5)
     expect(ratio(colors[0][1], colors[1][1])).toBeGreaterThanOrEqual(3)
   })
+}
+
+for (const lane of ['react', 'blazor'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${lane} ${theme} removable non-selectable selected solid shares its surface`, async ({ page }) => {
+      const css = readFileSync(resolve(root, lane === 'react' ? 'projections/react/ui/hlp.ui.chip/src/style.css' : 'projections/blazor/ui/hlp.ui.chip/wwwroot/chip.css'), 'utf8')
+      await page.setContent(`<style>${css}</style><div data-theme="${theme}"><span class="hl-chip" data-hl-fill-mode="solid" data-hl-selected="true"><span class="hl-chip__body" data-hl-fill-mode="solid" data-hl-selected="true">Open</span><button class="hl-chip__remove">Remove</button></span></div>`)
+      const body = page.locator('.hl-chip__body')
+      const remove = page.locator('.hl-chip__remove')
+      expect(await body.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await remove.evaluate(e => getComputedStyle(e).backgroundColor))
+      expect(await body.evaluate(e => getComputedStyle(e).color)).toBe(await remove.evaluate(e => getComputedStyle(e).color))
+    })
+  }
 }

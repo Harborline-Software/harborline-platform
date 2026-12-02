@@ -52,4 +52,29 @@ public sealed class ChipCountTests : BunitContext
   var error = Assert.Throws<InvalidOperationException>(() => Render<DynamicComponent>(p => p.Add(x => x.Type, typeof(HarborlineChip)).Add(x => x.Parameters, new Dictionary<string, object> { ["Text"] = "Open", ["Count"] = count })));
   Assert.Contains("invalid-count", error.Message);
  }
+ [Theory]
+ [InlineData(false)] [InlineData(true)]
+ public void NonSelectableCountHasTextWithoutProhibitedLabel(bool removable)
+ {
+  var cut = Render<HarborlineChip>(p => p.Add(x => x.Text, "Visible").Add(x => x.AriaLabel, "Open").Add(x => x.Count, 12).Add(x => x.Selectable, false).Add(x => x.Removable, removable));
+  var body = cut.Find(".hl-chip__body");
+  Assert.Null(body.GetAttribute("aria-label"));
+  Assert.Equal("true", body.QuerySelector(".hl-chip__text")!.GetAttribute("aria-hidden"));
+  Assert.Equal("Open", body.QuerySelector(".hl-chip__sr-only")!.TextContent);
+  Assert.Equal("12", body.QuerySelector(".hl-chip__count")!.TextContent);
+ }
+ [Fact]
+ public void WhitespaceLabelWithoutCountUsesText()
+ {
+  var cut = Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.AriaLabel, "   "));
+  Assert.Null(cut.Find(".hl-chip__body").GetAttribute("aria-label"));
+  Assert.Equal("Open", cut.Find(".hl-chip__body").TextContent);
+ }
+ [Theory]
+ [InlineData(double.NaN)] [InlineData(double.PositiveInfinity)] [InlineData(double.NegativeInfinity)]
+ public void NonFiniteCountIsRejected(double count)
+ {
+  var error = Assert.Throws<InvalidOperationException>(() => Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, count)));
+  Assert.Contains("invalid-count", error.Message);
+ }
 }
