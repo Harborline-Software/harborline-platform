@@ -216,9 +216,35 @@ function releaseFixture(t) {
   return {root, directory, A, B, args, sealed, routes, artifact, result, predicate, verify, commands, hash, now, policy, policySha256}
 }
 
+// ADR-0198 d3-4: literals describe the protocol; variable hashes come only from fixture input bytes/Git.
+function assertReleasePredicate(actual, f) {
+  const {gallery, files, ...binding} = actual
+  const digest = name => f.hash(readFileSync(resolve(f.directory, name)))
+  assert.deepEqual(binding, {schemaVersion: 1,
+    subject: {commit: f.B, tree: git(f.root, 'rev-parse', `${f.B}^{tree}`)},
+    producer: {id: 9002, attempt: 1, revision: f.A}, queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1},
+    policySha256: f.hash(JSON.stringify(f.policy)), apiRevision: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    freshSbom: {artifactId: 779, artifactDigest: `sha256:${'f'.repeat(64)}`,
+      reportSha256: digest('sbom/sbom.spdx.json'), policySha256: digest('sbom/license-policy.cjs'),
+      testedTree: git(f.root, 'rev-parse', `${f.B}^{tree}`)},
+    inventorySha256: digest('release-inputs.json'), receiptSha256: digest('release-phase4-receipt.json'),
+    companionSha256: digest('release-receipt.json'), recordedAt: '2026-11-21T17:00:00.000Z',
+    artifact: {id: 777, name: 'release-gate-inputs-9002-1', digest: `sha256:${'d'.repeat(64)}`}})
+  assert.deepEqual(files, ['gallery-shard-1.json', 'gallery-shard-2.json', 'gallery-shard-3.json',
+    'gallery-shard-4.json', 'gallery-shard-5.json', 'gallery-shard-6.json', 'phase4.json',
+    'release-phase4-receipt.json', 'release-receipt.json', 'sbom/license-policy.cjs',
+    'sbom/sbom-evidence.json', 'sbom/sbom.spdx.json', 'sbom/syft.yaml'].map(name => ({name, sha256: digest(name)})))
+  assert.deepEqual(gallery.buildDefinition.value.externalParameters,
+    {gitCommit: f.B, gitTree: git(f.root, 'rev-parse', `${f.B}^{tree}`)})
+  assert.equal(gallery.runDetails.value.recorderVersion, 'gallery-run/v1')
+  assert.equal(gallery.runDetails.value.runId, 9002)
+  assert.equal(gallery.runDetails.value.attempt, 1)
+  assert.deepEqual(gallery.reconciliation.value, {scenarios: 2, result: 'exact'})
+}
+
 test('release attestation binds literal receipt bytes and companion inventory, and invokes the production live verifier', t => {
   const f = releaseFixture(t)
-  assert.deepEqual(f.verify(), f.predicate)
+  assertReleasePredicate(f.verify(), f)
   const flags = f.commands[0][1]
   assert.equal(flags[flags.indexOf('--predicate-type') + 1], 'https://harborline.software/attestations/release-gate/v1')
   assert.equal(flags[flags.indexOf('--signer-digest') + 1], f.A)
@@ -339,7 +365,7 @@ for (const newerOther of [false, true]) test(newerOther
   for (const match of buildStep.matchAll(/^          (RELEASE_(?:INPUT|SBOM)_\w+): \$\{\{ inputs\.([\w-]+) \}\}$/gm)) buildEnv[match[1]] = inputs[match[2]]
   const built = run('build', buildEnv)
   assert.equal(built.status, 0, built.stderr)
-  assert.deepEqual(JSON.parse(readFileSync(resolve(f.directory, 'release-predicate.json'))), f.predicate)
+  assertReleasePredicate(JSON.parse(readFileSync(resolve(f.directory, 'release-predicate.json'))), f)
   assert.notEqual(run('build', {...buildEnv, GITHUB_RUN_ATTEMPT: '2'}).status, 0, 'signer-only rerun cannot reuse earlier producer outputs')
   assert.notEqual(run('build', {...buildEnv, RELEASE_INPUT_COMPANION_SHA256: ''}).status, 0, 'missing named producer digest refuses')
   producer.status = 'in_progress'; producer.conclusion = null; writeFixture()
@@ -693,7 +719,7 @@ syncBuiltinESMExports()
 `
 
 function runReceiptCli(f, mode, {durable = f.gate, queueHead = f.head, before = f.head,
-  rejectVerification = false, rejectPaths = [], env = {}} = {}) {
+  rejectVerification = false, rejectPaths = [], routes = {}, env = {}} = {}) {
   put(f.root, 'docs/evidence/phase-4/gate.json', durable)
   const event = mode === 'refresh-alert' ? {after: f.head, before} : {
     workflow_run: {...f.run, head_sha: queueHead, updated_at: new Date(f.args.now.getTime() - 60000).toISOString()},
@@ -714,6 +740,7 @@ function runReceiptCli(f, mode, {durable = f.gate, queueHead = f.head, before = 
       [`${base}/rulesets/22915054`]: {rules: [{type: 'merge_queue', parameters: {check_response_timeout_minutes: 120}}]},
       [`${base}/issues?state=open&labels=phase-4-rerecord-failure&per_page=100`]: [],
       [`${base}/labels?per_page=100`]: [{name: 'phase-4-rerecord-failure'}],
+      ...routes,
     }})
   const cli = resolve(import.meta.dirname, '../gates/scan-evidence-provenance.mjs')
   const result = spawnSync(process.execPath, ['--import', pathToFileURL(resolve(f.root, 'receipt-cli/gh-boundary.mjs')).href,
@@ -722,12 +749,63 @@ function runReceiptCli(f, mode, {durable = f.gate, queueHead = f.head, before = 
       GITHUB_EVENT_NAME: mode === 'refresh-alert' ? 'push' : 'workflow_run', GITHUB_REF: 'refs/heads/main',
       GITHUB_REPOSITORY: REPO, GITHUB_SHA: f.head, GITHUB_RUN_ID: '202', GITHUB_RUN_ATTEMPT: '1',
       RECEIPT_DIRECTORY: f.directory, RECEIPT_VERIFIED: 'true', RECEIPT_ARTIFACT_ID: '404',
+      GITHUB_OUTPUT: resolve(f.root, 'receipt-cli/output'),
       GITHUB_STEP_SUMMARY: resolve(f.root, 'receipt-cli/summary.md'), ...env,
     }})
   const requests = readFileSync(resolve(f.root, 'receipt-cli/requests.jsonl'), 'utf8').trim()
     .split('\n').filter(Boolean).map(line => JSON.parse(line))
   return {...result, requests}
 }
+
+test('F1: gallery builder refuses a pre-uploaded same-name artifact instead of phase-4 output', t => {
+  const f = fixture(t), base = `repos/${REPO}`
+  const forged = {id: 303, name: 'gallery-run-202-1', digest: `sha256:${'a'.repeat(64)}`,
+    expired: false, workflow_run: {id: 202}}
+  const invoke = (artifact, env = {}) => runReceiptCli(f, 'build', {routes: {
+    [`${base}/actions/runs/202/artifacts?per_page=100`]: {total_count: 1, artifacts: [forged]},
+    [`${base}/actions/artifacts/304`]: artifact}, env: {
+    GALLERY_INPUT_ARTIFACT_ID: '304', GALLERY_INPUT_ARTIFACT_DIGEST: 'b'.repeat(64), ...env}})
+  assert.equal(invoke(forged).status, 1, 'same name cannot replace the trusted phase-4 artifact id')
+  const trusted = {...forged, id: 304, digest: `sha256:${'b'.repeat(64)}`}
+  const admitted = invoke(trusted)
+  assert.equal(admitted.status, 0, admitted.stderr)
+  assert.deepEqual(JSON.parse(readFileSync(resolve(f.directory, 'predicate.json'))).artifacts.value,
+    [{id: 304, name: 'gallery-run-202-1', digest: `sha256:${'b'.repeat(64)}`}])
+  for (const change of [{digest: `sha256:${'a'.repeat(64)}`}, {workflow_run: {id: 201}},
+    {name: 'gallery-run-202-2'}, {expired: true}]) assert.equal(invoke({...trusted, ...change}).status, 1)
+  for (const env of [{GALLERY_INPUT_ARTIFACT_ID: ''}, {GALLERY_INPUT_ARTIFACT_DIGEST: ''}, {GITHUB_RUN_ATTEMPT: '2'}])
+    assert.equal(invoke(trusted, env).status, 1)
+})
+
+for (const [label, index] of [['raw', 0], ['release', 1]]) test(`F7: ${label} ZIP reader bounds decompression before refusing an understated header`, () => {
+  const source = readFileSync(new URL('../gates/scan-evidence-provenance.mjs', import.meta.url), 'utf8')
+  const readers = [...source.matchAll(/'(import sys,io,zipfile(?:\\.|[^'])*)'/g)].map(match => runInNewContext(match[0]))
+  assert.equal(readers.length, 2)
+  const reader = readers[index]
+    const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', `
+import io,sys,zipfile,struct,json
+script=sys.argv[1]
+b=io.BytesIO()
+with zipfile.ZipFile(b,'w',compression=zipfile.ZIP_DEFLATED) as z:
+    z.writestr('phase4.json' if 'sys.argv[1]' in script else 'release-phase4-receipt.json',b'X'*67108866)
+    if 'names=' in script:z.writestr('release.sigstore.json',b'{}')
+data=bytearray(b.getvalue()); central=data.index(b'PK\\x01\\x02')
+struct.pack_into('<I',data,22,1);struct.pack_into('<I',data,central+24,1)
+requests=[]; original=zipfile.ZipExtFile._read1
+def observe(self,n):
+    requests.append(n)
+    return original(self,n)
+zipfile.ZipExtFile._read1=observe
+sys.stdin=io.TextIOWrapper(io.BytesIO(data));sys.stdout=io.TextIOWrapper(io.BytesIO())
+sys.argv=['reader','phase4.json']
+refused=False
+try:exec(script)
+except (AssertionError,zipfile.BadZipFile):refused=True
+assert refused,'crafted oversized member must refuse'
+assert requests and max(requests)<=67108865,requests
+`, reader], {encoding: 'utf8', timeout: 20000})
+    assert.equal(result.status, 0, result.stderr)
+})
 
 test('current-attempt public policy travels through the actual reusable caller and callee into scope-changing signer planning', t => {
   const f = fixture(t)

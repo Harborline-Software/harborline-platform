@@ -119,10 +119,64 @@ test('R-0225: every owned test-bearing gate provisions pinned Syft and exports i
     assert.match(text, /id: test-syft/)
     assert.match(text, /uses: anchore\/sbom-action\/download-syft@e22c389904149dbc22b58101806040fa8d37a610/)
     assert.match(text, /syft-version: v1\.57\.2/)
-    assert.match(text, /HARBORLINE_TEST_SYFT=\$\{\{ steps.test-syft.outputs.cmd \}\}/)
+    assert.match(text, /SYFT_COMMAND: \$\{\{ steps.test-syft.outputs.cmd \}\}/)
     assert.ok(text.indexOf('id: test-syft') < text.indexOf('node tooling/run-')
       || text.indexOf('node tooling/run-') === -1)
   }
+})
+
+test('F4: policy-reader admits only main pushes and same-repository merge-group completions', () => {
+  const reader = job(workflow('verify-gallery-receipt'), 'policy-reader')
+  assert.match(reader, /environment: release-policy-reader/)
+  const condition = reader.split('    if:')[1].split('    runs-on:')[0].replace(/^\s*>-\s*/, '').trim()
+  for (const [event, source, repository, ref, allowed] of [
+    ['push', '', 'Harborline-Software/harborline-platform', 'refs/heads/main', true],
+    ['workflow_run', 'merge_group', 'Harborline-Software/harborline-platform', 'refs/heads/main', true],
+    ['workflow_run', 'pull_request', 'Harborline-Software/harborline-platform', 'refs/heads/main', false],
+    ['workflow_run', 'merge_group', 'fork/platform', 'refs/heads/main', false],
+    ['push', '', 'fork/platform', 'refs/heads/main', false],
+    ['push', '', 'Harborline-Software/harborline-platform', 'refs/heads/topic', false],
+  ]) {
+    const github = {event_name: event, ref, repository: 'Harborline-Software/harborline-platform',
+      event: {workflow_run: {event: source, repository: {full_name: repository}}}}
+    if (event === 'push') github.repository = repository
+    assert.equal(Function('github', `return (${condition})`)(github), allowed, `${event}/${source}/${repository}/${ref}`)
+  }
+})
+
+test('F6: scanner export treats shell syntax as data and refuses CR or LF before GITHUB_ENV', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'syft-export-'))
+  t.after(() => rmSync(directory, {recursive: true, force: true}))
+  for (const [file, name] of [['verify', 'phase-4-gate'], ['verify-gallery-receipt', 'gallery-shard'],
+    ['verify-gallery-receipt', 'candidate-phase-4']]) {
+    const step = job(workflow(file), name).split('      - name: Export required scanner to the gate and its child\n')[1].split('      - uses:')[0]
+    const script = step.split('        run: |\n')[1]?.split('\n').map(line => line.slice(10)).join('\n')
+    assert.ok(script, `${file}/${name}: shell script required`)
+    assert.doesNotMatch(script, /\$\{\{[^}]*steps\./)
+    const output = join(directory, 'env'), marker = join(directory, 'executed')
+    const command = `/scanner with spaces/$(touch ${marker}); echo injected`
+    for (const [value, allowed] of [[command, true], [command + '\nINJECTED=1', false], [command + '\rINJECTED=1', false]]) {
+      writeFileSync(output, '')
+      const result = spawnSync('bash', ['-e', '-c', script], {encoding: 'utf8', env: {...process.env, SYFT_COMMAND: value, GITHUB_ENV: output}})
+      assert.equal(result.status === 0, allowed, `${file}/${name}`)
+      assert.equal(readFileSync(output, 'utf8'), allowed ? `HARBORLINE_TEST_SYFT=${command}\n` : '')
+      assert.equal(existsSync(marker), false)
+    }
+  }
+})
+
+test('F1: gallery signer requires successful phase-4 and its named artifact id and digest', () => {
+  const producer = workflow('verify-gallery-receipt'), trusted = job(producer, 'phase-4'), signer = workflow('sign-gallery-receipt')
+  assert.match(job(producer, 'sign'), /needs.phase-4.result == 'success'/)
+  for (const [key, output] of [['gallery-artifact-id', 'artifact-id'], ['gallery-artifact-digest', 'artifact-digest']]) {
+    assert.ok(trusted.includes(`${key}: \${{ steps.gallery-inputs.outputs.${output} }}`))
+    assert.ok(job(producer, 'sign').includes(`${key}: \${{ needs.phase-4.outputs.${key} }}`))
+    assert.ok(signer.includes(`${key}:\n`))
+  }
+  assert.match(signer, /artifact-ids: \$\{\{ inputs.gallery-artifact-id \}\}/)
+  assert.doesNotMatch(signer, /name: gallery-run-/)
+  assert.match(signer, /GALLERY_INPUT_ARTIFACT_ID: \$\{\{ inputs.gallery-artifact-id \}\}/)
+  assert.match(signer, /GALLERY_INPUT_ARTIFACT_DIGEST: \$\{\{ inputs.gallery-artifact-digest \}\}/)
 })
 
 test('release.main-orchestration-inputs: producer selects immutable API data and invokes the main receipt entry outside the subject', () => {

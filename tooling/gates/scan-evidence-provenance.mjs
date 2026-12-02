@@ -230,7 +230,7 @@ function downloadObservations({directory, producer}) {
     verifyObservationArchive({artifact, expected: {runId: producer.runId, attempt: producer.attempt, name: input.name}, bytes})
     // Standard-library ZIP parsing only; no archive path is extracted or executed. One bounded JSON file.
     const data = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c',
-      'import sys,io,zipfile\nz=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\na=z.infolist()\nassert len(a)==1 and a[0].filename==sys.argv[1] and a[0].file_size<=67108864\nsys.stdout.buffer.write(z.read(a[0]))', input.file],
+      'import sys,io,zipfile\nz=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\na=z.infolist()\nassert len(a)==1 and a[0].filename==sys.argv[1]\nwith z.open(a[0]) as entry: data=entry.read(67108865)\nassert len(data)<=67108864\nsys.stdout.buffer.write(data)', input.file],
       {input: bytes, maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe']})
     JSON.parse(data)
     writeFileSync(resolve(directory, input.file), data)
@@ -918,10 +918,16 @@ if (import.meta.main && process.argv.includes('--receipt')) {
         const gate = jsonFile(resolve(directory, 'phase4.json'))
         const shards = readdirSync(directory).filter(name => /^gallery-shard-\d+\.json$/.test(name)).sort()
           .map(name => { const path = resolve(directory, name); requireThat(lstatSync(path).isFile(), 'not a regular shard file'); return jsonFile(path) })
-        const all = api(`repos/${RECEIPT_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}/artifacts?per_page=100`).artifacts
-        const artifact = all.filter(row => row.name === `gallery-run-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`)
-        requireThat(artifact.length === 1 && !artifact[0].expired && /^sha256:[a-f0-9]{64}$/.test(artifact[0].digest), 'run artifact unavailable')
-        const artifacts = artifact.map(({id, name, digest}) => ({id, name, digest}))
+        const artifactId = Number(process.env.GALLERY_INPUT_ARTIFACT_ID)
+        const digest = process.env.GALLERY_INPUT_ARTIFACT_DIGEST
+        requireThat(Number.isSafeInteger(artifactId) && artifactId > 0 && /^[a-f0-9]{64}$/.test(digest ?? ''),
+          'phase-4 artifact outputs unavailable')
+        const artifact = api(`repos/${RECEIPT_REPOSITORY}/actions/artifacts/${artifactId}`)
+        requireThat(artifact.id === artifactId && !artifact.expired
+          && artifact.workflow_run?.id === Number(process.env.GITHUB_RUN_ID)
+          && artifact.name === `gallery-run-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
+          && artifact.digest === `sha256:${digest}`, 'exact phase-4 artifact differs')
+        const artifacts = [{id: artifact.id, name: artifact.name, digest: artifact.digest}]
         const predicate = buildGalleryPredicate({root, head: expected.head, queue,
           producer: {revision, runId: Number(process.env.GITHUB_RUN_ID), attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
             queueCompletedAt: run.updated_at}, gate, shards, artifacts, artifactFiles})
@@ -1098,7 +1104,7 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
           releaseRequire(`sha256:${sha256(bytes)}` === artifact.digest, 'producer artifact digest changed')
           // Read only the two bounded attestation inputs; never extract archive paths or execute its files.
           const files = JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c',
-            'import sys,io,zipfile,json,base64\nz=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\nnames=["release-phase4-receipt.json","release.sigstore.json"]\na=z.infolist()\nassert len(a)<=32\nassert all(sum(i.filename==n for i in a)==1 for n in names)\nassert all(i.file_size<=67108864 for i in a if i.filename in names)\nprint(json.dumps({n:base64.b64encode(z.read(n)).decode() for n in names}))'],
+            'import sys,io,zipfile,json,base64\nz=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\nnames=["release-phase4-receipt.json","release.sigstore.json"]\na=z.infolist()\nassert len(a)<=32\nassert all(sum(i.filename==n for i in a)==1 for n in names)\nfiles={}\nfor n in names:\n with z.open(n) as entry: data=entry.read(67108865)\n assert len(data)<=67108864\n files[n]=base64.b64encode(data).decode()\nprint(json.dumps(files))'],
           {input: bytes, encoding: 'utf8', maxBuffer: 192 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe']}))
           const temporary = mkdtempSync(resolve(process.env.RUNNER_TEMP ?? tmpdir(), 'release-locate-'))
           try {

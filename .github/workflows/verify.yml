@@ -105,7 +105,11 @@ jobs:
         with:
           syft-version: v1.57.2
       - name: Export required scanner to the gate and its child
-        run: echo "HARBORLINE_TEST_SYFT=${{ steps.test-syft.outputs.cmd }}" >> "$GITHUB_ENV"
+        env:
+          SYFT_COMMAND: ${{ steps.test-syft.outputs.cmd }}
+        run: |
+          case "$SYFT_COMMAND" in *$'\n'*|*$'\r'*) exit 1 ;; esac
+          printf 'HARBORLINE_TEST_SYFT=%s\n' "$SYFT_COMMAND" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -198,7 +202,7 @@ jobs:
 
       - name: Shared schedule evidence (manual)
         if: always() && github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ui-shared-schedule-${{ github.run_id }}
           path: .claude/gate-evidence/ui-shared-schedule.json
