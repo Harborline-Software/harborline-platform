@@ -156,7 +156,7 @@
         "body": [
           {
             "control": "raw",
-            "react": "<Tooltip content={'1,284,905 records for Ordnance Survey — Niño Ångström at Bay 4 <grid C-7> & 8'} delayDuration={0} defaultOpen><button type=\"button\">{'Review affected inspection records and continue import'}</button></Tooltip>",
+            "react": "<Tooltip content={'1,284,905 records for Ordnance Survey — Niño Ångström at Bay 4 <grid C-7> & 8'} delayDuration={0} defaultOpen><button className=\"hl-tooltip__button\" type=\"button\">{'Review affected inspection records and continue import'}</button></Tooltip>",
             "blazor": "<HarborlineTooltip Content=\"@(\"1,284,905 records for Ordnance Survey — Niño Ångström at Bay 4 <grid C-7> & 8\")\" DelayDuration=\"0\" DefaultOpen=\"true\"><HarborlineTooltipTrigger>@(\"Review affected inspection records and continue import\")</HarborlineTooltipTrigger></HarborlineTooltip>",
             "rationale": "The closed control vocabulary cannot express the tooltip wrapper and its hostile-but-valid content while preserving the trigger relationship."
           }

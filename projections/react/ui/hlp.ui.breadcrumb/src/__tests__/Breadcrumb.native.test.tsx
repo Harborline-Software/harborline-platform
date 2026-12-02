@@ -54,4 +54,14 @@ describe('Breadcrumb React projection', () => {
     expect(css).toContain("[data-theme='dark'] .hl-breadcrumb")
     expect(css).toContain('@media (forced-colors: active)')
   })
+
+  it('renders no leading slot for a boolean or null leading, and no current-item data attribute', () => {
+    for (const leading of [false, true, null]) {
+      const { container, unmount } = render(<Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Item' }]} leading={leading} />)
+      expect(container.querySelectorAll('.hl-breadcrumb__leading')).toHaveLength(0)
+      expect(container.querySelector('nav')).not.toHaveClass('hl-breadcrumb--leading')
+      expect(container.querySelectorAll('[data-hl-current]')).toHaveLength(0)
+      unmount()
+    }
+  })
 })

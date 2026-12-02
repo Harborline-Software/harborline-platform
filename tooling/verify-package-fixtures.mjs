@@ -935,6 +935,9 @@ function verifyNuget() {
       for (const bridge of ['segmented-control.js', 'select-field.js', 'user-menu.js', 'app-layout.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-03-04 DOM bridge`)
       }
+      for (const bridge of ['tooltip.js', 'tabs.js']) {
+        if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} DOM bridge`)
+      }
       for (const bridge of ['scroll-affordance-component.js', 'dialog.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-04-01 DOM bridge`)
       }

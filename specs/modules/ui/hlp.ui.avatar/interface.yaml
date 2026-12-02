@@ -25,8 +25,8 @@
   },
   "invariants": [
     "Name is required and non-blank; it is the source of the initials and of the default accessible name.",
-    "With a photo source the avatar renders the image with alt=\"\"; an image load error falls back to initials until the source changes.",
-    "Initials are the first grapheme of the first and last whitespace-separated name segments, or the first two graphemes of a single segment, upper-cased.",
+    "With a non-blank photo source the avatar renders the image with alt=\"\"; a blank or white-space source is no source. An image load error falls back to initials until the source changes, and any change of source (back to an earlier one included) tries the image again.",
+    "Initials are the first grapheme of the first and last whitespace-separated name segments, or the first two graphemes of a single segment, upper-cased code point by code point with the locale-independent simple Unicode mapping: a code point whose uppercase is longer than one code point (ß) is kept.",
     "Size is sm (24px), md (32px, default), lg (40px) or xl (120px), exposed as data-size on the root.",
     "Presence is online, away, busy, offline or none (default). Any value but none draws one dot at the lower inline-end corner with a ring in the surface colour, exposed as data-presence on the root; none draws no dot.",
     "The xl size adds the prototype's coloured presence ring around the avatar, from the accent colour to the presence colour; it rotates slowly and stands still under reduced motion.",

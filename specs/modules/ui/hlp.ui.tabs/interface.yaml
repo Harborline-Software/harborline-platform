@@ -5,7 +5,7 @@
   "semantics": {
     "operation": "show an ordered strip of tabs, one selected, each owning one tab panel, with optional closable tabs and leading and trailing strip slots",
     "observableOutput": "Equivalent tablist, tab and tabpanel relationships, roving focus, automatic or manual activation, close requests, slot placement and controlled or uncontrolled selection in React and Blazor.",
-    "priorArt": "WAI-ARIA Authoring Practices tabs pattern (tablist, tab, tabpanel; roving tabindex; Left, Right, Home, End; automatic or manual activation). Closable tabs follow Carbon's dismissible tabs: the close mark is not a tab stop and Delete closes the focused tab. Extracted from the tab lists in the rev6 app shell's TabHost, hlp.ui.detail-panel and hlp.ui.notification-center; visuals from the DES-0008 prototype End panel tab strip (.hx-tabstrip, .hx-tab, .hx-tab-btn, .hx-tab-x)."
+    "priorArt": "WAI-ARIA Authoring Practices tabs pattern (tablist, tab, tabpanel; roving tabindex; Left, Right, Home, End; automatic or manual activation). Closing follows the APG's optional Delete key (focus to the following tab), with Backspace for keyboards whose delete key sends it, and a real labelled close button outside the tablist (PatternFly names a closable tab's close button \"Close <tab>\") so touch screen readers can reach it without breaking tablist's required owned elements. Extracted from the tab lists in the rev6 app shell's TabHost, hlp.ui.detail-panel and hlp.ui.notification-center; visuals from the DES-0008 prototype End panel tab strip (.hx-tabstrip, .hx-tab, .hx-tab-btn, .hx-tab-x)."
   },
   "dependencies": [],
   "vocabulary": {
@@ -18,12 +18,12 @@
     "Items keep caller order and stable unique ids; each has a caller-localized label, an optional icon and an optional closable flag. The caller owns the items: closing only requests it.",
     "The tablist carries the caller's accessible label. Each tab is a button with role=tab, aria-selected and aria-controls naming the one tabpanel, which is labelled by the selected tab and is itself focusable.",
     "Exactly one tab is selected: the controlled or uncontrolled value when it names an item, else the first item. Only the selected tab is a tab stop (tabindex 0); the others are -1.",
-    "Left and Right move focus to the previous and next tab, wrapping; Home and End move to the first and last. Only those keys (and Delete on a closable tab) are consumed.",
+    "Left and Right move focus to the previous and next tab, wrapping; Home and End move to the first and last. Focus moves at once, whether or not a controlled host has applied the selection yet; with one tab it stays put and nothing is requested. Only those keys, and Delete and Backspace on a closable tab, lose their browser default.",
     "Automatic activation (default) selects the tab focus moves to; manual activation moves focus only, and a click, Enter or Space selects.",
-    "A closable tab draws a close mark named \"Close <label>\" (caller-overridable) that is not a tab stop and is hidden from the accessibility tree, so the tablist owns only tabs; clicking it, or Delete on the focused tab, requests the close. The tab announces Delete through aria-keyshortcuts.",
-    "Closing the selected tab first selects its neighbour (the next tab, else the previous) and, from the keyboard, moves focus there; then the close is requested.",
+    "A closable tab is closed by Delete or Backspace on it (announced by aria-keyshortcuts=\"Delete Backspace\"), by clicking its visible close mark, or by the strip's close button. The close mark is aria-hidden, unnamed and not a tab stop, so the tablist owns only tabs. The close button is a real button outside the tablist, named \"Close <label>\" (caller-overridable) for the selected tab while that tab is closable; it is not a tab stop and is visually hidden until it has focus, so assistive technology (touch screen readers included) can reach and activate it.",
+    "Closing the selected tab first selects its neighbour (the next tab, else the previous); closing from the keyboard or the close button moves focus to that neighbour, and closing a focused unselected tab moves focus to its neighbour without selecting it. Then the close is requested.",
     "Controlled selection emits the requested value without changing the rendered selection until the host supplies it; uncontrolled selection owns the value.",
-    "Optional leading and trailing slots render in the strip before and after the tablist, outside it (the End panel's \"+\" and its close button).",
+    "Optional leading and trailing slots render in the strip before and after the tablist, outside it (the End panel's \"+\" and its close button); an absent, null or boolean slot renders no wrapper.",
     "With no items there is no tablist and no tabpanel; the strip and its slots still render.",
     "Consumer class and host attributes are preserved on the root."
   ],
@@ -61,6 +61,12 @@
     },
     {
       "id": "tabs.empty"
+    },
+    {
+      "id": "tabs.focus-controlled"
+    },
+    {
+      "id": "tabs.single-tab"
     },
     {
       "id": "tabs.projection-equivalence"

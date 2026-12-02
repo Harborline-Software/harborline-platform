@@ -4,12 +4,12 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime JavaScript
 
-<span class="hl-tooltip__trigger">
+<span class="@(string.IsNullOrWhiteSpace(TriggerClass) ? "hl-tooltip__trigger" : $"hl-tooltip__trigger {TriggerClass}")">
  <CascadingValue Value="Context" IsFixed="true">@ChildContent</CascadingValue>
  @if (IsOpen)
  {
   <span @ref="bubble" id="@Context.ContentId" role="tooltip" data-side="@SideName"
-        class="@CombineClasses("hl-tooltip__content", "hl-tooltip", $"hl-tooltip--{SideName}")"
+        class="@CombineClasses("hl-tooltip__content")"
         style="@CombineStyles()" @attributes="AdditionalAttributes">@Content</span>
  }
 </span>
@@ -23,6 +23,8 @@
     [Parameter] public bool DefaultOpen { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Additional classes for the trigger wrapper (React triggerClassName).</summary>
+    [Parameter] public string? TriggerClass { get; set; }
 
     private bool localOpen;
     private bool initialized;
@@ -76,20 +78,23 @@
 
     private ElementReference bubble;
     private IJSObjectReference? module;
-    private bool contained;
+    private (TooltipSide Side, string Content)? contained;
 
-    // Keeps an open bubble inside the viewport (tooltip.js measures it and moves it back by the overflow).
+    // Keeps an open bubble inside the viewport (tooltip.js measures it and moves it back by the overflow),
+    // again whenever its side or content changes while it is open.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!IsOpen) { contained = false; return; }
-        if (contained) return;
-        contained = true;
+        if (!IsOpen) { contained = null; return; }
+        if (contained == (Side, Content)) return;
+        contained = (Side, Content);
         module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tooltip.js");
         await module.InvokeVoidAsync("contain", bubble);
     }
 
     public async ValueTask DisposeAsync()
     {
+        // Blazor calls only DisposeAsync when both disposal interfaces are implemented.
+        CancelPending();
         if (module is null) return;
         try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
     }

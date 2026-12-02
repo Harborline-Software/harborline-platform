@@ -9,27 +9,30 @@
         @if (Leading is not null) { <div class="hl-tabs__leading">@Leading</div> }
         @if (Items.Count > 0)
         {
-            <div @ref="tabList" class="hl-tabs__list" role="tablist" aria-label="@Label" data-handled-keys="@HandledKeys">
+            <div @ref="tabList" class="hl-tabs__list" role="tablist" aria-label="@Label">
                 @foreach (var item in Items)
                 {
                     var isSelected = item.Id == Selected?.Id;
-                    var closeName = (CloseLabel ?? DefaultCloseLabel)(item.Label);
                     <div @key="item.Id" class="hl-tabs__tab" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")">
                         <button @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__trigger" id="@TabId(item)"
-                                aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete" : null)"
+                                aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete Backspace" : null)" data-handled-keys="@(item.Closable ? ClosableHandledKeys : HandledKeys)"
                                 tabindex="@(isSelected ? 0 : -1)" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
                             @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
                             <span class="hl-tabs__label">@item.Label</span>
                         </button>
                         @if (item.Closable)
                         {
-                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" aria-label="@closeName" title="@closeName" @onclick="() => CloseAsync(item, false)">
+                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" title="@CloseName(item)" @onclick="() => CloseAsync(item, false)">
                                 <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
                             </button>
                         }
                     </div>
                 }
             </div>
+        }
+        @if (Selected is { Closable: true } closable)
+        {
+            <button type="button" class="hl-tabs__close-selected" tabindex="-1" @onclick="() => CloseAsync(closable, true)">@CloseName(closable)</button>
         }
         @if (Trailing is not null) { <div class="hl-tabs__trailing">@Trailing</div> }
     </div>
@@ -63,20 +66,23 @@
     /// <summary>The selected tab's panel content.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private const string HandledKeys = "ArrowLeft ArrowRight Home End Delete";
+    // The repo's per-key default bridge (as hlp.ui.detail-panel's tab bar): tabs.js withholds the browser
+    // default of exactly the keys a tab names here; Delete and Backspace only on a closable tab.
+    private const string HandledKeys = "ArrowLeft ArrowRight Home End";
+    private const string ClosableHandledKeys = "ArrowLeft ArrowRight Home End Delete Backspace";
     private static readonly Func<string, string> DefaultCloseLabel = label => $"Close {label}";
     private readonly string baseId = $"hl-tabs-{Guid.NewGuid():N}";
     private readonly Dictionary<string, ElementReference> tabElements = new(StringComparer.Ordinal);
     private ElementReference tabList;
     private string? ownValue;
     private bool initialized;
-    private string? pendingFocus;
     private IJSObjectReference? module, connection;
     private string? connectedId;
 
     private HarborlineTabItem? Selected => Items.FirstOrDefault(item => item.Id == (Value ?? ownValue)) ?? Items.FirstOrDefault();
     private string PanelId => $"{baseId}-panel";
     private string TabId(HarborlineTabItem item) => $"{baseId}-tab-{item.Id}";
+    private string CloseName(HarborlineTabItem item) => (CloseLabel ?? DefaultCloseLabel)(item.Label);
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     protected override void OnParametersSet()
@@ -92,28 +98,25 @@
         await ValueChanged.InvokeAsync(id);
     }
 
-    // Closing the selected tab first selects its neighbour (the next tab, else the previous) and, from
-    // the keyboard, takes focus there once the caller's next render lands; then the close is requested.
-    private async Task CloseAsync(HarborlineTabItem item, bool fromKeyboard)
+    // The neighbour is the next tab, else the previous. It takes the selection when the closed tab had it,
+    // and focus when the close came from the keyboard or the close button; then the close is requested.
+    private async Task CloseAsync(HarborlineTabItem item, bool moveFocus)
     {
-        if (item.Id == Selected?.Id)
+        var index = Items.ToList().IndexOf(item);
+        var neighbour = index + 1 < Items.Count ? Items[index + 1] : index > 0 ? Items[index - 1] : null;
+        if (neighbour is not null)
         {
-            var index = Items.ToList().IndexOf(item);
-            var neighbour = index + 1 < Items.Count ? Items[index + 1] : index > 0 ? Items[index - 1] : null;
-            if (neighbour is not null)
-            {
-                await SelectAsync(neighbour.Id);
-                if (fromKeyboard) pendingFocus = neighbour.Id;
-            }
+            if (item.Id == Selected?.Id) await SelectAsync(neighbour.Id);
+            if (moveFocus && tabElements.TryGetValue(neighbour.Id, out var element)) await element.FocusAsync();
         }
         await OnClose.InvokeAsync(item.Id);
     }
 
-    // Only Left, Right, Home, End and Delete are handled; tabs.js withholds their browser default, and every
-    // other key reaches the surrounding shell. Nothing stops propagation.
+    // Only Left, Right, Home and End, and Delete and Backspace on a closable tab, are handled; tabs.js withholds
+    // their browser default, and every other key reaches the surrounding shell. Nothing stops propagation.
     private async Task HandleKeyAsync(KeyboardEventArgs args, HarborlineTabItem item)
     {
-        if (args.Key == "Delete")
+        if (args.Key is "Delete" or "Backspace")
         {
             if (item.Closable) await CloseAsync(item, true);
             return;
@@ -135,11 +138,6 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (pendingFocus is not null && tabElements.TryGetValue(pendingFocus, out var element))
-        {
-            pendingFocus = null;
-            await element.FocusAsync();
-        }
         if (Items.Count == 0) { await DisconnectAsync(); return; }
         if (connection is not null && connectedId == tabList.Id) return;
         await DisconnectAsync();

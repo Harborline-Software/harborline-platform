@@ -50,21 +50,23 @@ export function Breadcrumb({
 
   const landmarkLabel = accessibleLabel.trim() || 'Breadcrumb'
   const renderedSeparator = separator ?? <DefaultSeparator />
+  // A null or boolean leading renders no slot, as an unset Blazor Leading.
+  const hasLeading = leading != null && typeof leading !== 'boolean'
 
   return (
     <nav
       {...hostAttributes}
       aria-label={landmarkLabel}
-      className={classes('hl-breadcrumb', leading != null ? 'hl-breadcrumb--leading' : undefined, className)}
+      className={classes('hl-breadcrumb', hasLeading ? 'hl-breadcrumb--leading' : undefined, className)}
     >
-      {leading != null ? <span className="hl-breadcrumb__leading">{leading}</span> : null}
+      {hasLeading ? <span className="hl-breadcrumb__leading">{leading}</span> : null}
       <ol className="hl-breadcrumb__list">
         {items.map((item, index) => {
           const current = item.current ?? index === items.length - 1
           const key = item.id ?? `${index}:${item.href ?? ''}:${item.label}`
 
           return (
-            <li className="hl-breadcrumb__item" data-hl-current={current || undefined} key={key}>
+            <li className="hl-breadcrumb__item" key={key}>
               {index > 0 ? (
                 <span aria-hidden="true" className="hl-breadcrumb__separator">
                   {renderedSeparator}

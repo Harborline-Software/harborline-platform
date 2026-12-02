@@ -23,6 +23,8 @@ describe('Avatar shared fixtures', () => {
     expect(image !== null).toBe(expected.image)
     expect(image).toHaveAttribute('alt', expected.alt)
     expect(document.querySelector('.hl-avatar__initials') !== null).toBe(expected.initials)
+    const { container } = render(<Avatar name={String(input.name)} src={String(input.blankSrc)} />)
+    expect(container.querySelector('img') !== null).toBe(expected.blankSrcImage)
   })
 
   it('avatar.initials', () => {
@@ -42,6 +44,14 @@ describe('Avatar shared fixtures', () => {
     fireEvent.error(document.querySelector('.hl-avatar img')!)
     expect(document.querySelector('.hl-avatar img') !== null).toBe(expected.imageAfterError)
     expect(document.querySelector('.hl-avatar__initials')).toHaveTextContent(String(expected.initials))
+  })
+
+  it('avatar.image-error retries a source it failed on once the source has changed', () => {
+    const { input, expected } = fixture(sharedCases, 'avatar.image-error')
+    const { container, rerender } = render(<Avatar name={String(input.name)} src={String(input.src)} />)
+    fireEvent.error(container.querySelector('img')!)
+    for (const src of input.retrySrc as string[]) rerender(<Avatar name={String(input.name)} src={src} />)
+    expect(container.querySelector('img')).toHaveAttribute('src', expected.retried)
   })
 
   it('avatar.presence', () => {

@@ -35,6 +35,36 @@ public sealed class TooltipTests : BunitContext
     }
 
     [Fact]
+    public void TheBubbleCarriesOnlyItsContentClassAndTheWrapperTakesTriggerClass()
+    {
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.Side, TooltipSide.Right)
+            .Add(x => x.Class, "content-consumer").Add(x => x.TriggerClass, "trigger-consumer").Add(x => x.ChildContent, Trigger()));
+        Assert.Equal("hl-tooltip__content content-consumer", cut.Find("[role=tooltip]").GetAttribute("class"));
+        Assert.Equal("hl-tooltip__trigger trigger-consumer", cut.Find(".hl-tooltip__trigger").GetAttribute("class"));
+    }
+
+    [Fact]
+    public void AnOpenBubbleIsContainedAgainWhenItsSideOrContentChanges()
+    {
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.Open, true).Add(x => x.ChildContent, Trigger()));
+        cut.Render(p => p.Add(x => x.Side, TooltipSide.Bottom));
+        cut.Render(p => p.Add(x => x.Content, "A longer hint"));
+        cut.Render(p => p.Add(x => x.Content, "A longer hint"));
+        Assert.Equal(3, module.Invocations["contain"].Count);
+    }
+
+    [Fact]
+    public async Task DisposingCancelsAPendingOpen()
+    {
+        var states = new List<bool>();
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DelayDuration, 50).Add(x => x.OpenChanged, value => states.Add(value)).Add(x => x.ChildContent, Trigger()));
+        cut.Find("button").MouseEnter();
+        await DisposeComponentsAsync();
+        await Task.Delay(200);
+        Assert.Empty(states);
+    }
+
+    [Fact]
     public void AClosedTooltipNeverCallsTheModule()
     {
         Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger()));

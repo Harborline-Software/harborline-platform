@@ -59,18 +59,30 @@ describe('Tabs shared fixtures', () => {
   it('tabs.close', () => {
     const { input, expected } = read('tabs.close')
     const closed: string[] = []
-    render(<Host items={input.items} onClose={id => closed.push(id)} value={input.value} />)
-    const marks = document.querySelectorAll('.hl-tabs__close')
-    expect(marks).toHaveLength(expected.closeMarks)
-    const close = document.querySelector<HTMLButtonElement>(`.hl-tabs__close[aria-label="${expected.closeName}"]`)!
-    expect(close.tabIndex >= 0).toBe(expected.closeTabStop)
-    expect(close.getAttribute('aria-hidden') === 'true').toBe(expected.closeHidden)
+    function Controlled() {
+      const [open, setOpen] = React.useState<TabItem[]>(input.items)
+      const [value, setValue] = React.useState<string>(input.value)
+      return <Tabs items={open} label="Open tabs" onClose={id => { closed.push(id); setOpen(current => current.filter(item => item.id !== id)) }} onValueChange={setValue} value={value}>Body</Tabs>
+    }
+    const { container } = render(<Controlled />)
+    const marks = [...container.querySelectorAll('.hl-tabs__close')]
+    expect(marks).toHaveLength(expected.marks)
+    expect(marks.every(mark => mark.getAttribute('aria-hidden') === 'true')).toBe(expected.marksHidden)
+    expect(marks.some(mark => mark.hasAttribute('aria-label'))).toBe(expected.marksNamed)
+    const button = screen.getByRole('button', { name: expected.closeButtonName })
+    expect(screen.getByRole('tablist').contains(button)).toBe(expected.closeButtonInsideTablist)
+    expect(button.tabIndex).toBe(expected.closeButtonTabIndex)
     expect(tab('Meeting')).toHaveAttribute('aria-keyshortcuts', expected.keyshortcuts)
     expect(tab('Tasks')).not.toHaveAttribute('aria-keyshortcuts')
-    fireEvent.click(close)
-    fireEvent.keyDown(tab('Meeting'), { key: 'Delete' })
-    fireEvent.keyDown(tab(input.items.find((item: TabItem) => item.id === input.deleteOnUnclosable).label), { key: 'Delete' })
+    const selected: string[] = []
+    for (const step of input.steps as Array<{ closeButton?: boolean, key?: string, on?: string }>) {
+      if (step.closeButton) fireEvent.click(button)
+      else fireEvent.keyDown(tab(step.on!), { key: step.key })
+      selected.push(selectedName()!)
+    }
     expect(closed).toEqual(expected.closed)
+    expect(selected).toEqual(expected.selectedAfter)
+    expect(container.querySelectorAll('.hl-tabs__close-selected')).toHaveLength(expected.closeButtonsWhenSelectedNotClosable)
   })
 
   it('tabs.close-selected', () => {
@@ -80,18 +92,20 @@ describe('Tabs shared fixtures', () => {
     function Controlled() {
       const [open, setOpen] = React.useState<TabItem[]>(input.items)
       const [value, setValue] = React.useState<string>(input.value)
-      return <Tabs items={open} label="Open tabs" onClose={id => { closed.push(id); setOpen(current => current.filter(item => item.id !== id)) }} onValueChange={id => { changes.push(id); setValue(id) }} value={value}>Body</Tabs>
+      return <Tabs activation={input.activation} items={open} label="Open tabs" onClose={id => { closed.push(id); setOpen(current => current.filter(item => item.id !== id)) }} onValueChange={id => { changes.push(id); setValue(id) }} value={value}>Body</Tabs>
     }
     render(<Controlled />)
-    tab('Pilot').focus()
-    fireEvent.keyDown(tab('Pilot'), { key: 'Delete' })
-    expect(selectedName()).toBe(expected.selectedAfterClose)
-    expect(document.activeElement).toBe(tab(expected.selectedAfterClose))
+    const selected: string[] = []
+    const focused: string[] = []
+    for (const step of input.steps as Array<{ key: string, on: string }>) {
+      fireEvent.keyDown(tab(step.on), { key: step.key })
+      selected.push(selectedName()!)
+      focused.push(document.activeElement!.textContent!)
+    }
+    expect(selected).toEqual(expected.selected)
+    expect(focused).toEqual(expected.focused)
     expect(changes).toEqual(expected.valueChanges)
     expect(closed).toEqual(expected.closed)
-    // The last tab has no next neighbour, so the previous one takes the selection.
-    fireEvent.keyDown(tab('Meeting'), { key: 'Delete' })
-    expect(selectedName()).toBe(expected.lastSelectedAfterClose)
   })
 
   it('tabs.slots', () => {
@@ -118,6 +132,32 @@ describe('Tabs shared fixtures', () => {
     expect(screen.queryAllByRole('tablist')).toHaveLength(expected.tablists)
     expect(screen.queryAllByRole('tabpanel')).toHaveLength(expected.tabpanels)
     expect(container.querySelectorAll('.hl-tabs__leading')).toHaveLength(expected.leading)
+  })
+
+  it('tabs.focus-controlled', () => {
+    const { input, expected } = read('tabs.focus-controlled')
+    const onValueChange = vi.fn()
+    render(<Tabs items={input.items} label="Open tabs" onValueChange={onValueChange} value={input.value}>Body</Tabs>)
+    tab('Tasks').focus()
+    input.keys.forEach((key: string, index: number) => {
+      fireEvent.keyDown(document.activeElement!, { key })
+      expect(document.activeElement).toBe(tab(expected.focused[index]))
+    })
+    expect(selectedName()).toBe(expected.selected)
+    expect(onValueChange.mock.calls.map(call => call[0])).toEqual(expected.emitted)
+  })
+
+  it('tabs.single-tab', () => {
+    const { input, expected } = read('tabs.single-tab')
+    const onValueChange = vi.fn()
+    render(<Tabs items={input.items} label="Open tabs" onValueChange={onValueChange}>Body</Tabs>)
+    tab(expected.focused).focus()
+    for (const key of input.keys) {
+      fireEvent.keyDown(document.activeElement!, { key })
+      expect(document.activeElement).toBe(tab(expected.focused))
+    }
+    expect(onValueChange.mock.calls).toEqual(expected.emitted)
+    expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
   })
 
   it('tabs.projection-equivalence', () => {

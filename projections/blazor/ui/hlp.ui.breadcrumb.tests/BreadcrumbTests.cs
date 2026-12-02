@@ -99,6 +99,15 @@ public sealed class BreadcrumbTests : BunitContext
     }
 
     [Fact]
+    public void ABlankAccessibleLabelFallsBackToBreadcrumb()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items).Add(x => x.AccessibleLabel, "   "));
+        Assert.Equal("Breadcrumb", cut.Find("nav").GetAttribute("aria-label"));
+        var trimmed = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items).Add(x => x.AccessibleLabel, "  Location  "));
+        Assert.Equal("Location", trimmed.Find("nav").GetAttribute("aria-label"));
+    }
+
+    [Fact]
     public void EmptyTrailRendersNothingEvenWithALeadingSlot()
     {
         var cut = Render<HarborlineBreadcrumb>(p => p

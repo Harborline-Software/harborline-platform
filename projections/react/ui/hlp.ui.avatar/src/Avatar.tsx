@@ -21,12 +21,21 @@ function graphemes(value: string) {
   return Array.from(value)
 }
 
+// The locale-independent simple Unicode mapping, as .NET's ToUpperInvariant: a code point whose
+// uppercase is longer than one code point (ß to SS) is kept.
+function upper(value: string) {
+  return Array.from(value, char => {
+    const mapped = char.toUpperCase()
+    return Array.from(mapped).length === 1 ? mapped : char
+  }).join('')
+}
+
 /** The first grapheme of the first and last name segments, or the first two of a single segment. */
 export function avatarInitials(name: string) {
   const parts = name.trim().split(/\s+/u).filter(Boolean)
   if (parts.length === 0) return ''
-  if (parts.length === 1) return graphemes(parts[0]).slice(0, 2).join('').toLocaleUpperCase()
-  return `${graphemes(parts[0])[0] ?? ''}${graphemes(parts.at(-1) ?? '')[0] ?? ''}`.toLocaleUpperCase()
+  if (parts.length === 1) return upper(graphemes(parts[0]).slice(0, 2).join(''))
+  return upper(`${graphemes(parts[0])[0] ?? ''}${graphemes(parts.at(-1) ?? '')[0] ?? ''}`)
 }
 
 export function Avatar({
@@ -39,9 +48,11 @@ export function Avatar({
   className,
   ...attributes
 }: AvatarProps) {
-  const [failedSrc, setFailedSrc] = React.useState<string>()
+  // The failure belongs to the source it happened on; any change of source tries the image again.
+  const [image, setImage] = React.useState({ src, failed: false })
+  if (image.src !== src) setImage({ src, failed: false })
   if (!name.trim()) throw new Error('avatar-name-required')
-  const showImage = Boolean(src) && failedSrc !== src
+  const showImage = Boolean(src?.trim()) && !(image.src === src && image.failed)
   const label = presenceLabel?.trim() ? `${name}, ${presenceLabel}` : name
 
   return (
@@ -55,7 +66,7 @@ export function Avatar({
       role={decorative ? undefined : 'img'}
     >
       {showImage
-        ? <img alt="" className="hl-avatar__image" onError={() => setFailedSrc(src)} src={src} />
+        ? <img alt="" className="hl-avatar__image" onError={() => setImage({ src, failed: true })} src={src} />
         : <span className="hl-avatar__initials">{avatarInitials(name)}</span>}
       {presence === 'none' ? null : <span className="hl-avatar__presence" />}
     </span>

@@ -3,6 +3,8 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   Accordion,
+  Avatar,
+  Tabs,
   ActionMenu,
   ActivityLog,
   Alert,
@@ -267,6 +269,23 @@ assert.match(waveThreeFourUi, /Account menu for Ada Lovelace/)
 assert.match(waveThreeFourUi, /role="status"/)
 assert.equal((waveThreeFourUi.match(/<main/g) ?? []).length, 1)
 assert.equal((waveThreeFourUi.match(/<nav/g) ?? []).length, 1)
+
+const avatarTabsUi = renderToStaticMarkup(React.createElement('div', null,
+  React.createElement(Avatar, { name: 'Ada Lovelace', presence: 'away', presenceLabel: 'Away', size: 'lg' }),
+  React.createElement(Tabs, {
+    label: 'Open tabs',
+    defaultValue: 'pilot',
+    items: [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }],
+  }, 'Pilot'),
+))
+assert.match(avatarTabsUi, /<span aria-label="Ada Lovelace, Away" class="hl-avatar"[^>]*role="img"/)
+assert.match(avatarTabsUi, /data-presence="away"/)
+assert.match(avatarTabsUi, /data-size="lg"/)
+assert.match(avatarTabsUi, />AL</)
+assert.match(avatarTabsUi, /aria-label="Open tabs" class="hl-tabs__list" role="tablist"/)
+assert.equal((avatarTabsUi.match(/role="tab"/g) ?? []).length, 2)
+assert.match(avatarTabsUi, /role="tabpanel"/)
+assert.match(avatarTabsUi, /class="hl-tabs__close-selected"[^>]*>Close Pilot</)
 
 const searchableSelectUi = renderToStaticMarkup(React.createElement(SelectField, {
   name: 'search-status', accessibleName: 'Search status', searchable: true,

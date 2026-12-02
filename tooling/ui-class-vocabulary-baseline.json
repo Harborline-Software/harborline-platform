@@ -98,9 +98,5 @@
   ],
   "hlp.ui.text-area blazor": [
     "hl-text-area-wrap"
-  ],
-  "hlp.ui.tooltip blazor": [
-    "hl-tooltip",
-    "hl-tooltip--"
   ]
 }

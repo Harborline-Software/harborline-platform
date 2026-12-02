@@ -15,15 +15,30 @@ describe('Tabs React projection', () => {
     expect(outer.mock.results.map(result => result.value)).toEqual([false, false, false, true])
   })
 
-  it('names the close mark with the caller closeLabel', () => {
-    render(<Tabs closeLabel={label => `Fermer ${label}`} items={items} label="Onglets">Body</Tabs>)
-    expect(document.querySelector('.hl-tabs__close[aria-label="Fermer Pilot"]')).toHaveAttribute('title', 'Fermer Pilot')
+  it('names the close button with the caller closeLabel', () => {
+    render(<Tabs closeLabel={label => `Fermer ${label}`} defaultValue="pilot" items={items} label="Onglets">Body</Tabs>)
+    expect(screen.getByRole('button', { name: 'Fermer Pilot' })).toHaveClass('hl-tabs__close-selected')
   })
 
   it('renders the item icon hidden from assistive technology', () => {
     render(<Tabs items={[{ id: 'a', label: 'A', icon: <svg data-testid="icon" /> }]} label="Open tabs">Body</Tabs>)
     expect(screen.getByTestId('icon').parentElement).toHaveAttribute('aria-hidden', 'true')
     expect(screen.getByRole('tab', { name: 'A' })).toBeInTheDocument()
+  })
+
+  it('renders no slot wrapper for an absent, null or boolean slot', () => {
+    const { container } = render(<Tabs items={items} label="Open tabs" leading={false} trailing={null}>Body</Tabs>)
+    expect(container.querySelectorAll('.hl-tabs__leading, .hl-tabs__trailing')).toHaveLength(0)
+  })
+
+  it('withholds the default of Delete and Backspace only on a closable tab', () => {
+    const outer = vi.fn((event: React.KeyboardEvent) => event.defaultPrevented)
+    render(<div onKeyDown={outer}><Tabs defaultValue="tasks" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]} label="Open tabs" onClose={() => undefined}>Body</Tabs></div>)
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tasks' }), { key: 'Backspace' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tasks' }), { key: 'Delete' })
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Pilot' }), { key: 'Backspace' })
+    expect(outer.mock.results.map(result => result.value)).toEqual([false, false, true])
+    expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('data-handled-keys'))).toEqual(['ArrowLeft ArrowRight Home End', 'ArrowLeft ArrowRight Home End Delete Backspace'])
   })
 
   it('refuses duplicate ids', () => {

@@ -31,17 +31,20 @@
     /// <summary>Inside a control that already names the person: hidden from assistive technology.</summary>
     [Parameter] public bool Decorative { get; set; }
 
-    private string? failedSrc;
+    // The failure belongs to the source it happened on; any change of source tries the image again.
+    private string? failedSrc, lastSrc;
     private string Label => string.IsNullOrWhiteSpace(PresenceLabel) ? Name : $"{Name}, {PresenceLabel}";
 
     protected override void OnParametersSet()
     {
         if (string.IsNullOrWhiteSpace(Name)) throw new InvalidOperationException("avatar-name-required");
+        if (Src != lastSrc) { failedSrc = null; lastSrc = Src; }
     }
 
     private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
-    /// <summary>The first grapheme of the first and last name segments, or the first two of a single segment.</summary>
+    /// <summary>The first grapheme of the first and last name segments, or the first two of a single segment,
+    /// upper-cased with the locale-independent simple Unicode mapping (ToUpperInvariant keeps ß).</summary>
     public static string Initials(string name)
     {
         var segments = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);

@@ -88,7 +88,7 @@ describe('Tooltip React projection', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toMatch(/animation:\s*none/)
   })
-})
+
   it('sizes the bubble to its content on one line up to a 260px wrap width', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     const bubble = css.match(/\.hl-tooltip__content \{([^}]*)\}/)![1]
@@ -141,3 +141,4 @@ describe('Tooltip React projection', () => {
       'tooltip.quality.visual-parity',
     ])
   })
+})

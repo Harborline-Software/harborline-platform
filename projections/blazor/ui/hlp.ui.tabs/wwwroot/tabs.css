@@ -8,7 +8,7 @@
   --hl-tabs-text: var(--hl-foreground, CanvasText);
   --hl-tabs-muted: var(--hl-muted-foreground, color-mix(in srgb, CanvasText 62%, Canvas));
   --hl-tabs-hover: color-mix(in srgb, var(--hl-tabs-text) 8%, transparent);
-  --hl-tabs-focus: var(--hl-focus, Highlight);
+  --hl-tabs-focus: var(--hl-focus, color-mix(in srgb, CanvasText 72%, Canvas));
 }
 
 .hl-tabs {
@@ -20,6 +20,7 @@
 
 .hl-tabs__strip {
   align-items: center;
+  position: relative;
   background: var(--hl-tabs-strip);
   border-block-end: 1px solid var(--hl-tabs-line);
   display: flex;
@@ -116,6 +117,23 @@
 .hl-tabs__close:hover { background: var(--hl-tabs-hover); }
 .hl-tabs__close svg { block-size: 12px; inline-size: 12px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.75; }
 
+/* The close button for the selected tab: a real button outside the tablist, for assistive technology
+   (touch screen readers included). It is not a tab stop and stays visually hidden until it has focus. */
+.hl-tabs__close-selected {
+  background: var(--hl-tabs-selected);
+  border: 1px solid var(--hl-tabs-line);
+  border-radius: 6px;
+  color: var(--hl-tabs-text);
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  margin: 0 4px 4px;
+  padding: 2px 8px;
+}
+.hl-tabs__close-selected:not(:focus) { block-size: 1px; border: 0; clip-path: inset(50%); inline-size: 1px; margin: 0; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; }
+.hl-tabs__close-selected:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: 2px; }
+
 .hl-tabs__panel { min-block-size: 0; }
 .hl-tabs__panel:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
 
@@ -131,5 +149,6 @@
 @media (forced-colors: active) {
   .hl-tabs__tab[data-selected='true'] { box-shadow: none; outline: 1px solid CanvasText; }
   .hl-tabs__trigger:focus-visible,
+  .hl-tabs__close-selected:focus-visible,
   .hl-tabs__panel:focus-visible { outline-color: Highlight; }
 }

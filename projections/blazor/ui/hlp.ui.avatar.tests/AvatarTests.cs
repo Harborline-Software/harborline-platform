@@ -44,6 +44,8 @@ public sealed class AvatarTests : BunitContext
                 Assert.Equal(expected.GetProperty("image").GetBoolean(), cut.FindAll(".hl-avatar img").Count == 1);
                 Assert.Equal(expected.GetProperty("alt").GetString(), cut.Find(".hl-avatar img").GetAttribute("alt"));
                 Assert.Equal(expected.GetProperty("initials").GetBoolean(), cut.FindAll(".hl-avatar__initials").Count == 1);
+                var blank = Render<HarborlineAvatar>(p => p.Add(x => x.Name, input.GetProperty("name").GetString()!).Add(x => x.Src, input.GetProperty("blankSrc").GetString()));
+                Assert.Equal(expected.GetProperty("blankSrcImage").GetBoolean(), blank.FindAll("img").Count == 1);
                 return;
             }
             case "avatar.initials":
@@ -59,6 +61,8 @@ public sealed class AvatarTests : BunitContext
                 cut.Find("img").TriggerEvent("onerror", new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
                 Assert.Equal(expected.GetProperty("imageAfterError").GetBoolean(), cut.FindAll("img").Count == 1);
                 Assert.Equal(expected.GetProperty("initials").GetString(), cut.Find(".hl-avatar__initials").TextContent);
+                foreach (var src in Strings(input.GetProperty("retrySrc"))) cut.Render(p => p.Add(x => x.Src, src));
+                Assert.Equal(expected.GetProperty("retried").GetString(), cut.Find("img").GetAttribute("src"));
                 return;
             }
             case "avatar.presence":

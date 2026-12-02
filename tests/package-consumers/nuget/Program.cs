@@ -158,6 +158,19 @@ if (Enum.GetNames<SegmentedControlSize>() is not ["Sm", "Md", "Lg", "Touch"]
     || new SelectOption("active", "Active").Value != "active"
     || new UserIdentity("Ada Lovelace").Name != "Ada Lovelace")
     throw new InvalidOperationException("Packed wave-03-04 component vocabulary changed.");
+var packedAvatar = new Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar { Name = "Ada Lovelace", Presence = Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Away };
+var packedTabs = new HarborlineTabs { Label = "Open tabs", Items = [new HarborlineTabItem("tasks", "Tasks"), new HarborlineTabItem("pilot", "Pilot", Closable: true)] };
+if (typeof(Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineTabs).Assembly != typeof(HarborlineButton).Assembly
+    || packedAvatar.Size != Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarSize.Md
+    || Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar.Initials(packedAvatar.Name) != "AL"
+    || Enum.GetNames<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence>() is not ["None", "Online", "Away", "Busy", "Offline"]
+    || Enum.GetNames<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarSize>() is not ["Sm", "Md", "Lg", "Xl"]
+    || packedTabs.Activation != TabsActivation.Automatic
+    || packedTabs.Items.Count(item => item.Closable) != 1
+    || Enum.GetNames<TabsActivation>() is not ["Automatic", "Manual"]
+    || new UserIdentity("Ada Lovelace") { Presence = Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Online }.Presence != Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Online)
+    throw new InvalidOperationException("Packed Avatar or Tabs surface changed.");
 if (typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.ValueChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<string>)
     || typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.Values))?.PropertyType != typeof(IReadOnlyList<string>)
     || typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.ValuesChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<IReadOnlyList<string>>)

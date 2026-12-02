@@ -21,7 +21,7 @@
     "projections/react/ui/hlp.ui.user-menu/src/test-setup.ts": "097040beeb2cc914b87790306bc835eef4a06321fa3594a6938b6754641ac2ff",
     "projections/react/ui/hlp.ui.user-menu/tsconfig.build.json": "3f7142fce254a242373ef8bf98bb28048d17ed0864f0ea85b9fe7e4288b86869",
     "projections/react/ui/hlp.ui.user-menu/vitest.config.ts": "9a7e726b7419b09e573163a013817aea84c31f5207aba8424d187d85343eca48",
-    "specs/modules/ui/hlp.ui.user-menu/interface.yaml": "aa762b502f2a3f1f8825998a5fb73d6b5eb6a60e13ec2ed8cea1e4a163715776",
+    "specs/modules/ui/hlp.ui.user-menu/interface.yaml": "77939adbde6e5d3645e6b7ac73676fa7fa014ef77786ab9fb3ddd73212254d0e",
     "specs/modules/ui/hlp.ui.user-menu/quality.yaml": "a3b06d4dceeefa440d3dc8fd84096772a81b288d2ae35bc5b24911546bdfa66c",
     "specs/modules/ui/hlp.ui.user-menu/scenarios.json": "79b9ff1b042bc7e255c86cb1254c50c43347b37599a43e5f7f990950fa17d1b7",
     "specs/modules/ui/hlp.ui.user-menu/style.css": "6a053dfc12dcdf04bd905ddfcf2d5abd65c707558123f52dba2e3d13191ef1e4"

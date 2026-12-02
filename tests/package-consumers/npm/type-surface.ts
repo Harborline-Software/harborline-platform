@@ -1,5 +1,9 @@
 import type * as React from 'react'
 import {
+  Avatar,
+  Tabs,
+  type AvatarProps,
+  type TabsProps,
   Breadcrumb,
   Chart,
   Chat,
@@ -211,7 +215,9 @@ void [searchableSelectSurface, ordinarySelectSurface, multipleSelectSurface, wro
 const switchProps: SwitchProps = { checked: true, onCheckedChange() {}, accessibleName: 'Alerts' }
 const toastService: ToastService = createToastService()
 const toasterProps: ToasterProps = { service: toastService, maximumVisible: 3 }
-const userMenuProps: UserMenuProps = { identity: { name: 'Ada Lovelace' }, items: [] }
+const userMenuProps: UserMenuProps = { identity: { name: 'Ada Lovelace', presence: 'online' }, items: [] }
+const avatarProps: AvatarProps = { name: 'Ada Lovelace', presence: 'busy', size: 'xl', decorative: true }
+const tabsProps: TabsProps = { label: 'Open tabs', items: [{ id: 'pilot', label: 'Pilot', closable: true }], activation: 'manual', onClose() {} }
 const appLayoutProps: AppLayoutProps = { body: null, sideNavMode: 'auto', contentScroll: 'main' }
 const chartProps: ChartProps = { definition: { categories: ['Bay 1'], series: [{ name: 'Captured', values: [12] }] } }
 const chatProps: ChatProps = { messages: [], user: { name: 'Inspector' }, inputValue: '', onInputValueChange() {}, onSubmit() {} }
@@ -299,6 +305,10 @@ void [
   toasterProps,
   UserMenu,
   userMenuProps,
+  Avatar,
+  avatarProps,
+  Tabs,
+  tabsProps,
   AppLayout,
   appLayoutProps,
   Sheet,

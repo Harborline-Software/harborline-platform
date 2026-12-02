@@ -7,7 +7,7 @@
   --hl-tooltip-control-text: var(--hl-foreground, CanvasText);
   --hl-tooltip-control-hover: var(--hl-muted, color-mix(in srgb, CanvasText 8%, Canvas));
   --hl-tooltip-control-border: var(--hl-control-border, var(--hl-border, color-mix(in srgb, CanvasText 42%, Canvas)));
-  --hl-tooltip-focus: var(--hl-focus, Highlight);
+  --hl-tooltip-focus: var(--hl-focus, color-mix(in srgb, CanvasText 72%, Canvas));
 }
 
 .hl-tooltip__trigger {
