@@ -1,6 +1,6 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @inherits HarborlineComponentBase
-<div class="@CombineClasses("hl-card__header")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" data-hl-padding="@PaddingName" @attributes="AdditionalAttributes">@ChildContent</div>
+<div class="@CombineClasses("hl-card__header")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-padding="@PaddingName">@ChildContent</div>
 @code {
     [CascadingParameter] private HarborlineCardContext? Context { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }

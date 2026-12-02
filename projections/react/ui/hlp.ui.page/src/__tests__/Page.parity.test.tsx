@@ -13,4 +13,9 @@ describe('Page projection parity markup', () => {
     const { container } = render(<Page title="Campus tasks" titleAs="h2" sticky={false} bodyPadding="lg">Body</Page>)
     expect(container.innerHTML).toBe('<div class="hl-page"><header class="hl-page__header"><div class="hl-page__heading-copy"><h2 class="hl-page__title">Campus tasks</h2></div></header><section tabindex="0" class="hl-page__body" data-hl-padding="lg">Body</section></div>')
   })
+
+  it('emits no subtitle or actions container for null slots, as Blazor does', () => {
+    const { container } = render(<Page title="Campus tasks" subtitle={null} actions={null}>Body</Page>)
+    expect(container.innerHTML).toBe('<div class="hl-page"><header class="hl-page__header" data-hl-sticky="true"><div class="hl-page__heading-copy"><h1 class="hl-page__title">Campus tasks</h1></div></header><section tabindex="0" class="hl-page__body" data-hl-padding="md">Body</section></div>')
+  })
 })

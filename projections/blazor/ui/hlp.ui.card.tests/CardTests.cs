@@ -33,6 +33,15 @@ public sealed class CardTests : BunitContext
         Render<HarborlineCardContent>(p => p.AddChildContent("Body")).MarkupMatches("<div class=\"hl-card__content\" data-hl-flex=\"false\" data-hl-padding=\"md\">Body</div>");
     }
 
+    [Fact]
+    public void HostPaddingAttributeDoesNotOverrideTheCardContext()
+    {
+        var cut = Render<HarborlineCard>(p => p.Add(x => x.Padding, CardPadding.Large).AddChildContent<HarborlineCardHeader>(h => h.AddUnmatched("data-hl-padding", "none").AddChildContent("Header")).AddChildContent<HarborlineCardContent>(c => c.AddUnmatched("data-hl-padding", "none").AddUnmatched("data-hl-flex", "true").AddChildContent("Body")));
+        Assert.Equal("lg", cut.Find(".hl-card__header").GetAttribute("data-hl-padding"));
+        Assert.Equal("lg", cut.Find(".hl-card__content").GetAttribute("data-hl-padding"));
+        Assert.Equal("false", cut.Find(".hl-card__content").GetAttribute("data-hl-flex"));
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.card")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.card", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
