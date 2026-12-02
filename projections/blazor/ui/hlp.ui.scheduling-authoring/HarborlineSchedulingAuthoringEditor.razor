@@ -71,6 +71,11 @@
                     @if (entry is not null) { @Parameters($"{module.Label} parameters", Object(entry)["parameters"], next => ModuleParameters(module.Id, next), "module.parameters." + module.Id) }
                 </div>
             }
+            @foreach (var entry in Modules.Where(entry => !Catalogue.Modules.Any(module => module.Id == Text(Object(entry)["module"]))))
+            {
+                var moduleId = Text(Object(entry)["module"]);
+                <div><span>Unavailable module: @moduleId</span> <button type="button" aria-label="@($"Remove unavailable module {moduleId}")" @onclick="() => ToggleModule(moduleId, false)">Remove</button></div>
+            }
         </fieldset>
     </fieldset>
     <p>Supply is read from the shared availability runtime, from each Resource's own availability source. Configure that source in Booking, per Resource.</p>

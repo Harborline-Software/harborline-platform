@@ -136,6 +136,16 @@ public sealed class SchedulingAuthoringTests : BunitContext
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"name":"Inspection","problem_class":"None"}"""), actual));
     }
 
+    // Oracle: literal host body retains the admitted binding and name after removal.
+    [Fact(DisplayName = "scheduling-bound-2: removes an unavailable bound module without changing other bindings")]
+    public void RemoveUnavailableModule()
+    {
+        JsonObject actual = JsonNode.Parse("""{"name":"Inspection","modules":[{"module":"time_windows","parameters":{"slots":2}},{"module":"precedence","parameters":{"seed":7}}]}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.Catalogue, Catalogue).Add(x => x.ValueChanged, next => actual = next));
+        cut.Find("button[aria-label='Remove unavailable module time_windows']").Click();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"name":"Inspection","modules":[{"module":"precedence","parameters":{"seed":7}}]}"""), actual));
+    }
+
     // Oracle: literal word separator and supplied target; the pointer and target remain separate text tokens.
     [Fact(DisplayName = "scheduling-eng-19: long refusal targets retain the separator after their pointer")]
     public void LongRefusalTargetSeparator()

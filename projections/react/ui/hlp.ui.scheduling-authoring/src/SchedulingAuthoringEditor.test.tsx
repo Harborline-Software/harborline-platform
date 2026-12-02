@@ -359,6 +359,13 @@ describe('Schedule authoring', () => {
     fireEvent.change(screen.getByLabelText('Completion offset'), { target: { value: 'P2D' } })
     expect(actual).toEqual({ basis: { kind: 'completion_offset', offset: 'P2D' } })
   })
+  it('scheduling-bound-2: removes an unavailable bound module without changing other bindings', () => {
+    let actual: ScheduleBody = { name: 'Inspection', modules: [{ module: 'time_windows', parameters: { slots: 2 } }, { module: 'precedence', parameters: { seed: 7 } }] }
+    function Host() { const [body, setBody] = useState(actual); return <SchedulingAuthoringEditor value={body} catalogue={catalogue} onChange={next => { actual = next; setBody(next) }} /> }
+    render(<Host />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove unavailable module time_windows' }))
+    expect(actual).toEqual({ name: 'Inspection', modules: [{ module: 'precedence', parameters: { seed: 7 } }] })
+  })
   it('scheduling-bound-2 scheduling-bound-7: binds one admitted module and parameters without defaulting chain scope', () => {
     let actual: ScheduleBody = {}
     function Host() { const [body, setBody] = useState(actual); return <SchedulingAuthoringEditor value={body} catalogue={catalogue} onChange={next => { actual = next; setBody(next) }} /> }
