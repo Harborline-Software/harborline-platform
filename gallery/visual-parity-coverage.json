@@ -79,6 +79,7 @@
       "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
       "uncompared": [
         "avatar.content",
+        "avatar.photo",
         "avatar.sizes"
       ]
     },

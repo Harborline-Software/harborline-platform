@@ -116,6 +116,36 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "avatar.photo",
+      "name": "Photo",
+      "surface": "photo",
+      "sourceCaseIds": [
+        "avatar.image",
+        "avatar.image-error"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A photo fills the avatar at every size and keeps the presence dot; a photo address that fails to load falls back to the initials.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Avatar name=\"Morgan Ortiz\" size=\"sm\" src={PHOTO_A} presence=\"online\" presenceLabel=\"Online\" /><Avatar name=\"Priya Raman\" src={PHOTO_B} presence=\"away\" presenceLabel=\"Away\" /><Avatar name=\"Morgan Ortiz\" size=\"lg\" src={PHOTO_A} presence=\"busy\" presenceLabel=\"Busy\" /><Avatar name=\"Priya Raman\" size=\"xl\" src={PHOTO_B} presence=\"online\" presenceLabel=\"Online\" /><Avatar name=\"Sam Lee\" size=\"lg\" src=\"/gallery-missing-photo.png\" />",
+            "blazor": "<HarborlineAvatar Name=\"Morgan Ortiz\" Size=\"AvatarSize.Sm\" Src=\"@PhotoA\" Presence=\"AvatarPresence.Online\" PresenceLabel=\"Online\" /><HarborlineAvatar Name=\"Priya Raman\" Src=\"@PhotoB\" Presence=\"AvatarPresence.Away\" PresenceLabel=\"Away\" /><HarborlineAvatar Name=\"Morgan Ortiz\" Size=\"AvatarSize.Lg\" Src=\"@PhotoA\" Presence=\"AvatarPresence.Busy\" PresenceLabel=\"Busy\" /><HarborlineAvatar Name=\"Priya Raman\" Size=\"AvatarSize.Xl\" Src=\"@PhotoB\" Presence=\"AvatarPresence.Online\" PresenceLabel=\"Online\" /><HarborlineAvatar Name=\"Sam Lee\" Size=\"AvatarSize.Lg\" Src=\"/gallery-missing-photo.png\" />",
+            "rationale": "The closed control vocabulary has no avatar control; the scenario renders photo avatars directly, with PHOTO_A and PHOTO_B the gallery's illustrated SVG portraits."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }
