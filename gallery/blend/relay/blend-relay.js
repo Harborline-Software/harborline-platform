@@ -18,7 +18,7 @@
     }
   }
   // Must match GALLERY_ORIGIN in gallery/blend/blend.mjs; tooling/tests/gallery-blend.test.mjs checks.
-  const GALLERY_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost):61\d\d$/
+  const GALLERY_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}$/
   let parentOrigin = null
   let role = null
   const send = message => host.postMessage({blend: true, ...message}, parentOrigin)
@@ -68,7 +68,14 @@
   }, true)
   for (const type of ['keydown', 'keyup']) {
     window.addEventListener(type, event => {
-      if (role === 'source') send({type: 'input', event: {kind: 'key', type, key: event.key, code: event.code, repeat: event.repeat, ...modifiers(event)}})
+      if (role !== 'source') return
+      // Ctrl+K is the blend page's Find shortcut: hand it to the page rather than to either story.
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        if (type === 'keydown') send({type: 'find'})
+        return
+      }
+      send({type: 'input', event: {kind: 'key', type, key: event.key, code: event.code, repeat: event.repeat, ...modifiers(event)}})
     }, true)
   }
   // Synthetic keys insert no text, so edits travel as the resulting value.
@@ -173,7 +180,13 @@
       send({type: 'ready'})
     }
     else if (parentOrigin !== event.origin) return
-    else if (message.type === 'index') send({type: 'index', index: await readIndex()})
+    else if (message.type === 'index') {
+      try {
+        send({type: 'index', index: await readIndex()})
+      } catch (error) {
+        send({type: 'error', message: String(error?.message ?? error)})
+      }
+    }
     else if (message.type === 'replay' && role === 'sink') replay(message.event)
   })
 })()

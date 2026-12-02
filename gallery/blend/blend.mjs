@@ -1,9 +1,9 @@
 // Pure helpers for the blended gallery page. The page imports this module in the browser and
 // tooling/tests/gallery-blend.test.mjs imports it in Node.
 
-// Origins allowed to talk to the blend page and the preview relays: the localhost gallery ports
-// (6106 React, 6107 Blazor, 6108 blend, and side-by-side runs on other 61xx ports).
-export const GALLERY_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost):61\d\d$/
+// Origins allowed to talk to the blend page and the preview relays: plain-http loopback on any
+// port, since HARBORLINE_GALLERY_*_PORT can move each gallery anywhere.
+export const GALLERY_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{1,5}$/
 
 export const isGalleryOrigin = origin => GALLERY_ORIGIN.test(origin)
 

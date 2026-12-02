@@ -57,13 +57,16 @@ test('the matrix is a 20-value feColorMatrix that keeps alpha', () => {
   assert.deepEqual(values.slice(15), [0, 0, 0, 1, 0])
 })
 
-test('only localhost gallery ports pass the origin check', () => {
+test('only plain-http loopback origins pass the origin check', () => {
   assert.equal(isGalleryOrigin('http://127.0.0.1:6108'), true)
   assert.equal(isGalleryOrigin('http://localhost:6116'), true)
-  assert.equal(isGalleryOrigin('http://127.0.0.1:8080'), false)
+  assert.equal(isGalleryOrigin('http://127.0.0.1:6206'), true)
+  assert.equal(isGalleryOrigin('http://127.0.0.1:7000'), true)
+  assert.equal(isGalleryOrigin('http://127.0.0.1'), false)
+  assert.equal(isGalleryOrigin('http://127.0.0.1:6108.evil.test'), false)
   assert.equal(isGalleryOrigin('https://127.0.0.1:6108'), false)
   assert.equal(isGalleryOrigin('http://evil.test:6108'), false)
-  assert.equal(isGalleryOrigin('http://127.0.0.1:61080'), false)
+  assert.equal(isGalleryOrigin('http://127.0.0.1:610800'), false)
   assert.equal(isGalleryOrigin('null'), false)
 })
 

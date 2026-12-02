@@ -50,9 +50,10 @@ function serveBlend() {
   const root = fileURLToPath(new URL('../gallery/blend/', import.meta.url))
   const types = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript' }
   const server = createServer(async (request, response) => {
-    const path = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname)
-    const file = resolve(root, `.${path.endsWith('/') ? `${path}index.html` : path}`)
     try {
+      // Inside the try: a malformed escape such as /%E0 must answer 404, not crash every gallery.
+      const path = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname)
+      const file = resolve(root, `.${path.endsWith('/') ? `${path}index.html` : path}`)
       if (!file.startsWith(root.endsWith(sep) ? root : root + sep)) throw new Error('outside gallery/blend')
       const body = await readFile(file)
       response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)

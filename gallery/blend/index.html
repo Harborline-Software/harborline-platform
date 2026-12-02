@@ -117,7 +117,18 @@
         indexes[host] = message.index
         if (indexes.react && indexes.blazor) showStories()
       }
-      else if (message.type === 'input' && host === 'react') post('blazor', {type: 'replay', event: message.event})    })
+      else if (message.type === 'error' && !indexes[host]) {
+        const retry = element('button', {type: 'button', textContent: 'Retry'})
+        retry.addEventListener('click', () => {
+          $('#status').textContent = `Waiting for ${hosts[host]}…`
+          post(host, {type: 'index'})
+        })
+        $('#status').replaceChildren(`Could not read the ${host} story index from ${hosts[host]}: ${message.message} `, retry)
+      }
+      else if (message.type === 'input' && host === 'react') post('blazor', {type: 'replay', event: message.event})
+      // Ctrl+K pressed inside the React preview: the relay keeps it there and asks for Find instead.
+      else if (message.type === 'find' && host === 'react') focusSearch()
+    })
 
     const keyOf = pair => `${pair.title}/${pair.name}`
     const element = (tag, {dataset = {}, ...props} = {}, ...children) => {
@@ -164,6 +175,10 @@
     function openStory() {
       const wanted = decodeURIComponent(location.hash.slice(1))
       const pair = pairs.find(candidate => keyOf(candidate) === wanted) ?? pairs[0]
+      if (!pair) {
+        $('#status').textContent = 'No stories pair up between the two hosts; see the unpaired list.'
+        return
+      }
       for (const link of document.querySelectorAll('.story')) {
         const current = link.dataset.key === keyOf(pair)
         if (current) {
@@ -191,14 +206,20 @@
         if (query) component.open = matches > 0
         shown += matches
       }
-      for (const group of document.querySelectorAll('.group')) group.hidden = !group.querySelector('.component:not([hidden])')
+      for (const group of document.querySelectorAll('.group')) {
+        group.hidden = !group.querySelector('.component:not([hidden])')
+        if (query && !group.hidden && 'open' in group) group.open = true
+      }
       $('#empty').hidden = shown > 0
     })
+    function focusSearch() {
+      $('#search').focus()
+      $('#search').select()
+    }
     window.addEventListener('keydown', event => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        $('#search').focus()
-        $('#search').select()
+        focusSearch()
       }
     })
 
