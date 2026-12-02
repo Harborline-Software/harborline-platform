@@ -158,6 +158,56 @@ public sealed class AppShellRev7ResizeTests : BunitContext
         Assert.Equal(new[] { ("start-sidebar", 300.0), ("end-panel", 520.0) }, resizes);
     }
 
+    // What app-shell-rev7.js splitStart reads when a drag or key starts: [direction, rendered size], the direction -1 when the
+    // computed direction is rtl.
+    private BunitJSModuleInterop? module;
+
+    private void SplitStart(string pane, double direction, double size) =>
+        (module ??= JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js"))
+            .Setup<double[]>("splitStart", i => (string?)i.Arguments[1] == pane).SetResult([direction, size]);
+
+    [Fact]
+    public void Drags_and_arrows_mirror_when_an_ancestor_sets_right_to_left_and_the_shell_passes_no_dir()
+    {
+        SplitStart("start-sidebar", -1, 0);
+        SplitStart("end-panel", -1, 0);
+        var cut = Shell();
+        Drag(cut, "start-sidebar", 0, -40);
+        Drag(cut, "end-panel", 0, 40);
+        Split(cut, "start-sidebar").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Equal(new[] { ("start-sidebar", 300.0), ("end-panel", 520.0), ("start-sidebar", 244.0) }, resizes);
+    }
+
+    [Fact]
+    public void A_handle_starts_from_the_rendered_size_when_the_host_passes_none_and_from_the_passed_size_when_it_does()
+    {
+        SplitStart("rail", 1, 300);
+        SplitStart("start-sidebar", 1, 320);
+        SplitStart("end-panel", 1, 600);
+        SplitStart("bottom-panel", 1, 300);
+        var cut = Shell(p => p.Add(x => x.Style, "--hl-app-shell-sidebar-size: 320px").Add(x => x.PanelWidth, 500));
+        Split(cut, "rail").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Split(cut, "start-sidebar").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Split(cut, "end-panel").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft" });
+        Split(cut, "bottom-panel").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
+        Drag(cut, "start-sidebar", 0, 10);
+        Assert.Equal(new[] { ("rail", 316.0), ("start-sidebar", 336.0), ("end-panel", 516.0), ("bottom-panel", 316.0), ("start-sidebar", 330.0) }, resizes);
+    }
+
+    [Fact]
+    public async Task A_pointerup_before_splitStart_resolves_ends_the_drag()
+    {
+        var pending = (module ??= JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js"))
+            .Setup<double[]>("splitStart", i => (string?)i.Arguments[1] == "start-sidebar");
+        var cut = Shell();
+        var down = Split(cut, "start-sidebar").PointerDownAsync(new PointerEventArgs { Button = 0, PointerId = 1, ClientX = 0 });
+        await Split(cut, "start-sidebar").PointerUpAsync(new PointerEventArgs { PointerId = 1 });
+        pending.SetResult([1, 0]);
+        await down;
+        await Split(cut, "start-sidebar").PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 40 });
+        Assert.Empty(resizes);
+    }
+
     [Fact]
     public void Moves_from_another_pointer_or_after_release_are_ignored()
     {
