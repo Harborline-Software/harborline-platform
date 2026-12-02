@@ -74,7 +74,8 @@ public sealed class UserMenuTests : BunitContext
     // [JSInvokable] entry points (user-menu.js observes them in a browser). projection-equivalence
     // compares lanes; rtl-touch asserts the touch marker and direction, the 44px minimum being
     // stylesheet behaviour. An unknown case id fails.
-    private static readonly string[] Unasserted=["user-menu.projection-equivalence"];
+    // viewport-contained is user-menu.js arithmetic, run against this fixture by conformance/hlp.ui.user-menu/user-menu-position.test.mjs.
+    private static readonly string[] Unasserted=["user-menu.projection-equivalence","user-menu.viewport-contained"];
     private (IRenderedComponent<HarborlineUserMenu> Cut,BunitJSModuleInterop Module,List<bool> Changes) Menu(IReadOnlyList<UserMenuEntry> items,Action<ComponentParameterCollectionBuilder<HarborlineUserMenu>>? more=null,UserIdentity? identity=null,bool open=false)
     {
         var module=JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/user-menu.js");module.Mode=JSRuntimeMode.Loose;var changes=new List<bool>();
@@ -339,6 +340,25 @@ public sealed class UserMenuTests : BunitContext
                 Capture(()=>Menu([new UserMenuEntry("docs",UserMenuEntryKind.Link,"Docs")]));
                 Assert.Equal("link-without-destination",input.GetProperty("invalidEntry").GetString());
                 Assert.Equal(Strings(expected.GetProperty("errors")),errors.ToArray());
+                break;
+            }
+            case "user-menu.top-layer":
+            {
+                // bUnit has no top layer: the surface carries popover and user-menu.js places it once per opening.
+                var (cut,module,_)=Menu([Act("profile","Profile")],open:input.GetProperty("open").GetBoolean());
+                var surface=cut.Find(".hl-user-menu__surface");
+                Assert.Equal(expected.GetProperty("popover").GetString(),surface.GetAttribute("popover"));
+                Assert.Equal(expected.GetProperty("showPopoverCalls").GetInt32(),module.Invocations["place"].Count);
+                Assert.Equal(expected.GetProperty("surfaceInsideRoot").GetBoolean(),cut.Find(".hl-user-menu").Contains(surface));
+                break;
+            }
+            case "user-menu.surface-theme":
+            {
+                // The stylesheet is byte-identical to React's, whose jsdom test also renders it inside the host rule.
+                var css=File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../../../","projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.css")));
+                var rule=System.Text.RegularExpressions.Regex.Match(css,@"\.hl-user-menu__surface\{([^}]*)\}").Groups[1].Value.Split(';');
+                Assert.Contains($"background:{expected.GetProperty("surface").GetProperty("background").GetString()}",rule);
+                Assert.Contains($"color:{expected.GetProperty("surface").GetProperty("color").GetString()}",rule);
                 break;
             }
             default:

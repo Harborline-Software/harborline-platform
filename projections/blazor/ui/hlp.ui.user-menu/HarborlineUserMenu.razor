@@ -15,7 +15,7 @@
   </button>
   @if (CurrentOpen)
   {
-    <div @ref="Panel" id="@PanelId" role="@(HasCustom ? "dialog" : "menu")" aria-label="@L.Panel"
+    <div @ref="Panel" id="@PanelId" popover="manual" role="@(HasCustom ? "dialog" : "menu")" aria-label="@L.Panel"
          class="hl-user-menu__surface" data-placement="@PlacementToken" data-alignment="@AlignmentToken" @onkeydown="HandleKeyAsync">
       <header class="hl-user-menu__identity"><strong>@Identity.Name</strong>@if(Identity.Email is not null){<span>@Identity.Email</span>}@if(Identity.Role is not null){<span>@Identity.Role</span>}</header>
       <div class="hl-user-menu__items">
@@ -97,7 +97,7 @@
   private ElementReference Root, Trigger, Panel;
   private DotNetObjectReference<HarborlineUserMenu>? reference;
   private IJSObjectReference? module;
-  private long outsideId, keysId;
+  private long outsideId, keysId, placedId;
   private string PanelId { get; } = $"hl-user-menu-{Guid.NewGuid():N}";
   private bool HasCustom => Items.Any(item => item.Kind == UserMenuEntryKind.Custom);
   private string PlacementToken => Placement.ToString().ToLowerInvariant();
@@ -141,12 +141,14 @@
       await EnsureModuleAsync();
       outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
       keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
+      placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
       await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom);
     }
     else
     {
       if(module is not null&&outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}
       if(module is not null&&keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}
+      if(module is not null&&placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}
       if(restoreFocusOnClose&&module is not null)await module.InvokeVoidAsync("focus",Trigger);
       restoreFocusOnClose=false;
     }
@@ -170,5 +172,5 @@
   [JSInvokable] public Task OnEscapeKey()=>RequestAsync(false,true);
   // Tab out from the page body (the focused item was already removed): close without taking focus back.
   [JSInvokable] public Task OnTabOut()=>RequestAsync(false,false);
-  public async ValueTask DisposeAsync(){if(module is not null){try{if(outsideId!=0)await module.InvokeVoidAsync("disposeOutside",outsideId);if(keysId!=0)await module.InvokeVoidAsync("disposeKeys",keysId);await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
+  public async ValueTask DisposeAsync(){if(module is not null){try{if(outsideId!=0)await module.InvokeVoidAsync("disposeOutside",outsideId);if(keysId!=0)await module.InvokeVoidAsync("disposeKeys",keysId);if(placedId!=0)await module.InvokeVoidAsync("unplace",placedId);await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
 }

@@ -85,6 +85,40 @@ function resolveLabels(overrides: Partial<UserMenuLabels> | undefined, t: Transl
   }
 }
 
+type Rect = { left: number; top: number; right: number; bottom: number }
+type Size = { width: number; height: number }
+// The open surface sits in the top layer at fixed coordinates: the placement and alignment rules
+// against the trigger, then clamped 8px inside the viewport, as the Tooltip clamps its bubble.
+// Must match positionSurface in the Blazor lane's user-menu.js (fixture user-menu.viewport-contained).
+const viewportMargin = 8
+export function positionSurface(trigger: Rect, surface: Size, viewport: Size, placement: 'top' | 'bottom', alignment: 'inline-start' | 'center' | 'inline-end', rtl: boolean) {
+  const left = alignment === 'center' ? trigger.left + (trigger.right - trigger.left - surface.width) / 2
+    : (alignment === 'inline-start') !== rtl ? trigger.left : trigger.right - surface.width
+  const top = placement === 'top' ? trigger.top - viewportMargin - surface.height : trigger.bottom + viewportMargin
+  const clamp = (start: number, size: number, limit: number) => Math.max(viewportMargin, Math.min(start, limit - viewportMargin - size))
+  return { left: clamp(left, surface.width, viewport.width), top: clamp(top, surface.height, viewport.height) }
+}
+
+// Shows the surface as a manual popover (no ancestor's overflow clips the top layer) and keeps it
+// placed while open. Removing the surface from the document takes it out of the top layer.
+function placeSurface(surface: HTMLElement, trigger: HTMLElement, placement: 'top' | 'bottom', alignment: 'inline-start' | 'center' | 'inline-end') {
+  surface.showPopover?.()
+  const update = () => {
+    const { width, height } = surface.getBoundingClientRect()
+    const root = document.documentElement
+    const { left, top } = positionSurface(trigger.getBoundingClientRect(), { width, height }, { width: root.clientWidth, height: root.clientHeight }, placement, alignment, getComputedStyle(trigger).direction === 'rtl')
+    surface.style.left = `${left}px`
+    surface.style.top = `${top}px`
+  }
+  update()
+  window.addEventListener('scroll', update, true)
+  window.addEventListener('resize', update)
+  return () => {
+    window.removeEventListener('scroll', update, true)
+    window.removeEventListener('resize', update)
+  }
+}
+
 export function userInitials(name: string) {
   return avatarInitials(name)
 }
@@ -138,6 +172,11 @@ export function UserMenu({
     document.addEventListener('pointerdown', onPointerDown)
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open, requestOpen])
+
+  React.useLayoutEffect(() => {
+    if (!open || !panelRef.current || !triggerRef.current) return
+    return placeSurface(panelRef.current, triggerRef.current, placement, alignment)
+  }, [open, placement, alignment])
 
   React.useEffect(() => {
     if (!open) return
@@ -221,7 +260,7 @@ export function UserMenu({
         <span className="hl-user-menu__trigger-name">{identity.name}</span>
       </button>
       {open ? (
-        <div ref={panelRef} id={surfaceId} role={customPattern ? 'dialog' : 'menu'} aria-label={labels.panel} className="hl-user-menu__surface" data-placement={placement} data-alignment={alignment} onKeyDown={onPanelKeyDown}>
+        <div ref={panelRef} id={surfaceId} popover="manual" role={customPattern ? 'dialog' : 'menu'} aria-label={labels.panel} className="hl-user-menu__surface" data-placement={placement} data-alignment={alignment} onKeyDown={onPanelKeyDown}>
           <header className="hl-user-menu__identity">
             <strong>{identity.name}</strong>{identity.email ? <span>{identity.email}</span> : null}{identity.role ? <span>{identity.role}</span> : null}
           </header>
