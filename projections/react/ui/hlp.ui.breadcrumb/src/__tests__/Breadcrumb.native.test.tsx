@@ -55,6 +55,14 @@ describe('Breadcrumb React projection', () => {
     expect(css).toContain('@media (forced-colors: active)')
   })
 
+  it('lets a long leading slot shrink and wrap inside a narrow host', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const leading = css.match(/\n\.hl-breadcrumb__leading \{([^}]*)\}/)?.[1] ?? ''
+    expect(leading).toContain('flex: 0 1 auto;')
+    expect(leading).toContain('min-inline-size: 0;')
+    expect(leading).toContain('overflow-wrap: anywhere;')
+  })
+
   it('renders no leading slot for a boolean or null leading, and no current-item data attribute', () => {
     for (const leading of [false, true, null]) {
       const { container, unmount } = render(<Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Item' }]} leading={leading} />)
