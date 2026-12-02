@@ -124,6 +124,27 @@ describe('Tooltip React projection', () => {
     vi.restoreAllMocks()
   })
 
+  it('contains an open bubble again when the viewport resizes or scrolls, until it closes', () => {
+    let rect = { left: 100, right: 300, top: 20, bottom: 44 }
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(768)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect as DOMRect)
+    const { rerender } = render(<Tooltip content="Details" open><button type="button">Trigger</button></Tooltip>)
+    const bubble = screen.getByRole('tooltip')
+    expect(bubble.style.translate).toBe('')
+    rect = { left: 900, right: 1100, top: 20, bottom: 44 }
+    fireEvent(window, new Event('resize'))
+    expect(bubble.style.translate).toBe('-84px 0px')
+    rect = { left: -40, right: 180, top: 20, bottom: 44 }
+    fireEvent.scroll(document)
+    expect(bubble.style.translate).toBe('48px 0px')
+    rerender(<Tooltip content="Details" open={false}><button type="button">Trigger</button></Tooltip>)
+    rect = { left: 900, right: 1100, top: 20, bottom: 44 }
+    fireEvent(window, new Event('resize'))
+    expect(bubble.style.translate).toBe('48px 0px')
+    vi.restoreAllMocks()
+  })
+
   it('consumes every frozen quality case', () => {
     expect([...new Set(qualityCases.map(value => value.id))]).toEqual([
       'tooltip.quality.relationship',

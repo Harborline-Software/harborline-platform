@@ -32,8 +32,8 @@ function overflowShift(start: number, end: number, limit: number): number {
 }
 
 // Keeps an open bubble inside the viewport: it is measured where the side rule placed it and moved
-// back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge.
-// ponytail: measured once on open; a page that scrolls under an open tooltip is not re-clamped.
+// back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge; again on
+// every viewport resize or scroll while it is open.
 function containInViewport(bubble: HTMLElement) {
   bubble.style.translate = ''
   const rect = bubble.getBoundingClientRect()
@@ -94,7 +94,16 @@ export function Tooltip({
 
   const bubble = React.useRef<HTMLSpanElement>(null)
   React.useLayoutEffect(() => {
-    if (visible && bubble.current) containInViewport(bubble.current)
+    const element = bubble.current
+    if (!visible || !element) return
+    const contain = () => containInViewport(element)
+    contain()
+    window.addEventListener('resize', contain)
+    window.addEventListener('scroll', contain, true)
+    return () => {
+      window.removeEventListener('resize', contain)
+      window.removeEventListener('scroll', contain, true)
+    }
   }, [visible, side, content])
 
   const childCount = React.Children.count(children)

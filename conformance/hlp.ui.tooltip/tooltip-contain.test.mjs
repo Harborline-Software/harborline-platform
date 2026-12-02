@@ -25,4 +25,23 @@ describe('Tooltip Blazor viewport containment', () => {
     contain(element)
     expect(element.style.translate).toBe(translate)
   })
+
+  it('contains an open bubble again when the viewport resizes or scrolls, until it is removed', () => {
+    let rect = { left: 100, right: 300, top: 20, bottom: 44 }
+    const element = document.createElement('span')
+    element.getBoundingClientRect = () => rect
+    document.body.append(element)
+    contain(element)
+    expect(element.style.translate).toBe('')
+    rect = { left: 900, right: 1100, top: 20, bottom: 44 }
+    window.dispatchEvent(new Event('resize'))
+    expect(element.style.translate).toBe('-84px 0px')
+    rect = { left: -40, right: 180, top: 20, bottom: 44 }
+    document.dispatchEvent(new Event('scroll'))
+    expect(element.style.translate).toBe('48px 0px')
+    element.remove()
+    rect = { left: 900, right: 1100, top: 20, bottom: 44 }
+    window.dispatchEvent(new Event('resize'))
+    expect(element.style.translate).toBe('48px 0px')
+  })
 })

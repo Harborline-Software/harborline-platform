@@ -1,7 +1,8 @@
 // Keeps an open tooltip bubble inside the viewport: it is measured where the side rule placed it and
-// moved back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge.
-// ponytail: measured once on open; a page that scrolls under an open tooltip is not re-clamped.
+// moved back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge; again on
+// every viewport resize or scroll while it is open.
 const margin = 8
+const watched = new WeakSet()
 
 function shift(start, end, limit) {
   if (start < margin) return margin - start
@@ -11,6 +12,21 @@ function shift(start, end, limit) {
 
 export function contain(bubble) {
   if (!bubble) return
+  measure(bubble)
+  if (watched.has(bubble)) return
+  watched.add(bubble)
+  // ponytail: the closing render removes the bubble, and the listeners drop themselves at the next
+  // resize or scroll; a connection handle to dispose on close if that lag ever matters.
+  const again = () => {
+    if (bubble.isConnected) return measure(bubble)
+    window.removeEventListener('resize', again)
+    window.removeEventListener('scroll', again, true)
+  }
+  window.addEventListener('resize', again)
+  window.addEventListener('scroll', again, true)
+}
+
+function measure(bubble) {
   bubble.style.translate = ''
   const rect = bubble.getBoundingClientRect()
   const x = shift(rect.left, rect.right, window.innerWidth)
