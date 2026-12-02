@@ -1,0 +1,15 @@
+@if (Face is null) { <span class="hl-gallery-avatar" data-size="@Size" aria-hidden="true">@Initials</span> }
+else { <img class="hl-gallery-avatar" data-size="@Size" src="@Faces[Face.Value]" alt="" /> }
+@code {
+  // T-1317: the illustrated portraits CardExamples.tsx draws, built from the same template and colours.
+  private static string Portrait(string bg, string skin, string hair, string shirt) => $"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23{bg}'/%3E%3Cpath d='M10 64c2-13 11-19 22-19s20 6 22 19z' fill='%23{shirt}'/%3E%3Ccircle cx='32' cy='29' r='12' fill='%23{skin}'/%3E%3Cpath d='M19 28c-1-10 5-16 13-16s14 6 13 16c-3-6-8-8-13-8s-10 2-13 8z' fill='%23{hair}'/%3E%3C/svg%3E";
+  private static readonly string[] Faces = [
+    Portrait("3b5b7a", "f1c7a5", "5a3825", "2f6f4f"), Portrait("6b4a7a", "c98b62", "1f1a17", "c06a3a"),
+    Portrait("2f6b6b", "8d5a3b", "151210", "3f5fa8"), Portrait("7a5a2f", "f3d6bf", "c9a35a", "7b3b5b"),
+    Portrait("4a5d2f", "e0a98a", "7a3b22", "2d4b6b"), Portrait("5a3b3b", "6e4a33", "2a2a2a", "8a8a3a"),
+    Portrait("2f4a6b", "f0c9b0", "3a2a22", "a84a4a"), Portrait("3b3b5a", "b07a56", "d8d0c8", "4a7a5a"),
+  ];
+  [Parameter] public int? Face { get; set; }
+  [Parameter] public string? Initials { get; set; }
+  [Parameter] public string? Size { get; set; }
+}

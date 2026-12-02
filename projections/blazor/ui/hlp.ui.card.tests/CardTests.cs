@@ -26,6 +26,32 @@ public sealed class CardTests : BunitContext
         Assert.DoesNotContain("style", cut.Markup);
     }
 
+    // T-1317: the React lane (Card.parity.test.tsx) asserts these same literals.
+    [Fact]
+    public void FrameTreatmentsHeaderSlotsAndFooterMatchTheSharedLiteral()
+    {
+        var cut = Render<HarborlineCard>(p => p.Add(x => x.Tone, CardTone.Success).Add(x => x.AccentEdge, true).Add(x => x.Dashed, true).Add(x => x.Interactive, true).Add(x => x.Selected, true)
+            .AddChildContent<HarborlineCardHeader>(h => h
+                .AddChildContent<HarborlineCardMedia>(m => m.Add(x => x.Ring, true).AddChildContent("M"))
+                .AddChildContent<HarborlineCardOverline>(o => o.AddChildContent("Grounds"))
+                .AddChildContent<HarborlineCardTitle>(t => t.Add(x => x.Overline, true).AddChildContent("Access"))
+                .AddChildContent<HarborlineCardDescription>(d => d.Add(x => x.Lines, 2).AddChildContent("Two lines"))
+                .AddChildContent<HarborlineCardActions>(a => a.AddChildContent("A")))
+            .AddChildContent<HarborlineCardContent>(c => c.AddChildContent("Body"))
+            .AddChildContent<HarborlineCardFooter>(f => f.AddChildContent("Foot")));
+        cut.MarkupMatches("<div class=\"hl-card\" data-hl-variant=\"outlined\" data-hl-padding=\"md\" data-hl-orientation=\"vertical\" data-hl-separators=\"false\" data-hl-tone=\"success\" data-hl-accent-edge=\"true\" data-hl-dashed=\"true\" data-hl-interactive=\"true\" data-hl-selected=\"true\"><div class=\"hl-card__header\" data-hl-padding=\"md\"><div class=\"hl-card__media\" data-hl-ring=\"true\">M</div><p class=\"hl-card__overline\">Grounds</p><h3 class=\"hl-card__title\" data-hl-overline=\"true\">Access</h3><p class=\"hl-card__description\" data-hl-clamp=\"2\">Two lines</p><div class=\"hl-card__actions\">A</div></div><div class=\"hl-card__content\" data-hl-flex=\"false\" data-hl-padding=\"md\">Body</div><div class=\"hl-card__footer\" data-hl-padding=\"md\">Foot</div></div>");
+        Assert.DoesNotContain("style", cut.Markup);
+    }
+
+    [Fact]
+    public void PlainRegionsOmitOptionalAttributes()
+    {
+        Render<HarborlineCardMedia>(p => p.AddChildContent("M")).MarkupMatches("<div class=\"hl-card__media\">M</div>");
+        Render<HarborlineCardDescription>(p => p.AddChildContent("D")).MarkupMatches("<p class=\"hl-card__description\">D</p>");
+        Render<HarborlineCardFooter>(p => p.AddChildContent("F")).MarkupMatches("<div class=\"hl-card__footer\" data-hl-padding=\"md\">F</div>");
+        Render<HarborlineCard>(p => p.AddChildContent("Body")).MarkupMatches("<div class=\"hl-card\" data-hl-variant=\"outlined\" data-hl-padding=\"md\" data-hl-orientation=\"vertical\" data-hl-separators=\"false\">Body</div>");
+    }
+
     [Fact]
     public void RegionsOutsideACardDefaultToMediumPadding()
     {

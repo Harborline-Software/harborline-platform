@@ -1,14 +1,15 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @inherits HarborlineComponentBase
-@if (Level == 1) { <h1 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</h1> }
-else if (Level == 2) { <h2 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</h2> }
-else if (Level == 3) { <h3 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</h3> }
-else if (Level == 4) { <h4 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</h4> }
-else if (Level == 5) { <h5 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</h5> }
-else if (Level == 6) { <h6 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</h6> }
+@if (Level == 1) { <h1 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-overline="@(Overline ? "true" : null)">@ChildContent</h1> }
+else if (Level == 2) { <h2 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-overline="@(Overline ? "true" : null)">@ChildContent</h2> }
+else if (Level == 3) { <h3 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-overline="@(Overline ? "true" : null)">@ChildContent</h3> }
+else if (Level == 4) { <h4 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-overline="@(Overline ? "true" : null)">@ChildContent</h4> }
+else if (Level == 5) { <h5 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-overline="@(Overline ? "true" : null)">@ChildContent</h5> }
+else if (Level == 6) { <h6 class="@CombineClasses("hl-card__title")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-overline="@(Overline ? "true" : null)">@ChildContent</h6> }
 
 @code {
     [Parameter] public int Level { get; set; } = 3;
+    [Parameter] public bool Overline { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     protected override void OnParametersSet() { if (Level is < 1 or > 6) throw new InvalidOperationException("heading-level-invalid"); }
 }

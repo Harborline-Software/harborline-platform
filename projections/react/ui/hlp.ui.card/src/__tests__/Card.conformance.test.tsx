@@ -3,12 +3,16 @@ import { describe, expect, it } from 'vitest'
 
 import {
   Card,
+  CardActions,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
+  CardMedia,
+  CardOverline,
   CardTitle,
   type CardPadding,
+  type CardTone,
   type CardVariant,
 } from '../Card'
 import { fixture, sharedCases } from './fixtures'
@@ -25,6 +29,8 @@ describe('Card revision-1 shared fixtures', () => {
       'card.region-composition',
       'card.react-compatibility-facades',
       'card.host-attributes',
+      'card.frame-treatments',
+      'card.header-slots',
       'card.projection-equivalence',
     ])
   })
@@ -125,6 +131,47 @@ describe('Card revision-1 shared fixtures', () => {
     render(<Card className="consumer" data-case="card" data-testid="card"><CardContent>Body</CardContent></Card>)
     expect(screen.getByTestId('card')).toHaveClass('hl-card', 'consumer')
     expect(screen.getByTestId('card')).toHaveAttribute('data-case', 'card')
+  })
+
+  it('card.frame-treatments', () => {
+    const value = fixture(sharedCases, 'card.frame-treatments')
+    const { rerender } = render(<Card data-testid="card"><CardContent>Body</CardContent></Card>)
+    for (const attribute of Object.values(value.expected.attributes as Record<string, string>)) {
+      expect(screen.getByTestId('card')).not.toHaveAttribute(attribute)
+    }
+    for (const tone of value.input.tones as CardTone[]) {
+      rerender(<Card data-testid="card" tone={tone}><CardContent>Body</CardContent></Card>)
+      expect(screen.getByTestId('card')).toHaveAttribute('data-hl-tone', tone)
+    }
+    rerender(<Card data-testid="card" accentEdge dashed interactive selected><CardContent>Body</CardContent></Card>)
+    for (const attribute of ['data-hl-accent-edge', 'data-hl-dashed', 'data-hl-interactive', 'data-hl-selected']) {
+      expect(screen.getByTestId('card')).toHaveAttribute(attribute, 'true')
+    }
+    expect(screen.getByTestId('card')).not.toHaveAttribute('role')
+    expect(screen.getByTestId('card')).not.toHaveAttribute('tabindex')
+  })
+
+  it('card.header-slots', () => {
+    fixture(sharedCases, 'card.header-slots')
+    render(
+      <Card>
+        <CardHeader>
+          <CardMedia ring data-testid="media">M</CardMedia>
+          <CardOverline>Grounds</CardOverline>
+          <CardTitle overline>Access</CardTitle>
+          <CardDescription lines={2}>Two lines</CardDescription>
+          <CardActions data-testid="actions">A</CardActions>
+        </CardHeader>
+        <CardFooter>Footer</CardFooter>
+      </Card>,
+    )
+    expect(screen.getByTestId('media')).toHaveClass('hl-card__media')
+    expect(screen.getByTestId('media')).toHaveAttribute('data-hl-ring', 'true')
+    expect(screen.getByText('Grounds')).toHaveClass('hl-card__overline')
+    expect(screen.getByRole('heading', { level: 3, name: 'Access' })).toHaveAttribute('data-hl-overline', 'true')
+    expect(screen.getByText('Two lines')).toHaveAttribute('data-hl-clamp', '2')
+    expect(screen.getByTestId('actions')).toHaveClass('hl-card__actions')
+    expect(screen.getByText('Footer')).toHaveClass('hl-card__footer')
   })
 
   it('card.projection-equivalence', () => {
