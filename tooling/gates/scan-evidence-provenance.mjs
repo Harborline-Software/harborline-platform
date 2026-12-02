@@ -212,6 +212,21 @@ export function verifyObservationArchive({artifact, expected, bytes}) {
     && artifact.digest === `sha256:${sha256(bytes)}`, 'raw artifact identity or digest differs')
 }
 
+function galleryInputArtifact() {
+  const id = process.env.GALLERY_INPUT_ARTIFACT_ID
+  const digest = process.env.GALLERY_INPUT_ARTIFACT_DIGEST
+  requireThat(/^[1-9]\d*$/.test(id ?? '') && /^[a-f0-9]{64}$/.test(digest ?? ''),
+    'phase-4 artifact outputs unavailable')
+  const artifactId = Number(id)
+  requireThat(Number.isSafeInteger(artifactId), 'phase-4 artifact id is unsafe')
+  const artifact = api(`repos/${RECEIPT_REPOSITORY}/actions/artifacts/${artifactId}`)
+  requireThat(artifact.id === artifactId && !artifact.expired
+    && artifact.workflow_run?.id === Number(process.env.GITHUB_RUN_ID)
+    && artifact.name === `gallery-run-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
+    && artifact.digest === `sha256:${digest}`, 'exact phase-4 artifact differs')
+  return artifact
+}
+
 function downloadObservations({directory, producer}) {
   const listing = api(`repos/${RECEIPT_REPOSITORY}/actions/runs/${producer.runId}/artifacts?per_page=100`)
   requireThat(Array.isArray(listing.artifacts) && listing.total_count === listing.artifacts.length && listing.total_count <= 100,
@@ -800,9 +815,11 @@ if (import.meta.main && process.argv.includes('--receipt')) {
   try {
     const mode = process.argv[process.argv.indexOf('--receipt') + 1]
     const root = resolve('.')
-    // Sanitized external ledger authority: only the two fields the existing ledger reads.
-    // No private source, credentials, full research prose, or .git objects leave this trusted job.
-    if (mode === 'ledger-data') {
+    if (mode === 'validate-artifact') {
+      galleryInputArtifact()
+    } else if (mode === 'ledger-data') {
+      // Sanitized external ledger authority: only the two fields the existing ledger reads.
+      // No private source, credentials, full research prose, or .git objects leave this trusted job.
       requireThat(git(root, 'rev-parse', 'HEAD') === objectId(process.env.GITHUB_SHA),
         'ledger checkout differs from trusted workflow revision')
       const source = resolve(process.argv.at(-2)), destination = resolve(process.argv.at(-1))
@@ -908,6 +925,7 @@ if (import.meta.main && process.argv.includes('--receipt')) {
         writeFileSync(process.env.GITHUB_OUTPUT,
           `changed=${changed}\nhead=${expected.head}\nrevision=${revision}\nrelease-eligible=${releaseEligible}\napi-revision=${inputs.apiRevision}\npolicy-sha256=${inputs.policySha256}\n`, {flag: 'a'})
       } else if (mode === 'build') {
+        const artifact = galleryInputArtifact()
         mkdirSync(directory, {recursive: true})
         const names = readdirSync(directory).filter(name => name === 'phase4.json' || /^gallery-shard-\d+\.json$/.test(name)).sort()
         const artifactFiles = names.map(name => {
@@ -918,15 +936,6 @@ if (import.meta.main && process.argv.includes('--receipt')) {
         const gate = jsonFile(resolve(directory, 'phase4.json'))
         const shards = readdirSync(directory).filter(name => /^gallery-shard-\d+\.json$/.test(name)).sort()
           .map(name => { const path = resolve(directory, name); requireThat(lstatSync(path).isFile(), 'not a regular shard file'); return jsonFile(path) })
-        const artifactId = Number(process.env.GALLERY_INPUT_ARTIFACT_ID)
-        const digest = process.env.GALLERY_INPUT_ARTIFACT_DIGEST
-        requireThat(Number.isSafeInteger(artifactId) && artifactId > 0 && /^[a-f0-9]{64}$/.test(digest ?? ''),
-          'phase-4 artifact outputs unavailable')
-        const artifact = api(`repos/${RECEIPT_REPOSITORY}/actions/artifacts/${artifactId}`)
-        requireThat(artifact.id === artifactId && !artifact.expired
-          && artifact.workflow_run?.id === Number(process.env.GITHUB_RUN_ID)
-          && artifact.name === `gallery-run-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
-          && artifact.digest === `sha256:${digest}`, 'exact phase-4 artifact differs')
         const artifacts = [{id: artifact.id, name: artifact.name, digest: artifact.digest}]
         const predicate = buildGalleryPredicate({root, head: expected.head, queue,
           producer: {revision, runId: Number(process.env.GITHUB_RUN_ID), attempt: Number(process.env.GITHUB_RUN_ATTEMPT),

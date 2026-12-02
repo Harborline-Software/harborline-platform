@@ -757,6 +757,46 @@ function runReceiptCli(f, mode, {durable = f.gate, queueHead = f.head, before = 
   return {...result, requests}
 }
 
+test('gallery builder refuses non-decimal artifact ids before artifact lookup', t => {
+  const f = fixture(t)
+  for (const id of ['0303', '+303', '303.0', '3.03e2', '0x12f', '303 ', '303\n', '9007199254740993']) {
+    const result = runReceiptCli(f, 'build', {env: {
+      GALLERY_INPUT_ARTIFACT_ID: id, GALLERY_INPUT_ARTIFACT_DIGEST: 'a'.repeat(64)}})
+    assert.equal(result.status, 1, `malformed id ${id} must refuse`)
+    assert.equal(result.requests.some(row => row.endpoint?.includes('/actions/artifacts/')), false)
+  }
+})
+
+for (const [label, filename, section, idInput, digestInput] of [
+  ['signer', 'sign-gallery-receipt.yml', 'sign', 'inputs.gallery-artifact-id', 'inputs.gallery-artifact-digest'],
+  ['refresh', 'verify-gallery-receipt.yml', 'refresh', 'needs.phase-4.outputs.gallery-artifact-id', 'needs.phase-4.outputs.gallery-artifact-digest'],
+]) test(`gallery ${label} validates recorded artifact identity and digest before any download`, t => {
+  const f = fixture(t)
+  const workflow = readWorkflow(filename)
+  const job = workflow.split(`\n  ${section}:\n`)[1].split(/\n  [\w-]+:\n/)[0]
+  const steps = job.split(/\n      - /).slice(1)
+  const validationIndex = steps.findIndex(step => step.includes('--receipt validate-artifact'))
+  const downloadIndex = steps.findIndex(step => step.includes('uses: actions/download-artifact@'))
+  assert.ok(validationIndex >= 0 && validationIndex < downloadIndex, 'validation precedes download')
+  const validation = steps[validationIndex], download = steps[downloadIndex]
+  assert.ok(validation.includes('GALLERY_INPUT_ARTIFACT_ID: $' + '{{ ' + idInput + ' }}'))
+  assert.ok(validation.includes('GALLERY_INPUT_ARTIFACT_DIGEST: $' + '{{ ' + digestInput + ' }}'))
+  assert.ok(download.includes('artifact-ids: $' + '{{ ' + idInput + ' }}'))
+  assert.doesNotMatch(download, /\n          name:/)
+  const mode = validation.match(/--receipt ([\w-]+)/)[1]
+  const valid = {GALLERY_INPUT_ARTIFACT_ID: '303', GALLERY_INPUT_ARTIFACT_DIGEST: 'a'.repeat(64)}
+  for (const env of [valid, {...valid, GALLERY_INPUT_ARTIFACT_ID: '3.03e2'},
+    {...valid, GALLERY_INPUT_ARTIFACT_DIGEST: 'not-a-digest'},
+    {...valid, GALLERY_INPUT_ARTIFACT_DIGEST: 'a'.repeat(64) + '\n'},
+    {...valid, GALLERY_INPUT_ARTIFACT_DIGEST: 'b'.repeat(64)}]) {
+    const result = runReceiptCli(f, mode, {env: {...env, GITHUB_EVENT_NAME: label === 'refresh' ? 'push' : 'workflow_run'}})
+    assert.equal(result.status, env === valid ? 0 : 1, result.stderr)
+    if (env !== valid && env.GALLERY_INPUT_ARTIFACT_DIGEST !== 'b'.repeat(64))
+      assert.equal(result.requests.length, 0, 'malformed inputs refuse before any API call')
+  }
+  if (label === 'refresh') assert.doesNotMatch(workflow, /name: gallery-run-.*\n          path: receipt/)
+})
+
 test('F1: gallery builder refuses a pre-uploaded same-name artifact instead of phase-4 output', t => {
   const f = fixture(t), base = `repos/${REPO}`
   const forged = {id: 303, name: 'gallery-run-202-1', digest: `sha256:${'a'.repeat(64)}`,
@@ -779,7 +819,7 @@ test('F1: gallery builder refuses a pre-uploaded same-name artifact instead of p
 
 for (const [label, index] of [['raw', 0], ['release', 1]]) test(`F7: ${label} ZIP reader bounds decompression before refusing an understated header`, () => {
   const source = readFileSync(new URL('../gates/scan-evidence-provenance.mjs', import.meta.url), 'utf8')
-  const readers = [...source.matchAll(/'(import sys,io,zipfile(?:\\.|[^'])*)'/g)].map(match => runInNewContext(match[0]))
+  const readers = [...source.matchAll(/'(import sys,io,zipfile(?:\\.|[^'\\])*)'/g)].map(match => runInNewContext(match[0]))
   assert.equal(readers.length, 2)
   const reader = readers[index]
     const result = spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', `
