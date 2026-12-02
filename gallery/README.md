@@ -40,9 +40,9 @@ The story picker pairs the two story indexes by title and story name, since stor
 
 The modes:
 
-- **Blend** shows React at full opacity under Blazor at 50%. The opacity sliders adjust both layers.
+- **Blend** shows React at full opacity under Blazor at 50%, which mixes the two hosts in equal parts. The opacity sliders adjust both layers, and **Equal mix** restores the even mix.
 - **Difference** applies `mix-blend-mode: difference` to the Blazor layer, so identical pixels go black and any drift shows bright.
 - **Cyan/Yellow** turns each layer into ink on black: React ink is cyan (#008080) and Blazor ink is yellow (#808000). Ink present in both layers adds up to green (#80ff80), so a lone cyan or yellow edge marks drift. The page draws ink as CSS `grayscale(1) invert(1)` under a multiply-blended tint, because Chrome ignores SVG `url()` filters on iframes; `inkMatrix` in `gallery/blend/blend.mjs` is the same map as one colour matrix, and the tests check the green against it.
 - **Side by side** places the two frames next to each other.
 
-The width presets are 1440 and 390. To run beside another checkout, set `HARBORLINE_GALLERY_REACT_PORT`, `HARBORLINE_GALLERY_BLAZOR_PORT` and `HARBORLINE_GALLERY_BLEND_PORT`. The runner prints the blend URL with `?react=` and `?blazor=` parameters that point at those ports. `tooling/tests/gallery-blend.test.mjs` covers the pairing, the colour matrices and the origin check.
+The search box above the picker filters stories by title and name; choosing one opens it in both layers. The width presets are 1440 and 390. To run beside another checkout, set `HARBORLINE_GALLERY_REACT_PORT`, `HARBORLINE_GALLERY_BLAZOR_PORT` and `HARBORLINE_GALLERY_BLEND_PORT`. The runner prints the blend URL with `?react=` and `?blazor=` parameters that point at those ports. `tooling/tests/gallery-blend.test.mjs` covers the pairing, the colour matrices and the origin check.

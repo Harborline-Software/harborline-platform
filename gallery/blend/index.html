@@ -12,6 +12,7 @@
     legend { float: left; margin-right: 4px; font-weight: 600; }
     select { max-width: 360px; }
     input[type=number] { width: 70px; }
+    #search { width: 260px; }
     #status { color: #555; }
     details { padding: 4px 12px; background: #fff; border-bottom: 1px solid #ccc; }
     details ul { columns: 2; margin: 4px 0; }
@@ -31,6 +32,8 @@
 </head>
 <body data-mode="blend">
   <header>
+    <input id="search" type="search" list="story-names" placeholder="Search stories" aria-label="Search stories" disabled />
+    <datalist id="story-names"></datalist>
     <label>Story <select id="story" disabled><option>Loading story indexes…</option></select></label>
     <fieldset><legend>Width</legend>
       <input id="width" type="number" min="200" max="3840" value="1440" aria-label="Stage width in pixels" />
@@ -45,7 +48,7 @@
     <fieldset><legend>Opacity</legend>
       <label>React <input id="react-opacity" type="range" min="0" max="100" value="100" /></label>
       <label>Blazor <input id="blazor-opacity" type="range" min="0" max="100" value="50" /></label>
-      <button type="button" id="preset">Blend 50/50</button>
+      <button type="button" id="preset" title="Blazor at 50% over React at 100% shows each host at half strength">Equal mix</button>
     </fieldset>
     <span id="status" role="status"></span>
   </header>
@@ -99,6 +102,8 @@
         return group
       }))
       select.disabled = false
+      $('#story-names').replaceChildren(...pairs.map(pair => new Option(`${pair.title} / ${pair.name}`)))
+      $('#search').disabled = false
       const lonely = [...paired.reactOnly.map(story => ['React only', story]), ...paired.blazorOnly.map(story => ['Blazor only', story])]
       $('#unpaired').hidden = lonely.length === 0
       $('#unpaired summary').textContent = `${lonely.length} stories exist in only one host`
@@ -114,6 +119,13 @@
       for (const host of Object.keys(frames)) frames[host].src = `${hosts[host]}/iframe.html?id=${encodeURIComponent(pair[host])}&viewMode=story`
     }
     $('#story').addEventListener('change', openStory)
+    // The datalist filters as you type; picking an entry (or typing one exactly) opens that story.
+    $('#search').addEventListener('input', event => {
+      const pair = pairs.find(candidate => `${candidate.title} / ${candidate.name}` === event.target.value)
+      if (!pair) return
+      $('#story').value = keyOf(pair)
+      openStory()
+    })
 
     const setWidth = width => {
       $('#width').value = width
