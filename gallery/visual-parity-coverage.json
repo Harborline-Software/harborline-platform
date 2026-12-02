@@ -96,7 +96,9 @@
         "breadcrumb.content",
         "breadcrumb.defaults",
         "breadcrumb.leading",
-        "breadcrumb.navigation"
+        "breadcrumb.leading-icon",
+        "breadcrumb.navigation",
+        "breadcrumb.separator"
       ]
     },
     "hlp.ui.button": {

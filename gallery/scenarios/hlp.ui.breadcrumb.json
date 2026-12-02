@@ -206,6 +206,65 @@
         "body": [],
         "footer": []
       }
+    },
+    {
+      "id": "breadcrumb.leading-icon",
+      "name": "Leading icon",
+      "surface": "leading-icon",
+      "sourceCaseIds": [
+        "breadcrumb.leading"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A decorative icon leads the trail, outside the list; the trail's accessible name and aria-current=page are unchanged.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Breadcrumb accessibleLabel=\"Location\" leading={<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"1.5\" strokeLinecap=\"round\" strokeLinejoin=\"round\"><path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5\"/><path d=\"M12 13v8\"/></svg>} items={[{id:'assets',label:'Assets',href:'/assets'},{id:'current',label:'Lighting panel 01, 3.10 Corridor'}]}/>",
+            "blazor": "<HarborlineBreadcrumb AccessibleLabel=\"Location\" Items=\"@(new HarborlineBreadcrumbItem[] { new(\"assets\", \"Assets\", \"/assets\"), new(\"current\", \"Lighting panel 01, 3.10 Corridor\") })\"><Leading><svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5\"/><path d=\"M12 13v8\"/></svg></Leading></HarborlineBreadcrumb>",
+            "rationale": "The closed control vocabulary cannot express caller markup in the leading or separator slot."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "breadcrumb.separator",
+      "name": "Replaced divider",
+      "surface": "custom-separator",
+      "sourceCaseIds": [
+        "breadcrumb.leading",
+        "breadcrumb.separator-order"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A caller divider (/) replaces the default chevron between crumbs, after a leading icon; dividers stay hidden from assistive technology.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Breadcrumb accessibleLabel=\"Location\" leading={<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"1.5\" strokeLinecap=\"round\" strokeLinejoin=\"round\"><path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5\"/><path d=\"M12 13v8\"/></svg>} separator=\"/\" items={[{id:'assets',label:'Assets',href:'/assets'},{id:'current',label:'Lighting panel 01, 3.10 Corridor'}]}/>",
+            "blazor": "<HarborlineBreadcrumb AccessibleLabel=\"Location\" Items=\"@(new HarborlineBreadcrumbItem[] { new(\"assets\", \"Assets\", \"/assets\"), new(\"current\", \"Lighting panel 01, 3.10 Corridor\") })\"><Leading><svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5\"/><path d=\"M12 13v8\"/></svg></Leading><Separator>/</Separator></HarborlineBreadcrumb>",
+            "rationale": "The closed control vocabulary cannot express caller markup in the leading or separator slot."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }
