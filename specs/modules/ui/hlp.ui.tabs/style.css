@@ -55,8 +55,13 @@
   min-inline-size: 0;
   overflow-x: auto;
   scroll-padding-inline: var(--hl-tabs-fade);
-  scrollbar-width: thin;
+  scrollbar-width: none;
   mask-image: linear-gradient(to right, transparent, #000 var(--hl-tabs-fade-start), #000 calc(100% - var(--hl-tabs-fade-end)), transparent);
+}
+
+/* The strip scrolls by wheel, touch and reveal-into-view; the fades mark the overflow, so no scrollbar is drawn. */
+.hl-tabs__list::-webkit-scrollbar {
+  display: none;
 }
 
 .hl-tabs__list:dir(rtl) {

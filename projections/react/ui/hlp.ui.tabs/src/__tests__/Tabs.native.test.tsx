@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -82,6 +85,14 @@ describe('Tabs React projection', () => {
       rects.mockRestore()
       HTMLElement.prototype.scrollTo = original
     }
+  })
+
+  it('hides the scrollbar of an overflowing strip, which still scrolls', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const list = css.match(/\n\.hl-tabs__list \{([^}]*)\}/)?.[1] ?? ''
+    expect(list).toContain('overflow-x: auto;')
+    expect(list).toContain('scrollbar-width: none;')
+    expect(css).toMatch(/\n\.hl-tabs__list::-webkit-scrollbar \{\s*display: none;\s*\}/)
   })
 
   it('refuses duplicate ids', () => {
