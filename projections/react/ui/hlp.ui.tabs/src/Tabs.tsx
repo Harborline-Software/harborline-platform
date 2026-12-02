@@ -6,6 +6,8 @@ export interface TabItem {
   label: string
   /** Decorative icon before the label. */
   icon?: React.ReactNode
+  /** Decorative icon after the label, such as a mode indicator. */
+  trailingIcon?: React.ReactNode
   /** Draws a close mark and lets Delete close the tab. */
   closable?: boolean
 }
@@ -41,6 +43,49 @@ const defaultCloseLabel = (label: string) => `Close ${label}`
 // An absent, null or boolean slot renders no wrapper.
 const present = (node: React.ReactNode) => node != null && typeof node !== 'boolean'
 
+// Overflow, as the Blazor projection's tabs.js: data-overflow-start and data-overflow-end mark each side with
+// more tabs beyond it (the stylesheet fades it), recomputed on scroll, resize and tab changes. scrollLeft runs
+// negative in RTL, so its magnitude is the distance from the logical start. The selected tab is scrolled into
+// view on mount and when the selection moves, and a tab is when it takes focus; the stylesheet's scroll-padding
+// keeps it clear of the fades and its scroll-behavior respects prefers-reduced-motion.
+function watchOverflow(list: HTMLElement) {
+  const update = () => {
+    const position = Math.abs(list.scrollLeft)
+    list.toggleAttribute('data-overflow-start', position > 1)
+    list.toggleAttribute('data-overflow-end', list.scrollWidth - list.clientWidth - position > 1)
+  }
+  const reveal = (tab: Element | null, behavior: ScrollBehavior) => {
+    if (!tab) return
+    const view = list.getBoundingClientRect()
+    const box = tab.getBoundingClientRect()
+    const style = getComputedStyle(list)
+    const before = box.left - view.left - (parseFloat(style.scrollPaddingLeft) || 0)
+    const after = box.right - view.right + (parseFloat(style.scrollPaddingRight) || 0)
+    const delta = before < 0 ? before : after > 0 ? after : 0
+    // An absolute target, so a second reveal during a smooth scroll lands on the same place.
+    if (delta) list.scrollTo?.({ left: list.scrollLeft + delta, behavior })
+  }
+  const selected = () => list.querySelector('.hl-tabs__tab[data-selected="true"]')
+  const onFocus = (event: FocusEvent) => reveal((event.target as Element).closest('.hl-tabs__tab'), 'auto')
+  const changes = new MutationObserver(records => {
+    update()
+    if (records.some(record => record.attributeName === 'data-selected')) reveal(selected(), 'auto')
+  })
+  const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+  list.addEventListener('scroll', update, { passive: true })
+  list.addEventListener('focusin', onFocus)
+  changes.observe(list, { childList: true, subtree: true, attributeFilter: ['data-selected'] })
+  resize?.observe(list)
+  update()
+  reveal(selected(), 'instant')
+  return () => {
+    list.removeEventListener('scroll', update)
+    list.removeEventListener('focusin', onFocus)
+    changes.disconnect()
+    resize?.disconnect()
+  }
+}
+
 function CloseMark() {
   return <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
 }
@@ -65,6 +110,9 @@ export function Tabs({
   const requested = value !== undefined ? value : ownValue
   const selected = items.find(item => item.id === requested) ?? items[0]
   const tabs = React.useRef(new Map<string, HTMLButtonElement>())
+  const list = React.useRef<HTMLDivElement>(null)
+  const hasItems = items.length > 0
+  React.useEffect(() => list.current ? watchOverflow(list.current) : undefined, [hasItems])
   if (new Set(items.map(item => item.id)).size !== items.length) throw new Error('duplicate-tab-id')
 
   const select = (id: string) => {
@@ -107,7 +155,7 @@ export function Tabs({
       <div className="hl-tabs__strip">
         {present(leading) ? <div className="hl-tabs__leading">{leading}</div> : null}
         {items.length > 0 ? (
-          <div aria-label={label} className="hl-tabs__list" role="tablist">
+          <div aria-label={label} className="hl-tabs__list" ref={list} role="tablist">
             {items.map(item => {
               const isSelected = item.id === selected?.id
               return (
@@ -128,6 +176,7 @@ export function Tabs({
                   >
                     {item.icon != null ? <span aria-hidden="true" className="hl-tabs__icon">{item.icon}</span> : null}
                     <span className="hl-tabs__label">{item.label}</span>
+                    {item.trailingIcon != null ? <span aria-hidden="true" className="hl-tabs__icon hl-tabs__icon--trailing">{item.trailingIcon}</span> : null}
                   </button>
                   {item.closable ? (
                     <button aria-hidden="true" className="hl-tabs__close" onClick={() => close(item, false)} tabIndex={-1} title={closeLabel(item.label)} type="button">

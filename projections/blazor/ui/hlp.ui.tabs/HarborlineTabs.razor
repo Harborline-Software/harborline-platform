@@ -19,6 +19,7 @@
                                 tabindex="@(isSelected ? 0 : -1)" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
                             @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
                             <span class="hl-tabs__label">@item.Label</span>
+                            @if (item.TrailingIcon is not null) { <span class="hl-tabs__icon hl-tabs__icon--trailing" aria-hidden="true">@item.TrailingIcon</span> }
                         </button>
                         @if (item.Closable)
                         {
@@ -154,7 +155,7 @@
         connectedId = null;
     }
 
-    /// <summary>Releases the keyboard connection and the module.</summary>
+    /// <summary>Releases the keyboard and overflow connection and the module.</summary>
     public async ValueTask DisposeAsync()
     {
         await DisconnectAsync();

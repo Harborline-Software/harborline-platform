@@ -236,6 +236,36 @@ public sealed class TabsTests : BunitContext
                 Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close-selected").TextContent.Trim());
                 return;
             }
+            case "tabs.trailing-icon":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs").Add(x => x.DefaultValue, input.GetProperty("value").GetString()));
+                foreach (var part in expected.GetProperty("parts").EnumerateObject())
+                    Assert.Equal(Strings(part.Value), Tab(cut, part.Name).Children.Select(child => child.ClassName!).ToArray());
+                Assert.Equal(expected.GetProperty("iconsHidden").GetBoolean(), cut.FindAll(".hl-tabs__icon").All(icon => icon.GetAttribute("aria-hidden") == "true"));
+                Assert.Equal(Strings(expected.GetProperty("names")), cut.FindAll("[role=tab]").Select(tab => tab.TextContent).ToArray());
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+                return;
+            }
+            case "tabs.shrink":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs"));
+                Assert.Equal(Strings(expected.GetProperty("names")), cut.FindAll("[role=tab]").Select(tab => tab.TextContent).ToArray());
+                Assert.Equal(expected.GetProperty("titles").GetInt32(), cut.FindAll(".hl-tabs__tab [title]:not(.hl-tabs__close), [role=tab][title]").Count);
+                AssertRules(expected.GetProperty("rules"));
+                return;
+            }
+            case "tabs.overflow":
+            {
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs")
+                    .Add(x => x.Leading, Button(input.GetProperty("leading").GetString()!)).Add(x => x.Trailing, Button(input.GetProperty("trailing").GetString()!)));
+                var list = cut.Find("[role=tablist]");
+                Assert.Equal(expected.GetProperty("slotsInsideScroller").GetInt32(), list.QuerySelectorAll(".hl-tabs__leading, .hl-tabs__trailing").Length);
+                // tabs.js marks the overflowing sides and reveals the selected or focused tab; it runs in
+                // conformance/hlp.ui.tabs/tabs-keys.test.mjs against the same samples, because bUnit cannot execute it.
+                Assert.Equal(list.GetAttribute("blazor:elementreference"), Assert.IsType<ElementReference>(module.Invocations["connect"].Last().Arguments[0]).Id);
+                AssertRules(expected.GetProperty("rules"));
+                return;
+            }
             case "tabs.projection-equivalence":
             {
                 var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false))).Add(x => x.Label, "Open tabs").Add(x => x.Class, "consumer").AddUnmatched("data-test", "x").Add(x => x.ChildContent, Text("Body")));
@@ -257,7 +287,22 @@ public sealed class TabsTests : BunitContext
     private static IElement Tab(IRenderedComponent<HarborlineTabs> cut, string name) => cut.FindAll("[role=tab]").Single(tab => tab.TextContent == name);
     private static string? SelectedName(IRenderedComponent<HarborlineTabs> cut) => cut.FindAll("[role=tab]").SingleOrDefault(tab => tab.GetAttribute("aria-selected") == "true")?.TextContent;
     private static HarborlineTabItem[] Items(params (string Id, string Label, bool Closable)[] items) => items.Select(item => new HarborlineTabItem(item.Id, item.Label, Closable: item.Closable)).ToArray();
-    private static HarborlineTabItem[] ItemsOf(JsonElement input) => input.GetProperty("items").EnumerateArray().Select(item => new HarborlineTabItem(item.GetProperty("id").GetString()!, item.GetProperty("label").GetString()!, Closable: item.TryGetProperty("closable", out var closable) && closable.GetBoolean())).ToArray();
+    private static HarborlineTabItem[] ItemsOf(JsonElement input) => input.GetProperty("items").EnumerateArray().Select(item => new HarborlineTabItem(item.GetProperty("id").GetString()!, item.GetProperty("label").GetString()!,
+        Icon: Icon(item, "icon"), Closable: item.TryGetProperty("closable", out var closable) && closable.GetBoolean(), TrailingIcon: Icon(item, "trailingIcon"))).ToArray();
+    private static RenderFragment? Icon(JsonElement item, string property) => item.TryGetProperty(property, out var name)
+        ? builder => { builder.OpenElement(0, "svg"); builder.AddAttribute(1, "data-icon", name.GetString()); builder.CloseElement(); }
+        : null;
+    // The declarations of a top-level rule, read from the Blazor stylesheet as written.
+    private static void AssertRules(JsonElement rules)
+    {
+        var css = File.ReadAllText(Repo("projections/blazor/ui/hlp.ui.tabs/wwwroot/tabs.css")).ReplaceLineEndings("\n");
+        foreach (var rule in rules.EnumerateObject())
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(css, $@"(?:^|\n){System.Text.RegularExpressions.Regex.Escape(rule.Name)} \{{([^}}]*)\}}");
+            Assert.True(match.Success, $"missing rule {rule.Name}");
+            foreach (var line in Strings(rule.Value)) Assert.Contains(line, match.Groups[1].Value, StringComparison.Ordinal);
+        }
+    }
     private static string[] Strings(JsonElement array) => array.EnumerateArray().Select(value => value.GetString()!).ToArray();
     private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
     private static RenderFragment Button(string text) => builder => { builder.OpenElement(0, "button"); builder.AddAttribute(1, "type", "button"); builder.AddContent(2, text); builder.CloseElement(); };

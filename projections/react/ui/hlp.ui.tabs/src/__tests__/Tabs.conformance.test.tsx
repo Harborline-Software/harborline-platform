@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -10,6 +12,12 @@ import { fixture, sharedCases } from './fixtures'
 type Case = { input: Record<string, any>, expected: Record<string, any> }
 const read = (id: string) => fixture(sharedCases, id) as unknown as Case
 const tab = (name: string) => screen.getByRole('tab', { name })
+const icon = (name?: string) => name ? <svg data-icon={name} /> : undefined
+const itemsOf = (items: Array<Record<string, any>>): TabItem[] => items.map(item => ({ ...item, icon: icon(item.icon), trailingIcon: icon(item.trailingIcon) }) as TabItem)
+// The declarations of a top-level rule, read from the stylesheet as written.
+const stylesheet = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+const declarations = (selector: string) => stylesheet.match(new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? ''
+const flush = () => act(() => new Promise(resolve => setTimeout(resolve)))
 const selectedName = () => screen.getAllByRole('tab').find(element => element.getAttribute('aria-selected') === 'true')!.textContent
 
 // An uncontrolled host that applies close requests, as an End panel would.
@@ -158,6 +166,72 @@ describe('Tabs shared fixtures', () => {
     }
     expect(onValueChange.mock.calls).toEqual(expected.emitted)
     expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
+  })
+
+  it('tabs.trailing-icon', () => {
+    const { input, expected } = read('tabs.trailing-icon')
+    render(<Tabs defaultValue={input.value} items={itemsOf(input.items)} label="Open tabs">Body</Tabs>)
+    for (const [name, parts] of Object.entries(expected.parts)) expect([...tab(name).children].map(child => child.className)).toEqual(parts)
+    expect([...document.querySelectorAll('.hl-tabs__icon')].every(element => element.getAttribute('aria-hidden') === 'true')).toBe(expected.iconsHidden)
+    expect(screen.getAllByRole('tab').map(element => element.textContent)).toEqual(expected.names)
+    for (const name of expected.names) expect(tab(name)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
+  })
+
+  it('tabs.shrink', () => {
+    const { input, expected } = read('tabs.shrink')
+    const { container } = render(<Tabs items={input.items} label="Open tabs">Body</Tabs>)
+    for (const name of expected.names) expect(tab(name)).toBeInTheDocument()
+    expect(container.querySelectorAll('.hl-tabs__tab [title]:not(.hl-tabs__close), [role=tab][title]')).toHaveLength(expected.titles)
+    for (const [selector, lines] of Object.entries(expected.rules as Record<string, string[]>)) for (const line of lines) expect(declarations(selector)).toContain(line)
+  })
+
+  it('tabs.overflow', async () => {
+    const { input, expected } = read('tabs.overflow')
+    const metric = (name: 'scrollWidth' | 'clientWidth' | 'scrollLeft', value: () => number) => vi.spyOn(Element.prototype, name, 'get').mockImplementation(value)
+    let sample: Record<string, any> = { scrollWidth: 0, clientWidth: 0, scrollLeft: 0 }
+    for (const name of ['scrollWidth', 'clientWidth', 'scrollLeft'] as const) metric(name, () => sample[name])
+    let reveal: Record<string, any> = { list: {}, tab: {} }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return (this.classList.contains('hl-tabs__list') ? reveal.list : reveal.tab) as DOMRect })
+    const scrollTo = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: scrollTo })
+    try {
+      const { container, unmount } = render(<Tabs items={input.items} label="Open tabs" leading={<button type="button">{input.leading}</button>} trailing={<button type="button">{input.trailing}</button>}>Body</Tabs>)
+      const list = screen.getByRole('tablist')
+      expect(list.querySelectorAll('.hl-tabs__leading, .hl-tabs__trailing')).toHaveLength(expected.slotsInsideScroller)
+      expect(container.querySelector('.hl-tabs__strip')!.contains(list)).toBe(true)
+      const overflow = input.samples.map((next: Record<string, any>) => {
+        sample = next
+        list.parentElement!.setAttribute('dir', next.dir)
+        fireEvent.scroll(list)
+        return [list.hasAttribute('data-overflow-start'), list.hasAttribute('data-overflow-end')]
+      })
+      expect(overflow).toEqual(expected.overflow)
+      unmount()
+      const scrolled: unknown[] = []
+      for (const next of input.reveals as Array<Record<string, any>>) {
+        scrollTo.mockClear()
+        sample = { scrollWidth: 1000, clientWidth: 400, scrollLeft: next.scrollLeft }
+        reveal = next
+        const view = render(<Tabs activation={input.activation} defaultValue={next.via === 'mount' ? 'meeting' : input.value} items={input.items} label="Open tabs">Body</Tabs>)
+        if (next.via !== 'mount') {
+          reveal = { list: {}, tab: {} }
+          await flush()
+          scrollTo.mockClear()
+          reveal = next
+          if (next.via === 'key') fireEvent.keyDown(tab('Tasks'), { key: next.key })
+          else fireEvent.click(tab('Meeting'))
+        }
+        await flush()
+        scrolled.push(scrollTo.mock.calls.at(-1)?.[0] ?? null)
+        view.unmount()
+      }
+      expect(scrolled).toEqual(expected.scrolledTo)
+    } finally {
+      vi.restoreAllMocks()
+      delete (Element.prototype as Partial<Element>).scrollTo
+    }
+    for (const [selector, lines] of Object.entries(expected.rules as Record<string, string[]>)) for (const line of lines) expect(declarations(selector)).toContain(line)
   })
 
   it('tabs.projection-equivalence', () => {
