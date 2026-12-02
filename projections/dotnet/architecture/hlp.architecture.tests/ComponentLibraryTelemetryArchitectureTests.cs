@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -458,21 +460,29 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
     public void TypeScript_process_timeout_stops_the_tree_and_reports_the_config()
     {
         var marker = Path.Combine(Path.GetTempPath(), $"telemetry-child-{Guid.NewGuid():N}");
-        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1],String(process.pid));setTimeout(()=>process.exit(0),60000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),60000)""";
+        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1]+'.tmp',String(process.pid));require('fs').renameSync(process.argv[1]+'.tmp',process.argv[1]);setTimeout(()=>process.exit(0),60000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),60000)""";
         using var process = StartCompilerFixture(script, marker);
+        int? childId = null;
         try
         {
             Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(10)));
-            var childId = int.Parse(File.ReadAllText(marker));
+            childId = int.Parse(File.ReadAllText(marker), CultureInfo.InvariantCulture);
             var failure = Record.Exception(() => ReadCompilerResult(process, "projections/react/ui/timeout-fixture/tsconfig.build.json", TimeSpan.FromMilliseconds(200)));
             Assert.NotNull(failure);
             Assert.Contains("projections/react/ui/timeout-fixture/tsconfig.build.json: TypeScript timed out", failure.Message);
-            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId), TimeSpan.FromSeconds(5)));
+            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId.Value), TimeSpan.FromSeconds(5)));
         }
         finally
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            try { process.Kill(entireProcessTree: true); }
+            catch (Exception error) when (error is InvalidOperationException or Win32Exception) { }
+            if (childId is not null)
+            {
+                try { using var child = Process.GetProcessById(childId.Value); child.Kill(entireProcessTree: true); }
+                catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception) { }
+            }
             if (File.Exists(marker)) File.Delete(marker);
+            if (File.Exists(marker + ".tmp")) File.Delete(marker + ".tmp");
         }
     }
 
@@ -488,6 +498,28 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         Assert.Contains("planted compiler error", exception.Message);
     }
 
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("win32")]
+    [InlineData("aggregate")]
+    public void TypeScript_timeout_diagnostic_survives_kill_failures(string kind)
+    {
+        using var process = StartCompilerFixture("setTimeout(()=>process.exit(0),60000)");
+        try
+        {
+            var failure = Record.Exception(() => ReadCompilerResult(process, "fixture-config.json", TimeSpan.FromMilliseconds(200), _ =>
+                throw kind switch
+                {
+                    "invalid" => new InvalidOperationException(),
+                    "win32" => new Win32Exception(),
+                    _ => new AggregateException(),
+                }));
+            Assert.NotNull(failure);
+            Assert.Contains("fixture-config.json: TypeScript timed out", failure.Message, StringComparison.Ordinal);
+        }
+        finally { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } }
+    }
+
     private static Process StartCompilerFixture(string script, string? argument = null)
     {
         var start = new ProcessStartInfo("node") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
@@ -500,17 +532,17 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
     private static bool ProcessRunning(int id)
     {
         try { using var child = Process.GetProcessById(id); return !child.HasExited; }
-        catch (ArgumentException) { return false; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
     }
 
-    private static string ReadCompilerResult(Process process, string config, TimeSpan timeout)
+    private static string ReadCompilerResult(Process process, string config, TimeSpan timeout, Action<Process>? kill = null)
     {
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(timeout))
         {
-            try { process.Kill(entireProcessTree: true); }
-            catch (InvalidOperationException) { /* The process exited as the timeout elapsed. */ }
+            try { if (kill is null) process.Kill(entireProcessTree: true); else kill(process); }
+            catch (Exception killError) when (killError is InvalidOperationException or Win32Exception or AggregateException) { /* Preserve the timeout diagnostic. */ }
             Assert.Fail($"{config}: TypeScript timed out");
         }
         Assert.True(process.ExitCode == 0, $"{config}: TypeScript failed\n{output.Result}\n{error.Result}");
