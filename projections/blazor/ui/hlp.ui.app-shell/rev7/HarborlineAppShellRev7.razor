@@ -178,7 +178,7 @@
     {
         builder.OpenComponent<AppShellRev7Split>(0);
         builder.AddComponentParameter(1, nameof(AppShellRev7Split.Pane), pane);
-        builder.AddComponentParameter(2, nameof(AppShellRev7Split.Size), size is > 0 ? size.Value : AppShellRev7Layout.PaneResizeLimits(pane).Default);
+        builder.AddComponentParameter(2, nameof(AppShellRev7Split.Size), size ?? 0);
         builder.AddComponentParameter(3, nameof(AppShellRev7Split.RailLabels), RailLabels);
         builder.AddComponentParameter(4, nameof(AppShellRev7Split.Rtl), Dir == "rtl");
         builder.AddComponentParameter(5, nameof(AppShellRev7Split.Changed), EventCallback.Factory.Create<AppShellRev7PaneSizeChange>(this, change => ApplyResize(pane, change)));
