@@ -46,7 +46,7 @@ if (filesInput) {
   addDirectory(treeRoot, JSON.parse(filesInput))
   const actualPath = file => file instanceof URL ? fileURLToPath(file) : typeof file === 'string' ? resolve(file) : null
   const isVirtual = path => path === treeRoot || path?.startsWith(`${treeRoot}${sep}`)
-  const dirent = (name, kind) => ({name, isDirectory: () => kind === 'directory', isSymbolicLink: () => kind === 'symlink'})
+  const dirent = (name, kind) => ({name, isDirectory: () => kind === 'directory', isFile: () => kind === 'file', isSymbolicLink: () => kind === 'symlink'})
   const failure = (code, path) => Object.assign(new Error(`${code}: fixture source ${path}`), {code, path})
   fs.readdirSync = (file, options) => {
     const path = actualPath(file)
