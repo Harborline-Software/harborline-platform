@@ -86,24 +86,14 @@ public sealed class TabsTests : BunitContext
     [Fact]
     public async Task AConnectionArrivingAfterDisposalIsReleased()
     {
-        var connecting = new ConnectHandler();
+        var connecting = new PendingReference("connect");
         module.AddInvocationHandler(connecting);
         Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
         await DisposeComponentsAsync();
         var late = new RecordingReference();
         connecting.SetResult(late);
-        for (var wait = 0; wait < 100 && late.Calls.Count < 2; wait++) await Task.Delay(10);
+        await late.SettleAsync(2);
         Assert.Equal(["dispose", "DisposeAsync"], late.Calls);
-    }
-
-    private sealed class ConnectHandler() : JSRuntimeInvocationHandler<IJSObjectReference>(invocation => invocation.Identifier == "connect", false);
-
-    private sealed class RecordingReference : IJSObjectReference
-    {
-        public List<string> Calls { get; } = [];
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) { Calls.Add(identifier); return ValueTask.FromResult(default(TValue)!); }
-        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<TValue>(identifier, args);
-        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
     }
 
     [Theory, Trait("ModuleConformance", "hlp.ui.tabs")]

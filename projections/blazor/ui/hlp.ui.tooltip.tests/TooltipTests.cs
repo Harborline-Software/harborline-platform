@@ -54,6 +54,19 @@ public sealed class TooltipTests : BunitContext
     }
 
     [Fact]
+    public async Task AModuleArrivingAfterDisposalIsReleased()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.ChildContent, Trigger()));
+        await DisposeComponentsAsync();
+        var late = new RecordingReference();
+        importing.SetResult(late);
+        await late.SettleAsync(1);
+        Assert.Equal(["DisposeAsync"], late.Calls);
+    }
+
+    [Fact]
     public async Task DisposingCancelsAPendingOpen()
     {
         var states = new List<bool>();

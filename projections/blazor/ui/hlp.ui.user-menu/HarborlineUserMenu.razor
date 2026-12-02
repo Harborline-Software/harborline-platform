@@ -86,7 +86,7 @@
   [Parameter] public bool DefaultOpen { get; set; }
   [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
-  private bool _localOpen;
+  private bool _localOpen, disposed;
   private bool CurrentOpen => Open ?? _localOpen;
   // What the JS side is currently wired for. Observing outside pointers and moving focus are side
   // effects of the panel BEING open, not of a click -- a controlled host flipping Open has to get
@@ -139,6 +139,8 @@
     if(CurrentOpen)
     {
       await EnsureModuleAsync();
+      // DisposeAsync can run while the import is pending: release the module that arrived after it.
+      if(disposed){await DisposeAsync();return;}
       outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
       keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
       placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
@@ -172,5 +174,5 @@
   [JSInvokable] public Task OnEscapeKey()=>RequestAsync(false,true);
   // Tab out from the page body (the focused item was already removed): close without taking focus back.
   [JSInvokable] public Task OnTabOut()=>RequestAsync(false,false);
-  public async ValueTask DisposeAsync(){if(module is not null){try{if(outsideId!=0)await module.InvokeVoidAsync("disposeOutside",outsideId);if(keysId!=0)await module.InvokeVoidAsync("disposeKeys",keysId);if(placedId!=0)await module.InvokeVoidAsync("unplace",placedId);await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
+  public async ValueTask DisposeAsync(){disposed=true;if(module is not null){try{if(outsideId!=0)await module.InvokeVoidAsync("disposeOutside",outsideId);if(keysId!=0)await module.InvokeVoidAsync("disposeKeys",keysId);if(placedId!=0)await module.InvokeVoidAsync("unplace",placedId);await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
 }

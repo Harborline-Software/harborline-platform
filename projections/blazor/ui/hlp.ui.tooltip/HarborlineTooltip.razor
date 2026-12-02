@@ -27,7 +27,7 @@
     [Parameter] public string? TriggerClass { get; set; }
 
     private bool localOpen;
-    private bool initialized;
+    private bool initialized, disposed;
     private bool hovered;
     private bool focused;
     private CancellationTokenSource? pending;
@@ -88,12 +88,15 @@
         if (contained == (Side, Content)) return;
         contained = (Side, Content);
         module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tooltip.js");
+        // DisposeAsync can run while the import is pending: release the module that arrived after it.
+        if (disposed) { await DisposeAsync(); return; }
         await module.InvokeVoidAsync("contain", bubble);
     }
 
     public async ValueTask DisposeAsync()
     {
         // Blazor calls only DisposeAsync when both disposal interfaces are implemented.
+        disposed = true;
         CancelPending();
         if (module is null) return;
         try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
