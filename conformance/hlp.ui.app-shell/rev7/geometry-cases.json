@@ -25,7 +25,7 @@
     { "id": "custom-widths", "input": { "hostWidth": 1600, "panelOpen": true, "railWidth": 200, "navWidth": 300, "panelWidth": 400 },
       "expected": { "isPhone": false, "effectiveRailWidth": 200, "panelDocked": true, "bodyWidth": 1000, "endSidebarMode": "inline", "cssVars": { "--hl-app-shell-rail-size-labeled": "200px", "--hl-app-shell-sidebar-size": "300px", "--hl-app-shell-panel-size": "400px" } } }
   ],
-  "resizeOracle": "Expected values are worked by hand from the DES-0008 Harness v7 prototype (harborline-control designs/DES-0008-chrome/supporting/harness-v7/app.js): SPLIT = { rail: { def: 236, min: 180, max: 360, fold: 150 }, panel: { def: 480, min: 320, max: 900 }, nav: { def: 260, min: 200, max: 440 }, bottom: { def: 220, min: 120, max: 520 } }, splitSet (clamp; the rail folds below 150 and unfolds at its min above it), onSplitKey (16px arrows, 64px with Shift, Home and End, Enter resets) and the double-click reset. op set is a drag to that size, key is a key on the handle, reset is a double-click. A null expected means nothing changes.",
+  "resizeOracle": "Expected values are worked by hand from the DES-0008 Harness v7 prototype (harborline-control designs/DES-0008-chrome/supporting/harness-v7/app.js): SPLIT = { rail: { def: 236, min: 180, max: 360, fold: 150 }, panel: { def: 480, min: 320, max: 900 }, nav: { def: 260, min: 200, max: 440 }, bottom: { def: 220, min: 120, max: 520 } }, splitSet (clamp; the rail folds below 150 and unfolds at its min above it), onSplitKey (16px arrows, 64px with Shift, Home and End, Enter resets) and the double-click reset. op set is a drag to that size, key is a key on the handle, reset is a double-click. A null expected means nothing changes. One case departs from the prototype: key-folded-rail-end-unfolds-at-max follows interface.yaml (End selects the max, so a folded rail unfolds at 360), where the prototype's onSplitKey sends End through splitSet and unfolds at the min (180).",
   "resizeCases": [
     { "id": "set-rail-folds-below-150", "op": "set", "pane": "rail", "input": {"size": 149}, "expected": {"railLabels": false} },
     { "id": "set-rail-at-150-clamps-to-min", "op": "set", "pane": "rail", "input": {"size": 150}, "expected": {"size": 180} },
@@ -54,6 +54,7 @@
     { "id": "key-folded-rail-home-does-nothing", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "Home"}, "expected": null },
     { "id": "key-folded-rail-right-stays-folded", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "ArrowRight"}, "expected": null },
     { "id": "key-rail-end-goes-to-max", "op": "key", "pane": "rail", "input": {"size": 236, "key": "End"}, "expected": {"size": 360} },
+    { "id": "key-folded-rail-end-unfolds-at-max", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "End"}, "expected": {"size": 360, "railLabels": true} },
     { "id": "key-start-sidebar-home-goes-to-min", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "Home"}, "expected": {"size": 200} },
     { "id": "key-end-panel-end-goes-to-max", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "End"}, "expected": {"size": 900} },
     { "id": "key-bottom-panel-home-goes-to-min", "op": "key", "pane": "bottom-panel", "input": {"size": 220, "key": "Home"}, "expected": {"size": 120} },
