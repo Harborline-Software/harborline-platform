@@ -623,7 +623,8 @@
         "tabs.icons",
         "tabs.shrinking",
         "tabs.strip",
-        "tabs.too-many"
+        "tabs.too-many",
+        "tabs.vertical-strip"
       ]
     },
     "hlp.ui.text-area": {

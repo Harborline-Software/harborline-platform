@@ -1,6 +1,6 @@
 <section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@Theme" dir="@Direction">
   <header class="hl-gallery-heading"><h2>@Title</h2></header>
-  <div class="hl-gallery-stage">@if(ScenarioId=="tabs.content"){<HarborlineTabs Items="ContentItems" Activation="TabsActivation.Manual" Label="Open tabs"><p>Review</p></HarborlineTabs>}else if(ScenarioId=="tabs.rtl-theme"){<HarborlineTabs Items="RtlItems" Label="علامات التبويب المفتوحة" CloseLabel="@(label => $"إغلاق {label}")"><p>المهام</p></HarborlineTabs>}else if(ScenarioId=="tabs.icons"){<HarborlineTabs Items="IconItems" DefaultValue="pilot" Label="Open tabs"><p>Pilot</p></HarborlineTabs>}else if(ScenarioId=="tabs.shrinking"){<div style="inline-size: 320px;"><HarborlineTabs Items="ShrinkItems" Label="Open tabs"><p>harborline-platform</p></HarborlineTabs></div>}else if(ScenarioId=="tabs.too-many"){<div style="inline-size: 480px;"><HarborlineTabs Items="ManyItems" DefaultValue="handover" Label="Open tabs"><Leading><button aria-label="Open a surface" class="hl-tooltip__button" type="button">+</button></Leading><Trailing><button aria-label="Close the end panel" class="hl-tooltip__button" type="button">×</button></Trailing><ChildContent><p>Handover</p></ChildContent></HarborlineTabs></div>}else{<HarborlineTabs Items="StripItems" DefaultValue="pilot" Label="Open tabs"><Leading><button aria-label="Open a surface" class="hl-tooltip__button" type="button">+</button></Leading><Trailing><button aria-label="Close the end panel" class="hl-tooltip__button" type="button">×</button></Trailing><ChildContent><p>Pilot</p></ChildContent></HarborlineTabs>}</div>
+  <div class="hl-gallery-stage">@if(ScenarioId=="tabs.content"){<HarborlineTabs Items="ContentItems" Activation="TabsActivation.Manual" Label="Open tabs"><p>Review</p></HarborlineTabs>}else if(ScenarioId=="tabs.rtl-theme"){<HarborlineTabs Items="RtlItems" Label="علامات التبويب المفتوحة" CloseLabel="@(label => $"إغلاق {label}")"><p>المهام</p></HarborlineTabs>}else if(ScenarioId=="tabs.icons"){<HarborlineTabs Items="IconItems" DefaultValue="pilot" Label="Open tabs"><p>Pilot</p></HarborlineTabs>}else if(ScenarioId=="tabs.shrinking"){<div style="inline-size: 320px;"><HarborlineTabs Items="ShrinkItems" Label="Open tabs"><p>harborline-platform</p></HarborlineTabs></div>}else if(ScenarioId=="tabs.too-many"){<div style="inline-size: 480px;"><HarborlineTabs Items="ManyItems" DefaultValue="handover" Label="Open tabs"><Leading><button aria-label="Open a surface" class="hl-tooltip__button" type="button">+</button></Leading><Trailing><button aria-label="Close the end panel" class="hl-tooltip__button" type="button">×</button></Trailing><ChildContent><p>Handover</p></ChildContent></HarborlineTabs></div>}else if(ScenarioId=="tabs.vertical-strip"){<div style="inline-size: 480px; block-size: 320px;"><HarborlineTabs Items="VerticalItems" DefaultValue="handover" Label="Open tabs" Orientation="TabsOrientation.Vertical"><Leading><button aria-label="Open a surface" class="hl-tooltip__button" type="button">+</button></Leading><Trailing><button aria-label="Close the end panel" class="hl-tooltip__button" type="button">×</button></Trailing><ChildContent><p>Handover</p></ChildContent></HarborlineTabs></div>}else{<HarborlineTabs Items="StripItems" DefaultValue="pilot" Label="Open tabs"><Leading><button aria-label="Open a surface" class="hl-tooltip__button" type="button">+</button></Leading><Trailing><button aria-label="Close the end panel" class="hl-tooltip__button" type="button">×</button></Trailing><ChildContent><p>Pilot</p></ChildContent></HarborlineTabs>}</div>
 </section>
 @code {
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "tabs.strip";
@@ -11,6 +11,7 @@
     "tabs.icons" => "Icons before and after",
     "tabs.shrinking" => "Shrinking tabs",
     "tabs.too-many" => "Too many tabs",
+    "tabs.vertical-strip" => "Vertical tabs",
     _ => "End panel strip",
   };
   private string? Theme => ScenarioId == "tabs.rtl-theme" ? "dark" : null;
@@ -29,5 +30,11 @@
     new("inspection", "Inspection 4.2", Closable: true), new("snags", "Snag list", Closable: true), new("drawings", "Drawings", Closable: true),
     new("rfi", "RFI 118", Closable: true), new("handover", "Handover", Closable: true), new("diary", "Site diary", Closable: true),
     new("permits", "Permits", Closable: true), new("budget", "Budget", Closable: true), new("photos", "Photos", Closable: true),
+  ];
+  private static IReadOnlyList<HarborlineTabItem> VerticalItems { get; } =
+  [
+    new("tasks", "Tasks", Sparkle), new("pilot", "Pilot", Sparkle, TrailingIcon: Incognito), new("meeting", "Meeting notes"),
+    new("inspection", "Inspection 4.2"), new("snags", "Snag list"), new("drawings", "Drawings and specifications"),
+    new("rfi", "RFI 118"), new("handover", "Handover", Closable: true), new("diary", "Site diary"), new("permits", "Permits"),
   ];
 }

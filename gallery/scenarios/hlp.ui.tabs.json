@@ -205,6 +205,36 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "tabs.vertical-strip",
+      "name": "Vertical tabs",
+      "surface": "vertical",
+      "sourceCaseIds": [
+        "tabs.vertical",
+        "tabs.overflow"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "Ten tabs stacked in a 240px column beside the panel: Up and Down move, the list scrolls to the selected tab, and the top and bottom edges with more tabs beyond them fade.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<div style={{ inlineSize: '480px', blockSize: '320px' }}><Tabs defaultValue=\"handover\" items={verticalItems} label=\"Open tabs\" orientation=\"vertical\" leading={<button aria-label=\"Open a surface\" className=\"hl-tooltip__button\" type=\"button\">+</button>} trailing={<button aria-label=\"Close the end panel\" className=\"hl-tooltip__button\" type=\"button\">×</button>}><p>Handover</p></Tabs></div>",
+            "blazor": "<div style=\"inline-size: 480px; block-size: 320px;\"><HarborlineTabs Items=\"VerticalItems\" DefaultValue=\"handover\" Label=\"Open tabs\" Orientation=\"TabsOrientation.Vertical\"><Leading><button aria-label=\"Open a surface\" class=\"hl-tooltip__button\" type=\"button\">+</button></Leading><Trailing><button aria-label=\"Close the end panel\" class=\"hl-tooltip__button\" type=\"button\">×</button></Trailing><ChildContent><p>Handover</p></ChildContent></HarborlineTabs></div>",
+            "rationale": "The closed control vocabulary has no tab strip, and cannot express caller icon markup; each scenario renders the strip directly."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }

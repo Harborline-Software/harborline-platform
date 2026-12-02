@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Tabs, type TabItem } from '@harborline-software/ui-react'
 
-type ScenarioId = 'tabs.strip' | 'tabs.content' | 'tabs.rtl-theme' | 'tabs.icons' | 'tabs.shrinking' | 'tabs.too-many'
+type ScenarioId = 'tabs.strip' | 'tabs.content' | 'tabs.rtl-theme' | 'tabs.icons' | 'tabs.shrinking' | 'tabs.too-many' | 'tabs.vertical-strip'
 
 // Caller content for a tab's icons: a sparkle before the label and an incognito mark after it, both decorative.
 function Sparkle() {
@@ -19,6 +19,7 @@ const titles: Record<ScenarioId, string> = {
   'tabs.icons': 'Icons before and after',
   'tabs.shrinking': 'Shrinking tabs',
   'tabs.too-many': 'Too many tabs',
+  'tabs.vertical-strip': 'Vertical tabs',
 }
 
 const manyItems: TabItem[] = [
@@ -28,6 +29,12 @@ const manyItems: TabItem[] = [
   { id: 'permits', label: 'Permits', closable: true }, { id: 'budget', label: 'Budget', closable: true }, { id: 'photos', label: 'Photos', closable: true },
 ]
 
+const verticalItems: TabItem[] = [
+  { id: 'tasks', label: 'Tasks', icon: <Sparkle /> }, { id: 'pilot', label: 'Pilot', icon: <Sparkle />, trailingIcon: <Incognito /> }, { id: 'meeting', label: 'Meeting notes' },
+  { id: 'inspection', label: 'Inspection 4.2' }, { id: 'snags', label: 'Snag list' }, { id: 'drawings', label: 'Drawings and specifications' },
+  { id: 'rfi', label: 'RFI 118' }, { id: 'handover', label: 'Handover', closable: true }, { id: 'diary', label: 'Site diary' }, { id: 'permits', label: 'Permits' },
+]
+
 function Scenario({ scenarioId }: { scenarioId: ScenarioId }) {
   switch (scenarioId) {
     case 'tabs.content': return <Tabs activation="manual" items={[{ id: 'review', label: 'Awaiting third-party structural certification review', closable: true }, { id: 'count', label: '1,284,905' }, { id: 'grid', label: 'Bay 4 <grid C-7> & 8', closable: true }, { id: 'name', label: 'Ordnance Survey — Niño Ångström' }]} label="Open tabs"><p>Review</p></Tabs>
@@ -35,6 +42,7 @@ function Scenario({ scenarioId }: { scenarioId: ScenarioId }) {
     case 'tabs.icons': return <Tabs defaultValue="pilot" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle />, trailingIcon: <Incognito />, closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label="Open tabs"><p>Pilot</p></Tabs>
     case 'tabs.shrinking': return <div style={{ inlineSize: '320px' }}><Tabs items={[{ id: 'platform', label: 'harborline-platform', closable: true }, { id: 'control', label: 'harborline-control', closable: true }, { id: 'meeting', label: 'Meeting notes' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle /> }]} label="Open tabs"><p>harborline-platform</p></Tabs></div>
     case 'tabs.too-many': return <div style={{ inlineSize: '480px' }}><Tabs defaultValue="handover" items={manyItems} label="Open tabs" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Handover</p></Tabs></div>
+    case 'tabs.vertical-strip': return <div style={{ inlineSize: '480px', blockSize: '320px' }}><Tabs defaultValue="handover" items={verticalItems} label="Open tabs" orientation="vertical" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Handover</p></Tabs></div>
     default: return <Tabs defaultValue="pilot" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label="Open tabs" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Pilot</p></Tabs>
   }
 }
@@ -56,3 +64,4 @@ export const RtlAndTheme: Story = { name: 'RTL and theme', args: { scenarioId: '
 export const IconsBeforeAndAfter: Story = { name: 'Icons before and after', args: { scenarioId: 'tabs.icons' } }
 export const ShrinkingTabs: Story = { name: 'Shrinking tabs', args: { scenarioId: 'tabs.shrinking' } }
 export const TooManyTabs: Story = { name: 'Too many tabs', args: { scenarioId: 'tabs.too-many' } }
+export const VerticalTabs: Story = { name: 'Vertical tabs', args: { scenarioId: 'tabs.vertical-strip' } }
