@@ -96,7 +96,7 @@ async Task ProveAuthoredAndBoundQuery()
     var validate = ViewDefinitionCatalogue.Admission(registers with { Environment = storeEvidence });
     typeof(AdmittedEnvironment).GetField("<CanonicalJson>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(storeEvidence, "invalid");
     await Refuses(() => { validate(new(ViewDefinitionCatalogue.KeyOf("team-a", "work.queue"), "1.0.0", "1.0.0", "{}"), DefinitionAdmissionPhase.Author); return Task.CompletedTask; }, "rule.environment.not_admitted");
-    var interactions = new HelmViewInteractionRegistry(helm, hostInteractions);
+    var interactions = new HelmViewInteractionRegistry(registers, hostInteractions);
     var widgetAdmission = new ViewDefinitionAdmission(kinds, records, measures, new ViewExpressionFunctionRegistry(),
         interactions, ViewsExpressionEnvironment.Admitted);
     var knownWidget = binding with { Widget = new("helm.counter", new Dictionary<string, string>()) };

@@ -1,20 +1,16 @@
-using Harborline.Blocks.BuilderDefinitions;
-
 namespace Harborline.Blocks.EntityViews;
 
-/// <summary>Resolves view widgets against Helm while preserving the host's other interaction capabilities.</summary>
-public sealed class HelmViewInteractionRegistry(IHelmWidgetRegistry widgets, IViewInteractionRegistry interactions) : IViewInteractionRegistry
+/// <summary>Resolves widgets from the composed admission register and delegates other interactions to the host.</summary>
+public sealed class HelmViewInteractionRegistry(ViewAdmissionRegisters registers, IViewInteractionRegistry interactions) : IViewInteractionRegistry
 {
-    private readonly IHelmWidgetRegistry _widgets = widgets ?? throw new ArgumentNullException(nameof(widgets));
+    private readonly ViewAdmissionRegisters _registers = registers ?? throw new ArgumentNullException(nameof(registers));
     private readonly IViewInteractionRegistry _interactions = interactions ?? throw new ArgumentNullException(nameof(interactions));
 
     /// <inheritdoc />
-    public async ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default)
+    public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(widget) || _widgets.Resolve(widget) is not { } resolved)
-            return null;
-        return await _interactions.ResolveWidgetAsync(resolved.Id, cancellationToken).ConfigureAwait(false) ?? new(resolved.Id, []);
+        return ValueTask.FromResult(_registers.Widgets.FirstOrDefault(candidate => candidate.Widget == widget));
     }
 
     /// <inheritdoc />

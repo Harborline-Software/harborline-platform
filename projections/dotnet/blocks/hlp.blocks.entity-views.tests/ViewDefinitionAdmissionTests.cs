@@ -189,9 +189,9 @@ public sealed class ViewDefinitionAdmissionTests
     {
         var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
         var host = new KnownInteractions();
-        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
-            new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(helm, host), ViewsExpressionEnvironment.Admitted);
         var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(registers, host), ViewsExpressionEnvironment.Admitted);
         var catalogue = ViewStores.Create(registers).Catalogue;
         var draft = new ViewDefinitionDraft(Definition(), new ViewBinding("layout.table",
             new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
@@ -216,9 +216,9 @@ public sealed class ViewDefinitionAdmissionTests
     {
         var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter"), new("helm.plain", "Plain")]);
         var host = new DescribedCounter();
-        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
-            new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(helm, host), ViewsExpressionEnvironment.Admitted);
         var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(registers, host), ViewsExpressionEnvironment.Admitted);
         var catalogue = ViewStores.Create(registers).Catalogue;
         var parameters = supplyParameter ? new Dictionary<string, string> { ["measure"] = "work.count" } : new();
         var draft = new ViewDefinitionDraft(Definition(), new ViewBinding("layout.table",
@@ -280,7 +280,7 @@ public sealed class ViewDefinitionAdmissionTests
     public async Task ViewsBound5HelmRegistryControlsWidgetAdmission()
     {
         var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
-        var interactions = new HelmViewInteractionRegistry(registry, new KnownInteractions());
+        var interactions = new HelmViewInteractionRegistry(await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(registry, new KnownInteractions()), new KnownInteractions());
         var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
             new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
         ViewDefinitionDraft Draft(string widget) => new(Definition(), new ViewBinding("layout.table",
@@ -297,7 +297,7 @@ public sealed class ViewDefinitionAdmissionTests
     public async Task ViewsBound5FallbackAndForwardedInteractions()
     {
         var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
-        var interactions = new HelmViewInteractionRegistry(registry, new Interactions());
+        var interactions = new HelmViewInteractionRegistry(await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(registry, new Interactions()), new Interactions());
         var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
             new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
         ViewDefinitionDraft Draft(Dictionary<string, string> parameters, bool actions = false) => new(Definition(),
@@ -320,15 +320,15 @@ public sealed class ViewDefinitionAdmissionTests
     public void ViewsBound5RegistryRejectsNullArguments()
     {
         var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
-        Assert.Equal("widgets", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(null!, new Interactions())).ParamName);
-        Assert.Equal("interactions", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(registry, null!)).ParamName);
+        Assert.Equal("registers", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(null!, new Interactions())).ParamName);
+        Assert.Equal("interactions", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(ViewStores.Registers(), null!)).ParamName);
     }
 
     [Fact(DisplayName = "views-bound-5: cancellation precedes unknown widget lookup")]
     public async Task ViewsBound5CancellationPrecedesUnknownWidgetLookup()
     {
         var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
-        var interactions = new HelmViewInteractionRegistry(registry, new Interactions());
+        var interactions = new HelmViewInteractionRegistry(await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(registry, new Interactions()), new Interactions());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await interactions.ResolveWidgetAsync("helm.missing", cancellation.Token));
@@ -440,6 +440,9 @@ public sealed class ViewDefinitionAdmissionTests
             Assert.Equal("rule.environment.not_admitted", error.Code);
         }
     }
+
+    internal static ViewDefinitionAdmission AdmissionWith(IViewInteractionRegistry interactions) => new(
+        new Kinds(), new RecordTypes(), new Measures(), new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
 
     private static ViewDefinitionAdmission Admission() => new(
         new Kinds(),

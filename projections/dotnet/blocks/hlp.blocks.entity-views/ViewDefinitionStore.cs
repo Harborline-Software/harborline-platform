@@ -111,7 +111,6 @@ public sealed record ViewAdmissionRegisters(
     {
         ArgumentNullException.ThrowIfNull(helm);
         ArgumentNullException.ThrowIfNull(interactions);
-        var registry = new HelmViewInteractionRegistry(helm, interactions);
         if (Widgets.Count > 0)
         {
             foreach (var widget in Widgets)
@@ -125,8 +124,10 @@ public sealed record ViewAdmissionRegisters(
         var widgets = new List<ViewWidgetDescriptor>();
         foreach (var widget in helm.Widgets)
         {
-            var descriptor = await registry.ResolveWidgetAsync(widget.Id, cancellationToken).ConfigureAwait(false)
+            cancellationToken.ThrowIfCancellationRequested();
+            var resolved = helm.Resolve(widget.Id)
                 ?? throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
+            var descriptor = await interactions.ResolveWidgetAsync(resolved.Id, cancellationToken).ConfigureAwait(false) ?? new(resolved.Id, []);
             widgets.Add(descriptor with { ParameterNames = Array.AsReadOnly(descriptor.ParameterNames.ToArray()) });
         }
         return this with { Widgets = Array.AsReadOnly(widgets.ToArray()) };

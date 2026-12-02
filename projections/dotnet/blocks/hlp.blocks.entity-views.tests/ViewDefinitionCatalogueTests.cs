@@ -50,6 +50,12 @@ public sealed class ViewDefinitionCatalogueTests
         var (_, shared) = ViewStores.Create(composed);
         var draft = Draft();
         var known = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string> { ["measure"] = "work.count" }) } };
+        var extra = draft with { Binding = draft.Binding with { Widget = new("helm.extra", new Dictionary<string, string>()) } };
+        var authoring = ViewDefinitionAdmissionTests.AdmissionWith(new HelmViewInteractionRegistry(composed, new EmptyInteractions()));
+        var authoringRefusal = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await authoring.ValidateAsync(extra));
+        Assert.Contains(authoringRefusal.Refusals, refusal => refusal.Code == "view_definition.widget_unknown");
+        var storeRefusal = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await shared.SaveDraftAsync(Document(extra), 0, "extra"));
+        Assert.Contains(storeRefusal.Refusals, refusal => refusal.Code == "view_definition.widget_unknown");
         await shared.SaveDraftAsync(Document(known), 0, "known-host");
         await shared.PublishAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue"), "1.0.0", 1, "publish-host");
         Assert.NotNull(await shared.GetPublishedHeadAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue")));
@@ -72,6 +78,8 @@ public sealed class ViewDefinitionCatalogueTests
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
             await registers.WithHelmWidgetsAsync(helm, new EmptyInteractions(), cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await (registers with { Widgets = [] }).WithHelmWidgetsAsync(helm, new EmptyInteractions(), cancellation.Token));
     }
     private sealed class BrokenHelm : IHelmWidgetRegistry
     {
