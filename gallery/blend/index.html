@@ -6,17 +6,39 @@
   <title>Blend gallery — React and Blazor</title>
   <style>
     :root { color-scheme: light; font: 13px/1.4 system-ui, sans-serif; }
-    body { margin: 0; background: #e8e8ec; }
+    body { margin: 0; display: grid; grid-template-columns: 280px 1fr; height: 100vh; background: #e8e8ec; }
+    /* The story sidebar follows Storybook's: a find box, collapsible groups, components that expand to their stories. */
+    #sidebar { display: flex; flex-direction: column; min-height: 0; padding: 14px 10px; background: #222325; color: #c9cdd2; color-scheme: dark; }
+    .find { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 36px; border: 1px solid #3a3c40; border-radius: 6px; color: #8a8f98; }
+    .find:focus-within { border-color: #1ea7fd; }
+    .find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #e6e8eb; font: inherit; font-size: 14px; }
+    .find kbd { padding: 1px 6px; border-radius: 3px; background: #33363a; font: 11px ui-monospace, monospace; }
+    #tree { flex: 1; overflow: auto; margin-top: 12px; }
+    #tree details > summary { list-style: none; cursor: pointer; }
+    #tree details > summary::-webkit-details-marker { display: none; }
+    .group { margin-bottom: 14px; }
+    .group > summary { display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #8a8f98; }
+    .group > summary .expand-all { margin-left: auto; padding: 0 4px; border: 0; background: none; color: inherit; cursor: pointer; font-size: 12px; }
+    .chevron { display: inline-block; width: 10px; transition: transform .1s; }
+    details[open] > summary .chevron { transform: rotate(90deg); }
+    .component > summary { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 4px; font-size: 14px; color: #e6e8eb; }
+    .component > summary:hover, .story:hover { background: #2c2e31; }
+    .component > summary svg { flex: none; color: #1ea7fd; }
+    .story { display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 44px; border-radius: 4px; color: #c9cdd2; text-decoration: none; font-size: 13px; }
+    .story svg { flex: none; color: #37d5d3; }
+    .story[aria-current=page] { background: #1ea7fd; color: #fff; }
+    .story[aria-current=page] svg { color: #fff; }
+    #tree [hidden] { display: none; }
+    #empty { padding: 8px; color: #8a8f98; }
+    .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
     header { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 12px; background: #fff; border-bottom: 1px solid #ccc; }
     fieldset { display: flex; gap: 6px; align-items: center; border: 0; margin: 0; padding: 0; }
     legend { float: left; margin-right: 4px; font-weight: 600; }
-    select { max-width: 360px; }
     input[type=number] { width: 70px; }
-    #search { width: 260px; }
     #status { color: #555; }
-    details { padding: 4px 12px; background: #fff; border-bottom: 1px solid #ccc; }
-    details ul { columns: 2; margin: 4px 0; }
-    #stage { --width: 1440px; position: relative; width: var(--width); height: calc(100vh - 120px); margin: 12px auto; isolation: isolate; background: #fff; box-shadow: 0 0 0 1px #999; }
+    #unpaired { padding: 4px 12px; background: #fff; border-bottom: 1px solid #ccc; }
+    #unpaired ul { columns: 2; margin: 4px 0; }
+    #stage { --width: 1440px; flex: none; position: relative; width: var(--width); height: calc(100vh - 80px); margin: 12px auto; isolation: isolate; background: #fff; box-shadow: 0 0 0 1px #999; }
     .layer { position: absolute; inset: 0; isolation: isolate; }
     .layer iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
     #blazor-layer { pointer-events: none; }
@@ -31,34 +53,41 @@
   </style>
 </head>
 <body data-mode="blend">
-  <header>
-    <input id="search" type="search" list="story-names" placeholder="Search stories" aria-label="Search stories" disabled />
-    <datalist id="story-names"></datalist>
-    <label>Story <select id="story" disabled><option>Loading story indexes…</option></select></label>
-    <fieldset><legend>Width</legend>
-      <input id="width" type="number" min="200" max="3840" value="1440" aria-label="Stage width in pixels" />
-      <button type="button" data-width="1440">1440</button><button type="button" data-width="390">390</button>
-    </fieldset>
-    <fieldset id="modes"><legend>Mode</legend>
-      <label><input type="radio" name="mode" value="blend" checked /> Blend</label>
-      <label><input type="radio" name="mode" value="difference" /> Difference</label>
-      <label><input type="radio" name="mode" value="cyan-yellow" /> Cyan/Yellow</label>
-      <label><input type="radio" name="mode" value="side" /> Side by side</label>
-    </fieldset>
-    <fieldset><legend>Opacity</legend>
-      <label>React <input id="react-opacity" type="range" min="0" max="100" value="100" /></label>
-      <label>Blazor <input id="blazor-opacity" type="range" min="0" max="100" value="50" /></label>
-      <button type="button" id="preset" title="Blazor at 50% over React at 100% shows each host at half strength">Equal mix</button>
-    </fieldset>
-    <span id="status" role="status"></span>
-  </header>
-  <details id="unpaired" hidden><summary></summary><ul></ul></details>
-  <main id="stage">
-    <div class="layer" id="react-layer"><iframe id="react" title="React Storybook story"></iframe></div>
-    <div class="layer" id="blazor-layer"><iframe id="blazor" title="Blazor Blazing Story story" tabindex="-1" aria-hidden="true"></iframe></div>
-  </main>
+  <aside id="sidebar">
+    <label class="find">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5" /><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.5" /></svg>
+      <input id="search" type="search" placeholder="Find components" aria-label="Find components" autocomplete="off" disabled />
+      <kbd aria-hidden="true">⌃ K</kbd>
+    </label>
+    <nav id="tree" aria-label="Stories"><p id="empty">Loading story indexes…</p></nav>
+  </aside>
+  <div class="content">
+    <header>
+      <fieldset><legend>Width</legend>
+        <input id="width" type="number" min="200" max="3840" value="1440" aria-label="Stage width in pixels" />
+        <button type="button" data-width="1440">1440</button><button type="button" data-width="390">390</button>
+      </fieldset>
+      <fieldset id="modes"><legend>Mode</legend>
+        <label><input type="radio" name="mode" value="blend" checked /> Blend</label>
+        <label><input type="radio" name="mode" value="difference" /> Difference</label>
+        <label><input type="radio" name="mode" value="cyan-yellow" /> Cyan/Yellow</label>
+        <label><input type="radio" name="mode" value="side" /> Side by side</label>
+      </fieldset>
+      <fieldset><legend>Opacity</legend>
+        <label>React <input id="react-opacity" type="range" min="0" max="100" value="100" /></label>
+        <label>Blazor <input id="blazor-opacity" type="range" min="0" max="100" value="50" /></label>
+        <button type="button" id="preset" title="Blazor at 50% over React at 100% shows each host at half strength">Equal mix</button>
+      </fieldset>
+      <span id="status" role="status"></span>
+    </header>
+    <details id="unpaired" hidden><summary></summary><ul></ul></details>
+    <main id="stage">
+      <div class="layer" id="react-layer"><iframe id="react" title="React Storybook story"></iframe></div>
+      <div class="layer" id="blazor-layer"><iframe id="blazor" title="Blazor Blazing Story story" tabindex="-1" aria-hidden="true"></iframe></div>
+    </main>
+  </div>
   <script type="module">
-    import {TINTS, isGalleryOrigin, pairStories} from './blend.mjs'
+    import {TINTS, groupPairs, isGalleryOrigin, pairStories} from './blend.mjs'
 
     const $ = selector => document.querySelector(selector)
     const params = new URLSearchParams(location.search)
@@ -86,45 +115,92 @@
       if (message.type === 'ready' && !indexes[host]) post(host, {type: 'index'})
       else if (message.type === 'index' && !indexes[host]) {
         indexes[host] = message.index
-        if (indexes.react && indexes.blazor) showPicker()
+        if (indexes.react && indexes.blazor) showStories()
       }
       else if (message.type === 'input' && host === 'react') post('blazor', {type: 'replay', event: message.event})
     })
 
     const keyOf = pair => `${pair.title}/${pair.name}`
-    function showPicker() {
+    const element = (tag, {dataset = {}, ...props} = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props)
+      Object.assign(node.dataset, dataset)
+      node.append(...children)
+      return node
+    }
+    const icon = path => {
+      const template = document.createElement('template')
+      template.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${path}</svg>`
+      return template.content.firstChild
+    }
+    const componentIcon = () => icon('<rect x="1.5" y="1.5" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.4"/>')
+    const storyIcon = () => icon('<path d="M3 1.5h8v11l-4-2.6-4 2.6z" fill="currentColor"/>')
+    const chevron = () => element('span', {className: 'chevron', ariaHidden: 'true'}, '›')
+
+    function showStories() {
       const paired = pairStories(indexes.react, indexes.blazor)
       pairs = paired.pairs
-      const select = $('#story')
-      select.replaceChildren(...Object.entries(Object.groupBy(pairs, pair => pair.title)).map(([title, stories]) => {
-        const group = Object.assign(document.createElement('optgroup'), {label: title})
-        group.append(...stories.map(pair => new Option(pair.name, keyOf(pair))))
-        return group
-      }))
-      select.disabled = false
-      $('#story-names').replaceChildren(...pairs.map(pair => new Option(`${pair.title} / ${pair.name}`)))
+      $('#tree').replaceChildren(...groupPairs(pairs).map(({group, components}) => {
+        const rows = components.map(({name, stories}) => element('details', {className: 'component'},
+          element('summary', {}, chevron(), componentIcon(), name),
+          ...stories.map(pair => element('a', {className: 'story', href: `#${encodeURIComponent(keyOf(pair))}`, dataset: {key: keyOf(pair), search: `${pair.title} ${pair.name}`.toLowerCase()}}, storyIcon(), pair.name))))
+        if (!group) return element('div', {className: 'group'}, ...rows)
+        const expandAll = element('button', {type: 'button', className: 'expand-all', title: 'Expand or collapse all', ariaLabel: `Expand or collapse all in ${group}`}, '⌃⌄')
+        expandAll.addEventListener('click', event => {
+          event.preventDefault()
+          const open = !rows.every(row => row.open)
+          for (const row of rows) row.open = open
+        })
+        return element('details', {className: 'group', open: true}, element('summary', {}, chevron(), group, expandAll), ...rows)
+      }), element('p', {id: 'empty', hidden: true}, 'No stories match.'))
       $('#search').disabled = false
       const lonely = [...paired.reactOnly.map(story => ['React only', story]), ...paired.blazorOnly.map(story => ['Blazor only', story])]
       $('#unpaired').hidden = lonely.length === 0
       $('#unpaired summary').textContent = `${lonely.length} stories exist in only one host`
-      $('#unpaired ul').replaceChildren(...lonely.map(([host, story]) => Object.assign(document.createElement('li'), {textContent: `${host}: ${story.title} → ${story.name}`})))
+      $('#unpaired ul').replaceChildren(...lonely.map(([host, story]) => element('li', {textContent: `${host}: ${story.title} → ${story.name}`})))
       $('#status').textContent = `${pairs.length} paired stories`
-      const wanted = decodeURIComponent(location.hash.slice(1))
-      select.value = pairs.some(pair => keyOf(pair) === wanted) ? wanted : keyOf(pairs[0])
       openStory()
     }
+
+    // The hash names the story (Title/Name), so story links, reloads and the back button all select through it.
     function openStory() {
-      const pair = pairs.find(candidate => keyOf(candidate) === $('#story').value)
-      history.replaceState(null, '', `#${encodeURIComponent(keyOf(pair))}`)
+      const wanted = decodeURIComponent(location.hash.slice(1))
+      const pair = pairs.find(candidate => keyOf(candidate) === wanted) ?? pairs[0]
+      for (const link of document.querySelectorAll('.story')) {
+        const current = link.dataset.key === keyOf(pair)
+        if (current) {
+          link.setAttribute('aria-current', 'page')
+          for (let parent = link.parentElement.closest('details'); parent; parent = parent.parentElement.closest('details')) parent.open = true
+          link.scrollIntoView({block: 'nearest'})
+        } else link.removeAttribute('aria-current')
+      }
+      document.title = `${pair.title.split('/').at(-1)} / ${pair.name} — Blend gallery`
       for (const host of Object.keys(frames)) frames[host].src = `${hosts[host]}/iframe.html?id=${encodeURIComponent(pair[host])}&viewMode=story`
     }
-    $('#story').addEventListener('change', openStory)
-    // The datalist filters as you type; picking an entry (or typing one exactly) opens that story.
+    window.addEventListener('hashchange', openStory)
+
+    // Find filters stories by title and name; matching components open, the rest hide.
     $('#search').addEventListener('input', event => {
-      const pair = pairs.find(candidate => `${candidate.title} / ${candidate.name}` === event.target.value)
-      if (!pair) return
-      $('#story').value = keyOf(pair)
-      openStory()
+      const query = event.target.value.trim().toLowerCase()
+      let shown = 0
+      for (const component of document.querySelectorAll('.component')) {
+        let matches = 0
+        for (const link of component.querySelectorAll('.story')) {
+          link.hidden = Boolean(query) && !link.dataset.search.includes(query)
+          if (!link.hidden) matches += 1
+        }
+        component.hidden = matches === 0
+        if (query) component.open = matches > 0
+        shown += matches
+      }
+      for (const group of document.querySelectorAll('.group')) group.hidden = !group.querySelector('.component:not([hidden])')
+      $('#empty').hidden = shown > 0
+    })
+    window.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        $('#search').focus()
+        $('#search').select()
+      }
     })
 
     const setWidth = width => {

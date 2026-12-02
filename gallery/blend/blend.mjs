@@ -28,6 +28,22 @@ export function pairStories(reactIndex, blazorIndex) {
   return {pairs: pairs.sort(order), reactOnly: reactOnly.sort(order), blazorOnly: blazorOnly.sort(order)}
 }
 
+// The sidebar tree, as Storybook draws it: the first title segment is the group, the rest names
+// the component, and each component lists its stories. Order follows the input.
+export function groupPairs(pairs) {
+  const groups = new Map()
+  for (const pair of pairs) {
+    const [first, ...rest] = pair.title.split('/')
+    const group = rest.length ? first : ''
+    const component = rest.length ? rest.join('/') : first
+    if (!groups.has(group)) groups.set(group, new Map())
+    const components = groups.get(group)
+    if (!components.has(component)) components.set(component, [])
+    components.get(component).push(pair)
+  }
+  return [...groups].map(([group, components]) => ({group, components: [...components].map(([name, stories]) => ({name, stories}))}))
+}
+
 // Rec. 709 luminance weights, the ones CSS grayscale() uses.
 const LUMA = [0.2126, 0.7152, 0.0722]
 

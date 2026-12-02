@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
-import {applyMatrix, inkMatrix, isGalleryOrigin, pairStories, plusLighter, toHex, GALLERY_ORIGIN, TINTS} from '../../gallery/blend/blend.mjs'
+import {applyMatrix, groupPairs, inkMatrix, isGalleryOrigin, pairStories, plusLighter, toHex, GALLERY_ORIGIN, TINTS} from '../../gallery/blend/blend.mjs'
 
 const story = (id, title, name) => ({[id]: {id, title, name, type: 'story'}})
 
@@ -70,4 +70,19 @@ test('only localhost gallery ports pass the origin check', () => {
 test('the preview relay uses the same origin check as the blend page', () => {
   const relay = readFileSync(new URL('../../gallery/blend/relay/blend-relay.js', import.meta.url), 'utf8')
   assert.ok(relay.includes(GALLERY_ORIGIN.source), 'blend-relay.js must carry the GALLERY_ORIGIN pattern')
+})
+
+test('the sidebar groups pairs by the first title segment, then by component', () => {
+  const pair = (title, name) => ({title, name, react: 'r', blazor: 'b'})
+  const tree = groupPairs([
+    pair('Experimental/App Shell Rev6 State', 'Sign Out'),
+    pair('Platform/Tooltip', 'Focus and dismissal'),
+    pair('Platform/Tooltip', 'Delayed lifecycle'),
+    pair('Solo', 'Default'),
+  ])
+  assert.deepEqual(tree.map(group => [group.group, group.components.map(component => [component.name, component.stories.map(story => story.name)])]), [
+    ['Experimental', [['App Shell Rev6 State', ['Sign Out']]]],
+    ['Platform', [['Tooltip', ['Focus and dismissal', 'Delayed lifecycle']]]],
+    ['', [['Solo', ['Default']]]],
+  ])
 })
