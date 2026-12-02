@@ -10,6 +10,7 @@ export {
   CardTitle,
 } from './Card'
 export type {
+  CardAccent,
   CardActionsProps,
   CardContentProps,
   CardDescriptionProps,

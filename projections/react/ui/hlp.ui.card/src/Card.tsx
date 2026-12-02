@@ -4,6 +4,7 @@ export type CardVariant = 'flat' | 'raised' | 'outlined' | 'elevated'
 export type CardPadding = 'none' | 'sm' | 'md' | 'lg'
 export type CardOrientation = 'vertical' | 'horizontal'
 export type CardTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger'
+export type CardAccent = 'none' | 'top'
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: CardVariant
@@ -11,8 +12,7 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   orientation?: CardOrientation
   separators?: boolean
   tone?: CardTone
-  accentEdge?: boolean
-  dashed?: boolean
+  accent?: CardAccent
   interactive?: boolean
   selected?: boolean
   asChild?: boolean
@@ -25,7 +25,7 @@ export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
   as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
-  overline?: boolean
+  href?: string
   children: React.ReactNode
 }
 
@@ -43,7 +43,6 @@ export interface CardFooterProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export interface CardMediaProps extends React.HTMLAttributes<HTMLDivElement> {
-  ring?: boolean
   children: React.ReactNode
 }
 
@@ -58,6 +57,7 @@ export interface CardActionsProps extends React.HTMLAttributes<HTMLDivElement> {
 interface CardContextValue {
   orientation: CardOrientation
   padding: CardPadding
+  selected?: boolean
 }
 
 const CardContext = React.createContext<CardContextValue>({ orientation: 'vertical', padding: 'md' })
@@ -104,8 +104,7 @@ export function Card({
   orientation = 'vertical',
   separators = false,
   tone,
-  accentEdge,
-  dashed,
+  accent,
   interactive,
   selected,
   asChild = false,
@@ -121,14 +120,13 @@ export function Card({
     'data-hl-orientation': orientation,
     'data-hl-separators': separators ? 'true' : 'false',
     'data-hl-tone': tone,
-    'data-hl-accent-edge': flag(accentEdge),
-    'data-hl-dashed': flag(dashed),
+    'data-hl-accent': accent === 'top' ? 'top' : undefined,
     'data-hl-interactive': flag(interactive),
     'data-hl-selected': flag(selected),
   }
 
   return (
-    <CardContext.Provider value={{ orientation, padding }}>
+    <CardContext.Provider value={{ orientation, padding, selected }}>
       {asChild ? renderAsChild(children, rootProps) : <div {...rootProps}>{children}</div>}
     </CardContext.Provider>
   )
@@ -147,10 +145,11 @@ export function CardHeader({ children, className, ...hostAttributes }: CardHeade
   )
 }
 
-export function CardTitle({ as: Heading = 'h3', overline, children, className, ...hostAttributes }: CardTitleProps) {
+export function CardTitle({ as: Heading = 'h3', href, children, className, ...hostAttributes }: CardTitleProps) {
+  const { selected } = React.useContext(CardContext)
   return (
-    <Heading {...hostAttributes} className={classes('hl-card__title', className)} data-hl-overline={flag(overline)}>
-      {children}
+    <Heading {...hostAttributes} className={classes('hl-card__title', className)}>
+      {href === undefined ? children : <a className="hl-card__link" href={href} aria-current={selected ? 'true' : undefined}>{children}</a>}
     </Heading>
   )
 }
@@ -191,9 +190,9 @@ export function CardFooter({ children, className, ...hostAttributes }: CardFoote
   )
 }
 
-export function CardMedia({ ring, children, className, ...hostAttributes }: CardMediaProps) {
+export function CardMedia({ children, className, ...hostAttributes }: CardMediaProps) {
   return (
-    <div {...hostAttributes} className={classes('hl-card__media', className)} data-hl-ring={flag(ring)}>
+    <div {...hostAttributes} className={classes('hl-card__media', className)}>
       {children}
     </div>
   )

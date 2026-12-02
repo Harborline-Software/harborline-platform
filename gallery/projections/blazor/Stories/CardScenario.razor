@@ -29,16 +29,14 @@ else
   private string Title => ScenarioId == "card.content" ? "Content resilience" : ScenarioId == "card.themes" ? "Appearances and theme" : ScenarioId == "card.horizontal" ? "Horizontal separators" : "Defaults";
   private static readonly Dictionary<string, (string Title, string Blurb)> Examples = new()
   {
-    ["card.area"] = ("Area summaries", "Media leads the header; a figure with a toned caption sits over toned flat cards used as decision rows."),
-    ["card.catalogue"] = ("Report catalogue", "Interactive cards stretch the title link across the frame; the thumbnail is media, the icon buttons are header actions, and the description clamps to two lines. Hover a card or tab to an action to see the states."),
-    ["card.metrics"] = ("Metric tiles", "A big value, a sparkline with its change, a definition term and an inline link inside plain cards."),
-    ["card.distribution"] = ("Distribution", "A figure, legend and segmented bar, and the same counts as a waffle."),
+    ["card.area"] = ("Area summaries", "Media leads the header; the body holds a headline figure with a toned caption, toned rows and an overflow line."),
+    ["card.catalogue"] = ("Report catalogue", "An interactive card stretches its title link across the frame; the thumbnail is media, the icon buttons are header actions, and the description clamps to two lines. Hover a card or tab to an action to see the states."),
+    ["card.metrics"] = ("Metric tiles", "Plain cards hold a big value, a Chart sparkline with its change, and a definition term with an inline link."),
+    ["card.distribution"] = ("Distribution", "A figure, Badge legend and segmented bar, and a second card with a waffle."),
     ["card.list"] = ("Ranked list", "A titled card holding a list of linked rows; each row shows its hover state."),
     ["card.bar-lists"] = ("Bar lists and small multiples", "Bar lists side by side, and small multiples on one scale."),
-    ["card.people"] = ("Person cards", "Interactive cards with avatar media, a one-line clamped description, a status in the actions slot, and one selected card."),
-    ["card.teams"] = ("Team cards", "Toned cards with an accent edge, a ringed avatar, an overline, an avatar stack, facts and a disclosure in the footer. Hover for the accent glow."),
-    ["card.outside"] = ("Dashed group", "A dashed card with an overline title groups a person pill: a nested raised interactive card."),
-    ["card.sections"] = ("Section cards", "Raised cards with an overline heading holding text, selects, buttons and badges."),
+    ["card.people"] = ("Person cards", "Interactive cards with avatar media, a title link, a one-line clamped description, a status Badge in the actions, and one selected card."),
+    ["card.teams"] = ("Team cards", "Toned cards with a top accent, avatar media, an overline, a title link, an avatar stack, Badge facts and a Collapsible in the footer. Hover for the accent glow."),
   };
   private string? Theme => ScenarioId == "card.themes" ? "dark" : null;
 }

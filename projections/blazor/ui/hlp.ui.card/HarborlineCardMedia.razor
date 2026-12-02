@@ -1,7 +1,6 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @inherits HarborlineComponentBase
-<div class="@CombineClasses("hl-card__media")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-ring="@(Ring ? "true" : null)">@ChildContent</div>
+<div class="@CombineClasses("hl-card__media")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</div>
 @code {
-    [Parameter] public bool Ring { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 }

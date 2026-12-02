@@ -143,8 +143,11 @@ describe('Card revision-1 shared fixtures', () => {
       rerender(<Card data-testid="card" tone={tone}><CardContent>Body</CardContent></Card>)
       expect(screen.getByTestId('card')).toHaveAttribute('data-hl-tone', tone)
     }
-    rerender(<Card data-testid="card" accentEdge dashed interactive selected><CardContent>Body</CardContent></Card>)
-    for (const attribute of ['data-hl-accent-edge', 'data-hl-dashed', 'data-hl-interactive', 'data-hl-selected']) {
+    rerender(<Card data-testid="card" accent="none"><CardContent>Body</CardContent></Card>)
+    expect(screen.getByTestId('card')).not.toHaveAttribute('data-hl-accent')
+    rerender(<Card data-testid="card" accent="top" interactive selected><CardContent>Body</CardContent></Card>)
+    expect(screen.getByTestId('card')).toHaveAttribute('data-hl-accent', 'top')
+    for (const attribute of ['data-hl-interactive', 'data-hl-selected']) {
       expect(screen.getByTestId('card')).toHaveAttribute(attribute, 'true')
     }
     expect(screen.getByTestId('card')).not.toHaveAttribute('role')
@@ -156,9 +159,9 @@ describe('Card revision-1 shared fixtures', () => {
     render(
       <Card>
         <CardHeader>
-          <CardMedia ring data-testid="media">M</CardMedia>
+          <CardMedia data-testid="media">M</CardMedia>
           <CardOverline>Grounds</CardOverline>
-          <CardTitle overline>Access</CardTitle>
+          <CardTitle href="#access">Access</CardTitle>
           <CardDescription lines={2}>Two lines</CardDescription>
           <CardActions data-testid="actions">A</CardActions>
         </CardHeader>
@@ -166,9 +169,9 @@ describe('Card revision-1 shared fixtures', () => {
       </Card>,
     )
     expect(screen.getByTestId('media')).toHaveClass('hl-card__media')
-    expect(screen.getByTestId('media')).toHaveAttribute('data-hl-ring', 'true')
     expect(screen.getByText('Grounds')).toHaveClass('hl-card__overline')
-    expect(screen.getByRole('heading', { level: 3, name: 'Access' })).toHaveAttribute('data-hl-overline', 'true')
+    expect(screen.getByRole('link', { name: 'Access' })).toHaveClass('hl-card__link')
+    expect(screen.getByRole('link', { name: 'Access' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('Two lines')).toHaveAttribute('data-hl-clamp', '2')
     expect(screen.getByTestId('actions')).toHaveClass('hl-card__actions')
     expect(screen.getByText('Footer')).toHaveClass('hl-card__footer')

@@ -166,7 +166,7 @@
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "Media leads the header; a figure with a toned caption sits over toned flat cards used as decision rows.",
+        "blurb": "Media leads the header; the body holds a headline figure with a toned caption, toned rows and an overflow line.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -180,7 +180,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.area\" />",
             "blazor": "<CardExamples ScenarioId=\"card.area\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -196,7 +196,7 @@
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "Interactive cards stretch the title link across the frame; the thumbnail is media, the icon buttons are header actions, and the description clamps to two lines. Hover a card or tab to an action to see the states.",
+        "blurb": "An interactive card stretches its title link across the frame; the thumbnail is media, the icon buttons are header actions, and the description clamps to two lines. Hover a card or tab to an action to see the states.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -210,7 +210,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.catalogue\" />",
             "blazor": "<CardExamples ScenarioId=\"card.catalogue\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -225,7 +225,7 @@
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "A big value, a sparkline with its change, a definition term and an inline link inside plain cards.",
+        "blurb": "Plain cards hold a big value, a Chart sparkline with its change, and a definition term with an inline link.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -239,7 +239,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.metrics\" />",
             "blazor": "<CardExamples ScenarioId=\"card.metrics\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -254,7 +254,7 @@
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "A figure, legend and segmented bar, and the same counts as a waffle.",
+        "blurb": "A figure, Badge legend and segmented bar, and a second card with a waffle.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -268,7 +268,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.distribution\" />",
             "blazor": "<CardExamples ScenarioId=\"card.distribution\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -298,7 +298,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.list\" />",
             "blazor": "<CardExamples ScenarioId=\"card.list\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -328,7 +328,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.bar-lists\" />",
             "blazor": "<CardExamples ScenarioId=\"card.bar-lists\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -344,7 +344,7 @@
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "Interactive cards with avatar media, a one-line clamped description, a status in the actions slot, and one selected card.",
+        "blurb": "Interactive cards with avatar media, a title link, a one-line clamped description, a status Badge in the actions, and one selected card.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -358,7 +358,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.people\" />",
             "blazor": "<CardExamples ScenarioId=\"card.people\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []
@@ -374,7 +374,7 @@
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "Toned cards with an accent edge, a ringed avatar, an overline, an avatar stack, facts and a disclosure in the footer. Hover for the accent glow.",
+        "blurb": "Toned cards with a top accent, avatar media, an overline, a title link, an avatar stack, Badge facts and a Collapsible in the footer. Hover for the accent glow.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -388,67 +388,7 @@
             "control": "raw",
             "react": "<CardExample scenarioId=\"card.teams\" />",
             "blazor": "<CardExamples ScenarioId=\"card.teams\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
-          }
-        ],
-        "footer": []
-      }
-    },
-    {
-      "id": "card.outside",
-      "name": "Dashed group",
-      "surface": "dashed-group",
-      "sourceCaseIds": [
-        "card.frame-treatments",
-        "card.header-slots"
-      ],
-      "sourceQualityCaseIds": [],
-      "content": {
-        "blurb": "A dashed card with an overline title groups a person pill: a nested raised interactive card.",
-        "environment": {
-          "locale": "en-US",
-          "direction": "ltr",
-          "theme": "dark",
-          "catalog": {}
-        },
-        "props": {},
-        "state": {},
-        "body": [
-          {
-            "control": "raw",
-            "react": "<CardExample scenarioId=\"card.outside\" />",
-            "blazor": "<CardExamples ScenarioId=\"card.outside\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
-          }
-        ],
-        "footer": []
-      }
-    },
-    {
-      "id": "card.sections",
-      "name": "Section cards",
-      "surface": "section-cards",
-      "sourceCaseIds": [
-        "card.header-slots",
-        "card.appearances"
-      ],
-      "sourceQualityCaseIds": [],
-      "content": {
-        "blurb": "Raised cards with an overline heading holding text, selects, buttons and badges.",
-        "environment": {
-          "locale": "en-US",
-          "direction": "ltr",
-          "theme": "dark",
-          "catalog": {}
-        },
-        "props": {},
-        "state": {},
-        "body": [
-          {
-            "control": "raw",
-            "react": "<CardExample scenarioId=\"card.sections\" />",
-            "blazor": "<CardExamples ScenarioId=\"card.sections\" />",
-            "rationale": "The example composes several cards with media, actions, overline, clamp and frame treatments around other platform components and scenario markup; the closed descriptor vocabulary has no card-region controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
           }
         ],
         "footer": []

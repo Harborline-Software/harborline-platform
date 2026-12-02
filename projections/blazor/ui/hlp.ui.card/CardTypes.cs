@@ -46,4 +46,12 @@ public enum CardTone
     /// <summary>Uses the danger accent.</summary>
     Danger
 }
-internal sealed record HarborlineCardContext(CardPadding Padding, CardOrientation Orientation);
+/// <summary>Where a card draws its accent: nowhere, or as an edge along the top.</summary>
+public enum CardAccent
+{
+    /// <summary>Draws no accent.</summary>
+    None,
+    /// <summary>Draws an accent edge along the top of the card.</summary>
+    Top
+}
+internal sealed record HarborlineCardContext(CardPadding Padding, CardOrientation Orientation, bool Selected = false);

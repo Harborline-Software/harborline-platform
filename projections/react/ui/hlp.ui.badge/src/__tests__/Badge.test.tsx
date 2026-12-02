@@ -10,4 +10,12 @@ describe('Badge revision-1', () => {
     expect(screen.getByText('3 updates')).toHaveAttribute('aria-live', 'polite')
     expect(root.querySelectorAll('[aria-hidden=true]')).toHaveLength(2)
   })
+
+  // T-1317: a dashed border marks a provisional count (an open role, a dotted line). The Blazor lane (BadgeTests.DashedBorderIsAnIndependentAxis) asserts the same literals.
+  it('draws a dashed border only when asked', () => {
+    const { container, rerender } = render(<Badge fillMode="outline" rounded="full" dashed>1 open role</Badge>)
+    expect(container.innerHTML).toBe('<span dir="ltr" class="hl-badge hl-badge--md hl-badge--outline hl-badge--rounded-full hl-badge--default hl-badge--dashed" data-hl-fill="outline">1 open role</span>')
+    rerender(<Badge fillMode="outline" rounded="full">1 open role</Badge>)
+    expect(container.firstElementChild).not.toHaveClass('hl-badge--dashed')
+  })
 })
