@@ -4,4 +4,5 @@
 @code {
     [Parameter] public int? Lines { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    protected override void OnParametersSet() { if (Lines is < 1 or > 3) throw new InvalidOperationException("card-description-lines-invalid"); }
 }

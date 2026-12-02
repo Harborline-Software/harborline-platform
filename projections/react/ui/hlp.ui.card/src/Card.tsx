@@ -156,6 +156,7 @@ export function CardTitle({ as: Heading = 'h3', overline, children, className, .
 }
 
 export function CardDescription({ lines, children, className, ...hostAttributes }: CardDescriptionProps) {
+  if (lines !== undefined && ![1, 2, 3].includes(lines)) throw new Error('card-description-lines-invalid')
   return (
     <p {...hostAttributes} className={classes('hl-card__description', className)} data-hl-clamp={lines?.toString()}>
       {children}

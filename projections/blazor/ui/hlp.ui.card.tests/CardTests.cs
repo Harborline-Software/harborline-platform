@@ -52,6 +52,17 @@ public sealed class CardTests : BunitContext
         Render<HarborlineCard>(p => p.AddChildContent("Body")).MarkupMatches("<div class=\"hl-card\" data-hl-variant=\"outlined\" data-hl-padding=\"md\" data-hl-orientation=\"vertical\" data-hl-separators=\"false\">Body</div>");
     }
 
+    // T-1317 PR #614 review: the stylesheet clamps only 1 to 3 lines, so another value must fail rather than silently not clamp.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(-1)]
+    public void DescriptionRejectsUnsupportedLineCounts(int lines)
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Render<HarborlineCardDescription>(p => p.Add(x => x.Lines, lines).AddChildContent("D")));
+        Assert.Equal("card-description-lines-invalid", error.Message);
+    }
+
     [Fact]
     public void RegionsOutsideACardDefaultToMediumPadding()
     {

@@ -23,4 +23,11 @@ describe('Card projection parity markup', () => {
     const { container } = render(<><CardMedia>M</CardMedia><CardDescription>D</CardDescription><CardFooter>F</CardFooter></>)
     expect(container.innerHTML).toBe('<div class="hl-card__media">M</div><p class="hl-card__description">D</p><div class="hl-card__footer" data-hl-padding="md">F</div>')
   })
+
+  // T-1317 PR #614 review: the Blazor lane (CardTests.DescriptionRejectsUnsupportedLineCounts) rejects the same values.
+  it('rejects a description clamp outside one to three lines', () => {
+    for (const lines of [0, 4, -1]) {
+      expect(() => render(<CardDescription lines={lines as 1}>D</CardDescription>)).toThrow('card-description-lines-invalid')
+    }
+  })
 })
