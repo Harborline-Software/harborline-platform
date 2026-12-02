@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.app-shell",
+  "interfaceRevision": 7,
+  "revisionStatus": {
+    "state": "staged",
+    "liveRevision": 5,
+    "liveInterface": "specs/modules/ui/hlp.ui.app-shell/interface.yaml",
+    "supersedesStaged": "specs/modules/ui/hlp.ui.app-shell/rev6/interface.yaml",
+    "reason": "Rev 7 is staged ahead of full React and Blazor shell projection parity. Replacing the live rev 5 files in place before both projections conform would fail repository schema, fixture-order, class-vocabulary, and gallery gates.",
+    "promotion": "Promote in the change that makes both projections conform to rev 7: move these rev7 files over the live files (or archive/delete rev6 once superseded), bump catalog/modules.yaml to interface revision 7 and quality profile revision 3, update conformance/hlp.ui.app-shell fixtures to these case ids in order, refresh provenance hashes and the design-review surface, run npm run ui-specs:generate, and delete this staged folder."
+  },
+  "decisionRecord": {
+    "repository": "harborline-control",
+    "path": "designs/DES-0008-chrome/supporting/harness-v7/harvest.md",
+    "relatedDesigns": [
+      "designs/DES-0008-chrome/design.md",
+      "designs/DES-0058-time-machine/design.md",
+      "designs/DES-0059-focus-and-pinning/design.md",
+      "designs/DES-0060-panels/design.md",
+      "designs/DES-0016-forms/design.md",
+      "designs/DES-0052-layout/design.md",
+      "designs/DES-0053-layout-runtime/design.md"
+    ],
+    "relatedAdrs": [
+      "ADR-0158",
+      "ADR-0200",
+      "ADR-0162",
+      "ADR-0164",
+      "ADR-0167",
+      "ADR-0170",
+      "ADR-0175",
+      "ADR-0184",
+      "ADR-0185",
+      "ADR-0186",
+      "ADR-0187",
+      "ADR-0188",
+      "ADR-0191",
+      "ADR-0192",
+      "ADR-0193"
+    ],
+    "title": "Harness rev 7 prototype specification & harvest",
+    "asOf": "2026-11-29",
+    "governingRule": "The harness is domain-agnostic chrome and orchestration over typed primitives (KernelCore, PackageLoader/Catalogue, ViewQueryRuntime, LayoutRuntime, FieldRuntime/FormsComposition) and shared @harborline-software/ui-react components. Every page, Create item, CRUD form, list, view, and workflow renders purely from pack data across four frozen layers; the harness never branches on pack id."
+  },
+  "semantics": {
+    "operation": "compose the Harborline v7 shell from up to the eight panes of ADR-0200 (harborline-control adrs/ADR-0200-the-harness-shell-has-eight-named-panes-and-package-administrators-decide-what-each-holds) (Navigation rail, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, and Bottom panel), driven by four-layer Catalogue configuration, an append-only bitemporal KernelCore LOG, shared React UI slots in stable redraw boundaries, integrated Conversations/Pilot, Time Machine time-travel and comparison, Preventive Maintenance Schedules, 4-view Portfolio Projects, Workshop layout authoring, and single-page Settings",
+    "observableOutput": "Equivalent pane placement and responsive form-class geometry (desktop, laptop, tablet, phone <= 640px bottom rail); 4-layer zero-pack-branch rendering across Campus, Facilities, Clinic, Retail, Law practice, and Roofing packs; schema-driven Create menu and CRUD modal forms with typed field coercion; portal-isolated React Dialog/Badge/EmptyState lifecycle with zero double-dispatch; read-only historical Time Machine views and comparisons; first-use large-download confirmation gating (~1.1 GB) on Qwen3.5-2B activation; RTL + <bdi> ID isolation; and keyboard/focus/live announcements in React and Blazor."
+  },
+  "sourceSurface": {
+    "kind": "prototype",
+    "description": "Harness v7 prototype in scratch/harness-v7 (index.html, five extracted ES modules src/{kernel,catalogue,views,layout,forms}.mjs, pinned @harborline-software/ui-react@0.8.0-alpha slot adapter src/react-slots.jsx, and single-file offline export handoff/index.standalone.html).",
+    "artifact": "harness-v7 commit a0a2346 (React @harborline-software/ui-react@0.8.0-alpha from platform eda5e62976c1e6d8aafe12e06ba0d3bcd2cbc26e)",
+    "fixtures": "specs/modules/ui/hlp.ui.app-shell/rev7/packs.json",
+    "deviations": [
+      "The prototype includes a top demo control bar (Scenario, Existing/New organization, Pack/Example, View As, Stage, Play cue, Reset, Display, Simulate, Block borders) for interactive review; production shells omit this demo bar.",
+      "When Display > Block borders is enabled in the prototype, each outlined block displays an inspection tag with a React icon naming either its live mounted React slot (<Badge />, <EmptyState />, <Dialog />) or its planned platform React counterpart (<SideNav />, <DataGrid />, <DetailPanel />, <Chat />, etc.); this diagnostic overlay is prototype-only.",
+      "The prototype includes optional in-browser WebLLM inference (Qwen3.5-2B / 0.8B) and a Playwright/mockable local endpoint path alongside a deterministic scripted fallback and honest offline unavailability.",
+      "Core inline list, schedule, chart, and navigation panes are progressively transitioning from legacy string templates to @harborline-software/ui-react slots; Badges, EmptyState, CreateDialog, and Qwen 2B Download ConfirmDialog already consume the live React package."
+    ]
+  },
+  "dependencies": [
+    "hlp.ui.badge",
+    "hlp.ui.button",
+    "hlp.ui.dialog",
+    "hlp.ui.empty-state",
+    "hlp.ui.icon-button",
+    "hlp.ui.tooltip"
+  ],
+  "invariants": [
+    "Eight-pane shell frame per ADR-0200 (harborline-control adrs/ADR-0200-the-harness-shell-has-eight-named-panes-and-package-administrators-decide-what-each-holds): Navigation (rail), Banner (top bar + Ask input + Time Machine/Compare triggers + Details trigger), Infobar (Time Machine / Compare banner), Start sidebar (place/directory/section navigator), Main (primary workspace/page/record stream), End sidebar (inline Details/Context card, 280px wide, matching the inline details card in the DES-0008 Harness v7 prototype (harborline-control designs/DES-0008-chrome/supporting/harness-v7/v7.css, .v7-details-in { width: 280px }), when hostW - railW - panelW satisfies inline clear lane, otherwise popover), End panel (tabbed panel docked beside Main when hostW - railW >= 944 or overlaid when narrower), and Bottom panel (resize/collapsible utility strip). Focusable DOM order follows Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel. [DES-0008, V0, ADR-0200]",
+    "Four-layer pack transport: raw pack data splits cleanly without mutation into four ordered layers — kernelFloor -> platformPack -> domainPack -> tenantConfig — exposed through an immutable Catalogue query seam. The harness never contains pack-id conditional UI branches; all six domain packs (campus, facilities, clinic, retail, legal, roofing) and selectable startup examples compose solely from data. [DES-0001, DES-0007]",
+    "Single bitemporal write pipeline: all record creations and command mutations pass through KernelCore (authorize -> bind -> mutate -> validate -> commit -> react) appending events with effective-time (eff) and knowledge-cutoff (cut) stamps to an append-only LOG and recomputing via memoized Access-filtered projections. [DES-0029, ADR-0162]",
+    "Schema-driven Create menu and CRUD synthesis: the + Create menu and modal creation forms derive completely from pack navigation create entries, record schema fields, FieldRuntime domain inference (choice pills, people pickers, searchable record selectors, date/number/text inputs with unit hints and typed numeric/money coercion), FormsComposition showWhen/required_condition rules, live preview footer, and Ctrl+Enter submit. Selecting New channel opens the in-app channel composer inside Conversations. [DES-0016, DES-0030, F1-F7]",
+    "Redraw boundary & React slot lifecycle: shared React components (@harborline-software/ui-react Badge, EmptyState, Dialog, Button) integrate cleanly across the host redraw boundary. Inline slots inside #v7-app unmount before innerHTML replacement and remount immediately after; overlay dialogs (CreateDialogApp, ConfirmDialogApp) mount in separate stable portal roots (#hl-react-portal, #hl-react-confirm-portal) outside #v7-app so host redraws never destroy open dialogs, reset form drafts, or steal focus. React click handlers stop propagation so legacy host delegation never double-dispatches commands. [HLP-0002]",
+    "Unified Home & Super-Input: Home is a composable block layout driven by package views, Needs you, Since yesterday, and Search and ask. On Day one with zero activity, Home suppresses numeric clutter and shows a welcome surface + Search/Ask input. Typing a query reveals live matching records, navigation actions, and Ask Pilot in one unified dropdown (Ctrl+K or Home composer), submitting questions directly into Conversations. [H1-H3, ADR-0187, ADR-0188]",
+    "Dedicated Conversations destination & private Pilot: Conversations is its own rail destination with a thread navigator beside the active stream, one unified row layout everywhere (avatar/icon, name, time on first line, quiet preview, unread count), separate private Pilot thread per signed-in viewer, @Pilot mentions in shared channels, Ask-someone structured request cards with accept/counter/withdraw, and Convert message to task. System events render quietly centered, never authored by the viewer. [C1-C13, ADR-0164, ADR-0185, ADR-0193]",
+    "Pilot context inspector & grounded answers: when enabled (sticky opt-in), each Pilot reply attaches an Inspect context trace recording actor/place/cutoff scope, retrieved evidence, any truncation/omission, structured answer blocks, system/user/org instruction order, sent messages, raw model output (stripping <think> blocks), and token/latency receipts. Restricted viewers never leak unauthorized records or counts into prompts or traces. [R-0246]",
+    "First-use large-download gate for embedded Qwen3.5-2B: embedded WebLLM inference is opt-in (Scripted off by default, or WebGPU Qwen3.5-2B / Qwen3.5-0.8B, or Bring-your-own local OpenAI-compatible endpoint). Any user-initiated activation of Qwen3.5-2B (~1.1 GB Hugging Face weight download) from the Display model selector, Pilot model pill, error/OOM retry actions, or Meeting Note desktop drafting MUST open a confirmation Dialog explaining the ~1.1 GB first-time download and offering Download & enable (~1.1 GB), Use Qwen3.5-0.8B instead, and Cancel (reverting the UI control cleanly without starting a download). Once 2B weights finish loading (emb-2b-ack), subsequent toggles and sticky reload auto-loads proceed without re-prompting; phone devices default to the smaller 0.8B footprint. [R-0246]",
+    "Meetings & dictation notes: notes support live dictation/recording with transcription, transcript line citations, and one-click embedded-model drafting into summary, topics, decisions, actions, and open questions (falling back honestly when no transcription or draft model is available). Sync/fault simulations never drop captured transcript text or user notes. [R-0246]",
+    "Time Machine & Compare views: selecting a past effective date or knowledge cutoff switches Main and side surfaces to read-only historical projection, hides/disables mutating Create and workflow commands, renders stacked ghost sheet depth cues and a top Time Machine banner with quick return to Now, shows a clear Unavailable state card when navigating earlier than retention start (preserving the requested date link), and offers field-level Compare between two dates. Settings always operate in the present and never render a Time Machine bar. [DES-0058, ADR-0156, ADR-0162]",
+    "Domain hubs — Projects & Preventive Schedules: Projects presents a role-adaptive 4-view portfolio hub (Overview KPIs/budget split/stepper, List, Schedule interactive SVG Gantt chart with clickable bars and Finish-to-Start dependency arrows, and Board). Assets support recurring Preventive Maintenance Schedules expressed both in plain words and RFC 5545 rules with week/month/nth-weekday cadence, End of Life cap awareness, per-occurrence skip/move, lead-time work order generation, and Places sidebar hierarchy filtering. [DES-0017]",
+    "Single-page Settings, short Account menu & RTL i18n: the rail avatar button opens a concise menu with a single Settings entry (Mod+Comma) rather than per-section links; Settings uses a 2-pane section list (desktop) or full-width drill-down list with breadcrumb back arrow (phone <= 640px) covering Profile (photo/initials/working hours/OOO cover), Appearance (light/dark/reduce-motion), Pilot (language, tone direct/formal, custom instructions, memories with edit/forget/undo), Notifications, Security, Admin Pilot (org prompt, provider keys, BYO local endpoint), and Nodes & connection (online/offline, 6-step exchange progress, batch Conflicts with per-field/per-record resolution and batch Undo, Device Health diagnostics, Backups practice restore). Switching to an RTL language (ar) flips dir='rtl' on #host while isolating record IDs in <bdi>. [ADR-0184, ADR-0186, ADR-0191, ADR-0192, ADR-0193, S1-S7]",
+    "Phone responsive chrome (<= 640px): on narrow viewports the left rail transforms into a full-width horizontally scrollable bottom tab bar with edge fade indicator, sidebars/details/channels collapse into single-column push views with an explicit Back row naming the source screen, and all touch targets maintain >= 44 CSS pixels on coarse pointers.",
+    "Workshop layout builder (two tiers): opening Layout from End sidebar lets privileged authors edit surface block trees, zone placement, density (compact/comfortable/spacious), titles, and publish/discard with pre-publish rule checks, while standard users enter Arrange mode to personalize order/visibility/density for themselves without altering pack definitions. [L1-L21, DES-0052, ADR-0188]",
+    "Operations-only & constrained access roles: viewers flagged with telemetry-only capability see an operations-focused rail (Workspace Health, Telemetry settings, Backups) without tenant record leakage, and viewers with scoped place/kind permissions never receive restricted items in search, counts, lists, or Pilot prompts. [T1-T5, ADR-0191, ADR-0192]",
+    "Keyboard, Esc ladder & polite announcements: Mod+K opens Search/Ask, Mod+, opens Settings, Esc steps down open modals/dialogs -> palette -> menus/popovers -> End panel -> temporary selection without trapping focus, and a single polite live region announces navigation, create, undo, sync, model switch, and RTL changes. Zero console or runtime errors occur in both hosted mode and offline file:// single-file mode with networking disabled."
+  ],
+  "errors": [
+    { "code": "app-shell-id-required", "when": "shellId is absent or fails [a-z0-9-]+." },
+    { "code": "duplicate-contribution-id", "when": "A workspace id or contribution id repeats within one point." },
+    { "code": "unsupported-nav-shape", "when": "A sidebar item nests another item, or a conversation contains conversations." },
+    { "code": "schema-validation-failed", "when": "FormsComposition submit_gate fails on a required or conditionally required field (such as a photo on a Failed inspection)." },
+    { "code": "unauthorized-write-refused", "when": "KernelCore authorize stage blocks an action outside viewer capability or during read-only Time Machine view." },
+    { "code": "pack-requires-newer-harness", "when": "A pack declares a minimum harness revision above 7." }
+  ],
+  "diagnostics": [
+    { "code": "unknown-contribution", "when": "A pack or surface names an unknown block kind or contribution point; skipped gracefully." },
+    { "code": "contribution-over-budget", "when": "More items arrive for a budgeted slot than allowed; excess overflows cleanly." },
+    { "code": "offline-model-unavailable", "when": "WebGPU is absent or page is opened via file:// offline; embedded WebLLM reports an honest unavailable reason instead of failing silently." },
+    { "code": "standalone-bundle-active", "when": "window.HL.bundled and window.HLUI.ready are true at first paint without network module fetches." }
+  ],
+  "budgets": {
+    "primaryCreateVisibleActions": 4,
+    "pinnedRailItemsDefaultMax": 8,
+    "panelDockMinMainPlusPanelWidthPx": 944,
+    "dockedPanelDefaultWidthPx": 480,
+    "inlineDetailsWidthPx": 280,
+    "inlineDetailsGapPx": 12,
+    "inlineDetailsClearPx": 24,
+    "inlineDetailsMinMainLanePx": 520,
+    "expandedRailWidthPx": 236,
+    "compactRailWidthPx": 64,
+    "phoneBreakpointMaxPx": 640,
+    "qwen2bFirstDownloadApproxGb": 1.1,
+    "railResizeMinWidthPx": 180,
+    "railResizeMaxWidthPx": 360,
+    "railFoldBelowWidthPx": 150,
+    "startSidebarDefaultWidthPx": 260,
+    "startSidebarMinWidthPx": 200,
+    "startSidebarMaxWidthPx": 440,
+    "endPanelMinWidthPx": 320,
+    "endPanelMaxWidthPx": 900,
+    "bottomPanelDefaultHeightPx": 220,
+    "bottomPanelMinHeightPx": 120,
+    "bottomPanelMaxHeightPx": 520,
+    "paneResizeStepPx": 16,
+    "paneResizeLargeStepPx": 64
+  },
+  "budgetSources": {
+    "paneResize": "The rail, Start sidebar, End panel and Bottom panel resize budgets (railResize*, railFoldBelowWidthPx, startSidebar*, endPanel*, bottomPanel*, paneResize*Step*) come from the DES-0008 Harness v7 prototype (harborline-control designs/DES-0008-chrome/supporting/harness-v7/app.js): SPLIT = { rail: { def: 236, min: 180, max: 360, fold: 150 }, panel: { def: 480, min: 320, max: 900 }, nav: { def: 260, min: 200, max: 440 }, bottom: { def: 220, min: 120, max: 520 } } and onSplitKey's 16px step (64px with Shift). The rail's default is expandedRailWidthPx and the End panel's is dockedPanelDefaultWidthPx."
+  },
+  "performance": {
+    "operation": "O(log_events) bitemporal memoized projection + O(visible_items) ViewQueryRuntime pipeline + O(mounted_react_slots) portal-isolated reconciliation",
+    "standaloneBundleMaxStartupRequests": 0,
+    "maximumFixtureRecordsPerPack": 500
+  },
+  "presentation": {
+    "disposition": "visual"
+  },
+  "cases": [
+    { "id": "app-shell.eight-pane-frame", "decisions": ["DES-0008", "V0", "ADR-0200"], "checks": "All eight panes render in semantic focus order; End panel docks at hostW - railW >= 944 and overlays below." },
+    { "id": "app-shell.four-layer-pack-agnostic", "decisions": ["DES-0001", "DES-0007"], "checks": "Campus, Facilities, Clinic, Retail, Law practice, and Roofing load cleanly from 4 frozen layers with zero pack-id branching." },
+    { "id": "app-shell.home-blocks-and-search", "decisions": ["H1", "H2", "H3", "ADR-0188"], "checks": "Home composes Needs you, pack blocks, and Search/Ask super-input; Day one hides counts; Ctrl+K unifies navigation and Ask Pilot." },
+    { "id": "app-shell.conversations-and-pilot", "decisions": ["C1", "C2", "C7", "ADR-0185"], "checks": "Conversations destination separates per-viewer private Pilot, shared channels, Ask-someone counter-proposals, and Convert-to-task." },
+    { "id": "app-shell.schema-driven-create", "decisions": ["F1", "F2", "F4", "F5", "DES-0016"], "checks": "+ Create menu and React Dialog form derive from pack schema across all packs, validate required fields, and coerce numeric/money inputs." },
+    { "id": "app-shell.empty-state-actionable", "decisions": ["HLP-0002"], "checks": "Empty filtered/domain lists render real @harborline-software/ui-react EmptyState whose action opens the matching React Create dialog." },
+    { "id": "app-shell.react-redraw-and-portal-stability", "decisions": ["HLP-0002"], "checks": "Switching packs with Create dialog open preserves focus inside the external portal and dispatches submit exactly once." },
+    { "id": "app-shell.qwen2b-download-confirm-gate", "decisions": ["R-0246"], "checks": "User activation of Qwen3.5-2B prompts about ~1.1 GB weights; Cancel reverts without loading, 0.8B alt switches cleanly, Confirm sets emb-2b-ack so reloads/retoggles do not re-prompt." },
+    { "id": "app-shell.pilot-context-inspector", "decisions": ["R-0246"], "checks": "Context inspector records exact scope, retrieved records, clipping/omission, instruction ordering, raw model <think> output, and hides unauthorized records." },
+    { "id": "app-shell.time-machine-readonly-and-compare", "decisions": ["DES-0058", "ADR-0162"], "checks": "Past eff/cut renders read-only projection with Time Machine banner and ghost stack, pre-retention Unavailable card, and field-level Compare." },
+    { "id": "app-shell.projects-portfolio-four-views", "decisions": ["DES-0017"], "checks": "Projects hub renders Overview, List, interactive Gantt Schedule with F-S dependency connectors, and Board views." },
+    { "id": "app-shell.maintenance-schedules-rrule", "decisions": ["DES-0017"], "checks": "Asset maintenance schedules support RFC 5545 cadence, End of Life cap, occurrence overrides, and Places sidebar filtering." },
+    { "id": "app-shell.settings-short-menu-and-nodes", "decisions": ["ADR-0184", "ADR-0186", "ADR-0191"], "checks": "Avatar menu has single Settings entry; Settings exposes Profile, Appearance, Pilot, Nodes & connection (6-step sync, batch Conflicts, Health, Backups)." },
+    { "id": "app-shell.rtl-bdi-and-reduced-motion", "decisions": ["S2", "A3"], "checks": "Arabic locale sets dir='rtl' on #host, <bdi> preserves record ID order, and reduce-motion disables animations." },
+    { "id": "app-shell.phone-bottom-tabbar-and-push", "decisions": ["C7", "S4"], "checks": "At <= 640px rail becomes full-width horizontal bottom tab bar with fade, Details/Settings/Channels use push navigation with Back row, and 44px targets hold." },
+    { "id": "app-shell.workshop-layout-builder", "decisions": ["L15", "L18", "ADR-0188"], "checks": "Authors customize and publish block trees/density while standard viewers arrange personal order and hidden blocks without mutating pack definitions." },
+    { "id": "app-shell.operations-and-scoped-roles", "decisions": ["T2", "T4", "T5"], "checks": "Telemetry-only viewer gets operations rail; restricted place viewers see zero leaked items in lists, search, or Pilot traces." },
+    { "id": "app-shell.pane-resize-handles", "decisions": ["DES-0008", "ADR-0200"], "checks": "When the host takes onPaneResize, the frame draws a role=separator handle (aria-orientation, aria-label 'Resize the rail' / 'start sidebar' / 'end panel' / 'bottom panel', aria-valuemin/max/now, tabindex 0, tooltip 'Drag to resize · double-click to reset') on the rail's and Start sidebar's inline-end edge, the docked End panel's inline-start edge and the Bottom panel's block-start edge, only for present panes, never for an overlay End panel, and none at phone width (<= 640px). A pointer-captured drag, the arrows (16px, 64px with Shift), Home (min; the rail folds), End (max) and Enter or double-click (default) set a size clamped to the pane's budgets and report it to the host, which owns it; a labelled rail taken below railFoldBelowWidthPx folds to compact and a folded rail taken past it unfolds at railResizeMinWidthPx." },
+    { "id": "app-shell.standalone-offline-boot", "decisions": ["HLP-0002"], "checks": "Single-file export boots window.HL and window.HLUI under file:// with networking disabled, zero console errors, zero network requests, and honest offline AI status." }
+  ],
+  "migrationFromRevision6": [
+    { "rev6": "Unified Chat/Workspace mode switch on rail (M2, M4)", "outcome": "evolved", "rev7": "Unified Home composable block surface with Search & Ask super-input plus dedicated Conversations rail destination with thread navigator beside the thread (C7)." },
+    { "rev6": "Side panel with stacked tab groups and 380px floor (P8, P12)", "outcome": "refined", "rev7": "Eight-pane shell (ADR-0200) adding the Infobar, inline/popover End sidebar and Bottom panel; End panel docks at hostW - railW >= 944 (480px default) and overlays below." },
+    { "rev6": "Single-pane Phone bottom sheet", "outcome": "evolved", "rev7": "Full-width horizontally scrollable bottom rail tab bar at <= 640px with push-navigation drill-down and Back rows." },
+    { "rev6": "Monolithic in-spec host HTML/DOM controls", "outcome": "refined", "rev7": "Modular ES runtime (KernelCore, PackageLoader, ViewQueryRuntime, LayoutRuntime, FieldRuntime/FormsComposition) paired with portal-isolated @harborline-software/ui-react shared slots." },
+    { "rev6": "Bell removed; My work only", "outcome": "carried", "rev7": "No bell; Needs you count stays numeric with attention token; shared channel unreads sit inside Conversations." },
+    { "rev6": "Short Account menu (ADR-0184) & Single-page Settings", "outcome": "expanded", "rev7": "Adds multi-language/tone/RTL, Pilot memories, BYO local endpoint keys, Nodes & connection (6-step exchange, batch Conflicts with Undo, Device Health, Backups)." },
+    { "rev6": "Basic record views & Assistant mock", "outcome": "expanded", "rev7": "Adds Time Machine bitemporal inspection & Compare, Projects 4-view Gantt hub, Preventive Maintenance RRULE Schedules, Meeting notes, Workshop layout authoring, and Qwen3.5-2B ~1.1 GB confirmation dialog." }
+  ],
+  "platformDependencies": [
+    { "id": "ui-react-aggregate", "need": "Shared React UI components (@harborline-software/ui-react@0.8.0-alpha) consumed via stable portal and inline mount boundaries.", "status": "live-partial", "owner": "platform" },
+    { "id": "core-runtime-modules", "need": "KernelCore, PackageLoader, ViewQueryRuntime, LayoutRuntime, FieldRuntime, and FormsComposition seams aligned with DES-0015/0016/0017/0029/0030/0053.", "status": "prototyped-esm", "owner": "platform" },
+    { "id": "webllm-local-adapter", "need": "Optional client-side WebGPU inference (Qwen3.5-2B / 0.8B) with explicit ~1.1 GB weight download confirmation and BYO OpenAI-compatible local server support.", "status": "prototyped", "owner": "ai-runtime" }
+  ]
+}

@@ -237,6 +237,8 @@ writeFileSync(resolve(dist, 'style.css'), [
   readFileSync(resolve(root, 'src/style.css'), 'utf8'),
   readFileSync(resolve(contextRoot, 'src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.accordion/src/style.css'), 'utf8'),
+  // Staged app-shell rev7, scoped to data-revision="7" so it cannot restyle the live rev5 shell.
+  readFileSync(resolve(root, '../hlp.ui.app-shell/src/rev7/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.card/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.icon-button/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.separator/src/style.css'), 'utf8'),

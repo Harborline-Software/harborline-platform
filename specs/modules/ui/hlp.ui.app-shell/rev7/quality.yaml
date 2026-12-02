@@ -1,0 +1,225 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.app-shell",
+  "profileRevision": 3,
+  "revisionStatus": {
+    "state": "staged",
+    "liveRevision": 1,
+    "supersedesStaged": "specs/modules/ui/hlp.ui.app-shell/rev6/quality.yaml"
+  },
+  "riskTier": "C",
+  "fixture": "conformance/hlp.ui.app-shell/quality-fixtures.yaml",
+  "dimensions": {
+    "accessibility": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.landmarks",
+        "app-shell.quality.switcher-menu",
+        "app-shell.quality.pin-toggle",
+        "app-shell.quality.conversation-rows",
+        "app-shell.quality.tablist",
+        "app-shell.quality.menu-button",
+        "app-shell.quality.search-dialog",
+        "app-shell.quality.live-announcements",
+        "app-shell.quality.color-not-alone",
+        "app-shell.quality.no-single-letter-keys",
+        "app-shell.quality.keyboard",
+        "app-shell.quality.focus",
+        "app-shell.quality.dismissal",
+        "app-shell.quality.targets",
+        "app-shell.quality.forced-colors",
+        "app-shell.quality.reflow",
+        "app-shell.quality.shell-scrollbars",
+        "app-shell.quality.portal-redraw-stability",
+        "app-shell.quality.confirm-download-gate"
+      ]
+    },
+    "internationalization": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.locales",
+        "app-shell.quality.rtl",
+        "app-shell.quality.pseudo",
+        "app-shell.quality.safe-area",
+        "app-shell.quality.relative-time",
+        "app-shell.quality.bdi-id-isolation"
+      ],
+      "localeSensitiveFormatting": {
+        "disposition": "required",
+        "caseIds": [
+          "app-shell.quality.relative-time"
+        ],
+        "rationale": "Sync recency, Time Machine cutoffs, schedule dates, and conversation timestamps format according to the active locale while <bdi> isolates alphanumeric record IDs."
+      }
+    },
+    "theming": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.themes",
+        "app-shell.quality.tokens",
+        "app-shell.quality.contrast",
+        "app-shell.quality.reduced-motion",
+        "app-shell.quality.visual-parity"
+      ]
+    },
+    "keyboard": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.keyboard",
+        "app-shell.quality.tablist",
+        "app-shell.quality.menu-button",
+        "app-shell.quality.search-dialog",
+        "app-shell.quality.no-single-letter-keys"
+      ]
+    },
+    "focus": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.focus",
+        "app-shell.quality.search-dialog",
+        "app-shell.quality.live-announcements",
+        "app-shell.quality.portal-redraw-stability"
+      ]
+    },
+    "dismissal": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.dismissal",
+        "app-shell.quality.search-dialog",
+        "app-shell.quality.menu-button",
+        "app-shell.quality.confirm-download-gate"
+      ]
+    },
+    "rtl": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.rtl",
+        "app-shell.quality.bdi-id-isolation"
+      ]
+    },
+    "reduced-motion": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.reduced-motion"
+      ]
+    },
+    "workflow": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.quality.schema-create-coercion",
+        "app-shell.quality.time-machine-readonly"
+      ],
+      "rationale": "FormsComposition enforces required/conditional fields and typed numeric coercion on submit, and KernelCore freezes historical Time Machine projections as strictly read-only."
+    },
+    "performance": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.performance.repeated-update",
+        "app-shell.performance.standalone-offline-boot"
+      ]
+    },
+    "largeData": {
+      "disposition": "required",
+      "caseIds": [
+        "app-shell.performance.large-navigation",
+        "app-shell.performance.many-tabs",
+        "app-shell.performance.schedule-expansion"
+      ]
+    }
+  },
+  "componentStages": [
+    {
+      "id": "contract",
+      "dimensions": [
+        "accessibility",
+        "internationalization",
+        "theming",
+        "keyboard",
+        "focus",
+        "dismissal",
+        "rtl",
+        "reduced-motion",
+        "workflow",
+        "state",
+        "performance",
+        "largeData"
+      ],
+      "gate": "profile, schema, and cross-pack neutral fixture validation"
+    },
+    {
+      "id": "projection-native",
+      "dimensions": [
+        "accessibility",
+        "internationalization",
+        "theming",
+        "keyboard",
+        "focus",
+        "dismissal",
+        "rtl",
+        "reduced-motion",
+        "workflow",
+        "state"
+      ],
+      "gate": "React (@harborline-software/ui-react) and Blazor native conformance plus ES module unit suites"
+    },
+    {
+      "id": "performance",
+      "dimensions": [
+        "state",
+        "performance",
+        "largeData"
+      ],
+      "gate": "bitemporal KernelCore memoization, 500-record ViewQueryRuntime, schedule RRULE expansion, and zero-network offline standalone boot"
+    },
+    {
+      "id": "package-consumer",
+      "dimensions": [
+        "accessibility",
+        "internationalization",
+        "theming",
+        "keyboard",
+        "focus",
+        "dismissal",
+        "rtl",
+        "reduced-motion",
+        "workflow",
+        "state"
+      ],
+      "gate": "pinned @harborline-software/ui-react tarball bundle and single-file standalone export offline verification"
+    },
+    {
+      "id": "gallery",
+      "dimensions": [
+        "accessibility",
+        "internationalization",
+        "theming",
+        "keyboard",
+        "focus",
+        "dismissal",
+        "rtl",
+        "reduced-motion",
+        "workflow",
+        "state"
+      ],
+      "gate": "Axe, responsive desktop/laptop/tablet/phone flows across all 6 domain packs, Create CRUD matrix, EmptyState, Time Machine, Projects Gantt, Schedules, Settings/RTL, and Qwen 2B download confirmation"
+    },
+    {
+      "id": "clean-clone",
+      "dimensions": [
+        "accessibility",
+        "internationalization",
+        "theming",
+        "keyboard",
+        "focus",
+        "dismissal",
+        "rtl",
+        "reduced-motion",
+        "workflow",
+        "state",
+        "performance",
+        "largeData"
+      ],
+      "gate": "complete rebuild from clean commit checkout with locked dependencies and isolated offline browser validation"
+    }
+  ]
+}
