@@ -8,7 +8,7 @@
    reachable and undesigned here was the empty navigation landmark this used to emit. *@
 @if (Items.Count > 0)
 {
-    <nav class="@CombineClasses("hl-breadcrumb", Leading is null ? null : "hl-breadcrumb--leading")" style="@CombineStyles()" aria-label="@LandmarkLabel" @attributes="AdditionalAttributes">
+    <nav class="@CombineClasses("hl-breadcrumb", Leading is null ? null : "hl-breadcrumb--leading")" style="@NullIfEmpty(CombineStyles())" aria-label="@LandmarkLabel" @attributes="AdditionalAttributes">
         @if (Leading is not null) { <span class="hl-breadcrumb__leading">@Leading</span> }
         <ol class="hl-breadcrumb__list">
         @for (var index = 0; index < Items.Count; index++)
@@ -19,7 +19,7 @@
                 @if (index > 0)
                 {
                     <span class="hl-breadcrumb__separator" aria-hidden="true">
-                    @if (Separator is null) { <svg class="hl-breadcrumb__separator-icon" viewBox="0 0 16 16" fill="none"><path d="m6 3.5 4 4.5-4 4.5" /></svg> }
+                    @if (Separator is null) { <svg aria-hidden="true" class="hl-breadcrumb__separator-icon" fill="none" focusable="false" viewBox="0 0 16 16"><path d="m6 3.5 4 4.5-4 4.5" /></svg> }
                     else { @Separator }
                     </span>
                 }
@@ -45,4 +45,5 @@
     [Parameter] public string AccessibleLabel { get; set; } = "Breadcrumb";
     // A blank label falls back to the stable "Breadcrumb", as in React.
     private string LandmarkLabel => string.IsNullOrWhiteSpace(AccessibleLabel) ? "Breadcrumb" : AccessibleLabel.Trim();
+    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 }

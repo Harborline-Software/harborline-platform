@@ -81,6 +81,27 @@ public sealed class BreadcrumbTests : BunitContext
         Assert.Equal("rtl", cut.Find("nav").GetAttribute("dir"));
     }
 
+    // T-1317 parity with the React projection: no consumer style means no style attribute at all,
+    // and the default divider icon is hidden and unfocusable as React draws it.
+    [Fact]
+    public void WithoutAConsumerStyleTheLandmarkCarriesNoStyleAttribute()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items));
+        Assert.False(cut.Find("nav").HasAttribute("style"));
+
+        var styled = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items).Add(x => x.Style, "color: red"));
+        Assert.Equal("color: red", styled.Find("nav").GetAttribute("style"));
+    }
+
+    [Fact]
+    public void TheDefaultDividerIconIsHiddenAndUnfocusable()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items));
+        var icon = cut.Find(".hl-breadcrumb__separator-icon");
+        Assert.Equal("true", icon.GetAttribute("aria-hidden"));
+        Assert.Equal("false", icon.GetAttribute("focusable"));
+    }
+
     // Ticket 124: an empty trail is a refusal to render, so there is no landmark, no list and no
     // text -- not an empty <nav> for assistive technology to announce.
     [Fact]
