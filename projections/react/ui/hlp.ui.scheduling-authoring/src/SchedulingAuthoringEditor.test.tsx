@@ -366,6 +366,16 @@ describe('Schedule authoring', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove unavailable module time_windows' }))
     expect(actual).toEqual({ name: 'Inspection', modules: [{ module: 'precedence', parameters: { seed: 7 } }] })
   })
+  it('scheduling-bound-2: distinguishes admitted bindings from unavailable bindings in a multi-entry catalogue', () => {
+    const modules = [{ id: 'other', label: 'Other', scope: 'chain' as const }, { id: 'precedence', label: 'Precedence', scope: 'chain' as const }]
+    render(<SchedulingAuthoringEditor value={{ modules: [{ module: 'precedence', parameters: {} }, { module: 'time_windows', parameters: {} }] }} catalogue={{ modules }} onChange={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Remove unavailable module precedence' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove unavailable module time_windows' })).toBeVisible()
+  })
+  it('scheduling-bound-2: shows unavailable bindings when the host supplies no module catalogue', () => {
+    render(<SchedulingAuthoringEditor value={{ modules: [{ module: 'time_windows', parameters: {} }] }} onChange={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Remove unavailable module time_windows' })).toBeVisible()
+  })
   it('scheduling-bound-2 scheduling-bound-7: binds one admitted module and parameters without defaulting chain scope', () => {
     let actual: ScheduleBody = {}
     function Host() { const [body, setBody] = useState(actual); return <SchedulingAuthoringEditor value={body} catalogue={catalogue} onChange={next => { actual = next; setBody(next) }} /> }

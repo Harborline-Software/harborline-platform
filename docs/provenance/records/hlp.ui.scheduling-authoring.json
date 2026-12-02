@@ -11,7 +11,7 @@
     "projections/blazor/ui/hlp.ui.scheduling-authoring.tests/SchedulingAuthoringTests.cs": "b2fadb30de656fcfa1fb5b55ad1dace3c324915856e42e6bed3569a0ffe8ce30",
     "projections/blazor/ui/hlp.ui.scheduling-authoring/HarborlineSchedulingAuthoringEditor.razor": "654bd6c06f9d5da7b92e0207d3861e17abb6aa342985bc386131b23b6a6142b6",
     "projections/blazor/ui/hlp.ui.scheduling-authoring/SchedulingAuthoringTypes.cs": "1e4733abdcbdb3a55df76376d764de081f44889eb3ebfcb39ec8aea676274fca",
-    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "5f8e27d14919ba65f1750dea61c18f72ba8e368fdd68a58427a4653747c0ab61",
+    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "28d36332107969deaf277cdb2ac09158b3ef87fc889f390788fde1c2cd02404e",
     "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
     "projections/react/ui/hlp.ui.scheduling-authoring/src/index.ts": "0a641a59f5777435b7bee448d53bc4bb48454fd8eca50ad8d050aa039e6a07b8",
     "projections/react/ui/hlp.ui.scheduling-authoring/src/test-setup.ts": "977afde26bba6a51325908cd7713cbfdc87d18f06b78b237c8f364c44864b7de",
