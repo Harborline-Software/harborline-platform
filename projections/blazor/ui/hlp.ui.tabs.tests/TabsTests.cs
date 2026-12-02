@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using Harborline.UIAdapters.Blazor.Components.Navigation;
 using Xunit;
 
@@ -43,6 +44,66 @@ public sealed class TabsTests : BunitContext
     {
         var error = Assert.Throws<InvalidOperationException>(() => Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false), ("a", "B", false))).Add(x => x.Label, "Open tabs")));
         Assert.Equal("duplicate-tab-id", error.Message);
+    }
+
+    [Fact]
+    public void AKeyPressedWithAltCtrlOrMetaIsLeftToTheBrowser()
+    {
+        var changes = new List<string>();
+        var closed = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", true))).Add(x => x.Label, "Open tabs").Add(x => x.DefaultValue, "pilot")
+            .Add(x => x.ValueChanged, (string next) => changes.Add(next)).Add(x => x.OnClose, (string gone) => closed.Add(gone)));
+        Tab(cut, "Pilot").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft", AltKey = true });
+        Tab(cut, "Pilot").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft", MetaKey = true });
+        Tab(cut, "Pilot").KeyDown(new KeyboardEventArgs { Key = "Home", CtrlKey = true });
+        Tab(cut, "Pilot").KeyDown(new KeyboardEventArgs { Key = "Backspace", CtrlKey = true });
+        Assert.Empty(changes);
+        Assert.Empty(closed);
+        Assert.Null(LastFocused());
+        Assert.Equal("Pilot", SelectedName(cut));
+    }
+
+    [Fact]
+    public void FocusMovesBeforeASlowSelectionCallbackCompletes()
+    {
+        var pending = new TaskCompletionSource();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs").Add(x => x.Value, "tasks")
+            .Add(x => x.ValueChanged, (string _) => pending.Task));
+        var refs = References(cut);
+        var keyed = Tab(cut, "Tasks").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Equal(refs["Pilot"], LastFocused());
+        pending.SetResult();
+    }
+
+    [Fact]
+    public void TheInitialUncontrolledSelectionSurvivesAReorder()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs"));
+        cut.Render(p => p.Add(x => x.Items, Items(("pilot", "Pilot", false), ("tasks", "Tasks", false))));
+        Assert.Equal("Tasks", SelectedName(cut));
+    }
+
+    [Fact]
+    public async Task AConnectionArrivingAfterDisposalIsReleased()
+    {
+        var connecting = new ConnectHandler();
+        module.AddInvocationHandler(connecting);
+        Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        await DisposeComponentsAsync();
+        var late = new RecordingReference();
+        connecting.SetResult(late);
+        for (var wait = 0; wait < 100 && late.Calls.Count < 2; wait++) await Task.Delay(10);
+        Assert.Equal(["dispose", "DisposeAsync"], late.Calls);
+    }
+
+    private sealed class ConnectHandler() : JSRuntimeInvocationHandler<IJSObjectReference>(invocation => invocation.Identifier == "connect", false);
+
+    private sealed class RecordingReference : IJSObjectReference
+    {
+        public List<string> Calls { get; } = [];
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) { Calls.Add(identifier); return ValueTask.FromResult(default(TValue)!); }
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<TValue>(identifier, args);
+        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
     }
 
     [Theory, Trait("ModuleConformance", "hlp.ui.tabs")]

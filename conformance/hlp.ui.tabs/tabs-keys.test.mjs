@@ -29,6 +29,22 @@ describe('Tabs Blazor handled keys', () => {
     connection.dispose()
     expect(press(plain, 'Home')).toBe(false)
   })
+
+  it('leaves a key pressed with Alt, Ctrl or Meta to the browser', () => {
+    const list = document.createElement('div')
+    const closable = document.createElement('button')
+    closable.dataset.handledKeys = 'ArrowLeft ArrowRight Home End Delete Backspace'
+    list.append(closable)
+    document.body.append(list)
+    const connection = connect(list)
+    const chord = (key, modifier) => {
+      const event = new KeyboardEvent('keydown', { key, [modifier]: true, bubbles: true, cancelable: true })
+      closable.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect([chord('ArrowLeft', 'altKey'), chord('ArrowLeft', 'metaKey'), chord('Home', 'ctrlKey'), chord('Backspace', 'ctrlKey')]).toEqual([false, false, false, false])
+    connection.dispose()
+  })
 })
 
 // The Blazor lane's overflow marks and reveal, against the tabs.overflow samples the React lane runs.
@@ -92,6 +108,20 @@ describe('Tabs Blazor overflow', () => {
       connection.dispose()
     }
     expect(scrolled).toEqual(expected.scrolledTo)
+  })
+
+  it('reveals the selected tab when new tabs replace the list', async () => {
+    const list = strip('tasks')
+    stub(list, { scrollWidth: 1000, clientWidth: 400, scrollLeft: 0 }, { list: { left: 0, right: 400 }, tab: { left: 0, right: 100 } })
+    const connection = connect(list)
+    const fresh = document.createElement('div')
+    fresh.className = 'hl-tabs__tab'
+    fresh.dataset.selected = 'true'
+    fresh.getBoundingClientRect = () => ({ left: 500, right: 600 })
+    list.replaceChildren(fresh)
+    await flush()
+    connection.dispose()
+    expect(list.scrollTo.mock.calls.at(-1)?.[0]).toEqual({ left: 200, behavior: 'auto' })
   })
 })
 

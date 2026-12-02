@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import type * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -39,6 +39,49 @@ describe('Tabs React projection', () => {
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Pilot' }), { key: 'Backspace' })
     expect(outer.mock.results.map(result => result.value)).toEqual([false, false, true])
     expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('data-handled-keys'))).toEqual(['ArrowLeft ArrowRight Home End', 'ArrowLeft ArrowRight Home End Delete Backspace'])
+  })
+
+  it('leaves a key pressed with Alt, Ctrl or Meta to the browser', () => {
+    const outer = vi.fn((event: React.KeyboardEvent) => event.defaultPrevented)
+    const onValueChange = vi.fn()
+    const onClose = vi.fn()
+    render(<div onKeyDown={outer}><Tabs defaultValue="pilot" items={items} label="Open tabs" onClose={onClose} onValueChange={onValueChange}>Body</Tabs></div>)
+    const pilot = screen.getByRole('tab', { name: 'Pilot' })
+    fireEvent.keyDown(pilot, { key: 'ArrowLeft', altKey: true })
+    fireEvent.keyDown(pilot, { key: 'ArrowLeft', metaKey: true })
+    fireEvent.keyDown(pilot, { key: 'Home', ctrlKey: true })
+    fireEvent.keyDown(pilot, { key: 'Backspace', ctrlKey: true })
+    expect(outer.mock.results.map(result => result.value)).toEqual([false, false, false, false])
+    expect(onValueChange).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('tab', { name: 'Tasks' })).not.toHaveFocus()
+  })
+
+  it('keeps the initial uncontrolled selection when the items reorder', () => {
+    const tasks = { id: 'tasks', label: 'Tasks' }
+    const pilot = { id: 'pilot', label: 'Pilot' }
+    const { rerender } = render(<Tabs items={[tasks, pilot]} label="Open tabs">Body</Tabs>)
+    rerender(<Tabs items={[pilot, tasks]} label="Open tabs">Body</Tabs>)
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Tasks')
+  })
+
+  it('reveals the selected tab when new tabs replace the list', async () => {
+    const original = HTMLElement.prototype.scrollTo
+    const scrollTo = vi.fn()
+    HTMLElement.prototype.scrollTo = scrollTo
+    const rects = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'tablist') return { left: 0, right: 400, top: 0, bottom: 40 } as DOMRect
+      return (this.textContent === 'Meeting' ? { left: 500, right: 600, top: 0, bottom: 40 } : { left: 0, right: 100, top: 0, bottom: 40 }) as DOMRect
+    })
+    try {
+      const { rerender } = render(<Tabs items={[{ id: 'tasks', label: 'Tasks' }]} label="Open tabs">Body</Tabs>)
+      rerender(<Tabs items={[{ id: 'meeting', label: 'Meeting' }]} label="Open tabs">Body</Tabs>)
+      await act(() => new Promise(resolve => setTimeout(resolve)))
+      expect(scrollTo).toHaveBeenLastCalledWith({ left: 200, behavior: 'auto' })
+    } finally {
+      rects.mockRestore()
+      HTMLElement.prototype.scrollTo = original
+    }
   })
 
   it('refuses duplicate ids', () => {

@@ -79,7 +79,8 @@ function watchOverflow(list: HTMLElement) {
   const onFocus = (event: FocusEvent) => reveal((event.target as Element).closest('.hl-tabs__tab'), 'auto')
   const changes = new MutationObserver(records => {
     update()
-    if (records.some(record => record.attributeName === 'data-selected')) reveal(selected(), 'auto')
+    // A moved selection, or new tabs (which arrive already selected), bring the selected tab into view.
+    if (records.some(record => record.type === 'childList' || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
   })
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
   list.addEventListener('scroll', update, { passive: true })
@@ -117,7 +118,8 @@ export function Tabs({
   ...attributes
 }: TabsProps) {
   const baseId = `hl-tabs-${React.useId().replace(/:/g, '')}`
-  const [ownValue, setOwnValue] = React.useState(defaultValue)
+  // The first item when no default is given, held so a reorder keeps the initial selection.
+  const [ownValue, setOwnValue] = React.useState(defaultValue ?? items[0]?.id)
   const requested = value !== undefined ? value : ownValue
   const selected = items.find(item => item.id === requested) ?? items[0]
   const tabs = React.useRef(new Map<string, HTMLButtonElement>())
@@ -148,6 +150,8 @@ export function Tabs({
   }
 
   const onKeyDown = (event: React.KeyboardEvent, item: TabItem) => {
+    // A key with Alt, Ctrl or Meta is a browser or page shortcut (Alt+Left is Back).
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     if (CLOSE_KEYS.includes(event.key) && item.closable) {
       event.preventDefault()
       close(item, true)

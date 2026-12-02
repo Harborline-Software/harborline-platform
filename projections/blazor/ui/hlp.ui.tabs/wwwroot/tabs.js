@@ -11,6 +11,8 @@
 // scroll-padding keeps it clear of the fades and its scroll-behavior respects prefers-reduced-motion.
 export function connect(tablist) {
   const onKeyDown = event => {
+    // A key with Alt, Ctrl or Meta is a browser or page shortcut (Alt+Left is Back); its default stays.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const owner = event.target instanceof Element ? event.target.closest('[data-handled-keys]') : null
     if (owner && tablist.contains(owner) && owner.dataset.handledKeys.split(' ').includes(event.key)) event.preventDefault()
   }
@@ -40,7 +42,8 @@ export function connect(tablist) {
   const onFocus = event => reveal(event.target.closest('.hl-tabs__tab'), 'auto')
   const changes = new MutationObserver(records => {
     update()
-    if (records.some(record => record.attributeName === 'data-selected')) reveal(selected(), 'auto')
+    // A moved selection, or new tabs (which arrive already selected), bring the selected tab into view.
+    if (records.some(record => record.type === 'childList' || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
   })
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
   tablist.addEventListener('keydown', onKeyDown)

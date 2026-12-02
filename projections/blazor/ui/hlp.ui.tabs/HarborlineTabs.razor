@@ -80,7 +80,7 @@
     private readonly Dictionary<string, ElementReference> tabElements = new(StringComparer.Ordinal);
     private ElementReference tabList;
     private string? ownValue;
-    private bool initialized;
+    private bool initialized, disposed;
     private IJSObjectReference? module, connection;
     private string? connectedId;
 
@@ -92,7 +92,8 @@
 
     protected override void OnParametersSet()
     {
-        if (!initialized) { ownValue = DefaultValue; initialized = true; }
+        // The first item when no default is given, held so a reorder keeps the initial selection.
+        if (!initialized) { ownValue = DefaultValue ?? Items.FirstOrDefault()?.Id; initialized = true; }
         if (Items.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != Items.Count) throw new InvalidOperationException("duplicate-tab-id");
     }
 
@@ -121,6 +122,8 @@
     // their browser default, and every other key reaches the surrounding shell. Nothing stops propagation.
     private async Task HandleKeyAsync(KeyboardEventArgs args, HarborlineTabItem item)
     {
+        // A key with Alt, Ctrl or Meta is a browser or page shortcut (Alt+Left is Back); tabs.js leaves its default too.
+        if (args.AltKey || args.CtrlKey || args.MetaKey) return;
         if (args.Key is "Delete" or "Backspace")
         {
             if (item.Closable) await CloseAsync(item, true);
@@ -134,8 +137,9 @@
             : -1;
         if (next < 0) return;
         var target = Items[next].Id;
-        if (Activation == TabsActivation.Automatic) await SelectAsync(target);
+        // Focus moves at once, before a slow selection callback completes.
         if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync();
+        if (Activation == TabsActivation.Automatic) await SelectAsync(target);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -144,8 +148,10 @@
         if (connection is not null && connectedId == tabList.Id) return;
         await DisconnectAsync();
         module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tabs.js");
-        connection = await module.InvokeAsync<IJSObjectReference>("connect", tabList);
+        connection = disposed ? null : await module.InvokeAsync<IJSObjectReference>("connect", tabList);
         connectedId = tabList.Id;
+        // DisposeAsync can run while the import or connect is pending: release what arrived after it.
+        if (disposed) await DisposeAsync();
     }
 
     private async Task DisconnectAsync()
@@ -159,6 +165,7 @@
     /// <summary>Releases the keyboard and overflow connection and the module.</summary>
     public async ValueTask DisposeAsync()
     {
+        disposed = true;
         await DisconnectAsync();
         if (module is null) return;
         try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
