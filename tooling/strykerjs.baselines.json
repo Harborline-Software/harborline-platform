@@ -948,7 +948,7 @@
     "projections/react/ui/hlp.ui.scheduling-authoring": {
       "baseline": 72,
       "break": 72,
-      "score": 90.98,
+      "score": 94.38,
       "tested": 830,
       "observed": [
         56.74,
@@ -956,15 +956,16 @@
         72.05,
         72.34,
         92.22,
-        90.98
+        90.98,
+        94.38
       ],
       "report": "projections/react/ui/hlp.ui.scheduling-authoring/reports/mutation/mutation.json",
-      "measured": "2026-12-02 macOS; source at 63c62587a; full module via tooling/strykerjs.mjs; 854 generated, 618 Killed / 53 Survived / 159 Timeout / 24 NoCoverage. Score includes timeouts; retain historical baseline and break 72.",
+      "measured": "2026-12-02 macOS; source at 370ec52d5; full module via tooling/strykerjs.mjs; 854 generated, 283 Killed / 24 Survived / 523 Timeout / 24 NoCoverage. Score includes timeouts; retain historical baseline and break 72.",
       "sourceHashes": {
         "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
-        "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "5f8e27d14919ba65f1750dea61c18f72ba8e368fdd68a58427a4653747c0ab61"
+        "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "28d36332107969deaf277cdb2ac09158b3ef87fc889f390788fde1c2cd02404e"
       },
-      "reportSha256": "983a4ce169dbd0be9f6bd34cb4d8bdd600943fc35da31b2b1705c060fa43fd9a"
+      "reportSha256": "3bcbfb79721fd608c58647fdd9e3c7569ee96f1a537bfd72d360b52245add24b"
     }
   }
 }

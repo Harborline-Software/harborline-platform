@@ -1,13 +1,13 @@
 {
   "slice": "T-491/schedule-editor",
   "machine": "macOS",
-  "sourceBaseHead": "63c62587aa83d01b1d638611554c896d6c1bfd0c",
+  "sourceBaseHead": "370ec52d5",
   "sourceHashes": {
     "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
-    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "5f8e27d14919ba65f1750dea61c18f72ba8e368fdd68a58427a4653747c0ab61"
+    "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "28d36332107969deaf277cdb2ac09158b3ef87fc889f390788fde1c2cd02404e"
   },
   "tests": {
-    "react": 97,
+    "react": 99,
     "blazor": 110,
     "redReact": "1 failed, 96 skipped against PR head 710ca3cf828280a94d0eac600032319cd97b7834",
     "redBlazor": "1 failed on unchanged editor before fix"
@@ -16,20 +16,55 @@
     "command": "node tooling/strykerjs.mjs run --all projections/react/ui/hlp.ui.scheduling-authoring",
     "exitCode": 0,
     "report": "projections/react/ui/hlp.ui.scheduling-authoring/reports/mutation/mutation.json",
-    "reportSha256": "983a4ce169dbd0be9f6bd34cb4d8bdd600943fc35da31b2b1705c060fa43fd9a",
+    "reportSha256": "3bcbfb79721fd608c58647fdd9e3c7569ee96f1a537bfd72d360b52245add24b",
     "total": 854,
     "tested": 830,
     "counts": {
       "NoCoverage": 24,
-      "Killed": 618,
-      "Survived": 53,
-      "Timeout": 159
+      "Killed": 283,
+      "Survived": 24,
+      "Timeout": 523
     },
-    "score": 90.98,
+    "score": 94.38,
     "baseline": 72,
     "break": 72,
-    "limitation": "159 timeouts count as detected in StrykerJS scoring; the historical floor remains 72. Changed line 242 has five surviving and two timed-out mutants; killed mutants on that line were killed by React scheduling-bound-2: removes an unavailable bound module without changing other bindings.",
-    "sourceRestoration": "Repository runner byte-compared mutable sources and checked for strays; report source also equals restored source."
+    "limitation": "The full-module score counts 523 timeouts as detected. Changed-line rerun had no timeouts; its 18 killed and one surviving key-only mutant are recorded separately.",
+    "sourceRestoration": "Repository runner byte-compared mutable sources and checked for strays; report source also equals restored source.",
+    "changedLines": {
+      "base": "710ca3cf828280a94d0eac600032319cd97b7834",
+      "reportSha256": "04a9ac4e1bc9c5967cd90c3fb089b1c31397fc279c051ab431cde27f51e02535",
+      "tested": 19,
+      "killed": 18,
+      "survived": 1,
+      "timeouts": 0,
+      "killingTests": {
+        "removes an unavailable bound module without changing other bindings": [
+          1,
+          2,
+          6,
+          8,
+          9,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "distinguishes admitted bindings from unavailable bindings in a multi-entry catalogue": [
+          0,
+          3,
+          5,
+          7
+        ],
+        "shows unavailable bindings when the host supplies no module catalogue": [
+          4
+        ]
+      },
+      "survivor": "StringLiteral replaces the React key template with an empty string; it survived and is not claimed killed. The tests do not assert reconciliation-key behavior."
+    }
   },
   "oracles": [
     "DES-0022 section 4 and schedule-editor acceptance; independent literal body fixture",
