@@ -199,7 +199,7 @@ export function resetRev7PaneSize(pane: Rev7ResizablePane): Rev7PaneResize {
 
 /**
  * The prototype's onSplitKey: a key on a pane's handle. Arrows along the handle's axis step 16px (64px with Shift, not
- * for the Bottom panel), Home goes to the min (the rail folds), End to the max, Enter resets. Returns null for any
+ * for the Bottom panel), Home goes to the min (the rail folds), End to the max (a folded rail unfolds there), Enter resets. Returns null for any
  * other key, so the caller leaves it alone.
  */
 export function keyRev7PaneSize(
@@ -216,7 +216,8 @@ export function keyRev7PaneSize(
     return setRev7PaneSize(pane, cur + (key === 'ArrowRight' ? 1 : -1) * step * grow, railLabels)
   }
   if (key === 'Home') return setRev7PaneSize(pane, pane === 'rail' ? 0 : b.min, railLabels)
-  if (key === 'End') return setRev7PaneSize(pane, b.max, railLabels)
+  // End is the max on a folded rail too, so it unfolds there rather than at the min a drag past the fold gives.
+  if (key === 'End') return pane === 'rail' && !railLabels ? { size: b.max, railLabels: true } : setRev7PaneSize(pane, b.max, railLabels)
   if (key === 'Enter') return resetRev7PaneSize(pane)
   return null
 }
