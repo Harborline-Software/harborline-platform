@@ -143,9 +143,8 @@ export function AppShellRev7({
     onPaneResize ? (
       <PaneSplit
         pane={pane}
-        size={size || REV7_PANE_RESIZE[pane].def}
+        size={size}
         railLabels={railLabels}
-        rtl={dir === 'rtl'}
         apply={change => {
           if (!change) return
           if (change.size !== undefined) onPaneResize(pane, change.size)
@@ -228,13 +227,23 @@ const VERTICAL_KEYS = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'Enter']
  * Dragging moves the edge with the pointer (captured, as the rev5 DockDivider does); keys and double-click follow the
  * prototype's onSplitKey and reset. Every change goes to `apply`; the handle holds no size of its own.
  */
-function PaneSplit({ pane, size, railLabels, rtl, apply }: { pane: Rev7ResizablePane; size: number; railLabels: boolean; rtl: boolean; apply: (change: Rev7PaneResize | null) => void }) {
-  const drag = useRef<{ pointer: number; start: number; position: number } | null>(null)
+function PaneSplit({ pane, size, railLabels, apply }: { pane: Rev7ResizablePane; size: number | undefined; railLabels: boolean; apply: (change: Rev7PaneResize | null) => void }) {
+  const drag = useRef<{ pointer: number; start: number; position: number; grow: number } | null>(null)
   const vertical = pane !== 'bottom-panel'
   const folded = pane === 'rail' && !railLabels
-  const now = folded ? REV7_SHELL_BUDGETS.compactRailWidthPx : size
+  const now = folded ? REV7_SHELL_BUDGETS.compactRailWidthPx : size || REV7_PANE_RESIZE[pane].def
+  // Read when a drag or key starts: the direction the layout runs, an ancestor's dir included (as the rev5 DockDivider
+  // reads it), and the size to start from, the host's or else the pane's rendered one (a style override can move it off
+  // the default), or else the default.
+  const begin = (handle: HTMLElement) => {
+    const paneEl = pane === 'rail' || pane === 'start-sidebar' ? handle.previousElementSibling : handle.nextElementSibling
+    const rect = paneEl?.getBoundingClientRect()
+    const rendered = (vertical ? rect?.width : rect?.height) || 0
+    const rtl = getComputedStyle(handle).direction === 'rtl'
+    return { rtl, size: size || rendered || REV7_PANE_RESIZE[pane].def }
+  }
   // The rail and Start sidebar grow away from their start edge, the End and Bottom panels away from their end edge.
-  const grow = (pane === 'rail' || pane === 'start-sidebar' ? 1 : -1) * (vertical && rtl ? -1 : 1)
+  const growFor = (rtl: boolean) => (pane === 'rail' || pane === 'start-sidebar' ? 1 : -1) * (vertical && rtl ? -1 : 1)
   const at = (event: PointerEvent) => (vertical ? event.clientX : event.clientY)
   const end = () => { drag.current = null }
   return (
@@ -254,12 +263,13 @@ function PaneSplit({ pane, size, railLabels, rtl, apply }: { pane: Rev7Resizable
         event.preventDefault()
         event.currentTarget.focus()
         event.currentTarget.setPointerCapture?.(event.pointerId)
-        drag.current = { pointer: event.pointerId, start: now, position: at(event) }
+        const { rtl, size: start } = begin(event.currentTarget)
+        drag.current = { pointer: event.pointerId, start: folded ? now : start, position: at(event), grow: growFor(rtl) }
       }}
       onPointerMove={event => {
         const d = drag.current
         if (!d || d.pointer !== event.pointerId) return
-        const change = setRev7PaneSize(pane, d.start + grow * (at(event) - d.position), railLabels)
+        const change = setRev7PaneSize(pane, d.start + d.grow * (at(event) - d.position), railLabels)
         apply(change)
         // As in the prototype, a fold or unfold redraws the rail, so the drag ends there.
         if (change?.railLabels !== undefined) end()
@@ -272,7 +282,8 @@ function PaneSplit({ pane, size, railLabels, rtl, apply }: { pane: Rev7Resizable
         // Bare keys along the handle's axis only; a Mod chord belongs to the shell, as on the rev5 DockDivider.
         if (event.ctrlKey || event.metaKey || event.altKey || !(vertical ? HORIZONTAL_KEYS : VERTICAL_KEYS).includes(event.key)) return
         event.preventDefault()
-        apply(keyRev7PaneSize(pane, { size, railLabels, key: event.key, shiftKey: event.shiftKey, rtl }))
+        const { rtl, size: start } = begin(event.currentTarget)
+        apply(keyRev7PaneSize(pane, { size: start, railLabels, key: event.key, shiftKey: event.shiftKey, rtl }))
       }}
     />
   )
