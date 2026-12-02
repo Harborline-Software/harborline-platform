@@ -93,4 +93,27 @@ describe('UserMenu React projection', () => {
     view.rerender(<UserMenu identity={identity} items={[{ id: 'theme', kind: 'custom', content: <span>Theme</span> }]}/>)
     expect(screen.getByRole('button', { name: /^Account menu for/ })).toHaveAttribute('aria-haspopup', 'dialog')
   })
+
+  it('places the open surface again when its size changes, until it closes', () => {
+    const observers: Array<{ callback: () => void, observed: Element[], connected: boolean }> = []
+    const original = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      entry: { callback: () => void, observed: Element[], connected: boolean }
+      constructor(callback: () => void) { this.entry = { callback, observed: [], connected: true }; observers.push(this.entry) }
+      observe(element: Element) { this.entry.observed.push(element) }
+      unobserve() {}
+      disconnect() { this.entry.connected = false }
+    } as unknown as typeof ResizeObserver
+    try {
+      const view = render(<UserMenu identity={identity} defaultOpen items={[{ id: 'profile', kind: 'action', label: 'Profile', onActivate: vi.fn() }]} canShowRail={false}/>)
+      const surface = view.container.querySelector<HTMLElement>('.hl-user-menu__surface')!
+      const observer = observers.find(entry => entry.observed.includes(surface))
+      expect(observer).toBeDefined()
+      surface.style.top = ''
+      observer!.callback()
+      expect(surface.style.top).toMatch(/px$/)
+      view.unmount()
+      expect(observer!.connected).toBe(false)
+    } finally { globalThis.ResizeObserver = original }
+  })
 })

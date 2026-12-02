@@ -100,7 +100,8 @@ export function positionSurface(trigger: Rect, surface: Size, viewport: Size, pl
 }
 
 // Shows the surface as a manual popover (no ancestor's overflow clips the top layer) and keeps it
-// placed while open. Removing the surface from the document takes it out of the top layer.
+// placed while open: on scroll, resize and a change of the surface's size (a placement or alignment
+// change re-runs the effect). Removing the surface from the document takes it out of the top layer.
 function placeSurface(surface: HTMLElement, trigger: HTMLElement, placement: 'top' | 'bottom', alignment: 'inline-start' | 'center' | 'inline-end') {
   surface.showPopover?.()
   const update = () => {
@@ -113,9 +114,12 @@ function placeSurface(surface: HTMLElement, trigger: HTMLElement, placement: 'to
   update()
   window.addEventListener('scroll', update, true)
   window.addEventListener('resize', update)
+  const sized = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
+  sized?.observe(surface)
   return () => {
     window.removeEventListener('scroll', update, true)
     window.removeEventListener('resize', update)
+    sized?.disconnect()
   }
 }
 

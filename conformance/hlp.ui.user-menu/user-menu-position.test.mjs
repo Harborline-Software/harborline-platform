@@ -36,4 +36,38 @@ describe('UserMenu Blazor surface placement', () => {
     window.dispatchEvent(new Event('resize'))
     expect(surface.style.left).toBe('')
   })
+
+  it('places the open surface again when its size, placement or alignment changes, until unplaced', async () => {
+    const observers = []
+    const original = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(callback) { this.entry = { callback, observed: [], connected: true }; observers.push(this.entry) }
+      observe(element) { this.entry.observed.push(element) }
+      unobserve() {}
+      disconnect() { this.entry.connected = false }
+    }
+    try {
+      const trigger = document.createElement('button')
+      const surface = document.createElement('div')
+      surface.dataset.placement = 'bottom'
+      surface.dataset.alignment = 'inline-end'
+      document.body.append(trigger, surface)
+      const id = place(surface, trigger)
+      const observer = observers.find(entry => entry.observed.includes(surface))
+      expect(observer).toBeDefined()
+      surface.style.top = ''
+      observer.callback()
+      expect(surface.style.top).toMatch(/px$/)
+      surface.style.top = ''
+      surface.dataset.placement = 'top'
+      await new Promise(resolve => setTimeout(resolve))
+      expect(surface.style.top).toMatch(/px$/)
+      unplace(id)
+      expect(observer.connected).toBe(false)
+      surface.style.top = ''
+      surface.dataset.alignment = 'center'
+      await new Promise(resolve => setTimeout(resolve))
+      expect(surface.style.top).toBe('')
+    } finally { globalThis.ResizeObserver = original }
+  })
 })
