@@ -16,14 +16,17 @@
     details { padding: 4px 12px; background: #fff; border-bottom: 1px solid #ccc; }
     details ul { columns: 2; margin: 4px 0; }
     #stage { --width: 1440px; position: relative; width: var(--width); height: calc(100vh - 120px); margin: 12px auto; isolation: isolate; background: #fff; box-shadow: 0 0 0 1px #999; }
-    #stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
-    #blazor { pointer-events: none; }
-    [data-mode=difference] #blazor { mix-blend-mode: difference; }
+    .layer { position: absolute; inset: 0; isolation: isolate; }
+    .layer iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+    #blazor-layer { pointer-events: none; }
+    [data-mode=difference] #blazor-layer { mix-blend-mode: difference; }
+    /* Ink = 1 - luminance (grayscale, then invert), multiplied by the layer's tint: inkMatrix in blend.mjs. */
     [data-mode=cyan-yellow] #stage { background: #000; }
-    [data-mode=cyan-yellow] #react { filter: url(#ink-react); }
-    [data-mode=cyan-yellow] #blazor { filter: url(#ink-blazor); mix-blend-mode: plus-lighter; }
+    [data-mode=cyan-yellow] .layer iframe { filter: grayscale(1) invert(1); }
+    [data-mode=cyan-yellow] .layer::after { content: ''; position: absolute; inset: 0; background: var(--tint); mix-blend-mode: multiply; pointer-events: none; }
+    [data-mode=cyan-yellow] #blazor-layer { mix-blend-mode: plus-lighter; }
     [data-mode=side] #stage { display: flex; gap: 12px; width: calc(2 * var(--width) + 12px); background: none; box-shadow: none; }
-    [data-mode=side] #stage iframe { position: static; flex: 0 0 var(--width); box-shadow: 0 0 0 1px #999; }
+    [data-mode=side] .layer { position: static; flex: 0 0 var(--width); box-shadow: 0 0 0 1px #999; }
   </style>
 </head>
 <body data-mode="blend">
@@ -48,15 +51,11 @@
   </header>
   <details id="unpaired" hidden><summary></summary><ul></ul></details>
   <main id="stage">
-    <iframe id="react" title="React Storybook story"></iframe>
-    <iframe id="blazor" title="Blazor Blazing Story story" tabindex="-1" aria-hidden="true"></iframe>
+    <div class="layer" id="react-layer"><iframe id="react" title="React Storybook story"></iframe></div>
+    <div class="layer" id="blazor-layer"><iframe id="blazor" title="Blazor Blazing Story story" tabindex="-1" aria-hidden="true"></iframe></div>
   </main>
-  <svg width="0" height="0" aria-hidden="true" style="position: absolute">
-    <filter id="ink-react" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" /></filter>
-    <filter id="ink-blazor" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" /></filter>
-  </svg>
   <script type="module">
-    import {inkMatrix, isGalleryOrigin, pairStories} from './blend.mjs'
+    import {TINTS, isGalleryOrigin, pairStories} from './blend.mjs'
 
     const $ = selector => document.querySelector(selector)
     const params = new URLSearchParams(location.search)
@@ -67,8 +66,7 @@
     const indexes = {}
     let pairs = []
 
-    $('#ink-react feColorMatrix').setAttribute('values', inkMatrix([0, 0.5, 0.5]).join(' '))
-    $('#ink-blazor feColorMatrix').setAttribute('values', inkMatrix([0.5, 0.5, 0]).join(' '))
+    for (const host of Object.keys(TINTS)) $(`#${host}-layer`).style.setProperty('--tint', `rgb(${TINTS[host].map(channel => channel * 255).join(' ')})`)
 
     const post = (host, message) => frames[host].contentWindow.postMessage({blend: true, ...message}, hosts[host])
     for (const host of Object.keys(frames)) {
@@ -125,8 +123,8 @@
     for (const button of document.querySelectorAll('[data-width]')) button.addEventListener('click', () => setWidth(Number(button.dataset.width)))
 
     const setOpacity = () => {
-      frames.react.style.opacity = $('#react-opacity').value / 100
-      frames.blazor.style.opacity = $('#blazor-opacity').value / 100
+      $('#react-layer').style.opacity = $('#react-opacity').value / 100
+      $('#blazor-layer').style.opacity = $('#blazor-opacity').value / 100
     }
     for (const slider of ['#react-opacity', '#blazor-opacity']) $(slider).addEventListener('input', setOpacity)
     $('#preset').addEventListener('click', () => {

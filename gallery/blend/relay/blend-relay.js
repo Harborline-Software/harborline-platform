@@ -4,20 +4,37 @@
 // focus, key and scroll input; the sink frame (Blazor, on top) replays it as synthetic events at
 // the same coordinates or on the same element, so hover, focus and open states match.
 (() => {
-  if (window.parent === window) return
+  const host = window.parent
+  if (host === window) return
+  const blazingStory = document.currentScript?.dataset.host === 'blazing-story'
+  // Blazing Story's preview reads window.parent.document, which throws when the blend page frames it
+  // from another origin and stops the story rendering. Shadowing the replaceable window.parent makes
+  // the preview treat itself as top-level; this relay keeps the real parent in `host`.
+  if (blazingStory) {
+    try {
+      void host.document
+    } catch {
+      window.parent = window
+    }
+  }
   // Must match GALLERY_ORIGIN in gallery/blend/blend.mjs; tooling/tests/gallery-blend.test.mjs checks.
   const GALLERY_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost):61\d\d$/
   let parentOrigin = null
   let role = null
-  const send = message => window.parent.postMessage({blend: true, ...message}, parentOrigin)
+  const send = message => host.postMessage({blend: true, ...message}, parentOrigin)
 
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
   async function readIndex() {
-    // Blazing Story exposes its Storybook-compatible index on window.BlazingStory once booted.
-    for (let wait = 0; wait < 100 && !window.BlazingStory && !document.querySelector('#storybook-root'); wait += 1) {
-      await new Promise(resolve => setTimeout(resolve, 100))
+    if (!blazingStory) return (await fetch('index.json')).json()
+    // Only Blazing Story's main app answers getStoryIndex(), so boot it in a hidden same-origin frame.
+    const app = Object.assign(document.createElement('iframe'), {src: './', hidden: true})
+    document.body.append(app)
+    try {
+      for (let wait = 0; wait < 600 && !app.contentWindow.BlazingStory; wait += 1) await sleep(100)
+      return await app.contentWindow.BlazingStory.getStoryIndex()
+    } finally {
+      app.remove()
     }
-    if (window.BlazingStory?.getStoryIndex) return window.BlazingStory.getStoryIndex()
-    return (await fetch('index.json')).json()
   }
 
   // Both hosts render the same scene markup under [data-gallery-probe]; a path below it names the
@@ -105,7 +122,7 @@
 
   window.addEventListener('message', async event => {
     const message = event.data
-    if (event.source !== window.parent || !GALLERY_ORIGIN.test(event.origin) || message?.blend !== true) return
+    if (event.source !== host || !GALLERY_ORIGIN.test(event.origin) || message?.blend !== true) return
     if (message.type === 'hello') {
       parentOrigin = event.origin
       role = message.role

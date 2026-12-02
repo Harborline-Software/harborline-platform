@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
-import {applyMatrix, inkMatrix, isGalleryOrigin, pairStories, plusLighter, toHex, GALLERY_ORIGIN} from '../../gallery/blend/blend.mjs'
+import {applyMatrix, inkMatrix, isGalleryOrigin, pairStories, plusLighter, toHex, GALLERY_ORIGIN, TINTS} from '../../gallery/blend/blend.mjs'
 
 const story = (id, title, name) => ({[id]: {id, title, name, type: 'story'}})
 
@@ -45,6 +45,10 @@ test('aligned ink overlaps green, a lone stroke keeps its host colour', () => {
   assert.equal(toHex(plusLighter(applyMatrix(react, ink), applyMatrix(blazor, ink))), '#80ff80')
   assert.equal(toHex(plusLighter(applyMatrix(react, ink), applyMatrix(blazor, paper))), '#008080')
   assert.equal(toHex(plusLighter(applyMatrix(react, paper), applyMatrix(blazor, ink))), '#808000')
+})
+
+test('the page tints are cyan for React and yellow for Blazor', () => {
+  assert.deepEqual(TINTS, {react: [0, 0.5, 0.5], blazor: [0.5, 0.5, 0]})
 })
 
 test('the matrix is a 20-value feColorMatrix that keeps alpha', () => {

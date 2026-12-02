@@ -28,18 +28,21 @@ export function pairStories(reactIndex, blazorIndex) {
   return {pairs: pairs.sort(order), reactOnly: reactOnly.sort(order), blazorOnly: blazorOnly.sort(order)}
 }
 
-// Rec. 709 luminance weights, the same ones feColorMatrix type="luminanceToAlpha" uses.
+// Rec. 709 luminance weights, the ones CSS grayscale() uses.
 const LUMA = [0.2126, 0.7152, 0.0722]
 
-// feColorMatrix values mapping a pixel to tint * ink, where ink = 1 - luminance: paper goes black
-// and strokes take the tint. React uses (0, .5, .5), Blazor (.5, .5, 0); summed with plus-lighter,
-// strokes present in both layers show #80ff80.
+// Cyan/Yellow mode tints each layer's ink. The page draws it as filter: grayscale(1) invert(1) under
+// a multiply-blended tint, because Chrome ignores SVG url() filters on iframes; this is the same
+// map as one feColorMatrix: tint * ink, with ink = 1 - luminance, so paper goes black and strokes
+// take the tint. Summed with plus-lighter, strokes present in both layers show #80ff80.
+export const TINTS = {react: [0, 0.5, 0.5], blazor: [0.5, 0.5, 0]}
+
 export function inkMatrix(tint) {
   const row = weight => [...LUMA.map(luma => -weight * luma), 0, weight]
   return [...row(tint[0]), ...row(tint[1]), ...row(tint[2]), 0, 0, 0, 1, 0]
 }
 
-// What the browser does with an feColorMatrix on one RGBA pixel (channels 0..1).
+// An feColorMatrix applied to one RGBA pixel (channels 0..1).
 export function applyMatrix(values, pixel) {
   return [0, 1, 2, 3].map(row => {
     const r = values.slice(row * 5, row * 5 + 5)
