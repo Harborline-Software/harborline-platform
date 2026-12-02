@@ -11,10 +11,10 @@
     "conformance/hlp.ui.breadcrumb/quality-fixtures.yaml": "f0f3b475ca8522d5eff980cc1824b53de8e4ef5ca355cca15c6883ecc8f84e4b",
     "conformance/hlp.ui.breadcrumb/runners/run-shared.mjs": "9b5b61db36d69e130807ce43af0615db66797c28dfa3be2dfeec83fb42fb7dc2",
     "projections/blazor/ui/hlp.ui.breadcrumb/BreadcrumbTypes.cs": "1662ee7ed24ebdcdd5a75ce6a735260e1cc1351f9e9312fc393308968fb159d8",
-    "projections/blazor/ui/hlp.ui.breadcrumb/HarborlineBreadcrumb.razor": "f4feff1e54d84c5143835f84c588df1c89efff87df8781629d9efa5dd60094b9",
+    "projections/blazor/ui/hlp.ui.breadcrumb/HarborlineBreadcrumb.razor": "0eaad7a1b9b4edc2cabf098b33cc5ec44d85787fc9d15efe33b07672de59bcb7",
     "projections/react/ui/hlp.ui.breadcrumb/src/Breadcrumb.tsx": "b9ee995f8748f498052526c8919070c2287cd9a00b336a510f61385022202a84",
     "projections/react/ui/hlp.ui.breadcrumb/src/__tests__/Breadcrumb.conformance.test.tsx": "46973262076e93225f88beebd3ccd170ccde882e6f4eebf44c187333e7c3e4b4",
-    "projections/react/ui/hlp.ui.breadcrumb/src/__tests__/Breadcrumb.native.test.tsx": "aca5aea6c2f95cd3d4e94b12daf1d0d79869bf5c4ab27d1a1c6fc1e35e176f06",
+    "projections/react/ui/hlp.ui.breadcrumb/src/__tests__/Breadcrumb.native.test.tsx": "b991f6a80a066577fd6f9944deba4086d39e051ef3bb303568e7817b165ae960",
     "projections/react/ui/hlp.ui.breadcrumb/src/__tests__/fixtures.ts": "0403658e5f1d9d108b7ea7aa4aa440c1efcf860d4e2b26de842c857a441e0dd7",
     "projections/react/ui/hlp.ui.breadcrumb/src/index.ts": "7bbd5f24afec2250a873875efad93871dcf412f2af88442799c932ad6f470152",
     "projections/react/ui/hlp.ui.breadcrumb/src/test-setup.ts": "977afde26bba6a51325908cd7713cbfdc87d18f06b78b237c8f364c44864b7de",
@@ -22,8 +22,8 @@
     "projections/react/ui/hlp.ui.breadcrumb/vitest.config.ts": "846aab8c29678bdb1560e32ba9355fbf8f24086c16a11cfe3758e916b834a739",
     "specs/modules/ui/hlp.ui.breadcrumb/interface.yaml": "fa8fdd4d62382af1ba2c99bde05d4e1188fb72729c9e7bd04e64fce307c360d1",
     "specs/modules/ui/hlp.ui.breadcrumb/quality.yaml": "a0e4359c2e0d9fcf0c042df264829269cdf196af869274f742ab4c875d3aeb46",
-    "specs/modules/ui/hlp.ui.breadcrumb/scenarios.json": "ea4db69b18e4e8870666325c69bd1468365be35b7d2431a24af370b936265c02",
-    "specs/modules/ui/hlp.ui.breadcrumb/style.css": "f62b38743e86b21931779786e3132bdd0e08883b8a061f25911fffe56e28152a"
+    "specs/modules/ui/hlp.ui.breadcrumb/scenarios.json": "af1e4f8c504103d9a75adf378ff92f82e8a61c2cecec9cd1e64bd1e175e6f977",
+    "specs/modules/ui/hlp.ui.breadcrumb/style.css": "a8e9b0731fa1744be907eb03fd26aa99698c47785f19096034f94c3acdb56617"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

@@ -22,7 +22,8 @@ export const EXPIRED_RULE = 'An EXPIRED verdict on a module counted by the catal
 // the list being padded with modules that are not expired; this stops it being extended with ones
 // that are.
 // T-485: Chris's recorded SelectField approval removes that entry, narrowing the frozen set to 50.
-export const FROZEN_BACKLOG_DIGEST = 'bb36db6a47450509cf8151619362a717cfcbc74256cdd45aa919babaf50c0cb8'
+// T-1306: the recorded Breadcrumb and User menu approvals remove those two entries, narrowing it to 48.
+export const FROZEN_BACKLOG_DIGEST = '8dc48f9e231d3b7c899d36f45d2eb839d268a68a8e6d02740251adb7450465f7'
 
 /** sha256 over the sorted module ids, newline-joined. Order and duplicates cannot change it. */
 export function backlogDigest(modules) {

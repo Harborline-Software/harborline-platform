@@ -9,7 +9,6 @@
     "hlp.ui.app-layout",
     "hlp.ui.app-shell",
     "hlp.ui.badge",
-    "hlp.ui.breadcrumb",
     "hlp.ui.button",
     "hlp.ui.chart",
     "hlp.ui.chat",
@@ -50,7 +49,6 @@
     "hlp.ui.text-area",
     "hlp.ui.text-box",
     "hlp.ui.toaster",
-    "hlp.ui.user-menu",
     "hlp.ui.window"
   ]
 }
