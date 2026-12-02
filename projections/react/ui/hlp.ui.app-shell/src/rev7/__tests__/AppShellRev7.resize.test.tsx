@@ -11,7 +11,7 @@ import { AppShellRev7, type AppShellRev7Props } from '../AppShellRev7'
 
 const span = (text: string) => <span>{text}</span>
 
-function renderShell(props: Partial<AppShellRev7Props> = {}) {
+function renderShell(props: Partial<AppShellRev7Props> = {}, container?: HTMLElement) {
   const onPaneResize = vi.fn()
   const onRailLabelsChange = vi.fn()
   const view = render(
@@ -26,6 +26,7 @@ function renderShell(props: Partial<AppShellRev7Props> = {}) {
       onRailLabelsChange={onRailLabelsChange}
       {...props}
     />,
+    container ? { container } : undefined,
   )
   const split = (pane: string) => view.container.querySelector(`[data-split="${pane}"]`) as HTMLElement
   return { ...view, split, onPaneResize, onRailLabelsChange }
@@ -144,6 +145,44 @@ describe('hlp.ui.app-shell rev7 pane resize handles', () => {
     expect(onPaneResize.mock.calls).toEqual([
       ['start-sidebar', 300],
       ['end-panel', 520],
+    ])
+  })
+
+  it('mirrors drags and arrows when an ancestor sets right-to-left and the shell passes no dir', () => {
+    const host = document.body.appendChild(Object.assign(document.createElement('div'), { dir: 'rtl' }))
+    const { split, onPaneResize } = renderShell({}, host)
+    fireEvent.pointerDown(split('start-sidebar'), { button: 0, pointerId: 1, clientX: 0 })
+    fireEvent.pointerMove(split('start-sidebar'), { pointerId: 1, clientX: -40 })
+    fireEvent.pointerDown(split('end-panel'), { button: 0, pointerId: 2, clientX: 0 })
+    fireEvent.pointerMove(split('end-panel'), { pointerId: 2, clientX: 40 })
+    fireEvent.keyDown(split('start-sidebar'), { key: 'ArrowRight' })
+    expect(onPaneResize.mock.calls).toEqual([
+      ['start-sidebar', 300],
+      ['end-panel', 520],
+      ['start-sidebar', 244],
+    ])
+  })
+
+  it('starts from the rendered size when the host passes none, and from the passed size when it does', () => {
+    const { container, split, onPaneResize } = renderShell({ style: { '--hl-app-shell-sidebar-size': '320px' } as AppShellRev7Props['style'], panelWidth: 500 })
+    const rendered = (pane: string, width: number, height: number) =>
+      vi.spyOn(container.querySelector(`[data-pane="${pane}"]`) as HTMLElement, 'getBoundingClientRect').mockReturnValue({ width, height } as DOMRect)
+    rendered('navigation', 300, 0)
+    rendered('start-sidebar', 320, 0)
+    rendered('end-panel', 600, 0)
+    rendered('bottom-panel', 0, 300)
+    fireEvent.keyDown(split('rail'), { key: 'ArrowRight' })
+    fireEvent.keyDown(split('start-sidebar'), { key: 'ArrowRight' })
+    fireEvent.keyDown(split('end-panel'), { key: 'ArrowLeft' })
+    fireEvent.keyDown(split('bottom-panel'), { key: 'ArrowUp' })
+    fireEvent.pointerDown(split('start-sidebar'), { button: 0, pointerId: 1, clientX: 0 })
+    fireEvent.pointerMove(split('start-sidebar'), { pointerId: 1, clientX: 10 })
+    expect(onPaneResize.mock.calls).toEqual([
+      ['rail', 316],
+      ['start-sidebar', 336],
+      ['end-panel', 516],
+      ['bottom-panel', 316],
+      ['start-sidebar', 330],
     ])
   })
 
