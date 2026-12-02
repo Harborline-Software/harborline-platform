@@ -38,9 +38,10 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         var resolver = new DefaultJsonTypeInfoResolver();
         resolver.Modifiers.Add(info =>
         {
-            if (info.Type != typeof(RecordWriteRow)) return;
-            var property = info.Properties.Single(item => item.Name == nameof(RecordWriteRow.PublicationVersionId));
-            info.Properties.Remove(property);
+            if (info.Type == typeof(RecordWriteRow))
+                info.Properties.Remove(info.Properties.Single(item => item.Name == nameof(RecordWriteRow.PublicationVersionId)));
+            if (info.Type == typeof(RecordWriteRow) || info.Type == typeof(KernelAuditEvidence))
+                info.Properties.Remove(info.Properties.Single(item => item.Name == nameof(KernelAuditEvidence.DelegatedActor)));
         });
         return new(Json) { TypeInfoResolver = resolver, MaxDepth = LegacyJournalMaxDepth };
     }
@@ -222,71 +223,66 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
     private async ValueTask<RecordTemporalCommit> CommitTemporalAsync(KernelOperationIdentity operation,
         RecordTemporalWrite write, KernelAuditEvidence audit, CancellationToken ct)
     {
-        await Mutation.WaitAsync(ct).ConfigureAwait(false);
-        try
+        var entries = Load(out var legacySource, ct);
+        var prior = entries.SingleOrDefault(entry => entry.Key == operation.IdempotencyKey);
+        if (prior is not null)
         {
-            var entries = Load(out var legacySource, ct);
-            var prior = entries.SingleOrDefault(entry => entry.Key == operation.IdempotencyKey);
-            if (prior is not null)
-            {
-                var stored = TemporalStored(prior);
-                var disposition = stored.IntentEncodingVersion == RecordTemporalJournalBinding.IntentEncodingVersion
-                    && write.Row.IntentEncodingVersion == RecordTemporalJournalBinding.IntentEncodingVersion
-                    && stored.IntentDigest == operation.Fingerprint
-                    ? RecordTemporalCommitDisposition.Replayed : RecordTemporalCommitDisposition.Conflict;
-                return new(disposition, null) { Stored = stored };
-            }
-            var matches = Identity(entries, write.Row.Tenant, write.Row.RecordId);
-            Entry? head = null;
-            if (write.Kind == RecordTemporalCommandKind.Create)
-            {
-                if (matches.Count != 0) throw new InvalidOperationException("The new temporal record identity already exists.");
-            }
-            else
-            {
-                if (matches.Count > 0 && matches[0].Temporal is null)
-                    return new(RecordTemporalCommitDisposition.UnsupportedLegacyBasis, null);
-                head = matches.LastOrDefault();
-                if (head is null || write.ExpectedPredecessor is not { } expected
-                    || expected.Revision != head.Temporal!.Revision || expected.Hash != head.TemporalHash)
-                    return new(RecordTemporalCommitDisposition.BasisMismatch, null);
-                if (head.Row.RecordTypeId != write.Row.RecordTypeId)
-                    throw new InvalidOperationException("A temporal amendment changed its logical type.");
-            }
-            if (_authorityClock is null) return new(RecordTemporalCommitDisposition.TemporalClockRequired, null);
-            if (head?.Temporal?.Revision == long.MaxValue)
-                throw new InvalidOperationException("The temporal revision cannot be incremented.");
-            var revision = head is null ? 1 : checked(head.Temporal!.Revision + 1);
-            var authorityAt = _authorityClock.GetUtcNow();
-            var temporal = new RecordTemporalEvidence(revision,
-                head is null ? null : new(head.Temporal!.Revision, head.TemporalHash!),
-                VisibleSegments(matches, write.EffectiveFrom, write.EffectiveTo),
-                write.EffectiveFrom, write.EffectiveTo, write.Reason, authorityAt);
-            var row = write.Row;
-            var receipt = new RecordWriteReceipt(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
-                row.DefinitionDigest, row.Schema, row.RecordedAt);
-            var appended = new Entry(operation.IdempotencyKey, operation, row, audit, JsonSerializer.SerializeToElement(receipt, Json))
-                { Temporal = temporal };
-            appended = appended with
-            {
-                TemporalHash = RecordTemporalJournalBinding.HashBinding(appended.Key, operation, row, audit, temporal),
-            };
-            ValidateBound(appended);
-            ValidateTemporalChains(entries.Append(appended).ToList(), ct);
-            if (legacySource is not null)
-            {
-                try { RecordWriteJournalBinding.ValidateUnicode(legacySource); }
-                catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException) { throw Corrupt(); }
-                using var original = JsonDocument.Parse(legacySource);
-                var originals = original.RootElement.GetProperty("Entries").EnumerateArray().ToArray();
-                for (var i = 0; i < entries.Count; i++)
-                    entries[i] = entries[i] with { Raw = RecordWriteIntent.Strict.GetBytes(originals[i].GetRawText()) };
-            }
-            else if (entries.Count != 0) ValidateTemporalUnicode(entries[0].Source);
-            await PublishTemporalAsync(entries, appended, ct).ConfigureAwait(false);
-            return new(RecordTemporalCommitDisposition.Created, new(receipt, CopyTemporal(temporal), appended.TemporalHash!));
+            var stored = TemporalStored(prior);
+            var disposition = stored.IntentEncodingVersion == RecordTemporalJournalBinding.IntentEncodingVersion
+                && write.Row.IntentEncodingVersion == RecordTemporalJournalBinding.IntentEncodingVersion
+                && stored.IntentDigest == operation.Fingerprint
+                ? RecordTemporalCommitDisposition.Replayed : RecordTemporalCommitDisposition.Conflict;
+            return new(disposition, null) { Stored = stored };
         }
-        finally { Mutation.Release(); }
+        var matches = Identity(entries, write.Row.Tenant, write.Row.RecordId);
+        Entry? head = null;
+        if (write.Kind == RecordTemporalCommandKind.Create)
+        {
+            if (matches.Count != 0) throw new InvalidOperationException("The new temporal record identity already exists.");
+        }
+        else
+        {
+            if (matches.Count > 0 && matches[0].Temporal is null)
+                return new(RecordTemporalCommitDisposition.UnsupportedLegacyBasis, null);
+            head = matches.LastOrDefault();
+            if (head is null || write.ExpectedPredecessor is not { } expected
+                || expected.Revision != head.Temporal!.Revision || expected.Hash != head.TemporalHash)
+                return new(RecordTemporalCommitDisposition.BasisMismatch, null);
+            if (head.Row.RecordTypeId != write.Row.RecordTypeId)
+                throw new InvalidOperationException("A temporal amendment changed its logical type.");
+        }
+        if (_authorityClock is null) return new(RecordTemporalCommitDisposition.TemporalClockRequired, null);
+        if (head?.Temporal?.Revision == long.MaxValue)
+            throw new InvalidOperationException("The temporal revision cannot be incremented.");
+        var revision = head is null ? 1 : checked(head.Temporal!.Revision + 1);
+        var authorityAt = _authorityClock.GetUtcNow();
+        var temporal = new RecordTemporalEvidence(revision,
+            head is null ? null : new(head.Temporal!.Revision, head.TemporalHash!),
+            VisibleSegments(matches, write.EffectiveFrom, write.EffectiveTo),
+            write.EffectiveFrom, write.EffectiveTo, write.Reason, authorityAt);
+        var row = write.Row;
+        var receipt = new RecordWriteReceipt(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
+            row.DefinitionDigest, row.Schema, row.RecordedAt);
+        var appended = new Entry(operation.IdempotencyKey, operation, row, audit, JsonSerializer.SerializeToElement(receipt, Json))
+            { Temporal = temporal };
+        appended = appended with
+        {
+            TemporalHash = RecordTemporalJournalBinding.HashBinding(appended.Key, operation, row, audit, temporal),
+        };
+        ValidateBound(appended);
+        ValidateTemporalChains(entries.Append(appended).ToList(), ct);
+        if (legacySource is not null)
+        {
+            try { RecordWriteJournalBinding.ValidateUnicode(legacySource); }
+            catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException) { throw Corrupt(); }
+            using var original = JsonDocument.Parse(legacySource);
+            var originals = original.RootElement.GetProperty("Entries").EnumerateArray().ToArray();
+            for (var i = 0; i < entries.Count; i++)
+                entries[i] = entries[i] with { Raw = RecordWriteIntent.Strict.GetBytes(originals[i].GetRawText()) };
+        }
+        else if (entries.Count != 0) ValidateTemporalUnicode(entries[0].Source);
+        await PublishTemporalAsync(entries, appended, ct).ConfigureAwait(false);
+        return new(RecordTemporalCommitDisposition.Created, new(receipt, CopyTemporal(temporal), appended.TemporalHash!));
     }
 
     private async ValueTask PublishTemporalAsync(List<Entry> entries, Entry appended, CancellationToken ct)
@@ -634,106 +630,101 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
     private async ValueTask<RecordWriteCommit> CommitAsync(KernelOperationIdentity operation, RecordWriteRow row,
         KernelAuditEvidence audit, CancellationToken ct)
     {
-        await Mutation.WaitAsync(ct).ConfigureAwait(false);
+        var entries = Load(out var legacySource, ct);
+        var prior = entries.SingleOrDefault(entry => entry.Key == operation.IdempotencyKey);
+        if (prior is not null)
+        {
+            var stored = prior.Stored();
+            var disposition = stored.IntentEncodingVersion == RecordWriteIntent.EncodingVersion
+                && row.IntentEncodingVersion == RecordWriteIntent.EncodingVersion && stored.IntentDigest == operation.Fingerprint
+                ? RecordWriteCommitDisposition.Replayed : RecordWriteCommitDisposition.Conflict;
+            return new(disposition, stored.Receipt) { Stored = stored };
+        }
+
+        if (entries.Any(entry => entry.Temporal is not null)
+            && entries.Any(entry => entry.Row.Tenant == row.Tenant && entry.Row.RecordId == row.RecordId))
+            throw new InvalidOperationException("The ordinary record identity already exists in the temporal journal.");
+        var receipt = new RecordWriteReceipt(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
+            row.DefinitionDigest, row.Schema, row.RecordedAt);
+        var appended = new Entry(operation.IdempotencyKey, operation, row, audit, JsonSerializer.SerializeToElement(receipt, Json));
+        var hash = RecordWriteJournalBinding.Hash(row);
         try
         {
-            var entries = Load(out var legacySource, ct);
-            var prior = entries.SingleOrDefault(entry => entry.Key == operation.IdempotencyKey);
-            if (prior is not null)
-            {
-                var stored = prior.Stored();
-                var disposition = stored.IntentEncodingVersion == RecordWriteIntent.EncodingVersion
-                    && row.IntentEncodingVersion == RecordWriteIntent.EncodingVersion && stored.IntentDigest == operation.Fingerprint
-                    ? RecordWriteCommitDisposition.Replayed : RecordWriteCommitDisposition.Conflict;
-                return new(disposition, stored.Receipt) { Stored = stored };
-            }
-
-            if (entries.Any(entry => entry.Temporal is not null)
-                && entries.Any(entry => entry.Row.Tenant == row.Tenant && entry.Row.RecordId == row.RecordId))
-                throw new InvalidOperationException("The ordinary record identity already exists in the temporal journal.");
-            var receipt = new RecordWriteReceipt(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
-                row.DefinitionDigest, row.Schema, row.RecordedAt);
-            var appended = new Entry(operation.IdempotencyKey, operation, row, audit, JsonSerializer.SerializeToElement(receipt, Json));
-            var hash = RecordWriteJournalBinding.Hash(row);
-            try
-            {
-                ValidateBound(appended);
-                RecordWriteJournalBinding.ValidateUnicode(JsonSerializer.SerializeToUtf8Bytes(appended, Json));
-            }
-            catch (Exception error) when (error is JsonException or ArgumentException or InvalidDataException or InvalidOperationException)
-            {
-                throw RecordWriteJournalBinding.InvalidBinding();
-            }
-            if (legacySource is not null)
-            {
-                // Scan the complete source, including ignored root/nested members, before creating any file.
-                try { RecordWriteJournalBinding.ValidateUnicode(legacySource); }
-                catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
-                { throw Corrupt(); }
-                using var original = JsonDocument.Parse(legacySource);
-                var originals = original.RootElement.GetProperty("Entries").EnumerateArray().ToArray();
-                for (var i = 0; i < entries.Count; i++)
-                    entries[i] = entries[i] with { Raw = RecordWriteIntent.Strict.GetBytes(originals[i].GetRawText()) };
-            }
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
-                {
-                using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { MaxDepth = BoundJournalMaxDepth }))
-                    {
-                        writer.WriteStartObject();
-                        writer.WriteString("Format", entries.Any(entry => entry.Temporal is not null)
-                            ? RecordTemporalJournalBinding.Format : RecordWriteJournalBinding.Format);
-                        writer.WriteNumber("LegacyEntryCount", entries.Count(entry => entry.IsLegacy));
-                        writer.WriteStartArray("Entries");
-                        foreach (var entry in entries)
-                        {
-                            ct.ThrowIfCancellationRequested();
-                            if (entry.Wrapped) writer.WriteRawValue(entry.Raw, skipInputValidation: false);
-                            else
-                            {
-                                writer.WriteStartObject();
-                                writer.WriteString("Tag", "legacy/1");
-                                writer.WritePropertyName("Legacy");
-                                writer.WriteRawValue(entry.Raw, skipInputValidation: false);
-                                writer.WriteEndObject();
-                            }
-                        }
-                        writer.WriteStartObject();
-                        writer.WriteString("Tag", "bound/2");
-                        using var element = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(appended, Json));
-                        foreach (var property in element.RootElement.EnumerateObject()) property.WriteTo(writer);
-                        writer.WriteStartObject("Binding");
-                        writer.WriteString("Encoding", RecordWriteJournalBinding.EncodingName);
-                        writer.WriteString("Hash", hash);
-                        writer.WriteEndObject();
-                        writer.WriteEndObject();
-                        writer.WriteEndArray();
-                        writer.WriteEndObject();
-                        await writer.FlushAsync(ct).ConfigureAwait(false);
-                    }
-                    await stream.FlushAsync(ct).ConfigureAwait(false);
-                    stream.Flush(flushToDisk: true);
-                }
-            ct.ThrowIfCancellationRequested();
-            try
-            {
-                _ = Decode(File.ReadAllBytes(temporary), out var legacyOutput, ct);
-                if (legacyOutput) throw Corrupt();
-            }
+            ValidateBound(appended);
+            RecordWriteJournalBinding.ValidateUnicode(JsonSerializer.SerializeToUtf8Bytes(appended, Json));
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException or InvalidDataException or InvalidOperationException)
+        {
+            throw RecordWriteJournalBinding.InvalidBinding();
+        }
+        if (legacySource is not null)
+        {
+            // Scan the complete source, including ignored root/nested members, before creating any file.
+            try { RecordWriteJournalBinding.ValidateUnicode(legacySource); }
             catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
             { throw Corrupt(); }
-            _beforeReplace?.Invoke();
-                ct.ThrowIfCancellationRequested();
-                File.Move(temporary, _path, overwrite: true);
-            }
-            finally { File.Delete(temporary); }
-            return new(RecordWriteCommitDisposition.Created, receipt);
+            using var original = JsonDocument.Parse(legacySource);
+            var originals = original.RootElement.GetProperty("Entries").EnumerateArray().ToArray();
+            for (var i = 0; i < entries.Count; i++)
+                entries[i] = entries[i] with { Raw = RecordWriteIntent.Strict.GetBytes(originals[i].GetRawText()) };
         }
-        finally { Mutation.Release(); }
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        var temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                4096, FileOptions.Asynchronous | FileOptions.WriteThrough))
+            {
+            using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { MaxDepth = BoundJournalMaxDepth }))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("Format", entries.Any(entry => entry.Temporal is not null)
+                        ? RecordTemporalJournalBinding.Format : RecordWriteJournalBinding.Format);
+                    writer.WriteNumber("LegacyEntryCount", entries.Count(entry => entry.IsLegacy));
+                    writer.WriteStartArray("Entries");
+                    foreach (var entry in entries)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        if (entry.Wrapped) writer.WriteRawValue(entry.Raw, skipInputValidation: false);
+                        else
+                        {
+                            writer.WriteStartObject();
+                            writer.WriteString("Tag", "legacy/1");
+                            writer.WritePropertyName("Legacy");
+                            writer.WriteRawValue(entry.Raw, skipInputValidation: false);
+                            writer.WriteEndObject();
+                        }
+                    }
+                    writer.WriteStartObject();
+                    writer.WriteString("Tag", "bound/2");
+                    using var element = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(appended, Json));
+                    foreach (var property in element.RootElement.EnumerateObject()) property.WriteTo(writer);
+                    writer.WriteStartObject("Binding");
+                    writer.WriteString("Encoding", RecordWriteJournalBinding.EncodingName);
+                    writer.WriteString("Hash", hash);
+                    writer.WriteEndObject();
+                    writer.WriteEndObject();
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                    await writer.FlushAsync(ct).ConfigureAwait(false);
+                }
+                await stream.FlushAsync(ct).ConfigureAwait(false);
+                stream.Flush(flushToDisk: true);
+            }
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            _ = Decode(File.ReadAllBytes(temporary), out var legacyOutput, ct);
+            if (legacyOutput) throw Corrupt();
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
+        { throw Corrupt(); }
+        _beforeReplace?.Invoke();
+            ct.ThrowIfCancellationRequested();
+            File.Move(temporary, _path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
+        return new(RecordWriteCommitDisposition.Created, receipt);
     }
 
     private List<Entry> Load(CancellationToken cancellationToken = default) => Load(out _, cancellationToken);
@@ -802,7 +793,7 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             var journal = JsonSerializer.Deserialize<Journal>(bytes, LegacyJson);
             var result = ValidateJournal(journal, cancellationToken);
             // An ignored additive property in an old object cannot manufacture provenance.
-            return result.Select(entry => entry with { Row = entry.Row with { PublicationVersionId = null }, IsLegacy = true }).ToList();
+            return result.Select(entry => entry with { Row = entry.Row with { PublicationVersionId = null, DelegatedActor = null }, Audit = entry.Audit with { DelegatedActor = null }, IsLegacy = true }).ToList();
         }
         var temporalFormat = format == RecordTemporalJournalBinding.Format;
         if (!temporalFormat && format != RecordWriteJournalBinding.Format) throw Corrupt();
@@ -827,8 +818,8 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
                 var original = item.GetProperty("Legacy");
                 if (original.ValueKind != JsonValueKind.Object) throw Corrupt();
                 entry = original.Deserialize<Entry>(LegacyJson) ?? throw Corrupt();
-                if (entry.Row is null) throw Corrupt();
-                entry = entry with { Row = entry.Row with { PublicationVersionId = null }, IsLegacy = true };
+                if (entry.Row is null || entry.Audit is null) throw Corrupt();
+                entry = entry with { Row = entry.Row with { PublicationVersionId = null, DelegatedActor = null }, Audit = entry.Audit with { DelegatedActor = null }, IsLegacy = true };
             }
             else
             {
@@ -843,10 +834,10 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
                 }
                 RecordWriteJournalBinding.ValidateUnicode(RecordWriteIntent.Strict.GetBytes(item.GetRawText()));
                 Members(item.GetProperty("Operation"), "CommandId", "IdempotencyKey", "Fingerprint");
-                Members(item.GetProperty("Row"), "Tenant", "RecordId", "RecordTypeId", "Version", "DefinitionDigest", "Schema",
+                IdentityMembers(item.GetProperty("Row"), "Tenant", "RecordId", "RecordTypeId", "Version", "DefinitionDigest", "Schema",
                     "ActorId", "OperationId", "RequestedVersion", "IntentEncodingVersion", "IntentDigest", "Body", "RecordedAt",
                     "OriginatorId", "AcceptedCommandId", "AcceptanceAuditId", "PublicationVersionId");
-                Members(item.GetProperty("Audit"), "AuditId", "ActorId", "RecordedAt", "Payload", "AuthoritySnapshot", "OriginatorId");
+                IdentityMembers(item.GetProperty("Audit"), "AuditId", "ActorId", "RecordedAt", "Payload", "AuthoritySnapshot", "OriginatorId");
                 Members(item.GetProperty("Receipt"), "RecordId", "OperationId", "RecordTypeId", "Version", "DefinitionDigest", "Schema", "RecordedAt");
                 Members(item.GetProperty("Binding"), "Encoding", "Hash");
                 if (item.GetProperty("Row").GetProperty("Body").ValueKind != JsonValueKind.String
@@ -878,6 +869,17 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         return validated;
     }
 
+    private static void IdentityMembers(JsonElement value, params string[] names)
+    {
+        if (value.ValueKind != JsonValueKind.Object) throw Corrupt();
+        if (value.TryGetProperty("DelegatedActor", out var actor))
+        {
+            names = [.. names, "DelegatedActor"];
+            if (actor.ValueKind != JsonValueKind.Null) Members(actor, "DefinitionKey", "DefinitionVersion");
+        }
+        Members(value, names);
+    }
+
     private static void Members(JsonElement value, params string[] names)
     {
         if (value.ValueKind != JsonValueKind.Object) throw Corrupt();
@@ -895,7 +897,9 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             entry.Operation.Fingerprint, row.Tenant, row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest,
             row.Schema.Value, row.ActorId, row.OperationId, row.RequestedVersion, row.IntentEncodingVersion, row.IntentDigest,
             row.OriginatorId, row.AcceptedCommandId, row.AcceptanceAuditId, row.PublicationVersionId,
-            entry.Audit.AuditId, entry.Audit.ActorId, entry.Audit.OriginatorId })
+            entry.Audit.AuditId, entry.Audit.ActorId, entry.Audit.OriginatorId,
+            row.DelegatedActor?.DefinitionKey, row.DelegatedActor?.DefinitionVersion,
+            entry.Audit.DelegatedActor?.DefinitionKey, entry.Audit.DelegatedActor?.DefinitionVersion })
             if (text is not null) _ = RecordWriteIntent.Strict.GetByteCount(text);
         var receipt = entry.Receipt?.Deserialize<RecordWriteReceipt>(Json) ?? throw Corrupt();
         if (receipt.RecordId != row.RecordId || receipt.OperationId != row.OperationId || receipt.RecordTypeId != row.RecordTypeId
@@ -903,7 +907,7 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             || !receipt.RecordedAt.EqualsExact(row.RecordedAt) || entry.Key != entry.Operation.IdempotencyKey
             || entry.Operation.CommandId != row.RecordId || entry.Operation.Fingerprint != row.IntentDigest
             || entry.Audit.ActorId != row.ActorId || !entry.Audit.RecordedAt.EqualsExact(row.RecordedAt)
-            || entry.Audit.OriginatorId != row.OriginatorId) throw Corrupt();
+            || entry.Audit.OriginatorId != row.OriginatorId || entry.Audit.DelegatedActor != row.DelegatedActor) throw Corrupt();
         entry.Operation.Validate();
         entry.Audit.Validate();
         _ = RecordWriteJournalBinding.Encode(row);
@@ -1002,13 +1006,99 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         public override void Write(Utf8JsonWriter writer, SchemaId value, JsonSerializerOptions options) => writer.WriteStringValue(value.Value);
     }
 
+    // Staging alone leaves public reads free to observe committed rows. Take Mutation at the first
+    // reference read (or at commit for writes without references) and hold it until commit or rollback.
+    // ADR-0162 D1 / DES-0015 records-ck-31 and section 10 require one stable effective graph through publication.
+    private sealed class TransactionJournal(FileJournalRecordWriteStore owner)
+    {
+        private bool _ownsMutation;
+        private List<Entry>? _entries;
+
+        public async ValueTask AcquireAsync(CancellationToken ct)
+        {
+            if (_ownsMutation) return;
+            await Mutation.WaitAsync(ct).ConfigureAwait(false);
+            _ownsMutation = true;
+        }
+
+        public void Release()
+        {
+            if (!_ownsMutation) return;
+            _ownsMutation = false;
+            Mutation.Release();
+        }
+
+        private async ValueTask<List<Entry>> EntriesAsync(CancellationToken ct)
+        {
+            await AcquireAsync(ct).ConfigureAwait(false);
+            return _entries ??= await owner.LoadForCurrentReadAsync(ct).ConfigureAwait(false);
+        }
+
+        public async ValueTask<RecordWriteRow?> FindAsync(string tenant, string id, CancellationToken ct)
+        {
+            var entry = Identity(await EntriesAsync(ct).ConfigureAwait(false), tenant, id).LastOrDefault();
+            return entry is null ? null : entry.Row with { Body = entry.Row.Body.ToArray() };
+        }
+
+        public async ValueTask<RecordReferenceHistory> HistoryAsync(string tenant, string id,
+            DateTimeOffset from, DateTimeOffset? to, int budget, CancellationToken ct)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(budget);
+            var matches = Identity(await EntriesAsync(ct).ConfigureAwait(false), tenant, id);
+            if (matches.Count == 0) return new(true, 0, []); // Known absence, not unavailable history.
+            if (matches[0].Temporal is null) return new(false, 1, []); // No effective provenance to invent.
+            var overlapping = new List<Entry>();
+            foreach (var entry in matches)
+            {
+                ct.ThrowIfCancellationRequested();
+                var period = entry.Temporal!;
+                if (to is { } end && period.EffectiveFrom >= end || period.EffectiveTo is { } until && until <= from) continue;
+                overlapping.Add(entry);
+                if (overlapping.Count >= budget) return new(true, budget, []);
+            }
+            var points = new SortedSet<DateTimeOffset> { from };
+            if (to is { } finish) points.Add(finish);
+            foreach (var entry in overlapping)
+            {
+                var period = entry.Temporal!;
+                if (period.EffectiveFrom > from) points.Add(period.EffectiveFrom);
+                if (period.EffectiveTo is { } end && (to is null || end < to) && end > from) points.Add(end);
+            }
+            var boundaries = points.ToArray();
+            var segments = new List<RecordReferenceSegment>();
+            for (var i = 0; i < boundaries.Length; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var start = boundaries[i];
+                if (to is { } end && start >= end) break;
+                var row = overlapping.LastOrDefault(entry => Covers(entry.Temporal!, start.UtcTicks))?.Row;
+                if (row is null) continue;
+                segments.Add(new(row with { Body = row.Body.ToArray() }, start,
+                    i + 1 < boundaries.Length ? boundaries[i + 1] : to));
+            }
+            return new(true, overlapping.Count, segments);
+        }
+    }
+
     private sealed class TemporalTransaction(FileJournalRecordWriteStore owner)
-        : IKernelPreparedTransaction<RecordTemporalWrite, RecordTemporalCommit>
+        : IKernelPreparedTransaction<RecordTemporalWrite, RecordTemporalCommit>, IRecordReferenceTransaction
     {
         private KernelOperationIdentity? _operation;
         private RecordTemporalWrite? _write;
         private KernelAuditEvidence? _audit;
         private bool _finished;
+        private readonly TransactionJournal _journal = new(owner);
+        public ValueTask<RecordWriteRow?> FindReferenceAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+        {
+            Open(cancellationToken);
+            return _journal.FindAsync(tenant, recordId, cancellationToken);
+        }
+        public ValueTask<RecordReferenceHistory> ReadParentHistoryAsync(string tenant, string recordId, DateTimeOffset from,
+            DateTimeOffset? to, int rowBudget, CancellationToken cancellationToken = default)
+        {
+            Open(cancellationToken);
+            return _journal.HistoryAsync(tenant, recordId, from, to, rowBudget, cancellationToken);
+        }
 
         private void Open(CancellationToken ct)
         {
@@ -1067,8 +1157,12 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             if (_operation is null || _write is null || _audit is null)
                 throw new InvalidOperationException("Records temporal transaction is incomplete.");
             _finished = true;
-            try { return await owner.CommitTemporalAsync(_operation, _write, _audit, cancellationToken).ConfigureAwait(false); }
-            finally { _operation = null; _write = null; _audit = null; }
+            try
+            {
+                await _journal.AcquireAsync(cancellationToken).ConfigureAwait(false);
+                return await owner.CommitTemporalAsync(_operation, _write, _audit, cancellationToken).ConfigureAwait(false);
+            }
+            finally { _operation = null; _write = null; _audit = null; _journal.Release(); }
         }
 
         public ValueTask RollbackAsync(CancellationToken cancellationToken = default)
@@ -1077,18 +1171,31 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             _operation = null;
             _write = null;
             _audit = null;
+            _journal.Release();
             return ValueTask.CompletedTask;
         }
 
         public ValueTask DisposeAsync() => RollbackAsync();
     }
 
-    private sealed class Transaction(FileJournalRecordWriteStore owner) : IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit>
+    private sealed class Transaction(FileJournalRecordWriteStore owner) : IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit>, IRecordReferenceTransaction
     {
         private KernelOperationIdentity? _operation;
         private RecordWriteRow? _row;
         private KernelAuditEvidence? _audit;
         private bool _finished;
+        private readonly TransactionJournal _journal = new(owner);
+        public ValueTask<RecordWriteRow?> FindReferenceAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+        {
+            Open(cancellationToken);
+            return _journal.FindAsync(tenant, recordId, cancellationToken);
+        }
+        public ValueTask<RecordReferenceHistory> ReadParentHistoryAsync(string tenant, string recordId, DateTimeOffset from,
+            DateTimeOffset? to, int rowBudget, CancellationToken cancellationToken = default)
+        {
+            Open(cancellationToken);
+            return _journal.HistoryAsync(tenant, recordId, from, to, rowBudget, cancellationToken);
+        }
 
         private void Open(CancellationToken ct)
         {
@@ -1134,8 +1241,12 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             if (_operation is null || _row is null || _audit is null)
                 throw new InvalidOperationException("Records transaction is incomplete.");
             _finished = true;
-            try { return await owner.CommitAsync(_operation, _row, _audit, cancellationToken).ConfigureAwait(false); }
-            finally { _operation = null; _row = null; _audit = null; }
+            try
+            {
+                await _journal.AcquireAsync(cancellationToken).ConfigureAwait(false);
+                return await owner.CommitAsync(_operation, _row, _audit, cancellationToken).ConfigureAwait(false);
+            }
+            finally { _operation = null; _row = null; _audit = null; _journal.Release(); }
         }
 
         public ValueTask RollbackAsync(CancellationToken cancellationToken = default)
@@ -1144,6 +1255,7 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             _operation = null;
             _row = null;
             _audit = null;
+            _journal.Release();
             return ValueTask.CompletedTask;
         }
 
