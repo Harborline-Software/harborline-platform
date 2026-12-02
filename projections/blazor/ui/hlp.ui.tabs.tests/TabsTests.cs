@@ -266,6 +266,34 @@ public sealed class TabsTests : BunitContext
                 AssertRules(expected.GetProperty("rules"));
                 return;
             }
+            case "tabs.vertical":
+            {
+                var horizontal = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs"));
+                Assert.Equal(expected.GetProperty("horizontalAriaOrientation").ValueKind == JsonValueKind.Null ? null : expected.GetProperty("horizontalAriaOrientation").GetString(), horizontal.Find("[role=tablist]").GetAttribute("aria-orientation"));
+                var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs").Add(x => x.DefaultValue, input.GetProperty("value").GetString())
+                    .Add(x => x.Orientation, TabsOrientation.Vertical)
+                    .Add(x => x.Leading, Button(input.GetProperty("leading").GetString()!)).Add(x => x.Trailing, Button(input.GetProperty("trailing").GetString()!)));
+                Assert.Equal(expected.GetProperty("ariaOrientation").GetString(), cut.Find("[role=tablist]").GetAttribute("aria-orientation"));
+                Assert.Equal(expected.GetProperty("dataOrientation").GetString(), cut.Find(".hl-tabs").GetAttribute("data-orientation"));
+                Assert.Equal(Strings(expected.GetProperty("handledKeys")), cut.FindAll("[role=tab]").Select(tab => tab.GetAttribute("data-handled-keys")!).ToArray());
+                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
+                Assert.Equal(Strings(expected.GetProperty("order")), order);
+                var refs = References(cut);
+                var focused = new List<string>();
+                var selected = new List<string?>();
+                var current = "Tasks";
+                foreach (var key in Strings(input.GetProperty("keys")))
+                {
+                    Tab(cut, current).KeyDown(new KeyboardEventArgs { Key = key });
+                    current = refs.SingleOrDefault(pair => pair.Value == LastFocused()).Key ?? current;
+                    focused.Add(current);
+                    selected.Add(SelectedName(cut));
+                }
+                Assert.Equal(Strings(expected.GetProperty("focused")), focused.ToArray());
+                Assert.Equal(Strings(expected.GetProperty("selected")), selected.ToArray());
+                AssertRules(expected.GetProperty("rules"));
+                return;
+            }
             case "tabs.projection-equivalence":
             {
                 var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false))).Add(x => x.Label, "Open tabs").Add(x => x.Class, "consumer").AddUnmatched("data-test", "x").Add(x => x.ChildContent, Text("Body")));

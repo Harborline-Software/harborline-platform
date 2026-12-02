@@ -12,6 +12,10 @@
     "activation": [
       "automatic",
       "manual"
+    ],
+    "orientation": [
+      "horizontal",
+      "vertical"
     ]
   },
   "invariants": [
@@ -20,12 +24,13 @@
     "Exactly one tab is selected: the controlled or uncontrolled value when it names an item, else the first item. Only the selected tab is a tab stop (tabindex 0); the others are -1.",
     "Left and Right move focus to the previous and next tab, wrapping; Home and End move to the first and last. Focus moves at once, whether or not a controlled host has applied the selection yet; with one tab it stays put and nothing is requested. Only those keys, and Delete and Backspace on a closable tab, lose their browser default.",
     "Automatic activation (default) selects the tab focus moves to; manual activation moves focus only, and a click, Enter or Space selects.",
+    "Orientation is horizontal (default) or vertical. The root carries data-orientation; a vertical tablist carries aria-orientation=\"vertical\", Up and Down replace Left and Right (which are then not handled), and Home and End are unchanged. Vertical tabs stack at full width in a column beside the panel, the leading slot above the tablist and the trailing slot below it.",
     "A closable tab is closed by Delete or Backspace on it (announced by aria-keyshortcuts=\"Delete Backspace\"), by clicking its visible close mark, or by the strip's close button. The close mark is aria-hidden, unnamed and not a tab stop, so the tablist owns only tabs. The close button is a real button outside the tablist, named \"Close <label>\" (caller-overridable) for the selected tab while that tab is closable; it is not a tab stop and is visually hidden until it has focus, so assistive technology (touch screen readers included) can reach and activate it.",
     "Closing the selected tab first selects its neighbour (the next tab, else the previous); closing from the keyboard or the close button moves focus to that neighbour, and closing a focused unselected tab moves focus to its neighbour without selecting it. Then the close is requested.",
     "Controlled selection emits the requested value without changing the rendered selection until the host supplies it; uncontrolled selection owns the value.",
     "Optional leading and trailing slots render in the strip before and after the tablist, outside it (the End panel's \"+\" and its close button); an absent, null or boolean slot renders no wrapper.",
     "Short of room, tabs shrink from their content width (at most 168px) to a token minimum (--hl-tabs-tab-min-size) and their labels end in an ellipsis; the full label stays the accessible name and no title is added.",
-    "Past that the tablist scrolls on its own, between the leading and trailing slots, which stay visible. data-overflow-start and data-overflow-end mark each logical side with more tabs beyond it, recomputed on scroll, resize and tab changes, and the stylesheet fades that edge. The selected tab is scrolled into view on mount and when the selection moves, and a tab is when it takes focus, clear of the fades; the scroll is smooth only without prefers-reduced-motion.",
+    "Past that the tablist scrolls on its own, between the leading and trailing slots, which stay visible. data-overflow-start and data-overflow-end mark each logical side (top and bottom when vertical) with more tabs beyond it, recomputed on scroll, resize and tab changes, and the stylesheet fades that edge. The selected tab is scrolled into view on mount and when the selection moves, and a tab is when it takes focus, clear of the fades; the scroll is smooth only without prefers-reduced-motion.",
     "With no items there is no tablist and no tabpanel; the strip and its slots still render.",
     "Consumer class and host attributes are preserved on the root."
   ],
@@ -78,6 +83,9 @@
     },
     {
       "id": "tabs.overflow"
+    },
+    {
+      "id": "tabs.vertical"
     },
     {
       "id": "tabs.projection-equivalence"

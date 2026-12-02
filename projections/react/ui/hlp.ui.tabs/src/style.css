@@ -2,7 +2,9 @@
    (.hx-tabstrip, .hx-tabs, .hx-tab, .hx-tab-btn, .hx-tab-x): a sunken strip, tabs up to 168px wide with
    rounded top corners, the selected tab raised with a 1px outline, and a 24px close mark. Short of room,
    tabs shrink to --hl-tabs-tab-min-size and their labels end in an ellipsis; past that the tablist scrolls,
-   and a fade marks each side with more tabs beyond it (tabs.js sets data-overflow-start and -end). */
+   and a fade marks each side with more tabs beyond it (tabs.js sets data-overflow-start and -end).
+   data-orientation='vertical' stacks the tabs at full width in a --hl-tabs-rail-size column beside the
+   panel, the "+" above and the close button below, and the same overflow runs on the block axis. */
 .hl-tabs {
   --hl-tabs-strip: var(--hl-muted, color-mix(in srgb, CanvasText 5%, Canvas));
   --hl-tabs-selected: var(--hl-card, var(--hl-background, Canvas));
@@ -13,6 +15,7 @@
   --hl-tabs-focus: var(--hl-focus, color-mix(in srgb, CanvasText 72%, Canvas));
   --hl-tabs-tab-min-size: 72px;
   --hl-tabs-fade: 24px;
+  --hl-tabs-rail-size: 240px;
 }
 
 .hl-tabs {
@@ -67,6 +70,44 @@
 .hl-tabs__list[data-overflow-end] {
   --hl-tabs-fade-end: var(--hl-tabs-fade);
 }
+
+.hl-tabs[data-orientation='vertical'] {
+  flex-direction: row;
+  block-size: 100%;
+}
+
+.hl-tabs[data-orientation='vertical'] .hl-tabs__strip {
+  flex-direction: column;
+  align-items: stretch;
+  inline-size: var(--hl-tabs-rail-size);
+  max-inline-size: 100%;
+  flex: none;
+  min-block-size: 0;
+  border-block-end: 0;
+  border-inline-end: 1px solid var(--hl-tabs-line);
+  padding: 6px;
+}
+
+.hl-tabs[data-orientation='vertical'] .hl-tabs__leading,
+.hl-tabs[data-orientation='vertical'] .hl-tabs__trailing { margin: 0; padding: 2px 0; }
+
+.hl-tabs[data-orientation='vertical'] .hl-tabs__list {
+  flex-direction: column;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-padding-block: var(--hl-tabs-fade);
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--hl-tabs-fade-start), #000 calc(100% - var(--hl-tabs-fade-end)), transparent);
+}
+
+.hl-tabs[data-orientation='vertical'] .hl-tabs__tab {
+  border-radius: 8px;
+  flex: none;
+  max-inline-size: none;
+  min-inline-size: 0;
+}
+
+.hl-tabs[data-orientation='vertical'] .hl-tabs__panel { flex: 1; min-inline-size: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .hl-tabs__list { scroll-behavior: smooth; }

@@ -13,6 +13,7 @@ export interface TabItem {
 }
 
 export type TabsActivation = 'automatic' | 'manual'
+export type TabsOrientation = 'horizontal' | 'vertical'
 
 export interface TabsProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'defaultValue' | 'onChange'> {
   items: readonly TabItem[]
@@ -27,6 +28,8 @@ export interface TabsProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'c
   onClose?: (id: string) => void
   /** automatic (default): arrows select. manual: arrows move focus; click, Enter or Space selects. */
   activation?: TabsActivation
+  /** horizontal (default): Left and Right move between tabs. vertical: the tabs stack beside the panel and Up and Down move. */
+  orientation?: TabsOrientation
   /** Accessible name of a tab's close mark; defaults to "Close <label>". */
   closeLabel?: (label: string) => string
   /** Rendered in the strip before the tablist (the End panel's "+"). */
@@ -37,33 +40,40 @@ export interface TabsProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'c
   children?: React.ReactNode
 }
 
-const HANDLED_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End']
+const ARROWS = { horizontal: ['ArrowLeft', 'ArrowRight'], vertical: ['ArrowUp', 'ArrowDown'] } as const
 const CLOSE_KEYS = ['Delete', 'Backspace']
 const defaultCloseLabel = (label: string) => `Close ${label}`
 // An absent, null or boolean slot renders no wrapper.
 const present = (node: React.ReactNode) => node != null && typeof node !== 'boolean'
 
 // Overflow, as the Blazor projection's tabs.js: data-overflow-start and data-overflow-end mark each side with
-// more tabs beyond it (the stylesheet fades it), recomputed on scroll, resize and tab changes. scrollLeft runs
-// negative in RTL, so its magnitude is the distance from the logical start. The selected tab is scrolled into
+// more tabs beyond it (the stylesheet fades it), recomputed on scroll, resize and tab changes, on the block axis
+// when the tablist is vertical. scrollLeft runs negative in RTL, so its magnitude is the distance from the logical
+// start. The selected tab is scrolled into
 // view on mount and when the selection moves, and a tab is when it takes focus; the stylesheet's scroll-padding
 // keeps it clear of the fades and its scroll-behavior respects prefers-reduced-motion.
 function watchOverflow(list: HTMLElement) {
+  const vertical = () => list.getAttribute('aria-orientation') === 'vertical'
   const update = () => {
-    const position = Math.abs(list.scrollLeft)
+    const position = vertical() ? list.scrollTop : Math.abs(list.scrollLeft)
+    const hidden = vertical() ? list.scrollHeight - list.clientHeight : list.scrollWidth - list.clientWidth
     list.toggleAttribute('data-overflow-start', position > 1)
-    list.toggleAttribute('data-overflow-end', list.scrollWidth - list.clientWidth - position > 1)
+    list.toggleAttribute('data-overflow-end', hidden - position > 1)
   }
   const reveal = (tab: Element | null, behavior: ScrollBehavior) => {
     if (!tab) return
     const view = list.getBoundingClientRect()
     const box = tab.getBoundingClientRect()
     const style = getComputedStyle(list)
-    const before = box.left - view.left - (parseFloat(style.scrollPaddingLeft) || 0)
-    const after = box.right - view.right + (parseFloat(style.scrollPaddingRight) || 0)
+    const before = vertical()
+      ? box.top - view.top - (parseFloat(style.scrollPaddingTop) || 0)
+      : box.left - view.left - (parseFloat(style.scrollPaddingLeft) || 0)
+    const after = vertical()
+      ? box.bottom - view.bottom + (parseFloat(style.scrollPaddingBottom) || 0)
+      : box.right - view.right + (parseFloat(style.scrollPaddingRight) || 0)
     const delta = before < 0 ? before : after > 0 ? after : 0
     // An absolute target, so a second reveal during a smooth scroll lands on the same place.
-    if (delta) list.scrollTo?.({ left: list.scrollLeft + delta, behavior })
+    if (delta) list.scrollTo?.(vertical() ? { top: list.scrollTop + delta, behavior } : { left: list.scrollLeft + delta, behavior })
   }
   const selected = () => list.querySelector('.hl-tabs__tab[data-selected="true"]')
   const onFocus = (event: FocusEvent) => reveal((event.target as Element).closest('.hl-tabs__tab'), 'auto')
@@ -74,7 +84,7 @@ function watchOverflow(list: HTMLElement) {
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
   list.addEventListener('scroll', update, { passive: true })
   list.addEventListener('focusin', onFocus)
-  changes.observe(list, { childList: true, subtree: true, attributeFilter: ['data-selected'] })
+  changes.observe(list, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(list)
   update()
   reveal(selected(), 'instant')
@@ -98,6 +108,7 @@ export function Tabs({
   onValueChange,
   onClose,
   activation = 'automatic',
+  orientation = 'horizontal',
   closeLabel = defaultCloseLabel,
   leading,
   trailing,
@@ -114,6 +125,9 @@ export function Tabs({
   const hasItems = items.length > 0
   React.useEffect(() => list.current ? watchOverflow(list.current) : undefined, [hasItems])
   if (new Set(items.map(item => item.id)).size !== items.length) throw new Error('duplicate-tab-id')
+
+  const [previousKey, nextKey] = ARROWS[orientation]
+  const handledKeys: string[] = [previousKey, nextKey, 'Home', 'End']
 
   const select = (id: string) => {
     if (id === selected?.id) return
@@ -139,23 +153,23 @@ export function Tabs({
       close(item, true)
       return
     }
-    if (!HANDLED_KEYS.includes(event.key)) return
+    if (!handledKeys.includes(event.key)) return
     event.preventDefault()
     const index = items.indexOf(item)
     const next = items[event.key === 'Home' ? 0
       : event.key === 'End' ? items.length - 1
-        : (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length]
+        : (index + (event.key === nextKey ? 1 : -1) + items.length) % items.length]
     // Focus moves at once, whether or not a controlled host applies the selection.
     tabs.current.get(next.id)?.focus()
     if (activation === 'automatic') select(next.id)
   }
 
   return (
-    <div {...attributes} className={className ? `hl-tabs ${className}` : 'hl-tabs'}>
+    <div {...attributes} className={className ? `hl-tabs ${className}` : 'hl-tabs'} data-orientation={orientation}>
       <div className="hl-tabs__strip">
         {present(leading) ? <div className="hl-tabs__leading">{leading}</div> : null}
         {items.length > 0 ? (
-          <div aria-label={label} className="hl-tabs__list" ref={list} role="tablist">
+          <div aria-label={label} aria-orientation={orientation === 'vertical' ? 'vertical' : undefined} className="hl-tabs__list" ref={list} role="tablist">
             {items.map(item => {
               const isSelected = item.id === selected?.id
               return (
@@ -164,7 +178,7 @@ export function Tabs({
                     aria-controls={`${baseId}-panel`}
                     aria-keyshortcuts={item.closable ? 'Delete Backspace' : undefined}
                     aria-selected={isSelected}
-                    data-handled-keys={[...HANDLED_KEYS, ...(item.closable ? CLOSE_KEYS : [])].join(' ')}
+                    data-handled-keys={[...handledKeys, ...(item.closable ? CLOSE_KEYS : [])].join(' ')}
                     className="hl-tabs__trigger"
                     id={`${baseId}-tab-${item.id}`}
                     onClick={() => select(item.id)}

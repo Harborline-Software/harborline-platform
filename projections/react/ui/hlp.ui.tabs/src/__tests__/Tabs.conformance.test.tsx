@@ -234,6 +234,54 @@ describe('Tabs shared fixtures', () => {
     for (const [selector, lines] of Object.entries(expected.rules as Record<string, string[]>)) for (const line of lines) expect(declarations(selector)).toContain(line)
   })
 
+  it('tabs.vertical', async () => {
+    const { input, expected } = read('tabs.vertical')
+    const horizontal = render(<Tabs items={input.items} label="Open tabs">Body</Tabs>)
+    expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe(expected.horizontalAriaOrientation)
+    horizontal.unmount()
+    let sample: Record<string, any> = { scrollHeight: 0, clientHeight: 0, scrollTop: 0 }
+    for (const name of ['scrollHeight', 'clientHeight', 'scrollTop'] as const) vi.spyOn(Element.prototype, name, 'get').mockImplementation(() => sample[name])
+    let reveal: Record<string, any> = { list: {}, tab: {} }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return (this.classList.contains('hl-tabs__list') ? reveal.list : reveal.tab) as DOMRect })
+    const scrollTo = vi.fn()
+    Object.defineProperty(Element.prototype, 'scrollTo', { configurable: true, value: scrollTo })
+    try {
+      const { container, unmount } = render(<Tabs defaultValue={input.value} items={input.items} label="Open tabs" leading={<button type="button">{input.leading}</button>} orientation={input.orientation} trailing={<button type="button">{input.trailing}</button>}>Body</Tabs>)
+      const list = screen.getByRole('tablist')
+      expect(list).toHaveAttribute('aria-orientation', expected.ariaOrientation)
+      expect(container.querySelector('.hl-tabs')).toHaveAttribute('data-orientation', expected.dataOrientation)
+      expect(screen.getAllByRole('tab').map(element => element.getAttribute('data-handled-keys'))).toEqual(expected.handledKeys)
+      const strip = container.querySelector('.hl-tabs__strip')!
+      expect([...strip.children].map(child => child.classList.contains('hl-tabs__leading') ? 'leading' : child.classList.contains('hl-tabs__trailing') ? 'trailing' : child.getAttribute('role'))).toEqual(expected.order)
+      tab('Tasks').focus()
+      const focused: string[] = []
+      const selected: string[] = []
+      for (const key of input.keys) {
+        fireEvent.keyDown(document.activeElement!, { key })
+        focused.push(document.activeElement!.textContent!)
+        selected.push(selectedName()!)
+      }
+      expect(focused).toEqual(expected.focused)
+      expect(selected).toEqual(expected.selected)
+      expect(input.samples.map((next: Record<string, any>) => {
+        sample = next
+        fireEvent.scroll(list)
+        return [list.hasAttribute('data-overflow-start'), list.hasAttribute('data-overflow-end')]
+      })).toEqual(expected.overflow)
+      unmount()
+      scrollTo.mockClear()
+      sample = { scrollHeight: 1000, clientHeight: 400, scrollTop: input.reveal.scrollTop }
+      reveal = input.reveal
+      render(<Tabs defaultValue="meeting" items={input.items} label="Open tabs" orientation={input.orientation}>Body</Tabs>)
+      await flush()
+      expect(scrollTo.mock.calls.at(-1)?.[0]).toEqual(expected.scrolledTo)
+    } finally {
+      vi.restoreAllMocks()
+      delete (Element.prototype as Partial<Element>).scrollTo
+    }
+    for (const [selector, lines] of Object.entries(expected.rules as Record<string, string[]>)) for (const line of lines) expect(declarations(selector)).toContain(line)
+  })
+
   it('tabs.projection-equivalence', () => {
     read('tabs.projection-equivalence')
     const { container } = render(<Tabs className="consumer" data-test="x" items={[{ id: 'a', label: 'A' }]} label="Open tabs">Body</Tabs>)

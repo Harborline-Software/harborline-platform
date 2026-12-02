@@ -4,18 +4,18 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime JavaScript
 
-<div class="@CombineClasses("hl-tabs")" style="@NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">
+<div class="@CombineClasses("hl-tabs")" style="@NullIfEmpty(CombineStyles())" data-orientation="@(Vertical ? "vertical" : "horizontal")" @attributes="AdditionalAttributes">
     <div class="hl-tabs__strip">
         @if (Leading is not null) { <div class="hl-tabs__leading">@Leading</div> }
         @if (Items.Count > 0)
         {
-            <div @ref="tabList" class="hl-tabs__list" role="tablist" aria-label="@Label">
+            <div @ref="tabList" class="hl-tabs__list" role="tablist" aria-label="@Label" aria-orientation="@(Vertical ? "vertical" : null)">
                 @foreach (var item in Items)
                 {
                     var isSelected = item.Id == Selected?.Id;
                     <div @key="item.Id" class="hl-tabs__tab" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")">
                         <button @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__trigger" id="@TabId(item)"
-                                aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete Backspace" : null)" data-handled-keys="@(item.Closable ? ClosableHandledKeys : HandledKeys)"
+                                aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete Backspace" : null)" data-handled-keys="@(item.Closable ? $"{HandledKeys} Delete Backspace" : HandledKeys)"
                                 tabindex="@(isSelected ? 0 : -1)" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
                             @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
                             <span class="hl-tabs__label">@item.Label</span>
@@ -58,6 +58,8 @@
     [Parameter] public EventCallback<string> OnClose { get; set; }
     /// <summary>Automatic (default): arrows select. Manual: arrows move focus; click, Enter or Space selects.</summary>
     [Parameter] public TabsActivation Activation { get; set; } = TabsActivation.Automatic;
+    /// <summary>Horizontal (default): Left and Right move between tabs. Vertical: the tabs stack beside the panel and Up and Down move.</summary>
+    [Parameter] public TabsOrientation Orientation { get; set; } = TabsOrientation.Horizontal;
     /// <summary>Accessible name of a tab's close mark; defaults to "Close &lt;label&gt;".</summary>
     [Parameter] public Func<string, string>? CloseLabel { get; set; }
     /// <summary>Rendered in the strip before the tablist (the End panel's "+").</summary>
@@ -69,8 +71,10 @@
 
     // The repo's per-key default bridge (as hlp.ui.detail-panel's tab bar): tabs.js withholds the browser
     // default of exactly the keys a tab names here; Delete and Backspace only on a closable tab.
-    private const string HandledKeys = "ArrowLeft ArrowRight Home End";
-    private const string ClosableHandledKeys = "ArrowLeft ArrowRight Home End Delete Backspace";
+    private bool Vertical => Orientation == TabsOrientation.Vertical;
+    private string Previous => Vertical ? "ArrowUp" : "ArrowLeft";
+    private string Next => Vertical ? "ArrowDown" : "ArrowRight";
+    private string HandledKeys => $"{Previous} {Next} Home End";
     private static readonly Func<string, string> DefaultCloseLabel = label => $"Close {label}";
     private readonly string baseId = $"hl-tabs-{Guid.NewGuid():N}";
     private readonly Dictionary<string, ElementReference> tabElements = new(StringComparer.Ordinal);
@@ -113,7 +117,7 @@
         await OnClose.InvokeAsync(item.Id);
     }
 
-    // Only Left, Right, Home and End, and Delete and Backspace on a closable tab, are handled; tabs.js withholds
+    // Only Left and Right (Up and Down when vertical), Home and End, and Delete and Backspace on a closable tab, are handled; tabs.js withholds
     // their browser default, and every other key reaches the surrounding shell. Nothing stops propagation.
     private async Task HandleKeyAsync(KeyboardEventArgs args, HarborlineTabItem item)
     {
@@ -123,14 +127,11 @@
             return;
         }
         var index = Items.ToList().IndexOf(item);
-        var next = args.Key switch
-        {
-            "Home" => 0,
-            "End" => Items.Count - 1,
-            "ArrowRight" => (index + 1) % Items.Count,
-            "ArrowLeft" => (index - 1 + Items.Count) % Items.Count,
-            _ => -1,
-        };
+        var next = args.Key == "Home" ? 0
+            : args.Key == "End" ? Items.Count - 1
+            : args.Key == Next ? (index + 1) % Items.Count
+            : args.Key == Previous ? (index - 1 + Items.Count) % Items.Count
+            : -1;
         if (next < 0) return;
         var target = Items[next].Id;
         if (Activation == TabsActivation.Automatic) await SelectAsync(target);

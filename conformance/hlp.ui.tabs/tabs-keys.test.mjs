@@ -94,3 +94,47 @@ describe('Tabs Blazor overflow', () => {
     expect(scrolled).toEqual(expected.scrolledTo)
   })
 })
+
+// The same marks and reveal on the block axis for a vertical tablist, against the tabs.vertical samples.
+describe('Tabs Blazor vertical overflow', () => {
+  const fixtures = JSON.parse(readFileSync(resolve(import.meta.dirname, 'fixtures.yaml'), 'utf8'))
+  const { input, expected } = fixtures.cases.find(entry => entry.id === 'tabs.vertical')
+
+  function strip(selectedId, values, rects) {
+    const list = document.createElement('div')
+    list.className = 'hl-tabs__list'
+    list.setAttribute('aria-orientation', 'vertical')
+    for (const item of input.items) {
+      const tab = document.createElement('div')
+      tab.className = 'hl-tabs__tab'
+      tab.dataset.selected = String(item.id === selectedId)
+      tab.getBoundingClientRect = () => rects.tab
+      list.append(tab)
+    }
+    for (const name of ['scrollHeight', 'clientHeight', 'scrollTop']) Object.defineProperty(list, name, { configurable: true, get: () => values[name] })
+    list.getBoundingClientRect = () => rects.list
+    list.scrollTo = vi.fn()
+    document.body.replaceChildren(list)
+    return list
+  }
+
+  it('marks the top and bottom edges with more tabs beyond them', () => {
+    const values = { scrollHeight: 0, clientHeight: 0, scrollTop: 0 }
+    const list = strip(input.value, values, { list: {}, tab: {} })
+    const connection = connect(list)
+    const overflow = input.samples.map(sample => {
+      Object.assign(values, sample)
+      list.dispatchEvent(new Event('scroll'))
+      return [list.hasAttribute('data-overflow-start'), list.hasAttribute('data-overflow-end')]
+    })
+    connection.dispose()
+    expect(overflow).toEqual(expected.overflow)
+  })
+
+  it('scrolls the selected tab into view on the block axis', () => {
+    const list = strip('meeting', { scrollHeight: 1000, clientHeight: 400, scrollTop: input.reveal.scrollTop }, input.reveal)
+    const connection = connect(list)
+    connection.dispose()
+    expect(list.scrollTo.mock.calls.at(-1)?.[0]).toEqual(expected.scrolledTo)
+  })
+})
