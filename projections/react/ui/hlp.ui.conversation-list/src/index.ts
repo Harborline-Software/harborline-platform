@@ -1,8 +1,10 @@
 export {
   ConversationList,
+  ConversationListCollapsibleGroup,
   ConversationListGroup,
   ConversationListIcon,
   ConversationListItem,
+  ConversationListPinned,
   ConversationListPreview,
   ConversationListStatus,
   ConversationListTime,
@@ -10,6 +12,7 @@ export {
   ConversationListUnread,
 } from './ConversationList'
 export type {
+  ConversationListCollapsibleGroupProps,
   ConversationListGroupProps,
   ConversationListItemProps,
   ConversationListPartProps,

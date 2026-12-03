@@ -60,6 +60,10 @@ public sealed class ConversationListTests : BunitContext
                 case "conversation-list.invalid-input": Invalid(input, expected); break;
                 case "conversation-list.row-classes": RowClasses(input, expected); break;
                 case "conversation-list.markup": Markup(input, expected); break;
+                case "conversation-list.pinned": Pinned(input, expected); break;
+                case "conversation-list.collapsible-group": CollapsibleGroup(input, expected); break;
+                case "conversation-list.collapsible-controlled": CollapsibleControlled(input, expected); break;
+                case "conversation-list.collapsible-markup": CollapsibleMarkup(input, expected); break;
                 default: throw new InvalidOperationException($"unhandled fixture case {id}");
             }
         });
@@ -222,6 +226,55 @@ public sealed class ConversationListTests : BunitContext
         Assert.Equal(expected.GetProperty("canonical").GetString(), Canonical(cut.Find(".hl-conversation-list")));
     }
 
+    private void Pinned(JsonElement input, JsonElement expected)
+    {
+        var cut = Host(new HostGroup("Pinned", [new HostRow("c1", input.GetProperty("title").GetString(), PinnedLabel: input.GetProperty("label").GetString())]));
+        var part = cut.Find($".{expected.GetProperty("partClass").GetString()}");
+        Assert.Contains(expected.GetProperty("parentClass").GetString()!, part.ParentElement!.ClassList);
+        var icon = part.QuerySelector($".{expected.GetProperty("iconClass").GetString()}")!;
+        Assert.Equal(expected.GetProperty("iconAriaHidden").GetString(), icon.GetAttribute("aria-hidden"));
+        Assert.Equal(expected.GetProperty("label").GetString(), part.QuerySelector(".hl-sr-only")!.TextContent);
+        Assert.Equal(expected.GetProperty("selectText").GetString(), part.ParentElement!.TextContent);
+    }
+
+    private void CollapsibleGroup(JsonElement input, JsonElement expected)
+    {
+        var cut = Host(new HostGroup(input.GetProperty("heading").GetString(), input.GetProperty("items").EnumerateArray().Select(i => new HostRow(i.GetString()!)).ToArray(), Collapsible: true, DefaultOpen: input.GetProperty("defaultOpen").GetBoolean()));
+        var toggle = cut.Find("h3 > button");
+        Assert.Equal(expected.GetProperty("headingTag").GetString(), toggle.ParentElement!.TagName);
+        Assert.Equal(expected.GetProperty("toggleTag").GetString(), toggle.TagName);
+        var list = cut.Find($"#{toggle.GetAttribute("aria-controls")}");
+        Assert.Equal("UL", list.TagName);
+        Assert.Equal(expected.GetProperty("listNamedByToggle").GetBoolean(), list.GetAttribute("aria-labelledby") == toggle.Id);
+        var before = expected.GetProperty("before");
+        Assert.Equal(before.GetProperty("expanded").GetString(), toggle.GetAttribute("aria-expanded"));
+        Assert.Equal(before.GetProperty("hidden").GetBoolean(), list.HasAttribute("hidden"));
+        toggle.Click();
+        toggle = cut.Find("h3 > button");
+        list = cut.Find("ul");
+        var after = expected.GetProperty("after");
+        Assert.Equal(after.GetProperty("expanded").GetString(), toggle.GetAttribute("aria-expanded"));
+        Assert.Equal(after.GetProperty("hidden").GetBoolean(), list.HasAttribute("hidden"));
+        Assert.Equal(expected.GetProperty("listItems").GetInt32(), list.QuerySelectorAll("li").Length);
+        Assert.Equal(expected.GetProperty("openChanges").EnumerateArray().Select(x => x.GetBoolean()).ToArray(), cut.Instance.OpenChanges);
+    }
+
+    private void CollapsibleControlled(JsonElement input, JsonElement expected)
+    {
+        var cut = Host(new HostGroup(input.GetProperty("heading").GetString(), [new HostRow("c1")], Collapsible: true, Open: input.GetProperty("open").GetBoolean()));
+        cut.Find("h3 > button").Click();
+        Assert.Equal(expected.GetProperty("openChanges").EnumerateArray().Select(x => x.GetBoolean()).ToArray(), cut.Instance.OpenChanges);
+        Assert.Equal(expected.GetProperty("expandedAfterClick").GetString(), cut.Find("h3 > button").GetAttribute("aria-expanded"));
+        Assert.Equal(expected.GetProperty("hiddenAfterClick").GetBoolean(), cut.Find("ul").HasAttribute("hidden"));
+    }
+
+    private void CollapsibleMarkup(JsonElement input, JsonElement expected)
+    {
+        string S(string name) => input.GetProperty(name).GetString()!;
+        var cut = Host(new HostGroup(S("heading"), [new HostRow("c1", S("title"), State: Enum.Parse<ConversationState>(S("state"), ignoreCase: true), PinnedLabel: S("pinnedLabel"))], Collapsible: true, DefaultOpen: input.GetProperty("defaultOpen").GetBoolean()));
+        Assert.Equal(expected.GetProperty("canonical").GetString(), Canonical(cut.Find(".hl-conversation-list")));
+    }
+
     private static string[] Strings(JsonElement expected, string property) => expected.GetProperty(property).EnumerateArray().Select(v => v.GetString()!).ToArray();
 
     // The same canonical form the React lane computes: attributes sorted by name, generated id values
@@ -246,7 +299,7 @@ public sealed class ConversationListTests : BunitContext
             // bUnit marks event handlers with blazor:* attributes a browser never receives.
             foreach (var attribute in element.Attributes.Where(a => !a.Name.StartsWith("blazor:", StringComparison.Ordinal)).OrderBy(a => a.Name, StringComparer.Ordinal))
             {
-                var value = attribute.Name is "id" or "aria-labelledby" ? Id(attribute.Value) : attribute.Value;
+                var value = attribute.Name is "id" or "aria-labelledby" or "aria-controls" ? Id(attribute.Value) : attribute.Value;
                 output.Append(' ').Append(attribute.Name).Append("=\"").Append(Escape(value)).Append('"');
             }
             output.Append('>');

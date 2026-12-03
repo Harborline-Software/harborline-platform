@@ -16,7 +16,7 @@ export function canonicalMarkup(root: Element): string {
     const element = node as Element
     const tag = element.tagName.toLowerCase()
     const attributes = [...element.attributes]
-      .map(attribute => [attribute.name, attribute.name === 'id' || attribute.name === 'aria-labelledby' ? id(attribute.value) : attribute.value] as const)
+      .map(attribute => [attribute.name, ['id', 'aria-labelledby', 'aria-controls'].includes(attribute.name) ? id(attribute.value) : attribute.value] as const)
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([name, value]) => ` ${name}="${escape(value)}"`)
       .join('')

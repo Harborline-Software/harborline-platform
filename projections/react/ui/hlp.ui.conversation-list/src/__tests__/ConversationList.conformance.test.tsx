@@ -8,9 +8,11 @@ import { HarborlineLocaleProvider } from '@harborline-platform/hlp.ui.locale-pro
 
 import {
   ConversationList,
+  ConversationListCollapsibleGroup,
   ConversationListGroup,
   ConversationListIcon,
   ConversationListItem,
+  ConversationListPinned,
   ConversationListPreview,
   ConversationListStatus,
   ConversationListTime,
@@ -257,6 +259,93 @@ describe('Conversation List shared fixtures', () => {
             <ConversationListUnread count={input.unread.count}>{input.unread.label}</ConversationListUnread>
           </ConversationListItem>
         </ConversationListGroup>
+      </ConversationList>,
+    )
+    expect(canonicalMarkup(container.firstElementChild!)).toBe(expected.canonical)
+  })
+
+  it('conversation-list.pinned', () => {
+    const { input, expected } = fixture(sharedCases, 'conversation-list.pinned') as unknown as {
+      input: { title: string, label: string }
+      expected: { partClass: string, parentClass: string, iconClass: string, iconAriaHidden: string, label: string, selectText: string }
+    }
+    render(
+      <ConversationList>
+        <ConversationListGroup heading="Pinned">
+          <ConversationListItem onSelect={() => {}}>
+            <ConversationListTitle>{input.title}</ConversationListTitle>
+            <ConversationListPinned>{input.label}</ConversationListPinned>
+          </ConversationListItem>
+        </ConversationListGroup>
+      </ConversationList>,
+    )
+    const part = document.querySelector(`.${expected.partClass}`)!
+    expect(part.parentElement).toHaveClass(expected.parentClass)
+    const icon = part.querySelector(`.${expected.iconClass}`)!
+    expect(icon.getAttribute('aria-hidden')).toBe(expected.iconAriaHidden)
+    expect(part.querySelector('.hl-sr-only')!.textContent).toBe(expected.label)
+    expect(part.parentElement!.textContent).toBe(expected.selectText)
+  })
+
+  it('conversation-list.collapsible-group', async () => {
+    const { input, expected } = fixture(sharedCases, 'conversation-list.collapsible-group') as unknown as {
+      input: { heading: string, items: string[], defaultOpen: boolean }
+      expected: { headingTag: string, toggleTag: string, before: { expanded: string, hidden: boolean }, after: { expanded: string, hidden: boolean }, listItems: number, listNamedByToggle: boolean, openChanges: boolean[] }
+    }
+    const changes: boolean[] = []
+    render(
+      <ConversationList>
+        <ConversationListCollapsibleGroup defaultOpen={input.defaultOpen} heading={input.heading} onOpenChange={open => changes.push(open)}>
+          <Rows rows={input.items.map(id => ({ id }))} />
+        </ConversationListCollapsibleGroup>
+      </ConversationList>,
+    )
+    const toggle = document.querySelector('h3 > button')!
+    expect(toggle.parentElement!.tagName).toBe(expected.headingTag)
+    expect(toggle.tagName).toBe(expected.toggleTag)
+    const list = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    expect(list.tagName).toBe('UL')
+    expect(list.getAttribute('aria-labelledby') === toggle.id).toBe(expected.listNamedByToggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe(expected.before.expanded)
+    expect(list.hidden).toBe(expected.before.hidden)
+    await userEvent.setup().click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe(expected.after.expanded)
+    expect(list.hidden).toBe(expected.after.hidden)
+    expect(list.querySelectorAll('li')).toHaveLength(expected.listItems)
+    expect(changes).toEqual(expected.openChanges)
+  })
+
+  it('conversation-list.collapsible-controlled', async () => {
+    const { input, expected } = fixture(sharedCases, 'conversation-list.collapsible-controlled') as unknown as {
+      input: { heading: string, open: boolean }, expected: { openChanges: boolean[], expandedAfterClick: string, hiddenAfterClick: boolean }
+    }
+    const changes: boolean[] = []
+    render(
+      <ConversationList>
+        <ConversationListCollapsibleGroup heading={input.heading} onOpenChange={open => changes.push(open)} open={input.open}>
+          <Rows rows={[{ id: 'c1' }]} />
+        </ConversationListCollapsibleGroup>
+      </ConversationList>,
+    )
+    const toggle = document.querySelector('h3 > button')!
+    await userEvent.setup().click(toggle)
+    expect(changes).toEqual(expected.openChanges)
+    expect(toggle.getAttribute('aria-expanded')).toBe(expected.expandedAfterClick)
+    expect(document.querySelector('ul')!.hidden).toBe(expected.hiddenAfterClick)
+  })
+
+  it('conversation-list.collapsible-markup', () => {
+    const { input, expected } = fixture(sharedCases, 'conversation-list.collapsible-markup') as unknown as {
+      input: { heading: string, defaultOpen: boolean, state: ConversationState, title: string, pinnedLabel: string }, expected: { canonical: string }
+    }
+    const { container } = render(
+      <ConversationList>
+        <ConversationListCollapsibleGroup defaultOpen={input.defaultOpen} heading={input.heading}>
+          <ConversationListItem onSelect={() => {}} state={input.state}>
+            <ConversationListTitle>{input.title}</ConversationListTitle>
+            <ConversationListPinned>{input.pinnedLabel}</ConversationListPinned>
+          </ConversationListItem>
+        </ConversationListCollapsibleGroup>
       </ConversationList>,
     )
     expect(canonicalMarkup(container.firstElementChild!)).toBe(expected.canonical)

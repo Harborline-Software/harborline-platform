@@ -1,0 +1,29 @@
+@namespace Harborline.UIAdapters.Blazor.Components.AI
+<div class="hl-conversation-list__group hl-conversation-list__group--collapsible"><h3 class="hl-conversation-list__heading"><button type="button" class="hl-conversation-list__toggle" id="@toggleId" aria-expanded="@(CurrentOpen ? "true" : "false")" aria-controls="@listId" @onclick="ToggleAsync"><svg aria-hidden="true" class="hl-conversation-list__chevron" focusable="false" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"></path></svg><span class="hl-conversation-list__heading-text">@Heading</span></button></h3><ul class="hl-conversation-list__list" id="@listId" aria-labelledby="@toggleId" hidden="@(!CurrentOpen)">@ChildContent</ul></div>
+@code {
+    private readonly string toggleId = $"hl-conversation-list-{Guid.NewGuid():N}";
+    private string listId => $"{toggleId}-list";
+    private bool localOpen;
+    private bool initialized;
+    /// <summary>The group heading, inside the disclosure button. A count is heading content, such as a Badge. Required.</summary>
+    [Parameter, EditorRequired] public RenderFragment? Heading { get; set; }
+    /// <summary>The rows: <see cref="HarborlineConversationListItem"/> parts.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Controlled open state; the group changes only when the caller changes it.</summary>
+    [Parameter] public bool? Open { get; set; }
+    /// <summary>Uncontrolled initial state.</summary>
+    [Parameter] public bool DefaultOpen { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    private bool CurrentOpen => Open ?? localOpen;
+    protected override void OnParametersSet()
+    {
+        if (Heading is null) throw new InvalidOperationException("group-heading-required");
+        if (!initialized) { localOpen = DefaultOpen; initialized = true; }
+    }
+    private async Task ToggleAsync()
+    {
+        var next = !CurrentOpen;
+        if (Open is null) localOpen = next;
+        await OpenChanged.InvokeAsync(next);
+    }
+}
