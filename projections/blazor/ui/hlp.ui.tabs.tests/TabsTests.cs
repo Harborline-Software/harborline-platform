@@ -23,6 +23,15 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public void EachClosableTabHasOneCloseControlWhenSelected()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true), ("meeting", "Meeting", true))).Add(x => x.Label, "Open tabs"));
+        Assert.Single(cut.FindAll("button[aria-label='Close Pilot']"));
+        Assert.Single(cut.FindAll("button").Where(button => button.GetAttribute("aria-label") == "Close Pilot" || button.TextContent.Trim() == "Close Pilot"));
+        Assert.Single(cut.FindAll("button[aria-label='Close Meeting']"));
+    }
+
+    [Fact]
     public void TheTabsModuleWithholdsTheDefaultOnlyForHandledKeys()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false), ("b", "B", true))).Add(x => x.Label, "Open tabs"));
@@ -35,7 +44,7 @@ public sealed class TabsTests : BunitContext
     public void ACallerCloseLabelNamesTheCloseMark()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true))).Add(x => x.Label, "Onglets").Add(x => x.CloseLabel, label => $"Fermer {label}"));
-        Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+        Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
         Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close").GetAttribute("title"));
     }
 
@@ -251,24 +260,23 @@ public sealed class TabsTests : BunitContext
                 Assert.Equal(expected.GetProperty("marks").GetInt32(), marks.Count);
                 Assert.Equal(expected.GetProperty("marksHidden").GetBoolean(), marks.All(mark => mark.GetAttribute("aria-hidden") == "true"));
                 Assert.Equal(expected.GetProperty("marksNamed").GetBoolean(), marks.Any(mark => mark.HasAttribute("aria-label")));
-                var button = cut.Find(".hl-tabs__close-selected");
-                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), button.TextContent.Trim());
+                var button = cut.Find(".hl-tabs__close");
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), button.GetAttribute("aria-label"));
                 Assert.Equal("BUTTON", button.TagName);
                 Assert.Equal(expected.GetProperty("closeButtonInsideTablist").GetBoolean(), button.Closest("[role=tablist]") is not null);
-                Assert.Equal(expected.GetProperty("closeButtonTabIndex").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture), button.GetAttribute("tabindex"));
+                Assert.Equal(expected.GetProperty("closeButtonTabIndex").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture), (button.GetAttribute("tabindex") ?? "0"));
                 Assert.Equal(expected.GetProperty("keyshortcuts").GetString(), Tab(cut, "Meeting").GetAttribute("aria-keyshortcuts"));
                 Assert.Null(Tab(cut, "Tasks").GetAttribute("aria-keyshortcuts"));
                 var selected = new List<string?>();
                 foreach (var step in input.GetProperty("steps").EnumerateArray())
                 {
-                    if (step.TryGetProperty("closeButton", out _)) cut.Find(".hl-tabs__close-selected").Click();
+                    if (step.TryGetProperty("closeButton", out _)) cut.Find(".hl-tabs__close").Click();
                     else Tab(cut, step.GetProperty("on").GetString()!).KeyDown(new KeyboardEventArgs { Key = step.GetProperty("key").GetString()! });
                     Apply();
                     selected.Add(SelectedName(cut));
                 }
                 Assert.Equal(Strings(expected.GetProperty("closed")), closed.ToArray());
                 Assert.Equal(Strings(expected.GetProperty("selectedAfter")), selected.ToArray());
-                Assert.Equal(expected.GetProperty("closeButtonsWhenSelectedNotClosable").GetInt32(), cut.FindAll(".hl-tabs__close-selected").Count);
                 return;
             }
             case "tabs.close-selected":
@@ -356,7 +364,7 @@ public sealed class TabsTests : BunitContext
                     Assert.Equal(refs[only], LastFocused());
                 }
                 Assert.Equal(Strings(expected.GetProperty("emitted")), emitted.ToArray());
-                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
                 return;
             }
             case "tabs.trailing-icon":
@@ -366,7 +374,7 @@ public sealed class TabsTests : BunitContext
                     Assert.Equal(Strings(part.Value), Tab(cut, part.Name).Children.Select(child => child.ClassName!).ToArray());
                 Assert.Equal(expected.GetProperty("iconsHidden").GetBoolean(), cut.FindAll(".hl-tabs__icon").All(icon => icon.GetAttribute("aria-hidden") == "true"));
                 Assert.Equal(Strings(expected.GetProperty("names")), cut.FindAll("[role=tab]").Select(tab => tab.TextContent).ToArray());
-                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
                 return;
             }
             case "tabs.shrink":

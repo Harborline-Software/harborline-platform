@@ -21,6 +21,12 @@ describe('Tabs React projection', () => {
     expect(onClose).toHaveBeenCalledWith('pilot')
     expect(onValueChange).not.toHaveBeenCalled()
   })
+  it('has one close control per closable tab when one is selected', () => {
+    render(<Tabs items={[{ id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting', closable: true }]} label="Open tabs">Body</Tabs>)
+    expect(screen.getAllByRole('button', { name: 'Close Pilot' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Close Meeting' })).toHaveLength(1)
+  })
+
   it('withholds the browser default only for the keys it handles, and stops no propagation', () => {
     const outer = vi.fn((event: React.KeyboardEvent) => event.defaultPrevented)
     render(<div onKeyDown={outer}><Tabs items={items} label="Open tabs">Body</Tabs></div>)
@@ -30,7 +36,7 @@ describe('Tabs React projection', () => {
 
   it('names the close button with the caller closeLabel', () => {
     render(<Tabs closeLabel={label => `Fermer ${label}`} defaultValue="pilot" items={items} label="Onglets">Body</Tabs>)
-    expect(screen.getAllByRole('button', { name: 'Fermer Pilot' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Fermer Pilot' })).toHaveLength(1)
   })
 
   it('renders the item icon hidden from assistive technology', () => {

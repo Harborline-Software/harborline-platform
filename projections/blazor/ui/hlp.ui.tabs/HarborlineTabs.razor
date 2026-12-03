@@ -31,10 +31,6 @@
                 }
             </div>
         }
-        @if (Selected is { Closable: true } closable)
-        {
-            <button type="button" class="hl-tabs__close-selected" tabindex="-1" @onclick="() => CloseAsync(closable, false)">@CloseName(closable)</button>
-        }
         @if (Trailing is not null) { <div class="hl-tabs__trailing">@Trailing</div> }
     </div>
     @if (Selected is not null)

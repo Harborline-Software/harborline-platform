@@ -208,11 +208,6 @@ export function Tabs({
             })}
           </div>
         ) : null}
-        {selected?.closable ? (
-          <button className="hl-tabs__close-selected" onClick={() => close(selected, false)} tabIndex={-1} type="button">
-            {closeLabel(selected.label)}
-          </button>
-        ) : null}
         {present(trailing) ? <div className="hl-tabs__trailing">{trailing}</div> : null}
       </div>
       {selected ? (
