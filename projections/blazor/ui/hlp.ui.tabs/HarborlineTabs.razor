@@ -129,7 +129,10 @@
             return;
         }
         var index = Items.ToList().IndexOf(item);
-        var rtl = !Vertical && (args.Key is "ArrowLeft" or "ArrowRight") && module is not null && await module.InvokeAsync<bool>("isRtl", tabList);
+        bool rtl;
+        try { rtl = !Vertical && (args.Key is "ArrowLeft" or "ArrowRight") && module is not null && await module.InvokeAsync<bool>("isRtl", tabList); }
+        catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) { return; }
         var next = args.Key == "Home" ? 0
             : args.Key == "End" ? Items.Count - 1
             : args.Key == Next ? (index + (rtl ? -1 : 1) + Items.Count) % Items.Count
@@ -139,7 +142,9 @@
         var target = Items[next].Id;
         focusedId = target;
         // Focus moves at once, before a slow selection callback completes.
-        if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync();
+        try { if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync(); }
+        catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) { return; }
         if (Activation == TabsActivation.Automatic) await SelectAsync(target);
     }
 

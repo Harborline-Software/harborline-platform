@@ -34,11 +34,33 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public async Task DirectionLookupAfterCircuitDisconnectDoesNotThrowOrSelect()
+    {
+        module.Setup<bool>("isRtl", _ => true).SetException(new JSDisconnectedException("disconnected"));
+        var changes = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs")
+            .Add(x => x.ValueChanged, (string id) => changes.Add(id)));
+        await Tab(cut, "Tasks").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Empty(changes);
+    }
+
+    [Fact]
+    public async Task FocusAfterCircuitDisconnectDoesNotThrowOrSelect()
+    {
+        JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true).SetException(new JSDisconnectedException("disconnected"));
+        var changes = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs")
+            .Add(x => x.ValueChanged, (string id) => changes.Add(id)));
+        await Tab(cut, "Tasks").KeyDownAsync(new KeyboardEventArgs { Key = "End" });
+        Assert.Empty(changes);
+    }
+
+    [Fact]
     public void EachClosableTabHasOneCloseControlWhenSelected()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true), ("meeting", "Meeting", true))).Add(x => x.Label, "Open tabs"));
         Assert.Single(cut.FindAll("button[aria-label='Close Pilot']"));
-        Assert.Single(cut.FindAll("button").Where(button => button.GetAttribute("aria-label") == "Close Pilot" || button.TextContent.Trim() == "Close Pilot"));
+        Assert.Single(cut.FindAll("button"), button => button.GetAttribute("aria-label") == "Close Pilot" || button.TextContent.Trim() == "Close Pilot");
         Assert.Single(cut.FindAll("button[aria-label='Close Meeting']"));
     }
 

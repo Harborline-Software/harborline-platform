@@ -11,6 +11,13 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('selects and focuses the next tab on an arrow key', () => {
+    const onValueChange = vi.fn()
+    render(<Tabs items={items} label="Open tabs" onValueChange={onValueChange}>Body</Tabs>)
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tasks' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Pilot' })).toHaveFocus()
+    expect(onValueChange).toHaveBeenCalledWith('pilot')
+  })
   it('moves the roving tab stop with focus in RTL manual activation', () => {
     render(<Tabs activation="manual" dir="rtl" items={items} label="Open tabs">Body</Tabs>)
     const tasks = screen.getByRole('tab', { name: 'Tasks' })
