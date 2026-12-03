@@ -87,6 +87,19 @@ public sealed class CaptureSurfaceTests : BunitContext
         Assert.Same(Incoming.Values, discarded.Values);
     }
 
+    [Fact]
+    public void HeldReplacementKeepsHiddenIntentHidden()
+    {
+        var states = new Dictionary<string, SchemaFormActionState> { ["preview"] = SchemaFormActionState.Hidden };
+        var cut = Render<HarborlineCaptureSurface>(p => p.Add(x => x.View, View()).Add(x => x.Draft, Loaded)
+            .Add(x => x.Binding, CaptureBinding.Definition).Add(x => x.ActionState, states));
+        cut.Find("input[name='name']").Input(LocalName);
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Preview");
+        cut.Render(p => p.Add(x => x.Draft, Incoming));
+        Assert.Single(cut.FindAll("[role=alert]"));
+        Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Preview");
+    }
+
     [Fact(DisplayName = "capture-surface.record-binding: dirty record edits keep the local values without a prompt")]
     public void RecordBinding()
     {

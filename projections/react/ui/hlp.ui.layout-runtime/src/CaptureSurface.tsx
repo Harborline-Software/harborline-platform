@@ -93,7 +93,7 @@ export function CaptureSurface({
     ? validation.result
     : null
   const states = React.useMemo<Readonly<Record<string, SchemaFormActionState>> | undefined>(() => session.held
-    ? Object.fromEntries(allIntents(view).map(id => [id, 'disabled' as const]))
+    ? Object.fromEntries(allIntents(view).map(id => [id, actionState?.[id] === 'hidden' ? 'hidden' as const : 'disabled' as const]))
     : actionState, [actionState, session.held, view])
 
   return (

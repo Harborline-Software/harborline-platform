@@ -67,6 +67,16 @@ describe('CaptureSurface (T-1317 G1)', () => {
     expect(changes.at(-1)).toStrictEqual({ identity: loaded.identity, revision: '9007199254740995', generation: 2, values: incoming.values })
   })
 
+  it('keeps hidden intents hidden while a replacement is held', () => {
+    const states = { preview: 'hidden' as const }
+    const { rerender } = render(<CaptureSurface actionState={states} binding="definition" draft={loaded} view={view} />)
+    fireEvent.change(nameInput(), { target: { value: session.localName } })
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
+    rerender(<CaptureSurface actionState={states} binding="definition" draft={incoming} view={view} />)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
+  })
+
   it('capture-surface.record-binding: dirty record edits keep the local values without a prompt', () => {
     const { rerender } = render(<CaptureSurface draft={loaded} view={view} />)
     fireEvent.change(nameInput(), { target: { value: session.localName } })
