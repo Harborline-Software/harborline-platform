@@ -121,9 +121,6 @@
     private SchemaFormValidationResult? validation;
     private SchemaFormValidationResult? previousHostValidation;
     private SchemaFormPlacement placement = SchemaFormPlacement.Empty;
-    private IReadOnlyList<SchemaFormSection>? placedSections;
-    private SchemaFormValidationResult? placedSubmit;
-    private SchemaFormValidationResult? placedHost;
     private bool initialized;
     private bool submitting;
     private bool blockedAttempt;
@@ -271,6 +268,7 @@
             || evaluation.IsSaveBlocked
             || evaluation.Values.Values.Any(value => value.State is SchemaFormRuleValueState.Pending or SchemaFormRuleValueState.Error));
         if (!saveBlocked) blockedAttempt = false;
+        PlaceErrors();
     }
 
     private async Task HandleSubmitAsync()
@@ -332,16 +330,12 @@
         });
 
     // The candidate is read when the result arrives; rows removed later drop their placed notes.
-    // Re-placing only when the result or the projected sections change keeps the placement
-    // reference, and so every field's render, stable across keystrokes.
+    // Rows come and go with the candidate, so placement follows every evaluation; keeping an
+    // unchanged placement's reference keeps every field's render stable across keystrokes.
     private void PlaceErrors()
     {
-        if (ReferenceEquals(placedSections, projection.Sections) && ReferenceEquals(placedSubmit, validation)
-            && ReferenceEquals(placedHost, Validation)) return;
-        placedSections = projection.Sections;
-        placedSubmit = validation;
-        placedHost = Validation;
-        placement = SchemaFormPlacement.Place(projection.Sections, Shown, store!);
+        var next = SchemaFormPlacement.Place(projection.Sections, Shown, store!);
+        if (!next.SameAs(placement)) placement = next;
     }
 
     public async ValueTask DisposeAsync()

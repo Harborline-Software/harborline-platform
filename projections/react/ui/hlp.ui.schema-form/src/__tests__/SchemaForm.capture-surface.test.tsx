@@ -69,6 +69,29 @@ describe('SchemaForm capture-surface cases (T-1317)', () => {
     expect(notes).toHaveTextContent('Review before publishing')
   })
 
+  it('placement follows collection rows the candidate gains or loses', () => {
+    const warning = { isValid: true, errors: [{ jsonPointer: '/resources/1/id', message: 'Second row note', kind: 'Schema' as const, severity: 'warn' as const }] }
+    render(<SchemaForm initialValues={{ resources: [{ id: 'a' }] }} onSubmit={noSubmit} validation={warning} view={nestedView} />)
+    expect(document.querySelector('.hl-schema-form__notes')).toHaveTextContent('Second row note')
+    fireEvent.click(screen.getByTestId('collection-resources-add'))
+    const rows = document.querySelectorAll('[data-testid="collection-resources-instance"]')
+    expect(rows[1]!.querySelector('.hl-form-field')).toHaveTextContent('Second row note')
+    expect(document.querySelector('.hl-schema-form__notes')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Item 2' }))
+    expect(document.querySelector('.hl-schema-form__notes')).toHaveTextContent('Second row note')
+  })
+
+  it('notes for a field that renders no control are kept, never dropped', () => {
+    const notes = { isValid: true, errors: [
+      { jsonPointer: '/secret', message: 'Secret note', kind: 'Schema' as const, severity: 'warn' as const },
+      { jsonPointer: '/name', message: 'Read-only note', kind: 'Schema' as const, severity: 'info' as const },
+    ] }
+    const view = form([section('s', [field('name', 'Name'), field('secret', 'Secret', { isSensitive: true })])])
+    render(<SchemaForm initialValues={{ name: 'Room' }} onSubmit={noSubmit} readOnly validation={notes} view={view} />)
+    expect(document.querySelector('.hl-schema-form__notes')).toHaveTextContent('Secret note')
+    expect(screen.getByText('Name').closest('.hl-form-field')).toHaveTextContent('Read-only note')
+  })
+
   it('schema-form.intent-action', () => {
     const onBlockAction = vi.fn()
     const intent = (intentId: string, label: string): FormViewItem => ({ kind: 'action', key: intentId, action: { kind: 'intent', label: text(label), intentId } })

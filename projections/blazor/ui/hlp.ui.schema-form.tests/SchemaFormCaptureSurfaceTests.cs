@@ -91,6 +91,41 @@ public sealed class SchemaFormCaptureSurfaceTests : BunitContext
         Assert.Contains("Review before publishing", notes.TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Placement_follows_collection_rows_the_candidate_gains_or_loses()
+    {
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, NestedView())
+            .Add(component => component.InitialValues, new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["resources"] = new List<object?> { new Dictionary<string, object?>(StringComparer.Ordinal) { ["id"] = "a" } },
+            })
+            .Add(component => component.Validation, new SchemaFormValidationResult(true, [new("/resources/1/id", "Second row note", Severity: "warn")]))
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+        Assert.Contains("Second row note", cut.Find(".hl-schema-form__notes").TextContent, StringComparison.Ordinal);
+        cut.Find("[data-testid='collection-resources-add']").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Second row note",
+            cut.FindAll("[data-testid='collection-resources-instance']")[1].QuerySelector(".hl-form-field")!.TextContent, StringComparison.Ordinal));
+        Assert.Empty(cut.FindAll(".hl-schema-form__notes"));
+        cut.FindAll("button").Single(button => button.GetAttribute("aria-label") == "Remove Item 2").Click();
+        cut.WaitForAssertion(() => Assert.Contains("Second row note", cut.Find(".hl-schema-form__notes").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Notes_for_a_field_that_renders_no_control_are_kept_never_dropped()
+    {
+        var view = Form([Section("s", [Field("name", "Name"), Field("secret", "Secret") with { IsSensitive = true }])]);
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, view)
+            .Add(component => component.InitialValues, new Dictionary<string, object?> { ["name"] = "Room" })
+            .Add(component => component.ReadOnly, true)
+            .Add(component => component.Validation, new SchemaFormValidationResult(true,
+                [new("/secret", "Secret note", Severity: "warn"), new("/name", "Read-only note", Severity: "info")]))
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+        Assert.Contains("Secret note", cut.Find(".hl-schema-form__notes").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Read-only note", cut.Find("#name").Closest(".hl-form-field")!.TextContent, StringComparison.Ordinal);
+    }
+
     [Fact(DisplayName = "schema-form.intent-action")]
     public void Intent_actions_follow_the_host_action_state()
     {

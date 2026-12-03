@@ -147,6 +147,16 @@ function pointerTokens(pointer: string): string[] | null {
 
 const ARRAY_INDEX = /^(0|[1-9][0-9]*)$/
 
+/** A hidden, sensitive or unreadable field renders no labelled control, so it cannot carry a refusal. */
+function showsNotes(field: FormViewField): boolean {
+  return field.isReadable && !field.isSensitive && (field.controlHint ?? 'text').toLocaleLowerCase() !== 'hidden'
+}
+
+/** A stable signature, so an unchanged placement keeps its identity and fields do not re-render. */
+function placementSignature(placement: Placement): string {
+  return JSON.stringify([[...placement.byTarget], placement.summary, placement.unplacedNotes])
+}
+
 /**
  * The deepest rendered field or collection row whose path is a prefix of the pointer, or null
  * when nothing rendered is (T-1317 G3). Rows count only while the candidate holds them.
@@ -154,7 +164,7 @@ const ARRAY_INDEX = /^(0|[1-9][0-9]*)$/
 function placeTokens(items: readonly FormViewItem[], tokens: readonly string[], path: ValuePath, values: FormValues): ValuePath | null {
   const [head, ...rest] = tokens
   for (const item of items) {
-    if (item.kind === 'field' && item.field.name === head) return [...path, head]
+    if (item.kind === 'field' && item.field.name === head) return showsNotes(item.field) ? [...path, head] : null
     if (item.kind === 'group' && item.key === head) return placeTokens(item.items, rest, [...path, head], values)
     if (item.kind === 'collection' && item.key === head) {
       const index = rest[0]
@@ -173,7 +183,7 @@ function placeError(view: FormView, pointer: string, values: FormValues): string
   for (const section of view.sections) {
     const placed = section.items && section.items.length > 0
       ? placeTokens(section.items, tokens, [], values)
-      : section.fields.some(candidate => candidate.name === tokens[0]) ? [tokens[0]!] : null
+      : section.fields.some(candidate => candidate.name === tokens[0] && showsNotes(candidate)) ? [tokens[0]!] : null
     if (placed) return pointerOf(placed)
   }
   return null
@@ -381,6 +391,7 @@ const SchemaField = React.memo(function SchemaField({
       {!display?.available
         ? unavailableControl({ field, chain, value, strValue, hasError: false, required, disabled: true, strings, onChange }, controlHint)
         : <output className="hl-schema-form__readonly" id={field.name}>{display.text}</output>}
+      <Notes notes={error === undefined ? notes : [{ jsonPointer: pointerOf(path), message: error, kind: 'Schema' }, ...notes]} />
     </FormField>
   )
   const effectiveDisabled = disabled || Boolean(field.readOnly)
@@ -697,8 +708,15 @@ export function SchemaForm({
   const sectionRefs = React.useRef<Record<string, HTMLFieldSetElement | null>>({})
 
   const shown = React.useMemo(() => mergeValidation(validation, hostValidation), [validation, hostValidation])
-  // The candidate is read when the result arrives; rows removed later drop their placed notes.
-  const placement = React.useMemo(() => placeValidation(view, shown, valuesRef.current), [view, shown])
+  // Rows come and go with the candidate, so placement follows the values; a signature keeps an
+  // unchanged placement's identity, so a keystroke re-renders no field.
+  const placedRef = React.useRef<{ signature: string; placement: Placement }>({ signature: placementSignature(EMPTY_PLACEMENT), placement: EMPTY_PLACEMENT })
+  const placement = React.useMemo(() => {
+    const next = placeValidation(view, shown, values)
+    const signature = placementSignature(next)
+    if (signature !== placedRef.current.signature) placedRef.current = { signature, placement: next }
+    return placedRef.current.placement
+  }, [view, shown, values])
 
   React.useLayoutEffect(() => {
     valueStore.replace(values)

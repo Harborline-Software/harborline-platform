@@ -27,6 +27,10 @@ else if (ReadOnly)
         {
             <output class="hl-schema-form__readonly" id="@Field.Name">@displayValue</output>
         }
+        @foreach (var note in ReadOnlyNotes)
+        {
+            <p class="hl-schema-form__note" data-severity="@(note.Severity ?? "error")">@note.Message</p>
+        }
     </HarborlineFormField>
 }
 else
@@ -94,6 +98,10 @@ else
     private bool IsHidden => ControlHint == "hidden";
     private bool EffectiveDisabled => Disabled || Field.ReadOnly;
     private string? EffectiveError => Error ?? Placement?.ErrorAt(Path);
+    // A read-only field shows its placed error as a note: there is no control to mark invalid.
+    private IEnumerable<SchemaFormValidationError> ReadOnlyNotes => EffectiveError is { } error
+        ? (Placement?.NotesAt(Path) ?? []).Prepend(new(SchemaFormPlacement.PointerOf(Path), error))
+        : Placement?.NotesAt(Path) ?? [];
     private string? DescribedBy => string.Join(" ", new[]
     {
         ResolvedHint is not null ? $"{Field.Name}-hint" : null,
