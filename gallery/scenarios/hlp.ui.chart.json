@@ -929,28 +929,28 @@
         "props": {
           "definition": {
             "kind": "segmented",
-            "accessibleName": "1,212 records by condition band",
-            "title": "1,212 records by condition band",
+            "accessibleName": "1,212 records by building system",
+            "title": "1,212 records by building system",
             "slices": [
               {
-                "label": "Critical",
-                "value": 42
+                "label": "Mechanical",
+                "value": 412
               },
               {
-                "label": "Poor",
+                "label": "Envelope",
+                "value": 318
+              },
+              {
+                "label": "Electrical",
+                "value": 236
+              },
+              {
+                "label": "Plumbing",
                 "value": 154
               },
               {
-                "label": "Fair",
-                "value": 323
-              },
-              {
-                "label": "Not recorded",
-                "value": 200
-              },
-              {
-                "label": "Good",
-                "value": 493
+                "label": "Site",
+                "value": 92
               }
             ]
           }
@@ -960,7 +960,7 @@
           {
             "control": "raw",
             "react": "<Chart definition={distribution} />",
-            "blazor": "<HarborlineChart Definition=\"@Distribution\" Title=\"1,212 records by condition band\" />",
+            "blazor": "<HarborlineChart Definition=\"@Distribution\" Title=\"1,212 records by building system\" />",
             "rationale": "The closed control vocabulary has no chart control and cannot express a part-of-whole bar with its legend and accessible data table."
           }
         ],

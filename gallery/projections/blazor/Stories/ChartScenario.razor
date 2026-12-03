@@ -56,7 +56,7 @@
       }
       else if (ScenarioId == "chart.segmented")
       {
-        <HarborlineChart Definition="@Distribution" AccessibleName="1,212 records by condition band" Title="1,212 records by condition band" />
+        <HarborlineChart Definition="@Distribution" AccessibleName="1,212 records by building system" Title="1,212 records by building system" />
       }
       else if (ScenarioId == "chart.compact")
       {
@@ -147,7 +147,7 @@
   ];
 
   private static readonly SegmentedChartDefinition Distribution = new(
-    [new("Critical", 42), new("Poor", 154), new("Fair", 323), new("Not recorded", 200), new("Good", 493)]);
+    [new("Mechanical", 412), new("Envelope", 318), new("Electrical", 236), new("Plumbing", 154), new("Site", 92)]);
 
   private static readonly string[] Weeks = ["4 weeks ago", "3 weeks ago", "2 weeks ago", "Last week", "This week"];
 

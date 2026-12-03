@@ -116,14 +116,14 @@ const multiples: [string, number[]][] = [
 
 const distribution: ChartDefinition = {
   kind: 'segmented',
-  accessibleName: '1,212 records by condition band',
-  title: '1,212 records by condition band',
+  accessibleName: '1,212 records by building system',
+  title: '1,212 records by building system',
   slices: [
-    { label: 'Critical', value: 42 },
-    { label: 'Poor', value: 154 },
-    { label: 'Fair', value: 323 },
-    { label: 'Not recorded', value: 200 },
-    { label: 'Good', value: 493 },
+    { label: 'Mechanical', value: 412 },
+    { label: 'Envelope', value: 318 },
+    { label: 'Electrical', value: 236 },
+    { label: 'Plumbing', value: 154 },
+    { label: 'Site', value: 92 },
   ],
 }
 

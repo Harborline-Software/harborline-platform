@@ -177,7 +177,7 @@
 }
 
 .hl-chart__bars {
-  --hl-chart-band: 1.75rem;
+  --hl-chart-band: 1.5rem;
   column-gap: 0.5rem;
   display: grid;
   font-size: 0.75rem;
@@ -212,6 +212,7 @@
   display: flex;
   flex: 1 1 0;
   gap: 2px;
+  justify-content: center;
   min-inline-size: 0;
 }
 
@@ -221,6 +222,7 @@
   border-start-end-radius: 4px;
   border-start-start-radius: 4px;
   flex: 1 1 0;
+  max-inline-size: 3rem;
   min-inline-size: 0;
 }
 
@@ -304,6 +306,7 @@
   border-end-end-radius: 4px;
   border-start-end-radius: 4px;
   inline-size: var(--hl-chart-size, 0);
+  max-inline-size: none;
 }
 
 .hl-chart__bars[data-orientation='horizontal'] .hl-chart__bar[data-value-state='present'] {
@@ -402,7 +405,7 @@
 }
 
 .hl-chart[data-size='compact'] .hl-chart__bars {
-  --hl-chart-band: 1.25rem;
+  --hl-chart-band: 1rem;
   block-size: 100%;
   font-size: 0.6875rem;
   grid-template-rows: minmax(3rem, 1fr) auto;
@@ -410,6 +413,21 @@
 
 .hl-chart[data-size='compact'] .hl-chart__bars[data-orientation='horizontal'] {
   grid-template-rows: auto auto;
+}
+
+.hl-chart[data-size='compact'] .hl-chart__bars[data-orientation='vertical'] .hl-chart__categories > span:not(:first-child, :last-child) {
+  visibility: hidden;
+}
+
+.hl-chart[data-size='compact'] .hl-chart__bars[data-orientation='vertical'] .hl-chart__categories > span:first-child {
+  overflow: visible;
+  text-align: start;
+}
+
+.hl-chart[data-size='compact'] .hl-chart__bars[data-orientation='vertical'] .hl-chart__categories > span:last-child {
+  display: flex;
+  justify-content: flex-end;
+  overflow: visible;
 }
 
 .hl-chart[data-size='compact'] .hl-chart__segments {
