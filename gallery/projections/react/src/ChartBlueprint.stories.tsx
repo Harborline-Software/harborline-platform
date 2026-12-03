@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Chart, HarborlineLocaleProvider, type ChartDefinition, type LineChartDefinition } from '@harborline-software/ui-react'
+import { Chart, HarborlineLocaleProvider, type BarChartDefinition, type ChartDefinition, type LineChartDefinition } from '@harborline-software/ui-react'
 import { Blueprint, type BlueprintSpecimens, type PlateId } from './Blueprint'
 
 // T-1317: the Chart Blueprint, one story per plate. The specimen ids match
@@ -40,6 +40,26 @@ const arabic: LineChartDefinition = {
   categories: ['يناير', 'فبراير', 'مارس'],
   series: [{ name: 'مكتمل', values: [81.5, 88.25, 94.75] }],
 }
+const campusBars: BarChartDefinition = {
+  kind: 'bar',
+  orientation: 'horizontal',
+  accessibleName: 'Records by campus',
+  title: 'Records by campus',
+  legend: 'hidden',
+  categories: ['Riverside Residential Campus', 'Elmwood Training Campus', 'Kestrel Learning Campus', 'Southgate Campus', 'Lakeside Campus', 'Northfield Campus'],
+  series: [{ name: 'Records', values: [309, 288, 214, 161, 121, 103] }],
+}
+const workStatus: ChartDefinition = {
+  kind: 'segmented',
+  accessibleName: '30 records by work status',
+  title: '30 records by work status',
+  slices: [
+    { label: 'No work order', value: 8, tone: 'danger', pattern: 'hatched' },
+    { label: 'Open', value: 1, tone: 'warning', pattern: 'dotted' },
+    { label: 'Not started', value: 18, tone: 'neutral' },
+    { label: 'In progress', value: 3, tone: 'info' },
+  ],
+}
 const arabicCatalog = { 'charts.chart': 'مخطط', 'charts.value': 'القيمة', 'charts.series': 'السلسلة', 'charts.item': 'العنصر' }
 
 const line = <Chart definition={{ ...occupancy, motion: 'host' }} />
@@ -57,6 +77,9 @@ const specimens: BlueprintSpecimens = {
     ['line', line],
     ['donut', <Chart definition={donut} dataSummaryLabel="Ordered findings data" />],
     ['single-series', <Chart definition={completion} />],
+    ['bar', <Chart definition={campusBars} />],
+    ['segmented', <Chart definition={workStatus} />],
+    ['compact', <div style={{ blockSize: 24, inlineSize: 72 }}><Chart size="compact" definition={{ kind: 'line', accessibleName: 'Open work orders, last 5 weeks', legend: 'hidden', tooltip: 'disabled', categories: ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Last week', 'This week'], series: [{ name: 'Open work orders', values: [61, 58, 64, 57, 52] }] }} /></div>],
   ],
   containers: [['sm', line], ['md', line], ['lg', line]],
 }

@@ -3,7 +3,7 @@
   "moduleId": "hlp.ui.chart",
   "name": "Chart",
   "anatomy": {"width": 300},
-  "apiTypes": {"react": ["ChartDefinitionBase", "LineChartDefinition", "DonutChartDefinition"]},
+  "apiTypes": {"react": ["ChartDefinitionBase", "LineChartDefinition", "DonutChartDefinition", "BarChartDefinition", "SegmentedChartDefinition", "DonutChartSlice"]},
   "parts": [
     {"id": "root", "name": "Figure", "selector": ".hl-chart", "react": "Chart", "blazor": "HarborlineChart", "note": "A named figure; its accessible name is the explicit name, then the title, then the localized default."},
     {"id": "title", "name": "Title", "selector": ".hl-chart__title", "react": "definition.title", "blazor": "Title", "note": "Optional caption; drawn only when a title is given."},
@@ -38,7 +38,10 @@
     "variants": [
       {"id": "line", "label": "Kind line"},
       {"id": "donut", "label": "Kind donut"},
-      {"id": "single-series", "label": "One series"}
+      {"id": "single-series", "label": "One series"},
+      {"id": "bar", "label": "Kind bar, horizontal", "scenario": "chart.bar-campus"},
+      {"id": "segmented", "label": "Kind segmented, toned parts", "scenario": "chart.segmented"},
+      {"id": "compact", "label": "Size compact, 72 by 24 sparkline", "scenario": "chart.compact"}
     ],
     "containers": [
       {"id": "sm", "width": 280, "behaviour": "The graphic scales down with its viewBox; the legend wraps; the data table scrolls inside its own region."},

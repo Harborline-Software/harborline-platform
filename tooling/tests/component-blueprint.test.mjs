@@ -138,7 +138,7 @@ test('the generated Card blueprint carries the spec facts', () => {
 test('the generated Chart blueprint carries the interface refusals and the quality cases', () => {
   const chart = buildBlueprint(root, 'hlp.ui.chart')
   assert.deepEqual(chart.contract.errors.map(error => error.code),
-    ['label-required', 'duplicate-series-name', 'category-value-count-mismatch', 'non-finite-value'])
+    ['label-required', 'duplicate-series-name', 'category-value-count-mismatch', 'non-finite-value', 'negative-value'])
   assert.deepEqual(chart.contract.required.react.map(entry => `${entry.symbol}.${entry.name}`), ['Chart.definition'])
   const keyboard = chart.behaviour.rules.find(rule => rule.dimension === 'keyboard')
   assert.deepEqual(keyboard.cases.map(entry => entry.id), ['chart.quality.keyboard-equivalent'])

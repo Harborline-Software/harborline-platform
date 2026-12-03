@@ -24,7 +24,12 @@
     C1: ['Accept', 'Acceptance checks', 'C1 Acceptance'],
   }
   var GROUP = { A3: 'states', A4: 'variants', A5: 'containers' }
-  function storySlug(plate) { return PLATES[plate][2].toLowerCase().replace(/[^a-z0-9]+/g, '-') }
+  // Story ids differ by host: Storybook ids come from the export name (A1_Anatomy becomes a-1-anatomy),
+  // Blazing Story ids from the story name (A1 Anatomy becomes a1-anatomy).
+  function storySlug(plate, host) {
+    var slug = PLATES[plate][2].toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    return host === 'react' ? slug.replace(/([a-z])(\d)/g, '$1-$2').replace(/(\d)([a-z])/g, '$1-$2') : slug
+  }
   var mounted = typeof WeakSet === 'function' ? new WeakSet() : null
 
   function esc(value) {
@@ -336,7 +341,7 @@
     frame.setAttribute('aria-hidden', 'true')
     frame.tabIndex = -1
     frame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1200px;height:900px;border:0;visibility:hidden'
-    frame.src = origin + '/iframe.html?id=' + encodeURIComponent(data.storyPrefix[other] + storySlug('A1')) + '&viewMode=story'
+    frame.src = origin + '/iframe.html?id=' + encodeURIComponent(data.storyPrefix[other] + storySlug('A1', other)) + '&viewMode=story'
     document.body.appendChild(frame)
     setTimeout(function () { finish(null) }, 90000)
   }

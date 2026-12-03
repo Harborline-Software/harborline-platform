@@ -19,6 +19,18 @@
     ["charts.chart"] = "مخطط", ["charts.value"] = "القيمة", ["charts.series"] = "السلسلة", ["charts.item"] = "العنصر",
   };
 
+  private static readonly BarChartDefinition CampusBars = new(
+    ["Riverside Residential Campus", "Elmwood Training Campus", "Kestrel Learning Campus", "Southgate Campus", "Lakeside Campus", "Northfield Campus"],
+    [new("Records", [309, 288, 214, 161, 121, 103])]) { Orientation = ChartBarOrientation.Horizontal };
+  private static readonly SegmentedChartDefinition WorkStatus = new(
+  [
+    new("No work order", 8) { Tone = ChartTone.Danger, Pattern = ChartPattern.Hatched },
+    new("Open", 1) { Tone = ChartTone.Warning, Pattern = ChartPattern.Dotted },
+    new("Not started", 18) { Tone = ChartTone.Neutral },
+    new("In progress", 3) { Tone = ChartTone.Info },
+  ]);
+  private static readonly LineChartDefinition OpenWorkOrders = new(["4 weeks ago", "3 weeks ago", "2 weeks ago", "Last week", "This week"], [new("Open work orders", [61, 58, 64, 57, 52])]);
+
   private static RenderFragment Line(ChartMotion motion = ChartMotion.Host) =>
     @<HarborlineChart Definition="@Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Motion="@motion" />;
 
@@ -43,6 +55,9 @@
     ("line", Line()),
     ("donut", Donut()),
     ("single-series", @<HarborlineChart Definition="@Completion" AccessibleName="Inspection completion trend" Title="Inspection completion" />),
+    ("bar", @<HarborlineChart Definition="@CampusBars" AccessibleName="Records by campus" Title="Records by campus" ShowLegend="false" />),
+    ("segmented", @<HarborlineChart Definition="@WorkStatus" AccessibleName="30 records by work status" Title="30 records by work status" />),
+    ("compact", @<div style="block-size:24px;inline-size:72px"><HarborlineChart Definition="@OpenWorkOrders" AccessibleName="Open work orders, last 5 weeks" ShowLegend="false" ShowTooltip="false" Size="ChartSize.Compact" /></div>),
   ];
 
   private static readonly IReadOnlyList<(string, RenderFragment)> Containers = [("sm", Line()), ("md", Line()), ("lg", Line())];
