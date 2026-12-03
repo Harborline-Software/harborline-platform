@@ -18,6 +18,14 @@ const generation = (container: HTMLElement) => container.querySelector('.hl-capt
 const nameInput = () => screen.getByRole('textbox', { name: 'Name' })
 
 describe('CaptureSurface (T-1317 G1)', () => {
+  it('adopts a replacement after a successful submit', async () => {
+    const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} onSubmit={() => Promise.resolve()} view={view} />)
+    fireEvent.change(nameInput(), { target: { value: session.localName } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Submit' })) })
+    rerender(<CaptureSurface binding="definition" draft={incoming} onSubmit={() => Promise.resolve()} view={view} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(nameInput()).toHaveValue('Renamed elsewhere')
+  })
   it('capture-surface.clean-replace: a new revision replaces a clean surface silently and advances the generation', () => {
     const { container, rerender } = render(<CaptureSurface binding="definition" draft={loaded} view={view} />)
     expect(generation(container)).toBe('0')

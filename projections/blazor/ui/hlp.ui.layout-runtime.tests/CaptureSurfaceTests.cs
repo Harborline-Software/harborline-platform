@@ -19,6 +19,19 @@ public sealed class CaptureSurfaceTests : BunitContext
         JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/schema-form.js").Mode = JSRuntimeMode.Loose;
     }
 
+    [Fact]
+    public async Task SuccessfulSubmitAllowsReplacement()
+    {
+        var cut = Render<HarborlineCaptureSurface>(parameters => parameters
+            .Add(x => x.View, View()).Add(x => x.Draft, Loaded).Add(x => x.Binding, CaptureBinding.Definition)
+            .Add(x => x.OnSubmit, (CaptureChange _) => Task.CompletedTask));
+        cut.Find("input[name='name']").Input(LocalName);
+        await cut.Find("form").SubmitAsync();
+        cut.Render(parameters => parameters.Add(x => x.Draft, Incoming));
+        Assert.Empty(cut.FindAll("[role=alert]"));
+        Assert.Equal("Renamed elsewhere", NameValue(cut));
+    }
+
     [Fact(DisplayName = "capture-surface.clean-replace: a new revision replaces a clean surface silently and advances the generation")]
     public void CleanReplace()
     {
