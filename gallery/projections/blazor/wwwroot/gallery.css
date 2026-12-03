@@ -493,7 +493,7 @@ body {
 .hl-gallery-card-multiples figcaption { display: flex; font-size: 0.875rem; font-weight: 700; gap: 0.5rem; justify-content: space-between; }
 .hl-gallery-card-multiples figcaption b { color: var(--hl-muted-foreground); font-weight: 400; }
 .hl-gallery-card-columns { align-items: end; block-size: 5rem; display: flex; gap: 3px; margin-block-start: 0.5rem; }
-.hl-gallery-card-columns > span { background: #9b87f5; border-radius: 2px 2px 0 0; flex: 1; min-block-size: 3px; }
+.hl-gallery-card-columns > span { background: #9b87f5; border-radius: 2px 2px 0 0; flex: 1; }
 .hl-gallery-card-axis { color: var(--hl-muted-foreground); display: flex; font-family: ui-monospace, monospace; font-size: 0.75rem; justify-content: space-between; }
 .hl-gallery-avatar { align-items: center; background: #7b4f9a; block-size: 2.5rem; border-radius: 50%; color: #ffffff; display: inline-flex; flex: none; font-size: 0.875rem; font-weight: 700; inline-size: 2.5rem; justify-content: center; object-fit: cover; }
 .hl-gallery-avatar[data-size="lg"] { block-size: 3.25rem; inline-size: 3.25rem; }
