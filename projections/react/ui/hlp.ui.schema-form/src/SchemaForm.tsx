@@ -712,6 +712,11 @@ export function SchemaForm({
   // unchanged placement's identity, so a keystroke re-renders no field.
   const placedRef = React.useRef<{ signature: string; placement: Placement }>({ signature: placementSignature(EMPTY_PLACEMENT), placement: EMPTY_PLACEMENT })
   const placement = React.useMemo(() => {
+    // No result: nothing to place, and a keystroke pays nothing for placement.
+    if (!shown) {
+      placedRef.current = { signature: '', placement: EMPTY_PLACEMENT }
+      return EMPTY_PLACEMENT
+    }
     const next = placeValidation(view, shown, values)
     const signature = placementSignature(next)
     if (signature !== placedRef.current.signature) placedRef.current = { signature, placement: next }
