@@ -19,8 +19,8 @@ export function isCanonicalRevision(revision: string | undefined): boolean {
   return revision.length < MAX_REVISION.length || (revision.length === MAX_REVISION.length && revision <= MAX_REVISION)
 }
 
-function sameBase(left: CaptureDraft, right: CaptureDraft): boolean {
-  return left.identity === right.identity && left.revision === right.revision
+function sameBase(left: CaptureDraft, right: CaptureDraft | null): boolean {
+  return left.identity === right?.identity && left.revision === right.revision
 }
 
 function intentIds(items: readonly FormViewItem[]): string[] {
@@ -34,7 +34,8 @@ function allIntents(view: FormView): string[] {
 }
 
 interface Session {
-  base: CaptureDraft
+  /** Null until a draft with a canonical revision arrives; a refused first draft is never adopted. */
+  base: CaptureDraft | null
   values: FormValues
   generation: number
   dirty: boolean
@@ -53,9 +54,9 @@ export function CaptureSurface({
   view, draft, binding = 'record', readOnly = false, validation, actionState, onChange, onSubmit, onIntent, strings,
 }: CaptureSurfaceProps) {
   const copy = { ...DEFAULT_STRINGS, ...strings }
-  const [session, setSession] = React.useState<Session>(() => ({
-    base: draft, values: draft.values, generation: 0, dirty: false, held: null, kept: null, rejected: !isCanonicalRevision(draft.revision),
-  }))
+  const [session, setSession] = React.useState<Session>(() => isCanonicalRevision(draft.revision)
+    ? { base: draft, values: draft.values, generation: 0, dirty: false, held: null, kept: null, rejected: false }
+    : { base: null, values: {}, generation: 0, dirty: false, held: null, kept: null, rejected: true })
   // Adjusting state while rendering, React's pattern for state derived from a changed prop.
   const [offered, setOffered] = React.useState(draft)
   if (offered !== draft) {
@@ -64,7 +65,8 @@ export function CaptureSurface({
     if (next !== session) setSession(next)
   }
 
-  const change = (state: Session): CaptureChange => ({ identity: state.base.identity, revision: state.base.revision, generation: state.generation, values: state.values })
+  // Only reachable from the form, which renders only once a draft is adopted.
+  const change = (state: Session): CaptureChange => ({ identity: state.base!.identity, revision: state.base!.revision, generation: state.generation, values: state.values })
   const emit = (state: Session) => { if (!readOnly) onChange?.(change(state)) }
 
   const edit = (values: FormValues) => {
@@ -85,8 +87,8 @@ export function CaptureSurface({
   }
 
   const fenced = validation
-    && validation.identity === session.base.identity
-    && validation.revision === session.base.revision
+    && validation.identity === session.base?.identity
+    && validation.revision === session.base?.revision
     && validation.generation === session.generation
     ? validation.result
     : null
@@ -104,16 +106,16 @@ export function CaptureSurface({
           <Button disabled={readOnly} onClick={discard} type="button">{copy.discard}</Button>
         </div>
       ) : null}
-      <SchemaForm
+      {session.base ? <SchemaForm
         actionState={states}
         onBlockAction={(action: FormActionConfig) => { if (!readOnly && !session.held && action.kind === 'intent') onIntent?.(action, change(session)) }}
         onChange={edit}
-        onSubmit={() => { if (!readOnly) onSubmit?.(change(session)) }}
+        onSubmit={async () => { if (!readOnly) await onSubmit?.(change(session)) }}
         readOnly={readOnly}
         validation={fenced}
         values={session.values}
         view={view}
-      />
+      /> : null}
     </div>
   )
 }

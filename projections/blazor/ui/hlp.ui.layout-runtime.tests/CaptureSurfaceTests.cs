@@ -110,6 +110,43 @@ public sealed class CaptureSurfaceTests : BunitContext
         }
     }
 
+    [Fact(DisplayName = "capture-surface.rejected-first-draft: a non-canonical first revision is not adopted, and a canonical draft then loads")]
+    public void RejectedFirstDraft()
+    {
+        foreach (var revision in Session.GetProperty("nonCanonicalRevisions").EnumerateArray().Select(value => value.GetString()))
+        {
+            var emitted = new List<CaptureChange>();
+            var cut = Render<HarborlineCaptureSurface>(parameters => parameters
+                .Add(x => x.View, View()).Add(x => x.Draft, Loaded with { Revision = revision }).Add(x => x.Binding, CaptureBinding.Definition)
+                .Add(x => x.OnChange, change => emitted.Add(change)).Add(x => x.OnSubmit, change => emitted.Add(change))
+                .Add(x => x.OnIntent, intent => emitted.Add(intent.Change)));
+            Assert.Single(cut.FindAll(".hl-capture-surface__status"));
+            Assert.Empty(cut.FindAll("input"));
+            Assert.Empty(cut.FindAll("button"));
+            cut.Render(parameters => parameters.Add(x => x.Draft, Loaded));
+            Assert.Empty(cut.FindAll(".hl-capture-surface__status"));
+            Assert.Equal("North berth", NameValue(cut));
+            cut.Find("form").Submit();
+            var submitted = Assert.Single(emitted);
+            Assert.Equal((Loaded.Identity, "9007199254740993"), (submitted.Identity, submitted.Revision));
+        }
+    }
+
+    [Fact(DisplayName = "capture-surface.async-submit: the form stays submitting until the host write settles")]
+    public async Task AsyncSubmit()
+    {
+        var write = new TaskCompletionSource();
+        var cut = Render<HarborlineCaptureSurface>(parameters => parameters
+            .Add(x => x.View, View()).Add(x => x.Draft, Loaded).Add(x => x.Binding, CaptureBinding.Definition)
+            .Add(x => x.OnSubmit, (CaptureChange _) => write.Task));
+        var submitted = cut.Find("form").SubmitAsync();
+        Assert.Equal("true", cut.Find("button[type=submit]").GetAttribute("aria-busy"));
+        Assert.True(cut.Find("input[name='name']").HasAttribute("disabled"));
+        write.SetResult();
+        await submitted;
+        Assert.Null(cut.Find("button[type=submit]").GetAttribute("aria-busy"));
+    }
+
     [Fact(DisplayName = "capture-surface.read-only: read-only passes through, disables Keep and Discard, and emits nothing")]
     public void ReadOnly()
     {

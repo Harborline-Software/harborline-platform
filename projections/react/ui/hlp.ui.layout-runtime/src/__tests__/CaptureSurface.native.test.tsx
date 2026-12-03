@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import session from '../../../../../../_shared/layout/capture-surface-session.json'
 import type { FormView } from '@harborline-platform/hlp.ui.form-view'
 import { CaptureSurface } from '../CaptureSurface'
@@ -84,6 +84,34 @@ describe('CaptureSurface (T-1317 G1)', () => {
       expect(container.querySelector('.hl-capture-surface__status')).toBeInTheDocument()
       expect(generation(container)).toBe('0')
     }
+  })
+
+  it('capture-surface.rejected-first-draft: a non-canonical first revision is not adopted, and a canonical draft then loads', () => {
+    for (const revision of session.nonCanonicalRevisions) {
+      const emitted = vi.fn()
+      const { container, rerender, unmount } = render(<CaptureSurface binding="definition" draft={{ ...loaded, revision }} onChange={emitted} onIntent={emitted} onSubmit={emitted} view={view} />)
+      expect(container.querySelector('.hl-capture-surface__status')).toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).toBeNull()
+      expect(screen.queryByRole('button')).toBeNull()
+      rerender(<CaptureSurface binding="definition" draft={loaded} onChange={emitted} onIntent={emitted} onSubmit={emitted} view={view} />)
+      expect(container.querySelector('.hl-capture-surface__status')).toBeNull()
+      expect(nameInput()).toHaveValue('North berth')
+      fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+      expect(emitted).toHaveBeenCalledTimes(1)
+      expect(emitted.mock.calls[0][0]).toMatchObject({ identity: loaded.identity, revision: '9007199254740993', values: loaded.values })
+      unmount()
+    }
+  })
+
+  it('capture-surface.async-submit: the form stays submitting until the host write settles', async () => {
+    let settle!: () => void
+    const write = new Promise<void>(resolve => { settle = resolve })
+    render(<CaptureSurface binding="definition" draft={loaded} onSubmit={() => write} view={view} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDisabled()
+    expect(nameInput()).toBeDisabled()
+    await act(async () => { settle(); await write })
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
   })
 
   it('capture-surface.read-only: read-only passes through, disables Keep and Discard, and emits nothing', () => {

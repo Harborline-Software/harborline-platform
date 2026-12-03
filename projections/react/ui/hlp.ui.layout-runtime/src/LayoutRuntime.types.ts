@@ -217,8 +217,8 @@ export interface CaptureSurfaceProps {
   /** The host's state per intent id; while a replacement is held every intent is disabled. */
   readonly actionState?: Readonly<Record<string, SchemaFormActionState>>
   readonly onChange?: (change: CaptureChange) => void
-  /** The host writes the draft (the definition-draft route for a definition binding) and answers with `validation`. */
-  readonly onSubmit?: (change: CaptureChange) => void
+  /** The host writes the draft (the definition-draft route for a definition binding) and answers with `validation`; the form stays submitting until a returned promise settles. */
+  readonly onSubmit?: (change: CaptureChange) => void | Promise<void>
   readonly onIntent?: (action: FormActionConfig, change: CaptureChange) => void
   readonly strings?: Partial<CaptureSurfaceStrings>
 }
