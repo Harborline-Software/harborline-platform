@@ -118,6 +118,7 @@ export function Tabs({
   ...attributes
 }: TabsProps) {
   const baseId = `hl-tabs-${React.useId().replace(/:/g, '')}`
+  const tabId = (id: string) => `${baseId}-tab-${encodeURIComponent(id).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`
   // The first item when no default is given, held so a reorder keeps the initial selection.
   const [ownValue, setOwnValue] = React.useState(defaultValue ?? items[0]?.id)
   const requested = value !== undefined ? value : ownValue
@@ -181,14 +182,14 @@ export function Tabs({
             {items.map(item => {
               const isSelected = item.id === selected?.id
               return (
-                <div className="hl-tabs__tab" data-closable={item.closable || undefined} data-selected={isSelected} key={item.id}>
+                <div className="hl-tabs__tab" data-closable={item.closable || undefined} data-selected={isSelected} key={item.id} role="none">
                   <button
                     aria-controls={`${baseId}-panel`}
                     aria-keyshortcuts={item.closable ? 'Delete Backspace' : undefined}
                     aria-selected={isSelected}
                     data-handled-keys={[...handledKeys, ...(item.closable ? CLOSE_KEYS : [])].join(' ')}
                     className="hl-tabs__trigger"
-                    id={`${baseId}-tab-${item.id}`}
+                    id={tabId(item.id)}
                     onClick={() => select(item.id)}
                     onFocus={() => setFocusedId(item.id)}
                     onKeyDown={event => onKeyDown(event, item)}
@@ -214,7 +215,7 @@ export function Tabs({
         {present(trailing) ? <div className="hl-tabs__trailing">{trailing}</div> : null}
       </div>
       {selected ? (
-        <div aria-labelledby={`${baseId}-tab-${selected.id}`} className="hl-tabs__panel" id={`${baseId}-panel`} role="tabpanel" tabIndex={0}>
+        <div aria-labelledby={tabId(selected.id)} className="hl-tabs__panel" id={`${baseId}-panel`} role="tabpanel" tabIndex={0}>
           {children}
         </div>
       ) : null}

@@ -65,6 +65,17 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public void TabWrappersArePresentationalAndPanelHasOneValidLabelReference()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a b", "A", false), ("a%20b", "B", false))).Add(x => x.Label, "Open tabs"));
+        var tabs = cut.FindAll("[role=tab]");
+        Assert.All(tabs, tab => Assert.Equal("none", tab.ParentElement!.GetAttribute("role")));
+        Assert.DoesNotContain(" ", tabs[0].Id);
+        Assert.NotEqual(tabs[0].Id, tabs[1].Id);
+        Assert.Equal(tabs[0].Id, cut.Find("[role=tabpanel]").GetAttribute("aria-labelledby"));
+    }
+
+    [Fact]
     public void TheTabsModuleWithholdsTheDefaultOnlyForHandledKeys()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false), ("b", "B", true))).Add(x => x.Label, "Open tabs"));

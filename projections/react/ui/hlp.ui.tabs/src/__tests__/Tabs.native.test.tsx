@@ -11,6 +11,14 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('uses presentational wrappers and one valid panel label reference', () => {
+    render(<Tabs items={[{ id: 'a b', label: 'A' }, { id: 'a%20b', label: 'B' }]} label="Open tabs">Body</Tabs>)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map(tab => tab.parentElement?.getAttribute('role'))).toEqual(['none', 'none'])
+    expect(tabs[0].id).not.toContain(' ')
+    expect(tabs[0].id).not.toBe(tabs[1].id)
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
+  })
   it('selects and focuses the next tab on an arrow key', () => {
     const onValueChange = vi.fn()
     render(<Tabs items={items} label="Open tabs" onValueChange={onValueChange}>Body</Tabs>)
