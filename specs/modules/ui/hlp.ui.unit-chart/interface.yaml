@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.unit-chart",
+  "interfaceRevision": 1,
+  "semantics": {
+    "operation": "show a set of records as one cell each, grouped by category, with a header count, a legend of category counts that can filter, and a segmented bar once the records are too many for cells",
+    "observableOutput": "Equivalent category order, category colour slots, cell density, list and button semantics, legend counts and pressed state, segmented fallback, open and filter events, and host classes in React and Blazor.",
+    "priorArt": "The unit-visualization literature (Park et al., ATOM: a grammar for unit visualizations, 2017; Drucker and Fernandez, a unifying framework for animated and interactive unit visualizations, 2015) and the waffle chart: one mark per record, so a record stays addressable. Tremor's Tracker (one block per item, tooltip per block) and CategoryBar (a segmented bar for proportions) informed the cell and fallback; Observable Plot's waffle mark informed rows in tens. Ordering, density thresholds, colours and the 360-record fallback follow the DES-0008 Harness v7 prototype (rptUnits, .v7-units, .v7-ufield, .v7-u, .v7-ulg, .v7-useg). Deviation: the 640px column change is a container query on the chart, not a viewport query, because the chart sits in cards narrower than the viewport."
+  },
+  "dependencies": [],
+  "vocabulary": {
+    "tone": [
+      "good",
+      "fair",
+      "poor",
+      "critical",
+      "none"
+    ],
+    "slot": [
+      "good",
+      "fair",
+      "poor",
+      "critical",
+      "none",
+      "k0",
+      "k1",
+      "k2",
+      "k3"
+    ],
+    "density": [
+      "l",
+      "m",
+      "s",
+      "bar"
+    ]
+  },
+  "invariants": [
+    "The consumer supplies records: an id, a label, a category and an optional tone (good, fair, poor, critical or none). A category takes the tone of its first record. Record ids are unique and categories are non-blank.",
+    "Categories are ordered by severity (critical, poor, fair, none or no tone, good), then by record count descending, then by first appearance. Cells follow the category order and keep the consumer's record order within a category.",
+    "When any category has a status tone the chart is toned: each category's colour slot is its tone, and a category that shares its tone with an earlier category takes the alternate (hatched) shade. Otherwise the chart is categorical: the first four categories without a tone take slots k0 to k3 and the rest, and any category toned none, take the neutral slot.",
+    "The field holds one cell per record: large cells up to 40 records (rows of ten), medium up to 140 (rows of twenty), small up to 360 (rows of thirty, twenty when the chart is narrower than 640px). Above 360 records the field is a segmented bar with one segment per category, its length proportional to the count.",
+    "The cell field is a list named by the consumer; each cell is a list item whose mark carries the record label and category as its title and accessible text. With an open handler, a record's mark is a button that requests opening that record; a record marked not openable stays a plain mark.",
+    "The segmented bar is an image whose accessible name lists each category's count and name in order; each segment's title is the category and its count.",
+    "The legend is a group named by the consumer with one item per category in order, each a swatch, the count and the category name. With a change handler each item is a toggle button whose pressed state shows the consumer's current filter; pressing an unpressed item requests that category and pressing the pressed item requests no filter. Without a handler the items are plain text.",
+    "The header count is the number of records, formatted in the current locale.",
+    "Colour never carries meaning alone: the legend names every category with its count, and every cell and segment carries its category in text.",
+    "Cells appear with a short staggered scale-in (delay capped at the 120th cell) and grow on hover; both stand still under reduced motion.",
+    "Colours are tokens with the prototype's defaults, and forced colours keep cells, swatches and segments visible.",
+    "Consumer class and host attributes are preserved on the root and on each part."
+  ],
+  "errors": [
+    {
+      "code": "unit-chart-duplicate-record",
+      "when": "Two records share an id."
+    },
+    {
+      "code": "unit-chart-category-required",
+      "when": "A record's category is empty or white space."
+    }
+  ],
+  "performance": {
+    "operation": "O(n log n) in the record count for ordering; at most 360 cells are rendered"
+  },
+  "presentation": {
+    "disposition": "required",
+    "gallery": "gallery/scenarios/hlp.ui.unit-chart.json"
+  },
+  "cases": [
+    {
+      "id": "unit-chart.order"
+    },
+    {
+      "id": "unit-chart.categorical"
+    },
+    {
+      "id": "unit-chart.colours"
+    },
+    {
+      "id": "unit-chart.density"
+    },
+    {
+      "id": "unit-chart.cells"
+    },
+    {
+      "id": "unit-chart.legend"
+    },
+    {
+      "id": "unit-chart.segmented"
+    },
+    {
+      "id": "unit-chart.header"
+    },
+    {
+      "id": "unit-chart.motion"
+    },
+    {
+      "id": "unit-chart.invalid-input"
+    },
+    {
+      "id": "unit-chart.projection-equivalence"
+    }
+  ]
+}
