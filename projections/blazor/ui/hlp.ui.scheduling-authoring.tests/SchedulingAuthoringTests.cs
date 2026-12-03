@@ -146,6 +146,48 @@ public sealed class SchedulingAuthoringTests : BunitContext
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"name":"Inspection","modules":[{"module":"precedence","parameters":{"seed":7}}]}"""), actual));
     }
 
+    // Oracle: literal JSON bodies preserve every entry except the clicked entry.
+    [Theory(DisplayName = "scheduling-bound-2: removes malformed unavailable entry")]
+    [InlineData("{\"parameters\":{}}", "")]
+    [InlineData("{\"module\":null}", "")]
+    [InlineData("{\"module\":42}", "42")]
+    [InlineData("\"x\"", "")]
+    public void RemoveMalformedUnavailableModule(string entry, string label)
+    {
+        JsonObject actual = JsonNode.Parse($"{{\"problem_class\":\"None\",\"modules\":[{entry}]}}")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.ValueChanged, next => actual = next));
+        cut.Find($"button[aria-label='Remove unavailable module {label}']").Click();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"problem_class":"None","modules":[]}"""), actual));
+    }
+
+    [Fact(DisplayName = "scheduling-bound-2: removes only the chosen unavailable entry without a catalogue")]
+    public void RemoveUnavailableWithoutCatalogue()
+    {
+        JsonObject actual = JsonNode.Parse("""{"problem_class":"None","modules":[{"module":"one"},{"module":"two"}]}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.ValueChanged, next => actual = next));
+        cut.Find("button[aria-label='Remove unavailable module one']").Click();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"problem_class":"None","modules":[{"module":"two"}]}"""), actual));
+    }
+
+    [Fact(DisplayName = "scheduling-bound-2: removes one of duplicate malformed entries")]
+    public void RemoveOneMalformedEntry()
+    {
+        JsonObject actual = JsonNode.Parse("""{"modules":[{"parameters":{}},{"module":null}]}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.ValueChanged, next => actual = next));
+        cut.FindAll("button[aria-label='Remove unavailable module ']")[0].Click();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"modules":[{"module":null}]}"""), actual));
+    }
+
+    [Fact(DisplayName = "scheduling-bound-2: multi-entry catalogue retains admitted module")]
+    public void RemoveUnavailableWithMultiEntryCatalogue()
+    {
+        JsonObject actual = JsonNode.Parse("""{"modules":[{"module":"precedence"},{"module":"missing"}]}""")!.AsObject();
+        var catalogue = new ScheduleCatalogue { Modules = [new("other", "Other", "chain"), new("precedence", "Precedence", "chain")] };
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.Catalogue, catalogue).Add(x => x.ValueChanged, next => actual = next));
+        cut.Find("button[aria-label='Remove unavailable module missing']").Click();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"modules":[{"module":"precedence"}]}"""), actual));
+    }
+
     // Oracle: literal word separator and supplied target; the pointer and target remain separate text tokens.
     [Fact(DisplayName = "scheduling-eng-19: long refusal targets retain the separator after their pointer")]
     public void LongRefusalTargetSeparator()

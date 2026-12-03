@@ -366,6 +366,29 @@ describe('Schedule authoring', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove unavailable module time_windows' }))
     expect(actual).toEqual({ name: 'Inspection', modules: [{ module: 'precedence', parameters: { seed: 7 } }] })
   })
+  it.each([
+    [{ parameters: {} }, ''],
+    [{ module: null }, ''],
+    [{ module: 42 }, '42'],
+    ['x', ''],
+  ])('scheduling-bound-2: removes malformed unavailable entry %#', (entry, label) => {
+    let actual: ScheduleBody = { problem_class: 'None', modules: [entry] }
+    render(<SchedulingAuthoringEditor value={actual} onChange={next => { actual = next }} />)
+    fireEvent.click(screen.getByRole('button', { name: `Remove unavailable module ${label}`.trim() }))
+    expect(actual).toEqual({ problem_class: 'None', modules: [] })
+  })
+  it('scheduling-bound-2: removes only the chosen unavailable entry without a catalogue', () => {
+    let actual: ScheduleBody = { problem_class: 'None', modules: [{ module: 'one' }, { module: 'two' }] }
+    render(<SchedulingAuthoringEditor value={actual} onChange={next => { actual = next }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove unavailable module one' }))
+    expect(actual).toEqual({ problem_class: 'None', modules: [{ module: 'two' }] })
+  })
+  it('scheduling-bound-2: removes one of duplicate malformed entries', () => {
+    let actual: ScheduleBody = { modules: [{ parameters: {} }, { module: null }] }
+    render(<SchedulingAuthoringEditor value={actual} onChange={next => { actual = next }} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove unavailable module' })[0])
+    expect(actual).toEqual({ modules: [{ module: null }] })
+  })
   it('scheduling-bound-2: distinguishes admitted bindings from unavailable bindings in a multi-entry catalogue', () => {
     const modules = [{ id: 'other', label: 'Other', scope: 'chain' as const }, { id: 'precedence', label: 'Precedence', scope: 'chain' as const }]
     render(<SchedulingAuthoringEditor value={{ modules: [{ module: 'precedence', parameters: {} }, { module: 'time_windows', parameters: {} }] }} catalogue={{ modules }} onChange={() => {}} />)

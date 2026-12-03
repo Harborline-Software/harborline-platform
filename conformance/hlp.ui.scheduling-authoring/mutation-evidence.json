@@ -1,7 +1,7 @@
 {
   "slice": "T-491/schedule-editor",
   "machine": "macOS",
-  "sourceBaseHead": "370ec52d5",
+  "sourceBaseHead": "370ec52d57fd1cc36f5b0366a7adafe2c69b2e0a",
   "sourceHashes": {
     "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
     "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "28d36332107969deaf277cdb2ac09158b3ef87fc889f390788fde1c2cd02404e"
@@ -265,6 +265,46 @@
       },
       "reviewThreadsResolved": false,
       "workerDiagnostics": "Stryker recovered a Windows worker exit 3221225477; the completed report and source-restoration checks passed, with two Timeout mutants reported."
+    }
+  },
+  "fixRound": {
+    "sourceBaseHead": "c00c688daf5b3878e3c51f5f1c26da2089a0b873",
+    "sourceHashes": {
+      "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "b8cace3514b8fa2f6378ac9002c7f54f774f42c8b85d1fd0f4af77187d6f349f",
+      "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "6082aec3df80daea9ccc6512011aba2fbb7987d3af945dd9230d587939f3183b"
+    },
+    "changedLines": {
+      "base": "c00c688daf5b3878e3c51f5f1c26da2089a0b873",
+      "reportSha256": "c6bca3067c83161ab32d2da424fe836b1da3a1aa827db3729cf70aa76a13308d",
+      "counts": {
+        "Killed": 15,
+        "Survived": 1,
+        "Timeout": 0
+      },
+      "killingTests": {
+        "removes an unavailable bound module without changing other bindings": [
+          0,
+          4,
+          6,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "removes malformed unavailable entry 0": [
+          2
+        ],
+        "distinguishes admitted bindings from unavailable bindings in a multi-entry catalogue": [
+          1,
+          3,
+          5
+        ]
+      },
+      "survivor": "7: StringLiteral replaces the React key template with an empty string; reconciliation-key behavior is not asserted."
     }
   }
 }

@@ -71,10 +71,10 @@
                     @if (entry is not null) { @Parameters($"{module.Label} parameters", Object(entry)["parameters"], next => ModuleParameters(module.Id, next), "module.parameters." + module.Id) }
                 </div>
             }
-            @foreach (var entry in Modules.Where(entry => !Catalogue.Modules.Any(module => module.Id == Text(Object(entry)["module"]))))
+            @foreach (var (entry, index) in Modules.Select((entry, index) => (entry, index)).Where(item => !Catalogue.Modules.Any(module => module.Id == Text(Object(item.entry)["module"]))))
             {
                 var moduleId = Text(Object(entry)["module"]);
-                <div><span>Unavailable module: @moduleId</span> <button type="button" aria-label="@($"Remove unavailable module {moduleId}")" @onclick="() => ToggleModule(moduleId, false)">Remove</button></div>
+                <div><span>Unavailable module: @moduleId</span> <button type="button" aria-label="@($"Remove unavailable module {moduleId}")" @onclick="() => RemoveModule(index)">Remove</button></div>
             }
         </fieldset>
     </fieldset>
@@ -181,6 +181,7 @@
     private Task UpdateNodeGroup(int index, string group, string key, string next) { var node = Object(Nodes[index]); var values = (JsonObject)Object(node[group]).DeepClone(); values[key] = next; return UpdateNode(index, group, values); }
     private Task AddNode() { var nodes = (JsonArray)Nodes.DeepClone(); nodes.Add(new JsonObject { ["node_id"] = "", ["after_node_id"] = null, ["offset"] = "", ["tolerance"] = new JsonObject { ["early"] = "", ["late"] = "" } }); return Nested("basis", "nodes", nodes); }
     private Task RemoveNode(int index) { var nodes = (JsonArray)Nodes.DeepClone(); nodes.RemoveAt(index); return Nested("basis", "nodes", nodes); }
+    private Task RemoveModule(int index) { var modules = (JsonArray)Modules.DeepClone(); modules.RemoveAt(index); return Set("modules", modules); }
     private Task ToggleModule(string id, bool selected) { var modules = new JsonArray(Modules.Where(entry => Text(Object(entry)["module"]) != id).Select(entry => entry?.DeepClone()).ToArray()); if (selected) modules.Add(new JsonObject { ["module"] = id, ["parameters"] = new JsonObject() }); return Set("modules", modules); }
     private Task ModuleParameters(string id, JsonObject parameters) { var modules = (JsonArray)Modules.DeepClone(); foreach (var entry in modules) if (Text(Object(entry)["module"]) == id) Object(entry)["parameters"] = parameters.DeepClone(); return Set("modules", modules); }
     private RenderFragment NumberInput(string label, JsonNode? value, Func<JsonNode?, Task> changed, bool integer = false) => Input(label, JsonValue.Create(NumberText(value)), async raw => {

@@ -960,7 +960,7 @@
         94.38
       ],
       "report": "projections/react/ui/hlp.ui.scheduling-authoring/reports/mutation/mutation.json",
-      "measured": "2026-12-02 macOS; source at 370ec52d5; full module via tooling/strykerjs.mjs; 854 generated, 283 Killed / 24 Survived / 523 Timeout / 24 NoCoverage. Score includes timeouts; retain historical baseline and break 72.",
+      "measured": "2026-12-02 macOS; source at 370ec52d57fd1cc36f5b0366a7adafe2c69b2e0a; full module via tooling/strykerjs.mjs; 854 generated, 283 Killed / 24 Survived / 523 Timeout / 24 NoCoverage. Score includes timeouts; retain historical baseline and break 72.",
       "sourceHashes": {
         "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
         "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "28d36332107969deaf277cdb2ac09158b3ef87fc889f390788fde1c2cd02404e"
