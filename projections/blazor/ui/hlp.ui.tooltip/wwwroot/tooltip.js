@@ -13,8 +13,9 @@ function shift(start, end, limit) {
 function contain(bubble) {
   if (!bubble) return
   bubble.style.translate = ''
-  const rect = bubble.getBoundingClientRect()
   const viewport = document.documentElement
+  bubble.style.setProperty('--hl-tooltip-viewport-width', `${viewport.clientWidth}px`)
+  const rect = bubble.getBoundingClientRect()
   const x = shift(rect.left, rect.right, viewport.clientWidth)
   const y = shift(rect.top, rect.bottom, viewport.clientHeight)
   if (x !== 0 || y !== 0) bubble.style.translate = `${x}px ${y}px`

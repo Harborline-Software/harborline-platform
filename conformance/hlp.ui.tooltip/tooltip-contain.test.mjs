@@ -27,6 +27,7 @@ describe('Tooltip Blazor viewport containment', () => {
     const element = bubble(rect)
     const connection = connect(element, { invokeMethodAsync: () => Promise.resolve() })
     expect(element.style.translate).toBe(translate)
+    expect(element.style.getPropertyValue('--hl-tooltip-viewport-width')).toBe('1024px')
     connection.dispose()
   })
 
