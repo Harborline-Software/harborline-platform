@@ -1,9 +1,9 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @inherits HarborlineComponentBase
 
-<div class="@CombineClasses("hl-page")" style="@CombineStyles()" @attributes="AdditionalAttributes">
-  <header class="hl-page__header" data-sticky="@(Sticky ? "true" : null)" data-hl-sticky="@(Sticky ? "true" : null)">
-    <div class="hl-page__heading hl-page__heading-copy">
+<div class="@CombineClasses("hl-page")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">
+  <header class="hl-page__header" data-hl-sticky="@(Sticky ? "true" : null)">
+    <div class="hl-page__heading-copy">
       @switch (HeadingLevel)
       {
         case PageHeadingLevel.H1: <h1 class="hl-page__title">@Title</h1> break;
@@ -34,7 +34,7 @@
   [Parameter] public PageBodyPadding BodyPadding { get; set; } = PageBodyPadding.Md;
   [Parameter] public string? BodyClass { get; set; }
 
-  private string BodyClasses => string.Join(" ", new[] { "hl-page__body", $"hl-page__body--padding-{PaddingName}", BodyClass }.Where(value => !string.IsNullOrWhiteSpace(value)));
+  private string BodyClasses => string.Join(" ", new[] { "hl-page__body", BodyClass }.Where(value => !string.IsNullOrWhiteSpace(value)));
   private string PaddingName => BodyPadding switch
   {
     PageBodyPadding.None => "none",
