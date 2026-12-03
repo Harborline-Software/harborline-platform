@@ -116,8 +116,7 @@ const ariaRegisterPath = 'gallery/aria-parity-known-divergences.json'
 const ariaWaiverKeys = ['scenarioId', 'state', 'ticket', 'reason', 'hunks']
 // Gallery HTML is repository-authored; ignore comments and require both attributes on one link.
 export function hasSchedulingStylesheet(source) {
-  const html = source.replace(/<!--[\s\S]*?-->/g, '')
-  return [...html.matchAll(/<link\b[^>]*>/gi)].some(([tag]) =>
+  return [...source.matchAll(/<!--[\s\S]*?(?:-->|$)|(<link\b[^>]*>)/gi)].some(([, tag]) => tag &&
     /\brel\s*=\s*(["'])stylesheet\1/i.test(tag) &&
     /\bhref\s*=\s*(["'])_content\/Harborline\.UIAdapters\.Blazor\/scheduling-authoring\.css\1/i.test(tag))
 }

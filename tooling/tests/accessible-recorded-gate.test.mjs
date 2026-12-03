@@ -83,5 +83,6 @@ test('visual parity requires the recorded scenario’s exact quality case', () =
 test('scheduling stylesheet must be an active link', async () => {
   const {hasSchedulingStylesheet} = await import('../validate-gallery.mjs')
   assert.equal(hasSchedulingStylesheet('<!-- <link rel="stylesheet" href="_content/Harborline.UIAdapters.Blazor/scheduling-authoring.css"> -->'), false)
+  assert.equal(hasSchedulingStylesheet('<!-- <link rel="stylesheet" href="_content/Harborline.UIAdapters.Blazor/scheduling-authoring.css">'), false)
   assert.equal(hasSchedulingStylesheet('<link rel="stylesheet" href="_content/Harborline.UIAdapters.Blazor/scheduling-authoring.css">'), true)
 })

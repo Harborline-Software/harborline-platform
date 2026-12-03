@@ -10,6 +10,22 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class SchedulingAuthoringTests : BunitContext
 {
+    // Oracle: literal host values replace rejected drafts and their errors.
+    [Fact]
+    public void HostNumericChangesDiscardStaleDrafts()
+    {
+        var body = JsonNode.Parse("""{"basis":{"kind":"threshold","value":12},"solver":{"work_budget":10}}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, body));
+        cut.Find("[aria-label='Threshold']").Change("bad");
+        cut.Find("[aria-label='Work budget']").Change("abc");
+        Assert.Equal(2, cut.FindAll("[role='alert']").Count);
+        body = JsonNode.Parse("""{"basis":{"kind":"threshold","value":25}}""")!.AsObject();
+        cut.Render(p => p.Add(x => x.Value, body));
+        Assert.Equal("25", cut.Find("[aria-label='Threshold']").GetAttribute("value"));
+        Assert.Equal("", cut.Find("[aria-label='Work budget']").GetAttribute("value"));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+    }
+
     // Oracles: literal host JSON tokens and decimal text; host display is independent of authoring precision limits.
     [Theory(DisplayName = "host numeric display preserves exact decimal tokens")]
     [InlineData("9007199254740993", "9007199254740993")]
