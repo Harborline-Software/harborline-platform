@@ -10,6 +10,15 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 public sealed class UserMenuTests : BunitContext
 {
     [Fact]
+    public void InitiallyOpenMenuStartsAtFirstEnabledSafeItem()
+    {
+        var items = new UserMenuEntry[] { new("disabled", UserMenuEntryKind.Action, "Disabled", Disabled: true, ActivateAsync: () => Task.CompletedTask), new("unsafe", UserMenuEntryKind.Link, "Unsafe", Destination: "javascript:void(0)"), new("safe", UserMenuEntryKind.Link, "Safe", Destination: "/safe") };
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, items));
+        Assert.Equal("-1", cut.Find("[data-hl-item=disabled]").GetAttribute("tabindex"));
+        Assert.Equal("-1", cut.Find("[data-hl-item=unsafe]").GetAttribute("tabindex"));
+        Assert.Equal("0", cut.Find("[data-hl-item=safe]").GetAttribute("tabindex"));
+    }
+    [Fact]
     public async Task ClosedMenuReleasesPendingOutsideRegistrationWithoutWiringThePanel()
     {
         var runtime = new AwaitingRuntime();

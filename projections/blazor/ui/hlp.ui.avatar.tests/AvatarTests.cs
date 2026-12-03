@@ -10,6 +10,12 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 public sealed class AvatarTests : BunitContext
 {
     [Fact]
+    public void NonePresenceOmitsPresenceLabel()
+    {
+        var root = Render<HarborlineAvatar>(p => p.Add(x => x.Name, "Ada Lovelace").Add(x => x.Presence, AvatarPresence.None).Add(x => x.PresenceLabel, "Away")).Find(".hl-avatar");
+        Assert.Equal("Ada Lovelace", root.GetAttribute("aria-label"));
+    }
+    [Fact]
     public void SharedImageUrlPolicy()
     {
         using var cases = JsonDocument.Parse(File.ReadAllText(Repo("conformance/hlp.ui.safe-url/fixtures.json")));

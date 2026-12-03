@@ -93,7 +93,7 @@
   // them too. Driving them from the render rather than the click handler is what makes the two
   // routes behave identically.
   private bool attached, restoreFocusOnClose;
-  private int activeIndex;
+  private int activeIndex = -1;
   private ElementReference Root, Trigger, Panel;
   private DotNetObjectReference<HarborlineUserMenu>? reference;
   private IJSObjectReference? module;
@@ -114,6 +114,7 @@
     if (string.IsNullOrWhiteSpace(Identity.Name)) throw new InvalidOperationException("user-menu-name-required");
     if (Items.Where(item=>item.Kind!=UserMenuEntryKind.Separator).GroupBy(item=>item.Id,StringComparer.Ordinal).Any(group=>group.Count()>1)) throw new InvalidOperationException("duplicate-user-menu-item-id");
     if (Items.Any(item=>item.Kind==UserMenuEntryKind.Action && (string.IsNullOrWhiteSpace(item.Label)||item.ActivateAsync is null) || item.Kind==UserMenuEntryKind.Link && (string.IsNullOrWhiteSpace(item.Label)||string.IsNullOrWhiteSpace(item.Destination)) || item.Kind==UserMenuEntryKind.Custom && item.Content is null)) throw new InvalidOperationException("invalid-user-menu-entry");
+    if (!RovingEntries.Any(entry => entry.index == activeIndex)) activeIndex = RovingEntries.Select(entry => entry.index).DefaultIfEmpty(-1).First();
   }
 
   private static bool Disabled(UserMenuEntry item) => item.Disabled || item.Kind == UserMenuEntryKind.Link && !HarborlineSafeUrl.IsAllowed(item.Destination);
@@ -126,7 +127,7 @@
   private async Task RequestAsync(bool next,bool restoreFocus)
   {
     if(CurrentOpen==next)return;
-    if(next)activeIndex=EnabledMenuItems.FirstOrDefault().index;else restoreFocusOnClose=restoreFocus;
+    if(next)activeIndex=RovingEntries.Select(entry=>entry.index).DefaultIfEmpty(-1).First();else restoreFocusOnClose=restoreFocus;
     if(Open is null)_localOpen=next;
     await OpenChanged.InvokeAsync(next);
     await InvokeAsync(StateHasChanged);
@@ -193,8 +194,10 @@
     var imported=module;
     var outside=outsideId;outsideId=0;var keys=keysId;keysId=0;var placed=placedId;placedId=0;
     if(imported is null)return;
-    async Task Release(string operation,long id){if(id==0)return;try{await imported.InvokeVoidAsync(operation,id);}catch(JSDisconnectedException){}catch(OperationCanceledException){}}
-    await Release("disposeOutside",outside);await Release("disposeKeys",keys);await Release("unplace",placed);
+    async Task Release(Func<ValueTask> release,long id){if(id==0)return;try{await release();}catch(JSDisconnectedException){}catch(OperationCanceledException){}}
+    await Release(()=>imported.InvokeVoidAsync("disposeOutside",outside),outside);
+    await Release(()=>imported.InvokeVoidAsync("disposeKeys",keys),keys);
+    await Release(()=>imported.InvokeVoidAsync("unplace",placed),placed);
   }
   public async ValueTask DisposeAsync()
   {

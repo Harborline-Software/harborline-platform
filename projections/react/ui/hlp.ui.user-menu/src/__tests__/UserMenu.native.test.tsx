@@ -1,10 +1,23 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { UserMenu, userInitials, type UserMenuItem } from '../UserMenu'
 
 const identity = { name: 'Ada Byron Lovelace', email: 'ada@example.test', role: 'Analyst' }
 
 describe('UserMenu React projection', () => {
+  it('renders the initial roving stop before effects run', () => {
+    const html = renderToStaticMarkup(<UserMenu identity={identity} defaultOpen items={[{ id: 'disabled', kind: 'action', label: 'Disabled', disabled: true, onActivate: vi.fn() }, { id: 'unsafe', kind: 'link', label: 'Unsafe', destination: 'javascript:void(0)' }, { id: 'safe', kind: 'link', label: 'Safe', destination: '/safe' }]} />)
+    const root = document.createElement('div')
+    root.innerHTML = html
+    expect(root.querySelector('[data-hl-item="safe"]')).toHaveAttribute('tabindex', '0')
+  })
+  it('starts an initially open menu at the first enabled safe item', async () => {
+    render(<UserMenu identity={identity} defaultOpen items={[{ id: 'disabled', kind: 'action', label: 'Disabled', disabled: true, onActivate: vi.fn() }, { id: 'unsafe', kind: 'link', label: 'Unsafe', destination: 'javascript:void(0)' }, { id: 'safe', kind: 'link', label: 'Safe', destination: '/safe' }]} />)
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Safe' })).toHaveAttribute('tabindex', '0'))
+    expect(screen.getByRole('menuitem', { name: 'Disabled' })).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('menuitem', { name: 'Unsafe' })).toHaveAttribute('tabindex', '-1')
+  })
   it('uses native tab order and shared attributes in custom menus', () => {
     render(<UserMenu identity={identity} defaultOpen items={[{ id: 'custom', kind: 'custom', content: 'Custom' }, { id: 'action', kind: 'action', label: 'Action', onActivate: vi.fn() }, { id: 'disabled', kind: 'action', label: 'Disabled', disabled: true, onActivate: vi.fn() }]} />)
     expect(screen.getByText('Custom')).toHaveAttribute('data-hl-item', 'custom')

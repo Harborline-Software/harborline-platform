@@ -8,6 +8,10 @@ import { Avatar, avatarInitials } from '../Avatar'
 import { qualityCases } from './fixtures'
 
 describe('Avatar React projection', () => {
+  it('omits the presence label when presence is none', () => {
+    const { container } = render(<Avatar name="Ada Lovelace" presence="none" presenceLabel="Away" />)
+    expect(container.querySelector('.hl-avatar')).toHaveAttribute('aria-label', 'Ada Lovelace')
+  })
   it('applies the shared image URL policy', () => {
     const cases: { url: string; allowed: boolean }[] = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.ui.safe-url/fixtures.json'), 'utf8'))
     for (const { url, allowed } of cases) {

@@ -161,6 +161,7 @@ export function UserMenu({
   const surfaceId = React.useId()
   const simpleItems = items.filter((item): item is UserMenuActionItem | UserMenuLinkItem => item.kind === 'action' || item.kind === 'link')
   const enabledIds = [...simpleItems.filter(item => !item.disabled && (item.kind !== 'link' || safeUrl(item.destination))).map(item => item.id), ...(onSignOut ? ['__sign-out'] : [])]
+  const activeId = focusId !== null && enabledIds.includes(focusId) ? focusId : enabledIds[0]
 
   const requestOpen = React.useCallback((next: boolean, restoreFocus = false) => {
     if (controlledOpen === undefined) setLocalOpen(next)
@@ -278,7 +279,7 @@ export function UserMenu({
               const common = {
                 ref: (element: HTMLElement | null) => { if (element) itemRefs.current.set(item.id, element); else itemRefs.current.delete(item.id) },
                 role: customPattern ? undefined : 'menuitem',
-                tabIndex: disabled ? -1 : customPattern ? undefined : focusId === item.id ? 0 : -1,
+                tabIndex: disabled ? -1 : customPattern ? undefined : activeId === item.id ? 0 : -1,
                 'aria-disabled': disabled || undefined,
                 'data-hl-item': item.id,
                 onFocus: () => setFocusId(item.id),
@@ -287,7 +288,7 @@ export function UserMenu({
               if (item.kind === 'link') return <a {...common} key={item.id} href={disabled ? undefined : item.destination} onClick={event => { if (disabled) event.preventDefault(); else closeAfterSelection(item.closeOnSelect) }}>{content}</a>
               return <button {...common} key={item.id} type="button" disabled={item.disabled} onClick={() => activateAction(item)}>{content}</button>
             })}
-            {onSignOut ? <button ref={element => { if (element) itemRefs.current.set('__sign-out', element); else itemRefs.current.delete('__sign-out') }} type="button" role={customPattern ? undefined : 'menuitem'} tabIndex={customPattern ? undefined : focusId === '__sign-out' ? 0 : -1} className="hl-user-menu__item hl-user-menu__sign-out" onFocus={() => setFocusId('__sign-out')} onClick={() => { onSignOut(); requestOpen(false, true) }}>{labels.signOut}</button> : null}
+            {onSignOut ? <button ref={element => { if (element) itemRefs.current.set('__sign-out', element); else itemRefs.current.delete('__sign-out') }} type="button" role={customPattern ? undefined : 'menuitem'} tabIndex={customPattern ? undefined : activeId === '__sign-out' ? 0 : -1} className="hl-user-menu__item hl-user-menu__sign-out" onFocus={() => setFocusId('__sign-out')} onClick={() => { onSignOut(); requestOpen(false, true) }}>{labels.signOut}</button> : null}
           </div>
         </div>
       ) : null}

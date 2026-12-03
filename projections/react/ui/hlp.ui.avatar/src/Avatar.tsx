@@ -54,7 +54,7 @@ export function Avatar({
   if (image.src !== src) setImage({ src, failed: false })
   if (!name.trim()) throw new Error('avatar-name-required')
   const showImage = safeUrl(src, true) && !(image.src === src && image.failed)
-  const label = presenceLabel?.trim() ? `${name}, ${presenceLabel}` : name
+  const label = presence !== 'none' && presenceLabel?.trim() ? `${name}, ${presenceLabel}` : name
 
   return (
     <span
