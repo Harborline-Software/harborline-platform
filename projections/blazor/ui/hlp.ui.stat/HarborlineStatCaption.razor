@@ -1,6 +1,6 @@
 @namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
 @inherits HarborlineComponentBase
-<div class="@CombineClasses("hl-stat__caption")" style="@NullIfEmpty(CombineStyles())" data-direction="@(Direction == StatDirection.None ? null : Direction.ToString().ToLowerInvariant())" data-tone="@(Tone == StatTone.Neutral ? null : Tone.ToString().ToLowerInvariant())" @attributes="AdditionalAttributes">@if (Path is not null) {<svg class="hl-stat__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="@Path"></path></svg>}@ChildContent</div>
+<div class="@CombineClasses("hl-stat__caption")" style="@CombineStyles()" data-direction="@(Direction == StatDirection.None ? null : Direction.ToString().ToLowerInvariant())" data-tone="@(Tone == StatTone.Neutral ? null : Tone.ToString().ToLowerInvariant())" @attributes="AdditionalAttributes">@if (Path is not null) {<svg class="hl-stat__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="@Path"></path></svg>}@ChildContent</div>
 @code {
     /// <summary>Which way the figure moved. Draws a decorative icon; the caption text still states the change.</summary>
     [Parameter] public StatDirection Direction { get; set; } = StatDirection.None;
@@ -8,5 +8,4 @@
     [Parameter] public StatTone Tone { get; set; } = StatTone.Neutral;
     [Parameter] public RenderFragment? ChildContent { get; set; }
     private string? Path => Direction switch { StatDirection.Up => "M8 13V3M4 7l4-4 4 4", StatDirection.Down => "M8 3v10M4 9l4 4 4-4", StatDirection.Flat => "M3 8h10", _ => null };
-    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 }
