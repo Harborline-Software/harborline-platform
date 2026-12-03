@@ -21,7 +21,7 @@ import { fixture, sharedCases } from './fixtures'
 const css = () => readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
 
 type Layout = { unit: number; totalCells: number; counts: Record<string, number>; wideColumns?: number; narrowColumns?: number; firstCells?: string[] }
-type Input = { segments: WaffleSegment[]; unit?: number; maxCells?: number; label?: string; selectedKey?: string }
+type Input = { segments: WaffleSegment[]; unit?: number; maxCells?: number; label?: string; selectedKey?: string | null }
 
 function checkLayout(id: string) {
   const { input, expected } = fixture(sharedCases, id)
@@ -73,6 +73,10 @@ describe('WaffleChart shared fixtures', () => {
     const { input, expected } = fixture(sharedCases, 'waffle-chart.unit-steps')
     const units = (input.totals as number[]).map(total => computeWaffle([{ key: 'a', label: 'A', value: total, tone: 'neutral' }], { maxCells: Number(input.maxCells) }).unit)
     expect(units).toEqual(expected.units)
+    const large = input.large as { total: number; maxCells: number }
+    const want = expected.large as { unit: number; totalCells: number }
+    const layout = computeWaffle([{ key: 'a', label: 'A', value: large.total, tone: 'neutral' }], { maxCells: large.maxCells })
+    expect([layout.unit, layout.totalCells]).toEqual([want.unit, want.totalCells])
   })
 
   it('waffle-chart.columns', () => {
@@ -139,6 +143,9 @@ describe('WaffleChart shared fixtures', () => {
     expect(onSegmentSelect.mock.calls.map(call => call[0])).toEqual([expected.pressFirstCell, expected.pressSelectedPill])
     const cell = container.querySelector('.hl-waffle-chart__cell')!
     expect(cell.hasAttribute('tabindex') || cell.tagName === 'BUTTON').toBe(expected.cellsFocusable)
+    expect(container.querySelectorAll(".hl-waffle-chart__legend-item[data-selected='true']")).toHaveLength(Number(expected.selectedPills))
+    const { container: plain } = render(<Full segments={(input as Input).segments} selectedKey={String(input.selectedKey)} />)
+    expect(plain.querySelectorAll(".hl-waffle-chart__legend-item[data-selected='true']")).toHaveLength(Number(expected.selectedPills))
   })
 
   it('waffle-chart.keyboard', () => {
@@ -156,6 +163,10 @@ describe('WaffleChart shared fixtures', () => {
     expect(name()).toBe(expected.home)
     rerender(<Full segments={segments} selectedKey={String(expected.selectedKey)} onSegmentSelect={() => {}} />)
     expect(pills(container).map(pill => pill.getAttribute('tabindex'))).toEqual(expected.selectedTabStops)
+    // Pressing the selected pill clears the selection and keeps the tab stop on the pressed pill.
+    fireEvent.click(pills(container)[(expected.selectedTabStops as string[]).indexOf('0')])
+    rerender(<Full segments={segments} selectedKey={null} onSegmentSelect={() => {}} />)
+    expect(pills(container).map(pill => pill.getAttribute('tabindex'))).toEqual(expected.deselectTabStops)
     rerender(<div dir="rtl"><Full segments={segments} onSegmentSelect={() => {}} /></div>)
     pills(container)[0].focus()
     fireEvent.keyDown(pills(container)[0], { key: 'ArrowLeft' })
@@ -189,6 +200,9 @@ describe('WaffleChart shared fixtures', () => {
     expect(css()).toContain(String(expected.animation))
     expect(css().slice(css().indexOf('@media (prefers-reduced-motion: reduce)'))).toContain(String(expected.reducedMotionRule))
     expect(css()).toContain(String(expected.dimmed))
+    expect(css().slice(css().indexOf('@media (prefers-reduced-motion: reduce)'))).toContain(String(expected.reducedMotionPill))
+    expect(css()).toContain(String(expected.dimmedPill))
+    expect(css()).toContain(String(expected.legendText))
   })
 
   it('waffle-chart.invalid-input', () => {

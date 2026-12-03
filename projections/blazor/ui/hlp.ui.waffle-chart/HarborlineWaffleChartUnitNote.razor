@@ -7,5 +7,5 @@
 @code {
     [CascadingParameter] private HarborlineWaffleChart Chart { get; set; } = default!;
     /// <summary>The consumer's words for the unit, such as unit => @@&lt;text&gt;1 cell = @@unit records&lt;/text&gt;.</summary>
-    [Parameter, EditorRequired] public RenderFragment<int> ChildContent { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<long> ChildContent { get; set; } = default!;
 }

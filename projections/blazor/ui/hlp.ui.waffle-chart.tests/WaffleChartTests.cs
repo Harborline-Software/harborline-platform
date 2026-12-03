@@ -45,6 +45,29 @@ public sealed class WaffleChartTests : BunitContext
         Assert.Equal(["2 NO WORK ORDER", "1 OPEN"], cut.FindAll(".hl-waffle-chart__legend-item").Select(item => item.TextContent).ToArray());
     }
 
+    [Fact]
+    public void TheFieldReadsTheSegmentsOncePerRenderWhateverTheCellCount()
+    {
+        int Reads(int value)
+        {
+            var segments = new CountingSegments([new("a", "A", value, WaffleTone.Neutral), new("b", "B", 1, WaffleTone.Info)]);
+            var cut = Render<HarborlineWaffleChart>(p => p.Add(x => x.Segments, segments).Add(x => x.Label, "Records"));
+            segments.Reads = 0;
+            cut.Render(p => p.Add(x => x.Label, "Records").AddChildContent<HarborlineWaffleChartField>());
+            return segments.Reads;
+        }
+        Assert.Equal(Reads(1), Reads(150));
+    }
+
+    private sealed class CountingSegments(WaffleSegment[] items) : IReadOnlyList<WaffleSegment>
+    {
+        public int Reads { get; set; }
+        public WaffleSegment this[int index] { get { Reads++; return items[index]; } }
+        public int Count => items.Length;
+        public IEnumerator<WaffleSegment> GetEnumerator() { Reads++; return ((IEnumerable<WaffleSegment>)items).GetEnumerator(); }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.waffle-chart")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.waffle-chart", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
@@ -64,7 +87,7 @@ public sealed class WaffleChartTests : BunitContext
             if (maxCells is not null) p.Add(x => x.MaxCells, maxCells.Value);
             if (onSelect is not null) p.Add(x => x.SelectedKeyChanged, onSelect);
             p.AddChildContent<HarborlineWaffleChartHeader>(h => h.AddChildContent<HarborlineWaffleChartCount>().AddChildContent(" records by work status"))
-                .AddChildContent<HarborlineWaffleChartUnitNote>(n => n.Add(x => x.ChildContent, (int unit) => (RenderFragment)(b => b.AddContent(0, $"1 cell = {unit} records"))))
+                .AddChildContent<HarborlineWaffleChartUnitNote>(n => n.Add(x => x.ChildContent, (long unit) => (RenderFragment)(b => b.AddContent(0, $"1 cell = {unit} records"))))
                 .AddChildContent<HarborlineWaffleChartLegend>(l => l.Add(x => x.Label, "Select a work status"))
                 .AddChildContent<HarborlineWaffleChartField>()
                 .AddChildContent<HarborlineWaffleChartEmpty>(e => e.AddChildContent(empty));
@@ -99,7 +122,11 @@ public sealed class WaffleChartTests : BunitContext
             {
                 var units = input.GetProperty("totals").EnumerateArray()
                     .Select(total => WaffleChartLayout.ComputeWaffle([new WaffleSegment("a", "A", total.GetInt32(), WaffleTone.Neutral)], maxCells: input.GetProperty("maxCells").GetInt32()).Unit).ToArray();
-                Assert.Equal(Ints(expected.GetProperty("units")), units);
+                Assert.Equal(expected.GetProperty("units").EnumerateArray().Select(value => value.GetInt64()).ToArray(), units);
+                var large = input.GetProperty("large");
+                var layout = WaffleChartLayout.ComputeWaffle([new WaffleSegment("a", "A", large.GetProperty("total").GetInt32(), WaffleTone.Neutral)], maxCells: large.GetProperty("maxCells").GetInt32());
+                Assert.Equal(expected.GetProperty("large").GetProperty("unit").GetInt64(), layout.Unit);
+                Assert.Equal(expected.GetProperty("large").GetProperty("totalCells").GetInt32(), layout.TotalCells);
                 return;
             }
             case "waffle-chart.columns":
@@ -148,6 +175,9 @@ public sealed class WaffleChartTests : BunitContext
                 Assert.Equal([expected.GetProperty("pressFirstCell").GetString(), null], requested);
                 var cell = cut.Find(".hl-waffle-chart__cell");
                 Assert.Equal(expected.GetProperty("cellsFocusable").GetBoolean(), cell.HasAttribute("tabindex") || cell.TagName == "BUTTON");
+                Assert.Equal(expected.GetProperty("selectedPills").GetInt32(), cut.FindAll(".hl-waffle-chart__legend-item[data-selected='true']").Count);
+                var plain = Full(Segments(input.GetProperty("segments")), selectedKey: input.GetProperty("selectedKey").GetString());
+                Assert.Equal(expected.GetProperty("selectedPills").GetInt32(), plain.FindAll(".hl-waffle-chart__legend-item[data-selected='true']").Count);
                 return;
             }
             case "waffle-chart.keyboard":
@@ -165,6 +195,10 @@ public sealed class WaffleChartTests : BunitContext
                 Assert.Equal(expected.GetProperty("home").GetString(), Active());
                 var selected = Full(segments, selectedKey: expected.GetProperty("selectedKey").GetString(), onSelect: _ => { });
                 Assert.Equal(Strings(expected.GetProperty("selectedTabStops")), selected.FindAll(".hl-waffle-chart__legend-item").Select(pill => pill.GetAttribute("tabindex")).ToArray());
+                // Pressing the selected pill clears the selection and keeps the tab stop on the pressed pill.
+                selected.FindAll(".hl-waffle-chart__legend-item")[Array.IndexOf(Strings(expected.GetProperty("selectedTabStops")), "0")].Click();
+                selected.Render(p => p.Add(x => x.SelectedKey, null));
+                Assert.Equal(Strings(expected.GetProperty("deselectTabStops")), selected.FindAll(".hl-waffle-chart__legend-item").Select(pill => pill.GetAttribute("tabindex")).ToArray());
                 var rtl = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "ar-SA").Add(x => x.Direction, "rtl")
                     .AddChildContent<HarborlineWaffleChart>(c => c.Add(x => x.Segments, segments).Add(x => x.Label, "Records").Add(x => x.SelectedKeyChanged, (string? _) => { })
                         .AddChildContent<HarborlineWaffleChartLegend>(l => l.Add(x => x.Label, "Status"))));
@@ -199,6 +233,9 @@ public sealed class WaffleChartTests : BunitContext
                 Assert.Contains(expected.GetProperty("animation").GetString()!, css, StringComparison.Ordinal);
                 Assert.Contains(expected.GetProperty("reducedMotionRule").GetString()!, css[css.IndexOf("@media (prefers-reduced-motion: reduce)", StringComparison.Ordinal)..], StringComparison.Ordinal);
                 Assert.Contains(expected.GetProperty("dimmed").GetString()!, css, StringComparison.Ordinal);
+                Assert.Contains(expected.GetProperty("reducedMotionPill").GetString()!, css[css.IndexOf("@media (prefers-reduced-motion: reduce)", StringComparison.Ordinal)..], StringComparison.Ordinal);
+                Assert.Contains(expected.GetProperty("dimmedPill").GetString()!, css, StringComparison.Ordinal);
+                Assert.Contains(expected.GetProperty("legendText").GetString()!, css, StringComparison.Ordinal);
                 return;
             }
             case "waffle-chart.invalid-input":

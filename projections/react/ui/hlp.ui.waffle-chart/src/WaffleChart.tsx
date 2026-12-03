@@ -103,19 +103,19 @@ export interface WaffleChartLegendProps extends Omit<React.HTMLAttributes<HTMLDi
   children?: (segment: WaffleSegment) => React.ReactNode
 }
 
-const LegendContext = React.createContext<{ active: string | undefined; move: (from: HTMLElement, key: string) => void }>({ active: undefined, move: () => {} })
+const LegendContext = React.createContext<{ active: string | undefined; move: (from: HTMLElement, key: string, under?: string | null) => void }>({ active: undefined, move: () => {} })
 
 /** One pill per segment. With a select handler the pills are toggle buttons with one tab stop and arrow-key movement. */
 export function WaffleChartLegend({ label, children, className, ...attributes }: WaffleChartLegendProps) {
   const model = useChart('WaffleChartLegend')
-  // The arrow-moved tab stop holds until the selection changes; then the selected pill (else the first) is the tab stop.
-  const [focused, setFocused] = React.useState<{ key: string; under?: string | null }>()
+  // The moved or pressed tab stop holds under the selection it expects; once the selection differs, the selected pill (else the first) is the tab stop.
+  const [focused, setFocused] = React.useState<{ key: string; under: string | null }>()
   const keys = model.segments.map(segment => segment.key)
   const selected = keys.includes(model.selectedKey ?? '') ? model.selectedKey! : undefined
-  const active = focused && focused.under === model.selectedKey && keys.includes(focused.key) ? focused.key : selected ?? keys[0]
+  const active = focused && focused.under === (model.selectedKey ?? null) && keys.includes(focused.key) ? focused.key : selected ?? keys[0]
   const group = React.useRef<HTMLDivElement>(null)
-  const move = React.useCallback((from: HTMLElement, key: string) => {
-    setFocused({ key, under: model.selectedKey })
+  const move = React.useCallback((from: HTMLElement, key: string, under = model.selectedKey ?? null) => {
+    setFocused({ key, under })
     const target = [...(group.current?.querySelectorAll<HTMLElement>('.hl-waffle-chart__legend-item') ?? [])][keys.indexOf(key)]
     if (target && target !== from) target.focus()
   }, [keys, model.selectedKey])
@@ -139,7 +139,7 @@ export function WaffleChartLegendItem({ segment, children, className, ...attribu
     <span aria-hidden="true" className="hl-waffle-chart__swatch" />
     <span className="hl-waffle-chart__legend-text"><span className="hl-waffle-chart__legend-count">{format(segment.value)}</span>{' '}{children ?? segment.label}</span>
   </>
-  const common = { ...attributes, className: classes('hl-waffle-chart__legend-item', className), 'data-pattern': patternOf(segment), 'data-tone': segment.tone }
+  const common = { ...attributes, className: classes('hl-waffle-chart__legend-item', className), 'data-pattern': patternOf(segment), 'data-selected': model.selectedKey === segment.key ? 'true' : undefined, 'data-tone': segment.tone }
   if (!model.select) return <span {...common}>{content}</span>
   const select = model.select
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
@@ -155,7 +155,7 @@ export function WaffleChartLegendItem({ segment, children, className, ...attribu
   return <button
     {...common}
     aria-pressed={model.selectedKey === segment.key}
-    onClick={event => { move(event.currentTarget, segment.key); select(segment.key) }}
+    onClick={event => { move(event.currentTarget, segment.key, model.selectedKey === segment.key ? null : segment.key); select(segment.key) }}
     onKeyDown={onKeyDown}
     tabIndex={active === segment.key ? 0 : -1}
     type="button"

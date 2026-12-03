@@ -92,7 +92,7 @@ button.hl-waffle-chart__legend-item { cursor: pointer; }
 button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-muted); }
 .hl-waffle-chart__legend-item[aria-pressed='true'] { background: color-mix(in srgb, var(--hl-waffle-chart-ink) 8%, transparent); border-color: var(--hl-waffle-chart-ink); }
 .hl-waffle-chart__legend-item:focus-visible { outline: 2px solid var(--hl-focus, var(--hl-waffle-chart-ink)); outline-offset: 2px; }
-.hl-waffle-chart__legend-text { white-space: nowrap; }
+.hl-waffle-chart__legend-text { min-inline-size: 0; overflow-wrap: anywhere; }
 .hl-waffle-chart__legend-count { font-variant-numeric: tabular-nums; font-weight: 700; }
 
 .hl-waffle-chart__swatch {
@@ -124,7 +124,7 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
 
 /* With a selection, everything else dims. */
 .hl-waffle-chart[data-selection='true'] .hl-waffle-chart__cell:not([data-selected='true']),
-.hl-waffle-chart[data-selection='true'] .hl-waffle-chart__legend-item:not([aria-pressed='true']) {
+.hl-waffle-chart[data-selection='true'] .hl-waffle-chart__legend-item:not([data-selected='true']) {
   opacity: 0.35;
 }
 
@@ -160,4 +160,5 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
 
 @media (prefers-reduced-motion: reduce) {
   .hl-waffle-chart__cell { animation: none; transition: none; }
+  .hl-waffle-chart__legend-item { transition: none; }
 }

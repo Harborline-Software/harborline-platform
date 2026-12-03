@@ -44,7 +44,7 @@ public sealed record WaffleSegment(string Key, string Label, int Value, WaffleTo
 /// <param name="TotalCells">How many cells are drawn.</param>
 /// <param name="Cells">One segment key per cell, in fill order.</param>
 /// <param name="Counts">Cells per segment key.</param>
-public sealed record WaffleLayout(int Unit, int Columns, int TotalCells, IReadOnlyList<string> Cells, IReadOnlyDictionary<string, int> Counts);
+public sealed record WaffleLayout(long Unit, int Columns, int TotalCells, IReadOnlyList<string> Cells, IReadOnlyDictionary<string, int> Counts);
 
 /// <summary>The waffle's only layout rule, pure and shared with the React host through conformance/hlp.ui.waffle-chart.</summary>
 public static class WaffleChartLayout
@@ -70,7 +70,7 @@ public static class WaffleChartLayout
         var scaled = ScaleUnit(sum, unit, maxCells);
         var target = (int)((sum + scaled - 1) / scaled);
         // Largest remainder: floors, then one more cell for the largest remainders, earlier segment first on ties.
-        var counts = segments.Select(segment => segment.Value / scaled).ToArray();
+        var counts = segments.Select(segment => (int)(segment.Value / scaled)).ToArray();
         var remainders = segments.Select(segment => segment.Value % scaled).ToArray();
         var missing = target - counts.Sum();
         foreach (var index in Enumerable.Range(0, segments.Count).Where(index => remainders[index] > 0).OrderByDescending(index => remainders[index]).ThenBy(index => index))
@@ -96,14 +96,15 @@ public static class WaffleChartLayout
             segments.Select((segment, index) => (segment.Key, counts[index])).ToDictionary(pair => pair.Key, pair => pair.Item2, StringComparer.Ordinal));
     }
 
-    private static int ScaleUnit(long sum, int unit, int maxCells)
+    // Long throughout: a large sum under a small maxCells needs a unit past int.MaxValue, as the React host's numbers allow.
+    private static long ScaleUnit(long sum, int unit, int maxCells)
     {
         if ((sum + unit - 1) / unit <= maxCells) return unit;
         for (long decade = 1; ; decade *= 10)
             foreach (var step in new[] { 1, 2, 5 })
             {
                 var candidate = step * decade;
-                if (candidate >= unit && (sum + candidate - 1) / candidate <= maxCells) return (int)candidate;
+                if (candidate >= unit && (sum + candidate - 1) / candidate <= maxCells) return candidate;
             }
     }
 

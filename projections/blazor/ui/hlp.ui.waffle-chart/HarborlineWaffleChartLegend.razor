@@ -14,7 +14,7 @@
     /// <summary>Renders each segment; defaults to a HarborlineWaffleChartLegendItem.</summary>
     [Parameter] public RenderFragment<WaffleSegment>? ChildContent { get; set; }
 
-    // The arrow-moved tab stop holds until the selection changes; then the selected pill (else the first) is the tab stop.
+    // The moved or pressed tab stop holds under the selection it expects; once the selection differs, the selected pill (else the first) is the tab stop.
     private (string Key, string? Under)? focused;
     private readonly Dictionary<string, ElementReference> pills = new(StringComparer.Ordinal);
 
@@ -32,7 +32,7 @@
 
     internal async Task Press(string key)
     {
-        focused = (key, Chart.SelectedKey);
+        focused = (key, key == Chart.SelectedKey ? null : key);
         await Chart.Select(key);
     }
 
