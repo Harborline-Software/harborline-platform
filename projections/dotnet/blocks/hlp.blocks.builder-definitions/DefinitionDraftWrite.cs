@@ -15,6 +15,9 @@ public interface IDefinitionDraftStore
     /// <summary>The definition kind this store admits, for example <c>booking.resource</c>.</summary>
     string Kind { get; }
 
+    /// <summary>The form authorized to capture this kind.</summary>
+    string FormId { get; }
+
     /// <summary>Admits and stores the draft body under the expected revision and returns the new revision.</summary>
     ValueTask<string> WriteDraftAsync(string id, string? expectedRevision, JsonElement body, CancellationToken cancellationToken = default);
 }
@@ -59,6 +62,9 @@ public static class DefinitionDraftWriteCodes
     /// <summary>No store admits the requested kind.</summary>
     public const string KindUnknown = "definition.draft.kind_unknown";
 
+    /// <summary>The form is not bound to the requested kind.</summary>
+    public const string FormMismatch = "definition.draft.form_mismatch";
+
     /// <summary>The expected revision is present but not a canonical decimal Int64 string.</summary>
     public const string RevisionNotCanonical = "definition.draft.revision_not_canonical";
 }
@@ -88,6 +94,8 @@ public sealed class DefinitionDraftWrite
         ArgumentNullException.ThrowIfNull(request);
         if (!stores.TryGetValue(request.Kind, out var store))
             return Refused("/kind", DefinitionDraftWriteCodes.KindUnknown);
+        if (!string.Equals(request.FormId, store.FormId, StringComparison.Ordinal))
+            return Refused("/formId", DefinitionDraftWriteCodes.FormMismatch);
         if (!IsCanonicalRevision(request.ExpectedRevision))
             return Refused("/expectedRevision", DefinitionDraftWriteCodes.RevisionNotCanonical);
 

@@ -13,6 +13,21 @@ public sealed class DefinitionDraftWriteTests
     private const string Form = "booking.resource.form";
 
     [Fact]
+    public async Task A_form_for_another_kind_is_refused_before_evaluation()
+    {
+        var form = new PruningForm();
+        var store = new RecordingStore("booking.resource");
+        using var candidate = JsonDocument.Parse("{}");
+
+        var result = await new DefinitionDraftWrite(form, [store]).WriteAsync(new("booking.resource", "north-berth", null, "reports.definition.form", candidate));
+
+        Assert.False(result.Validation.IsValid);
+        Assert.Equal(("/formId", "definition.draft.form_mismatch"), (Assert.Single(result.Validation.Errors).JsonPointer, result.Validation.Errors[0].Code.Value));
+        Assert.Equal(0, form.Calls);
+        Assert.Null(store.Received);
+    }
+
+    [Fact]
     public void Empty_refusal_reasons_are_rejected()
     {
         Assert.Throws<ArgumentException>(() => DefinitionDraftWrite.ToValidationResult(DefinitionAdmissionPhase.Author, []));
@@ -132,6 +147,7 @@ public sealed class DefinitionDraftWriteTests
     private sealed class RecordingStore(string kind) : IDefinitionDraftStore
     {
         public string Kind => kind;
+        public string FormId => Form;
         public string Revision { get; init; } = "1";
         public DefinitionRefusalException? Refusal { get; init; }
         public (string Id, string? ExpectedRevision, string Body)? Received { get; private set; }
