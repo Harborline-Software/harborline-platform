@@ -37,6 +37,8 @@
   padding-inline: 0.625rem;
 }
 
+.hl-conversation-list__group--collapsible > .hl-conversation-list__heading { padding-inline: 0.375rem; }
+
 .hl-conversation-list__toggle {
   align-items: center;
   background: none;
