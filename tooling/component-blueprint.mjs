@@ -35,6 +35,7 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
   if (parts.length === 0) errors.push('parts must list at least one part')
   const partIds = new Set()
   for (const part of parts) {
+    if (typeof part.id !== 'string' || !part.id.trim()) errors.push('part id must be a nonblank string')
     if (partIds.has(part.id)) errors.push(`part id ${part.id} is duplicated`)
     partIds.add(part.id)
     for (const field of ['selector', 'name', 'react', 'blazor', 'note']) {
@@ -43,6 +44,7 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
   }
   const measureIds = new Set()
   for (const measure of blueprint.measure ?? []) {
+    if (typeof measure.id !== 'string' || !measure.id.trim()) errors.push('measure id must be a nonblank string')
     if (measureIds.has(measure.id)) errors.push(`measure id ${measure.id} is duplicated`)
     measureIds.add(measure.id)
     if (!partIds.has(measure.part)) errors.push(`measure ${measure.id} names unknown part ${measure.part}`)
@@ -55,6 +57,7 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
   for (const group of SPECIMEN_GROUPS) {
     const seen = new Set()
     for (const specimen of blueprint.specimens?.[group] ?? []) {
+      if (typeof specimen.id !== 'string' || !specimen.id.trim()) errors.push(`specimen ${group} id must be a nonblank string`)
       if (seen.has(specimen.id)) errors.push(`specimen ${group}/${specimen.id} is duplicated`)
       seen.add(specimen.id)
       if (specimen.scenario !== undefined && !scenarios.has(specimen.scenario)) errors.push(`specimen ${group}/${specimen.id} names unknown scenario ${specimen.scenario}`)
@@ -269,7 +272,7 @@ export function writeBlueprints(root, outDirectory = resolve(root, 'gallery/blue
 if (import.meta.main) {
   const argv = process.argv.slice(2)
   const outIndex = argv.indexOf('--out')
-  const root = resolve(argv.find((argument, index) => !argument.startsWith('--') && index !== outIndex + 1) ?? `${import.meta.dirname}/..`)
+  const root = resolve(argv.find((argument, index) => !argument.startsWith('--') && (outIndex < 0 || index !== outIndex + 1)) ?? `${import.meta.dirname}/..`)
   const written = writeBlueprints(root, outIndex >= 0 ? resolve(argv[outIndex + 1]) : undefined)
   process.stdout.write(`component blueprints: ${written.join(', ')}\n`)
 }

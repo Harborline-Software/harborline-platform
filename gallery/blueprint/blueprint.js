@@ -279,9 +279,12 @@
   function renderMeasures(root, data, host, result, peer) {
     var other = host === 'react' ? 'blazor' : 'react'
     var differs = 0
+    var incomplete = peer && (data.parts.some(function (part) { return !result.parts[part.id] || !peer.parts[part.id] }) ||
+      result.missingSpecimens.length || result.unexpectedSpecimens.length || peer.missingSpecimens.length || peer.unexpectedSpecimens.length)
     var rows = data.measure.map(function (m, index) {
       var mine = result.values[m.id], theirs = peer && peer.values[m.id]
       var delta = peer && mine !== undefined && theirs !== undefined ? round(mine - theirs) : null
+      if (peer && (mine === undefined || theirs === undefined)) incomplete = true
       if (delta) differs += 1
       var part = data.parts.find(function (p) { return p.id === m.part })
       return '<tr' + (delta ? ' data-bp-differs' : '') + '>' + td('<b>' + String.fromCharCode(97 + index) + '</b>') + td(esc(m.label)) +
@@ -298,14 +301,14 @@
       (result.missingSpecimens.length || result.unexpectedSpecimens.length ? '<p class="bp-note">Specimens out of step with blueprint.json: missing ' +
         esc(result.missingSpecimens.join(', ') || 'none') + '; unexpected ' + esc(result.unexpectedSpecimens.join(', ') || 'none') + '.</p>' : '') +
       (peer === undefined ? '' : peer === null ? '<p class="bp-note">The other gallery did not answer, so its column is empty. Start both galleries, or name its origin with ?blueprintPeer=.</p>'
-        : differs ? '<p class="bp-note">' + differs + ' measurement(s) differ between the two galleries.</p>' : '')
+        : incomplete ? '<p class="bp-note">A part, specimen, or measurement is missing or unexpected.</p>' : differs ? '<p class="bp-note">' + differs + ' measurement(s) differ between the two galleries.</p>' : '')
     data.parts.forEach(function (part) {
       var found = root.querySelector('[data-bp-part="' + part.id + '"]')
       if (found && !result.parts[part.id]) found.innerHTML = '<span class="bp-missing">not found in this host</span>'
     })
     el.setAttribute('data-bp-result', JSON.stringify(result))
     el.setAttribute('data-bp-state', 'ready')
-    el.setAttribute('data-bp-peer', peer === undefined ? 'pending' : peer === null ? 'unreachable' : differs ? 'differ' : 'match')
+    el.setAttribute('data-bp-peer', peer === undefined ? 'pending' : peer === null ? 'unreachable' : differs || incomplete ? 'differ' : 'match')
   }
 
   // ---- the other gallery ------------------------------------------------------------------------
@@ -361,7 +364,7 @@
 
   function stable(root, data) {
     var last = null, tries = 0
-    return new Promise(function (done) {
+    return new Promise(function (done, fail) {
       (function again() {
         settle().then(function () {
           var now = measure(root, data)
@@ -369,7 +372,7 @@
           if (key === last || ++tries >= 12) return done(now)
           last = key
           setTimeout(again, 250)
-        })
+        }).catch(fail)
       })()
     })
   }
@@ -421,8 +424,7 @@
         })
       })
       .catch(function (error) {
-        fill(root, 'title', '<p class="bp-note">The blueprint data for ' + esc(moduleId) + ' did not load (' + esc(error.message) +
-          '). Run the gallery through npm run gallery, which generates gallery/blueprint/generated/.</p>')
+        fill(root, 'title', '<p class="bp-note">The blueprint data for ' + esc(moduleId) + ' could not be displayed (' + esc(error.message) + '). Check the blueprint data and gallery setup.</p>')
       })
   }
 

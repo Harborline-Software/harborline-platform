@@ -30,7 +30,8 @@ async function openPlate(page: Page, projection: Projection, index: StoryIndex, 
   expect(entry, `${projection}: ${folder} / ${name}`).toBeDefined()
   const plate = name.slice(0, 2)
   const ready = page.locator(`[data-bp-fill="${plate}:code"][data-bp-state="ready"]`)
-  await openWithSubresourceRetry(page, `${bases[projection]}/iframe.html?id=${encodeURIComponent(entry!.id)}&viewMode=story`, bases[projection],
+  const peer = projection === 'react' ? bases.blazor : bases.react
+  await openWithSubresourceRetry(page, `${bases[projection]}/iframe.html?id=${encodeURIComponent(entry!.id)}&viewMode=story&blueprintPeer=${encodeURIComponent(peer)}`, bases[projection],
     timeout => expect(ready).toBeAttached({ timeout }), 40_000)
   return JSON.parse((await ready.getAttribute('data-bp-result'))!) as Result
 }
@@ -72,3 +73,10 @@ for (const moduleId of modules) {
     }
   })
 }
+
+test('openPlate names the opposite gallery origin', async ({ page }) => {
+  await page.route('**/iframe.html**', route => route.fulfill({ contentType: 'text/html', body: '<div data-bp-fill="A1:code" data-bp-state="ready" data-bp-result="{}"></div>' }))
+  const index: StoryIndex = { entries: { example: { id: 'example', title: 'Example/Blueprint', name: 'A1 Anatomy', type: 'story' } } }
+  await openPlate(page, 'react', index, 'Example/Blueprint', 'A1 Anatomy')
+  expect(new URL(page.url()).searchParams.get('blueprintPeer')).toBe(bases.blazor)
+})

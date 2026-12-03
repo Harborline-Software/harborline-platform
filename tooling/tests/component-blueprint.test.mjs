@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import {readdirSync, existsSync} from 'node:fs'
+import {readdirSync, existsSync, mkdtempSync, mkdirSync, rmSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {tmpdir} from 'node:os'
 import {resolve} from 'node:path'
 import test from 'node:test'
 
@@ -147,4 +149,25 @@ test('the generated Chart blueprint carries the interface refusals and the quali
     && entry.meaning === 'updates: 96; latest state visible; stale series: 0'))
   const legend = chart.api.blazor[0].props.find(prop => prop.name === 'ShowLegend')
   assert.deepEqual(legend, {name: 'ShowLegend', type: 'bool', values: [], required: false, default: 'true'})
+})
+
+
+test('IDs must be nonblank strings in every group', () => {
+  for (const select of [b => b.parts[0], b => b.measure[0], b => b.specimens.states[0], b => b.specimens.variants[0], b => b.specimens.containers[0]]) {
+    for (const id of [undefined, '', '  ', 42]) {
+      const blueprint = valid()
+      select(blueprint).id = id
+      assert.ok(blueprintErrors(blueprint, context).some(error => error.includes('id must be a nonblank string')))
+    }
+  }
+})
+
+test('CLI uses the positional root without --out', () => {
+  const fixture = mkdtempSync(resolve(tmpdir(), 'blueprint-root-'))
+  try {
+    mkdirSync(resolve(fixture, 'specs/modules/ui'), {recursive: true})
+    const output = execFileSync(process.execPath, [resolve(root, 'tooling/component-blueprint.mjs'), fixture], {encoding: 'utf8'})
+    assert.equal(output, 'component blueprints: \n')
+    assert.ok(existsSync(resolve(fixture, 'gallery/blueprint/generated')))
+  } finally { rmSync(fixture, {recursive: true, force: true}) }
 })
