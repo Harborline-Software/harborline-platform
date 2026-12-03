@@ -10,7 +10,7 @@
     "conformance/hlp.ui.tooltip/fixtures.yaml": "decddc6e277e5ac0618a8f08f7875da314e0d863517f521a3e14c9aa05d37aec",
     "conformance/hlp.ui.tooltip/quality-fixtures.yaml": "eabb6ebfa0c9d9786fcdd278ba3b4c5ded3af0b61afb1e195e09ead0b060fa19",
     "conformance/hlp.ui.tooltip/runners/run-shared.mjs": "50b77026a830a5702f7f5a0c6349af0341892700c59f188efc90b2a96c2b9c2d",
-    "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltip.razor": "395ff7bc963d9ac0817aa8b611dcd84b18cac527ff54b4bd4727636125165626",
+    "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltip.razor": "ccca46fecf0e305639f5493ec438d782e4202af467725c98faa98b817dd99982",
     "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltipTrigger.razor": "5536153da29180f2996edc77ff0ae8eda165f927d51e22a1f81f5b2b4d82f509",
     "projections/blazor/ui/hlp.ui.tooltip/TooltipTypes.cs": "0f1d4443c8d8e253fbe43cc3e025a3f8d6e5e9c8a62931c1569f34e6cad6e683",
     "projections/blazor/ui/hlp.ui.tooltip/wwwroot/tooltip.js": "12d6c9d2837eb9362ed291b456e099b343942b3487491cc18ea58ab9e71a4407",

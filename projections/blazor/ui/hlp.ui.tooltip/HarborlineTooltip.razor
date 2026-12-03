@@ -110,7 +110,7 @@
         if (disposed) await DisposeAsync();
     }
 
-    /// <summary>Escape pressed on the trigger or anywhere on the page while the tooltip is open (reported by tooltip.js).</summary>
+    /// <summary>tooltip.js reports an Escape pressed on the trigger or anywhere on the page while the tooltip shows.</summary>
     [JSInvokable] public Task OnEscapeKey() => InvokeAsync(DismissAsync);
 
     private async Task ReleaseAsync()
