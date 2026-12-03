@@ -29,4 +29,11 @@ describe('Badge revision-1', () => {
     expect(outsideForcedColours).toContain('.hl-badge--outline.hl-badge--dashed{border-style:dashed}')
     expect(outsideForcedColours).not.toMatch(/(^|[},])\.hl-badge--dashed\{/)
   })
+
+  it('dashes only an outlined badge in forced colours', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const forcedColours = css.slice(css.indexOf('@media (forced-colors:active)'))
+    expect(forcedColours).toContain('.hl-badge--outline.hl-badge--dashed{border-style:dashed}')
+    expect(forcedColours).not.toMatch(/(^|[{},])\.hl-badge--dashed\{/)
+  })
 })

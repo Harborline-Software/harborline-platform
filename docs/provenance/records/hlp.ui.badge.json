@@ -13,7 +13,7 @@
     "projections/blazor/ui/hlp.ui.badge/BadgeTypes.cs": "12faf97351a3a78f123047359affe0bb7037edc32814ea91356f14334bb979d8",
     "projections/blazor/ui/hlp.ui.badge/HarborlineBadge.razor": "5d904e83434cdc722cdc8adbea7ecbbcf2e1afcde78cfa9efbe5b9be663ea8bc",
     "projections/react/ui/hlp.ui.badge/src/Badge.tsx": "4e119a8925c18545ed8d92d0ce017777499092cfadd1cd0c4bcd3ca5f070f5ed",
-    "projections/react/ui/hlp.ui.badge/src/__tests__/Badge.test.tsx": "d12e4f745bb0c52509502104c382242b82db90b86c1f80dc5e12719b9c5ca547",
+    "projections/react/ui/hlp.ui.badge/src/__tests__/Badge.test.tsx": "e1eb0e74c54d6bc5834fb340a3c12a4fdd773dfddccb3a2a4d1da3fb27bbd6e1",
     "projections/react/ui/hlp.ui.badge/src/index.ts": "bbcfc09a1c8e5250b6c7cb92329801e2095460c012c8520ec2d0258b8185ff1b",
     "projections/react/ui/hlp.ui.badge/src/test-setup.ts": "977afde26bba6a51325908cd7713cbfdc87d18f06b78b237c8f364c44864b7de",
     "projections/react/ui/hlp.ui.badge/tsconfig.build.json": "93b6d33a3b99f92b3da0b06cee624397695c9f72870bef171cf2b4abb3700f56",
@@ -21,7 +21,7 @@
     "specs/modules/ui/hlp.ui.badge/interface.yaml": "b870bc2db2d9006b8968bc79de96cacce4c73ebed634f60079b4a1608435e950",
     "specs/modules/ui/hlp.ui.badge/quality.yaml": "cde7aa3da7f2ebd61b2e4aeac036b6be62be362308a824faba0a40854fa93fb4",
     "specs/modules/ui/hlp.ui.badge/scenarios.json": "48bc23bb008131100866ca08ca5c2448e5690f90be77603acae81614a65a5943",
-    "specs/modules/ui/hlp.ui.badge/style.css": "62ceb3c4f3444495923c6a7c59968ae01eea4c30b8e362d43e968dc38d1d23bf"
+    "specs/modules/ui/hlp.ui.badge/style.css": "adf8f79f1b2b34df469f08b53c399d7a4c25630fa92db505c477f81ca65e3936"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

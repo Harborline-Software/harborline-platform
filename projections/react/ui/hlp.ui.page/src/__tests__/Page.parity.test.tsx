@@ -18,4 +18,10 @@ describe('Page projection parity markup', () => {
     const { container } = render(<Page title="Campus tasks" subtitle={null} actions={null}>Body</Page>)
     expect(container.innerHTML).toBe('<div class="hl-page"><header class="hl-page__header" data-hl-sticky="true"><div class="hl-page__heading-copy"><h1 class="hl-page__title">Campus tasks</h1></div></header><section tabindex="0" class="hl-page__body" data-hl-padding="md">Body</section></div>')
   })
+
+  it('omits wrappers for boolean slots', () => {
+    const { container } = render(<Page title="Campus tasks" subtitle={false} actions={false}>Body</Page>)
+    expect(container.querySelector('.hl-page__subtitle')).toBeNull()
+    expect(container.querySelector('.hl-page__actions')).toBeNull()
+  })
 })

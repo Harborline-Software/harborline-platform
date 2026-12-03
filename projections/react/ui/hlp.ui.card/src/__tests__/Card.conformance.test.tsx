@@ -126,6 +126,13 @@ describe('Card revision-1 shared fixtures', () => {
     expect(screen.getByText('Footer')).toHaveClass('hl-card__footer')
   })
 
+  it('card.header-slots selected link and clamp boundaries', () => {
+    render(<Card selected><CardTitle href="#access">Access</CardTitle><CardDescription lines={1}>One</CardDescription><CardDescription lines={3}>Three</CardDescription></Card>)
+    expect(screen.getByRole('link', { name: 'Access' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByText('One')).toHaveAttribute('data-hl-clamp', '1')
+    expect(screen.getByText('Three')).toHaveAttribute('data-hl-clamp', '3')
+  })
+
   it('card.host-attributes', () => {
     fixture(sharedCases, 'card.host-attributes')
     render(<Card className="consumer" data-case="card" data-testid="card"><CardContent>Body</CardContent></Card>)

@@ -33,9 +33,9 @@ export function Page({
       <header className="hl-page__header" data-hl-sticky={sticky || undefined}>
         <div className="hl-page__heading-copy">
           <Heading className="hl-page__title">{title}</Heading>
-          {subtitle == null ? null : <div className="hl-page__subtitle">{subtitle}</div>}
+          {subtitle == null || typeof subtitle === 'boolean' ? null : <div className="hl-page__subtitle">{subtitle}</div>}
         </div>
-        {actions == null ? null : <div className="hl-page__actions">{actions}</div>}
+        {actions == null || typeof actions === 'boolean' ? null : <div className="hl-page__actions">{actions}</div>}
       </header>
       <section tabIndex={0} className={cn('hl-page__body', bodyClassName)} data-hl-padding={bodyPadding}>{children}</section>
     </div>

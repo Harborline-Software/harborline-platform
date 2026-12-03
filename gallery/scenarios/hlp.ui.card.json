@@ -164,7 +164,9 @@
         "card.frame-treatments",
         "card.region-composition"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "Media leads the header; the body holds a headline figure with a toned caption, toned rows and an overflow line.",
         "environment": {
@@ -194,7 +196,9 @@
         "card.header-slots",
         "card.frame-treatments"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "An interactive card stretches its title link across the frame; the thumbnail is media, the icon buttons are header actions, and the description clamps to two lines. Hover a card or tab to an action to see the states.",
         "environment": {
@@ -223,7 +227,9 @@
       "sourceCaseIds": [
         "card.region-composition"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "Plain cards hold a big value, a Chart sparkline with its change, and a definition term with an inline link.",
         "environment": {
@@ -252,7 +258,9 @@
       "sourceCaseIds": [
         "card.region-composition"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "A figure, Badge legend and segmented bar, and a second card with a waffle.",
         "environment": {
@@ -282,7 +290,9 @@
         "card.region-composition",
         "card.heading-level"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "A titled card holding a list of linked rows; each row shows its hover state.",
         "environment": {
@@ -312,7 +322,9 @@
         "card.region-composition",
         "card.heading-level"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "Bar lists side by side, and small multiples on one scale.",
         "environment": {
@@ -342,7 +354,9 @@
         "card.header-slots",
         "card.frame-treatments"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "Interactive cards with avatar media, a title link, a one-line clamped description, a status Badge in the actions, and one selected card.",
         "environment": {
@@ -372,7 +386,9 @@
         "card.frame-treatments",
         "card.header-slots"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
       "content": {
         "blurb": "Toned cards with a top accent, avatar media, an overline, a title link, an avatar stack, Badge facts and a Collapsible in the footer. Hover for the accent glow.",
         "environment": {

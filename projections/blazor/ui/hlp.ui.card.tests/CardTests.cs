@@ -45,6 +45,18 @@ public sealed class CardTests : BunitContext
     }
 
     [Fact]
+    public void SelectedLinkAndClampBoundaries()
+    {
+        var cut = Render<HarborlineCard>(p => p.Add(x => x.Selected, true)
+            .AddChildContent<HarborlineCardTitle>(t => t.Add(x => x.Href, "#access").AddChildContent("Access"))
+            .AddChildContent<HarborlineCardDescription>(d => d.Add(x => x.Lines, 1).AddChildContent("One"))
+            .AddChildContent<HarborlineCardDescription>(d => d.Add(x => x.Lines, 3).AddChildContent("Three")));
+        Assert.Equal("true", cut.Find("a").GetAttribute("aria-current"));
+        Assert.Equal("1", cut.FindAll(".hl-card__description")[0].GetAttribute("data-hl-clamp"));
+        Assert.Equal("3", cut.FindAll(".hl-card__description")[1].GetAttribute("data-hl-clamp"));
+    }
+
+    [Fact]
     public void PlainRegionsOmitOptionalAttributes()
     {
         Render<HarborlineCardMedia>(p => p.AddChildContent("M")).MarkupMatches("<div class=\"hl-card__media\">M</div>");
