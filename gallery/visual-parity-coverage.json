@@ -572,6 +572,14 @@
         "spotlight.results"
       ]
     },
+    "hlp.ui.stat": {
+      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
+      "uncompared": [
+        "stat.area-summaries",
+        "stat.kpi-strip",
+        "stat.metric-tiles"
+      ]
+    },
     "hlp.ui.switch-field": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [

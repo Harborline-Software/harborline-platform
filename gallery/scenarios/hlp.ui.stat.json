@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.stat",
+  "sourceFixture": "conformance/hlp.ui.stat/fixtures.yaml",
+  "qualityFixture": "conformance/hlp.ui.stat/quality-fixtures.yaml",
+  "galleryInterface": {
+    "probeAttribute": "data-gallery-probe",
+    "scenarioAttribute": "data-gallery-scenario",
+    "projectionTitles": {
+      "react": "Platform/Stat",
+      "blazor": "Platform/Stat"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "stat.metric-tiles",
+      "name": "Metric tiles",
+      "surface": "defaults",
+      "sourceCaseIds": [
+        "stat.parts",
+        "stat.sizes",
+        "stat.caption-direction",
+        "stat.tabular-figures",
+        "stat.trend-slot",
+        "stat.accessible-text"
+      ],
+      "sourceQualityCaseIds": [
+        "stat.quality.reading-order",
+        "stat.quality.not-colour-alone",
+        "stat.quality.tokens"
+      ],
+      "content": {
+        "blurb": "Large stats in cards: the value, a trend slot with its 4-week change beside it, and the label underneath, which can hold a link.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Card><CardContent><Stat size=\"lg\"><StatValue>$19.0M</StatValue><StatLabel>Equipment and infrastructure value</StatLabel><StatCaption direction=\"up\">up $26k in 4 weeks</StatCaption><StatTrend><span className=\"hl-gallery-stat-trend\" aria-hidden=\"true\" /></StatTrend></Stat></CardContent></Card>",
+            "blazor": "<HarborlineCard><HarborlineCardContent><HarborlineStat Size=\"StatSize.Lg\"><HarborlineStatValue>$19.0M</HarborlineStatValue><HarborlineStatLabel>Equipment and infrastructure value</HarborlineStatLabel><HarborlineStatCaption Direction=\"StatDirection.Up\">up $26k in 4 weeks</HarborlineStatCaption><HarborlineStatTrend><span class=\"hl-gallery-stat-trend\" aria-hidden=\"true\"></span></HarborlineStatTrend></HarborlineStat></HarborlineCardContent></HarborlineCard>",
+            "rationale": "The closed control vocabulary has no stat control; each scenario renders Stat parts directly inside Cards. The body shows one representative tile; the story renders every tile from the same data in both hosts."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "stat.area-summaries",
+      "name": "Area summaries",
+      "surface": "long-content",
+      "sourceCaseIds": [
+        "stat.parts",
+        "stat.caption-tone",
+        "stat.host-attributes"
+      ],
+      "sourceQualityCaseIds": [
+        "stat.quality.reflow",
+        "stat.quality.caller-content"
+      ],
+      "content": {
+        "blurb": "Large stats with a toned caption and no direction beside the value: decisions waiting in danger, coverage in neutral.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Card><CardContent><Stat size=\"lg\"><StatValue>3</StatValue><StatLabel>Fund</StatLabel><StatCaption tone=\"danger\">decisions waiting</StatCaption></Stat></CardContent></Card>",
+            "blazor": "<HarborlineCard><HarborlineCardContent><HarborlineStat Size=\"StatSize.Lg\"><HarborlineStatValue>3</HarborlineStatValue><HarborlineStatLabel>Fund</HarborlineStatLabel><HarborlineStatCaption Tone=\"StatTone.Danger\">decisions waiting</HarborlineStatCaption></HarborlineStat></HarborlineCardContent></HarborlineCard>",
+            "rationale": "The closed control vocabulary has no stat control; each scenario renders Stat parts directly inside Cards. The body shows one representative tile; the story renders every tile from the same data in both hosts."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "stat.kpi-strip",
+      "name": "KPI strip",
+      "surface": "kpi-strip",
+      "sourceCaseIds": [
+        "stat.caption-direction",
+        "stat.caption-tone",
+        "stat.direction-independent-of-tone",
+        "stat.tabular-figures"
+      ],
+      "sourceQualityCaseIds": [
+        "stat.quality.not-colour-alone",
+        "stat.quality.light-dark"
+      ],
+      "content": {
+        "blurb": "A strip of medium stats with a trend slot and a 4-week change; direction and tone are independent, so more overdue work is up and danger while a smaller backlog is down and success.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Card padding=\"sm\"><CardContent><Stat><StatValue>12</StatValue><StatLabel>Overdue</StatLabel><StatCaption direction=\"up\" tone=\"danger\">up 3 in 4 weeks</StatCaption><StatTrend><span className=\"hl-gallery-stat-trend\" aria-hidden=\"true\" /></StatTrend></Stat></CardContent></Card>",
+            "blazor": "<HarborlineCard Padding=\"CardPadding.Small\"><HarborlineCardContent><HarborlineStat><HarborlineStatValue>12</HarborlineStatValue><HarborlineStatLabel>Overdue</HarborlineStatLabel><HarborlineStatCaption Direction=\"StatDirection.Up\" Tone=\"StatTone.Danger\">up 3 in 4 weeks</HarborlineStatCaption><HarborlineStatTrend><span class=\"hl-gallery-stat-trend\" aria-hidden=\"true\"></span></HarborlineStatTrend></HarborlineStat></HarborlineCardContent></HarborlineCard>",
+            "rationale": "The closed control vocabulary has no stat control; each scenario renders Stat parts directly inside Cards. The body shows one representative tile; the story renders every tile from the same data in both hosts."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "stat.rtl-theme",
+      "name": "RTL and theme",
+      "surface": "rtl-theme",
+      "sourceCaseIds": [
+        "stat.projection-equivalence",
+        "stat.accessible-text"
+      ],
+      "sourceQualityCaseIds": [
+        "stat.quality.rtl",
+        "stat.quality.light-dark",
+        "stat.quality.forced-colors",
+        "stat.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Arabic captions in a right-to-left dark theme; the grid areas mirror and the direction icons keep their meaning.",
+        "environment": {
+          "locale": "ar-SA",
+          "direction": "rtl",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Card padding=\"sm\"><CardContent><Stat><StatValue>12</StatValue><StatLabel>أعمال متأخرة</StatLabel><StatCaption direction=\"up\" tone=\"danger\">ارتفاع 3 في 4 أسابيع</StatCaption><StatTrend><span className=\"hl-gallery-stat-trend\" aria-hidden=\"true\" /></StatTrend></Stat></CardContent></Card>",
+            "blazor": "<HarborlineCard Padding=\"CardPadding.Small\"><HarborlineCardContent><HarborlineStat><HarborlineStatValue>12</HarborlineStatValue><HarborlineStatLabel>أعمال متأخرة</HarborlineStatLabel><HarborlineStatCaption Direction=\"StatDirection.Up\" Tone=\"StatTone.Danger\">ارتفاع 3 في 4 أسابيع</HarborlineStatCaption><HarborlineStatTrend><span class=\"hl-gallery-stat-trend\" aria-hidden=\"true\"></span></HarborlineStatTrend></HarborlineStat></HarborlineCardContent></HarborlineCard>",
+            "rationale": "The closed control vocabulary has no stat control; each scenario renders Stat parts directly inside Cards. The body shows one representative tile; the story renders every tile from the same data in both hosts."
+          }
+        ],
+        "footer": []
+      }
+    }
+  ]
+}
