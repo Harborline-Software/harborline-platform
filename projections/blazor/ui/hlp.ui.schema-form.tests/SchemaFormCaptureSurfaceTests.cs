@@ -126,6 +126,83 @@ public sealed class SchemaFormCaptureSurfaceTests : BunitContext
         Assert.Contains("Read-only note", cut.Find("#name").Closest(".hl-form-field")!.TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_new_host_result_that_is_still_invalid_does_not_refocus_the_summary()
+    {
+        static SchemaFormValidationResult Refusal() => new(false, [new("", "Host form refusal")]);
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, Form([Section("s", [Field("name", "Name")])]))
+            .Add(component => component.Validation, Refusal())
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(Refusal())));
+        cut.WaitForAssertion(() => Assert.Equal(1, FocusCalls()));
+
+        cut.Render(parameters => parameters.Add(component => component.Validation, Refusal()));
+        Assert.Equal(1, FocusCalls());
+
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => Assert.Equal(2, FocusCalls()));
+    }
+
+    [Fact]
+    public void A_parameter_change_does_not_reenumerate_an_unplaceable_result()
+    {
+        var errors = new CountingErrors([new("/name", "Refused")]);
+        var view = Form([Section("s", [Field("name", "Name")])]);
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, view)
+            .Add(component => component.Values, new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = "Room" })
+            .Add(component => component.Validation, new SchemaFormValidationResult(true, errors))
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+        var before = errors.Enumerations;
+
+        cut.Render(parameters => parameters.Add(component => component.Values,
+            new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = "Room 1" }));
+
+        Assert.Equal(before, errors.Enumerations);
+    }
+
+    private int FocusCalls() => JSInterop.Invocations.Count(invocation =>
+        invocation.Identifier.Contains("focus", StringComparison.OrdinalIgnoreCase));
+
+    private sealed class CountingErrors(IReadOnlyList<SchemaFormValidationError> inner) : IReadOnlyList<SchemaFormValidationError>
+    {
+        public int Enumerations { get; private set; }
+        public int Count => inner.Count;
+        public SchemaFormValidationError this[int index] => inner[index];
+
+        public IEnumerator<SchemaFormValidationError> GetEnumerator()
+        {
+            Enumerations++;
+            return inner.GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
+    public void A_severity_outside_the_contract_fails_closed_and_blocks()
+    {
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, Form([Section("s", [Field("name", "Name")])]))
+            .Add(component => component.InitialValues, new Dictionary<string, object?> { ["name"] = "Room" })
+            .Add(component => component.Validation, new SchemaFormValidationResult(false, [new("/name", "Unknown severity refusal", Severity: "notice")]))
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+        Assert.Equal("Unknown severity refusal", cut.Find("#name-error").TextContent);
+        Assert.Empty(cut.FindAll(".hl-schema-form__note"));
+    }
+
+    [Fact]
+    public void A_note_at_a_field_describes_its_control()
+    {
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, Form([Section("s", [Field("name", "Name") with { HelpText = Text("Shown on the board") }])]))
+            .Add(component => component.InitialValues, new Dictionary<string, object?> { ["name"] = "Room" })
+            .Add(component => component.Validation, new SchemaFormValidationResult(true, [new("/name", "Name is unusually long", Severity: "warn")]))
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+        Assert.Equal("name-hint name-note-0", cut.Find("input[name='name']").GetAttribute("aria-describedby"));
+        Assert.Equal("Name is unusually long", cut.Find("#name-note-0").TextContent);
+    }
+
     [Fact(DisplayName = "schema-form.intent-action")]
     public void Intent_actions_follow_the_host_action_state()
     {
