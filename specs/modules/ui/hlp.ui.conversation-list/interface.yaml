@@ -1,25 +1,28 @@
 {
   "schemaVersion":1,
   "moduleId":"hlp.ui.conversation-list",
-  "interfaceRevision":1,
-  "semantics":{"operation":"render conversation history, select a row, and choreograph optional new, rename, and confirmed-delete actions","observableOutput":"A named semantic list, active-row state, inline rename or delete-confirm mode, and exactly-once caller events."},
+  "interfaceRevision":2,
+  "semantics":{"operation":"compose grouped conversation threads from caller-owned parts: a thin root, headed groups, and selectable items with kind icon, title, time, preview, status, unread count, and a sibling actions slot","observableOutput":"Named plain lists under group headings, one aria-current item, exactly-once select events, state and unread modifiers, and identical markup in both projections."},
   "sourceSurface":{"repository":"shipyard","commit":"a5036ff8b500e0d857d7e0a698408e7cf7f6cf31","path":"packages/ui-react/src/components/ai/ConversationList.tsx","blob":"1bfb43b568ce59ace932d991057aca85f10b5989","capturedExports":["ConversationList","ConversationListProps","ConversationSummary","ConversationListLabels"]},
-  "dependencies":["hlp.ui.cn","hlp.ui.default-strings","hlp.ui.locale-provider"],
+  "designSource":"Harness v7 prototype Conversations navigator: thrRow (v7-tr, is-hot, is-done, is-unread, is-cur, v7-th-ic, v7-th-name, v7-th-when, v7-th-last, v7-th-st, v7-th-un, v7-th-more) and thrList group sections (v7-ts, v7-ts-h, v7-trs).",
+  "revisionNotes":"Revision 2 replaces the revision 1 data-array API (conversations, activeId, onSelect, onNew, onRename, onDelete, labels) with composed parts. The built-in heading, New button, empty text, inline rename and confirmed delete are removed: the pane frame owns the heading and its actions, the platform EmptyState covers an empty list, and row commands go through the caller's actions slot. No consumer of revision 1 exists outside this module's own gallery stories and the package-consumer fixture.",
+  "dependencies":["hlp.ui.badge","hlp.ui.cn","hlp.ui.default-strings","hlp.ui.locale-provider"],
   "invariants":[
-    "Rows use plain list/listitem semantics because each row may contain multiple independently focusable controls.",
-    "The active row marks only its select button with aria-current true.",
-    "Select and new actions invoke exactly once; controls are absent when their callbacks are absent.",
-    "Rename selects the existing title, trims submitted text, ignores blank or unchanged values, commits on submit or blur, and cancels on Escape.",
-    "Delete requires an inline confirmation step; confirm receives focus, Cancel or Escape restores delete-trigger focus, and no destructive callback fires before confirm.",
-    "Only one row mode is active per row and opening a mode does not invoke select; leaving rename restores focus to its trigger or row select.",
-    "Row action controls remain in keyboard order even when visually deferred until hover or focus-within.",
-    "Heading, empty, new, rename, delete, confirm, cancel, and title-qualified action labels are localizable and direction-aware.",
-    "Caller order, ids, timestamp display text, and previews are preserved without persistence or date formatting."
+    "The root is a plain container carrying hl-conversation-list and the locale direction; it owns no heading, label, empty state, or data array.",
+    "A group renders its caller-owned heading as an h3 and a plain ul whose accessible name is that heading through aria-labelledby; a group without a heading is an error.",
+    "An item is a plain li holding one native select button and, when the caller supplies an actions slot, a sibling hl-conversation-list__actions container; interactive controls are never nested inside the select button.",
+    "Only the current item's select button carries aria-current true, and its li additionally carries hl-conversation-list__item--active.",
+    "Select invokes the item's callback exactly once per activation through the native button (click, Enter, Space).",
+    "Item state is one of open, waiting, or settled (default open); waiting adds hl-conversation-list__item--waiting and settled adds hl-conversation-list__item--settled. State is styling only: the caller conveys it in text through the group heading or the Status part, never by colour alone.",
+    "A positive unreadCount adds hl-conversation-list__item--unread and renders a platform Badge inside hl-conversation-list__meta at the end of the select button, holding the count hidden from assistive technology and a localized ai.conversations.unread label with {count}; zero or absent renders no meta.",
+    "The Icon part is decorative (aria-hidden true); Title, Time, Preview, and Status render caller content verbatim in caller order without truncating it in the DOM; the stylesheet ellipsizes the title to two lines and the preview to one.",
+    "The actions slot stays in keyboard order after the select button even while it is visually revealed only on hover or focus-within.",
+    "Both projections emit the same element tree, classes, and attributes for the same composition; only generated id values differ."
   ],
-  "errors":[{"code":"duplicate-conversation-id","when":"Two summaries use the same id."},{"code":"accessible-heading-required","when":"The effective heading is empty."}],
-  "performance":{"operation":"O(n) rendering for n conversation summaries","maximumFixtureItems":500},
+  "errors":[{"code":"group-heading-required","when":"A group has no heading content."},{"code":"unread-count-invalid","when":"unreadCount is negative or not an integer."}],
+  "performance":{"operation":"O(n) rendering for n items","maximumFixtureItems":500},
   "presentation":{"disposition":"visual"},
   "cases":[
-    {"id":"conversation-list.empty"},{"id":"conversation-list.rows"},{"id":"conversation-list.active"},{"id":"conversation-list.select"},{"id":"conversation-list.optional-actions"},{"id":"conversation-list.new"},{"id":"conversation-list.rename-commit"},{"id":"conversation-list.rename-cancel"},{"id":"conversation-list.rename-noop"},{"id":"conversation-list.delete-confirm"},{"id":"conversation-list.delete-cancel"},{"id":"conversation-list.keyboard-order"},{"id":"conversation-list.localization-rtl"},{"id":"conversation-list.invalid-input"},{"id":"conversation-list.row-classes"}
+    {"id":"conversation-list.groups"},{"id":"conversation-list.current"},{"id":"conversation-list.select"},{"id":"conversation-list.parts"},{"id":"conversation-list.state"},{"id":"conversation-list.status"},{"id":"conversation-list.unread"},{"id":"conversation-list.actions"},{"id":"conversation-list.keyboard-order"},{"id":"conversation-list.localization-rtl"},{"id":"conversation-list.invalid-input"},{"id":"conversation-list.row-classes"},{"id":"conversation-list.markup"}
   ]
 }
