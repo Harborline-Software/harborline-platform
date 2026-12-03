@@ -41,7 +41,7 @@ function ContentFixture() {
 function WithCardFixture() {
   return <div style={{ height: 360, minWidth: 0 }}>
     <Page title="Campus tasks" subtitle="Open work at North campus" actions={<button type="button">New task</button>}>
-      <Card><CardHeader><CardTitle as="h3">Inspection summary</CardTitle></CardHeader><CardContent>Three rooms remain ready for review.</CardContent></Card>
+      <Card><CardHeader><CardTitle as="h2">Inspection summary</CardTitle></CardHeader><CardContent>Three rooms remain ready for review.</CardContent></Card>
     </Page>
   </div>
 }
