@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Collapsible } from '../Collapsible'
+import { canonicalMarkup } from './canonical'
 import { fixture, sharedCases } from './fixtures'
 
 describe('Collapsible shared fixtures', () => {
@@ -107,5 +108,75 @@ describe('Collapsible shared fixtures', () => {
     expect(trigger).toHaveAttribute('aria-controls', region.id)
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     expect(region).toHaveTextContent('Content')
+  })
+
+  it('collapsible.title-content', () => {
+    const { input, expected } = fixture(sharedCases, 'collapsible.title-content') as unknown as {
+      input: { titleText: string, elementText: string }, expected: { titleChildTag: string, titleText: string, regionNamedByTitle: boolean }
+    }
+    render(<Collapsible defaultOpen title={<>{input.titleText}<strong>{input.elementText}</strong></>}>Content</Collapsible>)
+    const title = document.querySelector('.hl-collapsible__title')!
+    expect(title.querySelector('*')!.tagName).toBe(expected.titleChildTag)
+    expect(title.textContent).toBe(expected.titleText)
+    expect(document.querySelector('[role=region]')!.getAttribute('aria-labelledby') === title.id).toBe(expected.regionNamedByTitle)
+    expect(document.querySelector('button')!.getAttribute('aria-labelledby')).toBe(title.id)
+  })
+
+  it('collapsible.heading-level', () => {
+    const { input, expected } = fixture(sharedCases, 'collapsible.heading-level') as unknown as {
+      input: { title: string, headingLevel: 3, levels: (2 | 6)[] }
+      expected: { headingTag: string, headingClass: string, triggerParentTag: string, actionsInsideHeading: boolean, otherTags: string[], withoutLevelHeadings: number }
+    }
+    const { unmount } = render(<Collapsible headerActions={<button type="button">Act</button>} headingLevel={input.headingLevel} title={input.title}>Content</Collapsible>)
+    const heading = document.querySelector('.hl-collapsible__heading')!
+    expect(heading.tagName).toBe(expected.headingTag)
+    expect(heading).toHaveClass(expected.headingClass)
+    expect(screen.getByRole('button', { name: input.title }).parentElement!.tagName).toBe(expected.triggerParentTag)
+    expect(heading.querySelector('.hl-collapsible__actions') !== null).toBe(expected.actionsInsideHeading)
+    unmount()
+    expect(input.levels.map(level => {
+      const view = render(<Collapsible headingLevel={level} title={input.title}>Content</Collapsible>)
+      const tag = document.querySelector('.hl-collapsible__heading')!.tagName
+      view.unmount()
+      return tag
+    })).toEqual(expected.otherTags)
+    render(<Collapsible title={input.title}>Content</Collapsible>)
+    expect(document.querySelectorAll('h1, h2, h3, h4, h5, h6')).toHaveLength(expected.withoutLevelHeadings)
+  })
+
+  it('collapsible.heading-level-invalid', () => {
+    const { input, expected } = fixture(sharedCases, 'collapsible.heading-level-invalid') as unknown as { input: { headingLevels: number[] }, expected: { error: string } }
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const level of input.headingLevels) {
+      expect(() => render(<Collapsible headingLevel={level as 2} title="Settings">Content</Collapsible>)).toThrow(expected.error)
+    }
+    spy.mockRestore()
+  })
+
+  it('collapsible.markup', () => {
+    const { input, expected } = fixture(sharedCases, 'collapsible.markup') as unknown as { input: { title: string, headingLevel: 3, content: string }, expected: { canonical: string } }
+    const { container } = render(<Collapsible headingLevel={input.headingLevel} title={input.title}>{input.content}</Collapsible>)
+    expect(canonicalMarkup(container.firstElementChild!)).toBe(expected.canonical)
+  })
+
+  it('collapsible.blank-subtitle', () => {
+    const { input, expected } = fixture(sharedCases, 'collapsible.blank-subtitle') as unknown as { input: { title: string, subtitles: string[] }, expected: { subtitleSpans: number[], describedBy: boolean[] } }
+    const seen = input.subtitles.map(subtitle => {
+      const view = render(<Collapsible subtitle={subtitle} title={input.title}>Content</Collapsible>)
+      const result = [document.querySelectorAll('.hl-collapsible__subtitle').length, document.querySelector('button')!.hasAttribute('aria-describedby')] as const
+      view.unmount()
+      return result
+    })
+    expect(seen.map(([spans]) => spans)).toEqual(expected.subtitleSpans)
+    expect(seen.map(([, described]) => described)).toEqual(expected.describedBy)
+  })
+
+  it('collapsible.boolean-title', () => {
+    const { input, expected } = fixture(sharedCases, 'collapsible.boolean-title') as unknown as { input: { titles: boolean[], validRichTitle: number }, expected: { error: string, zeroTitleText: string } }
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const title of input.titles) expect(() => render(<Collapsible title={title}>Content</Collapsible>)).toThrow(expected.error)
+    spy.mockRestore()
+    render(<Collapsible title={input.validRichTitle}>Content</Collapsible>)
+    expect(document.querySelector('.hl-collapsible__title')!.textContent).toBe(expected.zeroTitleText)
   })
 })

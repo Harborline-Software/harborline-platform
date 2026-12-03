@@ -1,0 +1,41 @@
+@namespace Harborline.UIAdapters.Blazor.Tests
+@using Harborline.UIAdapters.Blazor.Components.AI
+@* A real Razor composition of the revision 2 parts, so the tests see the markup a page author's
+   Razor produces, mirroring the React lane's JSX for the same fixture case. *@
+<HarborlineConversationList>
+  @foreach (var group in Groups)
+  {
+    @if (group.Collapsible)
+    {
+      <HarborlineConversationListCollapsibleGroup Heading="@(group.Heading is null ? null : Text(group.Heading))" Open="group.Open" DefaultOpen="group.DefaultOpen" OpenChanged="@(open => OpenChanges.Add(open))">@Rows(group)</HarborlineConversationListCollapsibleGroup>
+    }
+    else
+    {
+      <HarborlineConversationListGroup Heading="@(group.Heading is null ? null : Text(group.Heading))">@Rows(group)</HarborlineConversationListGroup>
+    }
+  }
+</HarborlineConversationList>
+
+@code {
+  private RenderFragment Rows(HostGroup group) => @<text>
+      @foreach (var row in group.Rows)
+      {
+        <HarborlineConversationListItem @key="row.Id" Current="row.Current" State="row.State" OnSelect="@(() => Selected.Add(row.Id))" Actions="@(row.ActionLabel is null ? null : Action(row.ActionLabel))">
+          @if (row.Icon is not null) { <HarborlineConversationListIcon>@row.Icon</HarborlineConversationListIcon> }
+          <HarborlineConversationListTitle>@row.Title</HarborlineConversationListTitle>
+          @if (row.PinnedLabel is not null) { <HarborlineConversationListPinned>@row.PinnedLabel</HarborlineConversationListPinned> }
+          @if (row.Time is not null) { <HarborlineConversationListTime>@row.Time</HarborlineConversationListTime> }
+          @if (row.Preview is not null || row.Status is not null)
+          {
+            <HarborlineConversationListPreview>@if (row.Status is not null) { <HarborlineConversationListStatus>@row.Status</HarborlineConversationListStatus> }@row.Preview</HarborlineConversationListPreview>
+          }
+          @if (row.UnreadCount != 0) { <HarborlineConversationListUnread Count="row.UnreadCount">@row.UnreadLabel</HarborlineConversationListUnread> }
+        </HarborlineConversationListItem>
+      }
+  </text>;
+  [Parameter] public IReadOnlyList<HostGroup> Groups { get; set; } = [];
+  public List<string> Selected { get; } = [];
+  public List<bool> OpenChanges { get; } = [];
+  private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
+  private static RenderFragment Action(string label) => @<button type="button" aria-label="@label">⋯</button>;
+}

@@ -7,6 +7,11 @@ import {
   ActivityLog,
   Alert,
   Badge,
+  Stat,
+  StatCaption,
+  StatLabel,
+  StatTrend,
+  StatValue,
   Breadcrumb,
   Button,
   Chart,
@@ -26,6 +31,10 @@ import {
   Collapsible,
   ContextMenu,
   ConversationList,
+  ConversationListGroup,
+  ConversationListItem,
+  ConversationListTitle,
+  ConversationListUnread,
   DateField,
   DateTimeField,
   DataExportButton,
@@ -203,6 +212,15 @@ assert.match(waveThreeOneUi, /role="status"/)
 assert.match(waveThreeOneUi, /Pending/)
 assert.match(waveThreeOneUi, /aria-haspopup="menu"/)
 assert.match(waveThreeOneUi, /Loading records/)
+const statUi = renderToStaticMarkup(React.createElement(Stat, { size: 'lg' },
+  React.createElement(StatValue, null, '12'),
+  React.createElement(StatLabel, null, 'overdue'),
+  React.createElement(StatCaption, { direction: 'up', tone: 'danger' }, 'up 3 in 4 weeks'),
+  React.createElement(StatTrend, null, 'trend'),
+))
+assert.match(statUi, /<div class="hl-stat" data-size="lg"><div class="hl-stat__value">12<\/div>/)
+assert.match(statUi, /class="hl-stat__caption" data-direction="up" data-tone="danger"><svg class="hl-stat__icon"[^>]*aria-hidden="true"/)
+assert.match(statUi, /class="hl-stat__trend">trend</)
 assert.equal(createSideNavGroup('main', [{ id: 'home', label: 'Home' }]).items[0].id, 'home')
 
 const waveThreeTwoUi = renderToStaticMarkup(React.createElement('div', null,
@@ -216,16 +234,18 @@ const waveThreeTwoUi = renderToStaticMarkup(React.createElement('div', null,
     entries: [{ id: 'created', actor: 'Morgan', action: 'created the inspection', timestamp: 'Today', machineTimestamp: '2026-08-10T12:00:00Z' }],
   }),
   React.createElement(Chip, { removable: true, text: 'North Pier', onRemove() {} }),
-  React.createElement(ConversationList, {
-    conversations: [{ id: 'inspection-42', title: 'Inspection 42', timestamp: 'Today', preview: 'North Pier' }],
-    activeId: 'inspection-42',
-    onSelect() {},
-  }),
+  React.createElement(ConversationList, null,
+    React.createElement(ConversationListGroup, { heading: 'North Pier' },
+      React.createElement(ConversationListItem, { current: true, state: 'waiting', onSelect() {} },
+        React.createElement(ConversationListTitle, null, 'Inspection 42'),
+        React.createElement(ConversationListUnread, { count: 2 }, '2 unread')))),
 ))
 assert.match(waveThreeTwoUi, /aria-haspopup="menu"/)
 assert.match(waveThreeTwoUi, /Inspection activity/)
 assert.match(waveThreeTwoUi, /North Pier/)
 assert.match(waveThreeTwoUi, /aria-current="true"/)
+assert.match(waveThreeTwoUi, /hl-conversation-list__item--waiting/)
+assert.match(waveThreeTwoUi, /2 unread/)
 assert.equal(typeof useNavCollapsed, 'function')
 assert.equal(typeof useScrollAffordance, 'function')
 assert.equal(typeof handleScrollAffordanceKeyDown, 'function')

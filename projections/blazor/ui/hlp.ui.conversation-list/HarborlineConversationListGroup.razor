@@ -1,0 +1,10 @@
+@namespace Harborline.UIAdapters.Blazor.Components.AI
+<div class="hl-conversation-list__group"><h3 class="hl-conversation-list__heading" id="@headingId">@Heading</h3><ul class="hl-conversation-list__list" aria-labelledby="@headingId">@ChildContent</ul></div>
+@code {
+    private readonly string headingId = $"hl-conversation-list-{Guid.NewGuid():N}";
+    /// <summary>The group heading, rendered as an h3 that names the group's list. Required.</summary>
+    [Parameter, EditorRequired] public RenderFragment? Heading { get; set; }
+    /// <summary>The rows: <see cref="HarborlineConversationListItem"/> parts.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    protected override void OnParametersSet() { if (Heading is null) throw new InvalidOperationException("group-heading-required"); }
+}
