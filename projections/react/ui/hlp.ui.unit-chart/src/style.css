@@ -1,15 +1,16 @@
 /* hlp.ui.unit-chart: one cell per record, grouped by category, with a header count, a filtering legend and a segmented
    bar above 360 records. Sizes, colours and motion follow the DES-0008 Harness v7 prototype (.v7-units, .v7-ufield,
-   .v7-u, .v7-ulg, .v7-useg); status colours are its --band-* tokens and the plain slots its --vz-* series. */
+   .v7-u, .v7-ulg, .v7-useg); status colours are its --band-* tokens and the plain slots its --vz-* series, ordered
+   blue, orange, purple, green so no two adjacent slots fail colour-vision separation (the prototype put purple next to blue). */
 .hl-unit-chart {
   --hl-unit-chart-good: #3f9d6b;
   --hl-unit-chart-fair: #c9a227;
   --hl-unit-chart-poor: #d9782d;
   --hl-unit-chart-critical: #d64545;
   --hl-unit-chart-none: var(--hl-muted-foreground, #5b6577);
-  --hl-unit-chart-k0: #6250d6;
-  --hl-unit-chart-k1: #2a78d6;
-  --hl-unit-chart-k2: #eb6834;
+  --hl-unit-chart-k0: #2a78d6;
+  --hl-unit-chart-k1: #eb6834;
+  --hl-unit-chart-k2: #6250d6;
   --hl-unit-chart-k3: #1baf7a;
   --hl-unit-chart-surface: var(--hl-card, var(--hl-background, Canvas));
   --hl-unit-chart-ink: var(--hl-foreground, CanvasText);
@@ -27,9 +28,9 @@
   --hl-unit-chart-fair: #d4ad35;
   --hl-unit-chart-poor: #e3873c;
   --hl-unit-chart-critical: #e35d5d;
-  --hl-unit-chart-k0: #9085e9;
-  --hl-unit-chart-k1: #3987e5;
-  --hl-unit-chart-k2: #d95926;
+  --hl-unit-chart-k0: #3987e5;
+  --hl-unit-chart-k1: #d95926;
+  --hl-unit-chart-k2: #9085e9;
   --hl-unit-chart-k3: #199e70;
   --hl-unit-chart-surface: var(--hl-card, var(--hl-background, #12161f));
   --hl-unit-chart-line: var(--hl-border, #39404d);
