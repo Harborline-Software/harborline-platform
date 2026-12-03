@@ -77,6 +77,17 @@ describe('CaptureSurface (T-1317 G1)', () => {
     expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull()
   })
 
+  it('clears a stale hold when the loaded revision is offered again', () => {
+    const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} view={view} />)
+    fireEvent.change(nameInput(), { target: { value: session.localName } })
+    rerender(<CaptureSurface binding="definition" draft={incoming} view={view} />)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    rerender(<CaptureSurface binding="definition" draft={{ ...loaded }} view={view} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(nameInput()).toHaveValue(session.localName)
+    expect(screen.getByRole('button', { name: 'Preview' })).toBeEnabled()
+  })
+
   it('capture-surface.record-binding: dirty record edits keep the local values without a prompt', () => {
     const { rerender } = render(<CaptureSurface draft={loaded} view={view} />)
     fireEvent.change(nameInput(), { target: { value: session.localName } })

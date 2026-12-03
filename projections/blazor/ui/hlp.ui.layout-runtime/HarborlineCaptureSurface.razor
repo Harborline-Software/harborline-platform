@@ -96,7 +96,7 @@
       return;
     }
     rejected = false;
-    if (SameBase(draft, baseDraft)) return;
+    if (SameBase(draft, baseDraft)) { held = null; return; }
     if (!dirty)
     {
       baseDraft = draft;
@@ -107,7 +107,7 @@
       return;
     }
     if (Binding != CaptureBinding.Definition) return;
-    if (kept is not null && SameBase(draft, kept)) return;
+    if (kept is not null && SameBase(draft, kept)) { held = null; return; }
     held = draft;
   }
 

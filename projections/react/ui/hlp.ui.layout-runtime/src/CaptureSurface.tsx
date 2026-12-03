@@ -136,9 +136,9 @@ export function CaptureSurface({
 function adopt(session: Session, draft: CaptureDraft, binding: CaptureSurfaceProps['binding']): Session {
   if (!isCanonicalRevision(draft.revision)) return session.rejected ? session : { ...session, rejected: true }
   const settled = session.rejected ? { ...session, rejected: false } : session
-  if (sameBase(draft, settled.base)) return settled
+  if (sameBase(draft, settled.base)) return settled.held ? { ...settled, held: null } : settled
   if (!settled.dirty) return { ...settled, base: draft, values: draft.values, generation: settled.generation + 1, held: null, kept: null }
   if (binding !== 'definition') return settled
-  if (settled.kept && sameBase(draft, settled.kept)) return settled
+  if (settled.kept && sameBase(draft, settled.kept)) return settled.held ? { ...settled, held: null } : settled
   return { ...settled, held: draft }
 }

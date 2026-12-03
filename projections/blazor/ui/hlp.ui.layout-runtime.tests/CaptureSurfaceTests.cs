@@ -100,6 +100,19 @@ public sealed class CaptureSurfaceTests : BunitContext
         Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent.Trim() == "Preview");
     }
 
+    [Fact]
+    public void LoadedRevisionClearsStaleHold()
+    {
+        var cut = Surface(Loaded, CaptureBinding.Definition);
+        cut.Find("input[name='name']").Input(LocalName);
+        cut.Render(p => p.Add(x => x.Draft, Incoming));
+        Assert.Single(cut.FindAll("[role=alert]"));
+        cut.Render(p => p.Add(x => x.Draft, Loaded with { }));
+        Assert.Empty(cut.FindAll("[role=alert]"));
+        Assert.Equal(LocalName, NameValue(cut));
+        Assert.False(Button(cut, "Preview").HasAttribute("disabled"));
+    }
+
     [Fact(DisplayName = "capture-surface.record-binding: dirty record edits keep the local values without a prompt")]
     public void RecordBinding()
     {
