@@ -17,7 +17,7 @@ const migratedCorpus = {
   'hlp.ui.collapsible': {component: 'Collapsible', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'EXPIRED'},
   'hlp.ui.separator': {component: 'Separator', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'PASS'},
   'hlp.ui.table': {component: 'Table', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'PASS'},
-  'hlp.ui.tooltip': {component: 'Tooltip', pin: 'e4c44eca8918b135e2dcd36060a8e8582d336f89', status: 'PASS'},
+  'hlp.ui.tooltip': {component: 'Tooltip', pin: 'e4c44eca8918b135e2dcd36060a8e8582d336f89', status: 'EXPIRED'},
 }
 
 test('migrated corpus records keep their module identity, and a changed surface reads as expired', () => {

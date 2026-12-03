@@ -1,0 +1,185 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Navigation
+@inherits HarborlineComponentBase
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JavaScript
+
+<div class="@CombineClasses("hl-tabs")" style="@CombineStyles()" data-orientation="@(Vertical ? "vertical" : "horizontal")" @attributes="AdditionalAttributes">
+    <div class="hl-tabs__strip">
+        @if (Leading is not null) { <div class="hl-tabs__leading">@Leading</div> }
+        @if (Items.Count > 0)
+        {
+            <div @ref="tabList" class="hl-tabs__list" role="tablist" aria-label="@Label" aria-orientation="@(Vertical ? "vertical" : null)">
+                @foreach (var item in Items)
+                {
+                    var isSelected = item.Id == Selected?.Id;
+                    <div @key="item.Id" class="hl-tabs__tab" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")">
+                        <button @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__trigger" id="@TabId(item)"
+                                aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete Backspace" : null)" data-handled-keys="@(item.Closable ? $"{HandledKeys} Delete Backspace" : HandledKeys)"
+                                tabindex="@(isSelected ? "0" : "-1")" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
+                            @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
+                            <span class="hl-tabs__label">@item.Label</span>
+                            @if (item.TrailingIcon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.TrailingIcon</span> }
+                        </button>
+                        @if (item.Closable)
+                        {
+                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault>
+                                <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (Selected is { Closable: true } closable)
+        {
+            <button type="button" class="hl-tabs__close-selected" tabindex="-1" @onclick="() => CloseAsync(closable, false)">@CloseName(closable)</button>
+        }
+        @if (Trailing is not null) { <div class="hl-tabs__trailing">@Trailing</div> }
+    </div>
+    @if (Selected is not null)
+    {
+        <div class="hl-tabs__panel" role="tabpanel" id="@PanelId" aria-labelledby="@TabId(Selected)" tabindex="0">@ChildContent</div>
+    }
+</div>
+
+@code {
+    /// <summary>The tabs, in order, with unique ids. The caller owns them: closing only requests it.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<HarborlineTabItem> Items { get; set; } = [];
+    /// <summary>Accessible name of the tablist.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    /// <summary>Controlled selected id.</summary>
+    [Parameter] public string? Value { get; set; }
+    /// <summary>Reports every requested selection.</summary>
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    /// <summary>Uncontrolled initial selected id; the first item when omitted.</summary>
+    [Parameter] public string? DefaultValue { get; set; }
+    /// <summary>Requests closing a closable tab; the caller removes it from Items.</summary>
+    [Parameter] public EventCallback<string> OnClose { get; set; }
+    /// <summary>Automatic (default): arrows select. Manual: arrows move focus; click, Enter or Space selects.</summary>
+    [Parameter] public TabsActivation Activation { get; set; } = TabsActivation.Automatic;
+    /// <summary>Horizontal (default): Left and Right move between tabs. Vertical: the tabs stack beside the panel and Up and Down move.</summary>
+    [Parameter] public TabsOrientation Orientation { get; set; } = TabsOrientation.Horizontal;
+    /// <summary>Accessible name of a tab's close mark; defaults to "Close &lt;label&gt;".</summary>
+    [Parameter] public Func<string, string>? CloseLabel { get; set; }
+    /// <summary>Rendered in the strip before the tablist (the End panel's "+").</summary>
+    [Parameter] public RenderFragment? Leading { get; set; }
+    /// <summary>Rendered in the strip after the tablist (the End panel's close button).</summary>
+    [Parameter] public RenderFragment? Trailing { get; set; }
+    /// <summary>The selected tab's panel content.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // The repo's per-key default bridge (as hlp.ui.detail-panel's tab bar): tabs.js withholds the browser
+    // default of exactly the keys a tab names here; Delete and Backspace only on a closable tab.
+    private bool Vertical => Orientation == TabsOrientation.Vertical;
+    private string Previous => Vertical ? "ArrowUp" : "ArrowLeft";
+    private string Next => Vertical ? "ArrowDown" : "ArrowRight";
+    private string HandledKeys => $"{Previous} {Next} Home End";
+    private static readonly Func<string, string> DefaultCloseLabel = label => $"Close {label}";
+    private readonly string baseId = $"hl-tabs-{Guid.NewGuid():N}";
+    private readonly Dictionary<string, ElementReference> tabElements = new(StringComparer.Ordinal);
+    private ElementReference tabList;
+    private string? ownValue;
+    private bool initialized, disposed;
+    private IJSObjectReference? module, connection;
+    private string? connectedId;
+
+    private HarborlineTabItem? Selected => Items.FirstOrDefault(item => item.Id == (Value ?? ownValue)) ?? Items.FirstOrDefault();
+    private string PanelId => $"{baseId}-panel";
+    private string TabId(HarborlineTabItem item) => $"{baseId}-tab-{item.Id}";
+    private string CloseName(HarborlineTabItem item) => (CloseLabel ?? DefaultCloseLabel)(item.Label);
+
+    protected override void OnParametersSet()
+    {
+        // The first item when no default is given, held so a reorder keeps the initial selection.
+        if (!initialized) { ownValue = DefaultValue ?? Items.FirstOrDefault()?.Id; initialized = true; }
+        if (Items.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != Items.Count) throw new InvalidOperationException("duplicate-tab-id");
+        // A removed tab's element is gone; the render re-adds the reference of every tab still present.
+        foreach (var id in tabElements.Keys.Where(id => Items.All(item => item.Id != id)).ToList()) tabElements.Remove(id);
+    }
+
+    private async Task SelectAsync(string id)
+    {
+        if (id == Selected?.Id) return;
+        if (Value is null) ownValue = id;
+        await ValueChanged.InvokeAsync(id);
+    }
+
+    // The neighbour is the next tab, else the previous. It takes focus at once, before a slow selection
+    // callback completes, then the selection when the closed tab had it; a close mark click instead focuses
+    // the tab that holds the selection after it, so focus never falls to the page. Then the close is requested.
+    private async Task CloseAsync(HarborlineTabItem item, bool fromMark)
+    {
+        var index = Items.ToList().IndexOf(item);
+        var neighbour = index + 1 < Items.Count ? Items[index + 1] : index > 0 ? Items[index - 1] : null;
+        var wasSelected = item.Id == Selected?.Id;
+        var target = fromMark && !wasSelected ? Selected : neighbour;
+        if (target is not null && tabElements.TryGetValue(target.Id, out var element)) await element.FocusAsync();
+        if (neighbour is not null && wasSelected) await SelectAsync(neighbour.Id);
+        await OnClose.InvokeAsync(item.Id);
+    }
+
+    // Only Left and Right (Up and Down when vertical), Home and End, and Delete and Backspace on a closable tab, are handled; tabs.js withholds
+    // their browser default, and every other key reaches the surrounding shell. Nothing stops propagation.
+    private async Task HandleKeyAsync(KeyboardEventArgs args, HarborlineTabItem item)
+    {
+        // A key with Alt, Ctrl or Meta is a browser or page shortcut (Alt+Left is Back); tabs.js leaves its default too.
+        if (args.AltKey || args.CtrlKey || args.MetaKey) return;
+        if (args.Key is "Delete" or "Backspace")
+        {
+            if (item.Closable) await CloseAsync(item, false);
+            return;
+        }
+        var index = Items.ToList().IndexOf(item);
+        var rtl = !Vertical && (args.Key is "ArrowLeft" or "ArrowRight") && module is not null && await module.InvokeAsync<bool>("isRtl", tabList);
+        var next = args.Key == "Home" ? 0
+            : args.Key == "End" ? Items.Count - 1
+            : args.Key == Next ? (index + (rtl ? -1 : 1) + Items.Count) % Items.Count
+            : args.Key == Previous ? (index + (rtl ? 1 : -1) + Items.Count) % Items.Count
+            : -1;
+        if (next < 0) return;
+        var target = Items[next].Id;
+        // Focus moves at once, before a slow selection callback completes.
+        if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync();
+        if (Activation == TabsActivation.Automatic) await SelectAsync(target);
+    }
+
+    // Each render's reconcile runs after the previous one finishes, so a render during a pending import or
+    // connect never imports or connects twice, and each reads the tablist as it is when its turn comes.
+    private Task reconciling = Task.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender) => reconciling = ReconcileAfterAsync(reconciling);
+    private async Task ReconcileAfterAsync(Task previous) { await previous; await ReconcileAsync(); }
+
+    private async Task ReconcileAsync()
+    {
+        if (disposed) return;
+        if (Items.Count == 0) { await DisconnectAsync(); return; }
+        if (connection is not null && connectedId == tabList.Id) return;
+        await DisconnectAsync();
+        module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tabs.js");
+        // The tabs can empty while the import is pending: the next reconcile, queued behind this one, disconnects.
+        if (disposed || Items.Count == 0) { if (disposed) await DisposeAsync(); return; }
+        var id = tabList.Id;
+        connection = await module.InvokeAsync<IJSObjectReference>("connect", tabList);
+        connectedId = id;
+        // DisposeAsync can run while the import or connect is pending: release what arrived after it.
+        if (disposed) await DisposeAsync();
+    }
+
+    private async Task DisconnectAsync()
+    {
+        if (connection is null) return;
+        try { await connection.InvokeVoidAsync("dispose"); await connection.DisposeAsync(); } catch (JSDisconnectedException) { }
+        connection = null;
+        connectedId = null;
+    }
+
+    /// <summary>Releases the keyboard and overflow connection and the module.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        await DisconnectAsync();
+        if (module is null) return;
+        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

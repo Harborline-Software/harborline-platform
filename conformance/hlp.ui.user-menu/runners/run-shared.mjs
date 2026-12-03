@@ -12,6 +12,7 @@ const blazorJavaScript = spawnSync(process.execPath, [
   'run',
   'conformance/hlp.ui.user-menu/user-menu-tab.test.mjs',
   'conformance/hlp.ui.user-menu/user-menu-escape.test.mjs',
+  'conformance/hlp.ui.user-menu/user-menu-position.test.mjs',
   '--globals',
   '--environment', 'node',
 ], {
@@ -21,7 +22,7 @@ const blazorJavaScript = spawnSync(process.execPath, [
 })
 
 if (blazorJavaScript.status !== 0) {
-  throw new Error(`UserMenu Blazor JavaScript Tab and Escape conformance failed\n${blazorJavaScript.error ?? ''}\n${blazorJavaScript.stdout}\n${blazorJavaScript.stderr}`)
+  throw new Error(`UserMenu Blazor JavaScript Tab, Escape and placement conformance failed\n${blazorJavaScript.error ?? ''}\n${blazorJavaScript.stdout}\n${blazorJavaScript.stderr}`)
 }
 
 process.exitCode = runUiModuleShared('hlp.ui.user-menu') ? 0 : 1
