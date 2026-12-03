@@ -64,7 +64,7 @@ export function Collapsible({
       onClick={toggle}
       type="button"
     >
-      <span className="hl-collapsible__labels hl-collapsible__titles">
+      <span className="hl-collapsible__labels">
         <span className="hl-collapsible__title" id={titleId}>{title}</span>
         {subtitle ? (
           <span className="hl-collapsible__subtitle" id={subtitleId}>{subtitle}</span>
@@ -95,7 +95,7 @@ export function Collapsible({
       </div>
       <div
         aria-labelledby={titleId}
-        className="hl-collapsible__content hl-collapsible__region"
+        className="hl-collapsible__content"
         data-hl-state={state}
         hidden={!expanded}
         id={contentId}

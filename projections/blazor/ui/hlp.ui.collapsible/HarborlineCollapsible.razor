@@ -13,7 +13,7 @@
         }
         @if (HeaderActions is not null) { <div class="hl-collapsible__actions">@HeaderActions</div> }
     </div>
-    <div id="@_contentId" class="hl-collapsible__content hl-collapsible__region" role="region" aria-labelledby="@_titleId" hidden="@(!CurrentOpen)" data-hl-state="@State">@ChildContent</div>
+    <div id="@_contentId" class="hl-collapsible__content" role="region" aria-labelledby="@_titleId" hidden="@(!CurrentOpen)" data-hl-state="@State">@ChildContent</div>
 </div>
 
 @code {
@@ -40,7 +40,7 @@
     private string State => CurrentOpen ? "open" : "closed";
     private string? RootStyle => CombineStyles() is { Length: > 0 } style ? style : null;
 
-    private RenderFragment Trigger => @<button class="hl-collapsible__trigger" type="button" disabled="@Disabled" aria-expanded="@CurrentOpen.ToString().ToLowerInvariant()" aria-controls="@_contentId" aria-labelledby="@_titleId" aria-describedby="@(!string.IsNullOrWhiteSpace(Subtitle) ? _subtitleId : null)" @onclick="ToggleAsync"><span class="hl-collapsible__labels hl-collapsible__titles"><span class="hl-collapsible__title" id="@_titleId">@if (TitleContent is not null) { @TitleContent } else { @Title }</span>@if (!string.IsNullOrWhiteSpace(Subtitle)) { <span class="hl-collapsible__subtitle" id="@_subtitleId">@Subtitle</span> }</span><svg aria-hidden="true" class="hl-collapsible__chevron" fill="none" focusable="false" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></button>;
+    private RenderFragment Trigger => @<button class="hl-collapsible__trigger" type="button" disabled="@Disabled" aria-expanded="@CurrentOpen.ToString().ToLowerInvariant()" aria-controls="@_contentId" aria-labelledby="@_titleId" aria-describedby="@(!string.IsNullOrWhiteSpace(Subtitle) ? _subtitleId : null)" @onclick="ToggleAsync"><span class="hl-collapsible__labels"><span class="hl-collapsible__title" id="@_titleId">@if (TitleContent is not null) { @TitleContent } else { @Title }</span>@if (!string.IsNullOrWhiteSpace(Subtitle)) { <span class="hl-collapsible__subtitle" id="@_subtitleId">@Subtitle</span> }</span><svg aria-hidden="true" class="hl-collapsible__chevron" fill="none" focusable="false" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></button>;
 
     protected override void OnParametersSet()
     {
