@@ -23,7 +23,7 @@
                         </button>
                         @if (item.Closable)
                         {
-                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault>
+                            <button type="button" class="hl-tabs__close" aria-label="@CloseName(item)" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault>
                                 <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
                             </button>
                         }

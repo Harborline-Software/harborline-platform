@@ -11,6 +11,16 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('offers each close control to keyboard users without activating its tab', () => {
+    const onClose = vi.fn()
+    const onValueChange = vi.fn()
+    render(<Tabs items={items} label="Open tabs" onClose={onClose} onValueChange={onValueChange}>Body</Tabs>)
+    const close = screen.getByRole('button', { name: 'Close Pilot' })
+    expect(close.tabIndex).toBe(0)
+    fireEvent.click(close)
+    expect(onClose).toHaveBeenCalledWith('pilot')
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
   it('withholds the browser default only for the keys it handles, and stops no propagation', () => {
     const outer = vi.fn((event: React.KeyboardEvent) => event.defaultPrevented)
     render(<div onKeyDown={outer}><Tabs items={items} label="Open tabs">Body</Tabs></div>)
@@ -20,7 +30,7 @@ describe('Tabs React projection', () => {
 
   it('names the close button with the caller closeLabel', () => {
     render(<Tabs closeLabel={label => `Fermer ${label}`} defaultValue="pilot" items={items} label="Onglets">Body</Tabs>)
-    expect(screen.getByRole('button', { name: 'Fermer Pilot' })).toHaveClass('hl-tabs__close-selected')
+    expect(screen.getAllByRole('button', { name: 'Fermer Pilot' })).toHaveLength(2)
   })
 
   it('renders the item icon hidden from assistive technology', () => {

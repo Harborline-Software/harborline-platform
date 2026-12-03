@@ -77,7 +77,8 @@ describe('Tabs shared fixtures', () => {
     expect(marks).toHaveLength(expected.marks)
     expect(marks.every(mark => mark.getAttribute('aria-hidden') === 'true')).toBe(expected.marksHidden)
     expect(marks.some(mark => mark.hasAttribute('aria-label'))).toBe(expected.marksNamed)
-    const button = screen.getByRole('button', { name: expected.closeButtonName })
+    const button = container.querySelector<HTMLButtonElement>('.hl-tabs__close-selected')!
+    expect(button).toHaveAccessibleName(expected.closeButtonName)
     expect(screen.getByRole('tablist').contains(button)).toBe(expected.closeButtonInsideTablist)
     expect(button.tabIndex).toBe(expected.closeButtonTabIndex)
     expect(tab('Meeting')).toHaveAttribute('aria-keyshortcuts', expected.keyshortcuts)
@@ -165,7 +166,7 @@ describe('Tabs shared fixtures', () => {
       expect(document.activeElement).toBe(tab(expected.focused))
     }
     expect(onValueChange.mock.calls).toEqual(expected.emitted)
-    expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: expected.closeButtonName })).toHaveLength(2)
   })
 
   it('tabs.trailing-icon', () => {
@@ -175,7 +176,7 @@ describe('Tabs shared fixtures', () => {
     expect([...document.querySelectorAll('.hl-tabs__icon')].every(element => element.getAttribute('aria-hidden') === 'true')).toBe(expected.iconsHidden)
     expect(screen.getAllByRole('tab').map(element => element.textContent)).toEqual(expected.names)
     for (const name of expected.names) expect(tab(name)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: expected.closeButtonName })).toHaveLength(2)
   })
 
   it('tabs.shrink', () => {

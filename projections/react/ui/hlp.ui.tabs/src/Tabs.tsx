@@ -199,7 +199,7 @@ export function Tabs({
                     {present(item.trailingIcon) ? <span aria-hidden="true" className="hl-tabs__icon">{item.trailingIcon}</span> : null}
                   </button>
                   {item.closable ? (
-                    <button aria-hidden="true" className="hl-tabs__close" onClick={() => close(item, true)} onMouseDown={event => event.preventDefault()} tabIndex={-1} title={closeLabel(item.label)} type="button">
+                    <button aria-label={closeLabel(item.label)} className="hl-tabs__close" onClick={() => close(item, true)} onMouseDown={event => event.preventDefault()} title={closeLabel(item.label)} type="button">
                       <CloseMark />
                     </button>
                   ) : null}

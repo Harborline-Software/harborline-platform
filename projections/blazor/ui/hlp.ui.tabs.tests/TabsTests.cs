@@ -125,6 +125,22 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public void EachCloseButtonIsKeyboardReachableAndDoesNotActivateItsTab()
+    {
+        var closed = new List<string>();
+        var changes = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", true))).Add(x => x.Label, "Open tabs")
+            .Add(x => x.OnClose, (string id) => closed.Add(id)).Add(x => x.ValueChanged, (string id) => changes.Add(id)));
+        var button = cut.Find(".hl-tabs__close");
+        Assert.Equal("Close Pilot", button.GetAttribute("aria-label"));
+        Assert.Null(button.GetAttribute("aria-hidden"));
+        Assert.NotEqual("-1", button.GetAttribute("tabindex"));
+        button.Click();
+        Assert.Equal(["pilot"], closed);
+        Assert.Empty(changes);
+    }
+
+    [Fact]
     public void TheHiddenCloseMarkNeverTakesFocusAndItsClickFocusesTheTabThenSelected()
     {
         var closed = new List<string>();
