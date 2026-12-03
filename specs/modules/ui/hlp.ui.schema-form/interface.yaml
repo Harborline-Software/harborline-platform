@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.ui.schema-form",
-  "interfaceRevision": 4,
+  "interfaceRevision": 5,
   "semantics": {
     "operation": "render a FormView into controls, project rule outcomes onto fields and sections, and partition a server ValidationResult into inline and form-level errors",
     "observableOutput": "Equivalent control selection, rule-driven visibility, required, read-only and computed state, error placement, and submitted candidate in React and Blazor."
@@ -48,7 +48,10 @@
     "A structured value whose shape is not recognised fails closed to an unavailable output; the renderer never guesses a control for it.",
     "Rule outcomes project as exactly five effects: visibility, required, read-only, injected computed value, and presentation.",
     "A rule graph that is pending or errored blocks submission; the save gate is fail-closed.",
-    "A validation error addressed by a one-segment JSON Pointer renders inline on that field; deeper pointers and form-level errors remain in the summary.",
+    "A validation error renders inline at the deepest rendered field or collection row whose path is a prefix of its JSON Pointer (T-1317 G3); the first blocking error per target goes inline, and further ones, unplaced ones and form-level errors remain in the summary.",
+    "A host may supply a ValidationResult outside submit through validation/Validation; it is merged with the submit result and placed by the same rules, and an invalid one focuses the summary (T-1317 G2, react-jsonschema-form extraErrors precedent).",
+    "A validation error whose severity is warn or info is a non-blocking note: it renders as hl-schema-form__note at its target, or in the hl-schema-form__notes status region when unplaced, never in the alert summary or as a field error, and shows even when the result is valid (forms contract revision 10).",
+    "An intent action block is handed to the host through onBlockAction/OnBlockAction; actionState/ActionState sets each intent enabled, disabled, busy (loading and inert) or hidden, and an intent it does not name is enabled (T-1317 G5).",
     "The validation summary receives focus when a submission returns errors.",
     "Submission hands the complete candidate to the host; the renderer does not prune values of hidden fields, because pruning is the engine's decision and duplicating it would let the two disagree.",
     "Setting a value at a group or collection path leaves sibling values byte-identical.",
@@ -161,6 +164,18 @@
     },
     {
       "id": "schema-form.platform-control-composition"
+    },
+    {
+      "id": "schema-form.host-validation"
+    },
+    {
+      "id": "schema-form.validation-prefix-placement"
+    },
+    {
+      "id": "schema-form.validation-severity"
+    },
+    {
+      "id": "schema-form.intent-action"
     }
   ]
 }

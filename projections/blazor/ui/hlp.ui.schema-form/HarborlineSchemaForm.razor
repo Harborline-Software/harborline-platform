@@ -11,6 +11,8 @@
 {
     <CascadingValue Value="@store" IsFixed="true">
     <CascadingValue Name="SchemaFormReadOnly" Value="@ReadOnly">
+    <CascadingValue Name="SchemaFormPlacement" Value="@placement">
+    <CascadingValue Name="SchemaFormActionState" Value="@ActionState">
         <form @ref="formElement" aria-label="@ResolvedTitle" class="@CombineClasses("hl-schema-form")" dir="@Direction"
               novalidate style="@CombineStyles()" @onsubmit="HandleSubmitAsync" @onsubmit:preventDefault
               @attributes="AdditionalAttributes">
@@ -19,7 +21,7 @@
                 <p class="hl-schema-form__description">@description</p>
             }
 
-            @if (blockedAttempt || validation is { IsValid: false })
+            @if (blockedAttempt || Shown is { IsValid: false })
             {
                 <div @ref="summary" class="hl-schema-form__summary"
                      data-error-code="@(blockedAttempt ? SchemaFormErrorCodes.SubmitBlocked : null)"
@@ -32,12 +34,24 @@
                     else
                     {
                         <ul>
-                            @foreach (var message in SummaryMessages)
+                            @foreach (var message in placement.Summary)
                             {
                                 <li>@message</li>
                             }
                         </ul>
                     }
+                </div>
+            }
+
+            @if (placement.UnplacedNotes.Count > 0)
+            {
+                <div class="hl-schema-form__notes" role="status">
+                    <ul>
+                        @foreach (var note in placement.UnplacedNotes)
+                        {
+                            <li data-severity="@note.Severity">@note.Message</li>
+                        }
+                    </ul>
                 </div>
             }
 
@@ -49,7 +63,7 @@
             {
                 @foreach (var section in VisibleSections)
                 {
-                    <HarborlineSchemaSection @key="section.Id" Action="@HandleAction" ByField="@byField"
+                    <HarborlineSchemaSection @key="section.Id" Action="@HandleAction"
                                            Disabled="@(Disabled || ReadOnly || submitting)"
                                            FieldFocused="@SetFocusedField" LocaleChain="@LocaleChain" Registry="@registry" Section="@section"
                                            RegisterElement="@RegisterSection" SetValue="@SetValueAsync" Strings="@Copy" />
@@ -62,6 +76,8 @@
                 }
             }
         </form>
+    </CascadingValue>
+    </CascadingValue>
     </CascadingValue>
     </CascadingValue>
 }
@@ -87,6 +103,10 @@
     [Parameter] public EventCallback<SchemaFormAction> OnBlockAction { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
+    /// <summary>Refusals the host holds outside submit (T-1317 G2), placed like a submit result and merged with it.</summary>
+    [Parameter] public SchemaFormValidationResult? Validation { get; set; }
+    /// <summary>The host's state per intent id for intent action blocks (T-1317 G5).</summary>
+    [Parameter] public IReadOnlyDictionary<string, SchemaFormActionState>? ActionState { get; set; }
 
     private SchemaFormValueStore? store;
     private SchemaFormValueStore? candidateStore;
@@ -99,8 +119,11 @@
     private SchemaFormView? previousView;
     private SchemaFormProjection projection = new([], EmptyValues);
     private SchemaFormValidationResult? validation;
-    private readonly Dictionary<string, string> byField = new(StringComparer.Ordinal);
-    private readonly List<string> formLevel = [];
+    private SchemaFormValidationResult? previousHostValidation;
+    private SchemaFormPlacement placement = SchemaFormPlacement.Empty;
+    private IReadOnlyList<SchemaFormSection>? placedSections;
+    private SchemaFormValidationResult? placedSubmit;
+    private SchemaFormValidationResult? placedHost;
     private bool initialized;
     private bool submitting;
     private bool blockedAttempt;
@@ -131,9 +154,7 @@
     private IReadOnlyList<SchemaFormSection> VisibleSections => projection.Sections
         .Where(section => section.Fields.Count > 0 || section.Items is { Count: > 0 })
         .ToArray();
-    private IReadOnlyList<string> SummaryMessages => formLevel.Count > 0
-        ? formLevel
-        : byField.Values.ToArray();
+    private SchemaFormValidationResult? Shown => SchemaFormPlacement.Merge(validation, Validation);
 
     protected override void OnParametersSet()
     {
@@ -171,6 +192,12 @@
         previousControlledValues = Values;
         previousRuleGraph = RuleGraph;
         previousView = View;
+        if (!ReferenceEquals(previousHostValidation, Validation))
+        {
+            previousHostValidation = Validation;
+            focusSummary = Validation is { IsValid: false };
+        }
+        PlaceErrors();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -261,8 +288,8 @@
         try
         {
             validation = await OnSubmit(store!.Values);
-            PartitionErrors(validation);
-            focusSummary = validation is { IsValid: false };
+            PlaceErrors();
+            focusSummary = Shown is { IsValid: false };
         }
         finally
         {
@@ -304,24 +331,17 @@
             _ => false,
         });
 
-    private void PartitionErrors(SchemaFormValidationResult? result)
+    // The candidate is read when the result arrives; rows removed later drop their placed notes.
+    // Re-placing only when the result or the projected sections change keeps the placement
+    // reference, and so every field's render, stable across keystrokes.
+    private void PlaceErrors()
     {
-        byField.Clear();
-        formLevel.Clear();
-        if (result is null || result.IsValid) return;
-        foreach (var error in result.Errors)
-        {
-            var pointer = error.JsonPointer;
-            if (pointer.Length > 1 && pointer[0] == '/' && pointer.IndexOf('/', 1) < 0)
-            {
-                var field = pointer[1..].Replace("~1", "/", StringComparison.Ordinal).Replace("~0", "~", StringComparison.Ordinal);
-                if (!byField.TryAdd(field, error.Message)) formLevel.Add(error.Message);
-            }
-            else
-            {
-                formLevel.Add(error.Message);
-            }
-        }
+        if (ReferenceEquals(placedSections, projection.Sections) && ReferenceEquals(placedSubmit, validation)
+            && ReferenceEquals(placedHost, Validation)) return;
+        placedSections = projection.Sections;
+        placedSubmit = validation;
+        placedHost = Validation;
+        placement = SchemaFormPlacement.Place(projection.Sections, Shown, store!);
     }
 
     public async ValueTask DisposeAsync()

@@ -12,6 +12,8 @@ import {
   type FormViewItem,
   type FormViewSection,
   type PresentationOutcome,
+  type FormView,
+  type ValidationError,
   type ValidationResult,
 } from '@harborline-platform/hlp.ui.form-view'
 
@@ -19,6 +21,7 @@ import { controlAcceptsValue, DEFAULT_CONTROLS } from './controls'
 import type {
   ControlArgs,
   ControlRegistry,
+  SchemaFormActionState,
   SchemaFormProps,
   SchemaFormStrings,
 } from './SchemaForm.types'
@@ -128,24 +131,115 @@ function useValueAtPath(path: ValuePath): unknown {
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-function partitionErrors(result: ValidationResult | null): {
-  byField: Record<string, string>
-  formLevel: string[]
-} {
-  const byField: Record<string, string> = {}
+/** A refusal blocks unless it says it is a `warn` or `info` note (forms contract revision 10). */
+function isBlocking(error: ValidationError): boolean {
+  return error.severity === undefined || error.severity === 'error'
+}
+
+function pointerOf(path: ValuePath): string {
+  return path.map(segment => `/${String(segment).replace(/~/g, '~0').replace(/\//g, '~1')}`).join('')
+}
+
+function pointerTokens(pointer: string): string[] | null {
+  if (pointer === '' || !pointer.startsWith('/')) return null
+  return pointer.slice(1).split('/').map(token => token.replace(/~1/g, '/').replace(/~0/g, '~'))
+}
+
+const ARRAY_INDEX = /^(0|[1-9][0-9]*)$/
+
+/**
+ * The deepest rendered field or collection row whose path is a prefix of the pointer, or null
+ * when nothing rendered is (T-1317 G3). Rows count only while the candidate holds them.
+ */
+function placeTokens(items: readonly FormViewItem[], tokens: readonly string[], path: ValuePath, values: FormValues): ValuePath | null {
+  const [head, ...rest] = tokens
+  for (const item of items) {
+    if (item.kind === 'field' && item.field.name === head) return [...path, head]
+    if (item.kind === 'group' && item.key === head) return placeTokens(item.items, rest, [...path, head], values)
+    if (item.kind === 'collection' && item.key === head) {
+      const index = rest[0]
+      const rows = getIn(values, [...path, head])
+      if (index === undefined || !ARRAY_INDEX.test(index) || !Array.isArray(rows) || Number(index) >= rows.length) return null
+      const row = [...path, head, Number(index)]
+      return placeTokens(item.items, rest.slice(1), row, values) ?? row
+    }
+  }
+  return null
+}
+
+function placeError(view: FormView, pointer: string, values: FormValues): string | null {
+  const tokens = pointerTokens(pointer)
+  if (!tokens) return null
+  for (const section of view.sections) {
+    const placed = section.items && section.items.length > 0
+      ? placeTokens(section.items, tokens, [], values)
+      : section.fields.some(candidate => candidate.name === tokens[0]) ? [tokens[0]!] : null
+    if (placed) return pointerOf(placed)
+  }
+  return null
+}
+
+interface PlacedNotes {
+  error?: string
+  notes: readonly ValidationError[]
+}
+
+interface Placement {
+  byTarget: ReadonlyMap<string, PlacedNotes>
+  summary: string[]
+  unplacedNotes: ValidationError[]
+}
+
+const EMPTY_PLACEMENT: Placement = { byTarget: new Map(), summary: [], unplacedNotes: [] }
+const NO_NOTES: PlacedNotes = { notes: [] }
+
+function mergeValidation(left: ValidationResult | null, right: ValidationResult | null | undefined): ValidationResult | null {
+  if (!right) return left
+  if (!left) return right
+  return { isValid: left.isValid && right.isValid, errors: [...left.errors, ...right.errors] }
+}
+
+/**
+ * Places each refusal at its deepest rendered target. Blocking refusals show only while the
+ * result is invalid; the first per target goes inline and the rest, with unplaced ones, to the
+ * summary. Non-blocking notes always show, inline or in the notes region.
+ */
+function placeValidation(view: FormView, result: ValidationResult | null, values: FormValues): Placement {
+  if (!result) return EMPTY_PLACEMENT
+  const byTarget = new Map<string, { error?: string; notes: ValidationError[] }>()
   const formLevel: string[] = []
-  if (!result || result.isValid) return { byField, formLevel }
+  const inline: string[] = []
+  const unplacedNotes: ValidationError[] = []
   for (const error of result.errors) {
-    const match = /^\/([^/]+)$/.exec(error.jsonPointer)
-    if (!match) {
-      formLevel.push(error.message)
+    const blocking = isBlocking(error)
+    if (blocking && result.isValid) continue
+    const target = placeError(view, error.jsonPointer, values)
+    if (target === null) {
+      if (blocking) formLevel.push(error.message)
+      else unplacedNotes.push(error)
       continue
     }
-    const field = match[1]!.replace(/~1/g, '/').replace(/~0/g, '~')
-    if (byField[field] === undefined) byField[field] = error.message
-    else formLevel.push(error.message)
+    const entry = byTarget.get(target) ?? { notes: [] }
+    byTarget.set(target, entry)
+    if (!blocking) entry.notes.push(error)
+    else if (entry.error === undefined) {
+      entry.error = error.message
+      inline.push(error.message)
+    } else formLevel.push(error.message)
   }
-  return { byField, formLevel }
+  return { byTarget, summary: formLevel.length > 0 ? formLevel : inline, unplacedNotes }
+}
+
+const PlacementContext = React.createContext<ReadonlyMap<string, PlacedNotes>>(EMPTY_PLACEMENT.byTarget)
+
+function usePlacedNotes(path: ValuePath): PlacedNotes {
+  return React.useContext(PlacementContext).get(pointerOf(path)) ?? NO_NOTES
+}
+
+function Notes({ notes }: { notes: readonly ValidationError[] }) {
+  return <>{notes.map((note, index) => (
+    <p className="hl-schema-form__note" data-severity={note.severity ?? 'error'} key={`${index}:${note.message}`}>{note.message}</p>
+  ))}</>
 }
 
 function unavailableControl(args: ControlArgs, hint: string): React.ReactElement {
@@ -226,7 +320,6 @@ interface SchemaFieldProps {
   field: FormViewField
   chain: readonly string[]
   path: readonly (string | number)[]
-  error?: string
   disabled: boolean
   strings: SchemaFormStrings
   onSet: (path: readonly (string | number)[], value: unknown) => void
@@ -240,7 +333,6 @@ function equalSchemaFieldProps(previous: SchemaFieldProps, next: SchemaFieldProp
   return previous.field === next.field
     && previous.chain === next.chain
     && equalPath(previous.path, next.path)
-    && previous.error === next.error
     && previous.disabled === next.disabled
     && previous.strings === next.strings
     && previous.onSet === next.onSet
@@ -250,12 +342,12 @@ const SchemaField = React.memo(function SchemaField({
   field,
   chain,
   path,
-  error,
   disabled,
   strings,
   onSet,
 }: SchemaFieldProps) {
   const readOnly = React.useContext(ReadOnlyContext)
+  const { error, notes } = usePlacedNotes(path)
   const value = useValueAtPath(path)
   const label = resolveText(field.label, chain)
   const hint = resolveText(field.helpText, chain) || undefined
@@ -317,6 +409,7 @@ const SchemaField = React.memo(function SchemaField({
     >
       {control}
       {field.presentation ? <Presentation chain={chain} value={field.presentation} /> : null}
+      <Notes notes={notes} />
     </FormField>
   )
 }, equalSchemaFieldProps)
@@ -341,6 +434,28 @@ interface SchemaItemsProps {
   onAction: (action: FormActionConfig) => void
 }
 
+function ActionItem({ action, chain, disabled, onAction }: {
+  action: FormActionConfig
+  chain: readonly string[]
+  disabled: boolean
+  onAction: (action: FormActionConfig) => void
+}) {
+  const states = React.useContext(ActionStateContext)
+  const state = action.kind === 'intent' && action.intentId !== undefined ? states?.[action.intentId] ?? 'enabled' : 'enabled'
+  if (state === 'hidden') return null
+  return (
+    <Button
+      className="hl-schema-form__secondary-action"
+      disabled={disabled || state === 'disabled'}
+      loading={state === 'busy'}
+      onClick={() => onAction(action)}
+      type="button"
+    >
+      {resolveText(action.label, chain)}
+    </Button>
+  )
+}
+
 function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }: SchemaItemsProps) {
   return (
     <div className="hl-schema-form__items">
@@ -361,17 +476,7 @@ function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }:
         }
         if (item.kind === 'content') return <ContentBlock chain={chain} content={item.content} key={item.key} />
         if (item.kind === 'action') {
-          return (
-            <Button
-              className="hl-schema-form__secondary-action"
-              disabled={disabled}
-              key={item.key}
-              onClick={() => onAction(item.action)}
-              type="button"
-            >
-              {resolveText(item.action.label, chain)}
-            </Button>
-          )
+          return <ActionItem action={item.action} chain={chain} disabled={disabled} key={item.key} onAction={onAction} />
         }
         if (item.kind === 'group') {
           return (
@@ -447,6 +552,7 @@ function CollectionField({ item, path, chain, disabled, strings, onSet, onAction
               key={rowKeys.current[index]}
             >
               <legend>{itemText}</legend>
+              <RowNotes path={[...collectionPath, index]} />
               <Button
                 aria-label={`${strings.removeItem} ${itemText}`}
                 className="hl-schema-form__remove"
@@ -482,14 +588,19 @@ function CollectionField({ item, path, chain, disabled, strings, onSet, onAction
   )
 }
 
+function RowNotes({ path }: { path: ValuePath }) {
+  const { error, notes } = usePlacedNotes(path)
+  return <Notes notes={error === undefined ? notes : [{ jsonPointer: pointerOf(path), message: error, kind: 'Schema' }, ...notes]} />
+}
+
 const ControlRegistryContext = React.createContext<ControlRegistry>(DEFAULT_CONTROLS)
+const ActionStateContext = React.createContext<Readonly<Record<string, SchemaFormActionState>> | undefined>(undefined)
 
 interface SchemaSectionProps {
   section: FormViewSection
   chain: readonly string[]
   disabled: boolean
   strings: SchemaFormStrings
-  byField: Readonly<Record<string, string>>
   onSet: (path: ValuePath, value: unknown) => void
   onAction: (action: FormActionConfig) => void
   setSectionRef: (id: string, element: HTMLFieldSetElement | null) => void
@@ -500,7 +611,6 @@ const SchemaSection = React.memo(function SchemaSection({
   chain,
   disabled,
   strings,
-  byField,
   onSet,
   onAction,
   setSectionRef,
@@ -528,7 +638,6 @@ const SchemaSection = React.memo(function SchemaSection({
             <SchemaField
               chain={chain}
               disabled={disabled}
-              error={byField[field.name]}
               field={field}
               key={field.name}
               onSet={onSet}
@@ -541,10 +650,6 @@ const SchemaSection = React.memo(function SchemaSection({
     </fieldset>
   )
 })
-
-function summaryErrors(formLevel: readonly string[], byField: Readonly<Record<string, string>>): string[] {
-  return formLevel.length > 0 ? [...formLevel] : Object.values(byField)
-}
 
 export function SchemaForm({
   view: baseView,
@@ -561,6 +666,8 @@ export function SchemaForm({
   readOnly = false,
   controls,
   onBlockAction,
+  validation: hostValidation,
+  actionState,
 }: SchemaFormProps) {
   const copy = React.useMemo(() => ({ ...DEFAULT_STRINGS, ...strings }), [strings])
   const registry = React.useMemo<ControlRegistry>(() => ({
@@ -589,17 +696,19 @@ export function SchemaForm({
   const focusBeforeChange = React.useRef<HTMLElement | null>(null)
   const sectionRefs = React.useRef<Record<string, HTMLFieldSetElement | null>>({})
 
-  const { byField, formLevel } = React.useMemo(() => partitionErrors(validation), [validation])
+  const shown = React.useMemo(() => mergeValidation(validation, hostValidation), [validation, hostValidation])
+  // The candidate is read when the result arrives; rows removed later drop their placed notes.
+  const placement = React.useMemo(() => placeValidation(view, shown, valuesRef.current), [view, shown])
 
   React.useLayoutEffect(() => {
     valueStore.replace(values)
   }, [valueStore, values])
 
   React.useEffect(() => {
-    if ((blockedAttempt || (validation && !validation.isValid)) && summaryRef.current) {
+    if ((blockedAttempt || (shown && !shown.isValid)) && summaryRef.current) {
       summaryRef.current.focus()
     }
-  }, [blockedAttempt, validation])
+  }, [blockedAttempt, shown])
 
   React.useEffect(() => {
     const previous = focusBeforeChange.current
@@ -667,10 +776,11 @@ export function SchemaForm({
   const visibleSections = view.sections.filter(section => section.fields.length > 0 || (section.items?.length ?? 0) > 0)
   const title = resolveText(view.title, localeChain)
   const description = resolveText(view.description, localeChain)
-  const validationMessages = summaryErrors(formLevel, byField)
 
   return (
     <ReadOnlyContext.Provider value={readOnly}>
+    <ActionStateContext.Provider value={actionState}>
+    <PlacementContext.Provider value={placement.byTarget}>
     <ControlRegistryContext.Provider value={registry}>
       <FormValueStoreContext.Provider value={valueStore}>
         <form
@@ -686,7 +796,7 @@ export function SchemaForm({
         >
         {description ? <p className="hl-schema-form__description">{description}</p> : null}
 
-        {blockedAttempt || (validation && !validation.isValid) ? (
+        {blockedAttempt || (shown && !shown.isValid) ? (
           <div
             className="hl-schema-form__summary"
             data-error-code={blockedAttempt ? 'schema-form.submit-blocked' : undefined}
@@ -696,8 +806,16 @@ export function SchemaForm({
           >
             <h2>{copy.errorSummaryTitle}</h2>
             {blockedAttempt ? <p>{copy.submitBlocked}</p> : (
-              <ul>{validationMessages.map((message, index) => <li key={`${index}:${message}`}>{message}</li>)}</ul>
+              <ul>{placement.summary.map((message, index) => <li key={`${index}:${message}`}>{message}</li>)}</ul>
             )}
+          </div>
+        ) : null}
+
+        {placement.unplacedNotes.length > 0 ? (
+          <div className="hl-schema-form__notes" role="status">
+            <ul>{placement.unplacedNotes.map((note, index) => (
+              <li data-severity={note.severity} key={`${index}:${note.message}`}>{note.message}</li>
+            ))}</ul>
           </div>
         ) : null}
 
@@ -706,7 +824,6 @@ export function SchemaForm({
         ) : (
           visibleSections.map(section => (
             <SchemaSection
-              byField={byField}
               chain={localeChain}
               disabled={disabled || readOnly || submitting}
               key={section.id}
@@ -733,9 +850,11 @@ export function SchemaForm({
         </form>
       </FormValueStoreContext.Provider>
     </ControlRegistryContext.Provider>
+    </PlacementContext.Provider>
+    </ActionStateContext.Provider>
     </ReadOnlyContext.Provider>
   )
 }
 
-export type { ControlArgs, ControlRegistry, SchemaFormProps, SchemaFormStrings } from './SchemaForm.types'
+export type { ControlArgs, ControlRegistry, SchemaFormActionState, SchemaFormProps, SchemaFormStrings } from './SchemaForm.types'
 export type { FormValues, FormView, ValidationError, ValidationResult } from '@harborline-platform/hlp.ui.form-view'
