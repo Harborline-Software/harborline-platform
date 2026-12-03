@@ -593,7 +593,6 @@ const reflowKnownOverflow = new Map<string, number>([
   ['app-shell.actions-endpanel|blazor', 552],
   ['app-layout.dismissal-scroll|react', 454],
   ['app-layout.dismissal-scroll|blazor', 454],
-  ['user-menu.placement-dismissal|react', 37],
   ['user-menu.placement-dismissal|blazor', 37],
 ])
 
