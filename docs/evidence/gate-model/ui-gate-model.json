@@ -68,7 +68,7 @@
   },
   "ticket": "098",
   "subject": {
-    "moduleCount": 85,
+    "moduleCount": 82,
     "gateIds": [
       "assertDeterminism",
       "assertAccessible",
@@ -724,8 +724,8 @@
         },
         {
           "id": "assertAccessible",
-          "status": "PASS",
-          "note": "axe-core over 2 scenarios x 2 lanes in gallery-gate"
+          "status": "PARTIAL",
+          "note": "axe-core over 0 scenarios x 2 lanes in the recorded gallery-gate; 2 added since it was recorded are unscanned until it is re-recorded: booking-authoring.resource, booking-authoring.refusals"
         },
         {
           "id": "assertVisualParity",
@@ -1743,8 +1743,8 @@
         },
         {
           "id": "assertVisualParity",
-          "status": "PASS",
-          "note": "4 visual-parity scenario(s), lane vs lane, pixelmatch"
+          "status": "PARTIAL",
+          "note": "Only 2 scenarios are covered by the gallery receipt at tree 7486f460; data-exchange.partial-failure and data-exchange.from-empty visual parity remain unmeasured by that receipt until Chris queues a refresh covering the new tree."
         },
         {
           "id": "assertFunctionalParity",
@@ -1778,8 +1778,8 @@
         },
         {
           "id": "assertResponsiveQuality",
-          "status": "PASS",
-          "note": "reflow measured at 320px and 200% text in both lanes, with no horizontal overflow"
+          "status": "PARTIAL",
+          "note": "320px and 200% text reflow in both lanes remain unmeasured by a gallery receipt covering the new tree; the receipt at tree 7486f460 contains no reflow case. Chris queues the receipt refresh."
         },
         {
           "id": "assertEmptyAndErrorStates",
@@ -2346,84 +2346,6 @@
           "id": "assertDesignQuality",
           "status": "UNBUILT",
           "note": "UNBUILT inherited from assertEmptyAndErrorStates"
-        }
-      ]
-    },
-    {
-      "moduleId": "hlp.ui.document-authoring",
-      "presentation": "visual",
-      "catalogStatus": "gap-implemented",
-      "terminal": false,
-      "gates": [
-        {
-          "id": "assertDeterminism",
-          "status": "PASS",
-          "note": "cheap half only: no timing or async construct declared"
-        },
-        {
-          "id": "assertAccessible",
-          "status": "PASS",
-          "note": "axe-core over 4 scenarios x 2 lanes in gallery-gate"
-        },
-        {
-          "id": "assertVisualParity",
-          "status": "PASS",
-          "note": "4 visual-parity scenario(s), lane vs lane, pixelmatch"
-        },
-        {
-          "id": "assertFunctionalParity",
-          "status": "PASS",
-          "note": "1 conformance case(s) across both lanes"
-        },
-        {
-          "id": "assertInternationalization",
-          "status": "PARTIAL",
-          "note": "no locale fixtures; only the shared canvas is exercised"
-        },
-        {
-          "id": "assertPerformanceProfile",
-          "status": "UNBUILT",
-          "note": "no client-performance measurement exists for this module; run-ui-performance.mjs records test-process wall clock and declares wallClockBudgetUsed: false"
-        },
-        {
-          "id": "assertTokenAdherence",
-          "status": "PASS",
-          "note": "every value resolves to an approved token"
-        },
-        {
-          "id": "assertStateCompleteness",
-          "status": "UNBUILT",
-          "note": "no component interface found in either lane"
-        },
-        {
-          "id": "assertFocusQuality",
-          "status": "UNBUILT",
-          "note": "focus scanner reported nothing for this module"
-        },
-        {
-          "id": "assertResponsiveQuality",
-          "status": "PASS",
-          "note": "reflow measured at 320px and 200% text in both lanes, with no horizontal overflow"
-        },
-        {
-          "id": "assertEmptyAndErrorStates",
-          "status": "UNBUILT",
-          "note": "no empty or error property, but blocks, diagnostics, fields, lines, records, regions, runs, samples can be handed an empty collection; that state is reachable and undesigned"
-        },
-        {
-          "id": "assertContentResilience",
-          "status": "UNBUILT",
-          "note": "no long-content, missing-field or large-number case declared"
-        },
-        {
-          "id": "assertDesignReview",
-          "status": "UNBUILT",
-          "note": "no design-review verdict recorded for this module"
-        },
-        {
-          "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertFocusQuality, assertEmptyAndErrorStates, assertContentResilience, assertDesignReview"
         }
       ]
     },
@@ -3064,8 +2986,8 @@
         },
         {
           "id": "assertAccessible",
-          "status": "PASS",
-          "note": "axe-core over 12 scenarios x 2 lanes in gallery-gate"
+          "status": "PARTIAL",
+          "note": "axe-core over 10 scenarios x 2 lanes in the recorded gallery-gate; 2 added since it was recorded are unscanned until it is re-recorded: layers-rail.inside-dialog, layers-rail.inside-sheet"
         },
         {
           "id": "assertVisualParity",
@@ -3454,8 +3376,8 @@
         },
         {
           "id": "assertAccessible",
-          "status": "PASS",
-          "note": "axe-core over 12 scenarios x 2 lanes in gallery-gate"
+          "status": "PARTIAL",
+          "note": "axe-core over 10 scenarios x 2 lanes in the recorded gallery-gate; 2 added since it was recorded are unscanned until it is re-recorded: notification-center.inside-dialog, notification-center.inside-sheet"
         },
         {
           "id": "assertVisualParity",
@@ -4066,84 +3988,6 @@
       ]
     },
     {
-      "moduleId": "hlp.ui.report-authoring",
-      "presentation": "visual",
-      "catalogStatus": "gap-implemented",
-      "terminal": false,
-      "gates": [
-        {
-          "id": "assertDeterminism",
-          "status": "PASS",
-          "note": "cheap half only: no timing or async construct declared"
-        },
-        {
-          "id": "assertAccessible",
-          "status": "PARTIAL",
-          "note": "axe-core over 0 scenarios x 2 lanes in the recorded gallery-gate; 4 added since it was recorded are unscanned until it is re-recorded: report-authoring.draft, report-authoring.refusals, report-authoring.read-only, report-authoring.empty"
-        },
-        {
-          "id": "assertVisualParity",
-          "status": "PASS",
-          "note": "4 visual-parity scenario(s), lane vs lane, pixelmatch"
-        },
-        {
-          "id": "assertFunctionalParity",
-          "status": "PASS",
-          "note": "1 conformance case(s) across both lanes"
-        },
-        {
-          "id": "assertInternationalization",
-          "status": "PARTIAL",
-          "note": "no locale fixtures; only the shared canvas is exercised"
-        },
-        {
-          "id": "assertPerformanceProfile",
-          "status": "UNBUILT",
-          "note": "no client-performance measurement exists for this module; run-ui-performance.mjs records test-process wall clock and declares wallClockBudgetUsed: false"
-        },
-        {
-          "id": "assertTokenAdherence",
-          "status": "PASS",
-          "note": "every value resolves to an approved token"
-        },
-        {
-          "id": "assertStateCompleteness",
-          "status": "UNBUILT",
-          "note": "interface carries state neither axis can name -- value; widening the vocabulary or rescoping the gate is a model change, not a fixture change"
-        },
-        {
-          "id": "assertFocusQuality",
-          "status": "UNBUILT",
-          "note": "focus scanner reported nothing for this module"
-        },
-        {
-          "id": "assertResponsiveQuality",
-          "status": "PASS",
-          "note": "reflow measured at 320px and 200% text in both lanes, with no horizontal overflow"
-        },
-        {
-          "id": "assertEmptyAndErrorStates",
-          "status": "UNBUILT",
-          "note": "no empty or error property, but measures, parameters, refusals can be handed an empty collection; that state is reachable and undesigned"
-        },
-        {
-          "id": "assertContentResilience",
-          "status": "UNBUILT",
-          "note": "no long-content, missing-field or large-number case declared"
-        },
-        {
-          "id": "assertDesignReview",
-          "status": "UNBUILT",
-          "note": "no design-review verdict recorded for this module"
-        },
-        {
-          "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertFocusQuality, assertEmptyAndErrorStates, assertContentResilience, assertDesignReview"
-        }
-      ]
-    },
-    {
       "moduleId": "hlp.ui.rule-authoring",
       "presentation": "visual",
       "catalogStatus": "gap-implemented",
@@ -4156,18 +4000,18 @@
         },
         {
           "id": "assertAccessible",
-          "status": "PARTIAL",
-          "note": "axe-core over 3 scenarios x 2 lanes in the recorded gallery-gate; 2 added since it was recorded are unscanned until it is re-recorded: rule-authoring.lineage, rule-authoring.promotion"
+          "status": "PASS",
+          "note": "axe-core over 3 scenarios x 2 lanes in gallery-gate"
         },
         {
           "id": "assertVisualParity",
           "status": "PASS",
-          "note": "5 visual-parity scenario(s), lane vs lane, pixelmatch"
+          "note": "3 visual-parity scenario(s), lane vs lane, pixelmatch"
         },
         {
           "id": "assertFunctionalParity",
           "status": "PASS",
-          "note": "5 conformance case(s) across both lanes"
+          "note": "3 conformance case(s) across both lanes"
         },
         {
           "id": "assertInternationalization",
@@ -4202,7 +4046,7 @@
         {
           "id": "assertEmptyAndErrorStates",
           "status": "UNBUILT",
-          "note": "no empty or error property, but bindings, calculationsReadBy, consumersOf, deadWeight, expressionContracts, fieldBindings, granted, palette, refusals, rules can be handed an empty collection; that state is reachable and undesigned"
+          "note": "no empty or error property, but bindings, expressionContracts, fieldBindings, granted, palette, refusals, rules can be handed an empty collection; that state is reachable and undesigned"
         },
         {
           "id": "assertContentResilience",
@@ -5154,84 +4998,6 @@
           "id": "assertDesignQuality",
           "status": "PARTIAL",
           "note": "PARTIAL inherited from assertStateCompleteness"
-        }
-      ]
-    },
-    {
-      "moduleId": "hlp.ui.stat",
-      "presentation": "visual",
-      "catalogStatus": "gap-implemented",
-      "terminal": false,
-      "gates": [
-        {
-          "id": "assertDeterminism",
-          "status": "PASS",
-          "note": "cheap half only: no timing or async construct declared"
-        },
-        {
-          "id": "assertAccessible",
-          "status": "PARTIAL",
-          "note": "axe-core over 0 scenarios x 2 lanes in the recorded gallery-gate; 4 added since it was recorded are unscanned until it is re-recorded: stat.metric-tiles, stat.area-summaries, stat.kpi-strip, stat.rtl-theme"
-        },
-        {
-          "id": "assertVisualParity",
-          "status": "PASS",
-          "note": "1 visual-parity scenario(s), lane vs lane, pixelmatch"
-        },
-        {
-          "id": "assertFunctionalParity",
-          "status": "PASS",
-          "note": "10 conformance case(s) across both lanes"
-        },
-        {
-          "id": "assertInternationalization",
-          "status": "PARTIAL",
-          "note": "no locale fixtures; only the shared canvas is exercised"
-        },
-        {
-          "id": "assertPerformanceProfile",
-          "status": "UNBUILT",
-          "note": "no client-performance measurement exists for this module; run-ui-performance.mjs records test-process wall clock and declares wallClockBudgetUsed: false"
-        },
-        {
-          "id": "assertTokenAdherence",
-          "status": "PASS",
-          "note": "every value resolves to an approved token"
-        },
-        {
-          "id": "assertStateCompleteness",
-          "status": "PASS",
-          "note": "3 state(s) derived from the interface, each declared by a scenario drawn in both lanes"
-        },
-        {
-          "id": "assertFocusQuality",
-          "status": "NOT-APPLICABLE",
-          "note": "The catalog records this module as a non-interactive component, so it owns no focusable element and a focus ring would have nothing to attach to. -- Chris Wood"
-        },
-        {
-          "id": "assertResponsiveQuality",
-          "status": "PASS",
-          "note": "reflow measured at 320px and 200% text in both lanes, with no horizontal overflow"
-        },
-        {
-          "id": "assertEmptyAndErrorStates",
-          "status": "UNBUILT",
-          "note": "no empty or error property and no collection to be empty; content comes from the caller, so an empty rendering is not this component’s to design"
-        },
-        {
-          "id": "assertContentResilience",
-          "status": "PASS",
-          "note": "a long-content, dense or large-number scenario is drawn in both lanes and reconciled against the catalog"
-        },
-        {
-          "id": "assertDesignReview",
-          "status": "UNBUILT",
-          "note": "no design-review verdict recorded for this module"
-        },
-        {
-          "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates, assertDesignReview"
         }
       ]
     },
@@ -6496,8 +6262,8 @@
         },
         {
           "id": "assertAccessible",
-          "status": "PASS",
-          "note": "axe-core over 13 scenarios x 2 lanes in gallery-gate"
+          "status": "PARTIAL",
+          "note": "axe-core over 11 scenarios x 2 lanes in the recorded gallery-gate; 2 added since it was recorded are unscanned until it is re-recorded: user-menu.inside-dialog, user-menu.inside-sheet"
         },
         {
           "id": "assertVisualParity",
@@ -6719,10 +6485,10 @@
     }
   ],
   "tally": {
-    "PASS": 697,
+    "PASS": 674,
     "PARTIAL": 107,
-    "UNBUILT": 224,
-    "NOT-APPLICABLE": 160,
+    "UNBUILT": 206,
+    "NOT-APPLICABLE": 159,
     "FAIL": 2
   }
 }
