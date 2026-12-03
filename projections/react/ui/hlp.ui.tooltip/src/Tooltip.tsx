@@ -33,12 +33,14 @@ function overflowShift(start: number, end: number, limit: number): number {
 
 // Keeps an open bubble inside the viewport: it is measured where the side rule placed it and moved
 // back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge; again on
-// every viewport resize or scroll while it is open.
+// every viewport resize or scroll while it is open. The layout viewport excludes a classic scrollbar,
+// which window.innerWidth and innerHeight include.
 function containInViewport(bubble: HTMLElement) {
   bubble.style.translate = ''
   const rect = bubble.getBoundingClientRect()
-  const x = overflowShift(rect.left, rect.right, window.innerWidth)
-  const y = overflowShift(rect.top, rect.bottom, window.innerHeight)
+  const viewport = document.documentElement
+  const x = overflowShift(rect.left, rect.right, viewport.clientWidth)
+  const y = overflowShift(rect.top, rect.bottom, viewport.clientHeight)
   if (x !== 0 || y !== 0) bubble.style.translate = `${x}px ${y}px`
 }
 
@@ -105,6 +107,19 @@ export function Tooltip({
       window.removeEventListener('scroll', contain, true)
     }
   }, [visible, side, content])
+
+  // WCAG 1.4.13: Escape dismisses an open tooltip wherever focus is, so a hover-opened one too. An Escape
+  // on the trigger is consumed there (below) and never reaches this listener.
+  React.useEffect(() => {
+    if (!visible) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      clearPending()
+      requestOpen(false)
+    }
+    document.addEventListener('keydown', dismiss)
+    return () => document.removeEventListener('keydown', dismiss)
+  }, [visible, clearPending, requestOpen])
 
   const childCount = React.Children.count(children)
   const canonicalTrigger = childCount === 1 && React.isValidElement<Record<string, unknown>>(children)

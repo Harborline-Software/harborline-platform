@@ -49,6 +49,27 @@ describe('Tooltip React projection', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it('dismisses a hover-opened tooltip on Escape pressed anywhere on the page, and stops listening once closed', () => {
+    const onOpenChange = vi.fn()
+    render(<Tooltip content="Details" delayDuration={0} onOpenChange={onOpenChange}><button type="button">Trigger</button></Tooltip>)
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Trigger' }).parentElement!)
+    act(() => vi.runOnlyPendingTimers())
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('centres a top or bottom bubble on its trigger whatever the direction', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const centred = css.match(/\.hl-tooltip__content\[data-side='top'\],\s*\.hl-tooltip__content\[data-side='bottom'\] \{([^}]*)\}/)![1]
+    // translateX(-50%) is physical, so the offset it undoes must be too: inset-inline-start is the right edge in RTL.
+    expect(centred).toContain('left: 50%;')
+    expect(centred).toContain('transform: translateX(-50%);')
+    expect(centred).not.toContain('inset-inline-start')
+  })
+
   it('retains skipDelayDuration as a compatibility no-op', () => {
     render(<Tooltip content="Details" open skipDelayDuration={250}><button type="button">Trigger</button></Tooltip>)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Details')
@@ -110,8 +131,11 @@ describe('Tooltip React projection', () => {
       'block-overflow': { left: 100, right: 300, top: -30, bottom: -6, width: 200, height: 24 },
       inside: { left: 100, right: 300, top: 20, bottom: 44, width: 200, height: 24 },
     }
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1024)
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(768)
+    // A 1024x768 layout viewport beside a 16px scrollbar, which window.innerWidth and innerHeight include.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1040)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(784)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return (rects[this.className.split(' ').find(name => name in rects) ?? 'inside'] ?? {}) as DOMRect
     })
@@ -126,8 +150,11 @@ describe('Tooltip React projection', () => {
 
   it('contains an open bubble again when the viewport resizes or scrolls, until it closes', () => {
     let rect = { left: 100, right: 300, top: 20, bottom: 44 }
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1024)
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(768)
+    // A 1024x768 layout viewport beside a 16px scrollbar, which window.innerWidth and innerHeight include.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1040)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(784)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect as DOMRect)
     const { rerender } = render(<Tooltip content="Details" open><button type="button">Trigger</button></Tooltip>)
     const bubble = screen.getByRole('tooltip')

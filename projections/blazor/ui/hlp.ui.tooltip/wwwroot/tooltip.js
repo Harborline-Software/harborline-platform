@@ -1,8 +1,8 @@
 // Keeps an open tooltip bubble inside the viewport: it is measured where the side rule placed it and
 // moved back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge; again on
-// every viewport resize or scroll while it is open.
+// every viewport resize or scroll while it is open. The layout viewport excludes a classic scrollbar,
+// which window.innerWidth and innerHeight include.
 const margin = 8
-const watched = new WeakSet()
 
 function shift(start, end, limit) {
   if (start < margin) return margin - start
@@ -12,24 +12,41 @@ function shift(start, end, limit) {
 
 export function contain(bubble) {
   if (!bubble) return
-  measure(bubble)
-  if (watched.has(bubble)) return
-  watched.add(bubble)
-  // ponytail: the closing render removes the bubble, and the listeners drop themselves at the next
-  // resize or scroll; a connection handle to dispose on close if that lag ever matters.
-  const again = () => {
-    if (bubble.isConnected) return measure(bubble)
-    window.removeEventListener('resize', again)
-    window.removeEventListener('scroll', again, true)
-  }
-  window.addEventListener('resize', again)
-  window.addEventListener('scroll', again, true)
-}
-
-function measure(bubble) {
   bubble.style.translate = ''
   const rect = bubble.getBoundingClientRect()
-  const x = shift(rect.left, rect.right, window.innerWidth)
-  const y = shift(rect.top, rect.bottom, window.innerHeight)
+  const viewport = document.documentElement
+  const x = shift(rect.left, rect.right, viewport.clientWidth)
+  const y = shift(rect.top, rect.bottom, viewport.clientHeight)
   if (x !== 0 || y !== 0) bubble.style.translate = `${x}px ${y}px`
+}
+
+// Connected while the bubble is open; the component disposes the connection when it closes. WCAG 1.4.13:
+// Escape dismisses the tooltip wherever focus is, so a hover-opened one too. An Escape inside the trigger
+// wrapper is consumed there, as the React projection stops it, so an enclosing dialog stays open; it never
+// reaches the page listener.
+export function connect(bubble, owner) {
+  const trigger = bubble.parentElement
+  const again = () => contain(bubble)
+  const dismiss = () => owner.invokeMethodAsync('OnEscapeKey')
+  const fromTrigger = event => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    dismiss()
+  }
+  const fromPage = event => { if (event.key === 'Escape') dismiss() }
+  again()
+  window.addEventListener('resize', again)
+  window.addEventListener('scroll', again, true)
+  trigger?.addEventListener('keydown', fromTrigger)
+  document.addEventListener('keydown', fromPage)
+  return {
+    contain: again,
+    dispose() {
+      window.removeEventListener('resize', again)
+      window.removeEventListener('scroll', again, true)
+      trigger?.removeEventListener('keydown', fromTrigger)
+      document.removeEventListener('keydown', fromPage)
+    },
+  }
 }

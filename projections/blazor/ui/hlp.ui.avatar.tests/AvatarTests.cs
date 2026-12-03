@@ -148,7 +148,7 @@ public sealed class AvatarTests : BunitContext
     private static string Repo(string relative) => Path.Combine(
         Environment.GetEnvironmentVariable("HARBORLINE_REPO_ROOT") ?? Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../../")),
         relative);
-    private static string Stylesheet() => File.ReadAllText(Repo("specs/modules/ui/hlp.ui.avatar/style.css"));
+    private static string Stylesheet() => File.ReadAllText(Repo("projections/blazor/ui/hlp.ui.avatar/wwwroot/avatar.css"));
     private static string Rule(string selector)
     {
         var match = System.Text.RegularExpressions.Regex.Match(Stylesheet(), System.Text.RegularExpressions.Regex.Escape(selector) + @" \{([^}]*)\}");
