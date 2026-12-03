@@ -1,5 +1,5 @@
 namespace Harborline.UIAdapters.Blazor.Components.AI;
-/// <summary>Where a conversation thread stands: open (the default), waiting on the viewer, or settled.</summary>
+/// <summary>Where a conversation thread stands: open by default, waiting on the viewer, or settled.</summary>
 public enum ConversationState
 {
     /// <summary>An ordinary thread; no state modifier.</summary>

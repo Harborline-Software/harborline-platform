@@ -4,7 +4,7 @@ import { Badge } from '@harborline-platform/hlp.ui.badge'
 import { cn } from '@harborline-platform/hlp.ui.cn'
 import { useHarborlineStrings } from '@harborline-platform/hlp.ui.locale-provider'
 
-/** Where a thread stands: open (default), waiting on the viewer, or settled. */
+/** Where a thread stands: open by default, waiting on the viewer, or settled. */
 export type ConversationState = 'open' | 'waiting' | 'settled'
 
 export interface ConversationListProps extends React.HTMLAttributes<HTMLDivElement> {
