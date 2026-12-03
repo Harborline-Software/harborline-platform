@@ -161,6 +161,24 @@ body:has(.hl-gallery-scene) {
   min-width: 0;
 }
 
+/* Stat stories: a grid of stat cards (min() lets a column shrink below its floor at 320px and 200% text), and a dashed stand-in where a Chart sparkline will sit. */
+.hl-gallery-stat-grid {
+  align-items: stretch;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+}
+
+.hl-gallery-stat-grid[data-size='lg'] { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
+
+.hl-gallery-stat-trend {
+  block-size: 20px;
+  border-block-end: 2px dashed var(--hl-muted-foreground, #888);
+  box-sizing: border-box;
+  display: block;
+  opacity: 0.5;
+}
+
 /* Keep the all-kinds read-only proof visible as one reviewable capture. */
 [data-gallery-scenario='schema-form.host-readonly'] .hl-schema-form {
   gap: 0.75rem;

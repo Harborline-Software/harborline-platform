@@ -64,6 +64,9 @@
     <RazorComponent Include="../hlp.ui.badge/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.badge/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.badge/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.stat/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.stat/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Content Include="../hlp.ui.stat/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
     <RazorComponent Include="../hlp.ui.data-export-button/**/*.razor" Link="Components/Buttons/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.data-export-button/**/*.cs" Link="Components/Buttons/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.data-export-button/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
