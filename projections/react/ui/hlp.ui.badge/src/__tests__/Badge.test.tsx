@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { Badge } from '../Badge'
@@ -17,5 +19,14 @@ describe('Badge revision-1', () => {
     expect(container.innerHTML).toBe('<span dir="ltr" class="hl-badge hl-badge--md hl-badge--outline hl-badge--rounded-full hl-badge--default hl-badge--dashed" data-hl-fill="outline">1 open role</span>')
     rerender(<Badge fillMode="outline" rounded="full">1 open role</Badge>)
     expect(container.firstElementChild).not.toHaveClass('hl-badge--dashed')
+  })
+
+  // T-1317 review: dashed only restyles an outline. A flat badge has no border, and a bare dashed rule
+  // would give it the initial medium-width border.
+  it('dashes only an outlined badge outside forced colours', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const outsideForcedColours = css.slice(0, css.indexOf('@media (forced-colors:active)'))
+    expect(outsideForcedColours).toContain('.hl-badge--outline.hl-badge--dashed{border-style:dashed}')
+    expect(outsideForcedColours).not.toMatch(/(^|[},])\.hl-badge--dashed\{/)
   })
 })
