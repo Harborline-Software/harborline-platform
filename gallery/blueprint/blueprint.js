@@ -31,6 +31,7 @@
     return host === 'react' ? slug.replace(/([a-z])(\d)/g, '$1-$2').replace(/(\d)([a-z])/g, '$1-$2') : slug
   }
   var mounted = typeof WeakSet === 'function' ? new WeakSet() : null
+  var disposers = new Map()
 
   function esc(value) {
     return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -150,7 +151,7 @@
     var groups = ['states', 'variants', 'containers']
     groups.forEach(function (group) {
       data.specimens[group].forEach(function (s) {
-        var caption = root.querySelector('[data-bp-specimen="' + group + '/' + s.id + '"] > [data-bp-caption]')
+        var caption = root.querySelector('[data-bp-specimen="' + CSS.escape(group + '/' + s.id) + '"] > [data-bp-caption]')
         if (!caption) return
         caption.innerHTML = '<b>' + esc(group === 'containers' ? s.id + ' · ' + s.width + ' px container' : s.label) + '</b>' +
           (s.scenario ? '<span>' + code(s.scenario) + (s.blurb ? ' ' + esc(s.blurb) : '') + '</span>' : '')
@@ -158,12 +159,13 @@
     })
     var style = document.createElement('style')
     style.setAttribute('data-bp-style', data.moduleId)
-    var scope = '[data-blueprint="' + data.moduleId + '"] '
+    var scope = '[data-blueprint="' + CSS.escape(data.moduleId) + '"] '
     var columns = data.measure.filter(function (m) { return /^(height|distance-block|padding-(block-(start|end)|top|bottom))$/.test(m.property) }).length
     style.textContent = scope + '[data-bp-specimen="anatomy"]{inline-size:' + Number(data.anatomy.width) + 'px}' +
       scope + '.bp-anatomy-board{--bp-gutter-start:' + (28 + columns * 56) + 'px}' +
-      data.specimens.containers.map(function (c) { return scope + '[data-bp-container="' + c.id + '"]{inline-size:' + Number(c.width) + 'px}' }).join('')
+      data.specimens.containers.map(function (c) { return scope + '[data-bp-container="' + CSS.escape(c.id) + '"]{inline-size:' + Number(c.width) + 'px}' }).join('')
     document.head.appendChild(style)
+    return style
   }
 
   // ---- measurement ------------------------------------------------------------------------------
@@ -180,7 +182,9 @@
     if (p === 'width') return { value: r.width, line: 'h', x: r.left, y: r.top, size: r.width }
     if (p === 'distance-block') { var rb = b.getBoundingClientRect(); return { value: rb.top - r.bottom, line: 'v', x: r.left + 12, y: r.bottom, size: rb.top - r.bottom } }
     if (p === 'distance-inline') { var ri = b.getBoundingClientRect(); return { value: ri.left - r.right, line: 'h', x: r.right, y: r.top + 12, size: ri.left - r.right } }
-    var value = px(cs.getPropertyValue(p))
+    var resolved = cs.getPropertyValue(p).trim()
+    if (!/^-?(?:\d+\.?\d*|\.\d+)px$/.test(resolved)) return null
+    var value = px(resolved)
     var bt = px(cs.borderTopWidth), bl = px(cs.borderLeftWidth)
     if (/padding-(block-start|top)$/.test(p)) return { value: value, line: 'v', x: r.left + bl + 4, y: r.top + bt, size: value }
     if (/padding-(block-end|bottom)$/.test(p)) return { value: value, line: 'v', x: r.left + bl + 4, y: r.bottom - px(cs.borderBottomWidth) - value, size: value }
@@ -195,7 +199,7 @@
     var drawn = Array.prototype.map.call(root.querySelectorAll('[data-bp-specimen]'), function (el) { return el.getAttribute('data-bp-specimen') })
     return {
       missingSpecimens: expected.filter(function (id) { return drawn.indexOf(id) < 0 }),
-      unexpectedSpecimens: drawn.filter(function (id) { return expected.indexOf(id) < 0 }),
+      unexpectedSpecimens: drawn.filter(function (id, index) { return expected.indexOf(id) < 0 || drawn.indexOf(id) !== index }),
     }
   }
 
@@ -211,6 +215,7 @@
       var a = first[m.part], b = m.to ? first[m.to] : null
       if (!a || (m.to && !b)) return
       var g = measureOne(m, a, b)
+      if (!g) return
       values[m.id] = round(g.value)
       g.key = String.fromCharCode(97 + index)
       geometry.push(g)
@@ -303,7 +308,7 @@
       (peer === undefined ? '' : peer === null ? '<p class="bp-note">The other gallery did not answer, so its column is empty. Start both galleries, or name its origin with ?blueprintPeer=.</p>'
         : incomplete ? '<p class="bp-note">A part, specimen, or measurement is missing or unexpected.</p>' : differs ? '<p class="bp-note">' + differs + ' measurement(s) differ between the two galleries.</p>' : '')
     data.parts.forEach(function (part) {
-      var found = root.querySelector('[data-bp-part="' + part.id + '"]')
+      var found = root.querySelector('[data-bp-part="' + CSS.escape(part.id) + '"]')
       if (found && !result.parts[part.id]) found.innerHTML = '<span class="bp-missing">not found in this host</span>'
     })
     el.setAttribute('data-bp-result', JSON.stringify(result))
@@ -327,26 +332,40 @@
     var other = host === 'react' ? 'blazor' : 'react'
     var frame = document.createElement('iframe')
     var settled = false
-    function finish(peer) {
+    var token = Array.from(crypto.getRandomValues(new Uint32Array(4)), function (n) { return n.toString(16).padStart(8, '0') }).join('')
+    var timer
+    function cancel() {
       if (settled) return
       settled = true
+      clearTimeout(timer)
       window.removeEventListener('message', receive)
       frame.remove()
+    }
+    function finish(peer) {
+      if (settled) return
+      cancel()
       renderMeasures(root, data, host, result, peer)
     }
     function receive(event) {
-      if (event.origin !== origin || !event.data || event.data.type !== MESSAGE || event.data.moduleId !== data.moduleId) return
-      finish(event.data.result)
+      if (event.origin !== origin || !event.data || event.data.type !== MESSAGE || event.data.moduleId !== data.moduleId || event.data.token !== token) return
+      var peer = event.data.result
+      if (!peer || !peer.parts || typeof peer.parts !== 'object' || Array.isArray(peer.parts) || !peer.values || typeof peer.values !== 'object' || Array.isArray(peer.values) ||
+        !Array.isArray(peer.missingSpecimens) || !Array.isArray(peer.unexpectedSpecimens) ||
+        !Object.values(peer.parts).every(function (n) { return Number.isInteger(n) && n >= 0 }) ||
+        !Object.values(peer.values).every(Number.isFinite) ||
+        !peer.missingSpecimens.concat(peer.unexpectedSpecimens).every(function (id) { return typeof id === 'string' })) return
+      finish(peer)
     }
     window.addEventListener('message', receive)
-    frame.name = PEER
+    frame.name = PEER + ":" + token
     frame.title = 'Blueprint measurements from the other gallery'
     frame.setAttribute('aria-hidden', 'true')
     frame.tabIndex = -1
     frame.style.cssText = 'position:absolute;left:-10000px;top:0;width:1200px;height:900px;border:0;visibility:hidden'
     frame.src = origin + '/iframe.html?id=' + encodeURIComponent(data.storyPrefix[other] + storySlug('A1', other)) + '&viewMode=story'
     document.body.appendChild(frame)
-    setTimeout(function () { finish(null) }, 90000)
+    timer = setTimeout(function () { finish(null) }, 90000)
+    return cancel
   }
 
   // ---- mounting ---------------------------------------------------------------------------------
@@ -383,15 +402,25 @@
     var moduleId = root.getAttribute('data-blueprint')
     var host = root.getAttribute('data-bp-host')
     var plate = root.getAttribute('data-bp-plate')
-    var isPeer = window.name === PEER
+    var isPeer = window.name.indexOf(PEER + ':') === 0
     var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)')
+    var disposed = false, style, observer, cancelPeer
+    disposers.set(root, function () {
+      disposed = true
+      if (style) style.remove()
+      if (dark && dark.removeEventListener) dark.removeEventListener('change', theme)
+      if (observer) observer.disconnect()
+      if (cancelPeer) cancelPeer()
+      if (mounted) mounted.delete(root); else delete root.__bpMounted
+    })
     function theme() { root.setAttribute('data-theme', dark && dark.matches ? 'dark' : 'light') }
     theme()
     if (dark && dark.addEventListener) dark.addEventListener('change', theme)
     fetch('blueprint/generated/' + moduleId + '.json', { cache: 'no-store' })
       .then(function (response) { if (!response.ok) throw new Error(response.status + ' ' + response.statusText); return response.json() })
       .then(function (data) {
-        renderStatic(root, data, host, plate)
+        if (disposed) return
+        style = renderStatic(root, data, host, plate)
         // Every plate reports on its code slot that it is filled and whether its specimens match blueprint.json.
         var marker = slot(root, plate + ':code')
         if (plate !== 'A1') {
@@ -401,13 +430,14 @@
           return
         }
         return stable(root, data).then(function (measured) {
+          if (disposed) return
           if (isPeer) {
             var target = '*'
             try { target = new URL(document.referrer).origin } catch (error) { /* no referrer: any parent may read numbers it could measure itself */ }
             // Blazing Story's canvas replaces window.parent with the window itself, so the page that
             // framed this one is found by walking down from the top; only a window at the referrer's
             // origin receives the message, and it accepts only this module's result.
-            var message = { type: MESSAGE, moduleId: moduleId, host: host, result: measured.result }
+            var message = { type: MESSAGE, moduleId: moduleId, host: host, token: window.name.slice(PEER.length + 1), result: measured.result }
             ;(function post(win) {
               if (win !== window) { try { win.postMessage(message, target) } catch (error) { /* a window at another origin */ } }
               for (var i = 0; i < win.frames.length; i += 1) post(win.frames[i])
@@ -419,16 +449,22 @@
           marker.setAttribute('data-bp-result', JSON.stringify(measured.result))
           marker.setAttribute('data-bp-state', 'ready')
           var stage = root.querySelector('[data-bp-specimen="anatomy"]')
-          if (stage && typeof ResizeObserver === 'function') new ResizeObserver(function () { draw(root, data, measure(root, data)) }).observe(stage.parentElement)
-          comparePeer(root, data, host, measured.result)
+          if (stage && typeof ResizeObserver === 'function') {
+            observer = new ResizeObserver(function () { draw(root, data, measure(root, data)) })
+            observer.observe(stage.parentElement)
+          }
+          cancelPeer = comparePeer(root, data, host, measured.result)
         })
       })
       .catch(function (error) {
-        fill(root, 'title', '<p class="bp-note">The blueprint data for ' + esc(moduleId) + ' could not be displayed (' + esc(error.message) + '). Check the blueprint data and gallery setup.</p>')
+        if (!disposed) fill(root, 'title', '<p class="bp-note">The blueprint data for ' + esc(moduleId) + ' could not be displayed (' + esc(error.message) + '). Check the blueprint data and gallery setup.</p>')
       })
   }
 
-  function scan() { Array.prototype.forEach.call(document.querySelectorAll('[data-blueprint]'), mount) }
+  function scan() {
+    disposers.forEach(function (dispose, root) { if (!root.isConnected) { dispose(); disposers.delete(root) } })
+    Array.prototype.forEach.call(document.querySelectorAll('[data-blueprint]'), mount)
+  }
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true })
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan); else scan()
 })()

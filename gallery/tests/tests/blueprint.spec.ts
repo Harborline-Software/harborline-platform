@@ -36,6 +36,12 @@ async function openPlate(page: Page, projection: Projection, index: StoryIndex, 
   return JSON.parse((await ready.getAttribute('data-bp-result'))!) as Result
 }
 
+async function assertPeerMatch(page: Page, timeout = 100_000) {
+  const measures = page.locator('[data-bp-fill="A1:measures"]')
+  await expect.poll(() => measures.getAttribute('data-bp-peer'), { timeout }).toMatch(/^(match|differ|unreachable)$/)
+  expect(await measures.getAttribute('data-bp-peer'), await measures.innerText()).toBe('match')
+}
+
 async function walkPlates(browser: Browser, projection: Projection, folder: string) {
   const page = await browser.newPage()
   const index = await readStoryIndex(page, projection, bases[projection])
@@ -50,7 +56,7 @@ async function walkPlates(browser: Browser, projection: Projection, folder: stri
 
 for (const moduleId of modules) {
   test(`${moduleId} Blueprint plates are one story each in both galleries and A1 measures the same in each`, async ({ browser }) => {
-    test.setTimeout(240_000)
+    test.setTimeout(360_000)
     const blueprint = read<Blueprint>(`specs/modules/ui/${moduleId}/blueprint.json`)
     const titles = read<{ galleryInterface: { projectionTitles: Record<Projection, string> } }>(`gallery/scenarios/${moduleId}.json`).galleryInterface.projectionTitles
     const [react, blazor] = await Promise.all([walkPlates(browser, 'react', `${titles.react}/Blueprint`), walkPlates(browser, 'blazor', `${titles.blazor}/Blueprint`)])
@@ -68,7 +74,7 @@ for (const moduleId of modules) {
     expect(react.results[plates[0]].values, 'React and Blazor measure the same anatomy').toEqual(blazor.results[plates[0]].values)
     // The A1 plate compares itself with the other host, so a reader sees a divergence without running this test.
     for (const { page } of [react, blazor]) {
-      await expect(page.locator('[data-bp-fill="A1:measures"]')).toHaveAttribute('data-bp-peer', 'match', { timeout: 60_000 })
+      await assertPeerMatch(page)
       await page.close()
     }
   })
@@ -79,4 +85,35 @@ test('openPlate names the opposite gallery origin', async ({ page }) => {
   const index: StoryIndex = { entries: { example: { id: 'example', title: 'Example/Blueprint', name: 'A1 Anatomy', type: 'story' } } }
   await openPlate(page, 'react', index, 'Example/Blueprint', 'A1 Anatomy')
   expect(new URL(page.url()).searchParams.get('blueprintPeer')).toBe(bases.blazor)
+})
+
+test('quoted authored specimen IDs do not stop a plate rendering', async ({ page }) => {
+  const index = await readStoryIndex(page, 'react', bases.react)
+  await page.route('**/blueprint/generated/hlp.ui.card.json', async route => {
+    const response = await route.fetch()
+    const data = await response.json()
+    data.specimens.states[0].id = 'quoted"id'
+    await route.fulfill({ response, json: data })
+  })
+  await openPlate(page, 'react', index, 'Platform/Card/Blueprint', 'A3 States')
+})
+
+test('replacing a blueprint root releases its style', async ({ page }) => {
+  const index = await readStoryIndex(page, 'react', bases.react)
+  await openPlate(page, 'react', index, 'Platform/Card/Blueprint', 'A3 States')
+  await page.locator('[data-blueprint="hlp.ui.card"]').evaluate(root => {
+    const replacement = root.cloneNode(true) as HTMLElement
+    replacement.querySelector('[data-bp-fill="A3:code"]')?.removeAttribute('data-bp-state')
+    root.replaceWith(replacement)
+  })
+  await expect(page.locator('[data-bp-fill="A3:code"]')).toHaveAttribute('data-bp-state', 'ready')
+  await expect(page.locator('style[data-bp-style="hlp.ui.card"]')).toHaveCount(1)
+})
+
+
+test('unreachable peer failure includes the plate diagnostic', async ({ page }) => {
+  test.setTimeout(110_000)
+  await page.setContent('<div data-bp-fill="A1:measures" data-bp-peer="pending"></div>')
+  await page.evaluate(() => setTimeout(() => { const el = document.querySelector('[data-bp-fill="A1:measures"]')!; el.setAttribute('data-bp-peer', 'unreachable'); el.textContent = 'Peer did not answer' }, 61_000))
+  await expect(assertPeerMatch(page)).rejects.toThrow('Peer did not answer')
 })

@@ -35,6 +35,7 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
   if (parts.length === 0) errors.push('parts must list at least one part')
   const partIds = new Set()
   for (const part of parts) {
+    if (!part || typeof part !== 'object' || Array.isArray(part)) { errors.push('part must be an object'); continue }
     if (typeof part.id !== 'string' || !part.id.trim()) errors.push('part id must be a nonblank string')
     if (partIds.has(part.id)) errors.push(`part id ${part.id} is duplicated`)
     partIds.add(part.id)
@@ -43,7 +44,9 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
     }
   }
   const measureIds = new Set()
-  for (const measure of blueprint.measure ?? []) {
+  if (!Array.isArray(blueprint.measure)) errors.push('measure must be an array')
+  for (const measure of Array.isArray(blueprint.measure) ? blueprint.measure : []) {
+    if (!measure || typeof measure !== 'object' || Array.isArray(measure)) { errors.push('measure must be an object'); continue }
     if (typeof measure.id !== 'string' || !measure.id.trim()) errors.push('measure id must be a nonblank string')
     if (measureIds.has(measure.id)) errors.push(`measure id ${measure.id} is duplicated`)
     measureIds.add(measure.id)
@@ -56,7 +59,10 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
   const scenarios = new Set(scenarioIds)
   for (const group of SPECIMEN_GROUPS) {
     const seen = new Set()
-    for (const specimen of blueprint.specimens?.[group] ?? []) {
+    const entries = blueprint.specimens?.[group]
+    if (entries !== undefined && !Array.isArray(entries)) errors.push(`specimens ${group} must be an array`)
+    for (const specimen of Array.isArray(entries) ? entries : []) {
+      if (!specimen || typeof specimen !== 'object' || Array.isArray(specimen)) { errors.push(`specimen ${group} must be an object`); continue }
       if (typeof specimen.id !== 'string' || !specimen.id.trim()) errors.push(`specimen ${group} id must be a nonblank string`)
       if (seen.has(specimen.id)) errors.push(`specimen ${group}/${specimen.id} is duplicated`)
       seen.add(specimen.id)
@@ -79,7 +85,7 @@ export function blueprintErrors(blueprint, {moduleId, scenarioIds, qualityCaseId
 // ---- projection sources ------------------------------------------------------------------------
 
 const literalUnion = text => {
-  const members = text.split('|').map(member => member.trim()).filter(Boolean)
+  const members = text.replace(/;\s*$/, '').split('|').map(member => member.trim()).filter(Boolean)
   return members.length > 0 && members.every(member => /^'[^']*'$/.test(member)) ? members.map(member => member.slice(1, -1)) : null
 }
 
@@ -191,8 +197,8 @@ export function buildBlueprint(root, moduleId) {
   const qualityMeaning = id => describeExpected(qualityCases.find(entry => entry.id === id)?.expected)
   const scenario = id => catalog.scenarios.find(entry => entry.id === id)
 
-  const [status, note] = reviewVerdict({record: loadRecord(moduleId, resolve(root, 'docs/evidence/design-review')), revision: referenceRevision(root, moduleId), surface: referenceSurface(root, moduleId)})
   const record = loadRecord(moduleId, resolve(root, 'docs/evidence/design-review'))
+  const [status, note] = reviewVerdict({record, revision: referenceRevision(root, moduleId), surface: referenceSurface(root, moduleId)})
   const surface = api(root, moduleId, interfaceSpec, blueprint)
   const required = lane => surface[lane].filter(entry => entry.kind === 'component').flatMap(({symbol, props}) => props.filter(prop => prop.required).map(prop => ({symbol, name: prop.name, type: prop.type})))
   const specimen = entry => {

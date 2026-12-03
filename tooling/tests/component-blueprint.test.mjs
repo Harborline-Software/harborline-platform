@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {syncBuiltinESMExports} from 'node:module'
+import {referenceSurface} from '../gates/design-review.mjs'
 import {readdirSync, existsSync, mkdtempSync, mkdirSync, rmSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
@@ -105,7 +108,7 @@ test('a fixture expectation reads as one line', () => {
 
 test('the pilot blueprints are Card and Chart, and both validate against the repository', () => {
   const authored = readdirSync(resolve(root, 'specs/modules/ui'))
-    .filter(id => existsSync(resolve(root, 'specs/modules/ui', id, 'blueprint.json')))
+    .filter(id => existsSync(resolve(root, 'specs/modules/ui', id, 'blueprint.json'))).sort()
   assert.deepEqual(authored, ['hlp.ui.card', 'hlp.ui.chart'])
   for (const moduleId of authored) assert.deepEqual(loadBlueprint(root, moduleId).errors, [], moduleId)
 })
@@ -170,4 +173,45 @@ test('CLI uses the positional root without --out', () => {
     assert.equal(output, 'component blueprints: \n')
     assert.ok(existsSync(resolve(fixture, 'gallery/blueprint/generated')))
   } finally { rmSync(fixture, {recursive: true, force: true}) }
+})
+
+test('malformed collections produce validation errors and measure is required', () => {
+  for (const mutate of [b => {b.parts = [null]}, b => {b.measure = [null]}, b => {delete b.measure}, b => {b.measure = {}}, b => {b.specimens.states = {}}, b => {b.specimens.variants = [null]}]) {
+    const blueprint = valid()
+    mutate(blueprint)
+    assert.ok(blueprintErrors(blueprint, context).length > 0)
+  }
+  const blueprint = valid()
+  blueprint.measure = []
+  assert.deepEqual(blueprintErrors(blueprint, context), [])
+})
+
+test('React union alias accepts a declaration semicolon', () => {
+  const source = "type Tone = 'calm' | 'loud';\nexport interface FooProps {\n tone?: Tone\n}"
+  assert.deepEqual(reactProps([source], 'FooProps')[0].values, ['calm', 'loud'])
+})
+
+
+test('design-review display and verdict use the same record when the file changes', () => {
+  const recordPath = resolve(root, 'docs/evidence/design-review/hlp.ui.card.json')
+  const original = fs.readFileSync
+  const record = {schemaVersion: 1, reviewer: 'Reviewer', recordedAt: '2026-01-01', verdict: 'approved', reference: {surface: referenceSurface(root, 'hlp.ui.card')}}
+  let reads = 0
+  fs.readFileSync = function (path, ...options) {
+    if (String(path) === recordPath) return JSON.stringify({...record, verdict: ++reads === 1 ? 'approved' : 'changes-requested'})
+    return original.call(this, path, ...options)
+  }
+  syncBuiltinESMExports()
+  try {
+    const review = buildBlueprint(root, 'hlp.ui.card').title.designReview
+    assert.equal(review.status, 'PASS')
+    assert.equal(review.verdict, 'approved')
+  } finally { fs.readFileSync = original; syncBuiltinESMExports() }
+})
+
+
+test('a blueprint without measure is refused', () => {
+  const blueprint = valid()
+  delete blueprint.measure
+  assert.ok(blueprintErrors(blueprint, context).includes('measure must be an array'))
 })
