@@ -9,6 +9,7 @@
   "invariants": [
     "A non-empty caller-owned title is required and is the trigger's accessible name; subtitle and header actions are optional caller-owned slots.",
     "Revision 2 (additive): the title may be rich content (React title accepts a ReactNode; Blazor TitleContent is a RenderFragment beside the Title string, and either one satisfies title-required), rendered inside hl-collapsible__title so it still names the trigger and the region.",
+    "A whitespace-only subtitle is blank in both projections: no subtitle span and no aria-describedby. A boolean title (true or false) has no text and throws title-required; numeric 0 is a valid title.",
     "Revision 2 (additive): an optional headingLevel (2 to 6; Blazor HeadingLevel) wraps the trigger in an hN carrying hl-collapsible__heading inside the header; header actions stay outside the heading; without it no heading element renders. A level outside 2 to 6 throws heading-level-invalid (level 1 is the page title).",
     "Both projections emit the same element tree, classes and attributes for the same input: the Blazor-only hl-collapsible__titles and hl-collapsible__region aliases, which the stylesheet never defined, are gone, the root and content carry data-hl-state, the chevron carries fill=none, and an empty style attribute is not emitted. Only generated id values differ.",
     "Controlled open state is never mutated locally; uncontrolled state initializes once from defaultOpen.",
@@ -23,6 +24,6 @@
   "errors": [{"code":"title-required","when":"A projection is asked to render without a non-empty title."},{"code":"heading-level-invalid","when":"headingLevel is outside 2 to 6."}],
   "presentation": {"disposition":"required","gallery":"gallery/scenarios/hlp.ui.collapsible.json"},
   "cases": [
-    {"id":"collapsible.initial-closed"},{"id":"collapsible.default-open"},{"id":"collapsible.controlled-change"},{"id":"collapsible.disabled-noop"},{"id":"collapsible.relationships"},{"id":"collapsible.header-action-isolation"},{"id":"collapsible.subtitle"},{"id":"collapsible.host-attributes"},{"id":"collapsible.title-required"},{"id":"collapsible.projection-equivalence"},{"id":"collapsible.title-content"},{"id":"collapsible.heading-level"},{"id":"collapsible.heading-level-invalid"},{"id":"collapsible.markup"}
+    {"id":"collapsible.initial-closed"},{"id":"collapsible.default-open"},{"id":"collapsible.controlled-change"},{"id":"collapsible.disabled-noop"},{"id":"collapsible.relationships"},{"id":"collapsible.header-action-isolation"},{"id":"collapsible.subtitle"},{"id":"collapsible.host-attributes"},{"id":"collapsible.title-required"},{"id":"collapsible.projection-equivalence"},{"id":"collapsible.title-content"},{"id":"collapsible.heading-level"},{"id":"collapsible.heading-level-invalid"},{"id":"collapsible.markup"},{"id":"collapsible.blank-subtitle"},{"id":"collapsible.boolean-title"}
   ]
 }

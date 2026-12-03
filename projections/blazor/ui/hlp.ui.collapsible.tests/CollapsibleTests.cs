@@ -123,6 +123,19 @@ public sealed class CollapsibleTests : BunitContext
             if (id == "collapsible.heading-level") HeadingLevel(input, expected);
             if (id == "collapsible.heading-level-invalid") foreach (var level in input.GetProperty("headingLevels").EnumerateArray())
                 Assert.Equal(expected.GetProperty("error").GetString(), Assert.Throws<InvalidOperationException>(() => Render<HarborlineCollapsible>(p => p.Add(x => x.Title, "Settings").Add(x => x.HeadingLevel, level.GetInt32()))).Message);
+            if (id == "collapsible.blank-subtitle")
+            {
+                var seen = input.GetProperty("subtitles").EnumerateArray().Select(sub => Render<HarborlineCollapsible>(p => p.Add(x => x.Title, input.GetProperty("title").GetString()).Add(x => x.Subtitle, sub.GetString()))).ToArray();
+                Assert.Equal(expected.GetProperty("subtitleSpans").EnumerateArray().Select(x => x.GetInt32()).ToArray(), seen.Select(c => c.FindAll(".hl-collapsible__subtitle").Count).ToArray());
+                Assert.Equal(expected.GetProperty("describedBy").EnumerateArray().Select(x => x.GetBoolean()).ToArray(), seen.Select(c => c.Find("button").HasAttribute("aria-describedby")).ToArray());
+            }
+            if (id == "collapsible.boolean-title")
+            {
+                // Blazor's Title is a string and TitleContent a fragment, so a boolean title cannot be passed; the shared
+                // half of the case is that a title of 0 is valid and renders as text.
+                Assert.Equal(typeof(string), typeof(HarborlineCollapsible).GetProperty(nameof(HarborlineCollapsible.Title))!.PropertyType);
+                Assert.Equal(expected.GetProperty("zeroTitleText").GetString(), Render<HarborlineCollapsible>(p => p.Add(x => x.Title, input.GetProperty("validRichTitle").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture))).Find(".hl-collapsible__title").TextContent);
+            }
             if (id == "collapsible.markup")
             {
                 var cut = Render<HarborlineCollapsible>(p => p.Add(x => x.Title, input.GetProperty("title").GetString()).Add(x => x.HeadingLevel, input.GetProperty("headingLevel").GetInt32()).AddChildContent(input.GetProperty("content").GetString()!));

@@ -32,7 +32,7 @@ export function Collapsible({
   className,
   ...hostAttributes
 }: CollapsibleProps) {
-  if (title === null || title === undefined || title === false || (typeof title === 'string' && !title.trim())) {
+  if (title === null || title === undefined || typeof title === 'boolean' || (typeof title === 'string' && !title.trim())) {
     throw new Error('title-required')
   }
   if (headingLevel !== undefined && !(Number.isInteger(headingLevel) && headingLevel >= 2 && headingLevel <= 6)) {
@@ -43,6 +43,7 @@ export function Collapsible({
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
   const expanded = controlled ? open : uncontrolledOpen
   const state = expanded ? 'open' : 'closed'
+  const hasSubtitle = Boolean(subtitle?.trim())
   const instanceId = React.useId().replace(/:/g, '')
   const titleId = `hl-collapsible-${instanceId}-title`
   const subtitleId = `hl-collapsible-${instanceId}-subtitle`
@@ -59,7 +60,7 @@ export function Collapsible({
   const trigger = (
     <button
       aria-controls={contentId}
-      aria-describedby={subtitle ? subtitleId : undefined}
+      aria-describedby={hasSubtitle ? subtitleId : undefined}
       aria-expanded={expanded}
       aria-labelledby={titleId}
       className="hl-collapsible__trigger"
@@ -69,7 +70,7 @@ export function Collapsible({
     >
       <span className="hl-collapsible__labels">
         <span className="hl-collapsible__title" id={titleId}>{title}</span>
-        {subtitle ? (
+        {hasSubtitle ? (
           <span className="hl-collapsible__subtitle" id={subtitleId}>{subtitle}</span>
         ) : null}
       </span>
