@@ -1,15 +1,29 @@
-@* T-1317: the Chart Blueprint page's live specimens; the ids match specs/modules/ui/hlp.ui.chart/blueprint.json.
-   The definitions are ChartScenario's, so the Blueprint draws what the scenario stories draw. *@
+@* T-1317: the Chart Blueprint's live specimens, one plate per story (ChartBlueprint.stories.razor); the ids match
+   specs/modules/ui/hlp.ui.chart/blueprint.json. The definitions are ChartScenario's own, restated so the scenario
+   stories stay as they are. *@
 <HarborlineLocaleProvider Locale="en-US">
-  <Blueprint ModuleId="hlp.ui.chart" Anatomy="@Line()" States="@States" Variants="@Variants" Containers="@Containers" />
+  <Blueprint ModuleId="hlp.ui.chart" Plate="@Plate" Anatomy="@Line()" States="@States" Variants="@Variants" Containers="@Containers" />
 </HarborlineLocaleProvider>
 
 @code {
+  [Parameter, EditorRequired] public string Plate { get; set; } = "A1";
+
+  private static readonly LineChartDefinition Occupancy = new(
+    ["January", "February", "March", "April", "May", "June"],
+    [new("North Pier", [91, 92, null, 94, 95, 96]), new("South Pier", [84, 86, 88, 87, 90, 92])]);
+  private static readonly LineChartDefinition EmptyOccupancy = new([], []);
+  private static readonly DonutChartDefinition DonutDefinition = new(
+    [new("Verified", 34), new("Needs review", 11), new("Awaiting measurement", null), new("Blocked", 4)]);
+  private static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
+  {
+    ["charts.chart"] = "مخطط", ["charts.value"] = "القيمة", ["charts.series"] = "السلسلة", ["charts.item"] = "العنصر",
+  };
+
   private static RenderFragment Line(ChartMotion motion = ChartMotion.Host) =>
-    @<HarborlineChart Definition="@ChartScenario.Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Motion="@motion" />;
+    @<HarborlineChart Definition="@Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Motion="@motion" />;
 
   private static RenderFragment Donut() =>
-    @<HarborlineChart Definition="@ChartScenario.Donut" AccessibleName="Inspection findings by status" Title="Findings by status" DataSummaryLabel="Ordered findings data" />;
+    @<HarborlineChart Definition="@DonutDefinition" AccessibleName="Inspection findings by status" Title="Findings by status" DataSummaryLabel="Ordered findings data" />;
 
   private static readonly LineChartDefinition Arabic = new(["يناير", "فبراير", "مارس"], [new("مكتمل", [81.5, 88.25, 94.75])]);
   private static readonly LineChartDefinition Completion = new(["January", "February", "March"], [new("Completed", [81.5, 88.25, 94.75])]);
@@ -18,9 +32,9 @@
   [
     ("default", Line()),
     ("donut", Donut()),
-    ("empty", @<HarborlineChart Definition="@ChartScenario.EmptyOccupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Empty="No occupancy has been recorded for this period yet." />),
-    ("legend-hidden", @<HarborlineChart Definition="@ChartScenario.Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" DataSummaryLabel="Ordered monthly occupancy data" ShowLegend="false" ShowTooltip="false" />),
-    ("rtl", @<div dir="rtl"><HarborlineLocaleProvider Locale="ar-SA" Catalog="@ChartScenario.ArabicCatalog"><HarborlineChart Definition="@Arabic" AccessibleName="اتجاه اكتمال الفحص" Title="اكتمال الفحص الشهري" /></HarborlineLocaleProvider></div>),
+    ("empty", @<HarborlineChart Definition="@EmptyOccupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Empty="No occupancy has been recorded for this period yet." />),
+    ("legend-hidden", @<HarborlineChart Definition="@Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" DataSummaryLabel="Ordered monthly occupancy data" ShowLegend="false" ShowTooltip="false" />),
+    ("rtl", @<div dir="rtl"><HarborlineLocaleProvider Locale="ar-SA" Catalog="@ArabicCatalog"><HarborlineChart Definition="@Arabic" AccessibleName="اتجاه اكتمال الفحص" Title="اكتمال الفحص الشهري" /></HarborlineLocaleProvider></div>),
     ("dark", @<div class="hl-gallery-scene bp-scene" data-theme="dark">@Line(ChartMotion.Disabled)</div>),
   ];
 

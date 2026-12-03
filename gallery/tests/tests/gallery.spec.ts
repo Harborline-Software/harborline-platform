@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Browser, type Locator, type Page, type TestInfo } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { arch, platform } from 'node:os'
@@ -3170,9 +3170,7 @@ test('both galleries expose every exact neutral scenario set', async ({ browser 
     .map(entry => entry.name)
     .sort()
   for (const catalog of catalogs) {
-    // T-1317: a module with an authored blueprint.json also carries the Blueprint page (blueprint.spec.ts).
-    const blueprint = existsSync(resolve(repositoryRoot, 'specs/modules/ui', catalog.moduleId, 'blueprint.json')) ? ['Blueprint'] : []
-    const expected = [...catalog.scenarios.map(scenario => scenario.name), ...blueprint].sort()
+    const expected = catalog.scenarios.map(scenario => scenario.name).sort()
     expect(names(react, catalog.galleryInterface.projectionTitles.react)).toEqual(expected)
     expect(names(blazor, catalog.galleryInterface.projectionTitles.blazor)).toEqual(expected)
   }

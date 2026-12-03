@@ -204,7 +204,8 @@ export function buildBlueprint(root, moduleId) {
     schemaVersion: 1,
     moduleId,
     sourceBase: sourceBase(root),
-    storyIds: {react: `${slug(titles.react)}--blueprint`, blazor: `${slug(titles.blazor)}--blueprint`},
+    // The plate stories live in a Blueprint folder under the component: <title>/Blueprint, one story per plate.
+    storyPrefix: {react: `${slug(titles.react)}-blueprint--`, blazor: `${slug(titles.blazor)}-blueprint--`},
     title: {
       name: blueprint.name,
       moduleId,

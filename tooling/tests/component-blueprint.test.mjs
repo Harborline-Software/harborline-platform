@@ -115,7 +115,7 @@ test('the generated Card blueprint carries the spec facts', () => {
   assert.equal(card.title.owner, 'platform-ui')
   assert.deepEqual(card.title.dependencies, ['hlp.ui.cn'])
   assert.match(card.title.designReview.status, /^(PASS|FAIL|UNBUILT)$/)
-  assert.deepEqual(card.storyIds, {react: 'platform-card--blueprint', blazor: 'platform-card--blueprint'})
+  assert.deepEqual(card.storyPrefix, {react: 'platform-card-blueprint--', blazor: 'platform-card-blueprint--'})
   // card.defaults in conformance/hlp.ui.card/fixtures.yaml: appearance outlined, padding md.
   const variant = card.api.react.find(part => part.symbol === 'Card').props.find(prop => prop.name === 'variant')
   assert.deepEqual(variant, {name: 'variant', type: 'CardVariant', values: ['flat', 'raised', 'outlined', 'elevated'], required: false, default: "'outlined'"})

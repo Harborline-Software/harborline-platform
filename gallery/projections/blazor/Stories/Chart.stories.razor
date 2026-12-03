@@ -1,6 +1,5 @@
 @attribute [Stories("Platform/Chart")]
 <Stories TComponent="ChartScenario">
-  <Story Name="Blueprint"><Template><ChartBlueprint /></Template></Story>
   @foreach (var scenario in Scenarios)
   {
     <Story Name="@scenario.Name"><Arguments><Arg For="_ => _.ScenarioId" Value="@scenario.Id" /></Arguments><Template><ChartScenario @attributes="context.Args" /></Template></Story>
@@ -15,6 +14,8 @@
     ("chart.validation", "Validation and provider boundary"), ("chart.replacement", "Replacement and visibility intent"),
     ("chart.accessible-data", "Accessible data path"), ("chart.large-data", "Bounded large data"),
     ("chart.locale-en", "English locale and number formatting"), ("chart.locale-pseudo", "Pseudo-expanded labels"),
-    ("chart.locale-ar", "Arabic RTL chart"), ("chart.theme-light", "Light theme"), ("chart.theme-dark", "Dark theme and reduced motion")
+    ("chart.locale-ar", "Arabic RTL chart"), ("chart.theme-light", "Light theme"), ("chart.theme-dark", "Dark theme and reduced motion"),
+    ("chart.bar-campus", "Horizontal bars by campus"), ("chart.bar-years", "Year columns with a budget line"),
+    ("chart.segmented", "Segmented distribution"), ("chart.compact", "Compact sparklines and donut")
   ];
 }

@@ -95,3 +95,8 @@
   .bp-body { padding: 16px 14px 18px; }
   .bp-dim, .bp-lead, .bp-ext { display: none; }
 }
+
+/* Plates other than A1 carry one line naming the component instead of the full title block. */
+.bp-page:not([data-bp-plate='A1']) .bp-titleblock { background: none; border: 0; border-block-end: 1px solid var(--hl-border); grid-template-columns: minmax(0, 1fr); padding: 0 0 10px; }
+.bp-crumb { color: var(--hl-muted-foreground); margin: 0; overflow-wrap: anywhere; }
+.bp-crumb b { color: var(--hl-foreground); font-size: 16px; }

@@ -36,6 +36,56 @@
                          ShowLegend="@(!replacementShown)" ShowTooltip="@(!replacementShown)" />
         </div>
       }
+      else if (ScenarioId == "chart.bar-campus")
+      {
+        <HarborlineChart Definition="@CampusBars" AccessibleName="Records by campus" Title="Records by campus" ShowLegend="false" />
+      }
+      else if (ScenarioId == "chart.bar-years")
+      {
+        @* Small multiples are separate compact charts given the same maximum, so every campus reads on one scale. *@
+        <div style="display:grid;gap:16px">
+          <HarborlineChart Definition="@RenewalYears" AccessibleName="Renewal cost by year, thousand USD" Title="Renewal cost by year (thousand USD)" ShowLegend="false" />
+          <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill, minmax(14rem, 1fr))">
+            @foreach (var (campus, values) in Multiples)
+            {
+              <HarborlineChart Definition="@(new BarChartDefinition(Years, [new LineChartSeries("Records", values)]) { Maximum = 4 })"
+                               Title="@($"{campus} · {values.Sum(value => value ?? 0)}")" ShowLegend="false" Size="ChartSize.Compact" />
+            }
+          </div>
+        </div>
+      }
+      else if (ScenarioId == "chart.segmented")
+      {
+        <div style="display:grid;gap:16px">
+          <HarborlineChart Definition="@WorkStatus" AccessibleName="30 records by work status" Title="30 records by work status" />
+          <HarborlineChart Definition="@Distribution" AccessibleName="1,212 records by building system" Title="1,212 records by building system" />
+        </div>
+      }
+      else if (ScenarioId == "chart.compact")
+      {
+        @* The container sets each compact chart's size: a 72 by 24 sparkline, a 48 by 48 donut. *@
+        <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill, minmax(12rem, 1fr))">
+          @foreach (var (name, value, values) in Kpis)
+          {
+            <div style="border:1px solid var(--hl-border, #64748b);border-radius:12px;display:grid;gap:4px;padding:12px">
+              <span style="font-size:13px">@name</span>
+              <div style="align-items:center;display:flex;gap:12px;justify-content:space-between">
+                <b style="font-size:22px">@value</b>
+                <div style="block-size:24px;inline-size:72px">
+                  <HarborlineChart Definition="@(new LineChartDefinition(Weeks, [new LineChartSeries(name, values)]))" AccessibleName="@($"{name}, last 5 weeks")"
+                                   ShowLegend="false" ShowTooltip="false" Size="ChartSize.Compact" />
+                </div>
+              </div>
+            </div>
+          }
+          <div style="align-items:center;border:1px solid var(--hl-border, #64748b);border-radius:12px;display:flex;gap:12px;padding:12px">
+            <div style="block-size:48px;flex:none;inline-size:48px">
+              <HarborlineChart Definition="@Coverage" AccessibleName="Assessment coverage: 5%" ShowLegend="false" ShowTooltip="false" Size="ChartSize.Compact" />
+            </div>
+            <span><b style="font-size:22px">5%</b> assessment coverage</span>
+          </div>
+        </div>
+      }
       else
       {
         <HarborlineChart Definition="@Definition" AccessibleName="@AccessibleName" Title="@ChartTitle"
@@ -65,17 +115,62 @@
       ["chart.locale-ar"] = ("Arabic RTL chart", "Direction changes logically without reversing caller data order."),
       ["chart.theme-light"] = ("Light theme", "Semantic chart tokens preserve visible series and non-color distinctions."),
       ["chart.theme-dark"] = ("Dark theme and reduced motion", "The same definition remains readable with dark tokens and motion disabled."),
+      ["chart.bar-campus"] = ("Horizontal bars by campus", "Long category labels sit beside horizontal bars on one zero-based scale."),
+      ["chart.bar-years"] = ("Year columns with a budget line", "Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum."),
+      ["chart.segmented"] = ("Segmented distribution", "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count; status parts take the platform tones and a pattern, untoned parts keep the categorical colours."),
+      ["chart.compact"] = ("Compact sparklines and donut", "Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology."),
     };
 
-  internal static readonly LineChartDefinition Occupancy = new(
+  private static readonly LineChartDefinition Occupancy = new(
     ["January", "February", "March", "April", "May", "June"],
     [new("North Pier", [91, 92, null, 94, 95, 96]), new("South Pier", [84, 86, 88, 87, 90, 92])]);
 
-  internal static readonly LineChartDefinition EmptyOccupancy = new([], []);
+  private static readonly LineChartDefinition EmptyOccupancy = new([], []);
 
   private static readonly LineChartDefinition Replacement = new(["Q3"], [new("Completed", [97])]);
-  internal static readonly DonutChartDefinition Donut = new(
+  private static readonly DonutChartDefinition Donut = new(
     [new("Verified", 34), new("Needs review", 11), new("Awaiting measurement", null), new("Blocked", 4)]);
+
+  private static readonly BarChartDefinition CampusBars = new(
+    ["Riverside Residential Campus", "Elmwood Training Campus", "Kestrel Learning Campus", "Southgate Campus", "Lakeside Campus", "Northfield Campus"],
+    [new("Records", [309, 288, 214, 161, 121, 103])]) { Orientation = ChartBarOrientation.Horizontal };
+
+  private static readonly string[] Years = Enumerable.Range(2026, 11).Select(year => year.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+
+  private static readonly BarChartDefinition RenewalYears = new(Years, [new("Renewal cost", [412, 0, 186, 95, 0, 640, 228, 0, 310, 145, 72])])
+  {
+    Reference = new ChartReference("Annual budget", 300),
+  };
+
+  private static readonly (string Campus, double?[] Values)[] Multiples =
+  [
+    ("Riverside Residential Campus", [4, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0]), ("Elmwood Training Campus", [1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0]),
+    ("Kestrel Learning Campus", [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2]), ("Southgate Campus", [4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    ("Lakeside Campus", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), ("Northfield Campus", [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]),
+  ];
+
+  private static readonly SegmentedChartDefinition WorkStatus = new(
+  [
+    new("No work order", 8) { Tone = ChartTone.Danger, Pattern = ChartPattern.Hatched },
+    new("Open", 1) { Tone = ChartTone.Warning, Pattern = ChartPattern.Dotted },
+    new("Not started", 18) { Tone = ChartTone.Neutral },
+    new("In progress", 3) { Tone = ChartTone.Info },
+  ]);
+
+  private static readonly SegmentedChartDefinition Distribution = new(
+    [new("Mechanical", 412), new("Envelope", 318), new("Electrical", 236), new("Plumbing", 154), new("Site", 92)]);
+
+  private static readonly string[] Weeks = ["4 weeks ago", "3 weeks ago", "2 weeks ago", "Last week", "This week"];
+
+  private static readonly (string Name, string Value, double?[] Values)[] Kpis =
+  [
+    ("Buildings replacement value", "$416.4M", [416.4, 416.4, 416.4, 416.4, 416.4]),
+    ("Equipment and infrastructure value", "$19.0M", [18.974, 18.974, 18.974, 18.98, 19]),
+    ("Open work orders", "52", [61, 58, 64, 57, 52]),
+    ("Installed date recorded", "200", [188, 191, 196, 198, 200]),
+  ];
+
+  private static readonly DonutChartDefinition Coverage = new([new("Assessed", 5), new("Not assessed", 95)]);
 
   private static readonly IReadOnlyList<(string Code, string Meaning)> ValidationErrors =
   [
@@ -91,7 +186,7 @@
     ["charts.series"] = "⟦ Šëřîëš ··· ⟧", ["charts.item"] = "⟦ Îţëm ·· ⟧",
   };
 
-  internal static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
+  private static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
   {
     ["charts.chart"] = "مخطط", ["charts.value"] = "القيمة", ["charts.series"] = "السلسلة", ["charts.item"] = "العنصر",
   };
