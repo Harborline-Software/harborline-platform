@@ -171,6 +171,16 @@ if (typeof(HarborlineChart).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineGantt).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineNumericTextBox).Assembly != typeof(HarborlineButton).Assembly)
     throw new InvalidOperationException("App-essential wave-03-05 Blazor UI surfaces are not packaged with the aggregate projection.");
+var packedUnitChart = UnitChartModel.Build([new UnitChartRecord("B-1", "Ashby Hall", "Good", UnitChartTone.Good), new UnitChartRecord("B-2", "Wren Hall", "Poor", UnitChartTone.Poor, Openable: false)]);
+if (typeof(HarborlineUnitChart).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineUnitChartField).Assembly != typeof(HarborlineButton).Assembly
+    || Enum.GetNames<UnitChartTone>() is not ["None", "Good", "Fair", "Poor", "Critical"]
+    || packedUnitChart.Mode != "toned"
+    || packedUnitChart.Density != "l"
+    || packedUnitChart.Categories[0].Name != "Poor"
+    || typeof(HarborlineUnitChartLegend).GetProperty(nameof(HarborlineUnitChartLegend.ValueChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<string>)
+    || typeof(HarborlineUnitChartField).GetProperty(nameof(HarborlineUnitChartField.OnOpen))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<UnitChartRecord>))
+    throw new InvalidOperationException("Packed Unit Chart surface changed.");
 if (Enum.GetNames<ChartMotion>() is not ["Host", "Disabled"]
     || Enum.GetNames<ChatMessageRole>() is not ["User", "Assistant", "System"]
     || Enum.GetNames<DataGridValueKind>() is not ["Text", "Number", "Date", "Boolean"]

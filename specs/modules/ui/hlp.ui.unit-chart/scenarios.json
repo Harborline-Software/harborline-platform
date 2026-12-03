@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.unit-chart",
+  "sourceFixture": "conformance/hlp.ui.unit-chart/fixtures.yaml",
+  "qualityFixture": "conformance/hlp.ui.unit-chart/quality-fixtures.yaml",
+  "galleryInterface": {
+    "probeAttribute": "data-gallery-probe",
+    "scenarioAttribute": "data-gallery-scenario",
+    "projectionTitles": {
+      "react": "Platform/Unit Chart",
+      "blazor": "Platform/Unit Chart"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "unit-chart.large",
+      "name": "Large cells",
+      "surface": "defaults",
+      "sourceCaseIds": [
+        "unit-chart.order",
+        "unit-chart.colours",
+        "unit-chart.density",
+        "unit-chart.cells",
+        "unit-chart.header",
+        "unit-chart.motion"
+      ],
+      "sourceQualityCaseIds": [
+        "unit-chart.quality.names",
+        "unit-chart.quality.keyboard",
+        "unit-chart.quality.focus",
+        "unit-chart.quality.reduced-motion"
+      ],
+      "content": {
+        "blurb": "36 buildings by condition: large cells in rows of ten, severest condition first; each cell but every seventh opens its building.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
+            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
+            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "unit-chart.medium",
+      "name": "Medium cells and filter",
+      "surface": "interaction",
+      "sourceCaseIds": [
+        "unit-chart.order",
+        "unit-chart.density",
+        "unit-chart.legend",
+        "unit-chart.projection-equivalence"
+      ],
+      "sourceQualityCaseIds": [
+        "unit-chart.quality.not-colour-only",
+        "unit-chart.quality.forced-colors"
+      ],
+      "content": {
+        "blurb": "120 work orders by status in rows of twenty; Waiting for parts and Done share a tone with an earlier status and are hatched; the legend filters.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
+            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
+            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "unit-chart.small",
+      "name": "Small cells, plain categories",
+      "surface": "categorical",
+      "sourceCaseIds": [
+        "unit-chart.categorical",
+        "unit-chart.density",
+        "unit-chart.colours"
+      ],
+      "sourceQualityCaseIds": [
+        "unit-chart.quality.tokens",
+        "unit-chart.quality.reflow"
+      ],
+      "content": {
+        "blurb": "300 equipment records by system in rows of thirty (twenty when narrow); the four largest plain categories take the series slots.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
+            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
+            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "unit-chart.segmented",
+      "name": "Segmented bar",
+      "surface": "large-data",
+      "sourceCaseIds": [
+        "unit-chart.segmented",
+        "unit-chart.header",
+        "unit-chart.invalid-input"
+      ],
+      "sourceQualityCaseIds": [
+        "unit-chart.quality.number-format"
+      ],
+      "content": {
+        "blurb": "1,212 records by condition: above 360 records the field is one segmented bar, named by its counts.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
+            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
+            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "unit-chart.rtl-theme",
+      "name": "RTL and dark theme",
+      "surface": "rtl-theme",
+      "sourceCaseIds": [
+        "unit-chart.order",
+        "unit-chart.colours"
+      ],
+      "sourceQualityCaseIds": [
+        "unit-chart.quality.rtl",
+        "unit-chart.quality.light-dark",
+        "unit-chart.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "24 buildings by condition in Arabic, right to left, with the dark slot colours.",
+        "environment": {
+          "locale": "ar-SA",
+          "direction": "rtl",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
+            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
+            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+          }
+        ],
+        "footer": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+@using Harborline.UIAdapters.Blazor.Components.DataDisplay
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@(Rtl ? "dark" : null)" dir="@(Rtl ? "rtl" : null)">
+  <header class="hl-gallery-heading"><h2>@Scene.Title</h2><p>@Scene.Blurb</p></header>
+  <div class="hl-gallery-stage">
+    <HarborlineUnitChart Records="Shown">
+      <HarborlineUnitChartHeader><HarborlineUnitChartCount />@(" ")@By</HarborlineUnitChartHeader>
+      <HarborlineUnitChartLegend Label="@(Rtl ? $"تصفية {By}" : $"Filter {By}")" @bind-Value="filter" />
+      <HarborlineUnitChartField Label="@($"{Shown.Count} {By}")" OnOpen="record => opened = record.Label" />
+    </HarborlineUnitChart>
+    <p class="hl-gallery-label" aria-live="polite">@(opened.Length > 0 ? $"Opened {opened}" : "Select a cell to open its record.")</p>
+  </div>
+</section>
+@code {
+  [Parameter, EditorRequired] public string ScenarioId { get; set; } = "unit-chart.large";
+
+  private sealed record Scene(string Title, string Blurb, string Prefix, string Noun, string Field, (string Category, int Count, UnitChartTone? Tone)[] Groups);
+
+  // The same groups and record names as UnitChart.stories.tsx, so both hosts draw the same field.
+  private static readonly string[] Names = ["Ashby Hall", "Wren Hall", "Linden Hall", "Energy Centre", "Estates Store", "Grounds Depot", "Kestrel Library", "Elmwood Lab"];
+  private static readonly Dictionary<string, Scene> Scenes = new()
+  {
+    ["unit-chart.large"] = new("Large cells: buildings by condition", "Up to 40 records: large cells in rows of ten, severest condition first. Each cell opens its building.", "B", "buildings", "condition", [("Good", 14, UnitChartTone.Good), ("Fair", 10, UnitChartTone.Fair), ("Poor", 6, UnitChartTone.Poor), ("Critical", 3, UnitChartTone.Critical), ("Not recorded", 3, UnitChartTone.None)]),
+    ["unit-chart.medium"] = new("Medium cells: work orders by status", "Up to 140 records in rows of twenty. Two statuses share a tone, so the second is hatched. The legend filters.", "WO", "work orders", "status", [("Overdue", 9, UnitChartTone.Critical), ("Open", 34, UnitChartTone.Fair), ("Waiting for parts", 12, UnitChartTone.Fair), ("Scheduled", 25, UnitChartTone.Good), ("Done", 40, UnitChartTone.Good)]),
+    ["unit-chart.small"] = new("Small cells: equipment by system", "Up to 360 records in rows of thirty. Plain categories take the four series colours by size; the rest stay neutral.", "EQ", "equipment records", "system", [("HVAC", 92, null), ("Plumbing", 71, null), ("Electrical", 64, null), ("Roofing", 41, null), ("Fire safety", 20, null), ("Not recorded", 12, UnitChartTone.None)]),
+    ["unit-chart.segmented"] = new("Segmented bar: records by condition", "Above 360 records the field becomes one segmented bar; the legend still names every count.", "R", "records", "condition", [("Critical", 42, UnitChartTone.Critical), ("Poor", 154, UnitChartTone.Poor), ("Fair", 323, UnitChartTone.Fair), ("Not recorded", 200, UnitChartTone.None), ("Good", 493, UnitChartTone.Good)]),
+    ["unit-chart.rtl-theme"] = new("Right to left, dark theme", "The field and legend run from the inline start in Arabic; the dark theme selects its own slot colours.", "م", "مبانٍ", "الحالة", [("جيد", 9, UnitChartTone.Good), ("مقبول", 7, UnitChartTone.Fair), ("ضعيف", 5, UnitChartTone.Poor), ("حرج", 3, UnitChartTone.Critical)]),
+  };
+
+  private string? filter;
+  private string opened = string.Empty;
+  private Scene Scene => Scenes[ScenarioId];
+  private bool Rtl => ScenarioId == "unit-chart.rtl-theme";
+  private string By => Rtl ? $"{Scene.Noun} حسب {Scene.Field}" : $"{Scene.Noun} by {Scene.Field}";
+  private List<UnitChartRecord> All => Records(Scene);
+  private List<UnitChartRecord> Shown => filter is null ? All : All.Where(record => record.Category == filter).ToList();
+
+  private static List<UnitChartRecord> Records(Scene scene)
+  {
+    var n = 0;
+    return scene.Groups.SelectMany(group => Enumerable.Range(0, group.Count).Select(_ =>
+    {
+      n += 1;
+      var id = $"{scene.Prefix}-{n:0000}";
+      return new UnitChartRecord(id, $"{id} · {Names[n % Names.Length]}", group.Category, group.Tone, n % 7 != 0);
+    })).ToList();
+  }
+}

@@ -10,6 +10,11 @@ import {
   Breadcrumb,
   Button,
   Chart,
+  UnitChart,
+  UnitChartCount,
+  UnitChartField,
+  UnitChartHeader,
+  UnitChartLegend,
   Chat,
   Card,
   CardContent,
@@ -429,5 +434,23 @@ const normalizedView = FormView.normalize({
   }],
 }, { amount: { valueKind: 'decimal-string' } })
 assert.equal(normalizedView.sections[0].fields[0].value, null)
+
+const unitChartUi = renderToStaticMarkup(React.createElement(UnitChart, {
+  records: [
+    { id: 'B-1', label: 'Ashby Hall', category: 'Poor', tone: 'poor' },
+    { id: 'B-2', label: 'Wren Hall', category: 'Good', tone: 'good' },
+  ],
+},
+  React.createElement(UnitChartHeader, null, React.createElement(UnitChartCount), ' buildings by condition'),
+  React.createElement(UnitChartLegend, { label: 'Filter buildings by condition', value: 'Poor', onValueChange() {} }),
+  React.createElement(UnitChartField, { label: '2 buildings by condition', onOpen() {} }),
+))
+assert.match(unitChartUi, /class="hl-unit-chart" data-mode="toned"/)
+assert.match(unitChartUi, /<span class="hl-unit-chart__count">2<\/span>/)
+assert.match(unitChartUi, /aria-label="Filter buildings by condition" class="hl-unit-chart__legend" role="group"/)
+assert.match(unitChartUi, /aria-pressed="true"/)
+assert.match(unitChartUi, /aria-label="2 buildings by condition" class="hl-unit-chart__field" data-density="l" role="list"/)
+assert.equal((unitChartUi.match(/class="hl-unit-chart__mark"/g) ?? []).length, 2)
+assert.match(unitChartUi, /title="Ashby Hall — Poor"/)
 
 process.stdout.write('packed npm aggregate rendered App waves through wave-03-05, including Chart, Chat, Data Grid, Gantt, and Numeric Text Box\n')

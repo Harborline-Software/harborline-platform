@@ -2,6 +2,10 @@ import type * as React from 'react'
 import {
   Breadcrumb,
   Chart,
+  UnitChart,
+  type UnitChartFieldProps,
+  type UnitChartLegendProps,
+  type UnitChartProps,
   Chat,
   Alert,
   Badge,
@@ -213,6 +217,9 @@ const toastService: ToastService = createToastService()
 const toasterProps: ToasterProps = { service: toastService, maximumVisible: 3 }
 const userMenuProps: UserMenuProps = { identity: { name: 'Ada Lovelace' }, items: [] }
 const appLayoutProps: AppLayoutProps = { body: null, sideNavMode: 'auto', contentScroll: 'main' }
+const unitChartProps: UnitChartProps = { records: [{ id: 'B-1', label: 'Ashby Hall', category: 'Poor', tone: 'poor', openable: false }] }
+const unitChartLegendProps: UnitChartLegendProps = { label: 'Filter', value: null, onValueChange() {}, children: category => category.name }
+const unitChartFieldProps: UnitChartFieldProps = { label: 'Records', onOpen(record) { void record.id } }
 const chartProps: ChartProps = { definition: { categories: ['Bay 1'], series: [{ name: 'Captured', values: [12] }] } }
 const chatProps: ChatProps = { messages: [], user: { name: 'Inspector' }, inputValue: '', onInputValueChange() {}, onSubmit() {} }
 type GridRow = { id: string; structure: string; photos: number }
@@ -242,6 +249,10 @@ void [
   Breadcrumb,
   Chart,
   chartProps,
+  UnitChart,
+  unitChartProps,
+  unitChartLegendProps,
+  unitChartFieldProps,
   Chat,
   chatProps,
   CheckBox,

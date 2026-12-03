@@ -650,6 +650,15 @@
         "tooltip.lifecycle"
       ]
     },
+    "hlp.ui.unit-chart": {
+      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
+      "uncompared": [
+        "unit-chart.large",
+        "unit-chart.medium",
+        "unit-chart.segmented",
+        "unit-chart.small"
+      ]
+    },
     "hlp.ui.user-menu": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [

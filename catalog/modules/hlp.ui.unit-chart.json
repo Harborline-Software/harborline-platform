@@ -1,0 +1,55 @@
+{
+  "moduleId": "hlp.ui.unit-chart",
+  "module": {
+    "interface": {
+      "path": "specs/modules/ui/hlp.ui.unit-chart/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "interactive-component",
+    "presentation": {
+      "disposition": "visual"
+    },
+    "qualityProfile": {
+      "path": "specs/modules/ui/hlp.ui.unit-chart/quality.yaml",
+      "revision": 1
+    },
+    "owner": "platform-ui",
+    "dependencies": [],
+    "status": "gap-implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "severity ordering, tone and plain colour slots, the alternate shade, density thresholds and the segmented fallback repeated by every report and card that shows records by category",
+        "list and button semantics, legend counts and pressed state, motion and forced colours drifting between React and Blazor"
+      ]
+    },
+    "projections": {
+      "react": {
+        "role": "adapter",
+        "seam": "ui.avatar.framework",
+        "path": "projections/react/ui/hlp.ui.unit-chart",
+        "status": "conformant",
+        "packageContribution": "@harborline-software/ui-react",
+        "conformanceRunner": "conformance/hlp.ui.unit-chart/runners/run-shared.mjs"
+      },
+      "blazor": {
+        "role": "adapter",
+        "seam": "ui.avatar.framework",
+        "path": "projections/blazor/ui/hlp.ui.unit-chart",
+        "status": "conformant",
+        "packageContribution": "Harborline.UIAdapters.Blazor",
+        "conformanceRunner": "conformance/hlp.ui.unit-chart/runners/run-shared.mjs"
+      }
+    }
+  },
+  "seams": {
+    "ui.avatar.framework": {
+      "status": "conformant",
+      "adapters": [
+        "react",
+        "blazor"
+      ]
+    }
+  }
+}

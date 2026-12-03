@@ -178,6 +178,8 @@
     {"moduleId":"hlp.ui.detail-panel","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.detail-panel"},
     {"moduleId":"hlp.ui.chart","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.chart"},
     {"moduleId":"hlp.ui.chart","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.chart"},
+    {"moduleId":"hlp.ui.unit-chart","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.unit-chart"},
+    {"moduleId":"hlp.ui.unit-chart","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.unit-chart"},
     {"moduleId":"hlp.ui.chat","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.chat"},
     {"moduleId":"hlp.ui.chat","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.chat"},
     {"moduleId":"hlp.ui.data-exchange","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.data-exchange"},
