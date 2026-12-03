@@ -23,7 +23,7 @@
                     else { @Separator }
                     </span>
                 }
-                @if (!string.IsNullOrWhiteSpace(item.Href) && !current)
+                @if (HarborlineSafeUrl.IsAllowed(item.Href) && !current)
                 {
                     <a class="hl-breadcrumb__link" href="@item.Href">@item.Label</a>
                 }

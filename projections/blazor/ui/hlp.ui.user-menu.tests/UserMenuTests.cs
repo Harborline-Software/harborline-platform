@@ -8,6 +8,26 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class UserMenuTests : BunitContext
 {
+    [Theory]
+    [InlineData("javascript:void(0)")][InlineData("//example.invalid/")][InlineData("data:text/html,x")][InlineData("vbscript:msgbox(1)")][InlineData(" /safe")][InlineData("/\\evil")][InlineData("/bad\npath")][InlineData("https://")]
+    public void UnsafeDestinationIsDisabled(string destination)
+    {
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new("unsafe", UserMenuEntryKind.Link, "Unsafe", Destination: destination)]));
+        var item = cut.Find("[role=menuitem]");
+        Assert.Equal("A", item.TagName);
+        Assert.False(item.HasAttribute("href"));
+        Assert.Equal("true", item.GetAttribute("aria-disabled"));
+        Assert.Equal("-1", item.GetAttribute("tabindex"));
+    }
+
+    [Theory]
+    [InlineData("/path")][InlineData("./path")][InlineData("../path")][InlineData("?q=1")][InlineData("#section")][InlineData("http://example.invalid/a")][InlineData("https://example.invalid/a")]
+    public void AllowedDestinationRemainsALink(string destination)
+    {
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new("safe", UserMenuEntryKind.Link, "Safe", Destination: destination)]));
+        Assert.Equal(destination, cut.Find("[role=menuitem]").GetAttribute("href"));
+    }
+
     public UserMenuTests()=>JSInterop.Mode=JSRuntimeMode.Loose;
     [Fact]
     public async Task AModuleArrivingAfterDisposalIsReleased()

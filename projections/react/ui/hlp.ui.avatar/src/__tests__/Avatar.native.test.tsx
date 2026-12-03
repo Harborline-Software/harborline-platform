@@ -8,6 +8,15 @@ import { Avatar, avatarInitials } from '../Avatar'
 import { qualityCases } from './fixtures'
 
 describe('Avatar React projection', () => {
+  it.each(['//example.invalid/a.png', 'javascript:void(0)', 'http://example.invalid/a.png', ' /a.png', '/\\evil'])('falls back before creating an image for %s', src => {
+    const { container } = render(<Avatar name="Ada Lovelace" src={src} />)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('.hl-avatar__initials')?.textContent).toBe('AL')
+  })
+  it.each(['/photo.png', './photo.png', '../photo.png', '?photo=1', '#photo', 'https://example.invalid/a.png', 'data:image/svg+xml,%3Csvg%3E%3C/svg%3E'])('keeps allowed photo %s', src => {
+    const { container } = render(<Avatar name="Ada Lovelace" src={src} />)
+    expect(container.querySelector('img')).toHaveAttribute('src', src)
+  })
   it('tries a new photo source again after an earlier one failed', () => {
     const { container, rerender } = render(<Avatar name="Ada Lovelace" src="/a.png" />)
     fireEvent.error(container.querySelector('img')!)

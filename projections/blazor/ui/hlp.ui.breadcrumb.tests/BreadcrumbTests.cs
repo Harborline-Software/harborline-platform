@@ -8,6 +8,15 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class BreadcrumbTests : BunitContext
 {
+    [Theory]
+    [InlineData("javascript:void(0)")][InlineData("//example.invalid/")][InlineData("data:text/html,x")][InlineData("vbscript:msgbox(1)")][InlineData(" /safe")][InlineData("/\\evil")][InlineData("/bad\npath")][InlineData("https://")]
+    public void UnsafeBreadcrumbIsText(string href)
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, [new("a", "Unsafe", href), new("b", "Current")]));
+        Assert.Empty(cut.FindAll("a"));
+        Assert.Equal("Unsafe", cut.Find(".hl-breadcrumb__text").TextContent);
+    }
+
     private static readonly IReadOnlyList<HarborlineBreadcrumbItem> Items =
     [
         new("home", "Home", "/"),
@@ -62,6 +71,14 @@ public sealed class BreadcrumbTests : BunitContext
         }
 
         return items;
+    }
+
+    [Theory]
+    [InlineData("/path")][InlineData("./path")][InlineData("../path")][InlineData("?q=1")][InlineData("#section")][InlineData("http://example.invalid/a")][InlineData("https://example.invalid/a")]
+    public void AllowedBreadcrumbRemainsALink(string href)
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, [new("a", "Safe", href), new("b", "Current")]));
+        Assert.Equal(href, cut.Find("a").GetAttribute("href"));
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { safeUrl } from '../../hlp.ui.button/src/safe-url.js'
 
 export interface BreadcrumbItem {
   id?: string
@@ -72,7 +73,7 @@ export function Breadcrumb({
                   {renderedSeparator}
                 </span>
               ) : null}
-              {item.href && !current ? (
+              {safeUrl(item.href) && !current ? (
                 <a className="hl-breadcrumb__link" href={item.href}>{item.label}</a>
               ) : (
                 <span

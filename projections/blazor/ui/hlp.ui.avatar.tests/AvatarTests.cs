@@ -9,6 +9,23 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 // which the component never reads; its colours and pixel sizes are the DES-0008 prototype's.
 public sealed class AvatarTests : BunitContext
 {
+    [Theory]
+    [InlineData("//example.invalid/a.png")][InlineData("javascript:void(0)")][InlineData("http://example.invalid/a.png")][InlineData(" /a.png")][InlineData("/\\evil")]
+    public void UnsafePhotoFallsBackBeforeImageExists(string src)
+    {
+        var cut = Render<HarborlineAvatar>(p => p.Add(x => x.Name, "Ada Lovelace").Add(x => x.Src, src));
+        Assert.Empty(cut.FindAll("img"));
+        Assert.Equal("AL", cut.Find(".hl-avatar__initials").TextContent);
+    }
+
+    [Theory]
+    [InlineData("/photo.png")][InlineData("./photo.png")][InlineData("../photo.png")][InlineData("?photo=1")][InlineData("#photo")][InlineData("https://example.invalid/a.png")][InlineData("data:image/svg+xml,%3Csvg%3E%3C/svg%3E")]
+    public void AllowedPhotoRendersAnImage(string src)
+    {
+        var cut = Render<HarborlineAvatar>(p => p.Add(x => x.Name, "Ada Lovelace").Add(x => x.Src, src));
+        Assert.Equal(src, cut.Find("img").GetAttribute("src"));
+    }
+
     [Fact]
     public void ANewPhotoSourceIsTriedAgainAfterAnEarlierOneFailed()
     {

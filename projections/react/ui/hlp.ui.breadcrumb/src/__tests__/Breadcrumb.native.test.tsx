@@ -9,6 +9,15 @@ import { Breadcrumb } from '../Breadcrumb'
 import { qualityCases } from './fixtures'
 
 describe('Breadcrumb React projection', () => {
+  it.each(['javascript:void(0)', '//example.invalid/', 'data:text/html,x', 'vbscript:msgbox(1)', ' /safe', '/\\evil', '/bad\npath', 'https://'])('renders unsafe breadcrumb %s as text', href => {
+    const { container } = render(<Breadcrumb items={[{ label: 'Unsafe', href }, { label: 'Current' }]} />)
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.querySelector('.hl-breadcrumb__text')?.textContent).toBe('Unsafe')
+  })
+  it.each(['/path', './path', '../path', '?q=1', '#section', 'http://example.invalid/a', 'https://example.invalid/a'])('keeps allowed breadcrumb %s', href => {
+    const { container } = render(<Breadcrumb items={[{ label: 'Safe', href }, { label: 'Current' }]} />)
+    expect(container.querySelector('a')).toHaveAttribute('href', href)
+  })
   it('consumes every frozen quality case', () => {
     expect(qualityCases.map(value => value.id)).toEqual([
       'breadcrumb.quality.landmark',

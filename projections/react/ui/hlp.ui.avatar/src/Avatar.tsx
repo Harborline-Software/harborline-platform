@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { safeUrl } from '../../hlp.ui.button/src/safe-url.js'
 
 export type AvatarPresence = 'online' | 'away' | 'busy' | 'offline' | 'none'
 export type AvatarSize = 'sm' | 'md' | 'lg' | 'xl'
@@ -52,7 +53,7 @@ export function Avatar({
   const [image, setImage] = React.useState({ src, failed: false })
   if (image.src !== src) setImage({ src, failed: false })
   if (!name.trim()) throw new Error('avatar-name-required')
-  const showImage = Boolean(src?.trim()) && !(image.src === src && image.failed)
+  const showImage = safeUrl(src, true) && !(image.src === src && image.failed)
   const label = presenceLabel?.trim() ? `${name}, ${presenceLabel}` : name
 
   return (

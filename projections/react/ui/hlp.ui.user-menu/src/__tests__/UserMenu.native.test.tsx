@@ -5,6 +5,18 @@ import { UserMenu, userInitials, type UserMenuItem } from '../UserMenu'
 const identity = { name: 'Ada Byron Lovelace', email: 'ada@example.test', role: 'Analyst' }
 
 describe('UserMenu React projection', () => {
+  it.each(['javascript:void(0)', '//example.invalid/', 'data:text/html,x', 'vbscript:msgbox(1)', ' /safe', '/\\evil', '/bad\npath', 'https://'])('disables unsafe menu destination %s', destination => {
+    render(<UserMenu identity={identity} defaultOpen items={[{ id: 'unsafe', kind: 'link', label: 'Unsafe', destination }]} />)
+    const item = screen.getByRole('menuitem', { name: 'Unsafe' })
+    expect(item.tagName).toBe('A')
+    expect(item).not.toHaveAttribute('href')
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    expect(item).toHaveAttribute('tabindex', '-1')
+  })
+  it.each(['/path', './path', '../path', '?q=1', '#section', 'http://example.invalid/a', 'https://example.invalid/a'])('keeps allowed menu destination %s', destination => {
+    render(<UserMenu identity={identity} defaultOpen items={[{ id: 'safe', kind: 'link', label: 'Safe', destination }]} />)
+    expect(screen.getByRole('menuitem', { name: 'Safe' })).toHaveAttribute('href', destination)
+  })
   it('renders stable identity, grapheme initials, and complete simple-menu keyboard behavior', async () => {
     const profile = vi.fn()
     const items: UserMenuItem[] = [

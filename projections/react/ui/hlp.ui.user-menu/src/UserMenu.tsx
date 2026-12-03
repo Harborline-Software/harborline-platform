@@ -1,3 +1,4 @@
+import { safeUrl } from '../../hlp.ui.button/src/safe-url.js'
 import * as React from 'react'
 
 import { Avatar, avatarInitials, type AvatarPresence } from '@harborline-platform/hlp.ui.avatar'
@@ -159,7 +160,7 @@ export function UserMenu({
   const customPattern = items.some(item => item.kind === 'custom')
   const surfaceId = React.useId()
   const simpleItems = items.filter((item): item is UserMenuActionItem | UserMenuLinkItem => item.kind === 'action' || item.kind === 'link')
-  const enabledIds = [...simpleItems.filter(item => !item.disabled).map(item => item.id), ...(onSignOut ? ['__sign-out'] : [])]
+  const enabledIds = [...simpleItems.filter(item => !item.disabled && (item.kind !== 'link' || safeUrl(item.destination))).map(item => item.id), ...(onSignOut ? ['__sign-out'] : [])]
 
   const requestOpen = React.useCallback((next: boolean, restoreFocus = false) => {
     if (controlledOpen === undefined) setLocalOpen(next)
@@ -273,15 +274,16 @@ export function UserMenu({
               if (item.kind === 'separator') return <hr key={item.id ?? `separator-${index}`} role={customPattern ? undefined : 'separator'}/>
               if (item.kind === 'custom') return <div key={item.id} className="hl-user-menu__custom" data-item-id={item.id} onClick={() => closeAfterSelection(item.closeOnSelect)}>{item.content}</div>
               const content = <>{item.icon ? <span aria-hidden="true">{item.icon}</span> : null}<span><span>{item.label}</span>{item.subtitle ? <small>{item.subtitle}</small> : null}</span></>
+              const disabled = Boolean(item.disabled || (item.kind === 'link' && !safeUrl(item.destination)))
               const common = {
                 ref: (element: HTMLElement | null) => { if (element) itemRefs.current.set(item.id, element); else itemRefs.current.delete(item.id) },
                 role: customPattern ? undefined : 'menuitem',
-                tabIndex: customPattern ? undefined : focusId === item.id ? 0 : -1,
-                'aria-disabled': item.disabled || undefined,
+                tabIndex: disabled ? -1 : customPattern ? undefined : focusId === item.id ? 0 : -1,
+                'aria-disabled': disabled || undefined,
                 onFocus: () => setFocusId(item.id),
                 className: 'hl-user-menu__item',
               }
-              if (item.kind === 'link') return <a {...common} key={item.id} href={item.disabled ? undefined : item.destination} onClick={event => { if (item.disabled) event.preventDefault(); else closeAfterSelection(item.closeOnSelect) }}>{content}</a>
+              if (item.kind === 'link') return <a {...common} key={item.id} href={disabled ? undefined : item.destination} onClick={event => { if (disabled) event.preventDefault(); else closeAfterSelection(item.closeOnSelect) }}>{content}</a>
               return <button {...common} key={item.id} type="button" disabled={item.disabled} onClick={() => activateAction(item)}>{content}</button>
             })}
             {onSignOut ? <button ref={element => { if (element) itemRefs.current.set('__sign-out', element); else itemRefs.current.delete('__sign-out') }} type="button" role={customPattern ? undefined : 'menuitem'} tabIndex={customPattern ? undefined : focusId === '__sign-out' ? 0 : -1} className="hl-user-menu__item hl-user-menu__sign-out" onFocus={() => setFocusId('__sign-out')} onClick={() => { onSignOut(); requestOpen(false, true) }}>{labels.signOut}</button> : null}

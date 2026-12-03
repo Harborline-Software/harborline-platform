@@ -6,7 +6,7 @@
       data-presence="@(Presence == AvatarPresence.None ? null : Presence.ToString().ToLowerInvariant())"
       role="@(Decorative ? null : "img")" aria-label="@(Decorative ? null : Label)" aria-hidden="@(Decorative ? "true" : null)"
       @attributes="AdditionalAttributes">
-    @if (!string.IsNullOrWhiteSpace(Src) && failedSrc != Src)
+    @if (HarborlineSafeUrl.IsAllowed(Src, true) && failedSrc != Src)
     {
         <img class="hl-avatar__image" src="@Src" alt="" @onerror="() => failedSrc = Src" />
     }
