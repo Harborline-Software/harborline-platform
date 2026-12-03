@@ -33,6 +33,9 @@
   --hl-unit-chart-k2: #9085e9;
   --hl-unit-chart-k3: #199e70;
   --hl-unit-chart-surface: var(--hl-card, var(--hl-background, #12161f));
+  --hl-unit-chart-ink: var(--hl-foreground, #e6e8ec);
+  --hl-unit-chart-muted: var(--hl-muted-foreground, #a3abb8);
+  --hl-unit-chart-none: var(--hl-muted-foreground, #a3abb8);
   --hl-unit-chart-line: var(--hl-border, #39404d);
 }
 
