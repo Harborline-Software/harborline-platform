@@ -137,15 +137,16 @@ export function Tabs({
     onValueChange?.(id)
   }
 
-  // The neighbour is the next tab, else the previous. It takes the selection when the closed tab had it,
-  // and focus when the close came from the keyboard or the close button; then the close is requested.
-  const close = (item: TabItem, moveFocus: boolean) => {
+  // The neighbour is the next tab, else the previous. It takes focus, then the selection when the closed tab
+  // had it; a close mark click instead focuses the tab that holds the selection after it, so focus never
+  // falls to the page. Then the close is requested.
+  const close = (item: TabItem, fromMark: boolean) => {
     const index = items.indexOf(item)
     const neighbour = items[index + 1] ?? items[index - 1]
-    if (neighbour) {
-      if (item.id === selected?.id) select(neighbour.id)
-      if (moveFocus) tabs.current.get(neighbour.id)?.focus()
-    }
+    const wasSelected = item.id === selected?.id
+    const target = fromMark && !wasSelected ? selected : neighbour
+    if (target) tabs.current.get(target.id)?.focus()
+    if (neighbour && wasSelected) select(neighbour.id)
     onClose?.(item.id)
   }
 
@@ -154,7 +155,7 @@ export function Tabs({
     if (event.altKey || event.ctrlKey || event.metaKey) return
     if (CLOSE_KEYS.includes(event.key) && item.closable) {
       event.preventDefault()
-      close(item, true)
+      close(item, false)
       return
     }
     if (!handledKeys.includes(event.key)) return
@@ -192,12 +193,12 @@ export function Tabs({
                     tabIndex={isSelected ? 0 : -1}
                     type="button"
                   >
-                    {item.icon != null ? <span aria-hidden="true" className="hl-tabs__icon">{item.icon}</span> : null}
+                    {present(item.icon) ? <span aria-hidden="true" className="hl-tabs__icon">{item.icon}</span> : null}
                     <span className="hl-tabs__label">{item.label}</span>
-                    {item.trailingIcon != null ? <span aria-hidden="true" className="hl-tabs__icon">{item.trailingIcon}</span> : null}
+                    {present(item.trailingIcon) ? <span aria-hidden="true" className="hl-tabs__icon">{item.trailingIcon}</span> : null}
                   </button>
                   {item.closable ? (
-                    <button aria-hidden="true" className="hl-tabs__close" onClick={() => close(item, false)} tabIndex={-1} title={closeLabel(item.label)} type="button">
+                    <button aria-hidden="true" className="hl-tabs__close" onClick={() => close(item, true)} onMouseDown={event => event.preventDefault()} tabIndex={-1} title={closeLabel(item.label)} type="button">
                       <CloseMark />
                     </button>
                   ) : null}
@@ -207,7 +208,7 @@ export function Tabs({
           </div>
         ) : null}
         {selected?.closable ? (
-          <button className="hl-tabs__close-selected" onClick={() => close(selected, true)} tabIndex={-1} type="button">
+          <button className="hl-tabs__close-selected" onClick={() => close(selected, false)} tabIndex={-1} type="button">
             {closeLabel(selected.label)}
           </button>
         ) : null}

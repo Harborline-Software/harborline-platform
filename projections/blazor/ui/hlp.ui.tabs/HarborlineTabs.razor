@@ -23,7 +23,7 @@
                         </button>
                         @if (item.Closable)
                         {
-                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" title="@CloseName(item)" @onclick="() => CloseAsync(item, false)">
+                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault>
                                 <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
                             </button>
                         }
@@ -33,7 +33,7 @@
         }
         @if (Selected is { Closable: true } closable)
         {
-            <button type="button" class="hl-tabs__close-selected" tabindex="-1" @onclick="() => CloseAsync(closable, true)">@CloseName(closable)</button>
+            <button type="button" class="hl-tabs__close-selected" tabindex="-1" @onclick="() => CloseAsync(closable, false)">@CloseName(closable)</button>
         }
         @if (Trailing is not null) { <div class="hl-tabs__trailing">@Trailing</div> }
     </div>
@@ -95,6 +95,8 @@
         // The first item when no default is given, held so a reorder keeps the initial selection.
         if (!initialized) { ownValue = DefaultValue ?? Items.FirstOrDefault()?.Id; initialized = true; }
         if (Items.Select(item => item.Id).Distinct(StringComparer.Ordinal).Count() != Items.Count) throw new InvalidOperationException("duplicate-tab-id");
+        // A removed tab's element is gone; the render re-adds the reference of every tab still present.
+        foreach (var id in tabElements.Keys.Where(id => Items.All(item => item.Id != id)).ToList()) tabElements.Remove(id);
     }
 
     private async Task SelectAsync(string id)
@@ -104,17 +106,17 @@
         await ValueChanged.InvokeAsync(id);
     }
 
-    // The neighbour is the next tab, else the previous. It takes the selection when the closed tab had it,
-    // and focus when the close came from the keyboard or the close button; then the close is requested.
-    private async Task CloseAsync(HarborlineTabItem item, bool moveFocus)
+    // The neighbour is the next tab, else the previous. It takes focus at once, before a slow selection
+    // callback completes, then the selection when the closed tab had it; a close mark click instead focuses
+    // the tab that holds the selection after it, so focus never falls to the page. Then the close is requested.
+    private async Task CloseAsync(HarborlineTabItem item, bool fromMark)
     {
         var index = Items.ToList().IndexOf(item);
         var neighbour = index + 1 < Items.Count ? Items[index + 1] : index > 0 ? Items[index - 1] : null;
-        if (neighbour is not null)
-        {
-            if (item.Id == Selected?.Id) await SelectAsync(neighbour.Id);
-            if (moveFocus && tabElements.TryGetValue(neighbour.Id, out var element)) await element.FocusAsync();
-        }
+        var wasSelected = item.Id == Selected?.Id;
+        var target = fromMark && !wasSelected ? Selected : neighbour;
+        if (target is not null && tabElements.TryGetValue(target.Id, out var element)) await element.FocusAsync();
+        if (neighbour is not null && wasSelected) await SelectAsync(neighbour.Id);
         await OnClose.InvokeAsync(item.Id);
     }
 
@@ -126,7 +128,7 @@
         if (args.AltKey || args.CtrlKey || args.MetaKey) return;
         if (args.Key is "Delete" or "Backspace")
         {
-            if (item.Closable) await CloseAsync(item, true);
+            if (item.Closable) await CloseAsync(item, false);
             return;
         }
         var index = Items.ToList().IndexOf(item);
@@ -142,14 +144,24 @@
         if (Activation == TabsActivation.Automatic) await SelectAsync(target);
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    // Each render's reconcile runs after the previous one finishes, so a render during a pending import or
+    // connect never imports or connects twice, and each reads the tablist as it is when its turn comes.
+    private Task reconciling = Task.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender) => reconciling = ReconcileAfterAsync(reconciling);
+    private async Task ReconcileAfterAsync(Task previous) { await previous; await ReconcileAsync(); }
+
+    private async Task ReconcileAsync()
     {
+        if (disposed) return;
         if (Items.Count == 0) { await DisconnectAsync(); return; }
         if (connection is not null && connectedId == tabList.Id) return;
         await DisconnectAsync();
         module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tabs.js");
-        connection = disposed ? null : await module.InvokeAsync<IJSObjectReference>("connect", tabList);
-        connectedId = tabList.Id;
+        // The tabs can empty while the import is pending: the next reconcile, queued behind this one, disconnects.
+        if (disposed || Items.Count == 0) { if (disposed) await DisposeAsync(); return; }
+        var id = tabList.Id;
+        connection = await module.InvokeAsync<IJSObjectReference>("connect", tabList);
+        connectedId = id;
         // DisposeAsync can run while the import or connect is pending: release what arrived after it.
         if (disposed) await DisposeAsync();
     }

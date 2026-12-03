@@ -96,6 +96,62 @@ public sealed class TabsTests : BunitContext
         Assert.Equal(["dispose", "DisposeAsync"], late.Calls);
     }
 
+    [Fact]
+    public async Task ARenderDuringAPendingImportImportsAndConnectsOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        cut.Render(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))));
+        var late = new RecordingReference();
+        importing.SetResult(late);
+        await late.SettleAsync(2);
+        await Task.Delay(50);
+        Assert.Single(JSInterop.Invocations, call => call.Identifier == "import");
+        Assert.Equal(["connect"], late.Calls);
+    }
+
+    [Fact]
+    public async Task TabsEmptiedDuringAPendingImportAreNeverConnected()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        cut.Render(p => p.Add(x => x.Items, Array.Empty<HarborlineTabItem>()));
+        var late = new RecordingReference();
+        importing.SetResult(late);
+        await Task.Delay(100);
+        Assert.Empty(late.Calls);
+    }
+
+    [Fact]
+    public void TheHiddenCloseMarkNeverTakesFocusAndItsClickFocusesTheTabThenSelected()
+    {
+        var closed = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", true), ("meeting", "Meeting", true))).Add(x => x.Label, "Open tabs").Add(x => x.Value, "pilot")
+            .Add(x => x.OnClose, (string gone) => closed.Add(gone)));
+        var refs = References(cut);
+        Assert.All(cut.FindAll(".hl-tabs__close"), mark => Assert.True(mark.HasAttribute("blazor:onmousedown:preventdefault"), mark.OuterHtml));
+        cut.FindAll(".hl-tabs__close")[0].Click();
+        Assert.Equal(["pilot"], closed);
+        Assert.Equal(refs["Meeting"], LastFocused());
+        cut.FindAll(".hl-tabs__close")[1].Click();
+        Assert.Equal(["pilot", "meeting"], closed);
+        Assert.Equal(refs["Pilot"], LastFocused());
+    }
+
+    [Fact]
+    public void ClosingMovesFocusBeforeASlowSelectionCallbackCompletes()
+    {
+        var pending = new TaskCompletionSource();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", true))).Add(x => x.Label, "Open tabs").Add(x => x.Value, "pilot")
+            .Add(x => x.ValueChanged, (string _) => pending.Task));
+        var refs = References(cut);
+        var keyed = Tab(cut, "Pilot").KeyDownAsync(new KeyboardEventArgs { Key = "Delete" });
+        Assert.Equal(refs["Tasks"], LastFocused());
+        pending.SetResult();
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.tabs")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.tabs", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)

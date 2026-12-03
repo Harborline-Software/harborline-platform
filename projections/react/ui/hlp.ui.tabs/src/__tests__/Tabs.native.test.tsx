@@ -29,6 +29,27 @@ describe('Tabs React projection', () => {
     expect(screen.getByRole('tab', { name: 'A' })).toBeInTheDocument()
   })
 
+  it('renders no icon wrapper for a boolean icon', () => {
+    const { container } = render(<Tabs items={[{ id: 'a', label: 'A', icon: false, trailingIcon: true }]} label="Open tabs">Body</Tabs>)
+    expect(container.querySelectorAll('.hl-tabs__icon')).toHaveLength(0)
+  })
+
+  it('never lets the hidden close mark take focus, and a mark click moves focus to the tab then selected', () => {
+    const three = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting', closable: true }]
+    const onClose = vi.fn()
+    const { container, rerender } = render(<Tabs items={three} label="Open tabs" onClose={onClose} value="pilot">Body</Tabs>)
+    const marks = () => [...container.querySelectorAll<HTMLButtonElement>('.hl-tabs__close')]
+    // fireEvent returns false when the default (focusing the pressed button) was withheld.
+    expect(fireEvent.mouseDown(marks()[0])).toBe(false)
+    fireEvent.click(marks()[0])
+    expect(onClose).toHaveBeenLastCalledWith('pilot')
+    expect(screen.getByRole('tab', { name: 'Meeting' })).toHaveFocus()
+    rerender(<Tabs items={[three[0], three[2]]} label="Open tabs" onClose={onClose} value="tasks">Body</Tabs>)
+    fireEvent.click(marks()[0])
+    expect(onClose).toHaveBeenLastCalledWith('meeting')
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toHaveFocus()
+  })
+
   it('renders no slot wrapper for an absent, null or boolean slot', () => {
     const { container } = render(<Tabs items={items} label="Open tabs" leading={false} trailing={null}>Body</Tabs>)
     expect(container.querySelectorAll('.hl-tabs__leading, .hl-tabs__trailing')).toHaveLength(0)
