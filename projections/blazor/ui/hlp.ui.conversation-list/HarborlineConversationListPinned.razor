@@ -1,0 +1,6 @@
+@namespace Harborline.UIAdapters.Blazor.Components.AI
+<span class="hl-conversation-list__pinned"><svg aria-hidden="true" class="hl-conversation-list__pin" focusable="false" viewBox="0 0 24 24"><path d="M12 17v5M5 17h14l-2-5V4H7v8z"></path></svg><span class="hl-sr-only">@ChildContent</span></span>
+@code {
+    /// <summary>The label assistive technology reads, for example "Pinned".</summary>
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}
