@@ -16,5 +16,4 @@ export type {
   DonutChartSlice,
   LineChartDefinition,
   SegmentedChartDefinition,
-  WaffleChartDefinition,
 } from './Chart.types'

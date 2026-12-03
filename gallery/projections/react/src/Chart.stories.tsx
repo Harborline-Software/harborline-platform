@@ -25,7 +25,6 @@ type ScenarioId =
   | 'chart.bar-years'
   | 'chart.segmented'
   | 'chart.compact'
-  | 'chart.waffle'
 
 const copy: Record<ScenarioId, [string, string]> = {
   'chart.line-series': ['Line series and missing values', 'Ordered categories and series retain missing values without substituting zero.'],
@@ -43,7 +42,6 @@ const copy: Record<ScenarioId, [string, string]> = {
   'chart.bar-campus': ['Horizontal bars by campus', 'Long category labels sit beside horizontal bars on one zero-based scale.'],
   'chart.bar-years': ['Year columns with a budget line', 'Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum.'],
   'chart.segmented': ['Segmented distribution', 'One whole split into parts in caller order, with a legend that pairs each swatch and name with its count.'],
-  'chart.waffle': ['Waffle of category shares', 'A 10 by 10 grid where each cell is one percent: categories fill whole cells in order from the top-start corner, so a share is read by counting rows.'],
   'chart.compact': ['Compact sparklines and donut', 'Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology.'],
 }
 
@@ -136,40 +134,6 @@ const kpis: [string, string, number[]][] = [
   ['Open work orders', '52', [61, 58, 64, 57, 52]],
   ['Installed date recorded', '200', [188, 191, 196, 198, 200]],
 ]
-
-const conditionWaffle: ChartDefinition = {
-  kind: 'waffle',
-  accessibleName: '1,212 records by condition band',
-  title: '1,212 records by condition band',
-  slices: [
-    { label: 'Critical', value: 42 },
-    { label: 'Poor', value: 154 },
-    { label: 'Fair', value: 323 },
-    { label: 'Not recorded', value: 200 },
-    { label: 'Good', value: 493 },
-  ],
-}
-
-const funding: ChartDefinition = {
-  kind: 'waffle',
-  accessibleName: 'Renewal programme funding',
-  title: 'Renewal programme funding',
-  slices: [{ label: 'Funded', value: 72 }, { label: 'Unfunded', value: 28 }],
-}
-
-// The same 72% proportion at both sizes: a regular chart with its legend, and a compact grid beside a headline figure.
-function Waffles() {
-  return <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(18rem, 1fr))' }}>
-    <Chart definition={conditionWaffle} />
-    <Chart definition={funding} />
-    <div style={{ alignItems: 'center', border: '1px solid var(--hl-border, #64748b)', borderRadius: 12, display: 'flex', gap: 12, padding: 12 }}>
-      <div style={{ flex: 'none', inlineSize: 64 }}>
-        <Chart size="compact" definition={{ ...funding, title: undefined, legend: 'hidden' }} />
-      </div>
-      <span><b style={{ fontSize: 22 }}>72%</b> of the renewal programme is funded</span>
-    </div>
-  </div>
-}
 
 // Small multiples are separate compact charts given the same maximum, so every campus reads on one scale.
 function YearColumns() {
@@ -306,7 +270,6 @@ function ChartScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   else if (scenarioId === 'chart.bar-years') content = <YearColumns />
   else if (scenarioId === 'chart.segmented') content = <Chart definition={distribution} />
   else if (scenarioId === 'chart.compact') content = <CompactCharts />
-  else if (scenarioId === 'chart.waffle') content = <Waffles />
   else if (scenarioId.startsWith('chart.locale-')) content = <Chart definition={localizedDefinition(scenarioId)} />
   else content = <Chart definition={{ ...occupancy, motion: scenarioId === 'chart.theme-dark' ? 'disabled' : 'host' }} />
 
@@ -350,4 +313,3 @@ export const BarCampus: Story = { name: 'Horizontal bars by campus', args: { sce
 export const BarYears: Story = { name: 'Year columns with a budget line', args: { scenarioId: 'chart.bar-years' } }
 export const Segmented: Story = { name: 'Segmented distribution', args: { scenarioId: 'chart.segmented' } }
 export const Compact: Story = { name: 'Compact sparklines and donut', args: { scenarioId: 'chart.compact' } }
-export const Waffle: Story = { name: 'Waffle of category shares', args: { scenarioId: 'chart.waffle' } }

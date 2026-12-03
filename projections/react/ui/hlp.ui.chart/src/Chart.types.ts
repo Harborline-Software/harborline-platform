@@ -57,13 +57,7 @@ export interface SegmentedChartDefinition extends ChartDefinitionBase {
   readonly slices: readonly DonutChartSlice[]
 }
 
-/** A 10 by 10 grid of equal cells, each one percent of the total, filled by slice in order; shares the donut slice contract. */
-export interface WaffleChartDefinition extends ChartDefinitionBase {
-  readonly kind: 'waffle'
-  readonly slices: readonly DonutChartSlice[]
-}
-
-export type ChartDefinition = LineChartDefinition | DonutChartDefinition | BarChartDefinition | SegmentedChartDefinition | WaffleChartDefinition
+export type ChartDefinition = LineChartDefinition | DonutChartDefinition | BarChartDefinition | SegmentedChartDefinition
 
 /** Regular draws the bordered chart with its data disclosure; compact fits its container, for sparklines and card figures. */
 export type ChartSize = 'regular' | 'compact'

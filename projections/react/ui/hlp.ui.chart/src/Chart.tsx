@@ -13,7 +13,7 @@ import type {
   DonutChartSlice,
   LineChartDefinition,
 } from './Chart.types'
-import { prepareChartDefinition, type PreparedBarChart, type PreparedChart, type PreparedWaffleChart } from './chart-model'
+import { prepareChartDefinition, type PreparedBarChart, type PreparedChart } from './chart-model'
 
 const WIDTH = 640
 const HEIGHT = 320
@@ -282,23 +282,6 @@ function SegmentedGraphic({
   )
 }
 
-// A 10 by 10 grid read by counting: each slice fills a contiguous run of cells in slice order, and the grid lays the
-// cells out row by row from the top-start corner, so RTL fills from the top right. The grid is one image named by
-// every share; the cells themselves are hidden from assistive technology.
-function WaffleGraphic({ prepared, formatNumber }: { prepared: PreparedWaffleChart; formatNumber: (value: number) => string }) {
-  const { definition, cells, shares } = prepared
-  const name = definition.slices
-    .flatMap((slice, index) => slice.value !== null && slice.value > 0 ? [`${formatNumber(shares[index])}% ${slice.label}`] : [])
-    .join(', ')
-  return (
-    <div aria-label={name} className="hl-chart__waffle" role="img">
-      {definition.slices.flatMap((slice, index) => Array.from({ length: cells[index] }, (_, cell) => (
-        <span aria-hidden="true" className="hl-chart__cell" data-slice={slice.label} key={`${index}-${cell}`} style={seriesStyle(index)} />
-      )))}
-    </div>
-  )
-}
-
 function Graphic({ prepared, compact, tooltip, formatNumber }: {
   prepared: PreparedChart
   compact: boolean
@@ -309,7 +292,6 @@ function Graphic({ prepared, compact, tooltip, formatNumber }: {
     case 'donut': return <DonutGraphic compact={compact} formatNumber={formatNumber} slices={prepared.renderedSlices} tooltip={tooltip} />
     case 'bar': return <BarGraphic formatNumber={formatNumber} prepared={prepared} tooltip={tooltip} />
     case 'segmented': return <SegmentedGraphic formatNumber={formatNumber} slices={prepared.definition.slices} tooltip={tooltip} />
-    case 'waffle': return <WaffleGraphic formatNumber={formatNumber} prepared={prepared} />
     default: return <LineGraphic compact={compact} definition={prepared.definition} formatNumber={formatNumber} tooltip={tooltip} />
   }
 }
@@ -321,14 +303,9 @@ function EmptyGraphic({ text }: { text: string }) {
   return <p className="hl-chart__empty" data-chart-empty="true">{text}</p>
 }
 
-// A segmented or waffle legend pairs each part's swatch and name with its value, since the parts print none; a waffle
-// legend adds each share, so a share too small for a cell is still stated.
-function Legend({ definition, shares, formatNumber }: {
-  definition: ChartDefinition
-  shares?: readonly number[]
-  formatNumber: (value: number) => string
-}) {
-  const entries: readonly { label: string; value?: ChartValue }[] = definition.kind === 'segmented' || definition.kind === 'waffle'
+// A segmented legend pairs each part's swatch and name with its value, since the parts print none.
+function Legend({ definition, formatNumber }: { definition: ChartDefinition; formatNumber: (value: number) => string }) {
+  const entries: readonly { label: string; value?: ChartValue }[] = definition.kind === 'segmented'
     ? definition.slices
     : definition.kind === 'donut'
       ? definition.slices.map(slice => ({ label: slice.label }))
@@ -338,10 +315,7 @@ function Legend({ definition, shares, formatNumber }: {
       {entries.map(({ label, value }, index) => (
         <li className="hl-chart__legend-item" key={`${label}-${index}`}>
           <span aria-hidden="true" className="hl-chart__legend-key" data-pattern={index % 3} style={seriesStyle(index)} />
-          <span>
-            {value == null ? null : <><b className="hl-chart__legend-value">{formatNumber(value)}</b>{' '}</>}{label}
-            {shares && value != null ? <>{' '}<span className="hl-chart__legend-share">{`${formatNumber(shares[index])}%`}</span></> : null}
-          </span>
+          <span>{value == null ? null : <><b className="hl-chart__legend-value">{formatNumber(value)}</b>{' '}</>}{label}</span>
         </li>
       ))}
     </ul>
@@ -372,7 +346,7 @@ function AccessibleData({
 }) {
   const table = (
     <div className="hl-chart__table-scroll">
-      {definition.kind === 'donut' || definition.kind === 'segmented' || definition.kind === 'waffle' ? (
+      {definition.kind === 'donut' || definition.kind === 'segmented' ? (
         <table>
           <thead><tr><th scope="col">{itemLabel}</th><th scope="col">{valueLabel}</th></tr></thead>
           <tbody>
@@ -446,7 +420,7 @@ export function Chart({ definition, size, className, dataSummaryLabel, empty }: 
           ? <EmptyGraphic text={emptyText} />
           : <Graphic compact={compact} prepared={prepared} formatNumber={formatNumber} tooltip={tooltip === 'enabled'} />}
       </div>
-      {legend === 'visible' ? <Legend definition={definition} formatNumber={formatNumber} shares={prepared.kind === 'waffle' ? prepared.shares : undefined} /> : null}
+      {legend === 'visible' ? <Legend definition={definition} formatNumber={formatNumber} /> : null}
       <AccessibleData
         compact={compact}
         definition={definition}
