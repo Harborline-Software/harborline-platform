@@ -1,13 +1,14 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.contracts.forms",
-  "interfaceRevision": 9,
+  "interfaceRevision": 10,
   "generatedFrom": {
     "source": "pinned packages/contracts/src/forms.ts revision 1",
     "additiveGaps": [
       "Options vocabulary proven by both pinned Rule Runtime tiers",
       "lossless Harborline App fieldsMeta authoring snapshot",
-      "form record_type_id target (T-485, forms-ck-3)"
+      "form record_type_id target (T-485, forms-ck-3)",
+      "host intent actions and refusal severity and target (T-1317)"
     ]
   },
   "surfaceCounts": {
@@ -15,7 +16,7 @@
     "interfaces": 56,
     "typeAliases": 28,
     "constants": 1,
-    "closedLiteralMembers": 104
+    "closedLiteralMembers": 105
   },
   "model": {
     "schemaVersion": 1,
@@ -418,7 +419,8 @@
         "kind": "enum",
         "values": [
           "open-url",
-          "scroll-to-section"
+          "scroll-to-section",
+          "intent"
         ]
       },
       "FormActionConfig": {
@@ -445,6 +447,12 @@
             }
           },
           "sectionId": {
+            "optional": true,
+            "shape": {
+              "kind": "string"
+            }
+          },
+          "intentId": {
             "optional": true,
             "shape": {
               "kind": "string"
@@ -2081,6 +2089,19 @@
               "value": {
                 "kind": "string"
               }
+            }
+          },
+          "severity": {
+            "optional": true,
+            "shape": {
+              "kind": "ref",
+              "name": "Severity"
+            }
+          },
+          "target": {
+            "optional": true,
+            "shape": {
+              "kind": "string"
             }
           }
         }

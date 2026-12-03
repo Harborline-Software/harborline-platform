@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.contracts.forms",
-  "interfaceRevision": 9,
+  "interfaceRevision": 10,
   "cases": [
     {"id": "view-field-resolved-domain", "operation": "wire.round-trip", "type": "FormViewField", "input": {"name": "status", "label": {"defaultLocale": "en", "values": {"en": "Status"}}, "isSensitive": false, "isReadable": true, "controlHint": "ChoiceList", "permittedValues": ["open", "closed"]}, "expected": "same"},
-    {"id": "export-surface", "operation": "surface.exports", "expected": {"declarations": 85, "interfaces": 56, "typeAliases": 28, "constants": 1, "closedLiteralMembers": 104}},
+    {"id": "export-surface", "operation": "surface.exports", "expected": {"declarations": 85, "interfaces": 56, "typeAliases": 28, "constants": 1, "closedLiteralMembers": 105}},
     {"id": "closed-definition-status", "operation": "closed.values", "type": "FormDefinitionStatus", "expected": ["Draft", "Published", "Deprecated", "Withdrawn"]},
     {"id": "closed-rule-vocabulary", "operation": "closed.values", "expected": {"RuleTier": ["JsonSchema", "JsonLogic", "PowerFx"], "RuleScope": ["Field", "Section", "Schema", "Row", "Table"], "RuleActionKind": ["Visibility", "Required", "ReadOnly", "Validate", "Compute", "Presentation", "Options"], "OutputType": ["Value", "Validity", "Visibility", "Presentation", "Options"]}},
     {"id": "internationalized-text", "operation": "wire.round-trip", "type": "InternationalizedText", "input": {"defaultLocale": "en", "values": {"en": "Inspection", "ar-AE": "فحص"}}, "expected": "same"},
@@ -18,6 +18,9 @@
     {"id": "recursive-items", "operation": "wire.round-trip", "type": "FormItem", "input": {"kind": "collection", "key": "photos", "cardinality": {"min": 1, "max": 8}, "items": [{"kind": "field", "key": "photo"}]}, "expected": "same"},
     {"id": "plain-content", "operation": "wire.round-trip", "type": "ContentNode", "input": {"kind": "paragraph", "text": {"defaultLocale": "en", "values": {"en": "Take a clear photo."}}}, "expected": "same-no-markup-kind"},
     {"id": "declarative-action", "operation": "wire.round-trip", "type": "FormActionConfig", "input": {"kind": "scroll-to-section", "label": {"defaultLocale": "en", "values": {"en": "Review"}}, "sectionId": "review"}, "expected": "same"},
+    {"id": "declarative-intent-action", "operation": "wire.round-trip", "type": "FormActionConfig", "input": {"kind": "intent", "label": {"defaultLocale": "en", "values": {"en": "Preview"}}, "intentId": "preview"}, "expected": "same"},
+    {"id": "validation-error-severity-target", "operation": "wire.round-trip", "type": "ValidationResult", "input": {"isValid": true, "errors": [{"jsonPointer": "/capacity/pool_size", "message": "Pool size applies only to a pool.", "kind": "Schema", "code": "booking.resource.pool_size_without_pool", "severity": "warn", "target": "/definitions/booking.room"}]}, "expected": "same"},
+    {"id": "validation-error-unknown-severity-rejected", "operation": "wire.read", "type": "ValidationError", "input": {"jsonPointer": "", "message": "x", "kind": "Schema", "severity": "fatal"}, "expectedError": "unknown-closed-value"},
     {"id": "rule-definition", "operation": "wire.round-trip", "type": "RuleDefinition", "input": {"id": "inspection.result", "tier": "JsonLogic", "scope": "Field", "scopeTarget": "result", "expression": "{\"==\":[{\"var\":\"result\"},\"FAIL\"]}", "action": "Required"}, "expected": "same"},
     {"id": "options-rule-outcome", "operation": "wire.round-trip", "type": "RuleOutcome", "input": {"ruleId": "inspection.available-results", "target": "field:result", "outputType": "Options", "options": {"state": "Resolved", "options": ["PASS", "FAIL"]}}, "expected": "same"},
     {"id": "wizard-pages", "operation": "wire.round-trip", "type": "HarborlineOverlay", "input": {"fields": {}, "sections": [], "rules": [], "pages": [{"id": "capture", "title": {"defaultLocale": "en", "values": {"en": "Capture"}}, "sections": ["photo"]}], "wizard": {"review": true, "confirmation": true}}, "expected": "same"},

@@ -190,5 +190,35 @@ assert.deepEqual(cleanPass.hiddenFields, [])
   wrapped.remove()
 }
 
+// T-1317 (forms contract revision 10): host refusals place by pointer prefix, warnings do not
+// block, and intent actions follow the host's action state, all through the packed SchemaForm.
+{
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  const view = {
+    formId: 'capture', version: '1.0.0',
+    sections: [{ id: 'main', title: text('Main'), fields: [], items: [
+      { kind: 'group', key: 'capacity', items: [{ kind: 'field', key: 'pool_size', field: { name: 'pool_size', label: text('Pool size'), isSensitive: false, isReadable: true } }] },
+      { kind: 'action', key: 'preview', action: { kind: 'intent', label: text('Preview'), intentId: 'preview' } },
+      { kind: 'action', key: 'archive', action: { kind: 'intent', label: text('Archive'), intentId: 'archive' } },
+    ] }],
+  }
+  await act(async () => root.render(React.createElement(SchemaForm, {
+    view,
+    initialValues: { capacity: { pool_size: 0 } },
+    onSubmit: () => undefined,
+    actionState: { archive: 'hidden' },
+    validation: { isValid: true, errors: [{ jsonPointer: '/capacity/pool_size/minimum', message: 'Pool size is low.', kind: 'Schema', severity: 'warn' }] },
+  })))
+  const note = container.querySelector('.hl-schema-form__note')
+  assert.equal(note?.textContent, 'Pool size is low.')
+  assert.equal(note?.getAttribute('data-severity'), 'warn')
+  assert.equal(container.querySelector('.hl-schema-form__summary'), null)
+  assert.deepEqual([...container.querySelectorAll('button.hl-schema-form__secondary-action')].map(button => button.textContent), ['Preview'])
+  await act(async () => root.unmount())
+  container.remove()
+}
+
 writeFileSync(new URL('./client-verdicts.json', import.meta.url), `${JSON.stringify(verdicts, null, 2)}\n`)
 process.stdout.write(`DYNAMIC_FORMS_CLIENT_PASS: packed reference lane rendered ${verdicts.length} App parity-corpus cases through SchemaForm + useFormRuleGraph with reactive SPINE-1 evaluation and a fail-closed save gate\n`)
