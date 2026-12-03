@@ -8,7 +8,6 @@
     "hlp.ui.alert",
     "hlp.ui.app-layout",
     "hlp.ui.app-shell",
-    "hlp.ui.badge",
     "hlp.ui.breadcrumb",
     "hlp.ui.button",
     "hlp.ui.chart",
