@@ -112,14 +112,16 @@
         {
             @* One whole split into parts in slice order. A part keeps the colour of its slice position, so a zero or missing
                part that draws nothing never repaints the parts after it. *@
-            var segmentTotal = segmented.Slices.Sum(slice => slice.Value is double value && value > 0 ? value : 0);
+            @* Values are divided by the largest before summing, so slices near double.MaxValue cannot overflow the total. *@
+            var segmentScale = segmented.Slices.Max(slice => slice.Value ?? 0);
+            var segmentTotal = segmented.Slices.Sum(slice => slice.Value is double value && value > 0 ? value / segmentScale : 0);
             <div aria-hidden="true" class="hl-chart__segments">
                 @for (var index = 0; index < segmented.Slices.Count; index++)
                 {
                     var slice = segmented.Slices[index];
                     if (slice.Value is double share && share > 0)
                     {
-                        <span class="hl-chart__segment" data-fill="@PatternOf(slice)" data-slice="@slice.Label" data-tone="@ToneOf(slice)" style="@($"{SliceStyle(slice, index)};--hl-chart-share:{Decimal(share / segmentTotal * 100)}")"
+                        <span class="hl-chart__segment" data-fill="@PatternOf(slice)" data-slice="@slice.Label" data-tone="@ToneOf(slice)" style="@($"{SliceStyle(slice, index)};--hl-chart-share:{Decimal(share / segmentScale / segmentTotal * 100)}")"
                               title="@(ShowTooltip ? $"{slice.Label} · {FormatValue(share)}" : null)"></span>
                     }
                 }
@@ -151,7 +153,9 @@
     {
         <details class="hl-chart__data">
             <summary>@ResolvedDataSummaryLabel</summary>
-            @DataTable
+            @* A disclosed table may overflow, so its scroller is a named, focusable region for keyboard scrolling. The hidden
+               table gets no scroller: an invisible scroll container would be an invisible tab stop. *@
+            <div aria-label="@ResolvedDataSummaryLabel" class="hl-chart__table-scroll" role="region" tabindex="0">@DataTable</div>
         </details>
     }
 </figure>
@@ -208,8 +212,7 @@
         _ => []
     };
 
-    private RenderFragment DataTable => @<div class="hl-chart__table-scroll">
-            <table>
+    private RenderFragment DataTable => @<table>
                 @if (Definition is LineChartDefinition or BarChartDefinition)
                 {
                     var (categories, allSeries) = Definition is BarChartDefinition barTable ? (barTable.Categories, barTable.Series) : (((LineChartDefinition)Definition).Categories, ((LineChartDefinition)Definition).Series);
@@ -232,8 +235,7 @@
                     <thead><tr><th scope="col">@ItemLabel</th><th scope="col">@ValueLabel</th></tr></thead>
                     <tbody>@for(var row = 0; row < slices.Count; row++){var slice = slices[row];<tr data-chart-row="@row"><th scope="row">@slice.Label</th><td data-value-state="@(slice.Value is null ? "missing" : "present")">@(slice.Value is double number ? FormatValue(number) : "null")</td></tr>}</tbody>
                 }
-            </table>
-        </div>;
+            </table>;
 
     protected override void OnParametersSet()
     {

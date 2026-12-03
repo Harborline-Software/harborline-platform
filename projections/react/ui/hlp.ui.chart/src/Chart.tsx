@@ -293,7 +293,9 @@ function SegmentedGraphic({
   tooltip: boolean
   formatNumber: (value: number) => string
 }) {
-  const total = slices.reduce((sum, slice) => sum + (slice.value !== null && slice.value > 0 ? slice.value : 0), 0)
+  // Values are divided by the largest before summing, so slices near the largest finite number cannot overflow the total.
+  const scale = slices.reduce((max, slice) => Math.max(max, slice.value ?? 0), 0)
+  const total = slices.reduce((sum, slice) => sum + (slice.value !== null && slice.value > 0 ? slice.value / scale : 0), 0)
   return (
     <div aria-hidden="true" className="hl-chart__segments">
       {slices.map((slice, index) => slice.value === null || slice.value <= 0 ? null : (
@@ -303,7 +305,7 @@ function SegmentedGraphic({
           data-slice={slice.label}
           data-tone={toneOf(slice)}
           key={`${slice.label}-${index}`}
-          style={{ ...sliceStyle(toneOf(slice), index), '--hl-chart-share': decimal(slice.value / total * 100) } as React.CSSProperties}
+          style={{ ...sliceStyle(toneOf(slice), index), '--hl-chart-share': decimal(slice.value / scale / total * 100) } as React.CSSProperties}
           title={tooltip ? `${slice.label} · ${formatNumber(slice.value)}` : undefined}
         />
       ))}
@@ -374,7 +376,7 @@ function AccessibleData({
   valueLabel: string
 }) {
   const table = (
-    <div className="hl-chart__table-scroll">
+    <>
       {definition.kind === 'donut' || definition.kind === 'segmented' ? (
         <table>
           <thead><tr><th scope="col">{itemLabel}</th><th scope="col">{valueLabel}</th></tr></thead>
@@ -410,11 +412,13 @@ function AccessibleData({
           ) : null}
         </table>
       )}
-    </div>
+    </>
   )
+  // A disclosed table may overflow, so its scroller is a named, focusable region for keyboard scrolling. The hidden table
+  // gets no scroller: an invisible scroll container would be an invisible tab stop.
   return compact
     ? <div className="hl-chart__data" data-chart-data="hidden">{table}</div>
-    : <details className="hl-chart__data"><summary>{label}</summary>{table}</details>
+    : <details className="hl-chart__data"><summary>{label}</summary><div aria-label={label} className="hl-chart__table-scroll" role="region" tabIndex={0}>{table}</div></details>
 }
 
 export function Chart({ definition, size, className, dataSummaryLabel, empty }: ChartProps) {

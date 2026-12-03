@@ -109,6 +109,14 @@ public sealed class ChartMarksTests : BunitContext
     }
 
     [Fact]
+    public void EqualSegmentsStayEqualWhenTheirSumWouldOverflow()
+    {
+        var cut = RenderChart(new SegmentedChartDefinition([new DonutChartSlice("A", 1e308), new DonutChartSlice("B", 1e308)]));
+        AssertSequence(["--hl-chart-series:var(--hl-chart-series-1);--hl-chart-share:50", "--hl-chart-series:var(--hl-chart-series-2);--hl-chart-share:50"],
+            cut.FindAll(".hl-chart__segment").Select(segment => segment.GetAttribute("style")));
+    }
+
+    [Fact]
     public void AHugeScaleDoesNotOverflow()
     {
         var cut = RenderChart(new BarChartDefinition(["A"], [new LineChartSeries("S", [1e307])]));
@@ -140,6 +148,28 @@ public sealed class ChartMarksTests : BunitContext
         Assert.Equal("none", cut.Find(".hl-chart__graphic").GetAttribute("preserveAspectRatio"));
         Assert.Empty(cut.FindAll(".hl-chart__axis, .hl-chart__point"));
         Assert.Single(cut.FindAll(".hl-chart__line"));
+    }
+
+    [Fact]
+    public void CompactHidesItsTableWithoutAScrollContainer()
+    {
+        var cut = RenderChart(new LineChartDefinition(["A"], [new LineChartSeries("S", [1])]), ChartSize.Compact);
+        Assert.Single(cut.FindAll(".hl-chart__data[data-chart-data=\"hidden\"] > table"));
+        Assert.Empty(cut.FindAll(".hl-chart__table-scroll"));
+        Assert.Empty(cut.FindAll("[tabindex]"));
+    }
+
+    [Fact]
+    public void ADisclosedTableScrollsInAFocusableRegionNamedBySummary()
+    {
+        var cut = Render<HarborlineChart>(parameters => parameters
+            .Add(component => component.Definition, (ChartDefinition)new LineChartDefinition(["A"], [new LineChartSeries("S", [1])]))
+            .Add(component => component.AccessibleName, "Shown data")
+            .Add(component => component.DataSummaryLabel, "Chart data"));
+        var scroll = cut.Find("details > .hl-chart__table-scroll");
+        Assert.Equal("region", scroll.GetAttribute("role"));
+        Assert.Equal("0", scroll.GetAttribute("tabindex"));
+        Assert.Equal("Chart data", scroll.GetAttribute("aria-label"));
     }
 
     [Fact]

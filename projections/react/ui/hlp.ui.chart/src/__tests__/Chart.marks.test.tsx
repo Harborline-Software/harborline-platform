@@ -62,6 +62,11 @@ describe('Chart bar, segmented and compact presentations', () => {
     expect([...document.querySelectorAll<HTMLElement>('.hl-chart__segment')].map(segment => segment.style.getPropertyValue('--hl-chart-share'))).toEqual(['33.333', '66.667'])
   })
 
+  it('chart.segmented keeps equal parts equal when the values would overflow their sum', () => {
+    render(<Chart definition={{ kind: 'segmented', accessibleName: 'Huge', slices: [{ label: 'A', value: 1e308 }, { label: 'B', value: 1e308 }] }} />)
+    expect([...document.querySelectorAll<HTMLElement>('.hl-chart__segment')].map(segment => segment.style.getPropertyValue('--hl-chart-share'))).toEqual(['50', '50'])
+  })
+
   it('chart.bar sizes a bar at the top of a huge scale without overflowing', () => {
     render(<Chart definition={{ kind: 'bar', accessibleName: 'Huge', categories: ['A'], series: [{ name: 'S', values: [1e307] }] }} />)
     expect(sizes()).toEqual(['100%'])
@@ -125,6 +130,21 @@ describe('Chart bar, segmented and compact presentations', () => {
     expect(graphic).toHaveAttribute('preserveAspectRatio', 'none')
     expect(document.querySelectorAll('.hl-chart__axis, .hl-chart__point')).toHaveLength(0)
     expect(document.querySelector('.hl-chart__line')).toBeInTheDocument()
+  })
+
+  it('chart.compact hides its data table without a scroll container, so it is no invisible tab stop', () => {
+    render(<Chart size="compact" definition={{ kind: 'line', accessibleName: 'Hidden data', legend: 'hidden', categories: ['A'], series: [{ name: 'S', values: [1] }] }} />)
+    expect(document.querySelector('.hl-chart__data[data-chart-data="hidden"] > table')).toBeInTheDocument()
+    expect(document.querySelector('.hl-chart__table-scroll')).toBeNull()
+    expect(document.querySelector('[tabindex]')).toBeNull()
+  })
+
+  it('a disclosed data table scrolls in a focusable region named by its summary', () => {
+    render(<Chart dataSummaryLabel="Chart data" definition={{ kind: 'line', accessibleName: 'Shown data', categories: ['A'], series: [{ name: 'S', values: [1] }] }} />)
+    const scroll = document.querySelector('details > .hl-chart__table-scroll')
+    expect(scroll).toHaveAttribute('role', 'region')
+    expect(scroll).toHaveAttribute('tabindex', '0')
+    expect(scroll).toHaveAttribute('aria-label', 'Chart data')
   })
 
   it('chart.compact crops a donut to its ring so the container sizes it', () => {
