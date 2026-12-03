@@ -97,7 +97,7 @@
 }
 
 .hl-data-grid__header-cell {
-  overflow-wrap: normal;
+  overflow-wrap: break-word;
 }
 
 .hl-data-grid__cell {

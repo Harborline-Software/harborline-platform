@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { openWithSubresourceRetry, readWithReload } from './navigation-resilience.ts'
+
+const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../conformance/hlp.ui.data-grid/fixtures.yaml'), 'utf8')) as {
+  cases: { id: string; expected: { headerBodyGeometryEqual: boolean; longTextClipped: boolean } }[]
+}
+const expected = fixture.cases.find(value => value.id === 'data-grid.projection-equivalence')!.expected
+expect(expected.headerBodyGeometryEqual).toBe(true)
+expect(expected.longTextClipped).toBe(true)
 
 type Projection = 'react' | 'blazor'
 type StoryIndex = { entries: Record<string, { id: string; title: string; name: string; type: string }> }
@@ -70,6 +79,9 @@ for (const projection of ['react', 'blazor'] as const) {
     await expect(headers.first()).toHaveText('Long header label with several words that wraps in the track')
     expect(await headers.first().evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await headers.first().evaluate(node => node.clientWidth))
     expect((await headers.first().boundingBox())!.height).toBeGreaterThan(originalHeaderHeight)
+    await headers.nth(1).evaluate(node => { node.textContent = 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW' })
+    await expect(headers.nth(1)).toHaveText('WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW')
+    expect(await headers.nth(1).evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await headers.nth(1).evaluate(node => node.clientWidth))
     await scroller.evaluate(node => { node.scrollLeft = node.scrollWidth })
     expect(await scroller.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
     expect(await viewport.evaluate(node => (node as HTMLElement).offsetWidth - node.clientWidth)).toBe(scrollbarWidth)
@@ -113,6 +125,7 @@ for (const projection of ['react', 'blazor'] as const) {
             const cell = await cells.nth(column).boundingBox()
             expect(Math.abs(cell!.x - header!.x), `${projection} width ${width} ${edge} row ${row} column ${column} left`).toBeLessThanOrEqual(1)
             expect(Math.abs(cell!.width - header!.width), `${projection} width ${width} ${edge} row ${row} column ${column} width`).toBeLessThanOrEqual(1)
+            expect(Math.abs(cell!.x - header!.x) <= 1 && Math.abs(cell!.width - header!.width) <= 1).toBe(expected.headerBodyGeometryEqual)
           }
         }
       }
@@ -120,6 +133,7 @@ for (const projection of ['react', 'blazor'] as const) {
     const long = rows.nth(1).locator('[role="gridcell"]').first()
     await expect(long).toHaveText('W'.repeat(80))
     expect(await long.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
+    expect(await long.evaluate(node => node.scrollWidth > node.clientWidth && getComputedStyle(node).textOverflow === 'ellipsis')).toBe(expected.longTextClipped)
     await expect(long).toHaveCSS('text-overflow', 'ellipsis')
     await expect(long).toHaveCSS('display', 'block')
     await expect(headers.first()).toHaveCSS('display', 'block')
