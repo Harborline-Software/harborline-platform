@@ -272,7 +272,7 @@ export function UserMenu({
           <div className="hl-user-menu__items">
             {items.map((item, index) => {
               if (item.kind === 'separator') return <hr key={item.id ?? `separator-${index}`} role={customPattern ? undefined : 'separator'}/>
-              if (item.kind === 'custom') return <div key={item.id} className="hl-user-menu__custom" data-item-id={item.id} onClick={() => closeAfterSelection(item.closeOnSelect)}>{item.content}</div>
+              if (item.kind === 'custom') return <div key={item.id} className="hl-user-menu__custom" data-item-id={item.id} data-hl-item={item.id} onClick={() => closeAfterSelection(item.closeOnSelect)}>{item.content}</div>
               const content = <>{item.icon ? <span aria-hidden="true">{item.icon}</span> : null}<span><span>{item.label}</span>{item.subtitle ? <small>{item.subtitle}</small> : null}</span></>
               const disabled = Boolean(item.disabled || (item.kind === 'link' && !safeUrl(item.destination)))
               const common = {
@@ -280,6 +280,7 @@ export function UserMenu({
                 role: customPattern ? undefined : 'menuitem',
                 tabIndex: disabled ? -1 : customPattern ? undefined : focusId === item.id ? 0 : -1,
                 'aria-disabled': disabled || undefined,
+                'data-hl-item': item.id,
                 onFocus: () => setFocusId(item.id),
                 className: 'hl-user-menu__item',
               }

@@ -86,6 +86,11 @@ describe('Tooltip React projection', () => {
     expect(screen.getByRole('button', { name: 'Second' })).not.toHaveAttribute('aria-describedby')
   })
 
+  it('leaves a plain trigger without a default class', () => {
+    render(<Tooltip content="Details"><button type="button">Plain</button></Tooltip>)
+    expect(screen.getByRole('button', { name: 'Plain' })).not.toHaveAttribute('class')
+  })
+
   it('preserves ordinary trigger interaction', () => {
     const onClick = vi.fn()
     render(<Tooltip content="Details"><button onClick={onClick} type="button">Trigger</button></Tooltip>)

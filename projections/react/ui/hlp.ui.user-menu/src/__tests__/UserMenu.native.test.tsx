@@ -5,6 +5,13 @@ import { UserMenu, userInitials, type UserMenuItem } from '../UserMenu'
 const identity = { name: 'Ada Byron Lovelace', email: 'ada@example.test', role: 'Analyst' }
 
 describe('UserMenu React projection', () => {
+  it('uses native tab order and shared attributes in custom menus', () => {
+    render(<UserMenu identity={identity} defaultOpen items={[{ id: 'custom', kind: 'custom', content: 'Custom' }, { id: 'action', kind: 'action', label: 'Action', onActivate: vi.fn() }, { id: 'disabled', kind: 'action', label: 'Disabled', disabled: true, onActivate: vi.fn() }]} />)
+    expect(screen.getByText('Custom')).toHaveAttribute('data-hl-item', 'custom')
+    expect(screen.getByRole('button', { name: 'Action' })).not.toHaveAttribute('tabindex')
+    expect(screen.getByRole('button', { name: 'Disabled' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Disabled' })).toHaveAttribute('data-hl-item', 'disabled')
+  })
   it.each(['javascript:void(0)', '//example.invalid/', 'data:text/html,x', 'vbscript:msgbox(1)', ' /safe', '/\\evil', '/bad\npath', 'https://'])('disables unsafe menu destination %s', destination => {
     render(<UserMenu identity={identity} defaultOpen items={[{ id: 'unsafe', kind: 'link', label: 'Unsafe', destination }]} />)
     const item = screen.getByRole('menuitem', { name: 'Unsafe' })

@@ -23,7 +23,7 @@
         {
           var item = pair.item;
           @if (item.Kind == UserMenuEntryKind.Separator) { <hr role="@(HasCustom ? null : "separator")" /> }
-          else if (item.Kind == UserMenuEntryKind.Custom) { <div class="hl-user-menu__custom" data-hl-item="@item.Id" @onclick="() => CustomActivatedAsync(item)">@item.Content</div> }
+          else if (item.Kind == UserMenuEntryKind.Custom) { <div class="hl-user-menu__custom" data-hl-item="@item.Id" data-item-id="@item.Id" @onclick="() => CustomActivatedAsync(item)">@item.Content</div> }
           else if (item.Kind == UserMenuEntryKind.Link)
           {
             <a role="@(HasCustom ? null : "menuitem")" href="@(Disabled(item) ? null : item.Destination)" aria-disabled="@(Disabled(item) ? "true" : null)" tabindex="@(MenuTabIndex(pair.index,item))"
@@ -33,12 +33,12 @@
           }
           else
           {
-            <button type="button" role="@(HasCustom ? null : "menuitem")" disabled="@item.Disabled" tabindex="@(MenuTabIndex(pair.index,item))" data-hl-item="@item.Id" class="hl-user-menu__item" @onfocus="() => activeIndex = pair.index" @onclick="() => ActivateAsync(item)">
+            <button type="button" role="@(HasCustom ? null : "menuitem")" disabled="@item.Disabled" aria-disabled="@(item.Disabled ? "true" : null)" tabindex="@(MenuTabIndex(pair.index,item))" data-hl-item="@item.Id" class="hl-user-menu__item" @onfocus="() => activeIndex = pair.index" @onclick="() => ActivateAsync(item)">
               @if(item.Icon is not null){<span aria-hidden="true">@item.Icon</span>}<span><span>@item.Label</span>@if(item.Subtitle is not null){<small>@item.Subtitle</small>}</span>
             </button>
           }
         }
-        @if (OnSignOut.HasDelegate) { <button type="button" role="@(HasCustom ? null : "menuitem")" tabindex="@(HasCustom ? 0 : activeIndex == Items.Count ? 0 : -1)" class="hl-user-menu__item hl-user-menu__sign-out" @onfocus="() => activeIndex = Items.Count" @onclick="SignOutAsync">@L.SignOut</button> }
+        @if (OnSignOut.HasDelegate) { <button type="button" role="@(HasCustom ? null : "menuitem")" tabindex="@(HasCustom ? (int?)null : activeIndex == Items.Count ? 0 : -1)" class="hl-user-menu__item hl-user-menu__sign-out" @onfocus="() => activeIndex = Items.Count" @onclick="SignOutAsync">@L.SignOut</button> }
       </div>
     </div>
   }
@@ -117,7 +117,7 @@
   }
 
   private static bool Disabled(UserMenuEntry item) => item.Disabled || item.Kind == UserMenuEntryKind.Link && !HarborlineSafeUrl.IsAllowed(item.Destination);
-  private int MenuTabIndex(int index, UserMenuEntry item)=>Disabled(item) ? -1 : HasCustom ? 0 : index==activeIndex ? 0 : -1;
+  private int? MenuTabIndex(int index, UserMenuEntry item)=>Disabled(item) ? -1 : HasCustom ? null : index==activeIndex ? 0 : -1;
   protected override void OnInitialized()=>_localOpen=DefaultOpen;
 
   // Every transition goes through here, so a click, a key, a selection and a controlled host all

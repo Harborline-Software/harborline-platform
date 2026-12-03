@@ -8,6 +8,15 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class UserMenuTests : BunitContext
 {
+    [Fact]
+    public void CustomMenuItemsUseNativeTabOrderAndSharedAttributes()
+    {
+        var items = new UserMenuEntry[] { new("custom", UserMenuEntryKind.Custom, Content: b => b.AddContent(0, "Custom")), new("action", UserMenuEntryKind.Action, "Action", ActivateAsync: () => Task.CompletedTask), new("disabled", UserMenuEntryKind.Action, "Disabled", Disabled: true, ActivateAsync: () => Task.CompletedTask) };
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, items));
+        Assert.Equal("custom", cut.Find(".hl-user-menu__custom").GetAttribute("data-item-id"));
+        Assert.Null(cut.Find("[data-hl-item=action]").GetAttribute("tabindex"));
+        Assert.Equal("true", cut.Find("[data-hl-item=disabled]").GetAttribute("aria-disabled"));
+    }
     [Theory]
     [InlineData("javascript:void(0)")][InlineData("//example.invalid/")][InlineData("data:text/html,x")][InlineData("vbscript:msgbox(1)")][InlineData(" /safe")][InlineData("/\\evil")][InlineData("/bad\npath")][InlineData("https://")]
     public void UnsafeDestinationIsDisabled(string destination)
