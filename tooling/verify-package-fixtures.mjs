@@ -182,6 +182,7 @@ function assertNpmContributionTypeSurface(installed) {
     'select-field',
     'switch',
     'toaster',
+    'stat',
     'user-menu',
     'app-layout',
     'scroll-affordance',
@@ -248,7 +249,7 @@ function assertNpmContributionTypeSurface(installed) {
     'action-menu': ['ActionMenu', 'ActionMenuScopeContext', 'ActionMenuEntry', 'ActionMenuItem', 'ActionMenuProps'],
     'activity-log': ['ActivityLog', 'ActivityEntry', 'ActivityLogLayout', 'ActivityLogProps', 'ActivityTone'],
     chip: ['Chip', 'ChipFillMode', 'ChipProps', 'ChipRounded', 'ChipSize', 'ChipThemeColor'],
-    'conversation-list': ['ConversationList', 'ConversationListLabels', 'ConversationListProps', 'ConversationSummary'],
+    'conversation-list': ['ConversationList', 'ConversationListCollapsibleGroup', 'ConversationListCollapsibleGroupProps', 'ConversationListGroup', 'ConversationListGroupProps', 'ConversationListItem', 'ConversationListItemProps', 'ConversationListPinned', 'ConversationListProps', 'ConversationListUnread', 'ConversationListUnreadProps', 'ConversationState'],
     'guarded-control': ['GuardedControl', 'GuardedControlEvent', 'GuardedControlProps', 'GuardedControlState', 'GuardRecoveryReason'],
     input: ['Input', 'InputFillMode', 'InputProps', 'InputRounding', 'InputSize'],
     'layers-rail': ['LayersRail', 'LayersRailProps'],
@@ -259,6 +260,7 @@ function assertNpmContributionTypeSurface(installed) {
     'select-field': ['SelectField', 'SelectFieldProps', 'SelectFieldSize', 'SelectOption'],
     switch: ['Switch', 'SwitchProps', 'SwitchSize'],
     toaster: ['Toaster', 'createToastService', 'ToastAction', 'ToastDefaults', 'ToastEntry', 'ToastOptions', 'ToastPosition', 'ToastService', 'ToastServiceOptions', 'ToastSnapshot', 'ToastVariant', 'ToasterProps', 'TrackAsyncMessages'],
+    stat: ['Stat', 'StatCaption', 'StatCaptionProps', 'StatDirection', 'StatLabel', 'StatPartProps', 'StatProps', 'StatSize', 'StatTone', 'StatTrend', 'StatValue'],
     'user-menu': ['UserMenu', 'userInitials', 'UserIdentity', 'UserMenuActionItem', 'UserMenuCustomItem', 'UserMenuItem', 'UserMenuLabels', 'UserMenuLinkItem', 'UserMenuProps', 'UserMenuSeparatorItem'],
     'app-layout': ['APP_LAYOUT_RAIL_QUERY', 'AppLayout', 'AppLayoutProps', 'ContentScroll', 'SideNavMode'],
     'scroll-affordance': ['ScrollAffordance', 'ScrollAffordanceOrientation', 'ScrollAffordanceProps'],
@@ -497,6 +499,7 @@ function verifyNpm() {
     'dist/select-field/index.d.ts',
     'dist/switch/index.d.ts',
     'dist/toaster/index.d.ts',
+    'dist/stat/index.d.ts',
     'dist/user-menu/index.d.ts',
     'dist/app-layout/index.d.ts',
   ]
@@ -920,7 +923,7 @@ function verifyNuget() {
       for (const bridge of ['media-query.js', 'outside-pointer.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} browser bridge`)
       }
-      for (const bridge of ['scroll-affordance.js', 'action-menu.js', 'conversation-list.js']) {
+      for (const bridge of ['scroll-affordance.js', 'action-menu.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-03-02 DOM bridge`)
       }
       for (const bridge of ['guarded-control.js', 'layers-rail.js', 'notification-center.js']) {

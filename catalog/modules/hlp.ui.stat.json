@@ -1,0 +1,55 @@
+{
+  "moduleId": "hlp.ui.stat",
+  "module": {
+    "interface": {
+      "path": "specs/modules/ui/hlp.ui.stat/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "non-interactive-component",
+    "presentation": {
+      "disposition": "visual"
+    },
+    "qualityProfile": {
+      "path": "specs/modules/ui/hlp.ui.stat/quality.yaml",
+      "revision": 1
+    },
+    "owner": "platform-ui",
+    "dependencies": [],
+    "status": "gap-implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "headline-figure type scale, tabular figures and caption tones re-drawn by every card, KPI strip and summary",
+        "change direction and good-or-bad tone conflated into one colour, and colour-only change cues, drifting between React and Blazor"
+      ]
+    },
+    "projections": {
+      "react": {
+        "role": "adapter",
+        "seam": "ui.stat.framework",
+        "path": "projections/react/ui/hlp.ui.stat",
+        "status": "conformant",
+        "packageContribution": "@harborline-software/ui-react",
+        "conformanceRunner": "conformance/hlp.ui.stat/runners/run-shared.mjs"
+      },
+      "blazor": {
+        "role": "adapter",
+        "seam": "ui.stat.framework",
+        "path": "projections/blazor/ui/hlp.ui.stat",
+        "status": "conformant",
+        "packageContribution": "Harborline.UIAdapters.Blazor",
+        "conformanceRunner": "conformance/hlp.ui.stat/runners/run-shared.mjs"
+      }
+    }
+  },
+  "seams": {
+    "ui.stat.framework": {
+      "status": "conformant",
+      "adapters": [
+        "react",
+        "blazor"
+      ]
+    }
+  }
+}

@@ -39,6 +39,7 @@ const config: StorybookConfig = {
       ],
     },
   }),
+  storySorts: [{ order: ['Platform', ['Button', 'Context Menu', 'Error Card', 'Loading State']] }],
 }
 
 export default config
