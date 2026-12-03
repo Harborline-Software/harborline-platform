@@ -137,7 +137,8 @@
         "chart.locale-pseudo",
         "chart.replacement",
         "chart.segmented",
-        "chart.validation"
+        "chart.validation",
+        "chart.waffle"
       ]
     },
     "hlp.ui.chat": {

@@ -58,6 +58,20 @@
       {
         <HarborlineChart Definition="@Distribution" AccessibleName="1,212 records by building system" Title="1,212 records by building system" />
       }
+      else if (ScenarioId == "chart.waffle")
+      {
+        @* The same 72% proportion at both sizes: a regular chart with its legend, and a compact grid beside a headline figure. *@
+        <div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fill, minmax(18rem, 1fr))">
+          <HarborlineChart Definition="@ConditionWaffle" AccessibleName="1,212 records by condition band" Title="1,212 records by condition band" />
+          <HarborlineChart Definition="@Funding" AccessibleName="Renewal programme funding" Title="Renewal programme funding" />
+          <div style="align-items:center;border:1px solid var(--hl-border, #64748b);border-radius:12px;display:flex;gap:12px;padding:12px">
+            <div style="flex:none;inline-size:64px">
+              <HarborlineChart Definition="@Funding" AccessibleName="Renewal programme funding" ShowLegend="false" Size="ChartSize.Compact" />
+            </div>
+            <span><b style="font-size:22px">72%</b> of the renewal programme is funded</span>
+          </div>
+        </div>
+      }
       else if (ScenarioId == "chart.compact")
       {
         @* The container sets each compact chart's size: a 72 by 24 sparkline, a 48 by 48 donut. *@
@@ -115,6 +129,7 @@
       ["chart.bar-campus"] = ("Horizontal bars by campus", "Long category labels sit beside horizontal bars on one zero-based scale."),
       ["chart.bar-years"] = ("Year columns with a budget line", "Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum."),
       ["chart.segmented"] = ("Segmented distribution", "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count."),
+      ["chart.waffle"] = ("Waffle of category shares", "A 10 by 10 grid where each cell is one percent: categories fill whole cells in order from the top-start corner, so a share is read by counting rows."),
       ["chart.compact"] = ("Compact sparklines and donut", "Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology."),
     };
 
@@ -158,6 +173,11 @@
     ("Open work orders", "52", [61, 58, 64, 57, 52]),
     ("Installed date recorded", "200", [188, 191, 196, 198, 200]),
   ];
+
+  private static readonly WaffleChartDefinition ConditionWaffle = new(
+    [new("Critical", 42), new("Poor", 154), new("Fair", 323), new("Not recorded", 200), new("Good", 493)]);
+
+  private static readonly WaffleChartDefinition Funding = new([new("Funded", 72), new("Unfunded", 28)]);
 
   private static readonly DonutChartDefinition Coverage = new([new("Assessed", 5), new("Not assessed", 95)]);
 
