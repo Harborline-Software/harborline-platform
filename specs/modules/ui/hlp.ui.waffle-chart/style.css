@@ -102,6 +102,8 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
   inline-size: 12px;
 }
 
+.hl-waffle-chart__field { min-inline-size: 0; position: relative; }
+
 /* The grid: columns from computeWaffle, wide and narrow; a container query picks one. */
 .hl-waffle-chart__grid {
   display: grid;
