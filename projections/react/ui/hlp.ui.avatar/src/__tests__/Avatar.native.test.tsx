@@ -8,12 +8,21 @@ import { Avatar, avatarInitials } from '../Avatar'
 import { qualityCases } from './fixtures'
 
 describe('Avatar React projection', () => {
+  it('applies the shared image URL policy', () => {
+    const cases: { url: string; allowed: boolean }[] = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.ui.safe-url/fixtures.json'), 'utf8'))
+    for (const { url, allowed } of cases) {
+      const { container, unmount } = render(<Avatar name="Ada Lovelace" src={url} />)
+      expect(Boolean(container.querySelector('img')), url).toBe(allowed)
+      unmount()
+    }
+  })
+
   it.each(['//example.invalid/a.png', 'javascript:void(0)', 'http://example.invalid/a.png', ' /a.png', '/\\evil'])('falls back before creating an image for %s', src => {
     const { container } = render(<Avatar name="Ada Lovelace" src={src} />)
     expect(container.querySelector('img')).toBeNull()
     expect(container.querySelector('.hl-avatar__initials')?.textContent).toBe('AL')
   })
-  it.each(['/photo.png', './photo.png', '../photo.png', '?photo=1', '#photo', 'https://example.invalid/a.png', 'data:image/svg+xml,%3Csvg%3E%3C/svg%3E'])('keeps allowed photo %s', src => {
+  it.each(['/photo.png', './photo.png', '../photo.png', '?photo=1', '#photo', 'https://example.invalid/a.png'])('keeps allowed photo %s', src => {
     const { container } = render(<Avatar name="Ada Lovelace" src={src} />)
     expect(container.querySelector('img')).toHaveAttribute('src', src)
   })
