@@ -211,6 +211,29 @@
   padding-inline-start: 1.25rem;
 }
 
+/* T-1317: a refusal placed on a collection row, and non-blocking notes (severity warn or info). */
+.hl-schema-form__note {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  margin-block: 0.375rem 0;
+}
+
+.hl-schema-form__note[data-severity='error'] {
+  color: var(--hl-schema-form-error);
+}
+
+.hl-schema-form__note:not([data-severity='error']),
+.hl-schema-form__notes {
+  color: var(--hl-schema-form-muted);
+}
+
+.hl-schema-form__notes ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: 0;
+  padding-inline-start: 1.25rem;
+}
+
 .hl-schema-form__content {
   max-inline-size: 70ch;
 }

@@ -12,6 +12,7 @@ type ScenarioId =
   | 'schema-form.content'
   | 'schema-form.empty-state'
   | 'schema-form.error-state'
+  | 'schema-form.capture-refusals'
 type SchemaFormProps = React.ComponentProps<typeof SchemaForm>
 type FormView = SchemaFormProps['view']
 type FormField = FormView['sections'][number]['fields'][number]
@@ -348,6 +349,44 @@ const ARABIC_VIEW = {
 } satisfies FormView
 
 const validSubmit: SchemaFormProps['onSubmit'] = () => ({ isValid: true, errors: [] })
+const noAction: NonNullable<SchemaFormProps['onBlockAction']> = () => undefined
+
+const intent = (intentId: string, label: string) => ({ kind: 'action' as const, key: intentId, action: { kind: 'intent' as const, label: localized(label), intentId } })
+const CAPTURE_VIEW = {
+  formId: 'berth-booking-draft',
+  version: '1.0.0',
+  title: localized('Berth booking draft'),
+  description: localized('Refusals arrive from the host, not from a submit.'),
+  sections: [{
+    id: 'booking',
+    title: localized('Booking'),
+    fields: [],
+    items: [
+      { kind: 'field', key: 'name', field: field('name', 'Berth name') },
+      { kind: 'group', key: 'capacity', title: localized('Capacity'), items: [
+        { kind: 'field', key: 'pool_size', field: field('pool_size', 'Pool size', { controlHint: 'number' }) },
+      ] },
+      { kind: 'collection', key: 'resources', title: localized('Required resources'), items: [
+        { kind: 'field', key: 'id', field: field('id', 'Resource') },
+      ] },
+      intent('preview', 'Preview'),
+      intent('commit', 'Commit'),
+      intent('promote', 'Promote'),
+      intent('archive', 'Archive'),
+    ],
+  }],
+} satisfies FormView
+const CAPTURE_VALUES = { name: 'North quay berth with an unusually long display name', capacity: { pool_size: 0 }, resources: [{ id: 'pilot' }, { id: 'tug-9' }] }
+const CAPTURE_VALIDATION: NonNullable<SchemaFormProps['validation']> = {
+  isValid: false,
+  errors: [
+    { jsonPointer: '/capacity/pool_size/minimum', message: 'Pool size must be at least 1.', kind: 'Schema' },
+    { jsonPointer: '/resources/1', message: 'This resource is not bookable.', kind: 'Schema' },
+    { jsonPointer: '/name', message: 'Long names are truncated on signage.', kind: 'Schema', severity: 'warn' },
+    { jsonPointer: '', message: 'The draft changed since it was loaded.', kind: 'Schema' },
+  ],
+}
+const CAPTURE_ACTION_STATE: NonNullable<SchemaFormProps['actionState']> = { preview: 'enabled', commit: 'disabled', promote: 'busy', archive: 'hidden' }
 
 const DOMAIN_COPY = 'Renderer demonstration of resolved domain output. No live API; runtime domain resolution is covered by existing producer tests.'
 const DOMAIN_VALUES = { readOnlyStatus: 'Approved' }
@@ -423,6 +462,7 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
     'schema-form.content': ['Content resilience', 'Hostile form content carries a label longer than its control, a grouped large number, escaped angle brackets and an ampersand, and a name with diacritics and an em dash.'],
     'schema-form.empty-state': ['Empty state', 'No inspection fields are currently available.'],
     'schema-form.error-state': ['Error state', 'Save the request to review its validation errors.'],
+    'schema-form.capture-refusals': ['Host refusals and intents', 'A berth booking draft carries refusals the host holds: a nested field, a collection row, a non-blocking warning, and intents in each host state.'],
   }
   const [title, description] = titles[scenarioId]
   const localeTheme = scenarioId === 'schema-form.locale-theme'
@@ -482,6 +522,8 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
             strings={ENGLISH_STRINGS}
             view={VALIDATION_VIEW}
           />
+        ) : scenarioId === 'schema-form.capture-refusals' ? (
+          <SchemaForm actionState={CAPTURE_ACTION_STATE} initialValues={CAPTURE_VALUES} onBlockAction={noAction} onSubmit={validSubmit} strings={ENGLISH_STRINGS} validation={CAPTURE_VALIDATION} view={CAPTURE_VIEW} />
         ) : scenarioId === 'schema-form.empty-state' ? (
           <SchemaForm
             initialValues={{}}
@@ -537,3 +579,4 @@ export const LocaleAndTheme: Story = { name: 'Caller locales and dark theme', ar
 ;export const Content: Story = { name: 'Content resilience', args: { scenarioId: 'schema-form.content' } }
 ;export const EmptyState: Story = { name: 'Empty state', args: { scenarioId: 'schema-form.empty-state' } }
 ;export const ErrorState: Story = { name: 'Error state', args: { scenarioId: 'schema-form.error-state' } }
+export const CaptureRefusals: Story = { name: 'Host refusals and intents', args: { scenarioId: 'schema-form.capture-refusals' } }

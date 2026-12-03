@@ -43,6 +43,11 @@
       <HarborlineSchemaForm InitialValues="ValidationValues" OnSubmit="ValidationSubmit"
                           Strings="EnglishStrings" View="ValidationView" />
     }
+    else if (ScenarioId == "schema-form.capture-refusals")
+    {
+      <HarborlineSchemaForm ActionState="CaptureActionState" InitialValues="CaptureValues" OnSubmit="ValidSubmit"
+                          Strings="EnglishStrings" Validation="CaptureValidation" View="CaptureView" />
+    }
     else if (ScenarioId == "schema-form.empty-state")
     {
       <HarborlineSchemaForm InitialValues="EmptyValues" OnSubmit="ValidSubmit"
@@ -237,6 +242,62 @@
       },
     ],
   };
+
+  private static SchemaFormActionItem Intent(string id, string label) => new(id, new(SchemaFormActionKind.Intent, Text(label), IntentId: id));
+
+  private static readonly SchemaFormView CaptureView = new()
+  {
+    FormId = "berth-booking-draft",
+    Version = "1.0.0",
+    Title = Text("Berth booking draft"),
+    Description = Text("Refusals arrive from the host, not from a submit."),
+    Sections =
+    [
+      new()
+      {
+        Id = "booking",
+        Title = Text("Booking"),
+        Items =
+        [
+          new SchemaFormFieldItem("name", Field("name", "Berth name")),
+          new SchemaFormGroupItem("capacity", [new SchemaFormFieldItem("pool_size", Field("pool_size", "Pool size", "number"))], Text("Capacity")),
+          new SchemaFormCollectionItem("resources", [new SchemaFormFieldItem("id", Field("id", "Resource"))], Text("Required resources")),
+          Intent("preview", "Preview"),
+          Intent("commit", "Commit"),
+          Intent("promote", "Promote"),
+          Intent("archive", "Archive"),
+        ],
+      },
+    ],
+  };
+
+  private static readonly IReadOnlyDictionary<string, object?> CaptureValues = new Dictionary<string, object?>(StringComparer.Ordinal)
+  {
+    ["name"] = "North quay berth with an unusually long display name",
+    ["capacity"] = new Dictionary<string, object?>(StringComparer.Ordinal) { ["pool_size"] = 0 },
+    ["resources"] = new List<object?>
+    {
+      new Dictionary<string, object?>(StringComparer.Ordinal) { ["id"] = "pilot" },
+      new Dictionary<string, object?>(StringComparer.Ordinal) { ["id"] = "tug-9" },
+    },
+  };
+
+  private static readonly SchemaFormValidationResult CaptureValidation = new(false,
+  [
+    new("/capacity/pool_size/minimum", "Pool size must be at least 1."),
+    new("/resources/1", "This resource is not bookable."),
+    new("/name", "Long names are truncated on signage.", Severity: "warn"),
+    new("", "The draft changed since it was loaded."),
+  ]);
+
+  private static readonly IReadOnlyDictionary<string, SchemaFormActionState> CaptureActionState =
+    new Dictionary<string, SchemaFormActionState>(StringComparer.Ordinal)
+    {
+      ["preview"] = SchemaFormActionState.Enabled,
+      ["commit"] = SchemaFormActionState.Disabled,
+      ["promote"] = SchemaFormActionState.Busy,
+      ["archive"] = SchemaFormActionState.Hidden,
+    };
 
   private static readonly SchemaFormView ValidationView = new()
   {
@@ -538,6 +599,7 @@
       ["schema-form.content"] = ("Content resilience", "Hostile form content carries a label longer than its control, a grouped large number, escaped angle brackets and an ampersand, and a name with diacritics and an em dash."),
       ["schema-form.empty-state"] = ("Empty state", "No inspection fields are currently available."),
       ["schema-form.error-state"] = ("Error state", "Save the request to review its validation errors."),
+      ["schema-form.capture-refusals"] = ("Host refusals and intents", "A berth booking draft carries refusals the host holds: a nested field, a collection row, a non-blocking warning, and intents in each host state."),
     };
 
   private (string Title, string Description) Copy => CopyByScenario[ScenarioId];

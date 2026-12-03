@@ -255,10 +255,16 @@ internal static class FormContractMapper
 
     private static Contract.FormActionConfig ToAction(State.FormActionConfig action) => new()
     {
-        Kind = action.Kind == State.FormActionKinds.OpenUrl ? Contract.FormActionKind.OpenUrl : Contract.FormActionKind.ScrollToSection,
+        Kind = action.Kind switch
+        {
+            State.FormActionKinds.OpenUrl => Contract.FormActionKind.OpenUrl,
+            State.FormActionKinds.Intent => Contract.FormActionKind.Intent,
+            _ => Contract.FormActionKind.ScrollToSection,
+        },
         Label = ToText(action.Label),
         Url = action.Url is null ? default : action.Url,
         SectionId = action.SectionId is null ? default : action.SectionId,
+        IntentId = action.IntentId is null ? default(Optional<string>) : action.IntentId,
     };
 
     private static Contract.CollectionTableConfig ToTable(State.CollectionTableConfig table) => new()

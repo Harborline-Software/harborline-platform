@@ -6,6 +6,7 @@ export type {
   ControlRegistry,
   ControlRenderer,
   RuleGraphLike,
+  SchemaFormActionState,
   SchemaFormProps,
   SchemaFormStrings,
 } from './SchemaForm.types'
