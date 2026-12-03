@@ -11,7 +11,7 @@
     "conformance/hlp.ui.breadcrumb/quality-fixtures.yaml": "f0f3b475ca8522d5eff980cc1824b53de8e4ef5ca355cca15c6883ecc8f84e4b",
     "conformance/hlp.ui.breadcrumb/runners/run-shared.mjs": "9b5b61db36d69e130807ce43af0615db66797c28dfa3be2dfeec83fb42fb7dc2",
     "projections/blazor/ui/hlp.ui.breadcrumb/BreadcrumbTypes.cs": "1662ee7ed24ebdcdd5a75ce6a735260e1cc1351f9e9312fc393308968fb159d8",
-    "projections/blazor/ui/hlp.ui.breadcrumb/HarborlineBreadcrumb.razor": "4e375c0f4b523dd7e64038a5111e6b2aee816563733f41b4c37f14ff39b7137d",
+    "projections/blazor/ui/hlp.ui.breadcrumb/HarborlineBreadcrumb.razor": "5897739056680ed146dc85f0b1b212ad05633328edd903583108ddf7f8157b60",
     "projections/react/ui/hlp.ui.breadcrumb/src/Breadcrumb.tsx": "0caf0726033d0aef18cec82abe0d8b657ab846fe18b687a693d0e62d4623cd25",
     "projections/react/ui/hlp.ui.breadcrumb/src/__tests__/Breadcrumb.conformance.test.tsx": "46973262076e93225f88beebd3ccd170ccde882e6f4eebf44c187333e7c3e4b4",
     "projections/react/ui/hlp.ui.breadcrumb/src/__tests__/Breadcrumb.native.test.tsx": "fe2e47f509ea1208ea4626fc32fe7ce54b81880463dd7e093286917af3b9d3ae",

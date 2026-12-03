@@ -83,6 +83,20 @@ public sealed class LoadingStateConformanceTests : BunitContext
                 return;
             }
 
+            if (id == "loading-state.markup")
+            {
+                var input = fixture.RootElement.GetProperty("input");
+                var expected = fixture.RootElement.GetProperty("expected");
+                foreach (var variant in input.GetProperty("variants").EnumerateArray().Select(value => value.GetString()!))
+                {
+                    var rendered = Render<HarborlineLoadingState>(parameters => parameters
+                        .Add(component => component.Label, input.GetProperty("label").GetString()!)
+                        .Add(component => component.Variant, Enum.Parse<LoadingStateVariant>(variant, ignoreCase: true)));
+                    Assert.Equal(expected.GetProperty(variant).GetString(), Canonical(rendered.Find("[role=status]")));
+                }
+                return;
+            }
+
             var inline = id == "loading-state.inline";
             var label = id == "loading-state.locale-direction" ? "جارٍ التحميل" : "Loading inspections";
             var cut = Render<HarborlineLoadingState>(parameters =>
@@ -106,6 +120,34 @@ public sealed class LoadingStateConformanceTests : BunitContext
             Assert.Equal(label, status.TextContent);
             Assert.Equal(inline ? "p" : "div", status.TagName.ToLowerInvariant());
         });
+    }
+
+    // The same canonical form the React lane computes: attributes sorted by name, whitespace-only text
+    // and comments dropped, bUnit's blazor:* markers dropped, so both lanes compare one fixture literal.
+    private static string Canonical(AngleSharp.Dom.IElement root)
+    {
+        static string Escape(string value) => value.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal).Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
+        var output = new System.Text.StringBuilder();
+        void Walk(AngleSharp.Dom.INode node)
+        {
+            if (node is AngleSharp.Dom.IText text)
+            {
+                var value = System.Text.RegularExpressions.Regex.Replace(text.Data, @"\s+", " ").Trim();
+                if (value.Length > 0) output.Append(Escape(value));
+                return;
+            }
+            if (node is not AngleSharp.Dom.IElement element) return;
+            output.Append('<').Append(element.LocalName);
+            foreach (var attribute in element.Attributes.Where(a => !a.Name.StartsWith("blazor:", StringComparison.Ordinal)).OrderBy(a => a.Name, StringComparer.Ordinal))
+            {
+                output.Append(' ').Append(attribute.Name).Append("=\"").Append(Escape(attribute.Value)).Append('"');
+            }
+            output.Append('>');
+            foreach (var child in element.ChildNodes) Walk(child);
+            output.Append("</").Append(element.LocalName).Append('>');
+        }
+        Walk(root);
+        return output.ToString();
     }
 
     private static string[] Classes(System.Text.Json.JsonElement expected, string property) =>

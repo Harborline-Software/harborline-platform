@@ -21,7 +21,7 @@
     "projections/dotnet/foundation/hlp.ui.button/ButtonVariant.cs": "72b5be0334b1170b91ce8e8f468b4bbfb8bf8ecbbd38948e34eaeedfa8806af6",
     "projections/blazor/ui/hlp.ui.button/Components/Buttons/HarborlineButton.razor": "9d0e2bb4d8f4b806ab4bc1d73bb0f58d58e605e053bbb3516ee77e8529b905dd",
     "projections/blazor/ui/hlp.ui.button/Components/Buttons/ButtonStyleBridge.cs": "d806a29e1089c8aadd3b83a7acea7d69fce6b25f5a284dbbfeea99c0fc085992",
-    "projections/blazor/ui/hlp.ui.button/Base/HarborlineComponentBase.cs": "49f2d566de0521d59c99bed9247d72c3607cd864090a1d22241eaf8ef19f0ecb",
+    "projections/blazor/ui/hlp.ui.button/Base/HarborlineComponentBase.cs": "b3bf4b120203e8090b2f030e8f92ccbdea83f1d65c7b4fefa72b9ffba0d3dff1",
     "projections/blazor/ui/hlp.ui.button/Localization/HarborlineLocaleContext.cs": "cdbd5661a4df18d16d1727cb433ad554d2026c70a551ba877205fe038a708255",
     "projections/blazor/ui/hlp.ui.button/Localization/HarborlineLocaleProvider.razor": "e94c523362928df584d281e16c14c3c612c2f553f30102dde300ea3afdea6d08",
     "projections/blazor/ui/hlp.ui.button.tests/ButtonNativeTests.cs": "7c8d13e7840976335e2913d43f4a0d93e7cf2511e4145d26deed00337db01351",

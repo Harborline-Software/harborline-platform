@@ -4,7 +4,7 @@
 @using Microsoft.JSInterop
 @inject IJSRuntime JavaScript
 
-<div class="@CombineClasses("hl-tabs")" style="@NullIfEmpty(CombineStyles())" data-orientation="@(Vertical ? "vertical" : "horizontal")" @attributes="AdditionalAttributes">
+<div class="@CombineClasses("hl-tabs")" style="@CombineStyles()" data-orientation="@(Vertical ? "vertical" : "horizontal")" @attributes="AdditionalAttributes">
     <div class="hl-tabs__strip">
         @if (Leading is not null) { <div class="hl-tabs__leading">@Leading</div> }
         @if (Items.Count > 0)
@@ -88,7 +88,6 @@
     private string PanelId => $"{baseId}-panel";
     private string TabId(HarborlineTabItem item) => $"{baseId}-tab-{item.Id}";
     private string CloseName(HarborlineTabItem item) => (CloseLabel ?? DefaultCloseLabel)(item.Label);
-    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     protected override void OnParametersSet()
     {

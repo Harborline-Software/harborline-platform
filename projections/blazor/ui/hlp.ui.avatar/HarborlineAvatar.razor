@@ -2,7 +2,7 @@
 @inherits HarborlineComponentBase
 @using System.Globalization
 
-<span class="@CombineClasses("hl-avatar")" style="@NullIfEmpty(CombineStyles())" data-size="@Size.ToString().ToLowerInvariant()"
+<span class="@CombineClasses("hl-avatar")" style="@CombineStyles()" data-size="@Size.ToString().ToLowerInvariant()"
       data-presence="@(Presence == AvatarPresence.None ? null : Presence.ToString().ToLowerInvariant())"
       role="@(Decorative ? null : "img")" aria-label="@(Decorative ? null : Label)" aria-hidden="@(Decorative ? "true" : null)"
       @attributes="AdditionalAttributes">
@@ -41,7 +41,6 @@
         if (Src != lastSrc) { failedSrc = null; lastSrc = Src; }
     }
 
-    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     /// <summary>The first grapheme of the first and last name segments, or the first two of a single segment,
     /// upper-cased with the locale-independent simple Unicode mapping (ToUpperInvariant keeps ß).</summary>
