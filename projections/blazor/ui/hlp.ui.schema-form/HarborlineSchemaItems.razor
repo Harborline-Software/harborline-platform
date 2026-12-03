@@ -9,7 +9,7 @@
         {
             case SchemaFormFieldItem fieldItem:
                 var fieldPath = Path.Append<object>(fieldItem.Field.Name).ToArray();
-                <HarborlineSchemaField @key="fieldItem.Key" Disabled="@Disabled" Error="@FieldError(fieldItem.Field.Name)"
+                <HarborlineSchemaField @key="fieldItem.Key" Disabled="@Disabled"
                                      Field="@fieldItem.Field" Focused="@FieldFocused" LocaleChain="@LocaleChain" Path="@fieldPath"
                                      Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
                 break;
@@ -29,10 +29,15 @@
                 </div>
                 break;
             case SchemaFormActionItem actionItem:
-                <HarborlineButton @key="actionItem.Key" Class="hl-schema-form__secondary-action" Enabled="@(!Disabled)"
-                        ButtonType="ButtonType.Button" OnClick="() => Action.InvokeAsync(actionItem.Action)">
-                    @Resolve(actionItem.Action.Label)
-                </HarborlineButton>
+                var state = StateOf(actionItem.Action);
+                if (state != SchemaFormActionState.Hidden)
+                {
+                    <HarborlineButton @key="actionItem.Key" Class="hl-schema-form__secondary-action"
+                            Enabled="@(!Disabled && state != SchemaFormActionState.Disabled)" Loading="@(state == SchemaFormActionState.Busy)"
+                            ButtonType="ButtonType.Button" OnClick="() => Action.InvokeAsync(actionItem.Action)">
+                        @Resolve(actionItem.Action.Label)
+                    </HarborlineButton>
+                }
                 break;
             case SchemaFormGroupItem group:
                 var groupPath = Path.Append<object>(group.Key).ToArray();
@@ -41,13 +46,13 @@
                     {
                         <legend>@Resolve(group.Title)</legend>
                     }
-                    <HarborlineSchemaItems Action="@Action" ByField="@ByField" Disabled="@Disabled" FieldFocused="@FieldFocused"
+                    <HarborlineSchemaItems Action="@Action" Disabled="@Disabled" FieldFocused="@FieldFocused"
                                          Items="@group.Items" LocaleChain="@LocaleChain"
                                          Path="@groupPath" Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
                 </fieldset>
                 break;
             case SchemaFormCollectionItem collection:
-                <HarborlineSchemaCollection @key="collection.Key" Action="@Action" ByField="@ByField"
+                <HarborlineSchemaCollection @key="collection.Key" Action="@Action"
                                           Disabled="@Disabled" Item="@collection"
                                           FieldFocused="@FieldFocused"
                                           LocaleChain="@LocaleChain" ParentPath="@Path" Registry="@Registry"
@@ -65,11 +70,13 @@
     [Parameter, EditorRequired] public SchemaFormControlRegistry Registry { get; set; } = default!;
     [Parameter, EditorRequired] public Func<IReadOnlyList<object>, object?, Task> SetValue { get; set; } = default!;
     [Parameter, EditorRequired] public EventCallback<SchemaFormAction> Action { get; set; }
-    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> ByField { get; set; } =
-        new Dictionary<string, string>(StringComparer.Ordinal);
+    [CascadingParameter(Name = "SchemaFormActionState")] private IReadOnlyDictionary<string, SchemaFormActionState>? ActionState { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public Action<string>? FieldFocused { get; set; }
 
     private string Resolve(SchemaFormText text) => SchemaFormTextResolver.Resolve(text, LocaleChain);
-    private string? FieldError(string name) => ByField.TryGetValue(name, out var error) ? error : null;
+    private SchemaFormActionState StateOf(SchemaFormAction action) =>
+        action.Kind == SchemaFormActionKind.Intent && action.IntentId is { } intent && ActionState?.TryGetValue(intent, out var state) == true
+            ? state
+            : SchemaFormActionState.Enabled;
 }

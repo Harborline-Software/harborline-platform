@@ -58,4 +58,17 @@ export interface SchemaFormProps {
   readOnly?: boolean
   controls?: Record<string, ControlRenderer>
   onBlockAction?: (action: FormActionConfig) => void
+  /**
+   * Refusals the host holds outside a submit, from T-1317 G2, placed by the same rules as a submit
+   * result and merged with it (react-jsonschema-form `extraErrors` precedent).
+   */
+  validation?: ValidationResult | null
+  /**
+   * The host's state per intent id for `intent` action blocks (T-1317 G5); an intent it does not
+   * name is enabled.
+   */
+  actionState?: Readonly<Record<string, 'enabled' | 'disabled' | 'busy' | 'hidden'>>
 }
+
+/** What the host says an intent action may do now. */
+export type SchemaFormActionState = NonNullable<SchemaFormProps['actionState']>[string]

@@ -40,9 +40,9 @@
     "conformance/hlp.ui.form-view/runners/run-shared.mjs": "6c44fd6ea2e7ea3000f4c806e9877f7c83912e39c25f384188a676187f9d75ac",
     "specs/modules/ui/hlp.ui.form-view/interface.yaml": "0d0ed294fb463b84ff146db83fc9514bd639d9c72506e21d793ca43d0ae0ebfe",
     "specs/modules/ui/hlp.ui.form-view/quality.yaml": "7c2b7e01733a4a6957a563e8c87228ab99ce538df28e08695dc88ef8aeb50b9b",
-    "specs/modules/contracts/hlp.contracts.forms/interface.yaml": "fbcdd5a32ee5cf36f9e95be3c71ff93a6c2d0c67d55db8baf86463fd9d36b942",
-    "projections/typescript/contracts/hlp.contracts.forms/src/forms.ts": "3340c018738ce0019d079c25fcacb87f4f87f8bc26a40256a7b0bc59d433835e",
-    "projections/dotnet/contracts/hlp.contracts.identities/Forms/FormsContracts.cs": "3e76a6195f4866cfa2a34b63077baeb83ddc7c322949ebb10a280b68e607fdb0"
+    "specs/modules/contracts/hlp.contracts.forms/interface.yaml": "5f95f27f5f4a70e1904336f5c134c4315f5ef4b039bd3609fb90783ae9b2e3bc",
+    "projections/typescript/contracts/hlp.contracts.forms/src/forms.ts": "8012c5bd907778c479fcf2f59d6377eff82dc3bb741890fe0e83318b1928c062",
+    "projections/dotnet/contracts/hlp.contracts.identities/Forms/FormsContracts.cs": "02edf56ea7ed7293b911fa6d0abe24479746196b40a813ff05a9123fb15f5899"
   },
   "nextGate": "Retain this conformant compatibility binding and canonical Forms dependency while HLF-052 advances to the next Carrier-essential dependency wave."
 }

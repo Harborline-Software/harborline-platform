@@ -20,14 +20,14 @@
             <path d="M12 7.75h.01" />
         }
     </svg>
-    <p class="hl-empty-state__title">@Title</p>
+    <p class="hl-empty-state__title" data-hl-tone="foreground">@Title</p>
     @if (!string.IsNullOrWhiteSpace(Description))
     {
-        <p class="hl-empty-state__description">@Description</p>
+        <p class="hl-empty-state__description" data-hl-tone="muted">@Description</p>
     }
     @if (ActionLabel is not null)
     {
-        <button type="button" class="hl-empty-state__action" @onclick="OnAction">@ActionLabel</button>
+        <button type="button" class="hl-empty-state__action" data-hl-tone="secondary" @onclick="OnAction">@ActionLabel</button>
     }
 </div>
 
