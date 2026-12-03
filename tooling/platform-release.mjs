@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {checkReleaseReceipt, ARTIFACT_PATH} from './release-receipt.mjs'
+import {checkReleaseReceipt, designReviewRefusal, ARTIFACT_PATH} from './release-receipt.mjs'
 import {requiredStepIds} from './gate-contract.mjs'
 
 export const subjects = ['platform-pack.export.json', 'release-receipt.json', 'SHA256SUMS']
@@ -30,8 +30,8 @@ export function validateReceipt(root, bytes, commit) {
       || !requiredStepIds.every((id, index) => gate.results?.[index]?.id === id && gate.results[index].passed === true))
     throw new Error('complete phase-4 pass required for approved commit')
   // Check the CURRENT run as well as the committed evidence checked above.
-  if (!Array.isArray(gate.designReview?.expired) || gate.designReview.expired.length)
-    throw new Error('current design reviews absent or expired')
+  const reviewRefusal = designReviewRefusal(gate.designReview)
+  if (reviewRefusal) throw new Error(`current design reviews not all approved: ${reviewRefusal.code}`)
 }
 
 export function stage(root, directory, commit) {
