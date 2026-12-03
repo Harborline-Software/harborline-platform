@@ -4,7 +4,7 @@
 .hl-waffle-chart {
   --hl-waffle-chart-surface: var(--hl-card, var(--hl-background, Canvas));
   --hl-waffle-chart-ink: var(--hl-foreground, CanvasText);
-  --hl-waffle-chart-muted: var(--hl-muted-foreground, GrayText);
+  --hl-waffle-chart-muted: var(--hl-muted-foreground, #5b6577);
   --hl-waffle-chart-line: var(--hl-border, GrayText);
   color: var(--hl-waffle-chart-ink);
   container-type: inline-size;
