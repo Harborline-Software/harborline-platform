@@ -1,0 +1,161 @@
+/* hlp.ui.waffle-chart: counts by category as a grid of cells. Layout follows the owner's WaffleChart spec; tones reuse the
+   platform's existing tokens (Badge and Alert's --hl-danger, --hl-warning, --hl-success, --hl-primary for info, the
+   theme's --hl-muted-foreground for neutral, Chart's --hl-chart-accent-3 for accent). Hex values appear only as var() fallbacks. */
+.hl-waffle-chart {
+  --hl-waffle-chart-surface: var(--hl-card, var(--hl-background, Canvas));
+  --hl-waffle-chart-ink: var(--hl-foreground, CanvasText);
+  --hl-waffle-chart-muted: var(--hl-muted-foreground, GrayText);
+  --hl-waffle-chart-line: var(--hl-border, GrayText);
+  color: var(--hl-waffle-chart-ink);
+  container-type: inline-size;
+  display: block;
+  min-inline-size: 0;
+}
+
+/* Tones: the hue and how much of it mixes into the surface. Neutral is lighter so it recedes. */
+.hl-waffle-chart [data-tone='danger'] { --hl-waffle-chart-hue: var(--hl-danger, #b42318); --hl-waffle-chart-mix: 90%; }
+.hl-waffle-chart [data-tone='warning'] { --hl-waffle-chart-hue: var(--hl-warning, #b54708); --hl-waffle-chart-mix: 90%; }
+.hl-waffle-chart [data-tone='neutral'] { --hl-waffle-chart-hue: var(--hl-muted-foreground, #5b6577); --hl-waffle-chart-mix: 45%; }
+.hl-waffle-chart [data-tone='info'] { --hl-waffle-chart-hue: var(--hl-primary, #0f62fe); --hl-waffle-chart-mix: 90%; }
+.hl-waffle-chart [data-tone='success'] { --hl-waffle-chart-hue: var(--hl-success, #0a7c3a); --hl-waffle-chart-mix: 90%; }
+.hl-waffle-chart [data-tone='accent'] { --hl-waffle-chart-hue: var(--hl-chart-accent-3, #7040a0); --hl-waffle-chart-mix: 90%; }
+
+.hl-waffle-chart__cell,
+.hl-waffle-chart__swatch {
+  background-color: color-mix(in srgb, var(--hl-waffle-chart-hue, var(--hl-waffle-chart-muted)) var(--hl-waffle-chart-mix, 45%), var(--hl-waffle-chart-surface));
+}
+
+/* Patterns: CSS gradients over the tone, never SVG pattern fills, so a status never rests on colour alone. */
+.hl-waffle-chart__cell[data-pattern='hatched'],
+.hl-waffle-chart__legend-item[data-pattern='hatched'] > .hl-waffle-chart__swatch {
+  background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--hl-waffle-chart-surface) 60%, transparent) 3px 5px);
+}
+
+.hl-waffle-chart__cell[data-pattern='dotted'],
+.hl-waffle-chart__legend-item[data-pattern='dotted'] > .hl-waffle-chart__swatch {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--hl-waffle-chart-surface) 70%, transparent) 1.5px, transparent 1.75px);
+  background-size: 6px 6px;
+}
+
+.hl-waffle-chart__header {
+  align-items: baseline;
+  color: var(--hl-waffle-chart-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 10px;
+  line-height: 20px;
+  margin: 0 0 12px;
+}
+
+.hl-waffle-chart__count {
+  color: var(--hl-waffle-chart-ink);
+  font-size: 46px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.hl-waffle-chart__unit-note {
+  color: var(--hl-waffle-chart-muted);
+  font-size: 12.5px;
+  margin: 0 0 12px;
+}
+
+.hl-waffle-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.hl-waffle-chart__legend-item {
+  align-items: center;
+  background: none;
+  border: 1px solid var(--hl-waffle-chart-line);
+  border-radius: 999px;
+  box-sizing: border-box;
+  color: inherit;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  gap: 8px;
+  min-block-size: 44px;
+  padding-block: 0;
+  padding-inline: 12px 16px;
+  transition: opacity 0.15s;
+}
+
+button.hl-waffle-chart__legend-item { cursor: pointer; }
+button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-muted); }
+.hl-waffle-chart__legend-item[aria-pressed='true'] { background: color-mix(in srgb, var(--hl-waffle-chart-ink) 8%, transparent); border-color: var(--hl-waffle-chart-ink); }
+.hl-waffle-chart__legend-item:focus-visible { outline: 2px solid var(--hl-focus, var(--hl-waffle-chart-ink)); outline-offset: 2px; }
+.hl-waffle-chart__legend-text { white-space: nowrap; }
+.hl-waffle-chart__legend-count { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.hl-waffle-chart__swatch {
+  block-size: 12px;
+  border-radius: 3px;
+  flex: none;
+  inline-size: 12px;
+}
+
+/* The grid: columns from computeWaffle, wide and narrow; a container query picks one. */
+.hl-waffle-chart__grid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(var(--hl-waffle-chart-columns, 20), minmax(0, 1fr));
+}
+
+.hl-waffle-chart__cell {
+  animation: hl-waffle-chart-in 240ms ease-out both;
+  aspect-ratio: 1;
+  border-radius: 25%;
+  display: block;
+  min-inline-size: 0;
+  transition: opacity 0.15s;
+}
+
+.hl-waffle-chart__cell[title] { cursor: default; }
+
+/* With a selection, everything else dims. */
+.hl-waffle-chart[data-selection='true'] .hl-waffle-chart__cell:not([data-selected='true']),
+.hl-waffle-chart[data-selection='true'] .hl-waffle-chart__legend-item:not([aria-pressed='true']) {
+  opacity: 0.35;
+}
+
+/* The data table, for assistive technology. */
+.hl-waffle-chart__table {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.hl-waffle-chart__empty {
+  color: var(--hl-waffle-chart-muted);
+  padding: 24px 0;
+}
+
+@keyframes hl-waffle-chart-in {
+  from { opacity: 0; }
+}
+
+@container (max-width: 360px) {
+  .hl-waffle-chart__grid { grid-template-columns: repeat(var(--hl-waffle-chart-narrow-columns, 10), minmax(0, 1fr)); }
+  .hl-waffle-chart__count { font-size: 36px; }
+}
+
+@media (forced-colors: active) {
+  .hl-waffle-chart__cell,
+  .hl-waffle-chart__swatch { forced-color-adjust: none; outline: 1px solid CanvasText; }
+  .hl-waffle-chart__legend-item[aria-pressed='true'] { outline: 2px solid Highlight; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-waffle-chart__cell { animation: none; transition: none; }
+}

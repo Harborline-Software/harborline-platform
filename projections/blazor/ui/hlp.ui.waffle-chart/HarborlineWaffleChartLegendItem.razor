@@ -1,0 +1,25 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+@if (Chart.Selectable)
+{
+    <button @ref="pill" class="@CombineClasses("hl-waffle-chart__legend-item")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" data-pattern="@HarborlineWaffleChart.PatternOf(Segment)" data-tone="@HarborlineWaffleChart.ToneOf(Segment)" aria-pressed="@(Chart.SelectedKey == Segment.Key ? "true" : "false")" tabindex="@(Legend?.Active == Segment.Key ? "0" : "-1")" type="button" @onclick="() => Legend!.Press(Segment.Key)" @onkeydown="args => Legend!.KeyDown(Segment.Key, args.Key)" @attributes="AdditionalAttributes"><span aria-hidden="true" class="hl-waffle-chart__swatch"></span><span class="hl-waffle-chart__legend-text"><span class="hl-waffle-chart__legend-count">@WaffleChartLayout.Format(Segment.Value)</span>@(" ")@if (ChildContent is null) { @Segment.Label } else { @ChildContent }</span></button>
+}
+else
+{
+    <span class="@CombineClasses("hl-waffle-chart__legend-item")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" data-pattern="@HarborlineWaffleChart.PatternOf(Segment)" data-tone="@HarborlineWaffleChart.ToneOf(Segment)" @attributes="AdditionalAttributes"><span aria-hidden="true" class="hl-waffle-chart__swatch"></span><span class="hl-waffle-chart__legend-text"><span class="hl-waffle-chart__legend-count">@WaffleChartLayout.Format(Segment.Value)</span>@(" ")@if (ChildContent is null) { @Segment.Label } else { @ChildContent }</span></span>
+}
+@code {
+    [CascadingParameter] private HarborlineWaffleChart Chart { get; set; } = default!;
+    [CascadingParameter] private HarborlineWaffleChartLegend? Legend { get; set; }
+    /// <summary>The segment this pill shows, from the legend's ChildContent.</summary>
+    [Parameter, EditorRequired] public WaffleSegment Segment { get; set; } = default!;
+    /// <summary>The segment's display text; defaults to its label.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference pill;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (Chart.Selectable) Legend?.Register(Segment.Key, pill);
+    }
+}

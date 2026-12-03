@@ -1,0 +1,6 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+<span class="@CombineClasses("hl-waffle-chart__count")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">@WaffleChartLayout.Format(Chart.Headline)</span>
+@code {
+    [CascadingParameter] private HarborlineWaffleChart Chart { get; set; } = default!;
+}

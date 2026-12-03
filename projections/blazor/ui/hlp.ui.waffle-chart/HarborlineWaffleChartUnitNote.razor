@@ -1,0 +1,11 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+@if (Chart.Wide.Unit > 1 && Chart.Sum > 0)
+{
+    <p class="@CombineClasses("hl-waffle-chart__unit-note")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">@ChildContent(Chart.Wide.Unit)</p>
+}
+@code {
+    [CascadingParameter] private HarborlineWaffleChart Chart { get; set; } = default!;
+    /// <summary>The consumer's words for the unit, such as unit => @@&lt;text&gt;1 cell = @@unit records&lt;/text&gt;.</summary>
+    [Parameter, EditorRequired] public RenderFragment<int> ChildContent { get; set; } = default!;
+}

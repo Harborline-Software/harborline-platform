@@ -1,0 +1,121 @@
+using System.Globalization;
+
+namespace Harborline.UIAdapters.Blazor.Components.DataDisplay;
+
+/// <summary>The canonical tone list every report and chart shares; each maps to an existing platform token.</summary>
+public enum WaffleTone
+{
+    /// <summary>--hl-danger.</summary>
+    Danger,
+    /// <summary>--hl-warning.</summary>
+    Warning,
+    /// <summary>--hl-muted-foreground, lightened.</summary>
+    Neutral,
+    /// <summary>--hl-primary.</summary>
+    Info,
+    /// <summary>--hl-success.</summary>
+    Success,
+    /// <summary>--hl-chart-accent-3.</summary>
+    Accent
+}
+
+/// <summary>Non-colour redundancy for status segments.</summary>
+public enum WafflePattern
+{
+    /// <summary>No pattern.</summary>
+    Solid,
+    /// <summary>Diagonal lines.</summary>
+    Hatched,
+    /// <summary>Dots.</summary>
+    Dotted
+}
+
+/// <summary>One category of the waffle: its order is fill order and legend order.</summary>
+/// <param name="Key">Stable id, such as "no_work_order".</param>
+/// <param name="Label">Legend and table text.</param>
+/// <param name="Value">Record count, &gt;= 0.</param>
+/// <param name="Tone">One of the canonical tones.</param>
+/// <param name="Pattern">Non-colour redundancy; Solid by default.</param>
+public sealed record WaffleSegment(string Key, string Label, int Value, WaffleTone Tone, WafflePattern Pattern = WafflePattern.Solid);
+
+/// <summary>The result of <see cref="WaffleChartLayout.ComputeWaffle"/>.</summary>
+/// <param name="Unit">Records per cell after scaling.</param>
+/// <param name="Columns">Grid columns at the given container width.</param>
+/// <param name="TotalCells">How many cells are drawn.</param>
+/// <param name="Cells">One segment key per cell, in fill order.</param>
+/// <param name="Counts">Cells per segment key.</param>
+public sealed record WaffleLayout(int Unit, int Columns, int TotalCells, IReadOnlyList<string> Cells, IReadOnlyDictionary<string, int> Counts);
+
+/// <summary>The waffle's only layout rule, pure and shared with the React host through conformance/hlp.ui.waffle-chart.</summary>
+public static class WaffleChartLayout
+{
+    /// <summary>Lays out the cells: unit scaling to fit maxCells (1, 2, 5, 10, ...), largest-remainder rounding with no non-zero
+    /// segment at zero cells, and auto columns (10 at 360px or narrower; 20 above, or 10 when 10 divides the total and 20 does not).</summary>
+    /// <param name="segments">The segments in fill order.</param>
+    /// <param name="unit">Records per cell, &gt;= 1.</param>
+    /// <param name="columns">A fixed column count, or null for auto.</param>
+    /// <param name="maxCells">The most cells to draw before the unit rises.</param>
+    /// <param name="containerWidth">The chart's inline size; null means wider than 360px.</param>
+    public static WaffleLayout ComputeWaffle(IReadOnlyList<WaffleSegment> segments, int unit = 1, int? columns = null, int maxCells = 200, double? containerWidth = null)
+    {
+        ArgumentNullException.ThrowIfNull(segments);
+        if (unit < 1 || maxCells < 1 || columns < 1) throw new InvalidOperationException("waffle-chart-invalid-unit");
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var segment in segments)
+        {
+            if (!keys.Add(segment.Key)) throw new InvalidOperationException("waffle-chart-duplicate-segment");
+            if (segment.Value < 0) throw new InvalidOperationException("waffle-chart-invalid-value");
+        }
+        var sum = segments.Sum(segment => (long)segment.Value);
+        var scaled = ScaleUnit(sum, unit, maxCells);
+        var target = (int)((sum + scaled - 1) / scaled);
+        // Largest remainder: floors, then one more cell for the largest remainders, earlier segment first on ties.
+        var counts = segments.Select(segment => segment.Value / scaled).ToArray();
+        var remainders = segments.Select(segment => segment.Value % scaled).ToArray();
+        var missing = target - counts.Sum();
+        foreach (var index in Enumerable.Range(0, segments.Count).Where(index => remainders[index] > 0).OrderByDescending(index => remainders[index]).ThenBy(index => index))
+        {
+            if (missing-- <= 0) break;
+            counts[index] += 1;
+        }
+        // No non-zero segment vanishes: it takes a cell from the segment with the most (fewest remainder, then latest, on ties).
+        for (var index = 0; index < segments.Count; index++)
+        {
+            if (segments[index].Value == 0 || counts[index] > 0) continue;
+            var donor = -1;
+            for (var candidate = 0; candidate < counts.Length; candidate++)
+            {
+                if (counts[candidate] < 2) continue;
+                if (donor < 0 || counts[candidate] > counts[donor] || (counts[candidate] == counts[donor] && remainders[candidate] <= remainders[donor])) donor = candidate;
+            }
+            if (donor >= 0) counts[donor] -= 1;
+            counts[index] = 1;
+        }
+        var cells = segments.SelectMany((segment, index) => Enumerable.Repeat(segment.Key, counts[index])).ToList();
+        return new WaffleLayout(scaled, ChooseColumns(cells.Count, columns, containerWidth), cells.Count, cells,
+            segments.Select((segment, index) => (segment.Key, counts[index])).ToDictionary(pair => pair.Key, pair => pair.Item2, StringComparer.Ordinal));
+    }
+
+    private static int ScaleUnit(long sum, int unit, int maxCells)
+    {
+        if ((sum + unit - 1) / unit <= maxCells) return unit;
+        for (long decade = 1; ; decade *= 10)
+            foreach (var step in new[] { 1, 2, 5 })
+            {
+                var candidate = step * decade;
+                if (candidate >= unit && (sum + candidate - 1) / candidate <= maxCells) return (int)candidate;
+            }
+    }
+
+    private static int ChooseColumns(int totalCells, int? columns, double? containerWidth)
+    {
+        if (columns is { } fixedColumns) return fixedColumns;
+        if (containerWidth <= 360) return 10;
+        return totalCells % 20 != 0 && totalCells % 10 == 0 ? 10 : 20;
+    }
+
+    /// <summary>A count in the current culture, as the React host's toLocaleString.</summary>
+    public static string Format(long count) => count.ToString("N0", CultureInfo.CurrentCulture);
+
+    internal static string Share(int value, long sum) => $"{Format(value)} ({(200L * value + sum) / (2 * sum)}%)";
+}

@@ -1,0 +1,51 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+<CascadingValue Value="this" IsFixed="false">
+<div aria-label="@Label" class="@CombineClasses("hl-waffle-chart__legend")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" role="group" @attributes="AdditionalAttributes">@foreach (var segment in Chart.Segments)
+{
+    @if (ChildContent is null) { <HarborlineWaffleChartLegendItem @key="segment.Key" Segment="segment" /> } else { @ChildContent(segment) }
+}</div>
+</CascadingValue>
+@code {
+    [CascadingParameter] private HarborlineWaffleChart Chart { get; set; } = default!;
+    [CascadingParameter] private Harborline.UIAdapters.Blazor.Localization.HarborlineLocaleContext? Locale { get; set; }
+    /// <summary>The group's accessible name, such as "Select a work status".</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    /// <summary>Renders each segment; defaults to a HarborlineWaffleChartLegendItem.</summary>
+    [Parameter] public RenderFragment<WaffleSegment>? ChildContent { get; set; }
+
+    // The arrow-moved tab stop holds until the selection changes; then the selected pill (else the first) is the tab stop.
+    private (string Key, string? Under)? focused;
+    private readonly Dictionary<string, ElementReference> pills = new(StringComparer.Ordinal);
+
+    internal string? Active
+    {
+        get
+        {
+            var keys = Chart.Segments.Select(segment => segment.Key).ToList();
+            if (focused is { } moved && moved.Under == Chart.SelectedKey && keys.Contains(moved.Key)) return moved.Key;
+            return keys.Contains(Chart.SelectedKey ?? string.Empty) ? Chart.SelectedKey : keys.FirstOrDefault();
+        }
+    }
+
+    internal void Register(string key, ElementReference pill) => pills[key] = pill;
+
+    internal async Task Press(string key)
+    {
+        focused = (key, Chart.SelectedKey);
+        await Chart.Select(key);
+    }
+
+    internal async Task KeyDown(string key, string pressed)
+    {
+        var keys = Chart.Segments.Select(segment => segment.Key).ToList();
+        var index = keys.IndexOf(key);
+        var rtl = string.Equals(Locale?.Direction, "rtl", StringComparison.OrdinalIgnoreCase);
+        int? step = pressed switch { "ArrowRight" => rtl ? -1 : 1, "ArrowLeft" => rtl ? 1 : -1, "ArrowDown" => 1, "ArrowUp" => -1, _ => null };
+        var to = pressed == "Home" ? 0 : pressed == "End" ? keys.Count - 1 : step is { } delta ? (index + delta + keys.Count) % keys.Count : -1;
+        if (to < 0) return;
+        focused = (keys[to], Chart.SelectedKey);
+        StateHasChanged();
+        if (pills.TryGetValue(keys[to], out var target)) await target.FocusAsync();
+    }
+}
