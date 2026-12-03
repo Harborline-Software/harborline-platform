@@ -21,7 +21,7 @@
     "projections/blazor/ui/hlp.ui.card/HarborlineCardOverline.razor": "32b14b9453968e7d5365547dcde7d4704ba6f5fa541cea5a3c4b28449fe905d8",
     "projections/blazor/ui/hlp.ui.card/HarborlineCardTitle.razor": "21621bda3a138514b4854624683dc0d452f778b4d5f503d6389005dba1a92008",
     "projections/react/ui/hlp.ui.card/src/Card.tsx": "d532c90b9270fd9f406d0fff03ab942cec3179e9aa4553c5d6e856a74b1cf367",
-    "projections/react/ui/hlp.ui.card/src/__tests__/Card.conformance.test.tsx": "ba2ced8fa5fd1d1e89a8219e75a24e68784c6edcfa2335cbbcf8de38d5fd36fa",
+    "projections/react/ui/hlp.ui.card/src/__tests__/Card.conformance.test.tsx": "ac3d884d68668581bb23ff952cfb630801984af9444f28ceff9ac4d4487fe636",
     "projections/react/ui/hlp.ui.card/src/__tests__/Card.native.test.tsx": "c2105acd74185063522794f2d3429348a05047a2190230218984f5c345f73d1a",
     "projections/react/ui/hlp.ui.card/src/__tests__/fixtures.ts": "c077f2d5705c06dbe3d967ed59f284543717a239259822ab7084e552e06c7c70",
     "projections/react/ui/hlp.ui.card/src/index.ts": "5fcc547f41943b7f86eb21c2cc4ffcf04b61cf46cd5a05228a60600f22edaf27",
@@ -30,7 +30,7 @@
     "projections/react/ui/hlp.ui.card/vitest.config.ts": "846aab8c29678bdb1560e32ba9355fbf8f24086c16a11cfe3758e916b834a739",
     "specs/modules/ui/hlp.ui.card/interface.yaml": "b56a8e43ccd1cfd3d9431dc6dfaaf2cb54ebb0e56c13fdb06de916d346498804",
     "specs/modules/ui/hlp.ui.card/quality.yaml": "55ddbc3e093fccf0bd90c60359a177c4fbea766b66d69587077a5bdae873704e",
-    "specs/modules/ui/hlp.ui.card/scenarios.json": "18a12e658aeb534183cc1e26878d5b068065cf6ed065a57f7f0ded27f8214913",
+    "specs/modules/ui/hlp.ui.card/scenarios.json": "c5cda5dfa26c6b8899d6c8c0d9815b3b7e3afe4c83270a9d99e271d58518c464",
     "specs/modules/ui/hlp.ui.card/style.css": "95d361330e481ca2b8c4908c19bf03a392336b8bae2e46a095e0892cc0b17049"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
