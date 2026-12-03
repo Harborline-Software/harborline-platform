@@ -208,7 +208,8 @@ export function createGateModel(platformRoot, designReviewOptions = {}) {
         if (!ctx.gallery) return ['UNBUILT', 'no recorded gallery-gate evidence']
         if (!ctx.recordedScenarios) return ['PARTIAL', 'the recorded gallery-gate tested tree is not readable']
         const unscanned = (ctx.catalog?.scenarios ?? []).filter(s =>
-          s.sourceQualityCaseIds?.some(id => id.endsWith('.quality.visual-parity')) && !ctx.recordedScenarios.has(s.id))
+          s.sourceQualityCaseIds?.some(id => id.endsWith('.quality.visual-parity') &&
+            (!ctx.recordedScenarios.has(s.id) || !ctx.recordedQualityCases?.get(s.id)?.has(id))))
         if (unscanned.length) return ['PARTIAL', `visual parity not recorded for: ${unscanned.map(s => s.id).join(', ')}`]
         const parity = ctx.catalog?.scenarios.filter(s =>
           s.sourceQualityCaseIds?.some(id => id.endsWith('.quality.visual-parity'))).length ?? 0

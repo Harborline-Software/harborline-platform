@@ -18,7 +18,7 @@ for (const gate of ['assertVisualParity', 'assertResponsiveQuality']) {
   test(`${gate} cannot count newly drawn scenarios outside the recorded tree`, () => {
     const verdict = model.verdictOf(gate)
     const scenarios = ['recorded', 'new'].map(id => ({id, sourceQualityCaseIds: ['x.quality.visual-parity', 'x.quality.reflow']}))
-    const ctx = {gallery: true, catalog: {scenarios}, recordedQualityCases: new Map(['recorded', 'new'].map(id => [id, new Set(['x.quality.reflow'])])), recordedScenarios: new Set(['recorded']), rendersReflow: true}
+    const ctx = {gallery: true, catalog: {scenarios}, recordedQualityCases: new Map(['recorded', 'new'].map(id => [id, new Set(['x.quality.reflow', 'x.quality.visual-parity'])])), recordedScenarios: new Set(['recorded']), rendersReflow: true}
     assert.equal(verdict(ctx)[0], 'PARTIAL')
     assert.equal(verdict({...ctx, recordedScenarios: new Set(['recorded', 'new'])})[0], 'PASS')
     assert.equal(verdict({...ctx, recordedScenarios: null})[0], 'PARTIAL')
@@ -72,3 +72,16 @@ for (const [reason, recorded] of [
       recordedQualityCases: new Map([['same-id', new Set(['x.quality.reflow'])]])})[0], 'PASS')
   })
 }
+
+test('visual parity requires the recorded scenario’s exact quality case', () => {
+  const ctx = {gallery: true, recordedScenarios: new Set(['same-id']),
+    catalog: {scenarios: [{id: 'same-id', sourceQualityCaseIds: ['x.quality.visual-parity']}]},
+    recordedQualityCases: new Map([['same-id', new Set()]])}
+  assert.equal(model.verdictOf('assertVisualParity')(ctx)[0], 'PARTIAL')
+})
+
+test('scheduling stylesheet must be an active link', async () => {
+  const {hasSchedulingStylesheet} = await import('../validate-gallery.mjs')
+  assert.equal(hasSchedulingStylesheet('<!-- <link rel="stylesheet" href="_content/Harborline.UIAdapters.Blazor/scheduling-authoring.css"> -->'), false)
+  assert.equal(hasSchedulingStylesheet('<link rel="stylesheet" href="_content/Harborline.UIAdapters.Blazor/scheduling-authoring.css">'), true)
+})

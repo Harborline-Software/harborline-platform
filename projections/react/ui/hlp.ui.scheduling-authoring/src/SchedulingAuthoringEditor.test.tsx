@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react'
-import { useState } from 'react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
+import { Suspense, startTransition, useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
 import { SchedulingAuthoringEditor, emptyScheduleDraft, type ScheduleBody } from './index'
@@ -12,6 +12,50 @@ const fixtures = JSON.parse(readFileSync(resolve(root, 'conformance/hlp.ui.sched
 const catalogue = { types: [{ id: 'types.asset', label: 'Asset' }], legality: [{ id: 'legality.safety', label: 'Safety rules' }], backends: [{ id: 'prototype.exhaustive-proof.v2', label: 'Prototype', guarantees: ['feasible_proof'] }], modules: [{ id: 'precedence', label: 'Precedence', scope: 'chain' as const }] }
 
 describe('Schedule authoring', () => {
+  // Oracle: literal draft and accessibility targets from the authoring controls.
+  it('removes a partial solver without a backend catalogue', () => {
+    let actual: ScheduleBody = { name: 'Inspection' }
+    function Host() { const [body, setBody] = useState(actual); return <SchedulingAuthoringEditor value={body} onChange={next => { actual = next; setBody(next) }} /> }
+    render(<Host />)
+    fireEvent.blur(screen.getByLabelText('Work budget'), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove solver binding' }))
+    expect(actual).toEqual({ name: 'Inspection' })
+  })
+  it('keeps module error IDs distinct from other controls', () => {
+    const modules = [{ id: 'chain', label: 'Chain', scope: 'chain' as const }, { id: 'chain-error', label: 'Other', scope: 'chain' as const }]
+    render(<SchedulingAuthoringEditor value={{ modules: [{ module: 'chain' }, { module: 'chain-error' }] }} catalogue={{ modules }} onChange={() => {}} />)
+    const input = screen.getByLabelText('Chain parameters')
+    fireEvent.blur(input, { target: { value: '{' } })
+    const id = input.getAttribute('aria-describedby')!
+    expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1)
+    expect(document.getElementById(id)).toHaveAttribute('role', 'alert')
+  })
+  // Oracle: only the body of the committed visible Schedule may be emitted.
+  it('uses the committed body while a transition suspends', async () => {
+    let switchBody!: () => void
+    let emitted: ScheduleBody = {}
+    const pending = new Promise(() => {})
+    function Suspend({ active }: { active: boolean }) { if (active) throw pending; return null }
+    function Host() {
+      const [other, setOther] = useState(false)
+      switchBody = () => startTransition(() => setOther(true))
+      return <Suspense fallback={<p>Loading</p>}><SchedulingAuthoringEditor value={{ name: 'Visible', host_note: other ? 'discarded' : 'committed' }} onChange={next => { emitted = next }} /><Suspend active={other} /></Suspense>
+    }
+    render(<Host />)
+    await act(async () => { switchBody() })
+    fireEvent.change(screen.getByLabelText('Schedule name'), { target: { value: 'Edited' } })
+    expect(emitted).toEqual({ name: 'Edited', host_note: 'committed' })
+  })
+  it('does not classify host callback failures as malformed JSON', () => {
+    const error = new Error('host failure')
+    const prevent = (event: ErrorEvent) => event.preventDefault()
+    window.addEventListener('error', prevent)
+    try {
+      render(<SchedulingAuthoringEditor value={{}} onChange={() => { throw error }} />)
+      fireEvent.blur(screen.getByLabelText('Backend parameters'), { target: { value: '{"seed":8}' } })
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally { window.removeEventListener('error', prevent) }
+  })
   // Oracle: literal JSON array positions; holes serialize as null, as required by JSON.stringify.
   it.each([
     [1, '[null]', '[\n  null\n]'],

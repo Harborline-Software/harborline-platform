@@ -56,6 +56,7 @@
         @Pick("Problem class", Text(Value["problem_class"]) is "" ? "None" : Text(Value["problem_class"]), Words(["None", "Workforce", "Timetabling", "ProtocolAdmission", "Project", "JobShop", "Mobility", "CompositeRecovery"]), next => Set("problem_class", next))
         @Pick("Legality citation", Text(Value["legality_ref"]), Catalogue.Legality, next => SetOptional("legality_ref", next))
         <fieldset><legend>Solver binding</legend>
+            @if (Value.ContainsKey("solver")) { <button type="button" @onclick='() => SetOptional("solver", "")'>Remove solver binding</button> }
             @Pick("Backend", Text(Solver["backend_id"]), Catalogue.Backends, next => Nested("solver", "backend_id", next))
             @Pick("Guarantee", Text(Solver["guarantee"]), Words(Catalogue.Backends.FirstOrDefault(backend => backend.Id == Text(Solver["backend_id"]))?.Guarantees ?? []), next => Nested("solver", "guarantee", next))
             @NumberInput("Work budget", Solver["work_budget"], next => Nested("solver", "work_budget", next), true)
@@ -79,7 +80,7 @@
         </fieldset>
     </fieldset>
     <p>Supply is read from the shared availability runtime, from each Resource's own availability source. Configure that source in Booking, per Resource.</p>
-    @foreach (var error in _errors) { @if (error.Value.Length > 0) { <p id="@(FieldId(error.Key) + "-error")" role="alert">@error.Value</p> } }
+    @foreach (var error in _errors) { @if (error.Value.Length > 0) { <p id="@ErrorId(error.Key)" role="alert">@error.Value</p> } }
     <section aria-labelledby="@(_id + "-refusals")" aria-live="polite" aria-atomic="true"><h2 id="@(_id + "-refusals")">Refusal list</h2>
         @if (Refusals.Count == 0) { <p>No refusals supplied. The server must validate before publish.</p> }
         else { <ul>@foreach (var refusal in Refusals) { <li><code>@refusal.Code</code> at <code>@refusal.Pointer</code>@if (!string.IsNullOrEmpty(refusal.Target)) { <span>@(" " + refusal.Target)</span> }@if (refusal.Detail is not null) { <pre>@refusal.Detail.ToJsonString(IndentedJson)</pre> }</li> }</ul> }
@@ -100,9 +101,11 @@
     /// <summary>Disables editing.</summary>
     [Parameter] public bool ReadOnly { get; set; }
     private readonly string _id = "schedule-" + Guid.NewGuid().ToString("N");
-    private string FieldId(string key) => _id + "-" + Uri.EscapeDataString(key);
+    private string FieldId(string key) => _id + "-field-" + Uri.EscapeDataString(key);
+    private string ErrorId(string key) => _id + "-error-" + Uri.EscapeDataString(key);
     private bool HasError(string key) => _errors.TryGetValue(key, out var message) && message.Length > 0;
     private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _numberDrafts = new(StringComparer.Ordinal);
     private static readonly System.Text.Json.JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
     private JsonObject Basis => Object(Value["basis"]);
     private JsonObject Starts => Object(Value["starts"]);
@@ -118,6 +121,7 @@
         foreach (var module in Catalogue.Modules)
             if (Modules.Any(entry => Text(Object(entry)["module"]) == module.Id)) controls.Add("module.parameters." + module.Id);
         foreach (var key in _errors.Keys.Where(key => !controls.Contains(key)).ToArray()) _errors.Remove(key);
+        foreach (var key in _numberDrafts.Keys.Where(key => !controls.Contains(key)).ToArray()) _numberDrafts.Remove(key);
     }
     private static string NumberText(JsonNode? node)
     {
@@ -184,16 +188,17 @@
     private Task RemoveModule(int index) { var modules = (JsonArray)Modules.DeepClone(); modules.RemoveAt(index); return Set("modules", modules); }
     private Task ToggleModule(string id, bool selected) { var modules = new JsonArray(Modules.Where(entry => Text(Object(entry)["module"]) != id).Select(entry => entry?.DeepClone()).ToArray()); if (selected) modules.Add(new JsonObject { ["module"] = id, ["parameters"] = new JsonObject() }); return Set("modules", modules); }
     private Task ModuleParameters(string id, JsonObject parameters) { var modules = (JsonArray)Modules.DeepClone(); foreach (var entry in modules) if (Text(Object(entry)["module"]) == id) Object(entry)["parameters"] = parameters.DeepClone(); return Set("modules", modules); }
-    private RenderFragment NumberInput(string label, JsonNode? value, Func<JsonNode?, Task> changed, bool integer = false) => Input(label, JsonValue.Create(NumberText(value)), async raw => {
-        if (raw == NumberText(value)) { _errors[label] = ""; return; }
+    private RenderFragment NumberInput(string label, JsonNode? value, Func<JsonNode?, Task> changed, bool integer = false) => Input(label, JsonValue.Create(_numberDrafts.GetValueOrDefault(label, NumberText(value))), async raw => {
+        if (raw == NumberText(value)) { _numberDrafts.Remove(label); _errors[label] = ""; return; }
         var trimmed = raw.Trim(' ', '\t', '\r', '\n', '\f', '\v');
         var parsed = trimmed.Length == 0 ? null : Number(trimmed, integer);
-        if (trimmed.Length != 0 && parsed is null) { _errors[label] = integer ? label + " must be a 32-bit integer in plain decimal notation." : label + " must be an exact decimal with at most 15 significant digits and scale 28."; return; }
+        if (trimmed.Length != 0 && parsed is null) { _numberDrafts[label] = raw; _errors[label] = integer ? label + " must be a 32-bit integer in plain decimal notation." : label + " must be an exact decimal with at most 15 significant digits and scale 28."; return; }
+        _numberDrafts.Remove(label);
         _errors[label] = "";
         await changed(parsed);
     });
     private RenderFragment Input(string label, JsonNode? value, Func<string, Task> changed) => builder => {
-        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(label)); builder.AddContent(2, label); builder.OpenElement(3, "input"); builder.AddAttribute(4, "id", FieldId(label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", Text(value)); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, args => changed(args.Value?.ToString() ?? ""))); builder.AddAttribute(8, "aria-invalid", HasError(label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(label) ? FieldId(label) + "-error" : null); builder.CloseElement(); builder.CloseElement();
+        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(label)); builder.AddContent(2, label); builder.OpenElement(3, "input"); builder.AddAttribute(4, "id", FieldId(label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", Text(value)); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, args => changed(args.Value?.ToString() ?? ""))); builder.SetUpdatesAttributeName("value"); builder.AddAttribute(8, "aria-invalid", HasError(label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(label) ? ErrorId(label) : null); builder.CloseElement(); builder.CloseElement();
     };
     private RenderFragment Pick(string label, string value, IEnumerable<ScheduleOption> offered, Func<string, Task> changed) => builder => {
         var options = offered.ToArray();
@@ -205,8 +210,12 @@
     };
     private RenderFragment Parameters(string label, JsonNode? value, Func<JsonObject, Task> changed, string? controlKey = null) => builder => {
         builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(controlKey ?? label)); builder.AddContent(2, label); builder.OpenElement(3, "textarea"); builder.AddAttribute(4, "id", FieldId(controlKey ?? label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", value?.ToJsonString(IndentedJson) ?? "{}"); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, async args => {
-            try { if (JsonNode.Parse(args.Value?.ToString() ?? "") is JsonObject parameters) { _errors[controlKey ?? label] = ""; await changed(parameters); } else _errors[controlKey ?? label] = label + " must be a JSON object."; }
-            catch (System.Text.Json.JsonException) { _errors[controlKey ?? label] = label + " must be a JSON object."; }
-        })); builder.AddAttribute(8, "aria-invalid", HasError(controlKey ?? label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(controlKey ?? label) ? FieldId(controlKey ?? label) + "-error" : null); builder.CloseElement(); builder.CloseElement();
+            JsonNode? parsed;
+            try { parsed = JsonNode.Parse(args.Value?.ToString() ?? ""); }
+            catch (System.Text.Json.JsonException) { _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
+            if (parsed is not JsonObject parameters) { _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
+            _errors[controlKey ?? label] = "";
+            await changed(parameters);
+        })); builder.AddAttribute(8, "aria-invalid", HasError(controlKey ?? label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(controlKey ?? label) ? ErrorId(controlKey ?? label) : null); builder.CloseElement(); builder.CloseElement();
     };
 }

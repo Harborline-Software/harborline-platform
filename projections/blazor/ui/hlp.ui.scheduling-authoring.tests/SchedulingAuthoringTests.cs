@@ -266,7 +266,30 @@ public sealed class SchedulingAuthoringTests : BunitContext
         var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.Catalogue, Catalogue).Add(x => x.ValueChanged, next => actual = next));
         cut.Find($"[aria-label='{label}']").Change(typed);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse("{}"), actual["solver"]!["parameters"]));
-        Assert.Equal(typed, actual["solver"]![member]!.ToString());
+        if (member == "work_budget")
+        {
+            Assert.Equal(System.Text.Json.JsonValueKind.Number, actual["solver"]![member]!.GetValueKind());
+            Assert.Equal(10, actual["solver"]![member]!.GetValue<int>());
+        }
+        else Assert.Equal(typed, actual["solver"]![member]!.ToString());
+    }
+    // Oracle: the literal host body must remain after removing the partial binding.
+    [Fact]
+    public void RemovesPartialSolverWithoutCatalogue()
+    {
+        JsonObject actual = JsonNode.Parse("""{"name":"Inspection"}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.ValueChanged, next => actual = next));
+        cut.Find("[aria-label='Work budget']").Change("10");
+        cut.Render(p => p.Add(x => x.Value, actual));
+        cut.FindAll("button").Single(button => button.TextContent == "Remove solver binding").Click();
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"name":"Inspection"}"""), actual));
+    }
+    [Fact]
+    public void HostJsonExceptionIsNotAParseError()
+    {
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, new JsonObject()).Add(x => x.ValueChanged, _ => throw new System.Text.Json.JsonException("host")));
+        Assert.Throws<System.Text.Json.JsonException>(() => cut.Find("[aria-label='Backend parameters']").Change("""{"seed":8}"""));
+        Assert.Empty(cut.FindAll("[role='alert']"));
     }
     [Fact(DisplayName = "scheduling-bound-1: untouched parameters blur leaves no solver")]
     public void UntouchedParameters()

@@ -946,26 +946,21 @@
       "measured": "2026-11-21, DESKTOP-UMT08RN (PC), commit 37ed624282e66c690b02bc668a858e4372d96630, tree 5c169bab6400d9195f99bcc23d7739c624fb04f5; StrykerJS 10.0.0, --concurrency 2, full package through host-lane session pc-536; 503 generated: 410 Killed / 91 Survived / 2 NoCoverage / 0 Timeout / 0 RuntimeError / 0 CompileError; 501 tested, score 81.51%. Final baseline-only head rechecked on the PC; head and result recorded in PR #536."
     },
     "projections/react/ui/hlp.ui.scheduling-authoring": {
-      "baseline": 72,
-      "break": 72,
-      "score": 94.38,
-      "tested": 830,
+      "baseline": 81,
+      "break": 81,
+      "score": 81.21,
+      "tested": 833,
       "observed": [
-        56.74,
-        72.31,
-        72.05,
-        72.34,
-        92.22,
-        90.98,
-        94.38
+        81.21,
+        81.21
       ],
       "report": "projections/react/ui/hlp.ui.scheduling-authoring/reports/mutation/mutation.json",
-      "measured": "2026-12-02 macOS; source at 370ec52d57fd1cc36f5b0366a7adafe2c69b2e0a; full module via tooling/strykerjs.mjs; 854 generated, 283 Killed / 24 Survived / 523 Timeout / 24 NoCoverage. Score includes timeouts; retain historical baseline and break 72.",
+      "measured": "2026-12-03, MacBook, base commit 5bd29e764e858e0e0090b0cf77253f7230805e57, base tree ec4a3c776911c2329b22e9d0e3b9a7284af93b53 with uncommitted round 4 source and tests identified by hashes below; StrykerJS 10.1.1, concurrency 2, timeoutMS 60000; two full runs each generated 857: 689 Killed / 137 Survived / 7 Timeout / 24 NoCoverage, 833 tested, score 81.21%. Earlier timeout-heavy runs discarded; raw report is retained in the MacBook receipt.",
       "sourceHashes": {
-        "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "c9fdf442364423d7cdc1dd1db9b8616639ea34b57986c21564523114aba46a45",
-        "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "28d36332107969deaf277cdb2ac09158b3ef87fc889f390788fde1c2cd02404e"
+        "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "903076e2a638063c78e1ec6be5dc32005ae94e75bb3313850a26e5b5cac9b78f",
+        "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "9fb4ae59abc321ac44e280e77f8f37472174d3d491abfbbd882dd82d2cf95403"
       },
-      "reportSha256": "3bcbfb79721fd608c58647fdd9e3c7569ee96f1a537bfd72d360b52245add24b"
+      "reportSha256": "11672a39d956fc84132e2d82c1a920b05282563015792a10f6944823268bc277"
     }
   }
 }

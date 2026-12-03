@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 
 // This adapter edits the producer's JSON body. Admission remains server-owned;
 // unknown members are preserved, including host-owned envelope metadata.
@@ -136,9 +136,10 @@ const parseNumber = (value: string, integer: boolean): number | undefined => {
 export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}, refusals = [], readOnly, onChange, onCreate }: SchedulingAuthoringEditorProps) {
   const value = typeof suppliedValue === 'string' ? parseBody(suppliedValue) : suppliedValue
   const id = useId()
-  const fieldId = (key: string) => `${id}-${encodeURIComponent(key)}`
+  const fieldId = (key: string) => `${id}-field-${encodeURIComponent(key)}`
+  const errorId = (key: string) => `${id}-error-${encodeURIComponent(key)}`
   const latest = useRef(value)
-  latest.current = value
+  useLayoutEffect(() => { latest.current = value })
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
   const setError = (controlKey: string, message: string) => setErrors(previous => ({ ...previous, [controlKey]: message }))
   const change = (member: string, next: ScheduleJson | undefined) => {
@@ -153,7 +154,7 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     change(member, member === 'escalation' && !text(group.after) && !text(group.to) ? undefined : group)
   }
   const input = (label: string, current: ScheduleJson | undefined, update: (next: string) => void) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} aria-label={label} value={text(current)} onChange={event => update(event.currentTarget.value)} /></label>
-  const numberInput = (label: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} key={numberText(current)} aria-label={label} aria-invalid={errors[label] ? true : undefined} aria-describedby={errors[label] ? `${fieldId(label)}-error` : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
+  const numberInput = (label: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} key={numberText(current)} aria-label={label} aria-invalid={errors[label] ? true : undefined} aria-describedby={errors[label] ? errorId(label) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
     const raw = event.currentTarget.value
     if (raw === numberText(current)) { setError(label, ''); return }
     const trimmed = raw.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '')
@@ -171,7 +172,7 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
   const modules = list(value.modules)
   const errorControls = new Set(['Backend parameters', 'Work budget',
     ...(basis.kind === 'threshold' ? ['Threshold'] : []),
-    ...(catalogue.modules ?? []).filter(module => modules.some(entry => object(entry).module === module.id)).map(module => `module.parameters.${module.id}`)])
+    ...(catalogue.modules ?? []).filter(module => modules.some(entry => text(object(entry).module) === module.id)).map(module => `module.parameters.${module.id}`)])
   useEffect(() => {
     if (Object.keys(errors).some(key => !errorControls.has(key)))
       setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => errorControls.has(key))))
@@ -183,12 +184,12 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     else updated[key] = next
     return updated
   }))
-  const parameters = (label: string, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey = label) => <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey] ? true : undefined} aria-describedby={errors[controlKey] ? `${fieldId(controlKey)}-error` : undefined} key={stringifyScheduleBody(current)} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
+  const parameters = (label: string, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey = label) => <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey] ? true : undefined} aria-describedby={errors[controlKey] ? errorId(controlKey) : undefined} key={stringifyScheduleBody(current)} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
     if (event.currentTarget.value === event.currentTarget.defaultValue) { setError(controlKey, ''); return }
-    try {
-      const parsed = parseBody(event.currentTarget.value)
-      setError(controlKey, ''); update(parsed)
-    } catch { setError(controlKey, `${label} must be a JSON object.`) }
+    let parsed: ScheduleBody
+    try { parsed = parseBody(event.currentTarget.value) }
+    catch { setError(controlKey, `${label} must be a JSON object.`); return }
+    setError(controlKey, ''); update(parsed)
   }} /></label>
   return <form className="hl-scheduling-authoring" aria-label="Schedule editor" onSubmit={event => event.preventDefault()}>
     <fieldset disabled={readOnly}><legend>Schedule</legend>
@@ -229,21 +230,22 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
       {pick('Problem class', text(value.problem_class) || 'None', words(classes), next => change('problem_class', next))}
       {pick('Legality citation', text(value.legality_ref), catalogue.legality ?? [], next => change('legality_ref', next || undefined))}
       <fieldset><legend>Solver binding</legend>
+        {Object.hasOwn(value, 'solver') && <button type="button" onClick={() => change('solver', undefined)}>Remove solver binding</button>}
         {pick('Backend', text(solver.backend_id), catalogue.backends ?? [], next => nested('solver', 'backend_id', next))}
         {pick('Guarantee', text(solver.guarantee), words(catalogue.backends?.find(backend => backend.id === solver.backend_id)?.guarantees ?? []), next => nested('solver', 'guarantee', next))}
         {numberInput('Work budget', solver.work_budget, next => nested('solver', 'work_budget', next), true)}
         {parameters('Backend parameters', solver.parameters, next => nested('solver', 'parameters', next))}
       </fieldset>
       <fieldset><legend>Admitted modules</legend><p>Naming a module does not certify it or confer backend support.</p>
-        {(catalogue.modules ?? []).map(module => { const entry = modules.find(candidate => object(candidate).module === module.id); return <div key={module.id} data-scope={module.scope}>
-          <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => object(candidate).module !== module.id))} />{module.label} — {module.scope} scope{module.scope === 'chain' ? ' (explicit opt-in)' : ''}</label>
-          {entry && parameters(`${module.label} parameters`, object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
+        {(catalogue.modules ?? []).map(module => { const entry = modules.find(candidate => text(object(candidate).module) === module.id); return <div key={module.id} data-scope={module.scope}>
+          <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => text(object(candidate).module) !== module.id))} />{module.label} — {module.scope} scope{module.scope === 'chain' ? ' (explicit opt-in)' : ''}</label>
+          {entry && parameters(`${module.label} parameters`, object(entry).parameters, next => change('modules', modules.map(candidate => text(object(candidate).module) === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
         </div> })}
         {modules.map((entry, index) => { const moduleId = text(object(entry).module); return catalogue.modules?.some(module => module.id === moduleId) ? null : <div key={`${moduleId}-${index}`}><span>Unavailable module: {moduleId}</span> <button type="button" aria-label={`Remove unavailable module ${moduleId}`} onClick={() => change('modules', modules.filter((_, position) => position !== index))}>Remove</button></div> })}
       </fieldset>
     </fieldset>
     <p>Supply is read from the shared availability runtime, from each Resource's own availability source. Configure that source in Booking, per Resource.</p>
-    {Object.entries(errors).map(([key, message]) => errorControls.has(key) && message && <p key={key} id={`${fieldId(key)}-error`} role="alert">{message}</p>)}
+    {Object.entries(errors).map(([key, message]) => errorControls.has(key) && message && <p key={key} id={errorId(key)} role="alert">{message}</p>)}
     <section aria-labelledby={`${id}-refusals`} aria-live="polite" aria-atomic="true"><h2 id={`${id}-refusals`}>Refusal list</h2>
       {refusals.length === 0 ? <p>No refusals supplied. The server must validate before publish.</p> : <ul>{refusals.map((refusal, index) => <li key={index}><code>{refusal.code}</code> at <code>{refusal.pointer}</code>{refusal.target && <span> {refusal.target}</span>}{refusal.detail != null && <pre>{stringifyScheduleBody(refusal.detail, 2)}</pre>}</li>)}</ul>}
     </section>
