@@ -130,7 +130,8 @@ test('the generated Card blueprint carries the spec facts', () => {
   assert.equal(title.default, '3')
   assert.deepEqual(card.acceptance.interface.find(entry => entry.id === 'card.defaults'),
     {id: 'card.defaults', meaning: 'appearance: outlined; padding: md; orientation: vertical; not separators; heading: h3', source: 'conformance/hlp.ui.card/fixtures.yaml'})
-  assert.equal(card.contract.invariants.length, 8)
+  // The Card interface specification lists 12 invariants.
+  assert.equal(card.contract.invariants.length, 12)
   assert.deepEqual(card.contract.errors, [])
   assert.deepEqual(card.contract.required.react.map(entry => `${entry.symbol}.${entry.name}`),
     ['Card.children', 'CardContent.children', 'CardHeader.children', 'CardTitle.children'])
