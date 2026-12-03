@@ -93,11 +93,33 @@ public sealed class ChartMarksTests : BunitContext
         var segments = cut.FindAll(".hl-chart__segment");
         AssertSequence(["Critical", "Good"], segments.Select(segment => segment.GetAttribute("data-slice")).ToArray());
         AssertSequence(
-            ["--hl-chart-series:var(--hl-chart-series-1);--hl-chart-share:42", "--hl-chart-series:var(--hl-chart-series-4);--hl-chart-share:493"],
+            ["--hl-chart-series:var(--hl-chart-series-1);--hl-chart-share:7.85", "--hl-chart-series:var(--hl-chart-series-4);--hl-chart-share:92.15"],
             segments.Select(segment => segment.GetAttribute("style")).ToArray());
         Assert.Equal("Critical · 42", segments[0].GetAttribute("title"));
         AssertSequence(["42 Critical", "0 Poor", "Fair", "493 Good"], cut.FindAll(".hl-chart__legend-item").Select(item => item.TextContent.Trim()).ToArray());
         AssertSequence(["Critical", "Poor", "Fair", "Good"], cut.FindAll("tbody th").Select(cell => cell.TextContent).ToArray());
+    }
+
+    [Fact]
+    public void SegmentsFillTheWholeAtAnyScale()
+    {
+        var cut = RenderChart(new SegmentedChartDefinition([new DonutChartSlice("A", 0.1), new DonutChartSlice("B", 0.2)]));
+        AssertSequence(["--hl-chart-series:var(--hl-chart-series-1);--hl-chart-share:33.333", "--hl-chart-series:var(--hl-chart-series-2);--hl-chart-share:66.667"],
+            cut.FindAll(".hl-chart__segment").Select(segment => segment.GetAttribute("style")));
+    }
+
+    [Fact]
+    public void AHugeScaleDoesNotOverflow()
+    {
+        var cut = RenderChart(new BarChartDefinition(["A"], [new LineChartSeries("S", [1e307])]));
+        AssertSequence(["100%"], Sizes(cut));
+    }
+
+    [Fact]
+    public void CompactKeepsAVisibleDotForAnIsolatedValue()
+    {
+        var cut = RenderChart(new LineChartDefinition(["A", "B", "C"], [new LineChartSeries("S", [null, 5, null])]), ChartSize.Compact);
+        Assert.Matches(@"^M [\d.]+ [\d.]+ l 0 0$", cut.Find(".hl-chart__line").GetAttribute("d"));
     }
 
     [Fact]

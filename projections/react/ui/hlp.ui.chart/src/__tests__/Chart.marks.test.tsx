@@ -57,7 +57,23 @@ describe('Chart bar, segmented and compact presentations', () => {
     expect([...document.querySelectorAll('.hl-chart__scale > span')].map(tick => tick.textContent)).toEqual(['160', '80', '0'])
   })
 
-  it('rejects negative bar and segment values and an unnamed reference', () => {
+  it('chart.segmented fills the whole at any scale: fractional values become the same shares as whole ones', () => {
+    render(<Chart definition={{ kind: 'segmented', accessibleName: 'Small', slices: [{ label: 'A', value: 0.1 }, { label: 'B', value: 0.2 }] }} />)
+    expect([...document.querySelectorAll<HTMLElement>('.hl-chart__segment')].map(segment => segment.style.getPropertyValue('--hl-chart-share'))).toEqual(['33.333', '66.667'])
+  })
+
+  it('chart.bar sizes a bar at the top of a huge scale without overflowing', () => {
+    render(<Chart definition={{ kind: 'bar', accessibleName: 'Huge', categories: ['A'], series: [{ name: 'S', values: [1e307] }] }} />)
+    expect(sizes()).toEqual(['100%'])
+  })
+
+  it('chart.compact keeps a visible dot for a value with no neighbour to join', () => {
+    render(<Chart size="compact" definition={{ kind: 'line', accessibleName: 'Isolated', legend: 'hidden', categories: ['A', 'B', 'C'], series: [{ name: 'S', values: [null, 5, null] }] }} />)
+    expect(document.querySelector('.hl-chart__line')?.getAttribute('d')).toMatch(/^M [\d.]+ [\d.]+ l 0 0$/)
+  })
+
+  it('chart.bar-invalid rejects negative bar and segment values and an unnamed reference', () => {
+    fixture(sharedCases, 'chart.bar-invalid')
     expect(() => render(<Chart definition={{ ...years, series: [{ name: 'A', values: [-1, 0, 0, 0] }] }} />)).toThrow('negative-value')
     expect(() => render(<Chart definition={{ kind: 'segmented', slices: [{ label: 'A', value: -1 }] }} />)).toThrow('negative-value')
     expect(() => render(<Chart definition={{ ...years, reference: { label: ' ', value: 1 } }} />)).toThrow('label-required')
@@ -79,7 +95,8 @@ describe('Chart bar, segmented and compact presentations', () => {
     render(<Chart definition={definition} />)
     const segments = [...document.querySelectorAll<HTMLElement>('.hl-chart__segment')]
     expect(segments.map(segment => segment.getAttribute('data-slice'))).toEqual(['Critical', 'Good'])
-    expect(segments.map(segment => segment.style.getPropertyValue('--hl-chart-share'))).toEqual(['42', '493'])
+    // Shares are normalised to percent of the drawn total (42 + 493 = 535), so the flex weights never sum below one.
+    expect(segments.map(segment => segment.style.getPropertyValue('--hl-chart-share'))).toEqual(['7.85', '92.15'])
     expect(segments.map(segment => segment.style.getPropertyValue('--hl-chart-series'))).toEqual(['var(--hl-chart-series-1)', 'var(--hl-chart-series-4)'])
     expect(segments[0]).toHaveAttribute('title', 'Critical · 42')
     const items = [...document.querySelectorAll('.hl-chart__legend-item')]

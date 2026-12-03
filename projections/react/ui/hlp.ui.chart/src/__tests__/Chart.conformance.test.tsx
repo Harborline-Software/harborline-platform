@@ -33,6 +33,7 @@ describe('Chart revision-1 shared fixtures', () => {
       'chart.empty-series',
       'chart.bar',
       'chart.bar-reference',
+      'chart.bar-invalid',
       'chart.segmented',
       'chart.compact',
       'chart.slice-tone',

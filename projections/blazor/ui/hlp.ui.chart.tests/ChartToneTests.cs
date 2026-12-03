@@ -25,7 +25,7 @@ public sealed class ChartToneTests : BunitContext
         ]));
         var segments = cut.FindAll(".hl-chart__segment");
         Assert.Equal("danger | warning | info | success | neutral | accent", Seq(segments.Select(segment => segment.GetAttribute("data-tone"))));
-        Assert.Equal("--hl-chart-series:var(--hl-chart-tone-danger);--hl-chart-share:8", segments[0].GetAttribute("style"));
+        Assert.Equal("--hl-chart-series:var(--hl-chart-tone-danger);--hl-chart-share:18.605", segments[0].GetAttribute("style"));
         Assert.Equal("hatched | dotted | <null> | solid | <null> | <null>", Seq(segments.Select(segment => segment.GetAttribute("data-fill"))));
         var keys = cut.FindAll(".hl-chart__legend-key");
         Assert.Equal("danger | warning | info | success | neutral | accent", Seq(keys.Select(key => key.GetAttribute("data-tone"))));
@@ -39,7 +39,7 @@ public sealed class ChartToneTests : BunitContext
         var cut = RenderChart(new SegmentedChartDefinition([new DonutChartSlice("Late", 2) { Tone = ChartTone.Danger }, new DonutChartSlice("Other", 5)]));
         var segment = cut.FindAll(".hl-chart__segment")[1];
         Assert.Null(segment.GetAttribute("data-tone"));
-        Assert.Equal("--hl-chart-series:var(--hl-chart-series-2);--hl-chart-share:5", segment.GetAttribute("style"));
+        Assert.Equal("--hl-chart-series:var(--hl-chart-series-2);--hl-chart-share:71.429", segment.GetAttribute("style"));
     }
 
     [Fact]

@@ -33,7 +33,7 @@
                 {
                     var series = line.Series[seriesIndex];
                     <g class="hl-chart__series" data-series-name="@series.Name" style="@SeriesStyle(seriesIndex)">
-                        <path class="hl-chart__line" d="@LinePath(line, series)" pathLength="1"
+                        <path class="hl-chart__line" d="@LinePath(line, series, Compact)" pathLength="1"
                               stroke-dasharray="@StrokeDashArray(seriesIndex)"></path>
                         @if (!Compact && ShowPoints(line))
                         {
@@ -112,13 +112,14 @@
         {
             @* One whole split into parts in slice order. A part keeps the colour of its slice position, so a zero or missing
                part that draws nothing never repaints the parts after it. *@
+            var segmentTotal = segmented.Slices.Sum(slice => slice.Value is double value && value > 0 ? value : 0);
             <div aria-hidden="true" class="hl-chart__segments">
                 @for (var index = 0; index < segmented.Slices.Count; index++)
                 {
                     var slice = segmented.Slices[index];
                     if (slice.Value is double share && share > 0)
                     {
-                        <span class="hl-chart__segment" data-fill="@PatternOf(slice)" data-slice="@slice.Label" data-tone="@ToneOf(slice)" style="@($"{SliceStyle(slice, index)};--hl-chart-share:{Decimal(share)}")"
+                        <span class="hl-chart__segment" data-fill="@PatternOf(slice)" data-slice="@slice.Label" data-tone="@ToneOf(slice)" style="@($"{SliceStyle(slice, index)};--hl-chart-share:{Decimal(share / segmentTotal * 100)}")"
                               title="@(ShowTooltip ? $"{slice.Label} · {FormatValue(share)}" : null)"></span>
                     }
                 }
@@ -128,10 +129,12 @@
     @if (ShowLegend)
     {
         @* A segmented legend pairs each part's swatch and name with its value, since the parts print none. *@
+        @* LegendEntries builds a new list on every read, so the loop reads it once per render. *@
+        var legendEntries = LegendEntries;
         <ul class="hl-chart__legend" data-chart-legend="visible">
-            @for (var index = 0; index < LegendEntries.Count; index++)
+            @for (var index = 0; index < legendEntries.Count; index++)
             {
-                var entry = LegendEntries[index];
+                var entry = legendEntries[index];
                 <li class="hl-chart__legend-item">
                     <span aria-hidden="true" class="hl-chart__legend-key" data-fill="@PatternOf(entry.Slice)" data-pattern="@(index % 3)" data-tone="@ToneOf(entry.Slice)" style="@SliceStyle(entry.Slice, index)"></span>
                     <span>@if (entry.Value is double legendValue){<b class="hl-chart__legend-value">@FormatValue(legendValue)</b>@(" ")}@entry.Label</span>
@@ -252,7 +255,8 @@
     private static bool ShowPoints(LineChartDefinition definition) => definition.Categories.Count * definition.Series.Count <= 1_000;
     // Lengths along a zero-based scale, as text with at most three decimals; React writes the same text.
     private static string Decimal(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
-    private static string Percent(double value, double maximum) => $"{Decimal(value * 100 / maximum)}%";
+    // Divide first: value * 100 overflows to infinity for values near the largest double, value / maximum never exceeds 1.
+    private static string Percent(double value, double maximum) => $"{Decimal(value / maximum * 100)}%";
 
     // The top of the zero-based scale: the largest of the values, the reference and the caller maximum.
     private static double BarMaximum(BarChartDefinition definition)
@@ -333,14 +337,17 @@
         return result.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
-    private static string LinePath(LineChartDefinition definition, LineChartSeries series)
+    // markIsolated draws a value with no neighbour to join as a zero-length segment, which the round line cap shows as a
+    // dot; compact needs it because it has no point markers, and regular keeps its markers and its paths unchanged.
+    private static string LinePath(LineChartDefinition definition, LineChartSeries series, bool markIsolated = false)
     {
         var commands = new List<string>();
         var drawing = false;
         for (var index = 0; index < series.Values.Count; index++)
         {
             if (series.Values[index] is not double value) { drawing = false; continue; }
-            commands.Add($"{(drawing ? "L" : "M")} {X(definition, index)} {Y(definition, value)}");
+            var isolated = markIsolated && !drawing && (index + 1 >= series.Values.Count || series.Values[index + 1] is null);
+            commands.Add(isolated ? $"M {X(definition, index)} {Y(definition, value)} l 0 0" : $"{(drawing ? "L" : "M")} {X(definition, index)} {Y(definition, value)}");
             drawing = true;
         }
         return string.Join(' ', commands);

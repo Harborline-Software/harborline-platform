@@ -61,8 +61,9 @@ function decimal(value: number): string {
   return String(Number(value.toFixed(3)))
 }
 
+// Divide first: value * 100 overflows to Infinity for values near the largest double, value / maximum never exceeds 1.
 function percent(value: number, maximum: number): string {
-  return `${decimal(value * 100 / maximum)}%`
+  return `${decimal(value / maximum * 100)}%`
 }
 
 function lineCoordinates(definition: LineChartDefinition): {
@@ -87,7 +88,9 @@ function lineCoordinates(definition: LineChartDefinition): {
   }
 }
 
-function linePath(series: ChartLineSeries, x: (index: number) => number, y: (value: number) => number): string {
+// markIsolated draws a value with no neighbour to join as a zero-length segment, which the round line cap shows as a dot;
+// compact needs it because it has no point markers, and regular keeps its markers and its paths unchanged.
+function linePath(series: ChartLineSeries, x: (index: number) => number, y: (value: number) => number, markIsolated = false): string {
   let drawing = false
   const commands: string[] = []
   series.values.forEach((value, index) => {
@@ -95,7 +98,8 @@ function linePath(series: ChartLineSeries, x: (index: number) => number, y: (val
       drawing = false
       return
     }
-    commands.push(`${drawing ? 'L' : 'M'} ${x(index)} ${y(value)}`)
+    const isolated = markIsolated && !drawing && (series.values[index + 1] ?? null) === null
+    commands.push(isolated ? `M ${x(index)} ${y(value)} l 0 0` : `${drawing ? 'L' : 'M'} ${x(index)} ${y(value)}`)
     drawing = true
   })
   return commands.join(' ')
@@ -124,7 +128,7 @@ function LineGraphic({
         <g className="hl-chart__series" data-series-name={series.name} key={series.name} style={seriesStyle(seriesIndex)}>
           <path
             className="hl-chart__line"
-            d={linePath(series, coordinates.x, coordinates.y)}
+            d={linePath(series, coordinates.x, coordinates.y, compact)}
             pathLength="1"
             strokeDasharray={seriesIndex % 3 === 0 ? undefined : seriesIndex % 3 === 1 ? '0.04 0.02' : '0.01 0.015'}
           />
@@ -278,7 +282,8 @@ function BarGraphic({
 }
 
 // One whole split into parts in slice order. A part keeps the colour of its slice position, so a zero or missing part
-// that draws nothing never repaints the parts after it.
+// that draws nothing never repaints the parts after it. Each part's flex weight is its percent of the drawn total, so the
+// weights sum to 100 and the parts fill the whole whatever the scale of the values (flex-grow below 1 leaves space empty).
 function SegmentedGraphic({
   slices,
   tooltip,
@@ -288,6 +293,7 @@ function SegmentedGraphic({
   tooltip: boolean
   formatNumber: (value: number) => string
 }) {
+  const total = slices.reduce((sum, slice) => sum + (slice.value !== null && slice.value > 0 ? slice.value : 0), 0)
   return (
     <div aria-hidden="true" className="hl-chart__segments">
       {slices.map((slice, index) => slice.value === null || slice.value <= 0 ? null : (
@@ -297,7 +303,7 @@ function SegmentedGraphic({
           data-slice={slice.label}
           data-tone={toneOf(slice)}
           key={`${slice.label}-${index}`}
-          style={{ ...sliceStyle(toneOf(slice), index), '--hl-chart-share': decimal(slice.value) } as React.CSSProperties}
+          style={{ ...sliceStyle(toneOf(slice), index), '--hl-chart-share': decimal(slice.value / total * 100) } as React.CSSProperties}
           title={tooltip ? `${slice.label} · ${formatNumber(slice.value)}` : undefined}
         />
       ))}

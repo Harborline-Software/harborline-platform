@@ -542,6 +542,21 @@
   .hl-chart__reference {
     border-color: CanvasText;
   }
+
+  .hl-chart .hl-chart__legend-key[data-fill] {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .hl-chart .hl-chart__segment[data-fill='hatched'],
+  .hl-chart .hl-chart__legend-key[data-fill='hatched'] {
+    background-image: repeating-linear-gradient(135deg, transparent 0 2.5px, Canvas 2.5px 4.5px);
+  }
+
+  .hl-chart .hl-chart__segment[data-fill='dotted'],
+  .hl-chart .hl-chart__legend-key[data-fill='dotted'] {
+    background-image: radial-gradient(circle, Canvas 1px, transparent 1.5px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
