@@ -44,6 +44,19 @@ public sealed class FormEngineItemTreeTests
     }
 
     [Fact]
+    public async Task RenderAsync_IntentAction_ReachesTheViewWithItsIntentId()
+    {
+        var harness = await BuildAsync((schema, tenant) => Form(schema, tenant, ["top"],
+            [State.FormItem.OfField("top"), State.FormItem.OfAction("preview", new("intent", Text("Preview"), IntentId: "preview"))]));
+
+        var items = Assert.Single((await harness.Engine.RenderAsync(harness.Definition.Id, null)).Sections).Items.Value!;
+
+        var action = Assert.IsType<Contract.ActionFormViewItem>(items[1]).Action;
+        Assert.Equal(Contract.FormActionKind.Intent, action.Kind);
+        Assert.Equal("preview", action.IntentId.Value);
+    }
+
+    [Fact]
     public async Task RenderAsync_FlatDefinition_LeavesItemsNull()
     {
         var harness = await BuildAsync((schema, tenant) => Form(schema, tenant, ["top"], null));

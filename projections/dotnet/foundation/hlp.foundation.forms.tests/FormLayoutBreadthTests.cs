@@ -192,6 +192,43 @@ public sealed class FormLayoutBreadthTests
         await store.RegisterAsync(def);
     }
 
+    // T-1317 (forms contract revision 10): an intent action names a host intent and nothing else.
+    [Fact]
+    public async Task Intent_action_naming_a_host_intent_is_admitted()
+    {
+        using var store = FormGateRegisters.Store(new FixedClock(Now));
+        await store.RegisterAsync(Items(FormItem.OfAction("preview", new FormActionConfig(
+            "intent", Text("Preview"), IntentId: "preview"))));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Intent_action_without_an_intent_id_is_rejected(string? intentId)
+        => AssertRejected(
+            Items(FormItem.OfAction("preview", new FormActionConfig(
+                "intent", Text("Preview"), IntentId: intentId))),
+            "form.blocks.action_missing_intent");
+
+    [Theory]
+    [InlineData("https://example.test", null)]
+    [InlineData(null, "sec-a")]
+    public void Intent_action_carrying_another_kinds_target_is_rejected(string? url, string? sectionId)
+        => AssertRejected(
+            Items(FormItem.OfAction("preview", new FormActionConfig(
+                "intent", Text("Preview"), Url: url, SectionId: sectionId, IntentId: "preview"))),
+            FormDefinitionCodes.BlocksActionExtraneousTarget);
+
+    [Theory]
+    [InlineData("open-url", "https://example.test", null)]
+    [InlineData("scroll-to-section", null, "sec-a")]
+    public void Non_intent_action_carrying_an_intent_id_is_rejected(string kind, string? url, string? sectionId)
+        => AssertRejected(
+            Items(FormItem.OfAction("jump", new FormActionConfig(
+                kind, Text("Go"), Url: url, SectionId: sectionId, IntentId: "preview"))),
+            FormDefinitionCodes.BlocksActionExtraneousTarget);
+
     // ── fail-closed zone / layout-intent invariants ────────────────────────────
 
     [Fact]
