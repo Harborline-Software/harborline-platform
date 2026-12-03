@@ -132,15 +132,22 @@
 
   private Task ToggleAsync()=>RequestAsync(!CurrentOpen,CurrentOpen);
 
-  protected override async Task OnAfterRenderAsync(bool firstRender)
+  // Each render's wiring runs after the previous one finishes and reads the open state when its turn comes,
+  // so a close or reopen during a pending import never wires a closed panel, imports twice or wires twice.
+  private Task wiring=Task.CompletedTask;
+  protected override Task OnAfterRenderAsync(bool firstRender)=>wiring=WireAfterAsync(wiring);
+  private async Task WireAfterAsync(Task previous){await previous;await WireAsync();}
+  private async Task WireAsync()
   {
-    if(CurrentOpen==attached)return;
-    attached=CurrentOpen;
+    if(disposed||CurrentOpen==attached)return;
     if(CurrentOpen)
     {
       await EnsureModuleAsync();
       // DisposeAsync can run while the import is pending: release the module that arrived after it.
       if(disposed){await DisposeAsync();return;}
+      // Closed while the import was pending: nothing was wired, so nothing is released or refocused.
+      if(!CurrentOpen){restoreFocusOnClose=false;return;}
+      attached=true;
       outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
       keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
       placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
@@ -148,6 +155,7 @@
     }
     else
     {
+      attached=false;
       if(module is not null&&outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}
       if(module is not null&&keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}
       if(module is not null&&placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}
