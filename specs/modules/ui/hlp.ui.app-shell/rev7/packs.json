@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.app-shell",
+  "purpose": "Domain-pack fixture shapes for Harness rev 7 scenarios. Reflects the six implemented domain packs plus selectable examples loaded through the 4-layer PackageLoader seam (kernelFloor -> platformPack -> domainPack -> tenantConfig). All names and figures are invented.",
+  "packs": [
+    {
+      "id": "campus",
+      "label": "Campus facilities",
+      "tenant": { "name": "Meridian Campus Group", "mark": "MC" },
+      "viewer": { "id": "MO", "name": "Morgan Ortiz", "role": "Facilities manager", "admin": true },
+      "places": { "label": "Campus / Building", "everywhere": "Everywhere", "hierarchy": ["Thames Training Campus", "Loddon Hall", "Rhine Residential Campus", "Cedar Hall"], "current": null },
+      "destinations": [
+        { "id": "home", "label": "Home", "icon": "home" },
+        { "id": "needs", "label": "Needs you", "icon": "inbox", "count": 8 },
+        { "id": "conversations", "label": "Conversations", "icon": "chat" },
+        { "id": "notes", "label": "Notes", "icon": "note" },
+        { "id": "workorder", "label": "Work orders", "icon": "wrench", "count": 7, "views": ["All work orders", "Open", "Preventive"], "createKind": "workorder" },
+        { "id": "ticket", "label": "Helpdesk", "icon": "ticket", "count": 1, "createKind": "ticket" },
+        { "id": "inspection", "label": "Inspections", "icon": "check", "count": 8, "createKind": "inspection" },
+        { "id": "compliance", "label": "Compliance", "icon": "shield", "count": 3, "createKind": "compliance" },
+        { "id": "schedules", "label": "Schedules", "icon": "clock" },
+        { "id": "projects", "label": "Projects", "icon": "folder", "views": ["Overview", "List", "Schedule", "Board"], "createKind": "project" },
+        { "id": "asset", "label": "Assets", "icon": "cube", "count": 42, "createKind": "asset" },
+        { "id": "reports", "label": "Reports", "icon": "chart" },
+        { "id": "people", "label": "People", "icon": "users" }
+      ],
+      "createActions": ["note", "workorder", "ticket", "inspection", "compliance", "project", "asset", "todo", "channel"],
+      "sampleRecords": [
+        { "id": "WO-4331", "kind": "workorder", "name": "Sign off the CH-AHU-03 filter change", "status": "Open", "site": "Cedar Hall" },
+        { "id": "WO-4328", "kind": "workorder", "name": "Shut off running hydrant", "status": "In progress", "site": "Loddon Hall" },
+        { "id": "WO-4412", "kind": "workorder", "name": "Monthly safety check", "status": "Closed", "historicalStatusOn20261015": "Open" },
+        { "id": "CH-AHU-03", "kind": "asset", "name": "Air Handling Unit 03", "status": "Active", "eol": "2034-06-01" },
+        { "id": "PRJ-102", "kind": "project", "name": "Loddon Hall HVAC Retrofit", "status": "In progress" }
+      ]
+    },
+    {
+      "id": "facilities",
+      "label": "Multi-site facilities",
+      "tenant": { "name": "Harbor North Operations", "mark": "HN" },
+      "viewer": { "id": "LEAD", "name": "Samira Haddad", "role": "Site operations lead", "admin": true },
+      "places": { "label": "Hub / Terminal", "everywhere": "Everywhere", "hierarchy": ["North Hub", "Concourse B", "West Depot"], "current": null },
+      "destinations": [
+        { "id": "home", "label": "Home", "icon": "home" },
+        { "id": "needs", "label": "Needs you", "icon": "inbox", "count": 5 },
+        { "id": "conversations", "label": "Conversations", "icon": "chat" },
+        { "id": "workorder", "label": "Work orders", "icon": "wrench", "count": 13, "createKind": "workorder" },
+        { "id": "inspection", "label": "Inspections", "icon": "check", "createKind": "inspection" },
+        { "id": "schedules", "label": "Schedules", "icon": "clock" },
+        { "id": "asset", "label": "Assets", "icon": "cube", "createKind": "asset" }
+      ],
+      "createActions": ["note", "workorder", "inspection", "todo", "channel"],
+      "sampleRecords": [
+        { "id": "IN-901", "kind": "inspection", "name": "Concourse B generator load check", "status": "Open" },
+        { "id": "WO-1204", "kind": "workorder", "name": "Chiller bypass valve replacement", "status": "Open" }
+      ]
+    },
+    {
+      "id": "clinic",
+      "label": "Clinic",
+      "tenant": { "name": "Harbor Point Family Clinic", "mark": "HC" },
+      "viewer": { "id": "DR", "name": "Dr. A. Lind", "role": "Lead clinician", "admin": true },
+      "places": { "label": "Wing / Room", "everywhere": "Everywhere", "hierarchy": ["Main Wing", "Exam Suite 1", "Lab"], "current": null },
+      "destinations": [
+        { "id": "home", "label": "Home", "icon": "home" },
+        { "id": "needs", "label": "Needs you", "icon": "inbox", "count": 6 },
+        { "id": "conversations", "label": "Conversations", "icon": "chat" },
+        { "id": "notes", "label": "Notes", "icon": "note" },
+        { "id": "patient", "label": "Patients", "icon": "cube" },
+        { "id": "appointment", "label": "Appointments", "icon": "check", "count": 4, "createKind": "appointment" },
+        { "id": "result", "label": "Results", "icon": "doc", "count": 2 },
+        { "id": "people", "label": "People", "icon": "users" }
+      ],
+      "createActions": ["note", "appointment", "todo", "channel"],
+      "sampleRecords": [
+        { "id": "AP-2228", "kind": "appointment", "name": "Follow-up consultation", "status": "Draft" }
+      ]
+    },
+    {
+      "id": "retail",
+      "label": "Retail",
+      "tenant": { "name": "Harbor Point Supply", "mark": "HS" },
+      "viewer": { "id": "MGR", "name": "Jordan Patel", "role": "Store manager", "admin": true },
+      "places": { "label": "Store / Aisle", "everywhere": "Everywhere", "hierarchy": ["Flagship Store", "Stockroom", "Loading Bay"], "current": null },
+      "destinations": [
+        { "id": "home", "label": "Home", "icon": "home" },
+        { "id": "needs", "label": "Needs you", "icon": "inbox", "count": 6 },
+        { "id": "conversations", "label": "Conversations", "icon": "chat" },
+        { "id": "notes", "label": "Notes", "icon": "note" },
+        { "id": "product", "label": "Products", "icon": "cube", "createKind": "product" },
+        { "id": "order", "label": "Orders", "icon": "check", "count": 10, "createKind": "order" },
+        { "id": "ret", "label": "Returns", "icon": "undo", "count": 0 }
+      ],
+      "createActions": ["note", "product", "order", "todo", "channel"],
+      "sampleRecords": [
+        { "id": "PR-101", "kind": "product", "name": "Insulated Work Glove", "price": 64.5, "status": "Active" },
+        { "id": "OR-402", "kind": "order", "name": "Restock Pallet 14", "status": "Placed" }
+      ]
+    },
+    {
+      "id": "legal",
+      "label": "Law practice",
+      "tenant": { "name": "Harbor Point Legal", "mark": "HL" },
+      "viewer": { "id": "PTN", "name": "Elena Rostova", "role": "Managing partner", "admin": true },
+      "places": { "label": "Office / Court", "everywhere": "Everywhere", "hierarchy": ["Chambers", "District Court"], "current": null },
+      "destinations": [
+        { "id": "home", "label": "Home", "icon": "home" },
+        { "id": "needs", "label": "Needs you", "icon": "inbox", "count": 6 },
+        { "id": "conversations", "label": "Conversations", "icon": "chat" },
+        { "id": "notes", "label": "Notes", "icon": "note" },
+        { "id": "matter", "label": "Matters", "icon": "cube", "count": 5, "createKind": "matter" },
+        { "id": "doc", "label": "Documents", "icon": "doc" },
+        { "id": "deadline", "label": "Deadlines", "icon": "check", "count": 3, "createKind": "deadline" },
+        { "id": "people", "label": "People", "icon": "users" }
+      ],
+      "createActions": ["note", "matter", "deadline", "todo", "channel"],
+      "sampleRecords": [
+        { "id": "DL-301", "kind": "deadline", "name": "Serve disclosure bundle", "status": "Open" }
+      ]
+    },
+    {
+      "id": "roofing",
+      "label": "Roofing and gutters",
+      "tenant": { "name": "Ridgeline Roofing (Starter)", "mark": "RR" },
+      "viewer": { "id": "OWN", "name": "Chris Miller", "role": "Owner", "admin": true },
+      "starter": true,
+      "places": { "label": "Job site", "everywhere": "Everywhere", "hierarchy": [], "current": null },
+      "destinations": [
+        { "id": "home", "label": "Home", "icon": "home" },
+        { "id": "workshop:sketch", "label": "Sketch", "icon": "spark" },
+        { "id": "needs", "label": "Needs you", "icon": "inbox", "count": 0 },
+        { "id": "conversations", "label": "Conversations", "icon": "chat" },
+        { "id": "todo", "label": "Tasks", "icon": "check", "count": 0, "createKind": "todo" }
+      ],
+      "createActions": ["note", "todo", "channel"],
+      "sampleRecords": []
+    }
+  ],
+  "examples": [
+    { "id": "ex-meridian", "label": "Meridian Campus Group", "selectable": true },
+    { "id": "ex-tessera", "label": "Tessera Airways", "selectable": true },
+    { "id": "ex-clinic", "label": "Harbor Point Family Clinic", "selectable": true },
+    { "id": "ex-retail", "label": "Harbor Point Supply", "selectable": true },
+    { "id": "ex-legal", "label": "Harbor Point Legal", "selectable": true },
+    { "id": "ex-investigator", "label": "Calloway Investigations", "selectable": true },
+    { "id": "ex-freelancer", "label": "Dana Reyes, freelancer", "selectable": true },
+    { "id": "ex-collab", "label": "Collaboration starter", "selectable": false, "reason": "hidden: true in pack registry" }
+  ]
+}

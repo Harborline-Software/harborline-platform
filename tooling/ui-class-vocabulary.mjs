@@ -53,12 +53,26 @@ export function uiClassVocabularyFindings(root, baseline = {}) {
     if (!statSync(authorityPath, {throwIfNoEntry: false})?.isFile()) continue
     const selectors = authoritySelectors(readFileSync(authorityPath, 'utf8'))
     const slug = moduleId.slice('hlp.ui.'.length)
+    // A file inside a staged revision's folder (src/rev7/, rev7/) answers to that revision's authority stylesheet when
+    // its projection ships a copy of it (src/rev7/style.css, rev7/wwwroot/<slug>-rev7.css); every other file answers
+    // to the live one.
+    const selectorsFor = file => {
+      const path = relative(root, file).replaceAll('\\', '/')
+      const rev = path.match(/\/(rev\d+)\//)?.[1]
+      if (!rev) return selectors
+      const projection = path.split('/')[1]
+      const shipped = resolve(root, projection === 'react'
+        ? `projections/react/ui/${moduleId}/src/${rev}/style.css`
+        : `projections/blazor/ui/${moduleId}/${rev}/wwwroot/${slug}-${rev}.css`)
+      const staged = resolve(specRoot, moduleId, rev, 'style.css')
+      return existsSync(shipped) && existsSync(staged) ? authoritySelectors(readFileSync(staged, 'utf8')) : selectors
+    }
     for (const projection of ['react', 'blazor']) {
       const key = `${moduleId} ${projection}`
       const tolerated = new Set(baseline[key] ?? [])
       const seen = new Set()
       for (const file of sourceFiles(resolve(root, `projections/${projection}/ui/${moduleId}`))) {
-        const missing = undefinedClasses(selectors, emittedClassLiterals(readFileSync(file, 'utf8'), slug))
+        const missing = undefinedClasses(selectorsFor(file), emittedClassLiterals(readFileSync(file, 'utf8'), slug))
         for (const literal of missing) seen.add(literal)
         const reported = missing.filter(literal => !tolerated.has(literal))
         if (reported.length > 0) findings.push({moduleId, projection, file: relative(root, file).replaceAll('\\', '/'), classes: reported})
