@@ -42,7 +42,7 @@ function release(options = {}) {
     schemaVersion: 3,
     phase: 4,
     status: options.evidenceStatus ?? 'PASS',
-    ...('designReview' in options ? {designReview: options.designReview} : {designReview: {status: 'PASS', expired: [], failingExpired: []}}),
+    ...('designReview' in options ? {designReview: options.designReview} : {designReview: {pending: []}}),
     subject: {
       repository: 'harborline-platform',
       baseHead: options.recordedRun ?? recordedRun,
@@ -269,47 +269,54 @@ test('an unreadable artefact is refused naming the field rather than thrown', ()
   } finally { dispose() }
 })
 
-// T-631, the owner's ruling of 2026-09-20. The 51 design reviews are owed before R1 is released
-// publicly, not by a date, and this receipt is where R1's done-when clause binds the obligation.
-test('a release whose tree carries an expired catalogued design review is refused naming the field', () => {
-  const {root, dispose} = release({designReview: {status: 'PASS', expired: ['hlp.ui.window'], failingExpired: []}})
-  try {
-    // status is PASS: the gate is green, because the module is amnestied for MERGING. That is
-    // exactly the tree this refusal exists for -- a red check can be waited out, this cannot.
-    assert.deepEqual(checkReleaseReceipt(root, emitReleaseReceipt(root), {requireAttestation: false}),
-      {code: 'release-receipt-design-review-expired', field: 'evidence.run.designReview'})
-  } finally { dispose() }
-})
+// T-1317, the owner's ruling of 2026-12-02: the design-review gate binds at release, not at merge.
+// The release refuses R1 unless every catalogued UI module has a current approved verdict.
+const pending = (moduleId, reason) => ({designReview: {pending: [{moduleId, reason, note: 'fixture'}]}})
+
+for (const [reason, code] of [
+  ['expired', 'release-receipt-design-review-expired'],
+  ['missing', 'release-receipt-design-review-missing'],
+  ['not-approved', 'release-receipt-design-review-not-approved'],
+]) {
+  test(`a release whose recorded run finds a design review ${reason} is refused naming the field`, () => {
+    const {root, dispose} = release(pending('hlp.ui.window', reason))
+    try {
+      assert.deepEqual(checkReleaseReceipt(root, emitReleaseReceipt(root), {requireAttestation: false}),
+        {code, field: 'evidence.run.designReview'})
+    } finally { dispose() }
+  })
+}
 
 test('current design reviews are required by default, so a caller that forgets the flag fails closed', () => {
-  const {root, dispose} = release({designReview: {status: 'PASS', expired: ['hlp.ui.window'], failingExpired: []}})
+  const {root, dispose} = release(pending('hlp.ui.window', 'missing'))
   try {
     // Refused before attestation is even reached: a release is not licensed by a missing flag.
     assert.deepEqual(checkReleaseReceipt(root, emitReleaseReceipt(root)),
-      {code: 'release-receipt-design-review-expired', field: 'evidence.run.designReview'})
+      {code: 'release-receipt-design-review-missing', field: 'evidence.run.designReview'})
   } finally { dispose() }
 })
 
-test('the gate step tolerates the amnestied set, and accepts a tree with none expired', () => {
-  const {root, dispose} = release({designReview: {status: 'PASS', expired: ['hlp.ui.window'], failingExpired: []}})
+test('the gate step tolerates pending reviews, and a release with every review current is accepted', () => {
+  const {root, dispose} = release(pending('hlp.ui.window', 'expired'))
   try {
     assert.equal(checkReleaseReceipt(root, emitReleaseReceipt(root), asGateStep), null)
   } finally { dispose() }
 
-  const clean = release()
+  const clean = release({designReview: {pending: []}})
   try {
     assert.equal(checkReleaseReceipt(clean.root, emitReleaseReceipt(clean.root), {requireAttestation: false}), null)
   } finally { clean.dispose() }
 })
 
-test('a recorded run carrying no design-review finding at all is refused, not read as none expired', () => {
-  // Absent is not empty. run-phase-4-gate.mjs writes the block from the ui-gate-model step, so a
-  // recording without that step has no block -- and a checker that returns a pass on an input it
-  // never read is the defect this file's own header is about.
-  const {root, dispose} = release({designReview: undefined})
-  try {
-    assert.deepEqual(checkReleaseReceipt(root, emitReleaseReceipt(root), {requireAttestation: false}),
-      {code: 'release-receipt-design-review-unrecorded', field: 'evidence.run.designReview'})
-    assert.equal(checkReleaseReceipt(root, emitReleaseReceipt(root), asGateStep), null)
-  } finally { dispose() }
+test('a recorded run carrying no design-review finding at all is refused, not read as all current', () => {
+  // Absent is not empty, and neither is a recording from before T-1317 that lists only expired
+  // modules: it never looked for missing verdicts, so it cannot say there were none.
+  for (const designReview of [undefined, {status: 'PASS', expired: [], failingExpired: []}]) {
+    const {root, dispose} = release({designReview})
+    try {
+      assert.deepEqual(checkReleaseReceipt(root, emitReleaseReceipt(root), {requireAttestation: false}),
+        {code: 'release-receipt-design-review-unrecorded', field: 'evidence.run.designReview'})
+      assert.equal(checkReleaseReceipt(root, emitReleaseReceipt(root), asGateStep), null)
+    } finally { dispose() }
+  }
 })
