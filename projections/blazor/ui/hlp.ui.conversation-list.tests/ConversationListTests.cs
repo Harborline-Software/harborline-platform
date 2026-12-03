@@ -1,32 +1,260 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using AngleSharp.Dom;
 using Bunit;
+using Harborline.Foundation.Localization;
 using Harborline.UIAdapters.Blazor.Components.AI;
+using Harborline.UIAdapters.Blazor.Localization;
 using Xunit;
 namespace Harborline.UIAdapters.Blazor.Tests;
-public sealed class ConversationListTests:BunitContext
+
+public sealed class ConversationListTests : BunitContext
 {
- public ConversationListTests()=>JSInterop.Mode=JSRuntimeMode.Loose;
- private static IReadOnlyList<ConversationSummary> Rows=>[new("c1","First","now","Preview"),new("c2","Second","yesterday")];
- [Fact] public void RowsAndActiveSemanticsMatch(){var cut=Render<HarborlineConversationList>(p=>p.Add(x=>x.Conversations,Rows).Add(x=>x.ActiveId,"c2").Add(x=>x.OnSelect,_=>{}));Assert.Equal(2,cut.FindAll("li").Count);Assert.Equal("true",cut.FindAll(".hl-conversation-list__select")[1].GetAttribute("aria-current"));}
- [Fact] public void RenameAndDeleteAreHostControlled(){var renamed=new List<(string,string)>();var deleted=new List<string>();var cut=Render<HarborlineConversationList>(p=>p.Add(x=>x.Conversations,Rows).Add(x=>x.OnSelect,_=>{}).Add(x=>x.OnRename,v=>renamed.Add(v)).Add(x=>x.OnDelete,id=>deleted.Add(id)));cut.Find("[aria-label='Rename: First']").Click();cut.Find("input").Input("  Renamed  ");cut.Find("form").Submit();Assert.Equal(("c1","Renamed"),renamed.Single());cut.Find("[aria-label='Delete: First']").Click();Assert.Empty(deleted);cut.Find(".danger").Click();Assert.Equal(["c1"],deleted);}
- [Theory,Trait("ModuleConformance","hlp.ui.conversation-list")] [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.conversation-list", MemberType = typeof(SharedFixtureBatch))]
+    private IRenderedComponent<ConversationListHost> Host(params HostGroup[] groups) =>
+        Render<ConversationListHost>(p => p.Add(x => x.Groups, groups));
+
+    private IRenderedComponent<ConversationListHost> Single(params HostRow[] rows) => Host(new HostGroup("Threads", rows));
+
+    [Fact]
+    public void RootPassesClassAndHostAttributes()
+    {
+        var cut = Render<HarborlineConversationList>(p => p.Add(x => x.Class, "extra").AddUnmatched("aria-label", "Threads"));
+        var root = cut.Find("div");
+        Assert.Equal(["hl-conversation-list", "extra"], root.ClassList);
+        Assert.Equal("Threads", root.GetAttribute("aria-label"));
+        Assert.Equal("ltr", root.GetAttribute("dir"));
+    }
+
+    [Fact]
+    public void ItemStateDefaultsToOpen()
+    {
+        var cut = Render<HarborlineConversationListItem>(p => p.Add(x => x.OnSelect, () => { }));
+        Assert.Equal(["hl-conversation-list__item"], cut.Find("li").ClassList);
+    }
+
+    [Theory, Trait("ModuleConformance", "hlp.ui.conversation-list")]
+    [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.conversation-list", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
     {
-        SharedFixtureBatch.Run(caseId, rawFixture, () => {
-            var raw=SharedFixtureBatch.Current;if(string.IsNullOrWhiteSpace(raw))return;using var fixture=System.Text.Json.JsonDocument.Parse(raw);var id=fixture.RootElement.GetProperty("id").GetString();Assert.StartsWith("conversation-list.",id);var cut=Render<HarborlineConversationList>(p=>p.Add(x=>x.Conversations,Rows).Add(x=>x.ActiveId,"c2").Add(x=>x.OnSelect,_=>{}).Add(x=>x.OnRename,_=>{}).Add(x=>x.OnDelete,_=>{}));Assert.NotNull(cut);
-  if(id!="conversation-list.row-classes")return;
-  // Both lanes emit exactly these classes on a row and its action group. This lane used to add
-  // hl-conversation-list__row and hl-conversation-list__actions, which the authority never defined,
-  // so the two lanes styled the same row differently and parity could not see it.
-  var expected=fixture.RootElement.GetProperty("expected");
-  var items=cut.FindAll("li");
-  Assert.Equal(2,items.Count);
-  Assert.Equal(Classes(expected,"itemClasses"),items[0].ClassList);
-  Assert.Equal(Classes(expected,"activeItemClasses"),items[1].ClassList);
-  var actions=cut.FindAll(".hl-conversation-list__row-actions");
-  Assert.Equal(2,actions.Count);
-  foreach(var group in actions)Assert.Equal(Classes(expected,"rowActionsClasses"),group.ClassList);
+        SharedFixtureBatch.Run(caseId, rawFixture, () =>
+        {
+            var raw = SharedFixtureBatch.Current;
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            using var fixture = JsonDocument.Parse(raw);
+            var id = fixture.RootElement.GetProperty("id").GetString()!;
+            var input = fixture.RootElement.GetProperty("input");
+            var expected = fixture.RootElement.GetProperty("expected");
+            switch (id)
+            {
+                case "conversation-list.groups": Groups(input, expected); break;
+                case "conversation-list.current": Current(expected); break;
+                case "conversation-list.select": Select(input, expected); break;
+                case "conversation-list.parts": Parts(input, expected); break;
+                case "conversation-list.state": States(input, expected); break;
+                case "conversation-list.status": Status(input, expected); break;
+                case "conversation-list.unread": Unread(input, expected); break;
+                case "conversation-list.actions": Actions(input, expected); break;
+                case "conversation-list.keyboard-order": KeyboardOrder(input, expected); break;
+                case "conversation-list.localization-rtl": Localization(input, expected); break;
+                case "conversation-list.invalid-input": Invalid(input, expected); break;
+                case "conversation-list.row-classes": RowClasses(input, expected); break;
+                case "conversation-list.markup": Markup(input, expected); break;
+                default: throw new InvalidOperationException($"unhandled fixture case {id}");
+            }
         });
     }
 
- private static string[] Classes(System.Text.Json.JsonElement expected,string property)=>expected.GetProperty(property).EnumerateArray().Select(value=>value.GetString()!).ToArray();
+    private void Groups(JsonElement input, JsonElement expected)
+    {
+        var groups = input.GetProperty("groups").EnumerateArray()
+            .Select(g => new HostGroup(g.GetProperty("heading").GetString(), g.GetProperty("items").EnumerateArray().Select(i => new HostRow(i.GetString()!)).ToArray()))
+            .ToArray();
+        var cut = Host(groups);
+        var names = Strings(expected, "listNames");
+        var counts = expected.GetProperty("listItems").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+        var lists = cut.FindAll("ul");
+        Assert.Equal(names.Length, lists.Count);
+        for (var index = 0; index < lists.Count; index++)
+        {
+            Assert.Equal(expected.GetProperty("listTag").GetString(), lists[index].TagName);
+            var heading = cut.Find($"#{lists[index].GetAttribute("aria-labelledby")}");
+            Assert.Equal(expected.GetProperty("headingTag").GetString(), heading.TagName);
+            Assert.Equal(names[index], heading.TextContent);
+            Assert.Equal(counts[index], lists[index].QuerySelectorAll("li").Length);
+        }
+    }
+
+    private void Current(JsonElement expected)
+    {
+        var cut = Single(new HostRow("c1"), new HostRow("c2", Current: true));
+        var buttons = cut.FindAll(".hl-conversation-list__select");
+        Assert.Equal(expected.GetProperty("c1AriaCurrent").ValueKind == JsonValueKind.Null ? null : expected.GetProperty("c1AriaCurrent").GetString(), buttons[0].GetAttribute("aria-current"));
+        Assert.Equal(expected.GetProperty("c2AriaCurrent").GetString(), buttons[1].GetAttribute("aria-current"));
+        var active = expected.GetProperty("activeClass").GetString()!;
+        Assert.DoesNotContain(active, cut.FindAll("li")[0].ClassList);
+        Assert.Contains(active, cut.FindAll("li")[1].ClassList);
+    }
+
+    private void Select(JsonElement input, JsonElement expected)
+    {
+        var cut = Single(new HostRow("c1"), new HostRow("c2"));
+        var target = input.GetProperty("activate").GetString()!;
+        cut.FindAll(".hl-conversation-list__select").Single(b => b.TextContent == target).Click();
+        Assert.Equal(Strings(expected, "selectedIds"), cut.Instance.Selected);
+        Assert.Equal(expected.GetProperty("count").GetInt32(), cut.Instance.Selected.Count);
+    }
+
+    private void Parts(JsonElement input, JsonElement expected)
+    {
+        var cut = Single(new HostRow("c1", input.GetProperty("title").GetString(), Icon: input.GetProperty("icon").GetString(), Time: input.GetProperty("time").GetString(), Preview: input.GetProperty("preview").GetString()));
+        var parts = cut.Find(".hl-conversation-list__select").Children.ToArray();
+        Assert.Equal(Strings(expected, "order"), parts.Select(p => p.ClassName).ToArray());
+        Assert.Equal(Strings(expected, "text"), parts.Select(p => p.TextContent).ToArray());
+        Assert.Equal(expected.GetProperty("iconAriaHidden").GetString(), parts[0].GetAttribute("aria-hidden"));
+    }
+
+    private void States(JsonElement input, JsonElement expected)
+    {
+        var rows = input.GetProperty("states").EnumerateArray().Select((s, index) => new HostRow($"c{index}", State: s.ValueKind == JsonValueKind.Null ? ConversationState.Open : Enum.Parse<ConversationState>(s.GetString()!, ignoreCase: true))).ToArray();
+        var cut = Single(rows);
+        var classes = expected.GetProperty("itemClasses").EnumerateArray().Select(a => a.EnumerateArray().Select(x => x.GetString()!).ToArray()).ToArray();
+        Assert.Equal(classes, cut.FindAll("li").Select(li => li.ClassList.ToArray()).ToArray());
+    }
+
+    private void Status(JsonElement input, JsonElement expected)
+    {
+        var cut = Host(new HostGroup("Earlier", [new HostRow("c1", State: ConversationState.Settled, Status: input.GetProperty("status").GetString(), Preview: input.GetProperty("preview").GetString())]));
+        var status = cut.Find($".{expected.GetProperty("statusClass").GetString()}");
+        Assert.Contains(expected.GetProperty("parentClass").GetString()!, status.ParentElement!.ClassList);
+        Assert.Equal(expected.GetProperty("previewText").GetString(), status.ParentElement!.TextContent);
+    }
+
+    private void Unread(JsonElement input, JsonElement expected)
+    {
+        var cut = Single(input.GetProperty("unreadCounts").EnumerateArray().Select((n, index) => new HostRow($"c{index}", UnreadCount: n.GetInt32())).ToArray());
+        var items = cut.FindAll("li");
+        Assert.Equal(expected.GetProperty("badges").EnumerateArray().Select(x => x.GetInt32()).ToArray(), items.Select(li => li.QuerySelectorAll(".hl-badge").Length).ToArray());
+        var unread = expected.GetProperty("unreadClass").GetString()!;
+        var meta = expected.GetProperty("metaClass").GetString()!;
+        Assert.DoesNotContain(unread, items[0].ClassList);
+        Assert.Null(items[0].QuerySelector($".{meta}"));
+        Assert.Contains(unread, items[1].ClassList);
+        var badge = items[1].QuerySelector(".hl-badge")!;
+        Assert.Contains(meta, badge.ParentElement!.ClassList);
+        Assert.Contains("hl-conversation-list__select", badge.ParentElement!.ParentElement!.ClassList);
+        Assert.Equal(Strings(expected, "badgeClasses"), badge.ClassList.ToArray());
+        var count = badge.QuerySelector("[aria-hidden]")!;
+        Assert.Equal(expected.GetProperty("visibleCount").GetString(), count.TextContent);
+        Assert.Equal(expected.GetProperty("countAriaHidden").GetString(), count.GetAttribute("aria-hidden"));
+        Assert.Equal(expected.GetProperty("label").GetString(), badge.QuerySelector(".hl-sr-only")!.TextContent);
+    }
+
+    private void Actions(JsonElement input, JsonElement expected)
+    {
+        var label = input.GetProperty("actionLabel").GetString()!;
+        var rows = input.GetProperty("actions").EnumerateArray().Select((a, index) => new HostRow(index == 0 ? "AHU-03" : $"c{index}", ActionLabel: a.GetBoolean() ? label : null)).ToArray();
+        var cut = Single(rows);
+        var groups = cut.FindAll($".{expected.GetProperty("actionsClass").GetString()}");
+        Assert.Equal(expected.GetProperty("actionsCount").GetInt32(), groups.Count);
+        Assert.Equal(expected.GetProperty("actionsParent").GetString(), groups[0].ParentElement!.TagName);
+        Assert.Equal(label, groups[0].QuerySelector("button")!.GetAttribute("aria-label"));
+        Assert.Equal(expected.GetProperty("nestedInteractive").GetBoolean(), cut.FindAll(".hl-conversation-list__select button").Count > 0);
+    }
+
+    private void KeyboardOrder(JsonElement input, JsonElement expected)
+    {
+        var cut = Single(input.GetProperty("items").EnumerateArray().Select(i => new HostRow(i.GetString()!, ActionLabel: $"More for {i.GetString()}")).ToArray());
+        // Native buttons with no tabindex: the tab order is document order.
+        var order = cut.FindAll("button").Select(b =>
+        {
+            var title = b.Closest("li")!.QuerySelector(".hl-conversation-list__title")!.TextContent;
+            return $"{(b.ClassList.Contains("hl-conversation-list__select") ? "select" : "action")}:{title}";
+        }).ToArray();
+        Assert.Empty(cut.FindAll("[tabindex]"));
+        Assert.Equal(Strings(expected, "tabOrder"), order);
+    }
+
+    private void Localization(JsonElement input, JsonElement expected)
+    {
+        var locale = input.GetProperty("locale").GetString()!;
+        var catalog = input.GetProperty("catalog").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
+        var count = input.GetProperty("unreadCount").GetInt32();
+        var cut = Render<HarborlineLocaleProvider>(p => p
+            .Add(x => x.Locale, locale)
+            .Add(x => x.Direction, HarborlineLocaleScope.DirectionForLocale(locale))
+            .Add(x => x.Catalog, catalog)
+            .AddChildContent<ConversationListHost>(h => h.Add(x => x.Groups, [new HostGroup("المحادثات", [new HostRow("c1", UnreadCount: count)])])));
+        Assert.Equal(expected.GetProperty("dir").GetString(), cut.Find(".hl-conversation-list").GetAttribute("dir"));
+        Assert.Equal(expected.GetProperty("label").GetString(), cut.Find(".hl-badge .hl-sr-only").TextContent);
+    }
+
+    private void Invalid(JsonElement input, JsonElement expected)
+    {
+        var errors = new List<string>();
+        foreach (var n in input.GetProperty("unreadCounts").EnumerateArray())
+        {
+            // Blazor's int parameter cannot hold 1.5; a non-integer count is a compile error here, and
+            // the shared message is pinned through the negative count. Both still report the same code.
+            var count = n.TryGetInt32(out var whole) ? whole : -1;
+            errors.Add(Assert.Throws<InvalidOperationException>(() => Single(new HostRow("c1", UnreadCount: count))).Message);
+        }
+        errors.Add(Assert.Throws<InvalidOperationException>(() => Host(new HostGroup(null, [new HostRow("c1")]))).Message);
+        Assert.Equal(Strings(expected, "errors"), errors);
+    }
+
+    private void RowClasses(JsonElement input, JsonElement expected)
+    {
+        var cut = Single(new HostRow("c1", Current: input.GetProperty("current").GetBoolean(), State: Enum.Parse<ConversationState>(input.GetProperty("state").GetString()!, ignoreCase: true), UnreadCount: input.GetProperty("unreadCount").GetInt32(), ActionLabel: "More"));
+        var li = cut.Find("li");
+        Assert.Equal(Strings(expected, "itemClasses"), li.ClassList.ToArray());
+        Assert.Equal(Strings(expected, "selectClasses"), li.Children[0].ClassList.ToArray());
+        Assert.Equal(Strings(expected, "actionsClasses"), li.Children[1].ClassList.ToArray());
+    }
+
+    private void Markup(JsonElement input, JsonElement expected)
+    {
+        string S(string name) => input.GetProperty(name).GetString()!;
+        var cut = Host(new HostGroup(S("heading"), [new HostRow("c1", S("title"),
+            Current: input.GetProperty("current").GetBoolean(),
+            State: Enum.Parse<ConversationState>(S("state"), ignoreCase: true),
+            UnreadCount: input.GetProperty("unreadCount").GetInt32(),
+            ActionLabel: S("actionLabel"), Icon: S("icon"), Time: S("time"), Status: S("status"), Preview: S("preview"))]));
+        Assert.Equal(expected.GetProperty("canonical").GetString(), Canonical(cut.Find(".hl-conversation-list")));
+    }
+
+    private static string[] Strings(JsonElement expected, string property) => expected.GetProperty(property).EnumerateArray().Select(v => v.GetString()!).ToArray();
+
+    // The same canonical form the React lane computes: attributes sorted by name, generated id values
+    // renamed id-1, id-2 in order of first use, whitespace-only text dropped, comments dropped.
+    private static string Canonical(IElement root)
+    {
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Id(string value) => ids.TryGetValue(value, out var known) ? known : ids[value] = $"id-{ids.Count + 1}";
+        static string Escape(string value) => value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+        var output = new StringBuilder();
+        void Walk(INode node)
+        {
+            if (node is IText text)
+            {
+                var value = Regex.Replace(text.Data, @"\s+", " ").Trim();
+                if (value.Length > 0) output.Append(Escape(value));
+                return;
+            }
+            if (node is not IElement element) return;
+            var tag = element.LocalName;
+            output.Append('<').Append(tag);
+            // bUnit marks event handlers with blazor:* attributes a browser never receives.
+            foreach (var attribute in element.Attributes.Where(a => !a.Name.StartsWith("blazor:", StringComparison.Ordinal)).OrderBy(a => a.Name, StringComparer.Ordinal))
+            {
+                var value = attribute.Name is "id" or "aria-labelledby" ? Id(attribute.Value) : attribute.Value;
+                output.Append(' ').Append(attribute.Name).Append("=\"").Append(Escape(value)).Append('"');
+            }
+            output.Append('>');
+            foreach (var child in element.ChildNodes) Walk(child);
+            output.Append("</").Append(tag).Append('>');
+        }
+        Walk(root);
+        return output.ToString();
+    }
 }

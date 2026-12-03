@@ -920,7 +920,7 @@ function verifyNuget() {
       for (const bridge of ['media-query.js', 'outside-pointer.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} browser bridge`)
       }
-      for (const bridge of ['scroll-affordance.js', 'action-menu.js', 'conversation-list.js']) {
+      for (const bridge of ['scroll-affordance.js', 'action-menu.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-03-02 DOM bridge`)
       }
       for (const bridge of ['guarded-control.js', 'layers-rail.js', 'notification-center.js']) {

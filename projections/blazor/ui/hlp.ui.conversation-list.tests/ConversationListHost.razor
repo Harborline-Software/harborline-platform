@@ -1,0 +1,30 @@
+@namespace Harborline.UIAdapters.Blazor.Tests
+@using Harborline.UIAdapters.Blazor.Components.AI
+@* A real Razor composition of the revision 2 parts, so the tests see the markup a page author's
+   Razor produces, mirroring the React lane's JSX for the same fixture case. *@
+<HarborlineConversationList>
+  @foreach (var group in Groups)
+  {
+    <HarborlineConversationListGroup Heading="@(group.Heading is null ? null : Text(group.Heading))">
+      @foreach (var row in group.Rows)
+      {
+        <HarborlineConversationListItem @key="row.Id" Current="row.Current" State="row.State" UnreadCount="row.UnreadCount" OnSelect="@(() => Selected.Add(row.Id))" Actions="@(row.ActionLabel is null ? null : Action(row.ActionLabel))">
+          @if (row.Icon is not null) { <HarborlineConversationListIcon>@row.Icon</HarborlineConversationListIcon> }
+          <HarborlineConversationListTitle>@row.Title</HarborlineConversationListTitle>
+          @if (row.Time is not null) { <HarborlineConversationListTime>@row.Time</HarborlineConversationListTime> }
+          @if (row.Preview is not null || row.Status is not null)
+          {
+            <HarborlineConversationListPreview>@if (row.Status is not null) { <HarborlineConversationListStatus>@row.Status</HarborlineConversationListStatus> }@row.Preview</HarborlineConversationListPreview>
+          }
+        </HarborlineConversationListItem>
+      }
+    </HarborlineConversationListGroup>
+  }
+</HarborlineConversationList>
+
+@code {
+  [Parameter] public IReadOnlyList<HostGroup> Groups { get; set; } = [];
+  public List<string> Selected { get; } = [];
+  private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
+  private static RenderFragment Action(string label) => @<button type="button" aria-label="@label">⋯</button>;
+}

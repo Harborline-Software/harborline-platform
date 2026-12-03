@@ -12,6 +12,7 @@ export default {
       '@testing-library/jest-dom': resolve(aggregateRoot, 'node_modules/@testing-library/jest-dom'),
       clsx: resolve(aggregateRoot, 'node_modules/clsx/dist/clsx.mjs'),
       'tailwind-merge': resolve(aggregateRoot, 'node_modules/tailwind-merge/dist/bundle-mjs.mjs'),
+      '@harborline-platform/hlp.ui.badge': resolve(import.meta.dirname, '../hlp.ui.badge/src/index.ts'),
       '@harborline-platform/hlp.ui.cn': resolve(import.meta.dirname, '../hlp.ui.cn/src/index.ts'),
       '@harborline-platform/hlp.ui.locale-provider': resolve(import.meta.dirname, '../hlp.ui.locale-provider/src/index.ts'),
       '@harborline-platform/hlp.ui.default-strings': resolve(import.meta.dirname, '../hlp.ui.default-strings/src/index.ts'),

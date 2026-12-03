@@ -146,6 +146,7 @@
   "ai.conversations.actionsFor": "Actions for {title}",
   "ai.conversations.renameTitle": "Rename: {title}",
   "ai.conversations.deleteTitle": "Delete: {title}",
+  "ai.conversations.unread": "{count} unread",
   "badges.barcode": "Barcode: {value}",
   "badges.qrCode": "QR code: {value}",
   "badges.notificationCountOne": "{count} notification",

@@ -227,6 +227,8 @@ export const defaultStrings = {
   'ai.conversations.actionsFor': 'Actions for {title}',
   'ai.conversations.renameTitle': 'Rename: {title}',
   'ai.conversations.deleteTitle': 'Delete: {title}',
+  /** ConversationList: screen-reader label for a row's unread count. */
+  'ai.conversations.unread': '{count} unread',
 
   // ── badges.* — badge, code-image, and count-indicator family ───────────────────
   /** Barcode: default image accessible name (interpolates {value}). */

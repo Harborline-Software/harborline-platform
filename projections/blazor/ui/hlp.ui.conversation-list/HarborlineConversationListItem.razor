@@ -1,0 +1,33 @@
+@namespace Harborline.UIAdapters.Blazor.Components.AI
+@using Harborline.UIAdapters.Blazor.Components.DataDisplay
+@using Harborline.UIAdapters.Blazor.Localization
+<li class="@ItemClass"><button type="button" class="hl-conversation-list__select" aria-current="@(Current ? "true" : null)" @onclick="() => OnSelect.InvokeAsync()">@ChildContent@if (UnreadCount > 0){<span class="hl-conversation-list__meta"><HarborlineBadge Size="BadgeSize.Sm" FillMode="BadgeFillMode.Solid" Rounded="BadgeRounded.Full"><span aria-hidden="true">@UnreadCount</span><span class="hl-sr-only">@UnreadLabel</span></HarborlineBadge></span>}</button>@if (Actions is not null){<div class="hl-conversation-list__actions">@Actions</div>}</li>
+@code {
+    [CascadingParameter] private HarborlineLocaleContext? LocaleContext { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnSelect { get; set; }
+    /// <summary>The open thread: aria-current on the select button.</summary>
+    [Parameter] public bool Current { get; set; }
+    [Parameter] public ConversationState State { get; set; } = ConversationState.Open;
+    /// <summary>Unread messages; a positive count renders a Badge with a localized label.</summary>
+    [Parameter] public int UnreadCount { get; set; }
+    /// <summary>Row commands (for example an icon button that opens a menu), rendered beside the select button.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>The parts shown inside the select button: Icon, Title, Time, Preview.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private string ItemClass => string.Join(' ', new[]
+    {
+        "hl-conversation-list__item",
+        State == ConversationState.Open ? null : $"hl-conversation-list__item--{State.ToString().ToLowerInvariant()}",
+        UnreadCount > 0 ? "hl-conversation-list__item--unread" : null,
+        Current ? "hl-conversation-list__item--active" : null,
+    }.Where(c => c is not null));
+    private string UnreadLabel
+    {
+        get
+        {
+            var count = UnreadCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return LocaleContext?.ResolveString("ai.conversations.unread", new Dictionary<string, object?> { ["count"] = UnreadCount }) ?? $"{count} unread";
+        }
+    }
+    protected override void OnParametersSet() { if (UnreadCount < 0) throw new InvalidOperationException("unread-count-invalid"); }
+}
