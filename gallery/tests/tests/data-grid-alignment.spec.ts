@@ -62,12 +62,14 @@ for (const projection of ['react', 'blazor'] as const) {
     expect((light[1]! + 0.05) / (light[0]! + 0.05)).toBeGreaterThanOrEqual(3)
     await page.addStyleTag({ content: `.hl-data-grid__header, .hl-data-grid__viewport { scrollbar-color: auto; } ::-webkit-scrollbar { width: ${scrollbarWidth}px; }` })
     const headers = grid.locator('.hl-data-grid__header-cell')
-    await headers.first().evaluate(node => { node.textContent = 'W'.repeat(80) })
+    const originalHeaderHeight = (await headers.first().boundingBox())!.height
+    await headers.first().evaluate(node => { node.textContent = 'Long header label with several words that wraps in the track' })
     const scroller = grid.locator('.hl-data-grid__scroller')
     // Five 10rem tracks at 32px, plus at most a 15px classic gutter.
     expect(await scroller.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(1615)
-    expect(await headers.first().evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true)
-    await expect(headers.first()).toHaveCSS('text-overflow', 'ellipsis')
+    await expect(headers.first()).toHaveText('Long header label with several words that wraps in the track')
+    expect(await headers.first().evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(await headers.first().evaluate(node => node.clientWidth))
+    expect((await headers.first().boundingBox())!.height).toBeGreaterThan(originalHeaderHeight)
     await scroller.evaluate(node => { node.scrollLeft = node.scrollWidth })
     expect(await scroller.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
     expect(await viewport.evaluate(node => (node as HTMLElement).offsetWidth - node.clientWidth)).toBe(scrollbarWidth)

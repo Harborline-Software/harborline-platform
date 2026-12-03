@@ -91,12 +91,19 @@
   display: block;
   min-block-size: 44px;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   padding-block: 0.5rem;
   padding-inline: 0.75rem;
   text-align: start;
+}
+
+.hl-data-grid__header-cell {
+  overflow-wrap: normal;
+}
+
+.hl-data-grid__cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hl-data-grid__header-cell:last-child,
