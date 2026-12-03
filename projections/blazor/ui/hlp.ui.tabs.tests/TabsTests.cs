@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using AngleSharp.Dom;
 using Bunit;
@@ -20,6 +21,63 @@ public sealed class TabsTests : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         module = JSInterop.SetupModule(ModulePath);
+    }
+
+    [Fact]
+    public async Task CancellationDuringDisconnectStillDisposesTheConnection()
+    {
+        var connecting = new PendingReference("connect");
+        module.AddInvocationHandler(connecting);
+        var cancelled = new CancelledDisposalReference();
+        connecting.SetResult(cancelled);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        await cut.Instance.DisposeAsync();
+        Assert.True(cancelled.Disposed);
+    }
+
+    [Fact]
+    public async Task DisposingDuringConnectReleasesTheLateConnectionAndModuleOnce()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        var imported = new AwaitingRegistration("connect");
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("connect"); i++) await Task.Delay(10);
+        Assert.Contains("connect", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        var late = new RecordingReference();
+        imported.Pending.SetResult(late);
+        await late.SettleAsync(2);
+        Assert.Equal(["dispose", "DisposeAsync"], late.Calls);
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalDisposesImportedModuleOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        var imported = new RecordingReference();
+        importing.SetResult(imported);
+        await imported.SettleAsync(1);
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalReleasesEachInteropReferenceOnce()
+    {
+        var connection = new RecordingReference();
+        var connecting = new PendingReference("connect");
+        module.AddInvocationHandler(connecting);
+        connecting.SetResult(connection);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(["dispose", "DisposeAsync"], connection.Calls);
     }
 
     [Fact]

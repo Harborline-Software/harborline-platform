@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Harborline.UIAdapters.Blazor.Localization;
@@ -8,6 +9,54 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class UserMenuTests : BunitContext
 {
+    [Fact]
+    public async Task ClosedMenuReleasesPendingOutsideRegistrationWithoutWiringThePanel()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true));
+        var imported = new AwaitingMenuRegistration();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("observeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("observeOutside", imported.Calls);
+        cut.Render(p => p.Add(x => x.Open, false));
+        imported.Pending.SetResult(42);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("disposeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        Assert.DoesNotContain("observeKeys", imported.Calls);
+        Assert.DoesNotContain("place", imported.Calls);
+    }
+
+    [Fact]
+    public async Task CancelledOutsideCleanupStillReleasesOtherRegistrationsAndModule()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new CancelledMenuReference();
+        importing.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        Assert.Contains("focusFirst", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        Assert.Contains("disposeKeys", imported.Calls);
+        Assert.Contains("unplace", imported.Calls);
+        Assert.Contains("DisposeAsync", imported.Calls);
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalDisposesImportedModuleOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new RecordingReference();
+        importing.SetResult(imported);
+        await imported.SettleAsync(1);
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
     [Fact]
     public async Task ClosingDuringOutsideRegistrationDoesNotWireTheClosedPanel()
     {

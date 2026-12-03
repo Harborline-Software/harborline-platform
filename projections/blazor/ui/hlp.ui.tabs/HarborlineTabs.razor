@@ -173,8 +173,10 @@
     private async Task DisconnectAsync()
     {
         if (connection is null) return;
-        try { await connection.InvokeVoidAsync("dispose"); await connection.DisposeAsync(); } catch (JSDisconnectedException) { }
+        var open = connection;
         connection = null;
+        try { await open.InvokeVoidAsync("dispose"); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
+        try { await open.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
         connectedId = null;
     }
 
@@ -184,6 +186,8 @@
         disposed = true;
         await DisconnectAsync();
         if (module is null) return;
-        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        var imported = module;
+        module = null;
+        try { await imported.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
     }
 }

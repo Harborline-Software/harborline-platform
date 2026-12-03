@@ -164,9 +164,7 @@
     else
     {
       attached=false;
-      if(module is not null&&outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}
-      if(module is not null&&keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}
-      if(module is not null&&placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}
+      await ReleaseRegistrationsAsync();
       if(restoreFocusOnClose&&module is not null)await module.InvokeVoidAsync("focus",Trigger);
       restoreFocusOnClose=false;
     }
@@ -190,5 +188,21 @@
   [JSInvokable] public Task OnEscapeKey()=>RequestAsync(false,true);
   // Tab out from the page body (the focused item was already removed): close without taking focus back.
   [JSInvokable] public Task OnTabOut()=>RequestAsync(false,false);
-  public async ValueTask DisposeAsync(){disposed=true;if(registering){reference?.Dispose();return;}if(module is not null){try{if(outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}if(keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}if(placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}await module.DisposeAsync();}catch(JSDisconnectedException){}catch(OperationCanceledException){}module=null;}reference?.Dispose();reference=null;}
+  private async Task ReleaseRegistrationsAsync()
+  {
+    var imported=module;
+    var outside=outsideId;outsideId=0;var keys=keysId;keysId=0;var placed=placedId;placedId=0;
+    if(imported is null)return;
+    async Task Release(string operation,long id){if(id==0)return;try{await imported.InvokeVoidAsync(operation,id);}catch(JSDisconnectedException){}catch(OperationCanceledException){}}
+    await Release("disposeOutside",outside);await Release("disposeKeys",keys);await Release("unplace",placed);
+  }
+  public async ValueTask DisposeAsync()
+  {
+    disposed=true;
+    if(registering)return;
+    await ReleaseRegistrationsAsync();
+    var imported=module;module=null;
+    if(imported is not null){try{await imported.DisposeAsync();}catch(JSDisconnectedException){}catch(OperationCanceledException){}}
+    reference?.Dispose();reference=null;
+  }
 }
