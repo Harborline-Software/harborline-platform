@@ -67,7 +67,7 @@ test('a gallery gate step past its budget fails by step id, budget and command',
   })
 })
 
-test('a timed out gallery step settles when cleanup rejects without child close', {skip: process.platform === 'win32'}, async t => {
+test('a timed out gallery step settles when cleanup rejects without child close', async t => {
   const child = Object.assign(new EventEmitter(), {
     pid: 2 ** 31 - 1, exitCode: null, stdout: new EventEmitter(), stderr: new EventEmitter(),
   })
@@ -90,7 +90,9 @@ test('a timed out gallery step settles when cleanup rejects without child close'
       assert.equal(outcome.message, 'cleanup-rejection exceeded its 300ms budget and was killed: literal-node literal-command')
       assert.equal(outcome.cause.message, 'gallery server cleanup failed')
       assert.equal(outcome.cause.errors[0].code, 'EPERM')
-      assert.equal(outcome.cause.errors[0].message, 'gallery process group 2147483647 signal SIGTERM failed: EPERM (child exit observed: false)')
+      assert.equal(outcome.cause.errors[0].message, process.platform === 'win32'
+        ? 'literal cleanup denied'
+        : 'gallery process group 2147483647 signal SIGTERM failed: EPERM (child exit observed: false)')
     } finally {
       clearTimeout(deadline)
     }

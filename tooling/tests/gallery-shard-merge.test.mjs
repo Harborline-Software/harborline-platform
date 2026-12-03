@@ -277,6 +277,13 @@ test('probe denial does not leak into the post-KILL timeout', async () => {
     if (signal === 0 && !killed) throw Object.assign(new Error('denied'), {code: 'EPERM'})
   }}), error => { assert.equal(error.errors[0].message, 'gallery process group 1234 did not exit'); return true })
 })
+test('a successful probe clears prior denial during the same wait', async () => {
+  let killed = false, probes = 0
+  await assert.rejects(stopServers([{child: {pid: 1234}}], {platform: 'darwin', timeoutMs: 70, kill: (_pid, signal) => {
+    if (signal === 'SIGKILL') killed = true
+    if (signal === 0 && killed && ++probes === 1) throw Object.assign(new Error('denied'), {code: 'EPERM'})
+  }}), error => { assert.equal(error.errors[0].message, 'gallery process group 1234 did not exit'); return true })
+})
 test('ESRCH on SIGKILL ends cleanup without another probe', async () => {
   const calls = []
   await stopServers([{child: {pid: 1234}}], {platform: 'darwin', timeoutMs: 1, kill: (pid, signal) => {
@@ -378,7 +385,7 @@ test('every shard registers for signal cleanup and timeout cleanup is awaited', 
   }
 })
 
-test('real owned parent and grandchild group is stopped with escalation', {skip: process.platform === 'win32'}, async () => {
+if (process.platform !== 'win32') test('real owned parent and grandchild group is stopped with escalation', async () => {
   const parent = spawn(process.execPath, ['-e', `
     const {spawn} = require('node:child_process');
     process.on('SIGTERM', () => {});
@@ -454,22 +461,27 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]
   })
 }
 
-test('completed unsharded steps remain registered for descendant cleanup', () => {
+test('completed unsharded steps clean descendants before returning and leave no registered group', () => {
   const script = `
     const {EventEmitter} = await import('node:events')
     const cp = (await import('node:child_process')).default
     const {syncBuiltinESMExports} = await import('node:module')
     const child = Object.assign(new EventEmitter(), {pid: 1234, stdout: new EventEmitter(), stderr: new EventEmitter()})
-    cp.spawn = () => { queueMicrotask(() => { child.emit('exit', 0, null); child.emit('close', 0) }); return child }
-    syncBuiltinESMExports()
-    const {run, withServerCleanup, stopServers} = await import(${JSON.stringify(new URL('../run-gallery-gate.mjs', import.meta.url).href)})
     const calls = []
-    await withServerCleanup(() => run('literal', 'literal', []), {stop: () => stopServers(undefined, {platform: 'darwin', kill: (pid, signal) => { calls.push([pid, signal]); if (signal === 0) throw Object.assign(new Error('gone'), {code:'ESRCH'}) }})})
-    process.stdout.write(JSON.stringify(calls))
+    cp.spawn = () => { queueMicrotask(() => { child.emit('exit', 0, null); child.emit('close', 0) }); return child }
+    cp.spawnSync = () => { calls.push('treeKill') }
+    process.kill = (pid, signal) => { calls.push([pid,signal]); if (signal === 0) throw Object.assign(new Error('gone'), {code:'ESRCH'}) }
+    syncBuiltinESMExports()
+    const {run, stopServers} = await import(${JSON.stringify(new URL('../run-gallery-gate.mjs', import.meta.url).href)})
+    await run('literal', 'literal', [])
+    const beforeFinal = JSON.stringify(calls)
+    await stopServers()
+    process.stdout.write(JSON.stringify({beforeFinal, afterFinal: JSON.stringify(calls)}))
   `
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8'})
   assert.equal(result.status, 0)
-  assert.equal(result.stdout, '[[-1234,"SIGTERM"],[-1234,0]]')
+  const expected = process.platform === 'win32' ? '["treeKill",[1234,0]]' : '[[-1234,"SIGTERM"],[-1234,0]]'
+  assert.deepEqual(JSON.parse(result.stdout), {beforeFinal: expected, afterFinal: expected})
 })
 
 test('signal cleanup prints individual failure details', () => {

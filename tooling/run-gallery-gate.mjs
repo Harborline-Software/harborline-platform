@@ -322,14 +322,18 @@ export async function run(id, executable, args, cwd = root, extraEnv = {}) {
       catch (cleanupError) { finish(server.child.exitCode, cleanupError) }
     }, stepBudgetMs())
     server.child.once('error', spawnError => { if (!timedOut) error = spawnError })
-    server.child.once('close', status => {
+    server.child.once('close', async status => {
       clearTimeout(budget)
-      if (!timedOut) finish(status)
+      if (timedOut) return
+      try { await stopServers([server]); finish(status) }
+      catch (cleanupError) { finish(status, cleanupError) }
     })
   })
+  if (!result.cleanupError) servers.splice(servers.indexOf(server), 1)
   if (result.error?.code === 'ETIMEDOUT') {
     throw new Error(`${id} exceeded its ${stepBudgetMs()}ms budget and was killed: ${[executable, ...args].join(' ')}`, {cause: result.cleanupError})
   }
+  if (result.cleanupError) throw result.cleanupError
   const entry = {
     id,
     exitCode: result.status,
@@ -458,6 +462,7 @@ export async function stopServers(owned = servers, {
         await new Promise(resolveWait => setTimeout(resolveWait, 50))
         continue
       }
+      denied.error = undefined
       if (platform === 'linux' && !groupRunning(pid)) return true
       await new Promise(resolveWait => setTimeout(resolveWait, 50))
     } while (Date.now() < deadline)
