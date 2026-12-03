@@ -240,22 +240,22 @@ public sealed class ConversationListTests : BunitContext
     private void CollapsibleGroup(JsonElement input, JsonElement expected)
     {
         var cut = Host(new HostGroup(input.GetProperty("heading").GetString(), input.GetProperty("items").EnumerateArray().Select(i => new HostRow(i.GetString()!)).ToArray(), Collapsible: true, DefaultOpen: input.GetProperty("defaultOpen").GetBoolean()));
+        Assert.Contains(expected.GetProperty("composes").GetString()!, cut.Find(".hl-conversation-list__group--collapsible").ClassList);
         var toggle = cut.Find("h3 > button");
         Assert.Equal(expected.GetProperty("headingTag").GetString(), toggle.ParentElement!.TagName);
         Assert.Equal(expected.GetProperty("toggleTag").GetString(), toggle.TagName);
-        var list = cut.Find($"#{toggle.GetAttribute("aria-controls")}");
-        Assert.Equal("UL", list.TagName);
-        Assert.Equal(expected.GetProperty("listNamedByToggle").GetBoolean(), list.GetAttribute("aria-labelledby") == toggle.Id);
+        IElement Region() => cut.Find($"#{cut.Find("h3 > button").GetAttribute("aria-controls")}");
+        Assert.Equal(expected.GetProperty("controlsRole").GetString(), Region().GetAttribute("role"));
+        Assert.Equal(expected.GetProperty("controlsHoldsList").GetBoolean(), Region().QuerySelector("ul.hl-conversation-list__list") is not null);
+        Assert.Equal(expected.GetProperty("regionNamedByHeading").GetBoolean(), cut.Find($"#{Region().GetAttribute("aria-labelledby")}").TextContent == input.GetProperty("heading").GetString());
         var before = expected.GetProperty("before");
         Assert.Equal(before.GetProperty("expanded").GetString(), toggle.GetAttribute("aria-expanded"));
-        Assert.Equal(before.GetProperty("hidden").GetBoolean(), list.HasAttribute("hidden"));
+        Assert.Equal(before.GetProperty("hidden").GetBoolean(), Region().HasAttribute("hidden"));
         toggle.Click();
-        toggle = cut.Find("h3 > button");
-        list = cut.Find("ul");
         var after = expected.GetProperty("after");
-        Assert.Equal(after.GetProperty("expanded").GetString(), toggle.GetAttribute("aria-expanded"));
-        Assert.Equal(after.GetProperty("hidden").GetBoolean(), list.HasAttribute("hidden"));
-        Assert.Equal(expected.GetProperty("listItems").GetInt32(), list.QuerySelectorAll("li").Length);
+        Assert.Equal(after.GetProperty("expanded").GetString(), cut.Find("h3 > button").GetAttribute("aria-expanded"));
+        Assert.Equal(after.GetProperty("hidden").GetBoolean(), Region().HasAttribute("hidden"));
+        Assert.Equal(expected.GetProperty("listItems").GetInt32(), Region().QuerySelectorAll("li").Length);
         Assert.Equal(expected.GetProperty("openChanges").EnumerateArray().Select(x => x.GetBoolean()).ToArray(), cut.Instance.OpenChanges);
     }
 
@@ -265,7 +265,7 @@ public sealed class ConversationListTests : BunitContext
         cut.Find("h3 > button").Click();
         Assert.Equal(expected.GetProperty("openChanges").EnumerateArray().Select(x => x.GetBoolean()).ToArray(), cut.Instance.OpenChanges);
         Assert.Equal(expected.GetProperty("expandedAfterClick").GetString(), cut.Find("h3 > button").GetAttribute("aria-expanded"));
-        Assert.Equal(expected.GetProperty("hiddenAfterClick").GetBoolean(), cut.Find("ul").HasAttribute("hidden"));
+        Assert.Equal(expected.GetProperty("hiddenAfterClick").GetBoolean(), cut.Find("[role=region]").HasAttribute("hidden"));
     }
 
     private void CollapsibleMarkup(JsonElement input, JsonElement expected)

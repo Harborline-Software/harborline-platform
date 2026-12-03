@@ -17,6 +17,7 @@
     "dependencies": [
       "hlp.ui.badge",
       "hlp.ui.cn",
+      "hlp.ui.collapsible",
       "hlp.ui.locale-provider"
     ],
     "status": "extracted-candidate",

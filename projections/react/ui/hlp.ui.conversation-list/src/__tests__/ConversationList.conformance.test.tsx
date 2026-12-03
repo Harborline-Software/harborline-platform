@@ -290,7 +290,7 @@ describe('Conversation List shared fixtures', () => {
   it('conversation-list.collapsible-group', async () => {
     const { input, expected } = fixture(sharedCases, 'conversation-list.collapsible-group') as unknown as {
       input: { heading: string, items: string[], defaultOpen: boolean }
-      expected: { headingTag: string, toggleTag: string, before: { expanded: string, hidden: boolean }, after: { expanded: string, hidden: boolean }, listItems: number, listNamedByToggle: boolean, openChanges: boolean[] }
+      expected: { headingTag: string, toggleTag: string, composes: string, controlsRole: string, controlsHoldsList: boolean, regionNamedByHeading: boolean, before: { expanded: string, hidden: boolean }, after: { expanded: string, hidden: boolean }, listItems: number, openChanges: boolean[] }
     }
     const changes: boolean[] = []
     render(
@@ -300,18 +300,20 @@ describe('Conversation List shared fixtures', () => {
         </ConversationListCollapsibleGroup>
       </ConversationList>,
     )
+    expect(document.querySelector('.hl-conversation-list__group--collapsible')).toHaveClass(expected.composes)
     const toggle = document.querySelector('h3 > button')!
     expect(toggle.parentElement!.tagName).toBe(expected.headingTag)
     expect(toggle.tagName).toBe(expected.toggleTag)
-    const list = document.getElementById(toggle.getAttribute('aria-controls')!)!
-    expect(list.tagName).toBe('UL')
-    expect(list.getAttribute('aria-labelledby') === toggle.id).toBe(expected.listNamedByToggle)
+    const region = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    expect(region.getAttribute('role')).toBe(expected.controlsRole)
+    expect(region.querySelector('ul.hl-conversation-list__list') !== null).toBe(expected.controlsHoldsList)
+    expect(document.getElementById(region.getAttribute('aria-labelledby')!)!.textContent === input.heading).toBe(expected.regionNamedByHeading)
     expect(toggle.getAttribute('aria-expanded')).toBe(expected.before.expanded)
-    expect(list.hidden).toBe(expected.before.hidden)
+    expect(region.hidden).toBe(expected.before.hidden)
     await userEvent.setup().click(toggle)
     expect(toggle.getAttribute('aria-expanded')).toBe(expected.after.expanded)
-    expect(list.hidden).toBe(expected.after.hidden)
-    expect(list.querySelectorAll('li')).toHaveLength(expected.listItems)
+    expect(region.hidden).toBe(expected.after.hidden)
+    expect(region.querySelectorAll('li')).toHaveLength(expected.listItems)
     expect(changes).toEqual(expected.openChanges)
   })
 
@@ -331,7 +333,7 @@ describe('Conversation List shared fixtures', () => {
     await userEvent.setup().click(toggle)
     expect(changes).toEqual(expected.openChanges)
     expect(toggle.getAttribute('aria-expanded')).toBe(expected.expandedAfterClick)
-    expect(document.querySelector('ul')!.hidden).toBe(expected.hiddenAfterClick)
+    expect((document.querySelector('[role=region]') as HTMLElement).hidden).toBe(expected.hiddenAfterClick)
   })
 
   it('conversation-list.collapsible-markup', () => {

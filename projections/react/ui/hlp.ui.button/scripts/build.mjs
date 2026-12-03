@@ -214,6 +214,7 @@ const alias = {
   '@harborline-platform/hlp.ui.side-nav-group': resolve(root, '../hlp.ui.side-nav-group/src/index.ts'),
   '@harborline-platform/hlp.ui.tooltip': resolve(root, '../hlp.ui.tooltip/src/index.ts'),
   '@harborline-platform/hlp.ui.badge': resolve(root, '../hlp.ui.badge/src/index.ts'),
+  '@harborline-platform/hlp.ui.collapsible': resolve(root, '../hlp.ui.collapsible/src/index.ts'),
   '@harborline-platform/hlp.ui.switch': resolve(root, '../hlp.ui.switch/src/index.ts'),
   '@harborline-platform/hlp.ui.input': resolve(root, '../hlp.ui.input/src/index.ts'),
   '@harborline-platform/hlp.ui.dialog': resolve(root, '../hlp.ui.dialog/src/index.ts'),

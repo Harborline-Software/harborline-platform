@@ -2,6 +2,7 @@ import * as React from 'react'
 
 import { Badge } from '@harborline-platform/hlp.ui.badge'
 import { cn } from '@harborline-platform/hlp.ui.cn'
+import { Collapsible } from '@harborline-platform/hlp.ui.collapsible'
 import { useHarborlineStrings } from '@harborline-platform/hlp.ui.locale-provider'
 
 /** Where a thread stands: open by default, waiting on the viewer, or settled. */
@@ -112,34 +113,20 @@ export interface ConversationListCollapsibleGroupProps extends ConversationListG
   readonly onOpenChange?: (open: boolean) => void
 }
 
-/** A group whose heading is a disclosure button (the prototype's Settled group). A count is heading content, such as a Badge. */
+/** A group whose heading is a disclosure (the prototype's Settled group), composed from the platform Collapsible. A count is heading content, such as a Badge. */
 export function ConversationListCollapsibleGroup({ heading, open, defaultOpen = false, onOpenChange, children }: ConversationListCollapsibleGroupProps) {
-  const id = React.useId()
-  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
   if (heading === null || heading === undefined || heading === false || heading === '') throw new Error('group-heading-required')
-  const expanded = open ?? uncontrolledOpen
-  const toggleId = `${id}-toggle`
-  const listId = `${id}-list`
   return (
-    <div className="hl-conversation-list__group hl-conversation-list__group--collapsible">
-      <h3 className="hl-conversation-list__heading">
-        <button
-          aria-controls={listId}
-          aria-expanded={expanded}
-          className="hl-conversation-list__toggle"
-          id={toggleId}
-          onClick={() => {
-            if (open === undefined) setUncontrolledOpen(!expanded)
-            onOpenChange?.(!expanded)
-          }}
-          type="button"
-        >
-          <svg aria-hidden="true" className="hl-conversation-list__chevron" focusable="false" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
-          <span className="hl-conversation-list__heading-text">{heading}</span>
-        </button>
-      </h3>
-      <ul aria-labelledby={toggleId} className="hl-conversation-list__list" hidden={!expanded} id={listId}>{children}</ul>
-    </div>
+    <Collapsible
+      className="hl-conversation-list__group hl-conversation-list__group--collapsible"
+      defaultOpen={defaultOpen}
+      headingLevel={3}
+      onOpenChange={onOpenChange}
+      open={open}
+      title={heading}
+    >
+      <ul className="hl-conversation-list__list">{children}</ul>
+    </Collapsible>
   )
 }
 
