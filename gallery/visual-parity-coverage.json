@@ -650,15 +650,6 @@
         "tooltip.lifecycle"
       ]
     },
-    "hlp.ui.waffle-chart": {
-      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
-      "uncompared": [
-        "waffle-chart.large",
-        "waffle-chart.medium",
-        "waffle-chart.segmented",
-        "waffle-chart.small"
-      ]
-    },
     "hlp.ui.user-menu": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
@@ -673,6 +664,17 @@
         "user-menu.locale-pseudo",
         "user-menu.placement-dismissal",
         "user-menu.simple-menu"
+      ]
+    },
+    "hlp.ui.waffle-chart": {
+      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
+      "uncompared": [
+        "waffle-chart.card-distribution",
+        "waffle-chart.eighty-one",
+        "waffle-chart.eleven",
+        "waffle-chart.empty",
+        "waffle-chart.thirty",
+        "waffle-chart.unit-scaling"
       ]
     },
     "hlp.ui.window": {

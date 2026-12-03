@@ -1,0 +1,60 @@
+@using Harborline.UIAdapters.Blazor.Components.DataDisplay
+@using Harborline.UIAdapters.Blazor.Localization
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@(Rtl ? "dark" : null)" dir="@(Rtl ? "rtl" : null)">
+  <header class="hl-gallery-heading"><h2>@Current.Title</h2><p>@Current.Blurb</p></header>
+  <HarborlineLocaleProvider Locale="@(Rtl ? "ar-SA" : "en-US")" Direction="@(Rtl ? "rtl" : "ltr")">
+  <div class="hl-gallery-stage hl-gallery-stack">@for (var index = 0; index < Current.Charts.Length; index++)
+  {
+    var position = index;
+    var chart = Current.Charts[position];
+    <HarborlineWaffleChart Segments="chart.Segments" Label="@($"{chart.Segments.Sum(segment => segment.Value):N0} {chart.Noun}")" SelectedKey="@selected[position]" SelectedKeyChanged="key => selected[position] = key">
+      <HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(" ")@chart.Noun</HarborlineWaffleChartHeader>
+      <HarborlineWaffleChartUnitNote>@(Rtl ? $"خلية واحدة = {context} سجلات" : $"1 cell = {context} records")</HarborlineWaffleChartUnitNote>
+      <HarborlineWaffleChartLegend Label="@(Rtl ? "اختر حالة" : "Select a work status")" />
+      <HarborlineWaffleChartField />
+      <HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty>
+    </HarborlineWaffleChart>
+  }</div>
+  </HarborlineLocaleProvider>
+</section>
+@code {
+  [Parameter, EditorRequired] public string ScenarioId { get; set; } = "waffle-chart.eleven";
+
+  private sealed record ChartSpec(string Noun, WaffleSegment[] Segments);
+  private sealed record SceneSpec(string Title, string Blurb, ChartSpec[] Charts);
+
+  // The same scenes as WaffleChart.stories.tsx, so both hosts draw the same charts.
+  private static WaffleSegment[] Work(int[] v, string[]? labels = null)
+  {
+    labels ??= ["No work order", "Open", "Not started", "In progress"];
+    return [
+      new("no_work_order", labels[0], v[0], WaffleTone.Danger, WafflePattern.Dotted),
+      new("open", labels[1], v[1], WaffleTone.Warning),
+      new("not_started", labels[2], v[2], WaffleTone.Neutral),
+      new("in_progress", labels[3], v[3], WaffleTone.Info, WafflePattern.Hatched),
+    ];
+  }
+  private static WaffleSegment[] Condition(int[] v) =>
+  [
+    new("critical", "Critical", v[0], WaffleTone.Danger, WafflePattern.Dotted),
+    new("poor", "Poor", v[1], WaffleTone.Warning, WafflePattern.Hatched),
+    new("fair", "Fair", v[2], WaffleTone.Accent),
+    new("not_recorded", "Not recorded", v[3], WaffleTone.Neutral),
+    new("good", "Good", v[4], WaffleTone.Success),
+  ];
+
+  private static readonly Dictionary<string, SceneSpec> Scenes = new()
+  {
+    ["waffle-chart.eleven"] = new("11 records by work status", "One cell per record in rows of 20 (10 when narrow); the legend pills select a status.", [new("records by work status", Work([3, 1, 5, 2]))]),
+    ["waffle-chart.thirty"] = new("30 records by work status", "Ten columns divide 30 evenly, so the grid is three full rows.", [new("records by work status", Work([8, 1, 18, 3]))]),
+    ["waffle-chart.eighty-one"] = new("81 records by work status", "Rows of 20 with a partial last row; patterns mark the statuses as well as colour.", [new("records by work status", Work([20, 9, 40, 12]))]),
+    ["waffle-chart.unit-scaling"] = new("1,000 records, unit scaled", "Above 200 cells the unit rises to 5 records per cell; largest-remainder rounding keeps 200 cells.", [new("records by work status", Work([137, 64, 712, 87]))]),
+    ["waffle-chart.card-distribution"] = new("Card distribution counts", "The Card examples: 1,212 records by condition at 10 per cell, and 200 at one per cell.", [new("records by condition band", Condition([42, 154, 323, 200, 493])), new("records by condition band", Condition([12, 40, 60, 30, 58]))]),
+    ["waffle-chart.empty"] = new("No records", "A zero total renders the empty part instead of an empty grid.", [new("records by work status", Work([0, 0, 0, 0]))]),
+    ["waffle-chart.rtl-theme"] = new("Right to left, dark theme", "Cells fill from the inline start and the arrow keys mirror; the tones come from the dark theme tokens.", [new("سجلات حسب حالة العمل", Work([8, 1, 18, 3], ["بلا أمر عمل", "مفتوح", "لم يبدأ", "قيد التنفيذ"]))]),
+  };
+
+  private readonly string?[] selected = new string?[2];
+  private SceneSpec Current => Scenes[ScenarioId];
+  private bool Rtl => ScenarioId == "waffle-chart.rtl-theme";
+}

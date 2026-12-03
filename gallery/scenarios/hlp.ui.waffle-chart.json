@@ -1,37 +1,34 @@
 {
   "schemaVersion": 1,
-  "moduleId": "hlp.ui.unit-chart",
-  "sourceFixture": "conformance/hlp.ui.unit-chart/fixtures.yaml",
-  "qualityFixture": "conformance/hlp.ui.unit-chart/quality-fixtures.yaml",
+  "moduleId": "hlp.ui.waffle-chart",
+  "sourceFixture": "conformance/hlp.ui.waffle-chart/fixtures.yaml",
+  "qualityFixture": "conformance/hlp.ui.waffle-chart/quality-fixtures.yaml",
   "galleryInterface": {
     "probeAttribute": "data-gallery-probe",
     "scenarioAttribute": "data-gallery-scenario",
     "projectionTitles": {
-      "react": "Platform/Unit Chart",
-      "blazor": "Platform/Unit Chart"
+      "react": "Platform/Waffle Chart",
+      "blazor": "Platform/Waffle Chart"
     }
   },
   "scenarios": [
     {
-      "id": "unit-chart.large",
-      "name": "Large cells",
+      "id": "waffle-chart.eleven",
+      "name": "11 records",
       "surface": "defaults",
       "sourceCaseIds": [
-        "unit-chart.order",
-        "unit-chart.colours",
-        "unit-chart.density",
-        "unit-chart.cells",
-        "unit-chart.header",
-        "unit-chart.motion"
+        "waffle-chart.eleven",
+        "waffle-chart.columns",
+        "waffle-chart.selection",
+        "waffle-chart.keyboard"
       ],
       "sourceQualityCaseIds": [
-        "unit-chart.quality.names",
-        "unit-chart.quality.keyboard",
-        "unit-chart.quality.focus",
-        "unit-chart.quality.reduced-motion"
+        "waffle-chart.quality.keyboard",
+        "waffle-chart.quality.focus",
+        "waffle-chart.quality.targets"
       ],
       "content": {
-        "blurb": "36 buildings by condition: large cells in rows of ten, severest condition first; each cell but every seventh opens its building.",
+        "blurb": "11 records by work status: one cell per record in rows of 20 (10 when narrow); the pills select a status.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -43,30 +40,29 @@
         "body": [
           {
             "control": "raw",
-            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
-            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
-            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
           }
         ],
         "footer": []
       }
     },
     {
-      "id": "unit-chart.medium",
-      "name": "Medium cells and filter",
-      "surface": "interaction",
+      "id": "waffle-chart.thirty",
+      "name": "30 records",
+      "surface": "even-columns",
       "sourceCaseIds": [
-        "unit-chart.order",
-        "unit-chart.density",
-        "unit-chart.legend",
-        "unit-chart.projection-equivalence"
+        "waffle-chart.thirty",
+        "waffle-chart.accessible-name",
+        "waffle-chart.tones"
       ],
       "sourceQualityCaseIds": [
-        "unit-chart.quality.not-colour-only",
-        "unit-chart.quality.forced-colors"
+        "waffle-chart.quality.names",
+        "waffle-chart.quality.not-colour-only"
       ],
       "content": {
-        "blurb": "120 work orders by status in rows of twenty; Waiting for parts and Done share a tone with an earlier status and are hatched; the legend filters.",
+        "blurb": "30 records by work status in three full rows of ten.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -78,29 +74,29 @@
         "body": [
           {
             "control": "raw",
-            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
-            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
-            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
           }
         ],
         "footer": []
       }
     },
     {
-      "id": "unit-chart.small",
-      "name": "Small cells, plain categories",
-      "surface": "categorical",
+      "id": "waffle-chart.eighty-one",
+      "name": "81 records",
+      "surface": "partial-row",
       "sourceCaseIds": [
-        "unit-chart.categorical",
-        "unit-chart.density",
-        "unit-chart.colours"
+        "waffle-chart.eighty-one",
+        "waffle-chart.motion"
       ],
       "sourceQualityCaseIds": [
-        "unit-chart.quality.tokens",
-        "unit-chart.quality.reflow"
+        "waffle-chart.quality.reduced-motion",
+        "waffle-chart.quality.forced-colors",
+        "waffle-chart.quality.reflow"
       ],
       "content": {
-        "blurb": "300 equipment records by system in rows of thirty (twenty when narrow); the four largest plain categories take the series slots.",
+        "blurb": "81 records by work status in rows of 20 with a partial last row.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -112,28 +108,31 @@
         "body": [
           {
             "control": "raw",
-            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
-            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
-            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
           }
         ],
         "footer": []
       }
     },
     {
-      "id": "unit-chart.segmented",
-      "name": "Segmented bar",
+      "id": "waffle-chart.unit-scaling",
+      "name": "1,000 records, unit scaled",
       "surface": "large-data",
       "sourceCaseIds": [
-        "unit-chart.segmented",
-        "unit-chart.header",
-        "unit-chart.invalid-input"
+        "waffle-chart.unit-scaling",
+        "waffle-chart.unit-steps",
+        "waffle-chart.largest-remainder",
+        "waffle-chart.no-vanish",
+        "waffle-chart.unit-note",
+        "waffle-chart.property"
       ],
       "sourceQualityCaseIds": [
-        "unit-chart.quality.number-format"
+        "waffle-chart.quality.number-format"
       ],
       "content": {
-        "blurb": "1,212 records by condition: above 360 records the field is one segmented bar, named by its counts.",
+        "blurb": "1,000 records at 5 per cell: 200 cells with the unit note.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -145,29 +144,91 @@
         "body": [
           {
             "control": "raw",
-            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
-            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
-            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
           }
         ],
         "footer": []
       }
     },
     {
-      "id": "unit-chart.rtl-theme",
+      "id": "waffle-chart.card-distribution",
+      "name": "Card distribution counts",
+      "surface": "card",
+      "sourceCaseIds": [
+        "waffle-chart.unit-scaling",
+        "waffle-chart.projection-equivalence"
+      ],
+      "sourceQualityCaseIds": [
+        "waffle-chart.quality.tokens"
+      ],
+      "content": {
+        "blurb": "The Card examples: 1,212 records by condition at 10 per cell and 200 at one per cell.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "waffle-chart.empty",
+      "name": "Empty",
+      "surface": "empty",
+      "sourceCaseIds": [
+        "waffle-chart.empty",
+        "waffle-chart.invalid-input"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A zero total renders the empty part instead of a grid.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "waffle-chart.rtl-theme",
       "name": "RTL and dark theme",
       "surface": "rtl-theme",
       "sourceCaseIds": [
-        "unit-chart.order",
-        "unit-chart.colours"
+        "waffle-chart.thirty",
+        "waffle-chart.keyboard"
       ],
       "sourceQualityCaseIds": [
-        "unit-chart.quality.rtl",
-        "unit-chart.quality.light-dark",
-        "unit-chart.quality.visual-parity"
+        "waffle-chart.quality.rtl",
+        "waffle-chart.quality.light-dark",
+        "waffle-chart.quality.visual-parity"
       ],
       "content": {
-        "blurb": "24 buildings by condition in Arabic, right to left, with the dark slot colours.",
+        "blurb": "30 records by work status in Arabic, right to left, dark theme.",
         "environment": {
           "locale": "ar-SA",
           "direction": "rtl",
@@ -179,9 +240,9 @@
         "body": [
           {
             "control": "raw",
-            "react": "<UnitChart records={shown}><UnitChartHeader><UnitChartCount /> {by}</UnitChartHeader><UnitChartLegend label={`Filter ${by}`} value={filter} onValueChange={setFilter} /><UnitChartField label={`${shown.length} ${by}`} onOpen={record => setOpened(record.label)} /></UnitChart>",
-            "blazor": "<HarborlineUnitChart Records=\"Shown\"><HarborlineUnitChartHeader><HarborlineUnitChartCount />@(\" \")@By</HarborlineUnitChartHeader><HarborlineUnitChartLegend Label=\"@($\"Filter {By}\")\" @bind-Value=\"filter\" /><HarborlineUnitChartField Label=\"@($\"{Shown.Count} {By}\")\" OnOpen=\"record => opened = record.Label\" /></HarborlineUnitChart>",
-            "rationale": "The closed control vocabulary has no unit chart control; the scenario composes the chart parts over generated records, with the legend filtering and each openable cell reporting the record it opens."
+            "react": "<WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}><WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader><WaffleChartUnitNote>{unit => `1 cell = ${unit} records`}</WaffleChartUnitNote><WaffleChartLegend label=\"Select a work status\" /><WaffleChartField /><WaffleChartEmpty>No records match these filters.</WaffleChartEmpty></WaffleChart>",
+            "blazor": "<HarborlineWaffleChart Segments=\"chart.Segments\" Label=\"@Label\" @bind-SelectedKey=\"selected\"><HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(\" \")@chart.Noun</HarborlineWaffleChartHeader><HarborlineWaffleChartUnitNote>@($\"1 cell = {context} records\")</HarborlineWaffleChartUnitNote><HarborlineWaffleChartLegend Label=\"Select a work status\" /><HarborlineWaffleChartField /><HarborlineWaffleChartEmpty>No records match these filters.</HarborlineWaffleChartEmpty></HarborlineWaffleChart>",
+            "rationale": "The closed control vocabulary has no waffle chart control; the scenario composes the chart parts over count segments, with the legend pills and cells selecting a segment."
           }
         ],
         "footer": []
