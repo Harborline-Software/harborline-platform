@@ -1,13 +1,17 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.ui.collapsible",
-  "interfaceRevision": 1,
+  "interfaceRevision": 2,
   "semantics": {"operation": "render the bounded Harborline App titled disclosure panel with optional subtitle and independent header actions", "observableOutput": "Equivalent open state, change emission, disabled behavior, trigger-region relationships, header action isolation, and host attributes in React and Blazor."},
   "sourceSurface": {"repository": "shipyard", "commit": "a5036ff8b500e0d857d7e0a698408e7cf7f6cf31", "path": "packages/ui-react/src/components/layout/Collapsible.tsx", "blob": "bfd9e12e18dac2780eb6d8b8369ab5d3977c4dd9", "capturedExports": ["Collapsible"]},
   "dependencies": ["hlp.ui.cn"],
   "scopeDecision": {"authority":"HLF-050/HLF-052","included":"the production-caller-backed preset=panel titled disclosure capability","excluded":["uncalled headless Trigger/Content composition","zero-caller Panel family","ExpansionPanel compatibility identity"]},
   "invariants": [
     "A non-empty caller-owned title is required and is the trigger's accessible name; subtitle and header actions are optional caller-owned slots.",
+    "Revision 2 (additive): the title may be rich content (React title accepts a ReactNode; Blazor TitleContent is a RenderFragment beside the Title string, and either one satisfies title-required), rendered inside hl-collapsible__title so it still names the trigger and the region.",
+    "A whitespace-only subtitle is blank in both projections: no subtitle span and no aria-describedby. A boolean title (true or false) has no text and throws title-required; numeric 0 is a valid title.",
+    "Revision 2 (additive): an optional headingLevel (2 to 6; Blazor HeadingLevel) wraps the trigger in an hN carrying hl-collapsible__heading inside the header; header actions stay outside the heading; without it no heading element renders. A level outside 2 to 6 throws heading-level-invalid (level 1 is the page title).",
+    "Both projections emit the same element tree, classes and attributes for the same input: the Blazor-only hl-collapsible__titles and hl-collapsible__region aliases, which the stylesheet never defined, are gone, the root and content carry data-hl-state, the chevron carries fill=none, and an empty style attribute is not emitted. Only generated id values differ.",
     "Controlled open state is never mutated locally; uncontrolled state initializes once from defaultOpen.",
     "An enabled trigger activation emits the resulting open value exactly once; disabled state emits nothing and cannot toggle.",
     "The trigger is a native type=button with aria-expanded and aria-controls referencing one content region.",
@@ -17,9 +21,9 @@
     "Chevron direction is decorative and direction-safe; transitions become effectively immediate under reduced-motion preference.",
     "The contract owns no persistence, localization lookup, authorization, network access, or uncalled headless composition API."
   ],
-  "errors": [{"code":"title-required","when":"A projection is asked to render without a non-empty title."}],
+  "errors": [{"code":"title-required","when":"A projection is asked to render without a non-empty title."},{"code":"heading-level-invalid","when":"headingLevel is outside 2 to 6."}],
   "presentation": {"disposition":"required","gallery":"gallery/scenarios/hlp.ui.collapsible.json"},
   "cases": [
-    {"id":"collapsible.initial-closed"},{"id":"collapsible.default-open"},{"id":"collapsible.controlled-change"},{"id":"collapsible.disabled-noop"},{"id":"collapsible.relationships"},{"id":"collapsible.header-action-isolation"},{"id":"collapsible.subtitle"},{"id":"collapsible.host-attributes"},{"id":"collapsible.title-required"},{"id":"collapsible.projection-equivalence"}
+    {"id":"collapsible.initial-closed"},{"id":"collapsible.default-open"},{"id":"collapsible.controlled-change"},{"id":"collapsible.disabled-noop"},{"id":"collapsible.relationships"},{"id":"collapsible.header-action-isolation"},{"id":"collapsible.subtitle"},{"id":"collapsible.host-attributes"},{"id":"collapsible.title-required"},{"id":"collapsible.projection-equivalence"},{"id":"collapsible.title-content"},{"id":"collapsible.heading-level"},{"id":"collapsible.heading-level-invalid"},{"id":"collapsible.markup"},{"id":"collapsible.blank-subtitle"},{"id":"collapsible.boolean-title"}
   ]
 }
