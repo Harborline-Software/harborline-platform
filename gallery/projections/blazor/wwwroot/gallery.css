@@ -48,6 +48,7 @@ body:has(.hl-gallery-scene) {
   --hl-button-focus: var(--hl-focus);
   --hl-button-danger: #b42318;
   --hl-warning: #8a5a00;
+  --hl-accent-foreground: #111111;
   --hl-button-warning: var(--hl-warning);
   --hl-button-success: #0a7c3a;
 }
@@ -378,9 +379,7 @@ body:has(.hl-gallery-scene[data-theme="dark"]) {
   --hl-selected: #1d2d44;
   --hl-hover: #262626;
   --hl-warning: #fde68a;
-}
-
-.hl-gallery-scene[data-theme="dark"] {
+  --hl-accent-foreground: #f5f5f5;
   color-scheme: dark;
 }
 
