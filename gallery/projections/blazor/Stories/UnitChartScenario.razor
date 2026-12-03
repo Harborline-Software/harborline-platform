@@ -13,11 +13,11 @@
 @code {
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "unit-chart.large";
 
-  private sealed record Scene(string Title, string Blurb, string Prefix, string Noun, string Field, (string Category, int Count, UnitChartTone? Tone)[] Groups);
+  private sealed record SceneSpec(string Title, string Blurb, string Prefix, string Noun, string Field, (string Category, int Count, UnitChartTone? Tone)[] Groups);
 
   // The same groups and record names as UnitChart.stories.tsx, so both hosts draw the same field.
   private static readonly string[] Names = ["Ashby Hall", "Wren Hall", "Linden Hall", "Energy Centre", "Estates Store", "Grounds Depot", "Kestrel Library", "Elmwood Lab"];
-  private static readonly Dictionary<string, Scene> Scenes = new()
+  private static readonly Dictionary<string, SceneSpec> Scenes = new()
   {
     ["unit-chart.large"] = new("Large cells: buildings by condition", "Up to 40 records: large cells in rows of ten, severest condition first. Each cell opens its building.", "B", "buildings", "condition", [("Good", 14, UnitChartTone.Good), ("Fair", 10, UnitChartTone.Fair), ("Poor", 6, UnitChartTone.Poor), ("Critical", 3, UnitChartTone.Critical), ("Not recorded", 3, UnitChartTone.None)]),
     ["unit-chart.medium"] = new("Medium cells: work orders by status", "Up to 140 records in rows of twenty. Two statuses share a tone, so the second is hatched. The legend filters.", "WO", "work orders", "status", [("Overdue", 9, UnitChartTone.Critical), ("Open", 34, UnitChartTone.Fair), ("Waiting for parts", 12, UnitChartTone.Fair), ("Scheduled", 25, UnitChartTone.Good), ("Done", 40, UnitChartTone.Good)]),
@@ -28,13 +28,13 @@
 
   private string? filter;
   private string opened = string.Empty;
-  private Scene Scene => Scenes[ScenarioId];
+  private SceneSpec Scene => Scenes[ScenarioId];
   private bool Rtl => ScenarioId == "unit-chart.rtl-theme";
   private string By => Rtl ? $"{Scene.Noun} حسب {Scene.Field}" : $"{Scene.Noun} by {Scene.Field}";
   private List<UnitChartRecord> All => Records(Scene);
   private List<UnitChartRecord> Shown => filter is null ? All : All.Where(record => record.Category == filter).ToList();
 
-  private static List<UnitChartRecord> Records(Scene scene)
+  private static List<UnitChartRecord> Records(SceneSpec scene)
   {
     var n = 0;
     return scene.Groups.SelectMany(group => Enumerable.Range(0, group.Count).Select(_ =>
