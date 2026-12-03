@@ -13,49 +13,18 @@
   },
   "scenarios": [
     {
-      "id": "conversation-list.empty",
-      "name": "Empty state",
-      "surface": "empty",
-      "sourceCaseIds": [
-        "conversation-list.empty",
-        "conversation-list.optional-actions"
-      ],
-      "sourceQualityCaseIds": [
-        "conversation-list.quality.pattern",
-        "conversation-list.quality.reflow"
-      ],
-      "content": {
-        "blurb": "Empty state",
-        "environment": {
-          "locale": "en-US",
-          "direction": "ltr",
-          "theme": "light",
-          "catalog": {}
-        },
-        "props": {},
-        "state": {},
-        "body": [
-          {
-            "control": "raw",
-            "react": "<ConversationList conversations={empty?[]:rows} activeId=\"c1\" onSelect={()=>{}} onNew={()=>{}} onRename={()=>{}} onDelete={()=>{}} labels={rtl?{heading:'المحادثات',newConversation:'محادثة جديدة',empty:'لا توجد محادثات'}:undefined}/>",
-            "blazor": "<HarborlineConversationList Conversations=\"@(Empty?Array.Empty<ConversationSummary>():Rows)\" ActiveId=\"c1\" OnSelect=\"@(_=>{})\" OnNew=\"@(()=>{})\" OnRename=\"@(_=>{})\" OnDelete=\"@(_=>{})\" Labels=\"@Labels\"/>",
-            "rationale": "The closed descriptor vocabulary has no conversation-list, empty-state, list-row, active-row, timestamp, preview, or row-action control, so it cannot express the rendered empty ConversationList and its actions without losing structure and behavior."
-          }
-        ],
-        "footer": []
-      }
-    },
-    {
       "id": "conversation-list.rows",
-      "name": "Rows and active state",
-      "surface": "rows-active",
+      "name": "Threads",
+      "surface": "rows-current",
       "interaction": "keyboard",
       "sourceCaseIds": [
-        "conversation-list.rows",
-        "conversation-list.active",
+        "conversation-list.groups",
+        "conversation-list.current",
         "conversation-list.select",
-        "conversation-list.new",
-        "conversation-list.keyboard-order"
+        "conversation-list.parts",
+        "conversation-list.actions",
+        "conversation-list.keyboard-order",
+        "conversation-list.markup"
       ],
       "sourceQualityCaseIds": [
         "conversation-list.quality.pattern",
@@ -65,7 +34,7 @@
         "conversation-list.quality.formatting-boundary"
       ],
       "content": {
-        "blurb": "Rows and active state",
+        "blurb": "The Conversations navigator row: a record thread waiting on you, open and current.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -77,75 +46,56 @@
         "body": [
           {
             "control": "raw",
-            "react": "<ConversationList conversations={empty?[]:rows} activeId=\"c1\" onSelect={()=>{}} onNew={()=>{}} onRename={()=>{}} onDelete={()=>{}} labels={rtl?{heading:'المحادثات',newConversation:'محادثة جديدة',empty:'لا توجد محادثات'}:undefined}/>",
-            "blazor": "<HarborlineConversationList Conversations=\"@(Empty?Array.Empty<ConversationSummary>():Rows)\" ActiveId=\"c1\" OnSelect=\"@(_=>{})\" OnNew=\"@(()=>{})\" OnRename=\"@(_=>{})\" OnDelete=\"@(_=>{})\" Labels=\"@Labels\"/>",
-            "rationale": "The closed descriptor vocabulary has no conversation-list, list-row, active-row, timestamp, preview, or row-action control, so it cannot express the rendered rows, selection state, and actions without losing structure and behavior."
+            "react": "<ConversationList><ConversationListGroup heading=\"Waiting on you\"><ConversationListItem current state=\"waiting\" onSelect={()=>{}} actions={<IconButton aria-label=\"More for AHU-03\" variant=\"ghost\" size=\"sm\">{more}</IconButton>}><ConversationListIcon>{box}</ConversationListIcon><ConversationListTitle>AHU-03 · Air handling unit 3</ConversationListTitle><ConversationListTime>10:00 AM</ConversationListTime><ConversationListPreview>J. Kim: Morgan, can you look at AHU-03 before the noon walk-through?</ConversationListPreview></ConversationListItem></ConversationListGroup></ConversationList>",
+            "blazor": "<HarborlineConversationList><HarborlineConversationListGroup><Heading>Waiting on you</Heading><ChildContent><HarborlineConversationListItem Current State=\"ConversationState.Waiting\" OnSelect=\"@(()=>{})\" Actions=\"@More\"><HarborlineConversationListIcon>@Box</HarborlineConversationListIcon><HarborlineConversationListTitle>AHU-03 · Air handling unit 3</HarborlineConversationListTitle><HarborlineConversationListTime>10:00 AM</HarborlineConversationListTime><HarborlineConversationListPreview>J. Kim: Morgan, can you look at AHU-03 before the noon walk-through?</HarborlineConversationListPreview></HarborlineConversationListItem></ChildContent></HarborlineConversationListGroup></HarborlineConversationList>",
+            "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
           }
         ],
         "footer": []
       }
     },
     {
-      "id": "conversation-list.rename",
-      "name": "Rename workflow",
-      "surface": "rename",
-      "interaction": "keyboard",
+      "id": "conversation-list.states",
+      "name": "Waiting, unread and settled",
+      "surface": "states",
       "sourceCaseIds": [
-        "conversation-list.rename-commit",
-        "conversation-list.rename-cancel",
-        "conversation-list.rename-noop"
+        "conversation-list.state",
+        "conversation-list.status",
+        "conversation-list.unread",
+        "conversation-list.row-classes"
       ],
       "sourceQualityCaseIds": [
-        "conversation-list.quality.keyboard",
-        "conversation-list.quality.focus",
-        "conversation-list.quality.dismissal"
-      ],
-      "content": {
-        "blurb": "Rename workflow",
-        "environment": {
-          "locale": "en-US",
-          "direction": "ltr",
-          "theme": "light",
-          "catalog": {}
-        },
-        "inherits": "conversation-list.rows"
-      }
-    },
-    {
-      "id": "conversation-list.delete",
-      "name": "Confirmed delete workflow",
-      "surface": "delete-confirm",
-      "interaction": "keyboard",
-      "sourceCaseIds": [
-        "conversation-list.delete-confirm",
-        "conversation-list.delete-cancel"
-      ],
-      "sourceQualityCaseIds": [
-        "conversation-list.quality.keyboard",
-        "conversation-list.quality.focus",
-        "conversation-list.quality.dismissal",
+        "conversation-list.quality.pattern",
         "conversation-list.quality.forced-colors"
       ],
       "content": {
-        "blurb": "Confirmed delete workflow",
+        "blurb": "Every row state: waiting on you, unread with a count, open, and settled with its outcome.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
           "theme": "light",
           "catalog": {}
         },
-        "inherits": "conversation-list.rows"
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<ConversationList>{groups: Waiting on you (waiting, unreadCount 2), Active (unreadCount 3; open), Settled (state settled with a Status part)}</ConversationList>",
+            "blazor": "<HarborlineConversationList>@* Waiting on you (Waiting, UnreadCount 2), Active (UnreadCount 3; Open), Settled (Settled with a Status part) *@</HarborlineConversationList>",
+            "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
+          }
+        ],
+        "footer": []
       }
     },
     {
       "id": "conversation-list.locale-ar",
-      "name": "Arabic and expanded labels",
+      "name": "Arabic, right to left",
       "surface": "locale-ar",
       "interaction": "keyboard",
       "sourceCaseIds": [
-        "conversation-list.localization-rtl",
-        "conversation-list.rename-commit",
-        "conversation-list.delete-confirm"
+        "conversation-list.localization-rtl"
       ],
       "sourceQualityCaseIds": [
         "conversation-list.quality.locales",
@@ -153,22 +103,14 @@
         "conversation-list.quality.pseudo"
       ],
       "content": {
-        "blurb": "Arabic and expanded labels",
+        "blurb": "Arabic, right to left",
         "environment": {
           "locale": "ar-SA",
           "direction": "rtl",
           "theme": "light",
           "catalog": {}
         },
-        "inherits": "conversation-list.rows",
-        "body": [
-          {
-            "control": "raw",
-            "react": "<ConversationList conversations={empty?[]:rows} activeId=\"c1\" onSelect={()=>{}} onNew={()=>{}} onRename={()=>{}} onDelete={()=>{}} labels={rtl?{heading:'المحادثات',newConversation:'محادثة جديدة',empty:'لا توجد محادثات'}:undefined}/>",
-            "blazor": "<HarborlineConversationList Conversations=\"@(Empty?Array.Empty<ConversationSummary>():Rows)\" ActiveId=\"c1\" OnSelect=\"@(_=>{})\" OnNew=\"@(()=>{})\" OnRename=\"@(_=>{})\" OnDelete=\"@(_=>{})\" Labels=\"@Labels\"/>",
-            "rationale": "The closed descriptor vocabulary has no conversation-list, list-row, active-row, timestamp, preview, or row-action control, so it cannot express the rendered RTL list, Arabic labels, rows, and actions without losing structure and behavior."
-          }
-        ]
+        "inherits": "conversation-list.states"
       }
     },
     {
@@ -182,14 +124,14 @@
         "conversation-list.quality.pattern"
       ],
       "content": {
-        "blurb": "Input validation",
+        "blurb": "A negative unread count and a group without a heading are rejected; the story shows the valid list beside the rejected codes.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
           "theme": "light",
           "catalog": {}
         },
-        "inherits": "conversation-list.rows"
+        "inherits": "conversation-list.states"
       }
     },
     {
@@ -197,9 +139,10 @@
       "name": "Light theme",
       "surface": "theme-light",
       "sourceCaseIds": [
-        "conversation-list.rows",
-        "conversation-list.active",
-        "conversation-list.delete-confirm"
+        "conversation-list.groups",
+        "conversation-list.current",
+        "conversation-list.state",
+        "conversation-list.unread"
       ],
       "sourceQualityCaseIds": [
         "conversation-list.quality.themes",
@@ -216,7 +159,7 @@
           "theme": "light",
           "catalog": {}
         },
-        "inherits": "conversation-list.rows"
+        "inherits": "conversation-list.states"
       }
     },
     {
@@ -224,9 +167,10 @@
       "name": "Dark theme",
       "surface": "theme-dark",
       "sourceCaseIds": [
-        "conversation-list.rows",
-        "conversation-list.active",
-        "conversation-list.delete-confirm"
+        "conversation-list.groups",
+        "conversation-list.current",
+        "conversation-list.state",
+        "conversation-list.unread"
       ],
       "sourceQualityCaseIds": [
         "conversation-list.quality.themes",
@@ -243,7 +187,7 @@
           "theme": "dark",
           "catalog": {}
         },
-        "inherits": "conversation-list.rows"
+        "inherits": "conversation-list.states"
       }
     },
     {
@@ -251,12 +195,12 @@
       "name": "Content resilience",
       "surface": "long-content",
       "sourceCaseIds": [
-        "conversation-list.rows",
-        "conversation-list.optional-actions"
+        "conversation-list.parts",
+        "conversation-list.unread"
       ],
       "sourceQualityCaseIds": [],
       "content": {
-        "blurb": "Conversation rows carry a long title, grouped large number, escaped hostile preview, unusual name with diacritics, and one missing optional preview.",
+        "blurb": "A long title clamps to two lines, a long preview ellipsizes to one, and a large unread count stays on one line.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -268,9 +212,9 @@
         "body": [
           {
             "control": "raw",
-            "react": "<ConversationList conversations={[{id:'c1',title:'Awaiting third-party structural certification review',timestamp:'1,284,905 records',preview:'Bay 4 <grid C-7> & 8'},{id:'c2',title:'Ordnance Survey — Niño Ångström',timestamp:'Yesterday'}]} activeId=\"c1\" onSelect={()=>{}} onNew={()=>{}} onRename={()=>{}} onDelete={()=>{}}/>",
-            "blazor": "<HarborlineConversationList Conversations=\"ContentRows\" ActiveId=\"c1\" OnSelect=\"@(_=>{})\" OnNew=\"@(()=>{})\" OnRename=\"@(_=>{})\" OnDelete=\"@(_=>{})\"/>\n@code { private static readonly IReadOnlyList<ConversationSummary> ContentRows=[new(\"c1\",\"Awaiting third-party structural certification review\",\"1,284,905 records\",\"Bay 4 <grid C-7> & 8\"),new(\"c2\",\"Ordnance Survey — Niño Ångström\",\"Yesterday\")]; }",
-            "rationale": "The closed descriptor vocabulary cannot express conversation rows with optional previews and hostile-but-valid text without losing list structure and actions."
+            "react": "<ConversationList>{one row with a 120-character title, a long preview, and unreadCount 128}</ConversationList>",
+            "blazor": "<HarborlineConversationList>@* one row with a 120-character title, a long preview, and UnreadCount 128 *@</HarborlineConversationList>",
+            "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
           }
         ],
         "footer": []

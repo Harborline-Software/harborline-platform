@@ -20,6 +20,9 @@ import {
   Collapsible,
   ContextMenu,
   ConversationList,
+  ConversationListGroup,
+  ConversationListItem,
+  ConversationListTitle,
   DateField,
   DateTimeField,
   DataExportButton,
@@ -210,16 +213,17 @@ const waveThreeTwoUi = renderToStaticMarkup(React.createElement('div', null,
     entries: [{ id: 'created', actor: 'Morgan', action: 'created the inspection', timestamp: 'Today', machineTimestamp: '2026-08-10T12:00:00Z' }],
   }),
   React.createElement(Chip, { removable: true, text: 'North Pier', onRemove() {} }),
-  React.createElement(ConversationList, {
-    conversations: [{ id: 'inspection-42', title: 'Inspection 42', timestamp: 'Today', preview: 'North Pier' }],
-    activeId: 'inspection-42',
-    onSelect() {},
-  }),
+  React.createElement(ConversationList, null,
+    React.createElement(ConversationListGroup, { heading: 'North Pier' },
+      React.createElement(ConversationListItem, { current: true, state: 'waiting', unreadCount: 2, onSelect() {} },
+        React.createElement(ConversationListTitle, null, 'Inspection 42')))),
 ))
 assert.match(waveThreeTwoUi, /aria-haspopup="menu"/)
 assert.match(waveThreeTwoUi, /Inspection activity/)
 assert.match(waveThreeTwoUi, /North Pier/)
 assert.match(waveThreeTwoUi, /aria-current="true"/)
+assert.match(waveThreeTwoUi, /hl-conversation-list__item--waiting/)
+assert.match(waveThreeTwoUi, /2 unread/)
 assert.equal(typeof useNavCollapsed, 'function')
 assert.equal(typeof useScrollAffordance, 'function')
 assert.equal(typeof handleScrollAffordanceKeyDown, 'function')
