@@ -6,7 +6,6 @@ const preview: Preview = {
   parameters: {
     layout: 'centered',
     controls: { expanded: true },
-    options: { storySort: { order: ['Platform', ['Button', 'Context Menu', 'Error Card', 'Loading State']] } },
     a11y: { test: 'error' },
   },
 }

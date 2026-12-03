@@ -110,6 +110,8 @@ if (typeof(HarborlineSheet).Assembly != typeof(HarborlineButton).Assembly
     throw new InvalidOperationException("App-essential wave-02-04 Blazor UI surfaces are not packaged with the aggregate projection.");
 if (typeof(HarborlineAlert).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineBadge).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineStat).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineStatCaption).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineDataExportButton).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineSpinner).Assembly != typeof(HarborlineButton).Assembly)
     throw new InvalidOperationException("App-essential wave-03-01 Blazor UI surfaces are not packaged with the aggregate projection.");
@@ -207,6 +209,9 @@ if (!packedScroll.CanScroll || packedScroll.AnnouncementArguments["total"] != 12
 if (Enum.GetNames<AlertVariant>() is not ["Info", "Success", "Warning", "Error"]
     || Enum.GetNames<BadgeAppearance>() is not ["Solid", "Subtle", "Outline"]
     || Enum.GetNames<BadgeShape>() is not ["Rounded", "Pill", "Square"]
+    || Enum.GetNames<StatSize>() is not ["Md", "Lg"]
+    || Enum.GetNames<StatDirection>() is not ["None", "Up", "Down", "Flat"]
+    || Enum.GetNames<StatTone>() is not ["Neutral", "Success", "Warning", "Danger"]
     || Enum.GetNames<ExportFormat>() is not ["Csv", "Xlsx", "Pdf", "Json", "Md"]
     || Enum.GetNames<SpinnerType>() is not ["Ring", "Converging"])
     throw new InvalidOperationException("Packed wave-03-01 component vocabulary changed.");
