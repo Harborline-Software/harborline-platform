@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Button } from '@harborline-platform/hlp.ui.button'
 import { cn } from '@harborline-platform/hlp.ui.cn'
 import { FormField } from '@harborline-platform/hlp.ui.form-field'
+import { FormFieldContext, useFormFieldContext } from '@harborline-platform/hlp.ui.form-field-context'
 import {
   resolveText,
   type ContentNode,
@@ -249,10 +250,25 @@ function usePlacedNotes(path: ValuePath): PlacedNotes {
   return React.useContext(PlacementContext).get(pointerOf(path)) ?? NO_NOTES
 }
 
-function Notes({ notes }: { notes: readonly ValidationError[] }) {
+function noteId(name: string, index: number): string {
+  return `${name}-note-${index}`
+}
+
+function Notes({ notes, describes }: { notes: readonly ValidationError[]; describes?: string }) {
   return <>{notes.map((note, index) => (
-    <p className="hl-schema-form__note" data-severity={note.severity ?? 'error'} key={`${index}:${note.message}`}>{note.message}</p>
+    <p className="hl-schema-form__note" data-severity={note.severity ?? 'error'} id={describes === undefined ? undefined : noteId(describes, index)} key={`${index}:${note.message}`}>{note.message}</p>
   ))}</>
+}
+
+/**
+ * Each note at a field describes its control after the form field's hint and error. Always
+ * rendered, so a note appearing never remounts the control under the caret.
+ */
+function DescribedByNotes({ name, count, children }: { name: string; count: number; children: React.ReactNode }) {
+  const outer = useFormFieldContext()
+  const describedBy = [outer.describedBy, ...Array.from({ length: count }, (_, index) => noteId(name, index))].filter(Boolean).join(' ') || undefined
+  const value = React.useMemo(() => ({ ...outer, describedBy }), [outer, describedBy])
+  return <FormFieldContext.Provider value={value}>{children}</FormFieldContext.Provider>
 }
 
 function unavailableControl(args: ControlArgs, hint: string): React.ReactElement {
@@ -421,9 +437,9 @@ const SchemaField = React.memo(function SchemaField({
       name={field.name}
       required={required}
     >
-      {control}
+      <DescribedByNotes count={notes.length} name={field.name}>{control}</DescribedByNotes>
       {field.presentation ? <Presentation chain={chain} value={field.presentation} /> : null}
-      <Notes notes={notes} />
+      <Notes describes={field.name} notes={notes} />
     </FormField>
   )
 }, equalSchemaFieldProps)

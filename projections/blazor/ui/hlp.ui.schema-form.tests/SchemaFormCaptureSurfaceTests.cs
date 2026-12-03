@@ -191,6 +191,18 @@ public sealed class SchemaFormCaptureSurfaceTests : BunitContext
         Assert.Empty(cut.FindAll(".hl-schema-form__note"));
     }
 
+    [Fact]
+    public void A_note_at_a_field_describes_its_control()
+    {
+        var cut = Render<HarborlineSchemaForm>(parameters => parameters
+            .Add(component => component.View, Form([Section("s", [Field("name", "Name") with { HelpText = Text("Shown on the board") }])]))
+            .Add(component => component.InitialValues, new Dictionary<string, object?> { ["name"] = "Room" })
+            .Add(component => component.Validation, new SchemaFormValidationResult(true, [new("/name", "Name is unusually long", Severity: "warn")]))
+            .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+        Assert.Equal("name-hint name-note-0", cut.Find("input[name='name']").GetAttribute("aria-describedby"));
+        Assert.Equal("Name is unusually long", cut.Find("#name-note-0").TextContent);
+    }
+
     [Fact(DisplayName = "schema-form.intent-action")]
     public void Intent_actions_follow_the_host_action_state()
     {
