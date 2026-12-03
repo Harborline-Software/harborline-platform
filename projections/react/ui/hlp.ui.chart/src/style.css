@@ -10,6 +10,12 @@
   --hl-chart-series-4: var(--hl-chart-accent-4, #00745a);
   --hl-chart-series-5: var(--hl-chart-accent-5, #b42318);
   --hl-chart-series-6: var(--hl-chart-accent-6, #334155);
+  --hl-chart-tone-danger: var(--hl-danger, #b42318);
+  --hl-chart-tone-warning: var(--hl-warning, #8a5a00);
+  --hl-chart-tone-neutral: var(--hl-muted-foreground, #475569);
+  --hl-chart-tone-info: var(--hl-primary, #0f62fe);
+  --hl-chart-tone-success: var(--hl-success, #0a7c3a);
+  --hl-chart-tone-accent: var(--hl-chart-series-3);
 }
 
 .hl-chart {
@@ -362,6 +368,17 @@
   inline-size: 0.625rem;
 }
 
+.hl-chart .hl-chart__segment[data-fill='hatched'],
+.hl-chart .hl-chart__legend-key[data-fill='hatched'] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 2.5px, color-mix(in srgb, var(--hl-chart-surface) 75%, transparent) 2.5px 4.5px);
+}
+
+.hl-chart .hl-chart__segment[data-fill='dotted'],
+.hl-chart .hl-chart__legend-key[data-fill='dotted'] {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--hl-chart-surface) 75%, transparent) 1px, transparent 1.5px);
+  background-size: 4px 4px;
+}
+
 .hl-chart__legend-value {
   font-variant-numeric: tabular-nums;
   font-weight: 650;
@@ -467,6 +484,12 @@
   --hl-chart-series-4: var(--hl-chart-accent-4, #5ee0bd);
   --hl-chart-series-5: var(--hl-chart-accent-5, #ff9b94);
   --hl-chart-series-6: var(--hl-chart-accent-6, #d5deed);
+  --hl-chart-tone-danger: var(--hl-danger, #ff8a80);
+  --hl-chart-tone-warning: var(--hl-warning, #fde68a);
+  --hl-chart-tone-neutral: var(--hl-muted-foreground, #cbd5e1);
+  --hl-chart-tone-info: var(--hl-primary, #7ab8ff);
+  --hl-chart-tone-success: var(--hl-success, #5dd98a);
+  --hl-chart-tone-accent: var(--hl-chart-series-3);
 }
 
 .hl-chart[data-motion='disabled'] .hl-chart__line,

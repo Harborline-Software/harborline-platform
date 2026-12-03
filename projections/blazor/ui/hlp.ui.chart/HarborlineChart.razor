@@ -63,7 +63,7 @@
             <svg aria-hidden="true" class="hl-chart__graphic" focusable="false" viewBox="@(Compact ? "202 42 236 236" : "0 0 640 320")">
                 @foreach (var slice in DonutPaths(donut))
                 {
-                    <path class="hl-chart__slice" d="@slice.Path" data-slice="@slice.Slice.Label" style="@SeriesStyle(slice.Index)">
+                    <path class="hl-chart__slice" d="@slice.Path" data-slice="@slice.Slice.Label" data-tone="@ToneOf(slice.Slice)" style="@SliceStyle(slice.Slice, slice.Index)">
                         @if (ShowTooltip)
                         {
                             <title>@($"{slice.Slice.Label} · {FormatValue(slice.Slice.Value ?? 0)}")</title>
@@ -118,7 +118,7 @@
                     var slice = segmented.Slices[index];
                     if (slice.Value is double share && share > 0)
                     {
-                        <span class="hl-chart__segment" data-slice="@slice.Label" style="@($"{SeriesStyle(index)};--hl-chart-share:{Decimal(share)}")"
+                        <span class="hl-chart__segment" data-fill="@PatternOf(slice)" data-slice="@slice.Label" data-tone="@ToneOf(slice)" style="@($"{SliceStyle(slice, index)};--hl-chart-share:{Decimal(share)}")"
                               title="@(ShowTooltip ? $"{slice.Label} · {FormatValue(share)}" : null)"></span>
                     }
                 }
@@ -133,7 +133,7 @@
             {
                 var entry = LegendEntries[index];
                 <li class="hl-chart__legend-item">
-                    <span aria-hidden="true" class="hl-chart__legend-key" data-pattern="@(index % 3)" style="@SeriesStyle(index)"></span>
+                    <span aria-hidden="true" class="hl-chart__legend-key" data-fill="@PatternOf(entry.Slice)" data-pattern="@(index % 3)" data-tone="@ToneOf(entry.Slice)" style="@SliceStyle(entry.Slice, index)"></span>
                     <span>@if (entry.Value is double legendValue){<b class="hl-chart__legend-value">@FormatValue(legendValue)</b>@(" ")}@entry.Label</span>
                 </li>
             }
@@ -195,12 +195,13 @@
         _ => false
     };
     private string EmptyText => FirstNonblank(Empty, Resolve("charts.empty")) ?? "No data to display";
-    private IReadOnlyList<(string Label, double? Value)> LegendEntries => Definition switch
+    // Slice is the slice behind a legend entry, for its tone and pattern; line and bar entries have none.
+    private IReadOnlyList<(string Label, double? Value, DonutChartSlice? Slice)> LegendEntries => Definition switch
     {
-        LineChartDefinition line => line.Series.Select(series => (series.Name, (double?)null)).ToArray(),
-        DonutChartDefinition donut => donut.Slices.Select(slice => (slice.Label, (double?)null)).ToArray(),
-        BarChartDefinition bar => bar.Series.Select(series => (series.Name, (double?)null)).ToArray(),
-        SegmentedChartDefinition segmented => segmented.Slices.Select(slice => (slice.Label, slice.Value)).ToArray(),
+        LineChartDefinition line => line.Series.Select(series => (series.Name, (double?)null, (DonutChartSlice?)null)).ToArray(),
+        DonutChartDefinition donut => donut.Slices.Select(slice => (slice.Label, (double?)null, (DonutChartSlice?)(slice with { Pattern = null }))).ToArray(),
+        BarChartDefinition bar => bar.Series.Select(series => (series.Name, (double?)null, (DonutChartSlice?)null)).ToArray(),
+        SegmentedChartDefinition segmented => segmented.Slices.Select(slice => (slice.Label, slice.Value, (DonutChartSlice?)slice)).ToArray(),
         _ => []
     };
 
@@ -241,6 +242,11 @@
     private string Translate(string key, string fallback) => LocaleContext?.ResolveString(key, instanceOverride: fallback) ?? fallback;
     // Catalog first, then the caller's default: ResolveString echoes the key when nothing carries it.
     private string? Resolve(string key) => LocaleContext?.ResolveString(key) is {} value && value != key ? value : null;
+    // A toned slice takes its tone's colour from the platform tone tokens; an untoned slice keeps the categorical colour
+    // of its position, so toning one slice never repaints the others.
+    private static string? ToneOf(DonutChartSlice? slice) => slice?.Tone is { } tone && Enum.IsDefined(tone) ? tone.ToString().ToLowerInvariant() : null;
+    private static string? PatternOf(DonutChartSlice? slice) => slice?.Pattern is { } pattern && Enum.IsDefined(pattern) ? pattern.ToString().ToLowerInvariant() : null;
+    private static string SliceStyle(DonutChartSlice? slice, int index) => ToneOf(slice) is { } tone ? $"--hl-chart-series:var(--hl-chart-tone-{tone})" : SeriesStyle(index);
     private static string SeriesStyle(int index) => $"--hl-chart-series:var(--hl-chart-series-{index % 6 + 1})";
     private static string? StrokeDashArray(int index) => (index % 3) switch { 1 => "0.04 0.02", 2 => "0.01 0.015", _ => null };
     private static bool ShowPoints(LineChartDefinition definition) => definition.Categories.Count * definition.Series.Count <= 1_000;

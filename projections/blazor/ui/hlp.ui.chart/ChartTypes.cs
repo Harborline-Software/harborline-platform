@@ -11,8 +11,43 @@ public sealed record LineChartDefinition(
     IReadOnlyList<string> Categories,
     IReadOnlyList<LineChartSeries> Series) : ChartDefinition;
 
-/// <summary>One slice of a donut chart: its label and value, empty when there is no value.</summary>
-public sealed record DonutChartSlice(string Label, double? Value);
+/// <summary>One slice of a donut, segmented bar or other part-of-whole chart: its label and value, empty when there is no value.</summary>
+public sealed record DonutChartSlice(string Label, double? Value)
+{
+    /// <summary>The tone the slice stands for; a toned slice takes that tone's colour instead of its positional one.</summary>
+    public ChartTone? Tone { get; init; }
+
+    /// <summary>A fill that tells a segmented part apart without colour; the donut has no pattern fill.</summary>
+    public ChartPattern? Pattern { get; init; }
+}
+
+/// <summary>The platform's canonical tone list for chart slices.</summary>
+public enum ChartTone
+{
+    /// <summary>Something has failed or needs action now.</summary>
+    Danger,
+    /// <summary>Something needs attention soon.</summary>
+    Warning,
+    /// <summary>No judgement either way.</summary>
+    Neutral,
+    /// <summary>Informational, such as work under way.</summary>
+    Info,
+    /// <summary>Done or healthy.</summary>
+    Success,
+    /// <summary>Highlighted for attention without a judgement.</summary>
+    Accent
+}
+
+/// <summary>A fill that tells a segmented part apart without colour.</summary>
+public enum ChartPattern
+{
+    /// <summary>A plain fill.</summary>
+    Solid,
+    /// <summary>Diagonal hatching over the colour.</summary>
+    Hatched,
+    /// <summary>A dot grid over the colour.</summary>
+    Dotted
+}
 
 /// <summary>Data for a donut chart: the slices to draw.</summary>
 public sealed record DonutChartDefinition(

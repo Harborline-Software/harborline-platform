@@ -22,9 +22,18 @@ export interface LineChartDefinition extends ChartDefinitionBase {
   readonly series: readonly ChartLineSeries[]
 }
 
+/** The platform's canonical tone list; a toned slice takes that tone's colour instead of its positional one. */
+export type ChartTone = 'danger' | 'warning' | 'neutral' | 'info' | 'success' | 'accent'
+
+/** A fill that tells a segmented part apart without colour. */
+export type ChartPattern = 'solid' | 'hatched' | 'dotted'
+
 export interface DonutChartSlice {
   readonly label: string
   readonly value: ChartValue
+  readonly tone?: ChartTone
+  /** Drawn by segmented parts and their legend swatches; the donut has no pattern fill. */
+  readonly pattern?: ChartPattern
 }
 
 export interface DonutChartDefinition extends ChartDefinitionBase {

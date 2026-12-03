@@ -919,7 +919,7 @@
         "chart.quality.contrast"
       ],
       "content": {
-        "blurb": "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count.",
+        "blurb": "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count; status parts take the platform tones and a pattern, untoned parts keep the categorical colours.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -953,14 +953,43 @@
                 "value": 92
               }
             ]
+          },
+          "workStatus": {
+            "kind": "segmented",
+            "accessibleName": "30 records by work status",
+            "title": "30 records by work status",
+            "slices": [
+              {
+                "label": "No work order",
+                "value": 8,
+                "tone": "danger",
+                "pattern": "hatched"
+              },
+              {
+                "label": "Open",
+                "value": 1,
+                "tone": "warning",
+                "pattern": "dotted"
+              },
+              {
+                "label": "Not started",
+                "value": 18,
+                "tone": "neutral"
+              },
+              {
+                "label": "In progress",
+                "value": 3,
+                "tone": "info"
+              }
+            ]
           }
         },
         "state": {},
         "body": [
           {
             "control": "raw",
-            "react": "<Chart definition={distribution} />",
-            "blazor": "<HarborlineChart Definition=\"@Distribution\" Title=\"1,212 records by building system\" />",
+            "react": "<Chart definition={workStatus} /><Chart definition={distribution} />",
+            "blazor": "<HarborlineChart Definition=\"@WorkStatus\" Title=\"30 records by work status\" /><HarborlineChart Definition=\"@Distribution\" Title=\"1,212 records by building system\" />",
             "rationale": "The closed control vocabulary has no chart control and cannot express a part-of-whole bar with its legend and accessible data table."
           }
         ],

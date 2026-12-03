@@ -41,7 +41,7 @@ const copy: Record<ScenarioId, [string, string]> = {
   'chart.theme-dark': ['Dark theme and reduced motion', 'The same definition remains readable with dark tokens and motion disabled.'],
   'chart.bar-campus': ['Horizontal bars by campus', 'Long category labels sit beside horizontal bars on one zero-based scale.'],
   'chart.bar-years': ['Year columns with a budget line', 'Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum.'],
-  'chart.segmented': ['Segmented distribution', 'One whole split into parts in caller order, with a legend that pairs each swatch and name with its count.'],
+  'chart.segmented': ['Segmented distribution', 'One whole split into parts in caller order, with a legend that pairs each swatch and name with its count; status parts take the platform tones and a pattern, untoned parts keep the categorical colours.'],
   'chart.compact': ['Compact sparklines and donut', 'Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology.'],
 }
 
@@ -113,6 +113,18 @@ const multiples: [string, number[]][] = [
   ['Kestrel Learning Campus', [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2]], ['Southgate Campus', [4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
   ['Lakeside Campus', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], ['Northfield Campus', [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]],
 ]
+
+const workStatus: ChartDefinition = {
+  kind: 'segmented',
+  accessibleName: '30 records by work status',
+  title: '30 records by work status',
+  slices: [
+    { label: 'No work order', value: 8, tone: 'danger', pattern: 'hatched' },
+    { label: 'Open', value: 1, tone: 'warning', pattern: 'dotted' },
+    { label: 'Not started', value: 18, tone: 'neutral' },
+    { label: 'In progress', value: 3, tone: 'info' },
+  ],
+}
 
 const distribution: ChartDefinition = {
   kind: 'segmented',
@@ -268,7 +280,7 @@ function ChartScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   else if (scenarioId === 'chart.large-data') content = <LargeDataChart />
   else if (scenarioId === 'chart.bar-campus') content = <Chart definition={campusBars} />
   else if (scenarioId === 'chart.bar-years') content = <YearColumns />
-  else if (scenarioId === 'chart.segmented') content = <Chart definition={distribution} />
+  else if (scenarioId === 'chart.segmented') content = <div style={{ display: 'grid', gap: 16 }}><Chart definition={workStatus} /><Chart definition={distribution} /></div>
   else if (scenarioId === 'chart.compact') content = <CompactCharts />
   else if (scenarioId.startsWith('chart.locale-')) content = <Chart definition={localizedDefinition(scenarioId)} />
   else content = <Chart definition={{ ...occupancy, motion: scenarioId === 'chart.theme-dark' ? 'disabled' : 'host' }} />

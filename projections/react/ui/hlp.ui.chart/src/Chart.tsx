@@ -7,8 +7,10 @@ import type {
   ChartDefinition,
   ChartLineSeries,
   ChartMotionIntent,
+  ChartPattern,
   ChartProps,
   ChartSize,
+  ChartTone,
   ChartValue,
   DonutChartSlice,
   LineChartDefinition,
@@ -34,6 +36,24 @@ function effectiveMotion(definition: ChartDefinition): ChartMotionIntent {
 
 function seriesStyle(index: number): React.CSSProperties {
   return { '--hl-chart-series': `var(--hl-chart-series-${index % SERIES_COLORS + 1})` } as React.CSSProperties
+}
+
+const TONES: ReadonlySet<string> = new Set<ChartTone>(['danger', 'warning', 'neutral', 'info', 'success', 'accent'])
+const PATTERNS: ReadonlySet<string> = new Set<ChartPattern>(['solid', 'hatched', 'dotted'])
+
+// A slice's tone or pattern when it names a known one; anything else keeps the positional colour and a solid fill.
+function toneOf(slice: { readonly tone?: ChartTone } | undefined): ChartTone | undefined {
+  return slice?.tone !== undefined && TONES.has(slice.tone) ? slice.tone : undefined
+}
+
+function patternOf(slice: { readonly pattern?: ChartPattern } | undefined): ChartPattern | undefined {
+  return slice?.pattern !== undefined && PATTERNS.has(slice.pattern) ? slice.pattern : undefined
+}
+
+// A toned slice takes its tone's colour from the platform tone tokens; an untoned slice keeps the categorical colour
+// of its position, so toning one slice never repaints the others.
+function sliceStyle(tone: ChartTone | undefined, index: number): React.CSSProperties {
+  return tone ? { '--hl-chart-series': `var(--hl-chart-tone-${tone})` } as React.CSSProperties : seriesStyle(index)
 }
 
 // Lengths along a zero-based scale, as text with at most three decimals; Blazor writes the same text.
@@ -189,8 +209,9 @@ function DonutGraphic({
             className="hl-chart__slice"
             d={donutPath(start, end)}
             data-slice={slice.label}
+            data-tone={toneOf(slice)}
             key={`${slice.label}-${index}`}
-            style={seriesStyle(index)}
+            style={sliceStyle(toneOf(slice), index)}
           >
             {tooltip ? <title>{`${slice.label} · ${formatNumber(slice.value ?? 0)}`}</title> : null}
           </path>
@@ -272,9 +293,11 @@ function SegmentedGraphic({
       {slices.map((slice, index) => slice.value === null || slice.value <= 0 ? null : (
         <span
           className="hl-chart__segment"
+          data-fill={patternOf(slice)}
           data-slice={slice.label}
+          data-tone={toneOf(slice)}
           key={`${slice.label}-${index}`}
-          style={{ ...seriesStyle(index), '--hl-chart-share': decimal(slice.value) } as React.CSSProperties}
+          style={{ ...sliceStyle(toneOf(slice), index), '--hl-chart-share': decimal(slice.value) } as React.CSSProperties}
           title={tooltip ? `${slice.label} · ${formatNumber(slice.value)}` : undefined}
         />
       ))}
@@ -305,17 +328,17 @@ function EmptyGraphic({ text }: { text: string }) {
 
 // A segmented legend pairs each part's swatch and name with its value, since the parts print none.
 function Legend({ definition, formatNumber }: { definition: ChartDefinition; formatNumber: (value: number) => string }) {
-  const entries: readonly { label: string; value?: ChartValue }[] = definition.kind === 'segmented'
+  const entries: readonly { label: string; value?: ChartValue; tone?: ChartTone; pattern?: ChartPattern }[] = definition.kind === 'segmented'
     ? definition.slices
     : definition.kind === 'donut'
-      ? definition.slices.map(slice => ({ label: slice.label }))
+      ? definition.slices.map(slice => ({ label: slice.label, tone: slice.tone }))
       : definition.series.map(series => ({ label: series.name }))
   return (
     <ul className="hl-chart__legend" data-chart-legend="visible">
-      {entries.map(({ label, value }, index) => (
-        <li className="hl-chart__legend-item" key={`${label}-${index}`}>
-          <span aria-hidden="true" className="hl-chart__legend-key" data-pattern={index % 3} style={seriesStyle(index)} />
-          <span>{value == null ? null : <><b className="hl-chart__legend-value">{formatNumber(value)}</b>{' '}</>}{label}</span>
+      {entries.map((entry, index) => (
+        <li className="hl-chart__legend-item" key={`${entry.label}-${index}`}>
+          <span aria-hidden="true" className="hl-chart__legend-key" data-fill={patternOf(entry)} data-pattern={index % 3} data-tone={toneOf(entry)} style={sliceStyle(toneOf(entry), index)} />
+          <span>{entry.value == null ? null : <><b className="hl-chart__legend-value">{formatNumber(entry.value)}</b>{' '}</>}{entry.label}</span>
         </li>
       ))}
     </ul>

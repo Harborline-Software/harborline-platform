@@ -56,7 +56,10 @@
       }
       else if (ScenarioId == "chart.segmented")
       {
-        <HarborlineChart Definition="@Distribution" AccessibleName="1,212 records by building system" Title="1,212 records by building system" />
+        <div style="display:grid;gap:16px">
+          <HarborlineChart Definition="@WorkStatus" AccessibleName="30 records by work status" Title="30 records by work status" />
+          <HarborlineChart Definition="@Distribution" AccessibleName="1,212 records by building system" Title="1,212 records by building system" />
+        </div>
       }
       else if (ScenarioId == "chart.compact")
       {
@@ -114,7 +117,7 @@
       ["chart.theme-dark"] = ("Dark theme and reduced motion", "The same definition remains readable with dark tokens and motion disabled."),
       ["chart.bar-campus"] = ("Horizontal bars by campus", "Long category labels sit beside horizontal bars on one zero-based scale."),
       ["chart.bar-years"] = ("Year columns with a budget line", "Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum."),
-      ["chart.segmented"] = ("Segmented distribution", "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count."),
+      ["chart.segmented"] = ("Segmented distribution", "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count; status parts take the platform tones and a pattern, untoned parts keep the categorical colours."),
       ["chart.compact"] = ("Compact sparklines and donut", "Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology."),
     };
 
@@ -145,6 +148,14 @@
     ("Kestrel Learning Campus", [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2]), ("Southgate Campus", [4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     ("Lakeside Campus", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), ("Northfield Campus", [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]),
   ];
+
+  private static readonly SegmentedChartDefinition WorkStatus = new(
+  [
+    new("No work order", 8) { Tone = ChartTone.Danger, Pattern = ChartPattern.Hatched },
+    new("Open", 1) { Tone = ChartTone.Warning, Pattern = ChartPattern.Dotted },
+    new("Not started", 18) { Tone = ChartTone.Neutral },
+    new("In progress", 3) { Tone = ChartTone.Info },
+  ]);
 
   private static readonly SegmentedChartDefinition Distribution = new(
     [new("Mechanical", 412), new("Envelope", 318), new("Electrical", 236), new("Plumbing", 154), new("Site", 92)]);
