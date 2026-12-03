@@ -14,7 +14,8 @@ import {recordVerdict, recordsRoot} from '../gates/design-review.mjs'
 // is not the migration's business: since PR 622 a record whose module surface has changed reads as expired and is reported,
 // never a merge failure, so the expected status per module is a literal here.
 const migratedCorpus = {
-  'hlp.ui.card': {component: 'Card', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'PASS'},
+  // T-1317: the Card Blueprint story changed Card's stories, so its approval now reads as expired until re-reviewed.
+  'hlp.ui.card': {component: 'Card', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'EXPIRED'},
   'hlp.ui.collapsible': {component: 'Collapsible', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'EXPIRED'},
   'hlp.ui.page': {component: 'Page', pin: 'e4c44eca8918b135e2dcd36060a8e8582d336f89', status: 'PASS'},
   'hlp.ui.separator': {component: 'Separator', pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', status: 'PASS'},
@@ -54,7 +55,8 @@ test('migrated corpus records keep their module identity, and a changed surface 
       assert.equal(diagnostic.recordedReference.revision, diagnostic.revision)
     } else {
       assert.match(diagnostic.verdict[1], /^verdict EXPIRED: /, `${moduleId} reads as expired`)
-      assert.ok(diagnostic.verdict[1].includes(moduleId), 'the expiry names the changed surface')
+      // The expiry names the changed files: the module's folder, or its stories (<Component>.stories.*).
+      assert.ok(diagnostic.verdict[1].includes(moduleId) || diagnostic.verdict[1].includes(`/${expected.component}.stories.`), 'the expiry names the changed surface')
       assert.notDeepEqual(diagnostic.recordedReference.surface, diagnostic.surface)
     }
   }

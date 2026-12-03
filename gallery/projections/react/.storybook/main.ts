@@ -7,7 +7,8 @@ const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(ts|tsx)'],
   addons: ['@storybook/addon-a11y'],
   // The blend gallery's preview relay (gallery/README.md, "Blend gallery"); preview-head.html loads it.
-  staticDirs: [{ from: '../../../blend/relay', to: '/blend' }],
+  // T-1317: the component Blueprint page's shared script, stylesheet and generated data (gallery/blueprint).
+  staticDirs: [{ from: '../../../blend/relay', to: '/blend' }, { from: '../../../blueprint', to: '/blueprint' }],
   framework: {
     name: '@storybook/react-vite',
     options: {},

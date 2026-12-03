@@ -67,14 +67,14 @@
       ["chart.theme-dark"] = ("Dark theme and reduced motion", "The same definition remains readable with dark tokens and motion disabled."),
     };
 
-  private static readonly LineChartDefinition Occupancy = new(
+  internal static readonly LineChartDefinition Occupancy = new(
     ["January", "February", "March", "April", "May", "June"],
     [new("North Pier", [91, 92, null, 94, 95, 96]), new("South Pier", [84, 86, 88, 87, 90, 92])]);
 
-  private static readonly LineChartDefinition EmptyOccupancy = new([], []);
+  internal static readonly LineChartDefinition EmptyOccupancy = new([], []);
 
   private static readonly LineChartDefinition Replacement = new(["Q3"], [new("Completed", [97])]);
-  private static readonly DonutChartDefinition Donut = new(
+  internal static readonly DonutChartDefinition Donut = new(
     [new("Verified", 34), new("Needs review", 11), new("Awaiting measurement", null), new("Blocked", 4)]);
 
   private static readonly IReadOnlyList<(string Code, string Meaning)> ValidationErrors =
@@ -91,7 +91,7 @@
     ["charts.series"] = "⟦ Šëřîëš ··· ⟧", ["charts.item"] = "⟦ Îţëm ·· ⟧",
   };
 
-  private static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
+  internal static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
   {
     ["charts.chart"] = "مخطط", ["charts.value"] = "القيمة", ["charts.series"] = "السلسلة", ["charts.item"] = "العنصر",
   };

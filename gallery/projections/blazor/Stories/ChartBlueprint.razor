@@ -1,0 +1,35 @@
+@* T-1317: the Chart Blueprint page's live specimens; the ids match specs/modules/ui/hlp.ui.chart/blueprint.json.
+   The definitions are ChartScenario's, so the Blueprint draws what the scenario stories draw. *@
+<HarborlineLocaleProvider Locale="en-US">
+  <Blueprint ModuleId="hlp.ui.chart" Anatomy="@Line()" States="@States" Variants="@Variants" Containers="@Containers" />
+</HarborlineLocaleProvider>
+
+@code {
+  private static RenderFragment Line(ChartMotion motion = ChartMotion.Host) =>
+    @<HarborlineChart Definition="@ChartScenario.Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Motion="@motion" />;
+
+  private static RenderFragment Donut() =>
+    @<HarborlineChart Definition="@ChartScenario.Donut" AccessibleName="Inspection findings by status" Title="Findings by status" DataSummaryLabel="Ordered findings data" />;
+
+  private static readonly LineChartDefinition Arabic = new(["يناير", "فبراير", "مارس"], [new("مكتمل", [81.5, 88.25, 94.75])]);
+  private static readonly LineChartDefinition Completion = new(["January", "February", "March"], [new("Completed", [81.5, 88.25, 94.75])]);
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> States =
+  [
+    ("default", Line()),
+    ("donut", Donut()),
+    ("empty", @<HarborlineChart Definition="@ChartScenario.EmptyOccupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Empty="No occupancy has been recorded for this period yet." />),
+    ("legend-hidden", @<HarborlineChart Definition="@ChartScenario.Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" DataSummaryLabel="Ordered monthly occupancy data" ShowLegend="false" ShowTooltip="false" />),
+    ("rtl", @<div dir="rtl"><HarborlineLocaleProvider Locale="ar-SA" Catalog="@ChartScenario.ArabicCatalog"><HarborlineChart Definition="@Arabic" AccessibleName="اتجاه اكتمال الفحص" Title="اكتمال الفحص الشهري" /></HarborlineLocaleProvider></div>),
+    ("dark", @<div class="hl-gallery-scene bp-scene" data-theme="dark">@Line(ChartMotion.Disabled)</div>),
+  ];
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> Variants =
+  [
+    ("line", Line()),
+    ("donut", Donut()),
+    ("single-series", @<HarborlineChart Definition="@Completion" AccessibleName="Inspection completion trend" Title="Inspection completion" />),
+  ];
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> Containers = [("sm", Line()), ("md", Line()), ("lg", Line())];
+}

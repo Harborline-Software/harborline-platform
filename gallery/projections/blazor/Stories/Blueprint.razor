@@ -1,0 +1,67 @@
+@* T-1317: the component Blueprint page skeleton. It renders only the live specimens; the shared
+   gallery/blueprint/blueprint.js fills every data-bp-fill slot from the generated blueprint data and
+   measures the anatomy specimen. React renders the same skeleton (src/Blueprint.tsx). *@
+<article class="hl-gallery-scene bp-page" data-blueprint="@ModuleId" data-bp-host="blazor">
+  <header class="bp-titleblock" data-bp-fill="title"></header>
+  <section class="bp-plate" data-bp-plate="A1">
+    <div class="bp-code" data-bp-fill="A1:code"></div>
+    <div class="bp-body">
+      <div data-bp-fill="A1:head"></div>
+      <div class="bp-anatomy">
+        <div class="bp-board bp-anatomy-board">
+          <div data-bp-specimen="anatomy">@Anatomy</div>
+          <div class="bp-overlay" data-bp-overlay="" aria-hidden="true"></div>
+        </div>
+        <div data-bp-fill="A1:legend"></div>
+      </div>
+      <div data-bp-fill="A1:measures"></div>
+    </div>
+  </section>
+  @Plate("A2")
+  @Gallery("A3", "states", States, false)
+  @Gallery("A4", "variants", Variants, false)
+  @Gallery("A5", "containers", Containers, true)
+  @Plate("B1")
+  @Plate("B2")
+  @Plate("B3")
+  @Plate("C1")
+</article>
+
+@code {
+  [Parameter, EditorRequired] public string ModuleId { get; set; } = "";
+  [Parameter, EditorRequired] public RenderFragment Anatomy { get; set; } = default!;
+  [Parameter] public IReadOnlyList<(string Id, RenderFragment Content)> States { get; set; } = [];
+  [Parameter] public IReadOnlyList<(string Id, RenderFragment Content)> Variants { get; set; } = [];
+  [Parameter] public IReadOnlyList<(string Id, RenderFragment Content)> Containers { get; set; } = [];
+
+  private static RenderFragment Plate(string id) => @<section class="bp-plate" data-bp-plate="@id">
+    <div class="bp-code" data-bp-fill="@($"{id}:code")"></div>
+    <div class="bp-body" data-bp-fill="@id"></div>
+  </section>;
+
+  private static RenderFragment Gallery(string id, string group, IReadOnlyList<(string Id, RenderFragment Content)> specimens, bool contained) => @<section class="bp-plate" data-bp-plate="@id">
+    <div class="bp-code" data-bp-fill="@($"{id}:code")"></div>
+    <div class="bp-body">
+      <div data-bp-fill="@($"{id}:head")"></div>
+      <div class="@(contained ? "bp-gallery bp-gallery-wide" : "bp-gallery")">
+        @foreach (var specimen in specimens)
+        {
+          <figure class="bp-cell" data-bp-specimen="@($"{group}/{specimen.Id}")" @key="specimen.Id">
+            <figcaption data-bp-caption=""></figcaption>
+            <div class="bp-board">
+              @if (contained)
+              {
+                <div class="bp-container" data-bp-container="@specimen.Id">@specimen.Content</div>
+              }
+              else
+              {
+                @specimen.Content
+              }
+            </div>
+          </figure>
+        }
+      </div>
+      <div data-bp-fill="@($"{id}:tail")"></div>
+    </div>
+  </section>;
+}

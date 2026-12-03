@@ -6,6 +6,7 @@ import {
   type ChartDefinition,
   type LineChartDefinition,
 } from '@harborline-software/ui-react'
+import { Blueprint as BlueprintPage } from './Blueprint'
 
 type ScenarioId =
   | 'chart.line-series'
@@ -187,6 +188,32 @@ function ChartScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   </section>
 }
 
+// T-1317: the Blueprint page's live specimens; the ids match specs/modules/ui/hlp.ui.chart/blueprint.json.
+const arabicCatalog = { 'charts.chart': 'مخطط', 'charts.value': 'القيمة', 'charts.series': 'السلسلة', 'charts.item': 'العنصر' }
+function ChartBlueprint() {
+  const line = <Chart definition={{ ...occupancy, motion: 'host' }} />
+  return <HarborlineLocaleProvider locale="en-US">
+    <BlueprintPage
+      moduleId="hlp.ui.chart"
+      anatomy={line}
+      states={[
+        ['default', line],
+        ['donut', <Chart definition={donut} dataSummaryLabel="Ordered findings data" />],
+        ['empty', <Chart definition={emptyOccupancy} empty="No occupancy has been recorded for this period yet." />],
+        ['legend-hidden', <Chart definition={{ ...occupancy, legend: 'hidden', tooltip: 'disabled' }} dataSummaryLabel="Ordered monthly occupancy data" />],
+        ['rtl', <div dir="rtl"><HarborlineLocaleProvider catalog={arabicCatalog} locale="ar-SA"><Chart definition={localizedDefinition('chart.locale-ar')} /></HarborlineLocaleProvider></div>],
+        ['dark', <div className="hl-gallery-scene bp-scene" data-theme="dark"><Chart definition={{ ...occupancy, motion: 'disabled' }} /></div>],
+      ]}
+      variants={[
+        ['line', line],
+        ['donut', <Chart definition={donut} dataSummaryLabel="Ordered findings data" />],
+        ['single-series', <Chart definition={localizedDefinition('chart.locale-en')} />],
+      ]}
+      containers={[['sm', line], ['md', line], ['lg', line]]}
+    />
+  </HarborlineLocaleProvider>
+}
+
 const meta = {
   title: 'Platform/Chart',
   component: ChartScenario,
@@ -196,6 +223,7 @@ const meta = {
 
 export default meta
 type Story = StoryObj<typeof meta>
+export const Blueprint: StoryObj = { name: 'Blueprint', render: () => <ChartBlueprint />, parameters: { layout: 'fullscreen' } }
 
 export const LineSeries: Story = { name: 'Line series and missing values', args: { scenarioId: 'chart.line-series' } }
 export const DonutMissing: Story = { name: 'Donut and missing slices', args: { scenarioId: 'chart.donut-missing' } }

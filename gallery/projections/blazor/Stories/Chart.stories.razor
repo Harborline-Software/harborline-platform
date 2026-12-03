@@ -1,5 +1,6 @@
 @attribute [Stories("Platform/Chart")]
 <Stories TComponent="ChartScenario">
+  <Story Name="Blueprint"><Template><ChartBlueprint /></Template></Story>
   @foreach (var scenario in Scenarios)
   {
     <Story Name="@scenario.Name"><Arguments><Arg For="_ => _.ScenarioId" Value="@scenario.Id" /></Arguments><Template><ChartScenario @attributes="context.Args" /></Template></Story>
