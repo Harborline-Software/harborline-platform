@@ -31,7 +31,7 @@
     "projections/react/ui/hlp.ui.conversation-list/vitest.config.ts": "3930851f8e366fd080aaa0954303694367458822ef873ec3537c573861ca2d52",
     "specs/modules/ui/hlp.ui.conversation-list/interface.yaml": "e3db48efa43fd9a1ae7bad1833b028f88201e86bff3893296317e7564cc438b9",
     "specs/modules/ui/hlp.ui.conversation-list/quality.yaml": "0e16ce8ee9ae4e63611ba08675f841172a35f31916adf5ba0109cbf4213d1147",
-    "specs/modules/ui/hlp.ui.conversation-list/scenarios.json": "c68c08277d66807983dba0b9b49d8a53aba6aad6f11d1204833a35c52e95d01e",
+    "specs/modules/ui/hlp.ui.conversation-list/scenarios.json": "168146c8828cb92280bf7767b92072b1dc6d3ec2ef9db1ef8c5f48b6192f97f2",
     "specs/modules/ui/hlp.ui.conversation-list/style.css": "cdab10d019476df61c038bca2dd789cfdda9b7f7fde652d3dd5c65f257aeb012"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."

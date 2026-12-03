@@ -198,7 +198,10 @@
         "conversation-list.parts",
         "conversation-list.unread"
       ],
-      "sourceQualityCaseIds": [],
+      "sourceQualityCaseIds": [
+        "conversation-list.quality.reflow",
+        "conversation-list.quality.pseudo"
+      ],
       "content": {
         "blurb": "A long title clamps to two lines, a long preview ellipsizes to one, and a large unread count stays on one line.",
         "environment": {
