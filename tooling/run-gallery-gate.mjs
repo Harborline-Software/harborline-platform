@@ -327,7 +327,6 @@ export async function run(id, executable, args, cwd = root, extraEnv = {}) {
       if (!timedOut) finish(status)
     })
   })
-  if (!result.cleanupError) servers.splice(servers.indexOf(server), 1)
   if (result.error?.code === 'ETIMEDOUT') {
     throw new Error(`${id} exceeded its ${stepBudgetMs()}ms budget and was killed: ${[executable, ...args].join(' ')}`, {cause: result.cleanupError})
   }
@@ -448,6 +447,7 @@ export async function stopServers(owned = servers, {
   }
   const waitUntilGone = async (server, denied) => {
     const pid = server.child.pid
+    denied.error = undefined
     const deadline = Date.now() + timeoutMs
     do {
       try { signalGroup(server, 0) }
@@ -455,11 +455,8 @@ export async function stopServers(owned = servers, {
         if (error.code === 'ESRCH') return true
         if (platform === 'win32' || error.code !== 'EPERM') throw error
         denied.error = error
-        do {
-          if (server.exited === true) return true
-          await new Promise(resolveWait => setTimeout(resolveWait, 50))
-        } while (Date.now() < deadline)
-        return server.exited === true
+        await new Promise(resolveWait => setTimeout(resolveWait, 50))
+        continue
       }
       if (platform === 'linux' && !groupRunning(pid)) return true
       await new Promise(resolveWait => setTimeout(resolveWait, 50))
@@ -482,7 +479,7 @@ export async function stopServers(owned = servers, {
     if (await waitUntilGone(server, denied)) return
     if (platform !== 'win32') {
       try { signalGroup(server, 'SIGKILL') }
-      catch (error) { if (error.code !== 'ESRCH') throw error }
+      catch (error) { if (error.code === 'ESRCH') return; throw error }
     }
     if (!await waitUntilGone(server, denied)) throw denied.error ?? new Error(`gallery process group ${child.pid} did not exit`)
   }))
@@ -511,7 +508,7 @@ export async function withServerCleanup(work, {stop = stopServers, host = proces
     try { await cleanup() }
     catch (error) {
       const details = [workError?.message, ...(error.errors ?? []).map(item => item.message)].filter(Boolean)
-      if (details.length) error.message += `: ${details.join('; ')}`
+      if (details.length) throw new Error(`${error.message}: ${details.join('; ')}`, {cause: error})
       throw error
     }
     finally { removeHandlers() }

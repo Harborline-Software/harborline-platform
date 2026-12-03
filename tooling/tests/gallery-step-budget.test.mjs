@@ -67,7 +67,7 @@ test('a gallery gate step past its budget fails by step id, budget and command',
   })
 })
 
-test('a timed out gallery step settles when cleanup rejects without child close', async t => {
+test('a timed out gallery step settles when cleanup rejects without child close', {skip: process.platform === 'win32'}, async t => {
   const child = Object.assign(new EventEmitter(), {
     pid: 2 ** 31 - 1, exitCode: null, stdout: new EventEmitter(), stderr: new EventEmitter(),
   })

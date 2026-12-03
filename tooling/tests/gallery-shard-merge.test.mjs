@@ -250,9 +250,9 @@ test('EPERM probe waits for the owned child exit', async () => {
   const calls = []
   await stopServers([server], {platform: 'darwin', timeoutMs: 200, kill: (pid, signal) => {
     calls.push([pid, signal])
-    if (signal === 0) { setTimeout(() => child.emit('exit'), 10); throw Object.assign(new Error('denied'), {code: 'EPERM'}) }
+    if (signal === 0) { if (server.exited) gone(); setTimeout(() => child.emit('exit'), 10); throw Object.assign(new Error('denied'), {code: 'EPERM'}) }
   }})
-  assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0]])
+  assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 0]])
 })
 test('EPERM probe without exit escalates and reports the denied probe', async () => {
   const calls = []
@@ -262,6 +262,33 @@ test('EPERM probe without exit escalates and reports the denied probe', async ()
     assert.equal(error.errors[0].message, 'gallery process group 1234 signal 0 failed: EPERM (child exit observed: false)'); return true
   })
   assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 'SIGKILL'], [-1234, 0]])
+})
+test('an exited leader with persistent EPERM does not prove its group gone', async () => {
+  const calls = []
+  await assert.rejects(stopServers([{child: {pid: 1234}, exited: true}], {platform: 'darwin', timeoutMs: 1, kill: (pid, signal) => {
+    calls.push([pid, signal]); if (signal === 0) throw Object.assign(new Error('denied'), {code: 'EPERM'})
+  }}), error => { assert.equal(error.errors[0].message, 'gallery process group 1234 signal 0 failed: EPERM (child exit observed: true)'); return true })
+  assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 'SIGKILL'], [-1234, 0]])
+})
+test('probe denial does not leak into the post-KILL timeout', async () => {
+  let killed = false
+  await assert.rejects(stopServers([{child: {pid: 1234}, exited: false}], {platform: 'darwin', timeoutMs: 1, kill: (_pid, signal) => {
+    if (signal === 'SIGKILL') killed = true
+    if (signal === 0 && !killed) throw Object.assign(new Error('denied'), {code: 'EPERM'})
+  }}), error => { assert.equal(error.errors[0].message, 'gallery process group 1234 did not exit'); return true })
+})
+test('ESRCH on SIGKILL ends cleanup without another probe', async () => {
+  const calls = []
+  await stopServers([{child: {pid: 1234}}], {platform: 'darwin', timeoutMs: 1, kill: (pid, signal) => {
+    calls.push([pid, signal]); if (signal === 'SIGKILL') gone()
+  }})
+  assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 'SIGKILL']])
+})
+test('cleanup does not mutate the shared cleanup error', async () => {
+  const host = new EventEmitter()
+  const failure = new AggregateError([new Error('literal detail')], 'literal cleanup')
+  await assert.rejects(withServerCleanup(async () => { throw new Error('literal work') }, {host, stop: async () => { throw failure }}), /literal work/)
+  assert.equal(failure.message, 'literal cleanup')
 })
 test('EPERM on TERM remains a named failure', async () => {
   await assert.rejects(stopServers([{child: {pid: 1234}, exited: false}], {platform: 'darwin', kill: () => { throw Object.assign(new Error('denied'), {code: 'EPERM'}) }}), error => {
@@ -426,6 +453,24 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]
     for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) assert.equal(host.listenerCount(name), 0)
   })
 }
+
+test('completed unsharded steps remain registered for descendant cleanup', () => {
+  const script = `
+    const {EventEmitter} = await import('node:events')
+    const cp = (await import('node:child_process')).default
+    const {syncBuiltinESMExports} = await import('node:module')
+    const child = Object.assign(new EventEmitter(), {pid: 1234, stdout: new EventEmitter(), stderr: new EventEmitter()})
+    cp.spawn = () => { queueMicrotask(() => { child.emit('exit', 0, null); child.emit('close', 0) }); return child }
+    syncBuiltinESMExports()
+    const {run, withServerCleanup, stopServers} = await import(${JSON.stringify(new URL('../run-gallery-gate.mjs', import.meta.url).href)})
+    const calls = []
+    await withServerCleanup(() => run('literal', 'literal', []), {stop: () => stopServers(undefined, {platform: 'darwin', kill: (pid, signal) => { calls.push([pid, signal]); if (signal === 0) throw Object.assign(new Error('gone'), {code:'ESRCH'}) }})})
+    process.stdout.write(JSON.stringify(calls))
+  `
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8'})
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout, '[[-1234,"SIGTERM"],[-1234,0]]')
+})
 
 test('signal cleanup prints individual failure details', () => {
   const script = `
