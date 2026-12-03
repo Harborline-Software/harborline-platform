@@ -5200,8 +5200,8 @@
         },
         {
           "id": "assertStateCompleteness",
-          "status": "PARTIAL",
-          "note": "derived [\"error\",\"success\",\"warning\"] from the interface; no scenario names [\"error\",\"success\",\"warning\"]"
+          "status": "PASS",
+          "note": "3 state(s) derived from the interface, each declared by a scenario drawn in both lanes"
         },
         {
           "id": "assertFocusQuality",
@@ -6719,8 +6719,8 @@
     }
   ],
   "tally": {
-    "PASS": 696,
-    "PARTIAL": 108,
+    "PASS": 697,
+    "PARTIAL": 107,
     "UNBUILT": 224,
     "NOT-APPLICABLE": 160,
     "FAIL": 2

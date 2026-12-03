@@ -88,6 +88,12 @@
       "id": "stat.kpi-strip",
       "name": "KPI strip",
       "surface": "kpi-strip",
+      "states": [
+        "default",
+        "success",
+        "warning",
+        "error"
+      ],
       "sourceCaseIds": [
         "stat.caption-direction",
         "stat.caption-tone",
