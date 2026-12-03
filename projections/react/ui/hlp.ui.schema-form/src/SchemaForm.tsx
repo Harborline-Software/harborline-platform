@@ -375,6 +375,7 @@ const SchemaField = React.memo(function SchemaField({
   strings,
   onSet,
 }: SchemaFieldProps) {
+  const notePrefix = React.useId()
   const readOnly = React.useContext(ReadOnlyContext)
   const { error, notes } = usePlacedNotes(path)
   const value = useValueAtPath(path)
@@ -437,9 +438,9 @@ const SchemaField = React.memo(function SchemaField({
       name={field.name}
       required={required}
     >
-      <DescribedByNotes count={notes.length} name={field.name}>{control}</DescribedByNotes>
+      <DescribedByNotes count={notes.length} name={notePrefix}>{control}</DescribedByNotes>
       {field.presentation ? <Presentation chain={chain} value={field.presentation} /> : null}
-      <Notes describes={field.name} notes={notes} />
+      <Notes describes={notePrefix} notes={notes} />
     </FormField>
   )
 }, equalSchemaFieldProps)
@@ -728,6 +729,9 @@ export function SchemaForm({
   const focusBeforeChange = React.useRef<HTMLElement | null>(null)
   const sectionRefs = React.useRef<Record<string, HTMLFieldSetElement | null>>({})
 
+  const hostValidationRef = React.useRef(hostValidation)
+  React.useLayoutEffect(() => { hostValidationRef.current = hostValidation }, [hostValidation])
+
   const shown = React.useMemo(() => mergeValidation(validation, hostValidation), [validation, hostValidation])
   // Rows come and go with the candidate, so placement follows the values; a signature keeps an
   // unchanged placement's identity, so a keystroke re-renders no field.
@@ -802,11 +806,11 @@ export function SchemaForm({
       const result = await onSubmit(valuesRef.current)
       const next = result && typeof result === 'object' ? result : null
       setValidation(next)
-      if (next?.isValid === false || hostValidation?.isValid === false) setSummaryFocus(count => count + 1)
+      if (next?.isValid === false || hostValidationRef.current?.isValid === false) setSummaryFocus(count => count + 1)
     } finally {
       setSubmitting(false)
     }
-  }, [disabled, readOnly, onSubmit, saveBlocked, submitting, hostValidation])
+  }, [disabled, readOnly, onSubmit, saveBlocked, submitting])
 
   const handleAction = React.useCallback((action: FormActionConfig) => {
     if (readOnly) return

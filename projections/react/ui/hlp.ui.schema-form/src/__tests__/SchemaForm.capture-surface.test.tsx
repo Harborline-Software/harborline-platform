@@ -133,8 +133,34 @@ describe('SchemaForm capture-surface cases (T-1317)', () => {
     render(<SchemaForm initialValues={{ name: 'Room' }} onSubmit={noSubmit} validation={{ isValid: true, errors: [
       { jsonPointer: '/name', message: 'Name is unusually long', kind: 'Schema', severity: 'warn' },
     ] }} view={form([section('s', [field('name', 'Name', { helpText: text('Shown on the board') })])])} />)
-    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('aria-describedby', 'name-hint name-note-0')
-    expect(document.getElementById('name-note-0')).toHaveTextContent('Name is unusually long')
+    const describedBy = screen.getByRole('textbox', { name: 'Name' }).getAttribute('aria-describedby')!.split(' ')
+    expect(describedBy[0]).toBe('name-hint')
+    expect(document.getElementById(describedBy[1])).toHaveTextContent('Name is unusually long')
+  })
+
+  it('each collection control describes its own note', () => {
+    render(<SchemaForm initialValues={nestedValues} onSubmit={noSubmit} validation={{ isValid: true, errors: [
+      { jsonPointer: '/resources/0/id', message: 'First warning', kind: 'Schema', severity: 'warn' },
+      { jsonPointer: '/resources/1/id', message: 'Second warning', kind: 'Schema', severity: 'warn' },
+    ] }} view={nestedView} />)
+    const rows = screen.getAllByTestId('collection-resources-instance')
+    const ids = rows.map(row => row.querySelector('input')!.getAttribute('aria-describedby')!)
+    expect(ids[0]).not.toBe(ids[1])
+    expect(document.getElementById(ids[0])).toHaveTextContent('First warning')
+    expect(document.getElementById(ids[1])).toHaveTextContent('Second warning')
+  })
+
+  it('refocuses the latest host refusal when a pending submission completes', async () => {
+    let complete!: (value: { isValid: boolean; errors: [] }) => void
+    const onSubmit = () => new Promise<{ isValid: boolean; errors: [] }>(resolve => { complete = resolve })
+    const view = form([section('s', [field('name', 'Name')])])
+    const { rerender } = render(<><button>Outside</button><SchemaForm onSubmit={onSubmit} view={view} /></>)
+    fireEvent.submit(screen.getByRole('form', { name: 'Fixture form' }))
+    rerender(<><button>Outside</button><SchemaForm onSubmit={onSubmit} validation={{ isValid: false, errors: [{ jsonPointer: '', message: 'Host refusal', kind: 'Schema' }] }} view={view} /></>)
+    await waitFor(() => expect(document.querySelector('.hl-schema-form__summary')).toHaveFocus())
+    screen.getByRole('button', { name: 'Outside' }).focus()
+    complete({ isValid: true, errors: [] })
+    await waitFor(() => expect(document.querySelector('.hl-schema-form__summary')).toHaveFocus())
   })
 
   it('schema-form.intent-action', () => {
