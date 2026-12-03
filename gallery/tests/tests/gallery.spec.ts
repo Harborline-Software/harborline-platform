@@ -3222,6 +3222,12 @@ for (const catalog of catalogs) for (const scenario of catalog.scenarios) {
       ariaDiffs.push(await assertAriaParity(reactPage, blazorPage, scenario.id))
       await Promise.all([reactPage.clock.resume(), blazorPage.clock.resume()])
     }
+    if (scenario.id === 'page.with-card') {
+      for (const page of [reactPage, blazorPage]) {
+        await expect(page.locator('.hl-card__title')).toHaveJSProperty('tagName', 'H2')
+        await expect(page.getByRole('heading', { name: 'Inspection summary', level: 2 })).toBeVisible()
+      }
+    }
     if (scenario.id === 'data-exchange.from-empty') {
       for (const page of [reactPage, blazorPage]) {
         await expect(page.getByLabel('Definition name', { exact: true })).toHaveValue('')
