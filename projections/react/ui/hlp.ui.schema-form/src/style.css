@@ -308,4 +308,14 @@
     color: Mark;
   }
 
+  .hl-schema-form__note:not([data-severity='error']),
+  .hl-schema-form__notes {
+    color: CanvasText;
+    forced-color-adjust: auto;
+  }
+
+  .hl-schema-form__note[data-severity='error'] {
+    color: Mark;
+  }
+
 }

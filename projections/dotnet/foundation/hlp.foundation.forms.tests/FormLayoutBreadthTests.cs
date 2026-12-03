@@ -218,7 +218,7 @@ public sealed class FormLayoutBreadthTests
         => AssertRejected(
             Items(FormItem.OfAction("preview", new FormActionConfig(
                 "intent", Text("Preview"), Url: url, SectionId: sectionId, IntentId: "preview"))),
-            FormDefinitionCodes.BlocksActionExtraneousTarget);
+            "form.blocks.action_extraneous_target");
 
     [Theory]
     [InlineData("open-url", "https://example.test", null)]
@@ -227,7 +227,7 @@ public sealed class FormLayoutBreadthTests
         => AssertRejected(
             Items(FormItem.OfAction("jump", new FormActionConfig(
                 kind, Text("Go"), Url: url, SectionId: sectionId, IntentId: "preview"))),
-            FormDefinitionCodes.BlocksActionExtraneousTarget);
+            "form.blocks.action_extraneous_target");
 
     // ── fail-closed zone / layout-intent invariants ────────────────────────────
 
