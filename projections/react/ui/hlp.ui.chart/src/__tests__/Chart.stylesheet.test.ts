@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest'
 // Forced-colors mode swaps author colours for system ones, so the hatch and dot marks drawn in the chart surface colour
 // would vanish against a CanvasText fill. These rules have to exist for patterned parts and their legend keys to stay
 // distinguishable; jsdom cannot evaluate the media query, so the test reads the stylesheet.
-const css = readFileSync(resolve(process.cwd(), 'src/style.css'), 'utf8')
+// Resolved from this file, not the working directory: the aggregate runs the suite from hlp.ui.button.
+const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
 const forced = css.slice(css.indexOf('@media (forced-colors: active)'))
 
 describe('Chart stylesheet in forced-colors mode', () => {
