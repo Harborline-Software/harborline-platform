@@ -12363,5 +12363,1820 @@
       "reviewThreadsResolved": false,
       "workerDiagnostics": "Stryker recovered a Windows worker exit 3221225477; the completed report and source-restoration checks passed, with two Timeout mutants reported."
     }
+  },
+  "round6": {
+    "baseHead": "476335ec0587933de919aa6a1fdbd2ddee344867",
+    "sourceHashes": {
+      "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.tsx": "87720345349cec49bc1582535961e67801313c688d7cdd72effb651dd3a4573b",
+      "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx": "186c9b8575a93cb7f2d1b77753a292a9f928aca12ad89698469fdc314e9dc33d"
+    },
+    "tests": {
+      "react": 113,
+      "blazor": 124,
+      "reactRed": "4 failed / 109 passed on original head",
+      "blazorRed": "4 failed on original head",
+      "gallery": "4 focused scenarios passed",
+      "catalog": "PASS",
+      "provenance": "PASS"
+    },
+    "strykerJS": {
+      "attempt1": {
+        "score": 81.09,
+        "killed": 702,
+        "survived": 143,
+        "timeout": 14,
+        "noCoverage": 24,
+        "note": "Earlier source"
+      },
+      "attempt2": {
+        "score": 81.19,
+        "killed": 711,
+        "survived": 144,
+        "timeout": 14,
+        "noCoverage": 24
+      },
+      "final": {
+        "counts": {
+          "NoCoverage": 24,
+          "Killed": 711,
+          "Survived": 144,
+          "Timeout": 14
+        },
+        "tested": 869,
+        "score": 81.19,
+        "reportSha256": "42ed18fdce44c44bb6ac20276503a94f6cb7b14a9d5f3bd366b0f6ae97e91cfd",
+        "concurrency": 1,
+        "timeoutMS": 60000
+      },
+      "changedLineMutants": [
+        {
+          "line": 242,
+          "column": 447,
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "status": "NoCoverage",
+          "reason": "No test executed this mutation."
+        },
+        {
+          "line": 136,
+          "column": 162,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 144,
+          "column": 20,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 144,
+          "column": 91,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 144,
+          "column": 104,
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 144,
+          "column": 133,
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 157,
+          "column": 23,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 123,
+          "mutator": "BooleanLiteral",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring numeric errors stay with their own field: Threshold",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 167
+          }
+        },
+        {
+          "line": 157,
+          "column": 204,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 207,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 207,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 207,
+          "mutator": "LogicalOperator",
+          "replacement": "label === 'Work budget' || Object.hasOwn(value, 'solver')",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 207,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 157,
+          "column": 207,
+          "mutator": "EqualityOperator",
+          "replacement": "label !== 'Work budget'",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 217,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 255,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 324,
+          "mutator": "OptionalChaining",
+          "replacement": "errors[label].message",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 349,
+          "mutator": "BooleanLiteral",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.invalid-threshold'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 157,
+          "column": 385,
+          "mutator": "OptionalChaining",
+          "replacement": "errors[label].message",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 157,
+          "column": 510,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 160,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 160,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring accepts whitespace around an unchanged host numeric token",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 25
+          }
+        },
+        {
+          "line": 160,
+          "column": 9,
+          "mutator": "EqualityOperator",
+          "replacement": "trimmed !== numberText(current)",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring accepts whitespace around an unchanged host numeric token",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 25
+          }
+        },
+        {
+          "line": 160,
+          "column": 42,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring accepts whitespace around an unchanged host numeric token",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 25
+          }
+        },
+        {
+          "line": 160,
+          "column": 60,
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 162,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring removes a partial solver without a backend catalogue",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 60
+          }
+        },
+        {
+          "line": 162,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 162,
+          "column": 9,
+          "mutator": "EqualityOperator",
+          "replacement": "parsed !== undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 162,
+          "column": 31,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 162,
+          "column": 59,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 162,
+          "column": 124,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 173,
+          "column": 59,
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 173,
+          "column": 83,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 173,
+          "column": 107,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 173,
+          "column": 179,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 173,
+          "column": 203,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 174,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 174,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 174,
+          "column": 9,
+          "mutator": "EqualityOperator",
+          "replacement": "basis.kind !== 'threshold'",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 174,
+          "column": 24,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 174,
+          "column": 38,
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 28,
+          "mutator": "LogicalOperator",
+          "replacement": "catalogue.modules && []",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 175,
+          "column": 49,
+          "mutator": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 175,
+          "column": 71,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 100,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 109,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 175,
+          "column": 109,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 109,
+          "mutator": "EqualityOperator",
+          "replacement": "object(entry).module !== module.id",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 161,
+          "mutator": "ArrayDeclaration",
+          "replacement": "[]",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 162,
+          "mutator": "ArrayDeclaration",
+          "replacement": "[]",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 163,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 175,
+          "column": 249,
+          "mutator": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-1: clearing Backend removes the solver binding for a no-planner Schedule",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 231
+          }
+        },
+        {
+          "line": 177,
+          "column": 19,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 178,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 178,
+          "column": 9,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 178,
+          "column": 9,
+          "mutator": "MethodExpression",
+          "replacement": "Object.entries(errors).every(([key, error]) => !errorControls.has(key) || error.message && error.canonical !== errorValues[key])",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 178,
+          "column": 37,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 178,
+          "column": 55,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 178,
+          "column": 55,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 178,
+          "column": 55,
+          "mutator": "LogicalOperator",
+          "replacement": "!errorControls.has(key) && error.message && error.canonical !== errorValues[key]",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 178,
+          "column": 55,
+          "mutator": "BooleanLiteral",
+          "replacement": "errorControls.has(key)",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 178,
+          "column": 83,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 178,
+          "column": 83,
+          "mutator": "LogicalOperator",
+          "replacement": "error.message || error.canonical !== errorValues[key]",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 178,
+          "column": 100,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 178,
+          "column": 100,
+          "mutator": "EqualityOperator",
+          "replacement": "error.canonical === errorValues[key]",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 179,
+          "column": 17,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 179,
+          "column": 48,
+          "mutator": "MethodExpression",
+          "replacement": "Object.entries(previous)",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 179,
+          "column": 80,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 179,
+          "column": 98,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 179,
+          "column": 98,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 179,
+          "column": 98,
+          "mutator": "LogicalOperator",
+          "replacement": "errorControls.has(key) || !error.message || error.canonical === errorValues[key]",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 179,
+          "column": 125,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 179,
+          "column": 125,
+          "mutator": "LogicalOperator",
+          "replacement": "!error.message && error.canonical === errorValues[key]",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 179,
+          "column": 125,
+          "mutator": "BooleanLiteral",
+          "replacement": "error.message",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 179,
+          "column": 143,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 179,
+          "column": 143,
+          "mutator": "EqualityOperator",
+          "replacement": "error.canonical !== errorValues[key]",
+          "status": "Timeout",
+          "reason": "The mutant did not complete; no killing test was established."
+        },
+        {
+          "line": 188,
+          "column": 22,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 246,
+          "mutator": "OptionalChaining",
+          "replacement": "errors[controlKey].message",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 276,
+          "mutator": "BooleanLiteral",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.remove-module-pa…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 188,
+          "column": 312,
+          "mutator": "OptionalChaining",
+          "replacement": "errors[controlKey].message",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 380,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 383,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 383,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 383,
+          "mutator": "LogicalOperator",
+          "replacement": "controlKey === 'Backend parameters' || Object.hasOwn(value, 'solver')",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 383,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 188,
+          "column": 383,
+          "mutator": "EqualityOperator",
+          "replacement": "controlKey !== 'Backend parameters'",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 398,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 443,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 526,
+          "mutator": "LogicalOperator",
+          "replacement": "current && {}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 188,
+          "column": 562,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 192,
+          "column": 11,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 192,
+          "column": 34,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 241,
+          "column": 11,
+          "mutator": "LogicalOperator",
+          "replacement": "catalogue.modules && []",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears a backend error when removing a partial solver",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 15
+          }
+        },
+        {
+          "line": 241,
+          "column": 32,
+          "mutator": "ArrayDeclaration",
+          "replacement": "[\"Stryker was here\"]",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 241,
+          "column": 50,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 241,
+          "column": 79,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 241,
+          "column": 92,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 241,
+          "column": 92,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 241,
+          "column": 92,
+          "mutator": "EqualityOperator",
+          "replacement": "object(candidate).module !== module.id",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 242,
+          "column": 35,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 87,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 145,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.remove-module-pa…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 242,
+          "column": 145,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 145,
+          "mutator": "EqualityOperator",
+          "replacement": "entry === undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 176,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 192,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 233,
+          "mutator": "ArrayDeclaration",
+          "replacement": "[]",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.remove-module-pa…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 242,
+          "column": 246,
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.remove-module-pa…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 242,
+          "column": 287,
+          "mutator": "MethodExpression",
+          "replacement": "modules",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 302,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 315,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 315,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 315,
+          "mutator": "EqualityOperator",
+          "replacement": "object(candidate).module === module.id",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 397,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 242,
+          "column": 397,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 397,
+          "mutator": "EqualityOperator",
+          "replacement": "module.scope !== 'chain'",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 414,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 242,
+          "column": 424,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 243,
+          "column": 12,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 243,
+          "column": 12,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 243,
+          "column": 12,
+          "mutator": "LogicalOperator",
+          "replacement": "entry || parameters(`${module.label} parameters`, object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? {\n  ...object(candidate),\n  parameters: next\n} : candidate)), `module.parameters.${module.id}`)",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 243,
+          "column": 32,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 243,
+          "column": 88,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.module-parameter…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 243,
+          "column": 103,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.module-parameter…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 243,
+          "column": 126,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.module-parameter…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 243,
+          "column": 139,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 243,
+          "column": 139,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.module-parameter…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 243,
+          "column": 139,
+          "mutator": "EqualityOperator",
+          "replacement": "object(candidate).module !== module.id",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.module-parameter…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 243,
+          "column": 180,
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-auth-1 scheduling-auth-3 scheduling-auth-4 scheduling-auth-5 scheduling-auth-6 scheduling-auth-11 scheduling-auth-13 scheduling-bound-1 scheduling-bound-3 scheduling-bound-4: lane-parity 'scheduling-authoring.module-parameter…'",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 383
+          }
+        },
+        {
+          "line": 243,
+          "column": 238,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 245,
+          "column": 40,
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 245,
+          "column": 94,
+          "mutator": "MethodExpression",
+          "replacement": "catalogue.modules?.every(module => object(entry).module === module.id)",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: distinguishes admitted bindings from unavailable bindings in a multi-entry catalogue",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 480
+          }
+        },
+        {
+          "line": 245,
+          "column": 94,
+          "mutator": "OptionalChaining",
+          "replacement": "catalogue.modules.some",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes malformed unavailable entry 0",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 462
+          }
+        },
+        {
+          "line": 245,
+          "column": 118,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 245,
+          "column": 128,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 245,
+          "column": 128,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 245,
+          "column": 128,
+          "mutator": "EqualityOperator",
+          "replacement": "object(entry).module !== module.id",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 183,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Survived",
+          "reason": "The existing tests did not distinguish this replacement; it remains an unproven coverage gap."
+        },
+        {
+          "line": 245,
+          "column": 285,
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring keeps numeric module IDs separately removable from string IDs",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 51
+          }
+        },
+        {
+          "line": 245,
+          "column": 335,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 348,
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 359,
+          "mutator": "MethodExpression",
+          "replacement": "modules",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 374,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 391,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 391,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 245,
+          "column": 391,
+          "mutator": "EqualityOperator",
+          "replacement": "position === index",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring scheduling-bound-2: removes an unavailable bound module without changing other bindings",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 450
+          }
+        },
+        {
+          "line": 249,
+          "column": 33,
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 249,
+          "column": 51,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 249,
+          "column": 51,
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring clears only errors whose canonical values are replaced",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 33
+          }
+        },
+        {
+          "line": 249,
+          "column": 51,
+          "mutator": "LogicalOperator",
+          "replacement": "errorControls.has(key) && error.message || <p key={key} id={errorId(key)} role=\"alert\">{error.message}</p>",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring accepts whitespace around an unchanged host numeric token",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 25
+          }
+        },
+        {
+          "line": 249,
+          "column": 51,
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring accepts whitespace around an unchanged host numeric token",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 25
+          }
+        },
+        {
+          "line": 249,
+          "column": 51,
+          "mutator": "LogicalOperator",
+          "replacement": "errorControls.has(key) || error.message",
+          "status": "Killed",
+          "killingTest": {
+            "name": "Schedule authoring accepts whitespace around an unchanged host numeric token",
+            "file": "projections/react/ui/hlp.ui.scheduling-authoring/src/SchedulingAuthoringEditor.test.tsx",
+            "line": 25
+          }
+        }
+      ]
+    },
+    "strykerNET": {
+      "score": 60.86,
+      "killed": 140,
+      "survived": 90,
+      "timeout": 0,
+      "note": "Generated Razor report attributes five tested changed markup mutants; @code declaration generated file has no reported mutants. Hand mutation evidence is recorded separately.",
+      "handMutations": [
+        {
+          "line": 68,
+          "mutator": "Linq method mutation (FirstOrDefault() to First())",
+          "test": "Module",
+          "testLine": 587,
+          "red": "64 failed / 60 passed",
+          "green": "124 passed",
+          "file": "projections/blazor/ui/hlp.ui.scheduling-authoring/HarborlineSchedulingAuthoringEditor.razor",
+          "testFile": "projections/blazor/ui/hlp.ui.scheduling-authoring.tests/SchedulingAuthoringTests.cs"
+        },
+        {
+          "line": 68,
+          "mutator": "Equality mutation (== to !=)",
+          "test": "HostParameterChangesDiscardStaleErrors",
+          "testLine": 27,
+          "red": "5 failed / 119 passed",
+          "green": "124 passed",
+          "file": "projections/blazor/ui/hlp.ui.scheduling-authoring/HarborlineSchedulingAuthoringEditor.razor",
+          "testFile": "projections/blazor/ui/hlp.ui.scheduling-authoring.tests/SchedulingAuthoringTests.cs"
+        },
+        {
+          "line": 75,
+          "mutator": "LogicalNotExpression removal",
+          "test": "RemoveUnavailableModule",
+          "testLine": 210,
+          "red": "8 failed / 116 passed",
+          "green": "124 passed",
+          "file": "projections/blazor/ui/hlp.ui.scheduling-authoring/HarborlineSchedulingAuthoringEditor.razor",
+          "testFile": "projections/blazor/ui/hlp.ui.scheduling-authoring.tests/SchedulingAuthoringTests.cs"
+        },
+        {
+          "line": 75,
+          "mutator": "Linq method mutation (Any() to All())",
+          "test": "RemoveMalformedUnavailableModule",
+          "testLine": 224,
+          "red": "6 failed / 118 passed",
+          "green": "124 passed",
+          "file": "projections/blazor/ui/hlp.ui.scheduling-authoring/HarborlineSchedulingAuthoringEditor.razor",
+          "testFile": "projections/blazor/ui/hlp.ui.scheduling-authoring.tests/SchedulingAuthoringTests.cs"
+        },
+        {
+          "line": 75,
+          "mutator": "Equality mutation (== to !=)",
+          "test": "RemoveUnavailableWithMultiEntryCatalogue",
+          "testLine": 251,
+          "red": "2 failed / 122 passed",
+          "green": "124 passed",
+          "file": "projections/blazor/ui/hlp.ui.scheduling-authoring/HarborlineSchedulingAuthoringEditor.razor",
+          "testFile": "projections/blazor/ui/hlp.ui.scheduling-authoring.tests/SchedulingAuthoringTests.cs"
+        }
+      ]
+    }
   }
 }

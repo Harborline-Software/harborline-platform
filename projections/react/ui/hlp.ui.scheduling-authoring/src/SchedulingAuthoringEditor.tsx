@@ -140,8 +140,8 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
   const errorId = (key: string) => `${id}-error-${encodeURIComponent(key)}`
   const latest = useRef(value)
   useLayoutEffect(() => { latest.current = value })
-  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({})
-  const setError = (controlKey: string, message: string) => setErrors(previous => ({ ...previous, [controlKey]: message }))
+  const [errors, setErrors] = useState<Readonly<Record<string, { message: string, canonical: string | undefined }>>>({})
+  const setError = (controlKey: string, message: string, canonical?: string) => setErrors(previous => ({ ...previous, [controlKey]: { message, canonical } }))
   const change = (member: string, next: ScheduleJson | undefined) => {
     const body = { ...latest.current }
     if (next === undefined) delete body[member]
@@ -154,12 +154,12 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     change(member, member === 'escalation' && !text(group.after) && !text(group.to) ? undefined : group)
   }
   const input = (label: string, current: ScheduleJson | undefined, update: (next: string) => void) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} aria-label={label} value={text(current)} onChange={event => update(event.currentTarget.value)} /></label>
-  const numberInput = (label: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} key={numberText(current)} aria-label={label} aria-invalid={errors[label] ? true : undefined} aria-describedby={errors[label] ? errorId(label) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
+  const numberInput = (label: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} key={`${label === 'Work budget' && Object.hasOwn(value, 'solver')}:${numberText(current)}`} aria-label={label} aria-invalid={errors[label]?.message ? true : undefined} aria-describedby={errors[label]?.message ? errorId(label) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
     const raw = event.currentTarget.value
-    if (raw === numberText(current)) { setError(label, ''); return }
     const trimmed = raw.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '')
+    if (trimmed === numberText(current)) { setError(label, ''); return }
     const parsed = trimmed === '' ? null : parseNumber(trimmed, integer)
-    if (parsed === undefined) { setError(label, integer ? `${label} must be a 32-bit integer in plain decimal notation.` : `${label} must be an exact decimal with at most 15 significant digits and scale 28.`); return }
+    if (parsed === undefined) { setError(label, integer ? `${label} must be a 32-bit integer in plain decimal notation.` : `${label} must be an exact decimal with at most 15 significant digits and scale 28.`, errorValues[label]); return }
     event.currentTarget.value = numberText(parsed)
     setError(label, ''); update(parsed)
   }} /></label>
@@ -170,12 +170,13 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
   const solver = object(value.solver)
   const nodes = list(basis.nodes)
   const modules = list(value.modules)
-  const errorControls = new Set(['Backend parameters', 'Work budget',
-    ...(basis.kind === 'threshold' ? ['Threshold'] : []),
-    ...(catalogue.modules ?? []).filter(module => modules.some(entry => text(object(entry).module) === module.id)).map(module => `module.parameters.${module.id}`)])
+  const errorValues: Record<string, string | undefined> = { 'Backend parameters': `${Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(solver.parameters)}`, 'Work budget': `${Object.hasOwn(value, 'solver')}:${numberText(solver.work_budget)}`,
+    ...(basis.kind === 'threshold' ? { Threshold: numberText(basis.value) } : {}),
+    ...Object.fromEntries((catalogue.modules ?? []).flatMap(module => { const entry = modules.find(entry => object(entry).module === module.id); return entry ? [[`module.parameters.${module.id}`, stringifyScheduleBody(object(entry).parameters)]] : [] })) }
+  const errorControls = new Set(Object.keys(errorValues))
   useEffect(() => {
-    if (Object.keys(errors).some(key => !errorControls.has(key)))
-      setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => errorControls.has(key))))
+    if (Object.entries(errors).some(([key, error]) => !errorControls.has(key) || (error.message && error.canonical !== errorValues[key])))
+      setErrors(previous => Object.fromEntries(Object.entries(previous).filter(([key, error]) => errorControls.has(key) && (!error.message || error.canonical === errorValues[key]))))
   })
   const updateNode = (index: number, key: string, next: ScheduleJson | undefined) => nested('basis', 'nodes', nodes.map((node, position) => {
     if (position !== index) return node
@@ -184,11 +185,11 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     else updated[key] = next
     return updated
   }))
-  const parameters = (label: string, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey = label) => <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey] ? true : undefined} aria-describedby={errors[controlKey] ? errorId(controlKey) : undefined} key={stringifyScheduleBody(current)} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
+  const parameters = (label: string, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey = label) => <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey]?.message ? true : undefined} aria-describedby={errors[controlKey]?.message ? errorId(controlKey) : undefined} key={`${controlKey === 'Backend parameters' && Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(current)}`} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
     if (event.currentTarget.value === event.currentTarget.defaultValue) { setError(controlKey, ''); return }
     let parsed: ScheduleBody
     try { parsed = parseBody(event.currentTarget.value) }
-    catch { setError(controlKey, `${label} must be a JSON object.`); return }
+    catch { setError(controlKey, `${label} must be a JSON object.`, errorValues[controlKey]); return }
     setError(controlKey, ''); update(parsed)
   }} /></label>
   return <form className="hl-scheduling-authoring" aria-label="Schedule editor" onSubmit={event => event.preventDefault()}>
@@ -237,15 +238,15 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
         {parameters('Backend parameters', solver.parameters, next => nested('solver', 'parameters', next))}
       </fieldset>
       <fieldset><legend>Admitted modules</legend><p>Naming a module does not certify it or confer backend support.</p>
-        {(catalogue.modules ?? []).map(module => { const entry = modules.find(candidate => text(object(candidate).module) === module.id); return <div key={module.id} data-scope={module.scope}>
-          <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => text(object(candidate).module) !== module.id))} />{module.label} — {module.scope} scope{module.scope === 'chain' ? ' (explicit opt-in)' : ''}</label>
-          {entry && parameters(`${module.label} parameters`, object(entry).parameters, next => change('modules', modules.map(candidate => text(object(candidate).module) === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
+        {(catalogue.modules ?? []).map(module => { const entry = modules.find(candidate => object(candidate).module === module.id); return <div key={module.id} data-scope={module.scope}>
+          <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => object(candidate).module !== module.id))} />{module.label} — {module.scope} scope{module.scope === 'chain' ? ' (explicit opt-in)' : ''}</label>
+          {entry && parameters(`${module.label} parameters`, object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
         </div> })}
-        {modules.map((entry, index) => { const moduleId = text(object(entry).module); return catalogue.modules?.some(module => module.id === moduleId) ? null : <div key={`${moduleId}-${index}`}><span>Unavailable module: {moduleId}</span> <button type="button" aria-label={`Remove unavailable module ${moduleId}`} onClick={() => change('modules', modules.filter((_, position) => position !== index))}>Remove</button></div> })}
+        {modules.map((entry, index) => { const moduleId = text(object(entry).module); return catalogue.modules?.some(module => object(entry).module === module.id) ? null : <div key={`${moduleId}-${index}`}><span>Unavailable module: {moduleId}</span> <button type="button" aria-label={`Remove unavailable module ${moduleId}`} onClick={() => change('modules', modules.filter((_, position) => position !== index))}>Remove</button></div> })}
       </fieldset>
     </fieldset>
     <p>Supply is read from the shared availability runtime, from each Resource's own availability source. Configure that source in Booking, per Resource.</p>
-    {Object.entries(errors).map(([key, message]) => errorControls.has(key) && message && <p key={key} id={errorId(key)} role="alert">{message}</p>)}
+    {Object.entries(errors).map(([key, error]) => errorControls.has(key) && error.message && <p key={key} id={errorId(key)} role="alert">{error.message}</p>)}
     <section aria-labelledby={`${id}-refusals`} aria-live="polite" aria-atomic="true"><h2 id={`${id}-refusals`}>Refusal list</h2>
       {refusals.length === 0 ? <p>No refusals supplied. The server must validate before publish.</p> : <ul>{refusals.map((refusal, index) => <li key={index}><code>{refusal.code}</code> at <code>{refusal.pointer}</code>{refusal.target && <span> {refusal.target}</span>}{refusal.detail != null && <pre>{stringifyScheduleBody(refusal.detail, 2)}</pre>}</li>)}</ul>}
     </section>

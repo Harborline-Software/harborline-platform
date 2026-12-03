@@ -12,6 +12,50 @@ const fixtures = JSON.parse(readFileSync(resolve(root, 'conformance/hlp.ui.sched
 const catalogue = { types: [{ id: 'types.asset', label: 'Asset' }], legality: [{ id: 'legality.safety', label: 'Safety rules' }], backends: [{ id: 'prototype.exhaustive-proof.v2', label: 'Prototype', guarantees: ['feasible_proof'] }], modules: [{ id: 'precedence', label: 'Precedence', scope: 'chain' as const }] }
 
 describe('Schedule authoring', () => {
+  it('clears a backend error when removing a partial solver', () => {
+    function Host() { const [body, setBody] = useState<ScheduleBody>({ solver: {} }); return <SchedulingAuthoringEditor value={body} onChange={setBody} /> }
+    render(<Host />)
+    fireEvent.blur(screen.getByLabelText('Backend parameters'), { target: { value: '{' } })
+    fireEvent.blur(screen.getByLabelText('Work budget'), { target: { value: 'bad' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Remove solver binding' }))
+    expect(screen.getByLabelText('Backend parameters')).toHaveValue('{}')
+    expect(screen.getByLabelText('Work budget')).toHaveValue('')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+  it('accepts whitespace around an unchanged host numeric token', () => {
+    const onChange = vi.fn()
+    render(<SchedulingAuthoringEditor value={'{"basis":{"kind":"threshold","value":9007199254740993}}'} onChange={onChange} />)
+    fireEvent.blur(screen.getByLabelText('Threshold'), { target: { value: ' 9007199254740993 ' } })
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+  // Oracle: literal host values and field accessibility after replacement or removal.
+  it('clears only errors whose canonical values are replaced', () => {
+    const modules = [{ id: 'one', label: 'One', scope: 'chain' as const }]
+    const initial: ScheduleBody = { name: 'before', basis: { kind: 'threshold', value: 12 }, solver: { work_budget: 10, parameters: {} }, modules: [{ module: 'one', parameters: {} }] }
+    const view = render(<SchedulingAuthoringEditor value={initial} catalogue={{ modules }} onChange={() => {}} />)
+    for (const label of ['Threshold', 'Work budget', 'Backend parameters', 'One parameters']) fireEvent.blur(screen.getByLabelText(label), { target: { value: 'bad' } })
+    expect(screen.getAllByRole('alert')).toHaveLength(4)
+    view.rerender(<SchedulingAuthoringEditor value={{ ...initial, name: 'after' }} catalogue={{ modules }} onChange={() => {}} />)
+    expect(screen.getAllByRole('alert')).toHaveLength(4)
+    view.rerender(<SchedulingAuthoringEditor value={{ basis: { kind: 'threshold', value: 25 }, modules: [{ module: 'one', parameters: { seed: 8 } }] }} catalogue={{ modules }} onChange={() => {}} />)
+    for (const label of ['Threshold', 'Work budget', 'Backend parameters', 'One parameters']) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-invalid')
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('aria-describedby')
+    }
+    expect(screen.getByLabelText('Threshold')).toHaveValue('25')
+    expect(screen.getByLabelText('Work budget')).toHaveValue('')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps numeric module IDs separately removable from string IDs', () => {
+    let actual: ScheduleBody = { modules: [{ module: '42' }, { module: 42 }] }
+    const modules = [{ id: '42', label: 'Forty-two', scope: 'chain' as const }]
+    render(<SchedulingAuthoringEditor value={actual} catalogue={{ modules }} onChange={next => { actual = next }} />)
+    expect(screen.getByRole('button', { name: 'Remove unavailable module 42' })).toBeVisible()
+    fireEvent.click(screen.getByLabelText('Forty-two — chain scope (explicit opt-in)'))
+    expect(actual).toEqual({ modules: [{ module: 42 }] })
+  })
   // Oracle: literal draft and accessibility targets from the authoring controls.
   it('removes a partial solver without a backend catalogue', () => {
     let actual: ScheduleBody = { name: 'Inspection' }

@@ -10,6 +10,59 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class SchedulingAuthoringTests : BunitContext
 {
+    [Fact]
+    public void RemovingPartialSolverClearsBackendError()
+    {
+        var body = JsonNode.Parse("""{"solver":{}}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, body).Add(x => x.ValueChanged, next => body = next));
+        cut.Find("[aria-label='Backend parameters']").Change("{");
+        cut.Find("[aria-label='Work budget']").Change("bad");
+        cut.FindAll("button").Single(button => button.TextContent == "Remove solver binding").Click();
+        cut.Render(p => p.Add(x => x.Value, body));
+        Assert.Equal("{}", cut.Find("[aria-label='Backend parameters']").GetAttribute("value"));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+    }
+    // Oracle: literal host replacements clear only their own rejected drafts.
+    [Fact]
+    public void HostParameterChangesDiscardStaleErrors()
+    {
+        var body = JsonNode.Parse("""{"name":"before","solver":{"parameters":{}},"modules":[{"module":"one","parameters":{}}]}""")!.AsObject();
+        var catalogue = new ScheduleCatalogue { Modules = [new("one", "One", "chain")] };
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, body).Add(x => x.Catalogue, catalogue));
+        cut.Find("[aria-label='Backend parameters']").Change("{");
+        cut.Find("[aria-label='One parameters']").Change("{");
+        Assert.Equal(2, cut.FindAll("[role='alert']").Count);
+        body["name"] = "after"; cut.Render(p => p.Add(x => x.Value, body));
+        Assert.Equal(2, cut.FindAll("[role='alert']").Count);
+        body = JsonNode.Parse("""{"modules":[{"module":"one","parameters":{"seed":8}}]}""")!.AsObject();
+        cut.Render(p => p.Add(x => x.Value, body));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+        Assert.Null(cut.Find("[aria-label='Backend parameters']").GetAttribute("aria-invalid"));
+        Assert.Null(cut.Find("[aria-label='One parameters']").GetAttribute("aria-describedby"));
+    }
+
+    [Fact]
+    public void NumericModuleIdDoesNotMatchStringCatalogueId()
+    {
+        var actual = JsonNode.Parse("""{"modules":[{"module":"42"},{"module":42}]}""")!.AsObject();
+        var catalogue = new ScheduleCatalogue { Modules = [new("42", "Forty-two", "chain")] };
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.Catalogue, catalogue).Add(x => x.ValueChanged, next => actual = next));
+        Assert.Single(cut.FindAll("button[aria-label='Remove unavailable module 42']"));
+        cut.Find("input[type=checkbox]").Change(false);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"modules":[{"module":42}]}"""), actual));
+    }
+
+    [Fact]
+    public void WhitespaceAroundUnchangedHostNumberDoesNotRejectIt()
+    {
+        var body = JsonNode.Parse("""{"basis":{"kind":"threshold","value":9007199254740993}}""")!.AsObject();
+        var changes = 0;
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, body).Add(x => x.ValueChanged, _ => changes++));
+        cut.Find("[aria-label='Threshold']").Change(" 9007199254740993 ");
+        Assert.Equal(0, changes);
+        Assert.Empty(cut.FindAll("[role='alert']"));
+        Assert.Equal("9007199254740993", body["basis"]!["value"]!.ToJsonString());
+    }
     // Oracle: literal host values replace rejected drafts and their errors.
     [Fact]
     public void HostNumericChangesDiscardStaleDrafts()
