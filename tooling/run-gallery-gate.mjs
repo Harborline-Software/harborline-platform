@@ -354,7 +354,8 @@ function start(id, executable, args, cwd, extraEnv = {}, spawnChild = spawn) {
   })
   child.stdout.on('data', chunk => output.push(chunk.toString()))
   child.stderr.on('data', chunk => output.push(chunk.toString()))
-  const server = { id, child, output }
+  const server = { id, child, output, exited: false }
+  child.once('exit', () => { server.exited = true })
   child.on('error', error => output.push(error.message))
   servers.push(server)
   return server
@@ -437,36 +438,53 @@ export async function stopServers(owned = servers, {
   platform = process.platform, kill = process.kill, treeKill = spawnSync, timeoutMs = 5000,
   groupRunning = linuxGroupHasRunningMembers,
 } = {}) {
-  const waitUntilGone = async pid => {
+  const signalGroup = (server, signal) => {
+    const pid = server.child.pid
+    try { kill(platform === 'win32' ? pid : -pid, signal) }
+    catch (error) {
+      if (error.code === 'ESRCH') throw error
+      throw Object.assign(new Error(`gallery process group ${pid} signal ${signal} failed: ${error.code ?? 'unknown'} (child exit observed: ${server.exited === true})`, {cause: error}), {code: error.code})
+    }
+  }
+  const waitUntilGone = async (server, denied) => {
+    const pid = server.child.pid
     const deadline = Date.now() + timeoutMs
     do {
-      try { kill(platform === 'win32' ? pid : -pid, 0) }
+      try { signalGroup(server, 0) }
       catch (error) {
         if (error.code === 'ESRCH') return true
-        throw error
+        if (platform === 'win32' || error.code !== 'EPERM') throw error
+        denied.error = error
+        do {
+          if (server.exited === true) return true
+          await new Promise(resolveWait => setTimeout(resolveWait, 50))
+        } while (Date.now() < deadline)
+        return server.exited === true
       }
       if (platform === 'linux' && !groupRunning(pid)) return true
       await new Promise(resolveWait => setTimeout(resolveWait, 50))
     } while (Date.now() < deadline)
     return false
   }
-  const outcomes = await Promise.allSettled(owned.map(async ({child}) => {
+  const outcomes = await Promise.allSettled(owned.map(async server => {
+    const {child} = server
     if (!child.pid) return
     try {
       if (platform === 'win32') {
         // Windows needs the whole tree, not just the direct child.
         treeKill('taskkill', ['/pid', String(child.pid), '/T', '/F'], {stdio: 'ignore'})
-      } else kill(-child.pid, 'SIGTERM')
+      } else signalGroup(server, 'SIGTERM')
     } catch (error) {
       if (error.code === 'ESRCH') return
       throw error
     }
-    if (await waitUntilGone(child.pid)) return
+    const denied = {}
+    if (await waitUntilGone(server, denied)) return
     if (platform !== 'win32') {
-      try { kill(-child.pid, 'SIGKILL') }
+      try { signalGroup(server, 'SIGKILL') }
       catch (error) { if (error.code !== 'ESRCH') throw error }
     }
-    if (!await waitUntilGone(child.pid)) throw new Error(`gallery process group ${child.pid} did not exit`)
+    if (!await waitUntilGone(server, denied)) throw denied.error ?? new Error(`gallery process group ${child.pid} did not exit`)
   }))
   const failures = outcomes.filter(outcome => outcome.status === 'rejected')
   if (failures.length) throw new AggregateError(failures.map(outcome => outcome.reason), 'gallery server cleanup failed')
@@ -480,14 +498,22 @@ export async function withServerCleanup(work, {stop = stopServers, host = proces
     interrupted = true
     void cleanup().then(() => { removeHandlers(); host.exit([130, 143, 129][index]) }, error => {
       removeHandlers()
-      host.stderr.write(`gallery cleanup failed: ${error.message}\n`)
+      const details = (error.errors ?? []).map(item => item.message)
+      host.stderr.write(`gallery cleanup failed: ${error.message}${details.length ? `: ${details.join('; ')}` : ''}\n`)
       host.exit(1)
     })
   }]))
   for (const [signal, handler] of handlers) host.on(signal, handler)
+  let workError
   try { return await work() }
+  catch (error) { workError = error; throw error }
   finally {
     try { await cleanup() }
+    catch (error) {
+      const details = [workError?.message, ...(error.errors ?? []).map(item => item.message)].filter(Boolean)
+      if (details.length) error.message += `: ${details.join('; ')}`
+      throw error
+    }
     finally { removeHandlers() }
   }
 }

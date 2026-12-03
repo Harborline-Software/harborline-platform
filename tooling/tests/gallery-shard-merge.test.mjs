@@ -232,6 +232,50 @@ for (const graceful of [true, false]) {
       : [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 'SIGKILL'], [-1234, 0]])
   })
 }
+for (const targetSignal of ['SIGTERM', 0, 'SIGKILL']) {
+  test(`cleanup identifies denied group signal ${targetSignal}`, async () => {
+    await assert.rejects(stopServers([{child: {pid: 1234}, exited: false}], {
+      platform: 'darwin', timeoutMs: 1,
+      kill: (_pid, signal) => { if (signal === targetSignal) throw Object.assign(new Error('denied'), {code: 'EPERM'}) },
+    }), error => {
+      assert.equal(error.errors[0].message, `gallery process group 1234 signal ${targetSignal} failed: EPERM (child exit observed: false)`)
+      return true
+    })
+  })
+}
+test('EPERM probe waits for the owned child exit', async () => {
+  const child = Object.assign(new EventEmitter(), {pid: 1234})
+  const server = {child, exited: false}
+  child.once('exit', () => { server.exited = true })
+  const calls = []
+  await stopServers([server], {platform: 'darwin', timeoutMs: 200, kill: (pid, signal) => {
+    calls.push([pid, signal])
+    if (signal === 0) { setTimeout(() => child.emit('exit'), 10); throw Object.assign(new Error('denied'), {code: 'EPERM'}) }
+  }})
+  assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0]])
+})
+test('EPERM probe without exit escalates and reports the denied probe', async () => {
+  const calls = []
+  await assert.rejects(stopServers([{child: {pid: 1234}, exited: false}], {platform: 'darwin', timeoutMs: 1, kill: (pid, signal) => {
+    calls.push([pid, signal]); if (signal === 0) throw Object.assign(new Error('denied'), {code: 'EPERM'})
+  }}), error => {
+    assert.equal(error.errors[0].message, 'gallery process group 1234 signal 0 failed: EPERM (child exit observed: false)'); return true
+  })
+  assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 'SIGKILL'], [-1234, 0]])
+})
+test('EPERM on TERM remains a named failure', async () => {
+  await assert.rejects(stopServers([{child: {pid: 1234}, exited: false}], {platform: 'darwin', kill: () => { throw Object.assign(new Error('denied'), {code: 'EPERM'}) }}), error => {
+    assert.equal(error.errors[0].message, 'gallery process group 1234 signal SIGTERM failed: EPERM (child exit observed: false)'); return true
+  })
+})
+test('cleanup reports a previously observed child exit', async () => {
+  await assert.rejects(stopServers([{child: {pid: 1234}, exited: true}], {
+    platform: 'darwin', kill: () => { throw Object.assign(new Error('denied'), {code: 'EPERM'}) },
+  }), error => {
+    assert.equal(error.errors[0].message, 'gallery process group 1234 signal SIGTERM failed: EPERM (child exit observed: true)')
+    return true
+  })
+})
 test('gallery cleanup preserves Windows tree kill and waits for exit', async () => {
   const calls = []
   await stopServers([{child: {pid: 1234}}], {platform: 'win32',
@@ -383,6 +427,21 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]
   })
 }
 
+test('signal cleanup prints individual failure details', () => {
+  const script = `
+    const {EventEmitter} = await import('node:events')
+    const {withServerCleanup} = await import(${JSON.stringify(new URL('../run-gallery-gate.mjs', import.meta.url).href)})
+    const host = new EventEmitter()
+    host.stderr = process.stderr
+    host.exit = code => process.exit(code)
+    void withServerCleanup(() => new Promise(() => {}), {host, stop: async () => { throw new AggregateError([new Error('gallery process group 1234 signal 0 failed: EPERM (child exit observed: false)')], 'gallery server cleanup failed') }})
+    host.emit('SIGINT')
+  `
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8'})
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /gallery process group 1234 signal 0 failed: EPERM \(child exit observed: false\)/)
+})
+
 // proc_pid_stat(5): after comm, fields 3/4/5 are state/parent PID/process group.
 const procFixture = records => ({
   list: path => { assert.equal(path, '/proc'); return Object.keys(records) },
@@ -431,6 +490,13 @@ test('Linux cleanup escalates while a member runs, then accepts its zombie', asy
   })
   assert.deepEqual(calls, [[-1234, 'SIGTERM'], [-1234, 0], [-1234, 'SIGKILL'], [-1234, 0]])
 })
+test('cleanup failure retains the original work failure and cleanup detail', async () => {
+  await assert.rejects(withServerCleanup(
+    async () => { throw new Error('literal step exceeded its budget') },
+    {stop: async () => { throw new AggregateError([new Error('literal EPERM')], 'gallery server cleanup failed') }},
+  ), {message: 'gallery server cleanup failed: literal step exceeded its budget; literal EPERM'})
+})
+
 test('cleanup failure after completed work still emits the gate failure report', () => {
   const directory = mkdtempSync(resolve(tmpdir(), 'gallery-cleanup-report-'))
   writeFileSync(resolve(directory, 'gallery-shard-1.json'), JSON.stringify({
@@ -451,7 +517,7 @@ test('cleanup failure after completed work still emits the gate failure report',
     assert.equal(result.status, 1)
     const report = JSON.parse(result.stdout)
     assert.equal(report.status, 'FAIL')
-    assert.match(report.failure, /gallery server cleanup failed/)
+    assert.equal(report.failure, 'gallery server cleanup failed: injected process probe failure')
     assert.equal(report.results.length, 9)
     assert.ok(report.results.every(entry => entry.passed), 'work completed before the injected cleanup failure')
   } finally { rmSync(directory, {recursive: true, force: true}) }
