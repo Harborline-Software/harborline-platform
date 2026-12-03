@@ -8,9 +8,9 @@
 // was written and either could have been changed to anything at all without a check noticing. A
 // status that cannot be wrong is not a status; it is a comment.
 //
-// This step records unfinished work; the shared EXPIRED rule applies ticket 334's backlog. T-631
-// took the date out of that backlog and froze its membership, so this step is also the place an
-// expired review OUTSIDE the frozen list fails -- see design-review-status.mjs.
+// This step records unfinished work, design review included: a review that is not current is
+// reported here and refuses the R1 release instead of failing the step (T-1317, owner ruling of
+// 2026-12-02) -- see design-review-status.mjs.
 // validate-repository.mjs refuses a status claim the receipt does not support. Other unfinished
 // gates remain a worklist rather than making every non-terminal module fail this step.
 //
@@ -38,7 +38,7 @@ export function terminalFor(rows) {
 }
 
 function build() {
-  const {TIER1_GATE_IDS, gateRows, contextFor, designReviewOptions} = createGateModel(platformRoot)
+  const {TIER1_GATE_IDS, gateRows, contextFor} = createGateModel(platformRoot)
   const catalog = loadModuleCatalog(platformRoot).modules
   const moduleIds = Object.keys(catalog).filter(id => id.startsWith('hlp.ui.')).sort()
 
@@ -55,11 +55,9 @@ function build() {
     }
   })
 
-  const designReview = designReviewSummary(modules, designReviewOptions)
   return {
     schemaVersion: 1,
-    status: designReview.status,
-    designReview,
+    designReview: designReviewSummary(modules),
     ticket: '098',
     subject: {moduleCount: modules.length, gateIds: TIER1_GATE_IDS},
     modules,
@@ -120,7 +118,6 @@ function canary() {
 if (argv.includes('--canary')) canary()
 
 const receipt = build()
-process.exitCode = receipt.status === 'FAIL' ? 1 : 0
 const receiptDirectory = resolve(platformRoot, 'docs/evidence/gate-model')
 mkdirSync(receiptDirectory, {recursive: true})
 writeFileSync(resolve(receiptDirectory, 'ui-gate-model.json'), `${JSON.stringify(receipt, null, 2)}\n`)
@@ -130,7 +127,7 @@ if (argv.includes('--json')) {
 } else {
   const terminal = receipt.modules.filter(module => module.terminal).length
   process.stdout.write(`${receipt.modules.length} modules, ${terminal} terminal\n`)
-  process.stdout.write(`${receipt.status}: ${designReviewMessage(receipt.designReview)}\n`)
+  process.stdout.write(`${designReviewMessage(receipt.designReview)}\n`)
   process.stdout.write(`${Object.entries(receipt.tally).sort().map(([status, count]) => `${status}=${count}`).join('  ')}\n`)
 
   // Which gate is holding the most modules back is the worklist, and it is derived here rather than

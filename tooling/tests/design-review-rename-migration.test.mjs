@@ -4,13 +4,13 @@ import {execFileSync} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, resolve} from 'node:path'
-import {legacyRecords, migrateRenames} from '../gates/migrate-design-review-surface.mjs'
+import {migrateRenames} from '../gates/migrate-design-review-surface.mjs'
 import {designSurfaceInputs} from '../gates/design-surface-inputs.mjs'
 import {recordVerdict, recordsRoot} from '../gates/design-review.mjs'
 
 test('migrated corpus references match the current identity through the diagnostic', () => {
   const root = resolve(import.meta.dirname, '../..')
-  const migrated = readdirSync(recordsRoot).filter(name => name !== 'expired-backlog.json')
+  const migrated = readdirSync(recordsRoot)
     .map(name => JSON.parse(readFileSync(resolve(recordsRoot, name), 'utf8')))
     .filter(record => record.reference.migration)
   assert.ok(migrated.length > 0, 'migration must carry at least one real approval')
@@ -53,10 +53,6 @@ test('rename migration proves both pins, refuses changed content and is idempote
   const recordPath = resolve(root, `${moduleId}.json`)
   const resetRecord = () => writeFileSync(recordPath, JSON.stringify(record))
   resetRecord()
-  const backlogPath = resolve(root, 'expired-backlog.json')
-  const backlogBytes = JSON.stringify({ticket: 334, commit: judgedAgainst, modules: [moduleId]})
-  writeFileSync(backlogPath, backlogBytes)
-  assert.deepEqual(legacyRecords(root), [], 'the backlog is not a legacy review record')
   renameSync(resolve(platformRoot, component), resolve(platformRoot, renamed))
   put(renamed, '@namespace Harborline.UI\n<button>Original</button>\n')
   put('gallery/projections/blazor/Stories/Canary.stories.razor', '<HarborlineCanary />\n')
@@ -66,8 +62,7 @@ test('rename migration proves both pins, refuses changed content and is idempote
   const run = () => migrateRenames({platformRoot, root, from: 'Aster', to: 'Harborline'})
   const first = run()
   assert.equal(first.migrated, 1)
-  assert.equal(first.refused, 0, 'the backlog is not a refused review record')
-  assert.equal(readFileSync(backlogPath, 'utf8'), backlogBytes)
+  assert.equal(first.refused, 0)
   const diagnostic = designSurfaceInputs(platformRoot, moduleId)
   assert.deepEqual(diagnostic.recordedReference.surface, diagnostic.surface)
   assert.equal(diagnostic.verdict[0], 'PASS')
