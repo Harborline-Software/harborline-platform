@@ -172,12 +172,15 @@ public sealed class FormDefinitionKeystoneTests
     [Trait("Control", "forms-ck-6")]
     public async Task Withdrawn_System_projection_can_be_explicitly_restored()
     {
-        using var registry = FormGateRegisters.Store(new FixedClock(Now));
+        var clock = new FixedClock(Now);
+        using var registry = FormGateRegisters.Store(clock);
         var schema = NewSchema("property", new SemanticVersion(1, 0, 0), TenantA,
             status: FormDefinitionStatus.Published);
         await registry.RegisterAsync(schema);
+        clock.Advance(TimeSpan.FromMinutes(7));
         await registry.WithdrawAsync(TenantA, schema.Id, schema.Version);
         Assert.Equal(FormDefinitionStatus.Withdrawn, (await registry.GetAsync(TenantA, schema.Id, schema.Version)).Status);
+        clock.Advance(TimeSpan.FromMinutes(1));
 
         var error = await Assert.ThrowsAsync<FormDefinitionLifecycleException>(
             () => registry.PublishAsync(TenantA, schema.Id, schema.Version).AsTask());
@@ -186,7 +189,39 @@ public sealed class FormDefinitionKeystoneTests
 
         var restored = await registry.RestorePackProjectionAsync(TenantA, schema.Id, schema.Version);
         Assert.Equal(FormDefinitionStatus.Published, restored.Status);
-        Assert.Equal(FormDefinitionStatus.Published, (await registry.GetAsync(TenantA, schema.Id, schema.Version)).Status);
+        var stored = await registry.GetAsync(TenantA, schema.Id, schema.Version);
+        Assert.Equal(FormDefinitionStatus.Published, stored.Status);
+        Assert.Equal(IdentityRef.System, stored.Owner);
+        Assert.Equal(schema.SchemaRef, stored.SchemaRef);
+        Assert.Equal(schema.Overlay, stored.Overlay);
+        Assert.Equal(Now, stored.CreatedAt);
+        Assert.Equal(Now.AddMinutes(8), stored.UpdatedAt);
+    }
+
+    [Fact]
+    [Trait("Control", "forms-ck-6")]
+    public async Task Withdrawn_non_System_projection_refuses_restore_without_changing_revision()
+    {
+        var clock = new FixedClock(Now);
+        using var registry = FormGateRegisters.Store(clock);
+        // IFormDefinitionStore's System-only seam; otherwise the same valid published shape as the positive control.
+        var schema = NewSchema("property", new SemanticVersion(1, 0, 0), TenantA,
+            status: FormDefinitionStatus.Published) with { Owner = new IdentityRef("user", "restore-owner") };
+        await registry.RegisterAsync(schema);
+        clock.Advance(TimeSpan.FromMinutes(7));
+        await registry.WithdrawAsync(TenantA, schema.Id, schema.Version);
+        clock.Advance(TimeSpan.FromMinutes(1));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => registry.RestorePackProjectionAsync(TenantA, schema.Id, schema.Version).AsTask());
+
+        var unchanged = await registry.GetAsync(TenantA, new FormDefinitionId("property"), new SemanticVersion(1, 0, 0));
+        Assert.Equal(FormDefinitionStatus.Withdrawn, unchanged.Status);
+        Assert.Equal(new IdentityRef("user", "restore-owner"), unchanged.Owner);
+        Assert.Equal(schema.SchemaRef, unchanged.SchemaRef);
+        Assert.Equal(schema.Overlay, unchanged.Overlay);
+        Assert.Equal(Now, unchanged.CreatedAt);
+        Assert.Equal(Now.AddMinutes(7), unchanged.UpdatedAt);
     }
 
     [Fact]
