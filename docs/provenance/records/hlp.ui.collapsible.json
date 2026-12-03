@@ -12,7 +12,7 @@
     "conformance/hlp.ui.collapsible/runners/run-shared.mjs": "c04c2d6a7cd52eca7094a8a9d9a75cca4850315029b4f716daf725c079a30464",
     "projections/blazor/ui/hlp.ui.collapsible/HarborlineCollapsible.razor": "6b055d76f11d7159463a32fb7df09f30d981682eb65a51499be9a631e13a96e4",
     "projections/blazor/ui/hlp.ui.collapsible/HarborlineCollapsibleHeading.razor": "277260101c21b6faee49cd64e450c01e7c0afccce3136335a30b443aade395ca",
-    "projections/react/ui/hlp.ui.collapsible/src/Collapsible.tsx": "031485514276292ffdb8dc40e38db1eb8b270af25d922bb547397e532c6c43f6",
+    "projections/react/ui/hlp.ui.collapsible/src/Collapsible.tsx": "9039f4accc657df1aa8f4efa0facc37cf494542d30799c00418674bcd450cae1",
     "projections/react/ui/hlp.ui.collapsible/src/__tests__/Collapsible.conformance.test.tsx": "6376871ae2a393d924f2f46aa65b04b806b2f8128b12db138b7f882f52300bdd",
     "projections/react/ui/hlp.ui.collapsible/src/__tests__/Collapsible.native.test.tsx": "a4e1115c4dc5eb21ddc84975ea569f7a94e84ac0d16733ef7d2a3aa61e159624",
     "projections/react/ui/hlp.ui.collapsible/src/__tests__/canonical.ts": "3f81ccbc9ccdcc823ba2b088568c47a4b48ea66d0a2c9a5bb524c598e0064f04",

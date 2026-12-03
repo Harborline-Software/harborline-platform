@@ -15,6 +15,8 @@ export interface CollapsibleProps
   children?: React.ReactNode
 }
 
+const headingTags = { 2: 'h2', 3: 'h3', 4: 'h4', 5: 'h5', 6: 'h6' } as const
+
 const classes = (...values: Array<string | undefined | false>) => values.filter(Boolean).join(' ')
 
 export function Collapsible({
@@ -53,6 +55,7 @@ export function Collapsible({
     onOpenChange?.(next)
   }
 
+  const Heading = headingLevel ? headingTags[headingLevel] : undefined
   const trigger = (
     <button
       aria-controls={contentId}
@@ -90,7 +93,7 @@ export function Collapsible({
       data-hl-state={state}
     >
       <div className="hl-collapsible__header">
-        {headingLevel ? React.createElement(`h${headingLevel}`, { className: 'hl-collapsible__heading' }, trigger) : trigger}
+        {Heading ? <Heading className="hl-collapsible__heading">{trigger}</Heading> : trigger}
         {headerActions ? <div className="hl-collapsible__actions">{headerActions}</div> : null}
       </div>
       <div
