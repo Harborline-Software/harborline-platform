@@ -1,0 +1,6 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+<span class="@CombineClasses("hl-unit-chart__count")" style="@HarborlineUnitChart.NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">@UnitChartModel.Format(Model.Records.Count)</span>
+@code {
+    [CascadingParameter] private UnitChartModel Model { get; set; } = default!;
+}

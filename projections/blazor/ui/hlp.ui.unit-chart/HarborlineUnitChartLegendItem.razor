@@ -1,0 +1,21 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+@if (Legend?.ValueChanged.HasDelegate == true)
+{
+    <button class="@CombineClasses("hl-unit-chart__legend-item")" style="@HarborlineUnitChart.NullIfEmpty(CombineStyles())" data-alternate="@Alternate" data-slot="@Category.Slot" aria-pressed="@(Pressed ? "true" : "false")" type="button" @onclick="Toggle" @attributes="AdditionalAttributes"><span aria-hidden="true" class="hl-unit-chart__swatch"></span><span class="hl-unit-chart__legend-text"><span class="hl-unit-chart__legend-count">@UnitChartModel.Format(Category.Count)</span>@(" ")@if (ChildContent is null) { @Category.Name } else { @ChildContent }</span></button>
+}
+else
+{
+    <span class="@CombineClasses("hl-unit-chart__legend-item")" style="@HarborlineUnitChart.NullIfEmpty(CombineStyles())" data-alternate="@Alternate" data-slot="@Category.Slot" @attributes="AdditionalAttributes"><span aria-hidden="true" class="hl-unit-chart__swatch"></span><span class="hl-unit-chart__legend-text"><span class="hl-unit-chart__legend-count">@UnitChartModel.Format(Category.Count)</span>@(" ")@if (ChildContent is null) { @Category.Name } else { @ChildContent }</span></span>
+}
+@code {
+    [CascadingParameter] private HarborlineUnitChartLegend? Legend { get; set; }
+    /// <summary>The category this item shows, from the legend's ChildContent.</summary>
+    [Parameter, EditorRequired] public UnitChartCategory Category { get; set; } = default!;
+    /// <summary>The category's display text; defaults to its name.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool Pressed => Legend?.Value == Category.Name;
+    private string? Alternate => Category.Alternate ? "true" : null;
+    private Task Toggle() => Legend!.ValueChanged.InvokeAsync(Pressed ? null : Category.Name);
+}

@@ -1,0 +1,19 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+<li class="@CombineClasses("hl-unit-chart__cell")" data-alternate="@(Category.Alternate ? "true" : null)" data-slot="@Category.Slot" style="@CombineStyles($"--hl-unit-chart-i:{Math.Min(Model.Index.GetValueOrDefault(Record.Id), 120)}")" @attributes="AdditionalAttributes">@if (Field?.OnOpen.HasDelegate == true && Record.Openable)
+{
+    <button class="hl-unit-chart__mark" title="@Text" type="button" @onclick="() => Field.OnOpen.InvokeAsync(Record)"><span class="hl-unit-chart__text">@Text</span></button>
+}
+else
+{
+    <span class="hl-unit-chart__mark" title="@Text"><span class="hl-unit-chart__text">@Text</span></span>
+}</li>
+@code {
+    [CascadingParameter] private UnitChartModel Model { get; set; } = default!;
+    [CascadingParameter] private HarborlineUnitChartField? Field { get; set; }
+    /// <summary>The record this cell shows, from the field's ChildContent.</summary>
+    [Parameter, EditorRequired] public UnitChartRecord Record { get; set; } = default!;
+
+    private UnitChartCategory Category => Model.ByName[Record.Category];
+    private string Text => $"{Record.Label} — {Record.Category}";
+}

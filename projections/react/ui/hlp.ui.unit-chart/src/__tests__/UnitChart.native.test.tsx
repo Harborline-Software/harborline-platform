@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { render, screen } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -33,6 +34,18 @@ describe('UnitChart React projection', () => {
     </UnitChart>)
     expect([...container.querySelectorAll('.hl-unit-chart__legend-item')].map(item => item.textContent)).toEqual(['1 OVERDUE', '1 OPEN', '1 DONE'])
     expect(container.querySelectorAll('[data-kind="custom"]')).toHaveLength(3)
+  })
+
+  it('emits the same markup as the Blazor projection', () => {
+    // The same literal as UnitChartTests.ThePartsAndTheReactProjectionEmitTheSameMarkup in the Blazor host.
+    const expected = '<div class="hl-unit-chart" data-mode="toned">'
+      + '<div aria-label="Status" class="hl-unit-chart__legend" role="group"><button class="hl-unit-chart__legend-item" data-slot="critical" aria-pressed="false" type="button"><span aria-hidden="true" class="hl-unit-chart__swatch"></span><span class="hl-unit-chart__legend-text"><span class="hl-unit-chart__legend-count">1</span> Overdue</span></button></div>'
+      + '<ul aria-label="Work orders" class="hl-unit-chart__field" data-density="l" role="list"><li class="hl-unit-chart__cell" data-slot="critical" style="--hl-unit-chart-i:0"><button class="hl-unit-chart__mark" title="W-1 · Replace boiler valve — Overdue" type="button"><span class="hl-unit-chart__text">W-1 · Replace boiler valve — Overdue</span></button></li></ul>'
+      + '</div>'
+    expect(renderToStaticMarkup(<UnitChart records={records.slice(0, 1)}>
+      <UnitChartLegend label="Status" onValueChange={() => {}} />
+      <UnitChartField label="Work orders" onOpen={() => {}} />
+    </UnitChart>)).toBe(expected)
   })
 
   it('keeps the field narrow-safe with a container query and hatches the alternate shade', () => {

@@ -1,0 +1,19 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+
+<CascadingValue Value="Model" IsFixed="false">
+<div class="@CombineClasses("hl-unit-chart")" style="@NullIfEmpty(CombineStyles())" data-mode="@Model.Mode" @attributes="AdditionalAttributes">@ChildContent</div>
+</CascadingValue>
+
+@code {
+    /// <summary>One cell per record. The chart orders, groups and colours them; the parts read them from the chart.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<UnitChartRecord> Records { get; set; } = [];
+    /// <summary>The parts: HarborlineUnitChartHeader, HarborlineUnitChartLegend and HarborlineUnitChartField.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private UnitChartModel Model { get; set; } = UnitChartModel.Build([]);
+
+    protected override void OnParametersSet() => Model = UnitChartModel.Build(Records);
+
+    internal static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+}

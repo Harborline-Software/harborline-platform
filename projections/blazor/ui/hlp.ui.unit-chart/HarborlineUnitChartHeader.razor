@@ -1,0 +1,7 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+<div class="@CombineClasses("hl-unit-chart__header")" style="@HarborlineUnitChart.NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">@ChildContent</div>
+@code {
+    /// <summary>HarborlineUnitChartCount and the consumer's own words, such as "records by condition".</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
