@@ -13,6 +13,12 @@ public sealed class DefinitionDraftWriteTests
     private const string Form = "booking.resource.form";
 
     [Fact]
+    public void Empty_refusal_reasons_are_rejected()
+    {
+        Assert.Throws<ArgumentException>(() => DefinitionDraftWrite.ToValidationResult(DefinitionAdmissionPhase.Author, []));
+    }
+
+    [Fact]
     public async Task The_pruned_candidate_reaches_the_kind_with_its_expected_revision_and_the_new_revision_comes_back()
     {
         var store = new RecordingStore("booking.resource") { Revision = "9007199254740994" };

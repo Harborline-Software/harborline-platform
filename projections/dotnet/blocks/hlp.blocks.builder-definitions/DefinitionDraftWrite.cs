@@ -122,7 +122,8 @@ public sealed class DefinitionDraftWrite
             Params = Params(stageName, refusal.Detail),
             Target = refusal.Target is null ? default(Harborline.Contracts.Serialization.Optional<string>) : refusal.Target,
         }).ToArray();
-        return new ValidationResult { IsValid = errors.Length == 0, Errors = errors };
+        if (errors.Length == 0) throw new ArgumentException("A refusal must include at least one reason.", nameof(refusals));
+        return new ValidationResult { IsValid = false, Errors = errors };
     }
 
     private static Dictionary<string, string> Params(string stage, JsonObject? detail)
