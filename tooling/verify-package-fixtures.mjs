@@ -248,7 +248,7 @@ function assertNpmContributionTypeSurface(installed) {
     'action-menu': ['ActionMenu', 'ActionMenuScopeContext', 'ActionMenuEntry', 'ActionMenuItem', 'ActionMenuProps'],
     'activity-log': ['ActivityLog', 'ActivityEntry', 'ActivityLogLayout', 'ActivityLogProps', 'ActivityTone'],
     chip: ['Chip', 'ChipFillMode', 'ChipProps', 'ChipRounded', 'ChipSize', 'ChipThemeColor'],
-    'conversation-list': ['ConversationList', 'ConversationListLabels', 'ConversationListProps', 'ConversationSummary'],
+    'conversation-list': ['ConversationList', 'ConversationListCollapsibleGroup', 'ConversationListCollapsibleGroupProps', 'ConversationListGroup', 'ConversationListGroupProps', 'ConversationListItem', 'ConversationListItemProps', 'ConversationListPinned', 'ConversationListProps', 'ConversationListUnread', 'ConversationListUnreadProps', 'ConversationState'],
     'guarded-control': ['GuardedControl', 'GuardedControlEvent', 'GuardedControlProps', 'GuardedControlState', 'GuardRecoveryReason'],
     input: ['Input', 'InputFillMode', 'InputProps', 'InputRounding', 'InputSize'],
     'layers-rail': ['LayersRail', 'LayersRailProps'],
@@ -920,7 +920,7 @@ function verifyNuget() {
       for (const bridge of ['media-query.js', 'outside-pointer.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} browser bridge`)
       }
-      for (const bridge of ['scroll-affordance.js', 'action-menu.js', 'conversation-list.js']) {
+      for (const bridge of ['scroll-affordance.js', 'action-menu.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-03-02 DOM bridge`)
       }
       for (const bridge of ['guarded-control.js', 'layers-rail.js', 'notification-center.js']) {

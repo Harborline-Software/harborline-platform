@@ -202,12 +202,11 @@
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
         "conversation-list.content",
-        "conversation-list.delete",
-        "conversation-list.empty",
+        "conversation-list.groups",
         "conversation-list.invalid",
         "conversation-list.locale-ar",
-        "conversation-list.rename",
-        "conversation-list.rows"
+        "conversation-list.rows",
+        "conversation-list.states"
       ]
     },
     "hlp.ui.data-export-button": {
