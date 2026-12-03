@@ -33,10 +33,11 @@ test('closure runs to DEPENDENTS, not dependencies', () => {
     'changing a widely-used module must reach its dependents')
 })
 
+// Chip has no dependents. Badge was the example until Conversation List revision 2 composed it.
 test('a leaf module selects only itself', () => {
-  const selected = selectAffected(catalog, ['specs/modules/ui/hlp.ui.badge/style.css'])
-  assert.deepEqual(selected.directModuleIds, ['hlp.ui.badge'])
-  assert.deepEqual(selected.moduleIds, ['hlp.ui.badge'])
+  const selected = selectAffected(catalog, ['specs/modules/ui/hlp.ui.chip/style.css'])
+  assert.deepEqual(selected.directModuleIds, ['hlp.ui.chip'])
+  assert.deepEqual(selected.moduleIds, ['hlp.ui.chip'])
 })
 
 test('an out-of-scope path selects nothing and is reported as ignored', () => {

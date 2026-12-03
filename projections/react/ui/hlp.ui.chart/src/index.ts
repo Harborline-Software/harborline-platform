@@ -1,14 +1,21 @@
 export { Chart } from './Chart'
 export type {
+  BarChartDefinition,
+  ChartBarOrientation,
   ChartDefinition,
   ChartDefinitionBase,
   ChartLegendIntent,
   ChartLineSeries,
+  ChartPattern,
   ChartMotionIntent,
   ChartProps,
+  ChartReference,
+  ChartSize,
+  ChartTone,
   ChartTooltipIntent,
   ChartValue,
   DonutChartDefinition,
   DonutChartSlice,
   LineChartDefinition,
+  SegmentedChartDefinition,
 } from './Chart.types'

@@ -243,6 +243,8 @@ public enum FormActionKind
     OpenUrl,
     [JsonStringEnumMemberName("scroll-to-section")]
     ScrollToSection,
+    [JsonStringEnumMemberName("intent")]
+    Intent,
 }
 
 public sealed record FormActionConfig
@@ -262,6 +264,10 @@ public sealed record FormActionConfig
     [JsonPropertyName("sectionId")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<string> SectionId { get; init; }
+
+    [JsonPropertyName("intentId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string> IntentId { get; init; }
 
 }
 
@@ -1215,6 +1221,14 @@ public sealed record ValidationError
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Optional<IReadOnlyDictionary<string, string>> Params { get; init; }
 
+    [JsonPropertyName("severity")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<Severity> Severity { get; init; }
+
+    [JsonPropertyName("target")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Optional<string> Target { get; init; }
+
 }
 
 public sealed record ValidationResult
@@ -1806,7 +1820,7 @@ public static class FormsContractSurface
         ["LayoutAlign"] = new[] { "start", "center", "end", "stretch" },
         ["FieldWidth"] = new[] { "auto", "1/4", "1/3", "1/2", "2/3", "3/4", "full" },
         ["FormItemKind"] = new[] { "field", "group", "collection", "reference", "content", "action" },
-        ["FormActionKind"] = new[] { "open-url", "scroll-to-section" },
+        ["FormActionKind"] = new[] { "open-url", "scroll-to-section", "intent" },
         ["OutputType"] = new[] { "Value", "Validity", "Visibility", "Presentation", "Options" },
         ["ValueState"] = new[] { "Resolved", "Error", "Pending" },
         ["Severity"] = new[] { "info", "warn", "error" },

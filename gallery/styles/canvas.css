@@ -11,7 +11,9 @@ body {
   margin: 0;
 }
 
-.hl-gallery-scene {
+/* Overlays portal to <body>, outside the scene, so body carries the scene tokens too. */
+.hl-gallery-scene,
+body:has(.hl-gallery-scene) {
   --hl-background: #fafafa;
   --hl-foreground: #111111;
   --hl-card: #ffffff;
@@ -49,6 +51,9 @@ body {
   --hl-accent-foreground: #111111;
   --hl-button-warning: var(--hl-warning);
   --hl-button-success: #0a7c3a;
+}
+
+.hl-gallery-scene {
   background: var(--hl-gallery-surface);
   border: 1px solid var(--hl-button-border);
   border-radius: 12px;
@@ -154,6 +159,24 @@ body {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+}
+
+/* Stat stories: a grid of stat cards (min() lets a column shrink below its floor at 320px and 200% text), and a dashed stand-in where a Chart sparkline will sit. */
+.hl-gallery-stat-grid {
+  align-items: stretch;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+}
+
+.hl-gallery-stat-grid[data-size='lg'] { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
+
+.hl-gallery-stat-trend {
+  block-size: 20px;
+  border-block-end: 2px dashed var(--hl-muted-foreground, #888);
+  box-sizing: border-box;
+  display: block;
+  opacity: 0.5;
 }
 
 /* Keep the all-kinds read-only proof visible as one reviewable capture. */
@@ -353,7 +376,8 @@ body {
   line-height: 1.45;
 }
 
-.hl-gallery-scene[data-theme="dark"] {
+.hl-gallery-scene[data-theme="dark"],
+body:has(.hl-gallery-scene[data-theme="dark"]) {
   --hl-background: #121212;
   --hl-foreground: #f5f5f5;
   --hl-card: #1a1a1a;

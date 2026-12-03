@@ -260,7 +260,7 @@ internal static class FormItemTreeValidator
         if (!FormActionKinds.IsKnown(action.Kind))
         {
             throw fail(
-                $"action block '{item.Key}' has unknown action kind '{action.Kind}' (allowed: open-url, scroll-to-section).",
+                $"action block '{item.Key}' has unknown action kind '{action.Kind}' (allowed: open-url, scroll-to-section, intent).",
                 FormDefinitionCodes.BlocksActionUnknownKind);
         }
 
@@ -270,7 +270,31 @@ internal static class FormItemTreeValidator
             throw fail($"action block '{item.Key}' has an empty label.", FormDefinitionCodes.BlocksActionEmptyLabel);
         }
 
-        if (action.Kind == FormActionKinds.OpenUrl)
+        // T-1317: only an intent action carries an intent id, and it carries no other target.
+        if (action.Kind != FormActionKinds.Intent && !string.IsNullOrEmpty(action.IntentId))
+        {
+            throw fail(
+                $"action block '{item.Key}' ({action.Kind}) must not carry an intentId.",
+                FormDefinitionCodes.BlocksActionExtraneousTarget);
+        }
+
+        if (action.Kind == FormActionKinds.Intent)
+        {
+            if (string.IsNullOrWhiteSpace(action.IntentId))
+            {
+                throw fail(
+                    $"action block '{item.Key}' (intent) names no intent.",
+                    FormDefinitionCodes.BlocksActionMissingIntent);
+            }
+
+            if (!string.IsNullOrEmpty(action.Url) || !string.IsNullOrEmpty(action.SectionId))
+            {
+                throw fail(
+                    $"action block '{item.Key}' (intent) must not carry a url or sectionId.",
+                    FormDefinitionCodes.BlocksActionExtraneousTarget);
+            }
+        }
+        else if (action.Kind == FormActionKinds.OpenUrl)
         {
             // Fail-closed: absolute http(s) ONLY — a javascript:/data:/relative URL is a
             // script-injection / open-redirect channel and never admits.

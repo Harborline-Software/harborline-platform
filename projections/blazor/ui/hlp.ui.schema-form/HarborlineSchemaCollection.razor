@@ -17,11 +17,15 @@
             <fieldset @key="rowKeys[rowIndex]" class="hl-schema-form__collection-row"
                       data-testid="@($"collection-{Item.Key}-instance")">
                 <legend>@itemText</legend>
+                @foreach (var note in RowNotes(rowPath))
+                {
+                    <p class="hl-schema-form__note" data-severity="@(note.Severity ?? "error")">@note.Message</p>
+                }
                 <HarborlineButton aria-label="@($"{Strings.RemoveItem} {itemText}")" Class="hl-schema-form__remove"
                         Enabled="@(!Disabled && CanRemove)" ButtonType="ButtonType.Button" OnClick="() => RemoveAsync(rowIndex)">
                     @Strings.RemoveItem
                 </HarborlineButton>
-                <HarborlineSchemaItems Action="@Action" ByField="@ByField" Disabled="@Disabled" FieldFocused="@FieldFocused"
+                <HarborlineSchemaItems Action="@Action" Disabled="@Disabled" FieldFocused="@FieldFocused"
                                      Items="@Item.Items" LocaleChain="@LocaleChain"
                                      Path="@rowPath" Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
             </fieldset>
@@ -42,8 +46,7 @@
     [Parameter, EditorRequired] public SchemaFormControlRegistry Registry { get; set; } = default!;
     [Parameter, EditorRequired] public Func<IReadOnlyList<object>, object?, Task> SetValue { get; set; } = default!;
     [Parameter, EditorRequired] public EventCallback<SchemaFormAction> Action { get; set; }
-    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> ByField { get; set; } =
-        new Dictionary<string, string>(StringComparer.Ordinal);
+    [CascadingParameter(Name = "SchemaFormPlacement")] private SchemaFormPlacement? Placement { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public Action<string>? FieldFocused { get; set; }
 
@@ -96,6 +99,11 @@
     }
 
     private string Resolve(SchemaFormText text) => SchemaFormTextResolver.Resolve(text, LocaleChain);
+
+    private IEnumerable<SchemaFormValidationError> RowNotes(IReadOnlyList<object> rowPath) =>
+        Placement?.ErrorAt(rowPath) is { } error
+            ? Placement.NotesAt(rowPath).Prepend(new(SchemaFormPlacement.PointerOf(rowPath), error))
+            : Placement?.NotesAt(rowPath) ?? [];
 
     private void StoreChanged() => _ = InvokeAsync(StateHasChanged);
 

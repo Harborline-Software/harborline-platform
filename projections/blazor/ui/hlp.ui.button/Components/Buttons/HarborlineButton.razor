@@ -15,7 +15,7 @@
     @if (Loading)
     {
         <span class="@CombineClasses("hl-button__loading-indicator", ButtonStyles.LoadingIndicatorClass())"
-              aria-hidden="true"></span>
+              data-loader-variant="spinner" aria-hidden="true"><span></span></span>
     }
     else if (LeadingIcon != null || Icon != null)
     {

@@ -195,8 +195,10 @@ export type ContentNode =
  *                          admission requires an absolute http(s) URL, fail-closed.
  *   - `'scroll-to-section'` — the renderer scrolls to + focuses the target section;
  *                          admission requires a declared section id.
+ *   - `'intent'`        — the HOST runs the declared intent (preview, dry run, commit,
+ *                          promote …); the renderer only hands it over (revision 10).
  */
-export type FormActionKind = 'open-url' | 'scroll-to-section'
+export type FormActionKind = 'open-url' | 'scroll-to-section' | 'intent'
 
 /** Declarative config of an action block (`FormActionConfig`) — label + a bounded
  * action kind + its single target. Config only; never code. */
@@ -208,6 +210,8 @@ export interface FormActionConfig {
   url?: string
   /** `scroll-to-section` only — a declared section id (admission-validated). */
   sectionId?: string
+  /** `intent` only — the host intent id the action requests (revision 10, admission-validated). */
+  intentId?: string
 }
 
 /**
@@ -876,6 +880,16 @@ export interface ValidationError {
    * the code carries no parameters.
    */
   params?: Record<string, string>
+  /**
+   * Revision 10: how the failure weighs. Absent or `error` blocks; `warn` and `info` are
+   * non-blocking notes a renderer shows without refusing the candidate.
+   */
+  severity?: Severity
+  /**
+   * Revision 10: the fetchable definition the failure names, present only when the platform
+   * judged it safe to reveal. The host resolves it; a renderer never navigates to it.
+   */
+  target?: string
 }
 
 /** Outcome of validate-for-save (`ValidationResult`); the 422 body on submit. */
