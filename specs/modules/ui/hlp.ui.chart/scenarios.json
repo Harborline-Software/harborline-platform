@@ -899,8 +899,8 @@
         "body": [
           {
             "control": "raw",
-            "react": "<Chart definition={renewalYears} />{multiples.map(campus => <Chart key={campus.title} size=\"compact\" definition={campus} />)}",
-            "blazor": "<HarborlineChart Definition=\"@RenewalYears\" Title=\"Renewal cost by year (thousand USD)\" ShowLegend=\"false\" />@foreach (var campus in Multiples){<HarborlineChart Definition=\"@campus.Definition\" Title=\"@campus.Title\" ShowLegend=\"false\" Size=\"ChartSize.Compact\" />}",
+            "react": "<Chart definition={renewalYears} />{multiples.map(([campus, values]) => <Chart key={campus} size=\"compact\" definition={{ kind: 'bar', title: `${campus} · ${values.reduce((total, value) => total + value, 0)}`, legend: 'hidden', maximum: 4, categories: years, series: [{ name: 'Records', values }] }} />)}",
+            "blazor": "<HarborlineChart Definition=\"@RenewalYears\" Title=\"Renewal cost by year (thousand USD)\" ShowLegend=\"false\" />@foreach (var (campus, values) in Multiples){<HarborlineChart Definition=\"@(new BarChartDefinition(Years, [new LineChartSeries(\"Records\", values)]) { Maximum = 4 })\" Title=\"@($\"{campus} · {values.Sum(value => value ?? 0)}\")\" ShowLegend=\"false\" Size=\"ChartSize.Compact\" />}",
             "rationale": "The closed control vocabulary has no chart control and cannot express a reference line or small multiples sharing one scale."
           }
         ],
