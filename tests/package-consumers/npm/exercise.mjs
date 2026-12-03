@@ -23,6 +23,7 @@ import {
   ConversationListGroup,
   ConversationListItem,
   ConversationListTitle,
+  ConversationListUnread,
   DateField,
   DateTimeField,
   DataExportButton,
@@ -215,8 +216,9 @@ const waveThreeTwoUi = renderToStaticMarkup(React.createElement('div', null,
   React.createElement(Chip, { removable: true, text: 'North Pier', onRemove() {} }),
   React.createElement(ConversationList, null,
     React.createElement(ConversationListGroup, { heading: 'North Pier' },
-      React.createElement(ConversationListItem, { current: true, state: 'waiting', unreadCount: 2, onSelect() {} },
-        React.createElement(ConversationListTitle, null, 'Inspection 42')))),
+      React.createElement(ConversationListItem, { current: true, state: 'waiting', onSelect() {} },
+        React.createElement(ConversationListTitle, null, 'Inspection 42'),
+        React.createElement(ConversationListUnread, { count: 2 }, '2 unread')))),
 ))
 assert.match(waveThreeTwoUi, /aria-haspopup="menu"/)
 assert.match(waveThreeTwoUi, /Inspection activity/)

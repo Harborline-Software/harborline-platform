@@ -81,8 +81,8 @@
         "body": [
           {
             "control": "raw",
-            "react": "<ConversationList>{groups: Waiting on you (waiting, unreadCount 2), Active (unreadCount 3; open), Settled (state settled with a Status part)}</ConversationList>",
-            "blazor": "<HarborlineConversationList>@* Waiting on you (Waiting, UnreadCount 2), Active (UnreadCount 3; Open), Settled (Settled with a Status part) *@</HarborlineConversationList>",
+            "react": "<ConversationList>{groups: Waiting on you (waiting, an Unread part of 2), Active (an Unread part of 3; open), Settled (state settled with a Status part)}</ConversationList>",
+            "blazor": "<HarborlineConversationList>@* Waiting on you (Waiting, an Unread part of 2), Active (an Unread part of 3; Open), Settled (Settled with a Status part) *@</HarborlineConversationList>",
             "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
           }
         ],
@@ -124,7 +124,7 @@
         "conversation-list.quality.pattern"
       ],
       "content": {
-        "blurb": "A negative unread count and a group without a heading are rejected; the story shows the valid list beside the rejected codes.",
+        "blurb": "An Unread count of 0 and a group without a heading are rejected; the story shows the valid list beside the rejected codes.",
         "environment": {
           "locale": "en-US",
           "direction": "ltr",
@@ -212,8 +212,8 @@
         "body": [
           {
             "control": "raw",
-            "react": "<ConversationList>{one row with a 120-character title, a long preview, and unreadCount 128}</ConversationList>",
-            "blazor": "<HarborlineConversationList>@* one row with a 120-character title, a long preview, and UnreadCount 128 *@</HarborlineConversationList>",
+            "react": "<ConversationList>{one row with a 120-character title, a long preview, and an Unread part of 128}</ConversationList>",
+            "blazor": "<HarborlineConversationList>@* one row with a 120-character title, a long preview, and an Unread part of 128 *@</HarborlineConversationList>",
             "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
           }
         ],

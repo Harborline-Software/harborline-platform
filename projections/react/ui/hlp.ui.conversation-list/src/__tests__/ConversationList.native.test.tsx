@@ -83,12 +83,12 @@ describe('Conversation List React projection', () => {
       '.hl-conversation-list__time',
       '.hl-conversation-list__preview',
       '.hl-conversation-list__status',
-      '.hl-conversation-list__meta',
+      '.hl-conversation-list__unread',
       '.hl-conversation-list__actions',
       '.hl-conversation-list__item--active',
       '.hl-conversation-list__item--waiting',
       '.hl-conversation-list__item--settled',
-      '.hl-conversation-list__item--unread',
+      '.hl-conversation-list__item:has(.hl-conversation-list__unread) .hl-conversation-list__title',
     ]) expect(css).toContain(selector)
     expect(css).toContain('-webkit-line-clamp: 2')
     expect(css).toContain('text-overflow: ellipsis')

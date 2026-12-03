@@ -22,16 +22,21 @@ export interface ConversationListItemProps {
   /** The open thread: aria-current on the select button. */
   readonly current?: boolean
   readonly state?: ConversationState
-  /** Unread messages; a positive integer renders a Badge count with a localized label. */
-  readonly unreadCount?: number
   /** Row commands (for example an IconButton that opens a menu), rendered beside the select button. */
   readonly actions?: React.ReactNode
-  /** The parts shown inside the select button: Icon, Title, Time, Preview. */
+  /** The parts shown inside the select button: Icon, Title, Time, Preview, Unread. */
   readonly children?: React.ReactNode
 }
 
 export interface ConversationListPartProps {
   readonly children?: React.ReactNode
+}
+
+export interface ConversationListUnreadProps {
+  /** Unread messages, a positive integer, shown in the Badge and hidden from assistive technology. */
+  readonly count: number
+  /** What assistive technology reads instead of the bare count, for example "2 unread". */
+  readonly children: React.ReactNode
 }
 
 export function ConversationList({ className, children, ...host }: ConversationListProps) {
@@ -50,26 +55,15 @@ export function ConversationListGroup({ heading, children }: ConversationListGro
   )
 }
 
-export function ConversationListItem({ onSelect, current = false, state = 'open', unreadCount = 0, actions, children }: ConversationListItemProps) {
-  const { t } = useHarborlineStrings()
-  if (!Number.isInteger(unreadCount) || unreadCount < 0) throw new Error('unread-count-invalid')
+export function ConversationListItem({ onSelect, current = false, state = 'open', actions, children }: ConversationListItemProps) {
   return (
     <li className={cn(
       'hl-conversation-list__item',
       state !== 'open' && `hl-conversation-list__item--${state}`,
-      unreadCount > 0 && 'hl-conversation-list__item--unread',
       current && 'hl-conversation-list__item--active',
     )}>
       <button aria-current={current ? 'true' : undefined} className="hl-conversation-list__select" onClick={onSelect} type="button">
         {children}
-        {unreadCount > 0 ? (
-          <span className="hl-conversation-list__meta">
-            <Badge fillMode="solid" rounded="full" size="sm">
-              <span aria-hidden="true">{unreadCount}</span>
-              <span className="hl-sr-only">{t('ai.conversations.unread', { count: unreadCount })}</span>
-            </Badge>
-          </span>
-        ) : null}
       </button>
       {actions ? <div className="hl-conversation-list__actions">{actions}</div> : null}
     </li>
@@ -95,4 +89,17 @@ export function ConversationListPreview({ children }: ConversationListPartProps)
 /** A short state word at the start of the preview (Waiting on you, Settled), so state is never colour-only. */
 export function ConversationListStatus({ children }: ConversationListPartProps) {
   return <span className="hl-conversation-list__status">{children}</span>
+}
+
+/** The unread count as a platform Badge; the caller omits it when nothing is unread. */
+export function ConversationListUnread({ count, children }: ConversationListUnreadProps) {
+  if (!Number.isInteger(count) || count < 1) throw new Error('unread-count-invalid')
+  return (
+    <span className="hl-conversation-list__unread">
+      <Badge fillMode="solid" rounded="full" size="sm">
+        <span aria-hidden="true">{count}</span>
+        <span className="hl-sr-only">{children}</span>
+      </Badge>
+    </span>
+  )
 }

@@ -15,12 +15,13 @@ import {
   ConversationListStatus,
   ConversationListTime,
   ConversationListTitle,
+  ConversationListUnread,
   type ConversationState,
 } from '../ConversationList'
 import { canonicalMarkup } from './canonical'
 import { fixture, sharedCases } from './fixtures'
 
-type Row = { id: string, current?: boolean, state?: ConversationState, unreadCount?: number, actions?: boolean }
+type Row = { id: string, current?: boolean, state?: ConversationState, unread?: { count: number, label: string }, actions?: boolean }
 
 function Rows({ rows, onSelect = () => {} }: { rows: Row[], onSelect?: (id: string) => void }) {
   return (
@@ -32,9 +33,9 @@ function Rows({ rows, onSelect = () => {} }: { rows: Row[], onSelect?: (id: stri
           key={row.id}
           onSelect={() => onSelect(row.id)}
           state={row.state}
-          unreadCount={row.unreadCount}
         >
           <ConversationListTitle>{row.id}</ConversationListTitle>
+          {row.unread ? <ConversationListUnread count={row.unread.count}>{row.unread.label}</ConversationListUnread> : null}
         </ConversationListItem>
       ))}
     </>
@@ -144,18 +145,15 @@ describe('Conversation List shared fixtures', () => {
 
   it('conversation-list.unread', () => {
     const { input, expected } = fixture(sharedCases, 'conversation-list.unread') as unknown as {
-      input: { unreadCounts: number[] }
-      expected: { badges: number[], visibleCount: string, countAriaHidden: string, label: string, unreadClass: string, metaClass: string, badgeClasses: string[] }
+      input: { unread: ({ count: number, label: string } | null)[] }
+      expected: { badges: number[], visibleCount: string, countAriaHidden: string, label: string, partClass: string, partParentClass: string, badgeClasses: string[] }
     }
-    single(input.unreadCounts.map((unreadCount, index) => ({ id: `c${index}`, unreadCount })))
+    single(input.unread.map((unread, index) => ({ id: 'c' + index, unread: unread ?? undefined })))
     const items = [...document.querySelectorAll('li')]
     expect(items.map(item => item.querySelectorAll('.hl-badge').length)).toEqual(expected.badges)
-    expect(items[0]).not.toHaveClass(expected.unreadClass)
-    expect(items[0]!.querySelector(`.${expected.metaClass}`)).toBeNull()
-    expect(items[1]).toHaveClass(expected.unreadClass)
     const badge = items[1]!.querySelector('.hl-badge')!
-    expect(badge.parentElement).toHaveClass(expected.metaClass)
-    expect(badge.parentElement!.parentElement).toHaveClass('hl-conversation-list__select')
+    expect(badge.parentElement).toHaveClass(expected.partClass)
+    expect(badge.parentElement!.parentElement).toHaveClass(expected.partParentClass)
     expect([...badge.classList]).toEqual(expected.badgeClasses)
     const count = badge.querySelector('[aria-hidden]')!
     expect(count.textContent).toBe(expected.visibleCount)
@@ -195,16 +193,19 @@ describe('Conversation List shared fixtures', () => {
 
   it('conversation-list.localization-rtl', () => {
     const { input, expected } = fixture(sharedCases, 'conversation-list.localization-rtl') as unknown as {
-      input: { locale: string, catalog: Record<string, string>, unreadCount: number }, expected: { dir: string, label: string }
+      input: { locale: string, heading: string, title: string, unread: { count: number, label: string } }
+      expected: { dir: string, heading: string, title: string, label: string }
     }
     render(
-      <HarborlineLocaleProvider catalog={input.catalog} locale={input.locale}>
+      <HarborlineLocaleProvider locale={input.locale}>
         <ConversationList>
-          <ConversationListGroup heading="المحادثات"><Rows rows={[{ id: 'c1', unreadCount: input.unreadCount }]} /></ConversationListGroup>
+          <ConversationListGroup heading={input.heading}><Rows rows={[{ id: input.title, unread: input.unread }]} /></ConversationListGroup>
         </ConversationList>
       </HarborlineLocaleProvider>,
     )
     expect(document.querySelector('.hl-conversation-list')).toHaveAttribute('dir', expected.dir)
+    expect(screen.getByRole('list', { name: expected.heading })).toBeInTheDocument()
+    expect(document.querySelector('.hl-conversation-list__title')!.textContent).toBe(expected.title)
     expect(document.querySelector('.hl-badge .hl-sr-only')!.textContent).toBe(expected.label)
   })
 
@@ -214,8 +215,8 @@ describe('Conversation List shared fixtures', () => {
     }
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const errors: string[] = []
-    for (const unreadCount of input.unreadCounts) {
-      try { single([{ id: 'c1', unreadCount }]) } catch (error) { errors.push((error as Error).message) }
+    for (const count of input.unreadCounts) {
+      try { single([{ id: 'c1', unread: { count, label: 'unread' } }]) } catch (error) { errors.push((error as Error).message) }
     }
     try {
       render(<ConversationList><ConversationListGroup heading={null}><Rows rows={[{ id: 'c1' }]} /></ConversationListGroup></ConversationList>)
@@ -226,7 +227,7 @@ describe('Conversation List shared fixtures', () => {
 
   it('conversation-list.row-classes', () => {
     const { input, expected } = fixture(sharedCases, 'conversation-list.row-classes') as unknown as {
-      input: { current: boolean, state: ConversationState, unreadCount: number }
+      input: { current: boolean, state: ConversationState }
       expected: { itemClasses: string[], selectClasses: string[], actionsClasses: string[] }
     }
     single([{ id: 'c1', ...input, actions: true }])
@@ -237,7 +238,7 @@ describe('Conversation List shared fixtures', () => {
 
   it('conversation-list.markup', () => {
     const { input, expected } = fixture(sharedCases, 'conversation-list.markup') as unknown as {
-      input: { heading: string, current: boolean, state: ConversationState, unreadCount: number, icon: string, title: string, time: string, status: string, preview: string, actionLabel: string, actionText: string }
+      input: { heading: string, current: boolean, state: ConversationState, unread: { count: number, label: string }, icon: string, title: string, time: string, status: string, preview: string, actionLabel: string, actionText: string }
       expected: { canonical: string }
     }
     const { container } = render(
@@ -248,12 +249,12 @@ describe('Conversation List shared fixtures', () => {
             current={input.current}
             onSelect={() => {}}
             state={input.state}
-            unreadCount={input.unreadCount}
           >
             <ConversationListIcon>{input.icon}</ConversationListIcon>
             <ConversationListTitle>{input.title}</ConversationListTitle>
             <ConversationListTime>{input.time}</ConversationListTime>
             <ConversationListPreview><ConversationListStatus>{input.status}</ConversationListStatus>{input.preview}</ConversationListPreview>
+            <ConversationListUnread count={input.unread.count}>{input.unread.label}</ConversationListUnread>
           </ConversationListItem>
         </ConversationListGroup>
       </ConversationList>,

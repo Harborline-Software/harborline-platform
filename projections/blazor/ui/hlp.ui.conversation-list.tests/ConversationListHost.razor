@@ -8,7 +8,7 @@
     <HarborlineConversationListGroup Heading="@(group.Heading is null ? null : Text(group.Heading))">
       @foreach (var row in group.Rows)
       {
-        <HarborlineConversationListItem @key="row.Id" Current="row.Current" State="row.State" UnreadCount="row.UnreadCount" OnSelect="@(() => Selected.Add(row.Id))" Actions="@(row.ActionLabel is null ? null : Action(row.ActionLabel))">
+        <HarborlineConversationListItem @key="row.Id" Current="row.Current" State="row.State" OnSelect="@(() => Selected.Add(row.Id))" Actions="@(row.ActionLabel is null ? null : Action(row.ActionLabel))">
           @if (row.Icon is not null) { <HarborlineConversationListIcon>@row.Icon</HarborlineConversationListIcon> }
           <HarborlineConversationListTitle>@row.Title</HarborlineConversationListTitle>
           @if (row.Time is not null) { <HarborlineConversationListTime>@row.Time</HarborlineConversationListTime> }
@@ -16,6 +16,7 @@
           {
             <HarborlineConversationListPreview>@if (row.Status is not null) { <HarborlineConversationListStatus>@row.Status</HarborlineConversationListStatus> }@row.Preview</HarborlineConversationListPreview>
           }
+          @if (row.UnreadCount != 0) { <HarborlineConversationListUnread Count="row.UnreadCount">@row.UnreadLabel</HarborlineConversationListUnread> }
         </HarborlineConversationListItem>
       }
     </HarborlineConversationListGroup>

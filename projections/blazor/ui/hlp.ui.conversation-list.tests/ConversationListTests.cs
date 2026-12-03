@@ -132,17 +132,12 @@ public sealed class ConversationListTests : BunitContext
 
     private void Unread(JsonElement input, JsonElement expected)
     {
-        var cut = Single(input.GetProperty("unreadCounts").EnumerateArray().Select((n, index) => new HostRow($"c{index}", UnreadCount: n.GetInt32())).ToArray());
+        var cut = Single(input.GetProperty("unread").EnumerateArray().Select((u, index) => u.ValueKind == JsonValueKind.Null ? new HostRow($"c{index}") : new HostRow($"c{index}", UnreadCount: u.GetProperty("count").GetInt32(), UnreadLabel: u.GetProperty("label").GetString())).ToArray());
         var items = cut.FindAll("li");
         Assert.Equal(expected.GetProperty("badges").EnumerateArray().Select(x => x.GetInt32()).ToArray(), items.Select(li => li.QuerySelectorAll(".hl-badge").Length).ToArray());
-        var unread = expected.GetProperty("unreadClass").GetString()!;
-        var meta = expected.GetProperty("metaClass").GetString()!;
-        Assert.DoesNotContain(unread, items[0].ClassList);
-        Assert.Null(items[0].QuerySelector($".{meta}"));
-        Assert.Contains(unread, items[1].ClassList);
         var badge = items[1].QuerySelector(".hl-badge")!;
-        Assert.Contains(meta, badge.ParentElement!.ClassList);
-        Assert.Contains("hl-conversation-list__select", badge.ParentElement!.ParentElement!.ClassList);
+        Assert.Contains(expected.GetProperty("partClass").GetString()!, badge.ParentElement!.ClassList);
+        Assert.Contains(expected.GetProperty("partParentClass").GetString()!, badge.ParentElement!.ParentElement!.ClassList);
         Assert.Equal(Strings(expected, "badgeClasses"), badge.ClassList.ToArray());
         var count = badge.QuerySelector("[aria-hidden]")!;
         Assert.Equal(expected.GetProperty("visibleCount").GetString(), count.TextContent);
@@ -178,14 +173,15 @@ public sealed class ConversationListTests : BunitContext
     private void Localization(JsonElement input, JsonElement expected)
     {
         var locale = input.GetProperty("locale").GetString()!;
-        var catalog = input.GetProperty("catalog").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
-        var count = input.GetProperty("unreadCount").GetInt32();
+        var unread = input.GetProperty("unread");
         var cut = Render<HarborlineLocaleProvider>(p => p
             .Add(x => x.Locale, locale)
             .Add(x => x.Direction, HarborlineLocaleScope.DirectionForLocale(locale))
-            .Add(x => x.Catalog, catalog)
-            .AddChildContent<ConversationListHost>(h => h.Add(x => x.Groups, [new HostGroup("المحادثات", [new HostRow("c1", UnreadCount: count)])])));
+            .AddChildContent<ConversationListHost>(h => h.Add(x => x.Groups, [new HostGroup(input.GetProperty("heading").GetString(), [new HostRow("c1", input.GetProperty("title").GetString(), UnreadCount: unread.GetProperty("count").GetInt32(), UnreadLabel: unread.GetProperty("label").GetString())])])));
         Assert.Equal(expected.GetProperty("dir").GetString(), cut.Find(".hl-conversation-list").GetAttribute("dir"));
+        var list = cut.Find("ul");
+        Assert.Equal(expected.GetProperty("heading").GetString(), cut.Find($"#{list.GetAttribute("aria-labelledby")}").TextContent);
+        Assert.Equal(expected.GetProperty("title").GetString(), cut.Find(".hl-conversation-list__title").TextContent);
         Assert.Equal(expected.GetProperty("label").GetString(), cut.Find(".hl-badge .hl-sr-only").TextContent);
     }
 
@@ -194,10 +190,13 @@ public sealed class ConversationListTests : BunitContext
         var errors = new List<string>();
         foreach (var n in input.GetProperty("unreadCounts").EnumerateArray())
         {
-            // Blazor's int parameter cannot hold 1.5; a non-integer count is a compile error here, and
-            // the shared message is pinned through the negative count. Both still report the same code.
-            var count = n.TryGetInt32(out var whole) ? whole : -1;
-            errors.Add(Assert.Throws<InvalidOperationException>(() => Single(new HostRow("c1", UnreadCount: count))).Message);
+            // The host renders the Unread part for any non-zero count, so zero goes to the part directly.
+            var count = n.GetInt32();
+            errors.Add(Assert.Throws<InvalidOperationException>(() =>
+            {
+                if (count == 0) Render<HarborlineConversationListUnread>(p => p.Add(x => x.Count, 0));
+                else Single(new HostRow("c1", UnreadCount: count, UnreadLabel: "unread"));
+            }).Message);
         }
         errors.Add(Assert.Throws<InvalidOperationException>(() => Host(new HostGroup(null, [new HostRow("c1")]))).Message);
         Assert.Equal(Strings(expected, "errors"), errors);
@@ -205,7 +204,7 @@ public sealed class ConversationListTests : BunitContext
 
     private void RowClasses(JsonElement input, JsonElement expected)
     {
-        var cut = Single(new HostRow("c1", Current: input.GetProperty("current").GetBoolean(), State: Enum.Parse<ConversationState>(input.GetProperty("state").GetString()!, ignoreCase: true), UnreadCount: input.GetProperty("unreadCount").GetInt32(), ActionLabel: "More"));
+        var cut = Single(new HostRow("c1", Current: input.GetProperty("current").GetBoolean(), State: Enum.Parse<ConversationState>(input.GetProperty("state").GetString()!, ignoreCase: true), ActionLabel: "More"));
         var li = cut.Find("li");
         Assert.Equal(Strings(expected, "itemClasses"), li.ClassList.ToArray());
         Assert.Equal(Strings(expected, "selectClasses"), li.Children[0].ClassList.ToArray());
@@ -218,7 +217,7 @@ public sealed class ConversationListTests : BunitContext
         var cut = Host(new HostGroup(S("heading"), [new HostRow("c1", S("title"),
             Current: input.GetProperty("current").GetBoolean(),
             State: Enum.Parse<ConversationState>(S("state"), ignoreCase: true),
-            UnreadCount: input.GetProperty("unreadCount").GetInt32(),
+            UnreadCount: input.GetProperty("unread").GetProperty("count").GetInt32(), UnreadLabel: input.GetProperty("unread").GetProperty("label").GetString(),
             ActionLabel: S("actionLabel"), Icon: S("icon"), Time: S("time"), Status: S("status"), Preview: S("preview"))]));
         Assert.Equal(expected.GetProperty("canonical").GetString(), Canonical(cut.Find(".hl-conversation-list")));
     }
