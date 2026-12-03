@@ -1,11 +1,10 @@
 @namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
 @inherits HarborlineComponentBase
 @* One headline figure. Parts render in the caller's order, which is the reading order; CSS grid areas place them. *@
-<div class="@CombineClasses("hl-stat")" style="@NullIfEmpty(CombineStyles())" data-size="@Size.ToString().ToLowerInvariant()" @attributes="AdditionalAttributes">@ChildContent</div>
+<div class="@CombineClasses("hl-stat")" style="@CombineStyles()" data-size="@Size.ToString().ToLowerInvariant()" @attributes="AdditionalAttributes">@ChildContent</div>
 @code {
     /// <summary>Md (default) for a KPI strip, Lg for a card's headline figure.</summary>
     [Parameter] public StatSize Size { get; set; } = StatSize.Md;
     /// <summary>The Value, Label, Caption and Trend parts, in reading order.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 }
