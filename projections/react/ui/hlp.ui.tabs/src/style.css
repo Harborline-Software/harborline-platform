@@ -145,7 +145,6 @@
   color: inherit;
   cursor: pointer;
   display: flex;
-  flex: 1;
   font: inherit;
   font-size: 12px;
   gap: 6px;
@@ -154,7 +153,7 @@
   padding-inline: 10px;
 }
 
-.hl-tabs__tab[data-closable='true'] .hl-tabs__trigger { padding-inline-end: 4px; }
+.hl-tabs__tab[data-closable='true'] { padding-inline-end: 32px; }
 .hl-tabs__trigger:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
 
 .hl-tabs__icon {
@@ -168,7 +167,15 @@
   white-space: nowrap;
 }
 
+.hl-tabs__closes {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .hl-tabs__close {
+  position: absolute;
+  pointer-events: auto;
   align-items: center;
   background: none;
   block-size: 24px;
@@ -180,7 +187,6 @@
   flex: none;
   inline-size: 24px;
   justify-content: center;
-  margin-inline-end: 4px;
   padding: 0;
 }
 

@@ -13,21 +13,24 @@
                 @foreach (var item in Items)
                 {
                     var isSelected = item.Id == Selected?.Id;
-                    <div @key="item.Id" role="none" class="hl-tabs__tab" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")">
-                        <button @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__trigger" id="@TabId(item)"
+                    <button @key="item.Id" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")" @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__tab hl-tabs__trigger" id="@TabId(item)"
                                 aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete Backspace" : null)" data-handled-keys="@(item.Closable ? $"{HandledKeys} Delete Backspace" : HandledKeys)"
                                 tabindex="@(item.Id == TabStop ? "0" : "-1")" @onfocus="() => focusedId = item.Id" @onblur="() => focusedId = null" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
                             @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
                             <span class="hl-tabs__label">@item.Label</span>
                             @if (item.TrailingIcon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.TrailingIcon</span> }
                         </button>
-                        @if (item.Closable)
-                        {
-                            <button type="button" class="hl-tabs__close" aria-label="@CloseName(item)" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault>
-                                <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
-                            </button>
-                        }
-                    </div>
+
+                }
+            </div>
+            <div class="hl-tabs__closes">
+                @for (var index = 0; index < Items.Count; index++)
+                {
+                    var item = Items[index];
+                    if (item.Closable)
+                    {
+                        <button @key="item.Id" type="button" class="hl-tabs__close" data-tab-index="@index" aria-label="@CloseName(item)" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault><svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg></button>
+                    }
                 }
             </div>
         }

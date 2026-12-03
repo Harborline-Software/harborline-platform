@@ -18,12 +18,35 @@ export function connect(tablist) {
     const owner = event.target instanceof Element ? event.target.closest('[data-handled-keys]') : null
     if (owner && tablist.contains(owner) && owner.dataset.handledKeys.split(' ').includes(event.key)) event.preventDefault()
   }
+  // The sibling close layer tracks the scrollport and its tabs in physical coordinates,
+  // so clipping, RTL and vertical scrolling use the same geometry.
+  const positionCloses = () => {
+    const strip = tablist.parentElement
+    const layer = tablist.nextElementSibling
+    if (!strip || !(layer instanceof HTMLElement)) return
+    const viewport = tablist.getBoundingClientRect()
+    const parent = strip.getBoundingClientRect()
+    layer.style.left = `${viewport.left - parent.left}px`
+    layer.style.top = `${viewport.top - parent.top}px`
+    layer.style.width = `${viewport.width}px`
+    layer.style.height = `${viewport.height}px`
+    const rtl = getComputedStyle(tablist).direction === 'rtl'
+    const tabs = tablist.querySelectorAll('.hl-tabs__tab')
+    layer.querySelectorAll('.hl-tabs__close').forEach(button => {
+      const tab = tabs[Number(button.dataset.tabIndex)]
+      if (!tab) return
+      const box = tab.getBoundingClientRect()
+      button.style.left = `${(rtl ? box.left + 4 : box.right - 28) - viewport.left}px`
+      button.style.top = `${box.top + (box.height - 24) / 2 - viewport.top}px`
+    })
+  }
   const vertical = () => tablist.getAttribute('aria-orientation') === 'vertical'
   const update = () => {
     const position = vertical() ? tablist.scrollTop : Math.abs(tablist.scrollLeft)
     const hidden = vertical() ? tablist.scrollHeight - tablist.clientHeight : tablist.scrollWidth - tablist.clientWidth
     tablist.toggleAttribute('data-overflow-start', position > 1)
     tablist.toggleAttribute('data-overflow-end', hidden - position > 1)
+    positionCloses()
   }
   const reveal = (tab, behavior) => {
     if (!tab) return
@@ -51,8 +74,9 @@ export function connect(tablist) {
   tablist.addEventListener('keydown', onKeyDown)
   tablist.addEventListener('scroll', update, { passive: true })
   tablist.addEventListener('focusin', onFocus)
-  changes.observe(tablist, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
+  changes.observe(tablist.parentElement ?? tablist, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(tablist)
+  tablist.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
   update()
   reveal(selected(), 'instant')
   return {

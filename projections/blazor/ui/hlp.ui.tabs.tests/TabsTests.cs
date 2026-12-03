@@ -142,11 +142,11 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
-    public void TabWrappersArePresentationalAndPanelHasOneValidLabelReference()
+    public void TabsAreDirectChildrenAndPanelHasOneValidLabelReference()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a b", "A", false), ("a%20b", "B", false))).Add(x => x.Label, "Open tabs"));
         var tabs = cut.FindAll("[role=tab]");
-        Assert.All(tabs, tab => Assert.Equal("none", tab.ParentElement!.GetAttribute("role")));
+        Assert.All(tabs, tab => Assert.Equal("tablist", tab.ParentElement!.GetAttribute("role")));
         Assert.DoesNotContain(" ", tabs[0].Id);
         Assert.NotEqual(tabs[0].Id, tabs[1].Id);
         Assert.Equal(tabs[0].Id, cut.Find("[role=tabpanel]").GetAttribute("aria-labelledby"));
@@ -381,6 +381,8 @@ public sealed class TabsTests : BunitContext
                 Assert.Equal(expected.GetProperty("marks").GetInt32(), marks.Count);
                 Assert.Equal(expected.GetProperty("marksHidden").GetBoolean(), marks.All(mark => mark.GetAttribute("aria-hidden") == "true"));
                 Assert.Equal(expected.GetProperty("marksNamed").GetBoolean(), marks.Any(mark => mark.HasAttribute("aria-label")));
+                Assert.Equal(["Close Pilot", "Close Meeting"], marks.Select(mark => mark.GetAttribute("aria-label")!).ToArray());
+                Assert.All(marks, mark => Assert.Null(mark.Closest("[role=tablist]")));
                 var button = cut.Find(".hl-tabs__close");
                 Assert.Equal(expected.GetProperty("closeButtonName").GetString(), button.GetAttribute("aria-label"));
                 Assert.Equal("BUTTON", button.TagName);
@@ -431,7 +433,7 @@ public sealed class TabsTests : BunitContext
             {
                 var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs")
                     .Add(x => x.Leading, Button(input.GetProperty("leading").GetString()!)).Add(x => x.Trailing, Button(input.GetProperty("trailing").GetString()!)));
-                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
+                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__closes") ? "closes" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
                 Assert.Equal(Strings(expected.GetProperty("order")), order);
                 Assert.Equal(expected.GetProperty("slotsInsideTablist").GetInt32(), cut.Find("[role=tablist]").QuerySelectorAll("button:not([role=tab]):not(.hl-tabs__close)").Length);
                 return;
@@ -528,7 +530,7 @@ public sealed class TabsTests : BunitContext
                 Assert.Equal(expected.GetProperty("ariaOrientation").GetString(), cut.Find("[role=tablist]").GetAttribute("aria-orientation"));
                 Assert.Equal(expected.GetProperty("dataOrientation").GetString(), cut.Find(".hl-tabs").GetAttribute("data-orientation"));
                 Assert.Equal(Strings(expected.GetProperty("handledKeys")), cut.FindAll("[role=tab]").Select(tab => tab.GetAttribute("data-handled-keys")!).ToArray());
-                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
+                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__closes") ? "closes" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
                 Assert.Equal(Strings(expected.GetProperty("order")), order);
                 var refs = References(cut);
                 var focused = new List<string>();
