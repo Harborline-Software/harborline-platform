@@ -90,7 +90,7 @@ export * from '../../hlp.ui.scheduler/src/index'
 // Named rather than star: schema-form re-exports FormValues, FormView and ValidationResult,
 // which hlp.ui.form-view already contributes above.
 export {SchemaForm, DEFAULT_CONTROLS} from '../../hlp.ui.schema-form/src/index'
-export type {ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, SchemaFormProps, SchemaFormStrings} from '../../hlp.ui.schema-form/src/index'
+export type {ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, SchemaFormActionState, SchemaFormProps, SchemaFormStrings} from '../../hlp.ui.schema-form/src/index'
 // Named rather than star: use-form-rule-graph re-exports RuleGraphLike, which
 // schema-form already contributes above.
 export {projectRuleOutcomes, useFormRuleGraph, ReactiveSchemaForm} from '../../hlp.ui.use-form-rule-graph/src/index'

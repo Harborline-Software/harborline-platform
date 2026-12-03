@@ -182,7 +182,7 @@ for (const [name, contributionRoot, exportFromIndex] of contributions) {
 appendFileSync(resolve(dist, 'index.d.ts'), "\nexport { ScrollAffordance } from './scroll-affordance/index'\nexport type { ScrollAffordanceProps } from './scroll-affordance/index'\nexport { SideNav } from './side-nav/index'\nexport type { SideNavItem, SideNavProps, SideNavStructure, SideNavGroup as SideNavNavigationGroup } from './side-nav/index'\n")
 // Named rather than star: schema-form re-exports FormValues, FormView and ValidationResult,
 // which form-view already contributes to this index.
-appendFileSync(resolve(dist, 'index.d.ts'), "\nexport { SchemaForm, DEFAULT_CONTROLS } from './schema-form/index'\nexport type { ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, SchemaFormProps, SchemaFormStrings } from './schema-form/index'\n")
+appendFileSync(resolve(dist, 'index.d.ts'), "\nexport { SchemaForm, DEFAULT_CONTROLS } from './schema-form/index'\nexport type { ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, SchemaFormActionState, SchemaFormProps, SchemaFormStrings } from './schema-form/index'\n")
 // Named rather than star: use-form-rule-graph re-exports schema-form's RuleGraphLike type.
 appendFileSync(resolve(dist, 'index.d.ts'), "\nexport { projectRuleOutcomes, useFormRuleGraph, ReactiveSchemaForm } from './use-form-rule-graph/index'\nexport type { UseFormRuleGraphResult, ReactiveSchemaFormProps } from './use-form-rule-graph/index'\n")
 
