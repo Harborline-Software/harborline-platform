@@ -248,7 +248,7 @@ function assertNpmContributionTypeSurface(installed) {
     'action-menu': ['ActionMenu', 'ActionMenuScopeContext', 'ActionMenuEntry', 'ActionMenuItem', 'ActionMenuProps'],
     'activity-log': ['ActivityLog', 'ActivityEntry', 'ActivityLogLayout', 'ActivityLogProps', 'ActivityTone'],
     chip: ['Chip', 'ChipFillMode', 'ChipProps', 'ChipRounded', 'ChipSize', 'ChipThemeColor'],
-    'conversation-list': ['ConversationList', 'ConversationListCollapsibleGroup', 'ConversationListCollapsibleGroupProps', 'ConversationListGroup', 'ConversationListGroupProps', 'ConversationListItem', 'ConversationListItemProps', 'ConversationListProps', 'ConversationListUnread', 'ConversationListUnreadProps', 'ConversationState'],
+    'conversation-list': ['ConversationList', 'ConversationListCollapsibleGroup', 'ConversationListCollapsibleGroupProps', 'ConversationListGroup', 'ConversationListGroupProps', 'ConversationListItem', 'ConversationListItemProps', 'ConversationListPinned', 'ConversationListProps', 'ConversationListUnread', 'ConversationListUnreadProps', 'ConversationState'],
     'guarded-control': ['GuardedControl', 'GuardedControlEvent', 'GuardedControlProps', 'GuardedControlState', 'GuardRecoveryReason'],
     input: ['Input', 'InputFillMode', 'InputProps', 'InputRounding', 'InputSize'],
     'layers-rail': ['LayersRail', 'LayersRailProps'],
