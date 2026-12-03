@@ -70,6 +70,25 @@ public sealed class TooltipTests : BunitContext
     }
 
     [Fact]
+    public async Task ReopeningDuringConnectBindsTheNewBubble()
+    {
+        var pending = new PendingReference("connect");
+        module.AddInvocationHandler(pending);
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.Open, true).Add(x => x.ChildContent, Trigger()));
+        var first = Assert.IsType<ElementReference>(module.VerifyInvoke("connect").Arguments[0]).Id;
+        cut.Render(p => p.Add(x => x.Open, false));
+        cut.Render(p => p.Add(x => x.Open, true));
+        var current = cut.Find("[role=tooltip]").GetAttribute("blazor:elementreference");
+        Assert.NotEqual(first, current);
+        var old = new RecordingReference();
+        pending.SetResult(old);
+        await Task.Delay(100);
+        Assert.Equal(["dispose", "DisposeAsync"], old.Calls);
+        Assert.Equal(2, module.Invocations["connect"].Count);
+        Assert.Equal(current, Assert.IsType<ElementReference>(module.Invocations["connect"][1].Arguments[0]).Id);
+    }
+
+    [Fact]
     public async Task ARenderDuringAPendingImportImportsAndConnectsOnce()
     {
         var importing = new PendingReference("import");

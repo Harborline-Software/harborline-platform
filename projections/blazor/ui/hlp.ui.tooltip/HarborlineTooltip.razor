@@ -76,7 +76,7 @@
         StateHasChanged();
     }
 
-    private ElementReference bubble;
+    private ElementReference bubble, connectedBubble;
     private IJSObjectReference? module, connection;
     private DotNetObjectReference<HarborlineTooltip>? reference;
     private (TooltipSide Side, string Content)? contained;
@@ -93,17 +93,19 @@
     {
         if (disposed) return;
         if (!IsOpen) { contained = null; await ReleaseAsync(); return; }
-        if (contained == (Side, Content)) return;
+        if (contained == (Side, Content) && connectedBubble.Equals(bubble)) return;
         module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tooltip.js");
         // DisposeAsync can run while the import is pending: release the module that arrived after it.
         if (disposed) { await DisposeAsync(); return; }
         // Closed while the import was pending: the closing render's reconcile is queued behind this one.
         if (!IsOpen) return;
         var placed = (Side, Content);
+        if (connection is not null && !connectedBubble.Equals(bubble)) await ReleaseAsync();
         if (connection is null)
         {
             reference ??= DotNetObjectReference.Create(this);
-            connection = await module.InvokeAsync<IJSObjectReference>("connect", bubble, reference);
+            connectedBubble = bubble;
+            connection = await module.InvokeAsync<IJSObjectReference>("connect", connectedBubble, reference);
         }
         else await connection.InvokeVoidAsync("contain");
         contained = placed;

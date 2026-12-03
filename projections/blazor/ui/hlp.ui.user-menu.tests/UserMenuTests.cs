@@ -48,6 +48,23 @@ public sealed class UserMenuTests : BunitContext
         Assert.Single(JSInterop.Invocations, call => call.Identifier == "import");
         Assert.Equal(["observeOutside", "observeKeys", "place", "focusFirst"], late.Calls);
     }
+    [Theory]
+    [InlineData("observeOutside", "disposeOutside")]
+    [InlineData("observeKeys", "disposeKeys")]
+    [InlineData("place", "unplace")]
+    public async Task PendingRegistrationIsReleasedAfterDisposal(string registration, string release)
+    {
+        var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/user-menu.js");
+        module.Setup<long>("observeOutside", _ => true).SetResult(1);
+        module.Setup<long>("observeKeys", _ => true).SetResult(2);
+        module.Setup<long>("place", _ => true).SetResult(3);
+        var pending = module.Setup<long>(registration, _ => true);
+        Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new UserMenuEntry("profile", UserMenuEntryKind.Action, "Profile", ActivateAsync: () => Task.CompletedTask)]));
+        await DisposeComponentsAsync();
+        pending.SetResult(42);
+        await Task.Delay(100);
+        Assert.Contains(module.Invocations, call => call.Identifier == release && (long)call.Arguments[0]! == 42);
+    }
     [Fact] public void SimpleItemsUseMenuAndPreserveOrder(){var items=new UserMenuEntry[]{new("profile",UserMenuEntryKind.Action,"Profile",ActivateAsync:()=>Task.CompletedTask),new("settings",UserMenuEntryKind.Link,"Settings",Destination:"/settings")};var cut=Render<HarborlineUserMenu>(p=>p.Add(x=>x.Identity,new UserIdentity("Ada Lovelace","ada@example.test")).Add(x=>x.Items,items));Assert.Equal("AL",cut.Find(".hl-user-menu__avatar").TextContent.Trim());cut.Find(".hl-user-menu__trigger").Click();Assert.Equal("menu",cut.Find(".hl-user-menu__surface").GetAttribute("role"));Assert.False(cut.Find(".hl-user-menu__surface").HasAttribute("aria-modal"));Assert.Equal(new[]{"profile","settings"},cut.FindAll("[data-hl-item]").Select(node=>node.GetAttribute("data-hl-item")));}
     [Fact] public void CustomContentUsesDialog(){var items=new[]{new UserMenuEntry("theme",UserMenuEntryKind.Custom,Content:builder=>builder.AddMarkupContent(0,"<button>Theme</button>"),CloseOnSelect:false)};var cut=Render<HarborlineUserMenu>(p=>p.Add(x=>x.Identity,new UserIdentity("Ada")).Add(x=>x.Items,items));cut.Find(".hl-user-menu__trigger").Click();Assert.Equal("dialog",cut.Find(".hl-user-menu__surface").GetAttribute("role"));}
     [Fact] public void ActionInvokesOnceAndCloses(){var calls=0;var items=new[]{new UserMenuEntry("profile",UserMenuEntryKind.Action,"Profile",ActivateAsync:()=>{calls++;return Task.CompletedTask;})};var cut=Render<HarborlineUserMenu>(p=>p.Add(x=>x.Identity,new UserIdentity("Ada")).Add(x=>x.Items,items));cut.Find(".hl-user-menu__trigger").Click();cut.Find("[data-hl-item=profile]").Click();Assert.Equal(1,calls);Assert.Empty(cut.FindAll(".hl-user-menu__surface"));}

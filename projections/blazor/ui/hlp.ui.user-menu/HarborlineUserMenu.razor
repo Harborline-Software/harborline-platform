@@ -98,6 +98,7 @@
   private DotNetObjectReference<HarborlineUserMenu>? reference;
   private IJSObjectReference? module;
   private long outsideId, keysId, placedId;
+  private bool registering;
   private string PanelId { get; } = $"hl-user-menu-{Guid.NewGuid():N}";
   private bool HasCustom => Items.Any(item => item.Kind == UserMenuEntryKind.Custom);
   private string PlacementToken => Placement.ToString().ToLowerInvariant();
@@ -148,9 +149,15 @@
       // Closed while the import was pending: nothing was wired, so nothing is released or refocused.
       if(!CurrentOpen){restoreFocusOnClose=false;return;}
       attached=true;
+      registering=true;
       outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
+      registering=false;if(disposed){await DisposeAsync();return;}
+      registering=true;
       keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
+      registering=false;if(disposed){await DisposeAsync();return;}
+      registering=true;
       placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
+      registering=false;if(disposed){await DisposeAsync();return;}
       await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom);
     }
     else
@@ -182,5 +189,5 @@
   [JSInvokable] public Task OnEscapeKey()=>RequestAsync(false,true);
   // Tab out from the page body (the focused item was already removed): close without taking focus back.
   [JSInvokable] public Task OnTabOut()=>RequestAsync(false,false);
-  public async ValueTask DisposeAsync(){disposed=true;if(module is not null){try{if(outsideId!=0)await module.InvokeVoidAsync("disposeOutside",outsideId);if(keysId!=0)await module.InvokeVoidAsync("disposeKeys",keysId);if(placedId!=0)await module.InvokeVoidAsync("unplace",placedId);await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
+  public async ValueTask DisposeAsync(){disposed=true;if(registering){reference?.Dispose();return;}if(module is not null){try{if(outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}if(keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}if(placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
 }
