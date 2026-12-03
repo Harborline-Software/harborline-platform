@@ -21,8 +21,6 @@
     <!-- T-616: RecordWriteOperation authorizes through the host's sole gate and commits through the kernel boundary. -->
     <ProjectReference Include="../../kernel/hlp.kernel.core/Harborline.Kernel.Core.csproj" />
     <ProjectReference Include="../../foundation/hlp.foundation.actor/Harborline.Foundation.Authorization.csproj" />
-    <!-- T-1317 G4: a definition draft is the form engine's accepted candidate, rule-hidden values pruned. -->
-    <ProjectReference Include="../../foundation/hlp.foundation.forms-engine/Harborline.Foundation.Forms.Engine.csproj" />
     <!-- T-582 (T-724 ruling 38): a field control's parameters validate against the schema it declares. -->
     <PackageReference Include="JsonSchema.Net" />
     <EmbeddedResource Include="../../../../_shared/layout/placement.schema.json" LogicalName="Harborline.Layout.PlacementSchema" />

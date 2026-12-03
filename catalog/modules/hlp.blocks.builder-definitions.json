@@ -20,8 +20,7 @@
       "hlp.kernel.core",
       "hlp.foundation.actor",
       "hlp.contracts.fields",
-      "hlp.foundation.field-runtime",
-      "hlp.foundation.forms-engine"
+      "hlp.foundation.field-runtime"
     ],
     "status": "draft-native-green",
     "depth": {
@@ -47,8 +46,7 @@
             "Harborline.Foundation.Definitions",
             "Harborline.Foundation.Taxonomy",
             "Harborline.Kernel.Core",
-            "Harborline.Foundation.Authorization",
-            "Harborline.Foundation.Forms.Engine"
+            "Harborline.Foundation.Authorization"
           ],
           "identityAuthority": "Harborline",
           "producerRepository": "harborline-platform",

@@ -3,8 +3,6 @@ using System.Text.Json.Nodes;
 using Harborline.Blocks.BuilderDefinitions;
 using Harborline.Contracts.Forms;
 using Harborline.Foundation.Definitions;
-using Harborline.Foundation.Forms.Engine;
-using Harborline.Foundation.Forms.Models;
 using Xunit;
 
 namespace Harborline.Blocks.BuilderDefinitions.Tests;
@@ -12,7 +10,7 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests;
 /// <summary>T-1317 G4: a capture surface's definition draft is pruned by the form, admitted by its kind, and refused as a ValidationResult.</summary>
 public sealed class DefinitionDraftWriteTests
 {
-    private static readonly FormDefinitionId Form = new("booking.resource.form");
+    private const string Form = "booking.resource.form";
 
     [Fact]
     public async Task The_pruned_candidate_reaches_the_kind_with_its_expected_revision_and_the_new_revision_comes_back()
@@ -109,11 +107,11 @@ public sealed class DefinitionDraftWriteTests
         Assert.Equal(0, form.Calls);
     }
 
-    private sealed class PruningForm(string? hidden = null, ValidationError? refused = null) : IFormCandidateAcceptance
+    private sealed class PruningForm(string? hidden = null, ValidationError? refused = null) : IDefinitionDraftForm
     {
         public int Calls { get; private set; }
 
-        public ValueTask<FormCandidateAcceptance> AcceptAsync(FormDefinitionId formId, JsonDocument candidate, CancellationToken cancellationToken = default)
+        public ValueTask<DefinitionDraftCandidate> AcceptAsync(string formId, JsonDocument candidate, CancellationToken cancellationToken = default)
         {
             Calls++;
             var node = JsonNode.Parse(candidate.RootElement.GetRawText())!.AsObject();
@@ -121,7 +119,7 @@ public sealed class DefinitionDraftWriteTests
             var validation = refused is null
                 ? new ValidationResult { IsValid = true, Errors = [] }
                 : new ValidationResult { IsValid = false, Errors = [refused] };
-            return ValueTask.FromResult(new FormCandidateAcceptance(JsonDocument.Parse(node.ToJsonString()), validation));
+            return ValueTask.FromResult(new DefinitionDraftCandidate(JsonDocument.Parse(node.ToJsonString()), validation));
         }
     }
 

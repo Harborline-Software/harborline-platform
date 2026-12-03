@@ -3,8 +3,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Harborline.Contracts.Forms;
 using Harborline.Foundation.Definitions;
-using Harborline.Foundation.Forms.Engine;
-using Harborline.Foundation.Forms.Models;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
@@ -22,10 +20,35 @@ public interface IDefinitionDraftStore
 }
 
 /// <summary>
+/// The form a definition draft is captured with, evaluated as the form engine evaluates a submission: write
+/// authorization applied, computed values materialized, rule-hidden values pruned. The host adapts the form engine
+/// (<c>IFormCandidateAcceptance</c> in Harborline.Foundation.Forms.Engine) to this seam, so the definition store takes
+/// no Forms Engine dependency.
+/// </summary>
+public interface IDefinitionDraftForm
+{
+    /// <summary>Returns the pruned candidate and its validation for the named form.</summary>
+    ValueTask<DefinitionDraftCandidate> AcceptAsync(string formId, JsonDocument candidate, CancellationToken cancellationToken = default);
+}
+
+/// <summary>The pruned candidate and its validation.</summary>
+public sealed class DefinitionDraftCandidate(JsonDocument candidate, ValidationResult validation) : IDisposable
+{
+    /// <summary>The candidate with rule-hidden values removed.</summary>
+    public JsonDocument Candidate { get; } = candidate ?? throw new ArgumentNullException(nameof(candidate));
+
+    /// <summary>Whether the candidate passed the form, and its located refusals when it did not.</summary>
+    public ValidationResult Validation { get; } = validation ?? throw new ArgumentNullException(nameof(validation));
+
+    /// <inheritdoc />
+    public void Dispose() => Candidate.Dispose();
+}
+
+/// <summary>
 /// A capture surface's draft write: the kind and id, the expected revision as the surface carried it (a canonical
 /// decimal Int64 string, or absent for a new draft), the form the candidate was captured with, and the candidate.
 /// </summary>
-public sealed record DefinitionDraftWriteRequest(string Kind, string Id, string? ExpectedRevision, FormDefinitionId Form, JsonDocument Candidate);
+public sealed record DefinitionDraftWriteRequest(string Kind, string Id, string? ExpectedRevision, string FormId, JsonDocument Candidate);
 
 /// <summary>The write's outcome: refusals as a ValidationResult, and the new revision when the draft was stored.</summary>
 public sealed record DefinitionDraftWriteResult(ValidationResult Validation, string? Revision);
@@ -48,11 +71,11 @@ public static class DefinitionDraftWriteCodes
 public sealed class DefinitionDraftWrite
 {
     private const string MaxRevision = "9223372036854775807";
-    private readonly IFormCandidateAcceptance forms;
+    private readonly IDefinitionDraftForm forms;
     private readonly IReadOnlyDictionary<string, IDefinitionDraftStore> stores;
 
     /// <summary>Creates the write over the form engine and one store per definition kind.</summary>
-    public DefinitionDraftWrite(IFormCandidateAcceptance forms, IEnumerable<IDefinitionDraftStore> stores)
+    public DefinitionDraftWrite(IDefinitionDraftForm forms, IEnumerable<IDefinitionDraftStore> stores)
     {
         this.forms = forms ?? throw new ArgumentNullException(nameof(forms));
         ArgumentNullException.ThrowIfNull(stores);
@@ -68,7 +91,7 @@ public sealed class DefinitionDraftWrite
         if (!IsCanonicalRevision(request.ExpectedRevision))
             return Refused("/expectedRevision", DefinitionDraftWriteCodes.RevisionNotCanonical);
 
-        using var accepted = await forms.AcceptAsync(request.Form, request.Candidate, cancellationToken).ConfigureAwait(false);
+        using var accepted = await forms.AcceptAsync(request.FormId, request.Candidate, cancellationToken).ConfigureAwait(false);
         if (!accepted.Validation.IsValid) return new(accepted.Validation, null);
         try
         {
