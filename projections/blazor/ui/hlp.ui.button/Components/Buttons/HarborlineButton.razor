@@ -14,7 +14,7 @@
         @onclick="HandleClickAsync">
     @if (Loading)
     {
-        <span class="@CombineClasses("hl-button__loading-indicator", ButtonStyles.LoadingIndicatorClass())"
+        <span class="hl-button__loading-indicator @ButtonStyles.LoadingIndicatorClass()"
               data-loader-variant="spinner" aria-hidden="true"><span></span></span>
     }
     else if (LeadingIcon != null || Icon != null)
