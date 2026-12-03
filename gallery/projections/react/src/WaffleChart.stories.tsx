@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
+  HarborlineLocaleProvider,
   WaffleChart,
   WaffleChartCount,
   WaffleChartEmpty,
@@ -42,7 +43,7 @@ const scenes: Record<ScenarioId, { title: string; blurb: string; charts: Chart[]
 function One({ chart, rtl }: { chart: Chart; rtl: boolean }) {
   const [selected, setSelected] = useState<string | null>(null)
   const total = chart.segments.reduce((sum, segment) => sum + segment.value, 0)
-  return <WaffleChart segments={chart.segments} label={`${total.toLocaleString()} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}>
+  return <WaffleChart segments={chart.segments} label={`${total.toLocaleString('en-US')} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}>
     <WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader>
     <WaffleChartUnitNote>{unit => rtl ? `خلية واحدة = ${unit} سجلات` : `1 cell = ${unit} records`}</WaffleChartUnitNote>
     <WaffleChartLegend label={rtl ? 'اختر حالة' : 'Select a work status'} />
@@ -56,7 +57,10 @@ function WaffleChartScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const rtl = scenarioId === 'waffle-chart.rtl-theme'
   return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId} data-theme={rtl ? 'dark' : undefined} dir={rtl ? 'rtl' : undefined}>
     <header className="hl-gallery-heading"><h2>{scene.title}</h2><p>{scene.blurb}</p></header>
-    <div className="hl-gallery-stage hl-gallery-stack">{scene.charts.map((chart, index) => <One key={index} chart={chart} rtl={rtl} />)}</div>
+    {/* The same provider as WaffleChartScenario.razor, so both hosts format numbers for the same locale. */}
+    <HarborlineLocaleProvider locale={rtl ? 'ar-SA' : 'en-US'}>
+      <div className="hl-gallery-stage hl-gallery-stack">{scene.charts.map((chart, index) => <One key={index} chart={chart} rtl={rtl} />)}</div>
+    </HarborlineLocaleProvider>
   </section>
 }
 

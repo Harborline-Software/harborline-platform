@@ -7,7 +7,7 @@
   {
     var position = index;
     var chart = Current.Charts[position];
-    <HarborlineWaffleChart Segments="chart.Segments" Label="@($"{chart.Segments.Sum(segment => segment.Value):N0} {chart.Noun}")" SelectedKey="@selected[position]" SelectedKeyChanged="key => selected[position] = key">
+    <HarborlineWaffleChart Segments="chart.Segments" Label="@($"{chart.Segments.Sum(segment => segment.Value).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("en-US"))} {chart.Noun}")" SelectedKey="@selected[position]" SelectedKeyChanged="key => selected[position] = key">
       <HarborlineWaffleChartHeader><HarborlineWaffleChartCount />@(" ")@chart.Noun</HarborlineWaffleChartHeader>
       <HarborlineWaffleChartUnitNote>@(Rtl ? $"خلية واحدة = {context} سجلات" : $"1 cell = {context} records")</HarborlineWaffleChartUnitNote>
       <HarborlineWaffleChartLegend Label="@(Rtl ? "اختر حالة" : "Select a work status")" />

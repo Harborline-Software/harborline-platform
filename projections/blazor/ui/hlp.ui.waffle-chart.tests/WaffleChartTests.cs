@@ -236,6 +236,30 @@ public sealed class WaffleChartTests : BunitContext
                 Assert.Contains(expected.GetProperty("reducedMotionPill").GetString()!, css[css.IndexOf("@media (prefers-reduced-motion: reduce)", StringComparison.Ordinal)..], StringComparison.Ordinal);
                 Assert.Contains(expected.GetProperty("dimmedPill").GetString()!, css, StringComparison.Ordinal);
                 Assert.Contains(expected.GetProperty("legendText").GetString()!, css, StringComparison.Ordinal);
+                Assert.Contains(expected.GetProperty("fieldClip").GetString()!, css, StringComparison.Ordinal);
+                return;
+            }
+            case "waffle-chart.number-format":
+            {
+                var segments = Segments(input.GetProperty("segments"));
+                var label = input.GetProperty("label").GetString()!;
+                foreach (var locale in Strings(input.GetProperty("locales")))
+                {
+                    void Chart(ComponentParameterCollectionBuilder<HarborlineWaffleChart> c) => c.Add(x => x.Segments, segments).Add(x => x.Label, label).Add(x => x.SelectedKeyChanged, (string? _) => { })
+                        .AddChildContent<HarborlineWaffleChartHeader>(h => h.AddChildContent<HarborlineWaffleChartCount>())
+                        .AddChildContent<HarborlineWaffleChartLegend>(l => l.Add(x => x.Label, "Status"))
+                        .AddChildContent<HarborlineWaffleChartField>();
+                    IRenderedComponent<IComponent> cut = locale.Length == 0
+                        ? Render<HarborlineWaffleChart>(Chart)
+                        : Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, locale).AddChildContent<HarborlineWaffleChart>(Chart));
+                    var want = expected.GetProperty(locale);
+                    Assert.Equal(want.GetProperty("count").GetString(), cut.Find(".hl-waffle-chart__count").TextContent);
+                    Assert.Equal(Strings(want.GetProperty("legend")), cut.FindAll(".hl-waffle-chart__legend-count").Select(item => item.TextContent).ToArray());
+                    Assert.Equal(want.GetProperty("name").GetString(), cut.Find("[role='img']").GetAttribute("aria-label"));
+                    var rows = want.GetProperty("rows").EnumerateArray().Select(Strings).ToArray();
+                    Assert.Equal(rows, cut.FindAll("tbody tr").Select(row => row.Children.Select(cell => cell.TextContent).ToArray()).ToArray());
+                    Assert.Equal($"{rows[0][0]}: {rows[0][1]}", cut.Find(".hl-waffle-chart__cell").GetAttribute("title"));
+                }
                 return;
             }
             case "waffle-chart.invalid-input":

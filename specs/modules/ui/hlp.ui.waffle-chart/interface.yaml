@@ -4,10 +4,10 @@
   "interfaceRevision": 1,
   "semantics": {
     "operation": "show counts by category as a grid of cells, one cell per record or per unit of records, with a header count, a legend of toggle pills that select a segment, a unit note and an empty state",
-    "observableOutput": "Equivalent cell counts per segment from one pure layout function (computeWaffle), unit scaling, column choice, tone and pattern tokens, the figure's accessible name and data table, legend selection and roving focus, cell selection, the empty state and host classes in React and Blazor.",
+    "observableOutput": "Equivalent cell counts per segment from one pure layout function (computeWaffle), unit scaling, column choice, tone and pattern tokens, the figure's accessible name and data table, number formatting, legend selection and roving focus, cell selection, the empty state and host classes in React and Blazor.",
     "priorArt": "The owner's WaffleChart handoff spec (2026-12-02). Behaviour references, learned clean-room: Observable Plot's waffle mark (unit = records per cell, default 1); PyWaffle (rows and columns from a total, largest-remainder rounding of values); MAIDR (a waffle is read as a stacked bar: segment, count, share); Intergalactic (Semrush) waffle (a hidden summary plus a plain data table); CDC COVE waffle guidance (counts out of a total in a square grid). Deviations: cells are CSS grid spans, not SVG, so each cell is a pointer target and hatching uses CSS gradients, never SVG pattern fills; the figure's grid is the role=img element rather than a hidden child of one, because the legend pills, which must stay operable, sit outside it."
   },
-  "dependencies": [],
+  "dependencies": ["hlp.ui.default-strings", "hlp.ui.locale-provider"],
   "vocabulary": {
     "tone": ["danger", "warning", "neutral", "info", "success", "accent"],
     "pattern": ["solid", "hatched", "dotted"],
@@ -22,6 +22,7 @@
     "The grid is an image named by the consumer's label followed by each non-zero segment's count and label ('30 records by work status: 8 No work order, 1 Open'); a visually hidden table captioned by the label lists each non-zero segment with its count and share.",
     "The legend is a group named by the consumer with one item per segment: swatch, count, label. With a select handler each item is a toggle button with aria-pressed; one item is a tab stop (the pill last moved to or pressed, until the selection becomes other than that move or press requested; else the selected one, else the first) and the arrow keys, Home and End move between them, mirrored in right-to-left. Selecting the selected segment clears the selection. Without a handler the items are plain text.",
     "With a selection, handler or not, the other segments' cells and pills dim to 35% opacity.",
+    "Every number the chart renders (the headline count, legend counts, shares, the accessible name and the data table) is an integer formatted for the locale provider's locale (en without one) with Western digits and that locale's Western grouping separator, so both hosts render the same text for every locale.",
     "When unit is above 1 the unit note part renders its content with the unit; otherwise it renders nothing. When the sum is zero the field renders nothing and the empty part renders its content; otherwise the empty part renders nothing.",
     "Tones are the canonical list danger, warning, neutral, info, success, accent and map to the platform's existing tokens (--hl-danger, --hl-warning, --hl-muted-foreground, --hl-primary, --hl-success, --hl-chart-accent-3); colours appear in rules only as those tokens, with fallbacks inside var(). Patterns are CSS gradients: hatched diagonal lines, dotted dots.",
     "The fill fades in under 300ms and stands still under reduced motion; forced colours keep cells and swatches visible.",
@@ -52,6 +53,7 @@
     { "id": "waffle-chart.tones" },
     { "id": "waffle-chart.unit-note" },
     { "id": "waffle-chart.motion" },
+    { "id": "waffle-chart.number-format" },
     { "id": "waffle-chart.invalid-input" },
     { "id": "waffle-chart.projection-equivalence" }
   ]

@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import { HarborlineLocaleProvider } from '@harborline-platform/hlp.ui.locale-provider'
+
 import { computeWaffle, type WaffleSegment } from '../compute-waffle'
 import {
   WaffleChart,
@@ -203,6 +205,27 @@ describe('WaffleChart shared fixtures', () => {
     expect(css().slice(css().indexOf('@media (prefers-reduced-motion: reduce)'))).toContain(String(expected.reducedMotionPill))
     expect(css()).toContain(String(expected.dimmedPill))
     expect(css()).toContain(String(expected.legendText))
+    expect(css()).toContain(String(expected.fieldClip))
+  })
+
+  it('waffle-chart.number-format', () => {
+    const { input, expected } = fixture(sharedCases, 'waffle-chart.number-format')
+    type Want = { count: string; legend: string[]; name: string; rows: string[][] }
+    for (const locale of input.locales as string[]) {
+      const chart = <WaffleChart segments={(input as Input).segments} label={String(input.label)} onSegmentSelect={() => {}}>
+        <WaffleChartHeader><WaffleChartCount /></WaffleChartHeader>
+        <WaffleChartLegend label="Status" />
+        <WaffleChartField />
+      </WaffleChart>
+      const { container, unmount } = render(locale ? <HarborlineLocaleProvider locale={locale}>{chart}</HarborlineLocaleProvider> : chart)
+      const want = (expected as Record<string, Want>)[locale]
+      expect(container.querySelector('.hl-waffle-chart__count')?.textContent).toBe(want.count)
+      expect(pills(container).map(pill => pill.querySelector('.hl-waffle-chart__legend-count')?.textContent)).toEqual(want.legend)
+      expect(container.querySelector('[role="img"]')).toHaveAttribute('aria-label', want.name)
+      expect([...container.querySelectorAll('tbody tr')].map(row => [...row.children].map(cell => cell.textContent))).toEqual(want.rows)
+      expect(container.querySelector('.hl-waffle-chart__cell')).toHaveAttribute('title', `${want.rows[0][0]}: ${want.rows[0][1]}`)
+      unmount()
+    }
   })
 
   it('waffle-chart.invalid-input', () => {

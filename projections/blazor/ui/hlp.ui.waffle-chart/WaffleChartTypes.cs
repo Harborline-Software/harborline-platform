@@ -1,4 +1,5 @@
 using System.Globalization;
+using Harborline.UIAdapters.Blazor.Localization;
 
 namespace Harborline.UIAdapters.Blazor.Components.DataDisplay;
 
@@ -115,8 +116,11 @@ public static class WaffleChartLayout
         return totalCells % 20 != 0 && totalCells % 10 == 0 ? 10 : 20;
     }
 
-    /// <summary>A count in the current culture, as the React host's toLocaleString.</summary>
-    public static string Format(long count) => count.ToString("N0", CultureInfo.CurrentCulture);
+    // Every number is formatted for the locale provider's locale (en without one, as React's provider default) with
+    // Western digits, which .NET always uses and React requests with numberingSystem latn. .NET pairs Arabic locales'
+    // Western digits with the Arabic thousands separator (U+066C) where CLDR's latn symbols use a comma, so it maps.
+    internal static string Format(long count, HarborlineLocaleContext? locale) =>
+        (locale is null ? count.ToString("N0", CultureInfo.GetCultureInfo("en")) : locale.FormatNumber(count, 0, 0)).Replace('٬', ',');
 
-    internal static string Share(int value, long sum) => $"{Format(value)} ({(200L * value + sum) / (2 * sum)}%)";
+    internal static string Share(int value, long sum, HarborlineLocaleContext? locale) => $"{Format(value, locale)} ({Format((200L * value + sum) / (2 * sum), locale)}%)";
 }

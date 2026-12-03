@@ -14,7 +14,10 @@
       "revision": 1
     },
     "owner": "platform-ui",
-    "dependencies": [],
+    "dependencies": [
+      "hlp.ui.default-strings",
+      "hlp.ui.locale-provider"
+    ],
     "status": "gap-implemented",
     "depth": {
       "disposition": "deep-module",

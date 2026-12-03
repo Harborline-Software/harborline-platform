@@ -24,6 +24,7 @@
     [Parameter] public EventCallback<string?> SelectedKeyChanged { get; set; }
     /// <summary>The parts: Header, UnitNote, Legend, Field and Empty.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    [CascadingParameter] private Harborline.UIAdapters.Blazor.Localization.HarborlineLocaleContext? Locale { get; set; }
 
     internal WaffleLayout Wide { get; private set; } = WaffleChartLayout.ComputeWaffle([]);
     internal WaffleLayout Narrow { get; private set; } = WaffleChartLayout.ComputeWaffle([]);
@@ -39,6 +40,10 @@
         Narrow = WaffleChartLayout.ComputeWaffle(Segments, Unit, Columns, MaxCells, 360);
         Sum = Segments.Sum(segment => (long)segment.Value);
     }
+
+    internal string Format(long count) => WaffleChartLayout.Format(count, Locale);
+
+    internal string Share(int value) => WaffleChartLayout.Share(value, Sum, Locale);
 
     internal Task Select(string key) => SelectedKeyChanged.InvokeAsync(key == SelectedKey ? null : key);
 
