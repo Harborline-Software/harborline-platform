@@ -155,15 +155,15 @@ body {
   min-width: 0;
 }
 
-/* Stat stories: a grid of stat cards, and a dashed stand-in where a Chart sparkline will sit. */
+/* Stat stories: a grid of stat cards (min() lets a column shrink below its floor at 320px and 200% text), and a dashed stand-in where a Chart sparkline will sit. */
 .hl-gallery-stat-grid {
   align-items: stretch;
   display: grid;
   gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
 }
 
-.hl-gallery-stat-grid[data-size='lg'] { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+.hl-gallery-stat-grid[data-size='lg'] { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
 
 .hl-gallery-stat-trend {
   block-size: 20px;
