@@ -83,7 +83,7 @@ internal sealed partial class SchemaFormPlacement
         {
             IReadOnlyList<object>? placed = section.Items is { Count: > 0 } items
                 ? PlaceTokens(items, tokens, [], values)
-                : section.Fields.Any(field => field.Name == tokens[0]) ? [tokens[0]] : null;
+                : section.Fields.Any(field => field.Name == tokens[0] && ShowsNotes(field)) ? [tokens[0]] : null;
             if (placed is not null) return PointerOf(placed);
         }
 
@@ -99,7 +99,7 @@ internal sealed partial class SchemaFormPlacement
             switch (item)
             {
                 case SchemaFormFieldItem field when field.Field.Name == head:
-                    return [.. path, head];
+                    return ShowsNotes(field.Field) ? [.. path, head] : null;
                 case SchemaFormGroupItem group when group.Key == head:
                     return PlaceTokens(group.Items, tokens[1..], [.. path, head], values);
                 case SchemaFormCollectionItem collection when collection.Key == head:
@@ -117,6 +117,17 @@ internal sealed partial class SchemaFormPlacement
 
         return null;
     }
+
+    /// <summary>A hidden, sensitive or unreadable field renders no labelled control, so it cannot carry a refusal.</summary>
+    private static bool ShowsNotes(SchemaFormField field) =>
+        field.IsReadable && !field.IsSensitive && !string.Equals(field.ControlHint ?? "text", "hidden", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether two placements show the same thing, so an unchanged one keeps its identity and fields do not re-render.</summary>
+    public bool SameAs(SchemaFormPlacement other) =>
+        Summary.SequenceEqual(other.Summary) && UnplacedNotes.SequenceEqual(other.UnplacedNotes)
+        && byTarget.Count == other.byTarget.Count
+        && byTarget.All(pair => other.byTarget.TryGetValue(pair.Key, out var entry)
+            && entry.Error == pair.Value.Error && entry.Notes.SequenceEqual(pair.Value.Notes));
 
     [GeneratedRegex("^(0|[1-9][0-9]*)$")]
     private static partial Regex ArrayIndex();
