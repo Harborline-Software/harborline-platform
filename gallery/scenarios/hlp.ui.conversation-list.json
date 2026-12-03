@@ -81,8 +81,44 @@
         "body": [
           {
             "control": "raw",
-            "react": "<ConversationList>{groups: Waiting on you (waiting, an Unread part of 2), Active (an Unread part of 3; open), Settled (state settled with a Status part)}</ConversationList>",
-            "blazor": "<HarborlineConversationList>@* Waiting on you (Waiting, an Unread part of 2), Active (an Unread part of 3; Open), Settled (Settled with a Status part) *@</HarborlineConversationList>",
+            "react": "<ConversationList>{groups: Waiting on you (waiting, an Unread part of 2), Active (an Unread part of 3; open), a ConversationListCollapsibleGroup Settled, open, with a Badge count (state settled with a Status part)}</ConversationList>",
+            "blazor": "<HarborlineConversationList>@* Waiting on you (Waiting, an Unread part of 2), Active (an Unread part of 3; Open), a HarborlineConversationListCollapsibleGroup Settled, open, with a Badge count (Settled with a Status part) *@</HarborlineConversationList>",
+            "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "conversation-list.groups",
+      "name": "Pinned and collapsed groups",
+      "surface": "groups",
+      "interaction": "keyboard",
+      "sourceCaseIds": [
+        "conversation-list.pinned",
+        "conversation-list.collapsible-group",
+        "conversation-list.collapsible-controlled",
+        "conversation-list.collapsible-markup"
+      ],
+      "sourceQualityCaseIds": [
+        "conversation-list.quality.keyboard",
+        "conversation-list.quality.focus"
+      ],
+      "content": {
+        "blurb": "A pinned thread in its own group, and the Settled group collapsed with its count.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<ConversationList><ConversationListGroup heading=\"Pinned\">{item with <ConversationListPinned>Pinned</ConversationListPinned>}</ConversationListGroup><ConversationListGroup heading=\"Active\">…</ConversationListGroup><ConversationListCollapsibleGroup defaultOpen={false} heading={<>Settled<Badge size=\"sm\" rounded=\"full\">2</Badge></>}>…</ConversationListCollapsibleGroup></ConversationList>",
+            "blazor": "<HarborlineConversationList>@* Pinned group (HarborlineConversationListPinned), Active group, HarborlineConversationListCollapsibleGroup Settled with DefaultOpen=false and a HarborlineBadge count *@</HarborlineConversationList>",
             "rationale": "The closed descriptor vocabulary has no conversation-list group, thread row, kind icon, time, preview, status, unread badge, or row-actions slot, so it cannot express the composed parts without losing structure and behavior."
           }
         ],
