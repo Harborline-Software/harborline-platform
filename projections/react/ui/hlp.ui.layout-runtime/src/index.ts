@@ -1,5 +1,6 @@
 export { LayoutRuntime } from './LayoutRuntime'
+export { CaptureSurface, isCanonicalRevision } from './CaptureSurface'
 export { LayoutExecutionReceipt } from './LayoutExecutionReceipt'
 export { LayoutAuthoringEditor, emptyLayoutAuthoringDraft } from './LayoutAuthoringEditor'
 export { LayoutAuthoringScreen } from './LayoutAuthoringScreen'
-export type { LayoutAuthoringBlock, LayoutAuthoringCatalogue, LayoutAuthoringDraft, LayoutAuthoringEditorProps, LayoutAccessEvidence, LayoutAccessTrace, LayoutAccessTraceStage, LayoutAuthoringShowWhen, LayoutContainerToken, LayoutExecutionReceiptProps, LayoutExecutionTraceStep, LayoutMedium, LayoutPredicatePin, LayoutRefusal, LayoutRefusalEnvelope, LayoutRefusalStage, LayoutRuntimeAuthority, LayoutRuntimeBlock, LayoutRuntimeDiagnostic, LayoutRuntimePlan, LayoutRuntimeProps, LayoutRunReceipt } from './LayoutRuntime.types'
+export type { CaptureBinding, CaptureChange, CaptureDraft, CaptureSurfaceProps, CaptureSurfaceStrings, CaptureValidation, LayoutAuthoringBlock, LayoutAuthoringCatalogue, LayoutAuthoringDraft, LayoutAuthoringEditorProps, LayoutAccessEvidence, LayoutAccessTrace, LayoutAccessTraceStage, LayoutAuthoringShowWhen, LayoutContainerToken, LayoutExecutionReceiptProps, LayoutExecutionTraceStep, LayoutMedium, LayoutPredicatePin, LayoutRefusal, LayoutRefusalEnvelope, LayoutRefusalStage, LayoutRuntimeAuthority, LayoutRuntimeBlock, LayoutRuntimeDiagnostic, LayoutRuntimePlan, LayoutRuntimeProps, LayoutRunReceipt } from './LayoutRuntime.types'

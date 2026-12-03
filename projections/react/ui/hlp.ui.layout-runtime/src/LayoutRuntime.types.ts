@@ -1,4 +1,6 @@
 import type { RuleDefinitionExpression, RuleDefinitionValueType } from '@harborline-software/rule-authoring'
+import type { FormActionConfig, FormValues, FormView, ValidationResult } from '@harborline-platform/hlp.ui.form-view'
+import type { SchemaFormActionState } from '@harborline-platform/hlp.ui.schema-form'
 
 export type LayoutMedium = 'screen' | 'page'
 export type LayoutContainerToken = 'sm' | 'md' | 'lg'
@@ -174,4 +176,49 @@ export interface LayoutAccessTrace {
 export interface LayoutExecutionReceiptProps {
   readonly receipt: LayoutRunReceipt
   readonly readAccessTrace: (accessDecisionId: string) => Promise<LayoutAccessTrace>
+}
+
+/**
+ * T-1317 G1 (ADR-0092 decision 4, DES-0052): the content a capture surface is bound to. `revision`
+ * is the store's expected revision, carried byte-exactly as a canonical decimal Int64 string and
+ * never placed in `values`.
+ */
+export interface CaptureDraft {
+  readonly identity: string
+  readonly revision?: string
+  readonly values: FormValues
+}
+/** What the surface reports after a local edit, on Discard, and with each submit or intent. */
+export interface CaptureChange extends CaptureDraft {
+  /** The surface's local generation; it is never derived from or compared with the revision. */
+  readonly generation: number
+}
+/** Refusals the host holds for one write, shown only while identity, revision and generation match. */
+export interface CaptureValidation {
+  readonly identity: string
+  readonly revision?: string
+  readonly generation: number
+  readonly result: ValidationResult
+}
+/** `definition` holds a replacement behind Keep or Discard while edited; `record` keeps edits silently. */
+export type CaptureBinding = 'definition' | 'record'
+export interface CaptureSurfaceStrings {
+  readonly held: string
+  readonly keep: string
+  readonly discard: string
+  readonly revisionRejected: string
+}
+export interface CaptureSurfaceProps {
+  readonly view: FormView
+  readonly draft: CaptureDraft
+  readonly binding?: CaptureBinding
+  readonly readOnly?: boolean
+  readonly validation?: CaptureValidation
+  /** The host's state per intent id; while a replacement is held every intent is disabled. */
+  readonly actionState?: Readonly<Record<string, SchemaFormActionState>>
+  readonly onChange?: (change: CaptureChange) => void
+  /** The host writes the draft (the definition-draft route for a definition binding) and answers with `validation`. */
+  readonly onSubmit?: (change: CaptureChange) => void
+  readonly onIntent?: (action: FormActionConfig, change: CaptureChange) => void
+  readonly strings?: Partial<CaptureSurfaceStrings>
 }

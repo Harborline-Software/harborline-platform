@@ -93,6 +93,8 @@ export type {ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, Schem
 export {projectRuleOutcomes, useFormRuleGraph, ReactiveSchemaForm} from '../../hlp.ui.use-form-rule-graph/src/index'
 export type {UseFormRuleGraphResult, ReactiveSchemaFormProps} from '../../hlp.ui.use-form-rule-graph/src/index'
 export * from '../../hlp.ui.confirm-dialog/src/index'
+// T-1317 G1: the layout runtime, with its capture surface, after schema-form which it renders through.
+export * from '../../hlp.ui.layout-runtime/src/index'
 
 export * from '../../hlp.ui.document-authoring/src/index'
 
