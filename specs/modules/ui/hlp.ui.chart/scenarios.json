@@ -671,6 +671,400 @@
         "state": {},
         "inherits": "chart.line-series"
       }
+    },
+    {
+      "id": "chart.bar-campus",
+      "name": "Horizontal bars by campus",
+      "surface": "bar-campus",
+      "sourceCaseIds": [
+        "chart.bar",
+        "chart.accessible-data"
+      ],
+      "sourceQualityCaseIds": [
+        "chart.quality.reflow"
+      ],
+      "content": {
+        "blurb": "Long category labels sit beside horizontal bars on one zero-based scale.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "definition": {
+            "kind": "bar",
+            "orientation": "horizontal",
+            "accessibleName": "Records by campus",
+            "title": "Records by campus",
+            "legend": "hidden",
+            "categories": [
+              "Riverside Residential Campus",
+              "Elmwood Training Campus",
+              "Kestrel Learning Campus",
+              "Southgate Campus",
+              "Lakeside Campus",
+              "Northfield Campus"
+            ],
+            "series": [
+              {
+                "name": "Records",
+                "values": [
+                  309,
+                  288,
+                  214,
+                  161,
+                  121,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Chart definition={campusBars} />",
+            "blazor": "<HarborlineChart Definition=\"@CampusBars\" Title=\"Records by campus\" ShowLegend=\"false\" />",
+            "rationale": "The closed control vocabulary has no chart control and cannot express bars on a shared zero-based scale with their accessible data table."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "chart.bar-years",
+      "name": "Year columns with a budget line",
+      "surface": "bar-years",
+      "sourceCaseIds": [
+        "chart.bar",
+        "chart.bar-reference"
+      ],
+      "sourceQualityCaseIds": [
+        "chart.quality.contrast"
+      ],
+      "content": {
+        "blurb": "Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "definition": {
+            "kind": "bar",
+            "accessibleName": "Renewal cost by year, thousand USD",
+            "title": "Renewal cost by year (thousand USD)",
+            "legend": "hidden",
+            "categories": [
+              "2026",
+              "2027",
+              "2028",
+              "2029",
+              "2030",
+              "2031",
+              "2032",
+              "2033",
+              "2034",
+              "2035",
+              "2036"
+            ],
+            "series": [
+              {
+                "name": "Renewal cost",
+                "values": [
+                  412,
+                  0,
+                  186,
+                  95,
+                  0,
+                  640,
+                  228,
+                  0,
+                  310,
+                  145,
+                  72
+                ]
+              }
+            ],
+            "reference": {
+              "label": "Annual budget",
+              "value": 300
+            }
+          },
+          "multiples": [
+            {
+              "title": "Riverside Residential Campus · 8",
+              "values": [
+                4,
+                0,
+                1,
+                0,
+                0,
+                2,
+                0,
+                0,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "title": "Elmwood Training Campus · 4",
+              "values": [
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                3,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "title": "Kestrel Learning Campus · 5",
+              "values": [
+                2,
+                0,
+                0,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                2
+              ]
+            },
+            {
+              "title": "Southgate Campus · 5",
+              "values": [
+                4,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "title": "Lakeside Campus · 0",
+              "values": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "title": "Northfield Campus · 3",
+              "values": [
+                1,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "multiplesMaximum": 4,
+          "size": "compact"
+        },
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Chart definition={renewalYears} />{multiples.map(campus => <Chart key={campus.title} size=\"compact\" definition={campus} />)}",
+            "blazor": "<HarborlineChart Definition=\"@RenewalYears\" Title=\"Renewal cost by year (thousand USD)\" ShowLegend=\"false\" />@foreach (var campus in Multiples){<HarborlineChart Definition=\"@campus.Definition\" Title=\"@campus.Title\" ShowLegend=\"false\" Size=\"ChartSize.Compact\" />}",
+            "rationale": "The closed control vocabulary has no chart control and cannot express a reference line or small multiples sharing one scale."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "chart.segmented",
+      "name": "Segmented distribution",
+      "surface": "segmented",
+      "sourceCaseIds": [
+        "chart.segmented",
+        "chart.accessible-data"
+      ],
+      "sourceQualityCaseIds": [
+        "chart.quality.contrast"
+      ],
+      "content": {
+        "blurb": "One whole split into parts in caller order, with a legend that pairs each swatch and name with its count.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "definition": {
+            "kind": "segmented",
+            "accessibleName": "1,212 records by condition band",
+            "title": "1,212 records by condition band",
+            "slices": [
+              {
+                "label": "Critical",
+                "value": 42
+              },
+              {
+                "label": "Poor",
+                "value": 154
+              },
+              {
+                "label": "Fair",
+                "value": 323
+              },
+              {
+                "label": "Not recorded",
+                "value": 200
+              },
+              {
+                "label": "Good",
+                "value": 493
+              }
+            ]
+          }
+        },
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Chart definition={distribution} />",
+            "blazor": "<HarborlineChart Definition=\"@Distribution\" Title=\"1,212 records by condition band\" />",
+            "rationale": "The closed control vocabulary has no chart control and cannot express a part-of-whole bar with its legend and accessible data table."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "chart.compact",
+      "name": "Compact sparklines and donut",
+      "surface": "compact",
+      "sourceCaseIds": [
+        "chart.compact",
+        "chart.accessible-data"
+      ],
+      "sourceQualityCaseIds": [
+        "chart.quality.name-summary"
+      ],
+      "content": {
+        "blurb": "Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "categories": [
+            "4 weeks ago",
+            "3 weeks ago",
+            "2 weeks ago",
+            "Last week",
+            "This week"
+          ],
+          "kpis": [
+            {
+              "name": "Buildings replacement value ($M)",
+              "values": [
+                416.4,
+                416.4,
+                416.4,
+                416.4,
+                416.4
+              ]
+            },
+            {
+              "name": "Equipment and infrastructure value ($M)",
+              "values": [
+                18.974,
+                18.974,
+                18.974,
+                18.98,
+                19
+              ]
+            },
+            {
+              "name": "Open work orders",
+              "values": [
+                61,
+                58,
+                64,
+                57,
+                52
+              ]
+            },
+            {
+              "name": "Installed date recorded",
+              "values": [
+                188,
+                191,
+                196,
+                198,
+                200
+              ]
+            }
+          ],
+          "donut": {
+            "kind": "donut",
+            "accessibleName": "Assessment coverage: 5%",
+            "legend": "hidden",
+            "tooltip": "disabled",
+            "slices": [
+              {
+                "label": "Assessed",
+                "value": 5
+              },
+              {
+                "label": "Not assessed",
+                "value": 95
+              }
+            ]
+          },
+          "size": "compact"
+        },
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Chart size=\"compact\" definition={sparkline} />",
+            "blazor": "<HarborlineChart Definition=\"@kpi.Definition\" AccessibleName=\"@kpi.Name\" ShowLegend=\"false\" ShowTooltip=\"false\" Size=\"ChartSize.Compact\" />",
+            "rationale": "The closed control vocabulary has no chart control and cannot express a compact chart whose data table stays available to assistive technology."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }
