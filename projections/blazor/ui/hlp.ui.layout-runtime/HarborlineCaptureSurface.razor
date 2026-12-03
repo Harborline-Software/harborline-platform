@@ -39,6 +39,8 @@
   [Parameter] public EventCallback<CaptureChange> OnChange { get; set; }
   /// <summary>The host writes the draft (the definition-draft write for a definition binding) and answers with <see cref="Validation"/>.</summary>
   [Parameter] public EventCallback<CaptureChange> OnSubmit { get; set; }
+  /// <summary>Writes a draft and returns an explicit outcome; absent outcomes leave edits dirty.</summary>
+  [Parameter] public Func<CaptureChange, ValueTask<CaptureSubmitOutcome?>>? Submit { get; set; }
   /// <summary>The host runs an intent action against the draft.</summary>
   [Parameter] public EventCallback<CaptureIntent> OnIntent { get; set; }
   /// <summary>The fixed text the surface shows.</summary>
@@ -138,8 +140,16 @@
 
   private async ValueTask<SchemaFormValidationResult?> HandleSubmit(IReadOnlyDictionary<string, object?> _)
   {
-    if (!ReadOnly) await OnSubmit.InvokeAsync(Change);
-    return null;
+    if (ReadOnly) return null;
+    var submitted = Change;
+    if (Submit is null)
+    {
+      await OnSubmit.InvokeAsync(submitted);
+      return null;
+    }
+    var outcome = await Submit(submitted);
+    if (outcome?.Status == "accepted" && generation == submitted.Generation && SameBase(baseDraft!, new(submitted.Identity, submitted.Revision, submitted.Values))) dirty = false;
+    return outcome?.Status == "refused" ? outcome.Reasons : null;
   }
 
   private async Task HandleIntent(SchemaFormAction action)

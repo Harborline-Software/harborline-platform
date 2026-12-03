@@ -19,12 +19,21 @@ const nameInput = () => screen.getByRole('textbox', { name: 'Name' })
 
 describe('CaptureSurface (T-1317 G1)', () => {
   it('adopts a replacement after a successful submit', async () => {
-    const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} onSubmit={() => Promise.resolve()} view={view} />)
+    const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} onSubmit={() => ({ status: 'accepted' })} view={view} />)
     fireEvent.change(nameInput(), { target: { value: session.localName } })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Submit' })) })
-    rerender(<CaptureSurface binding="definition" draft={incoming} onSubmit={() => Promise.resolve()} view={view} />)
+    rerender(<CaptureSurface binding="definition" draft={incoming} onSubmit={() => ({ status: 'accepted' })} view={view} />)
     expect(screen.queryByRole('alert')).toBeNull()
     expect(nameInput()).toHaveValue('Renamed elsewhere')
+  })
+  it('keeps edits after a refused submit', async () => {
+    const submit = () => ({ status: 'refused' as const, reasons: { isValid: false, errors: [] } })
+    const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} onSubmit={submit} view={view} />)
+    fireEvent.change(nameInput(), { target: { value: session.localName } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Submit' })) })
+    rerender(<CaptureSurface binding="definition" draft={incoming} onSubmit={submit} view={view} />)
+    expect(screen.getByText('A newer revision arrived while you were editing.')).toBeInTheDocument()
+    expect(nameInput()).toHaveValue(session.localName)
   })
   it('capture-surface.clean-replace: a new revision replaces a clean surface silently and advances the generation', () => {
     const { container, rerender } = render(<CaptureSurface binding="definition" draft={loaded} view={view} />)

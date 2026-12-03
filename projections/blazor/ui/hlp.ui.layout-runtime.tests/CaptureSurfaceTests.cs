@@ -24,12 +24,25 @@ public sealed class CaptureSurfaceTests : BunitContext
     {
         var cut = Render<HarborlineCaptureSurface>(parameters => parameters
             .Add(x => x.View, View()).Add(x => x.Draft, Loaded).Add(x => x.Binding, CaptureBinding.Definition)
-            .Add(x => x.OnSubmit, (CaptureChange _) => Task.CompletedTask));
+            .Add(x => x.Submit, (CaptureChange _) => ValueTask.FromResult<CaptureSubmitOutcome?>(new("accepted"))));
         cut.Find("input[name='name']").Input(LocalName);
         await cut.Find("form").SubmitAsync();
         cut.Render(parameters => parameters.Add(x => x.Draft, Incoming));
         Assert.Empty(cut.FindAll("[role=alert]"));
         Assert.Equal("Renamed elsewhere", NameValue(cut));
+    }
+
+    [Fact]
+    public async Task RefusedSubmitKeepsEdits()
+    {
+        var cut = Render<HarborlineCaptureSurface>(parameters => parameters
+            .Add(x => x.View, View()).Add(x => x.Draft, Loaded).Add(x => x.Binding, CaptureBinding.Definition)
+            .Add(x => x.Submit, (CaptureChange _) => ValueTask.FromResult<CaptureSubmitOutcome?>(new("refused", new(false, [])))));
+        cut.Find("input[name='name']").Input(LocalName);
+        await cut.Find("form").SubmitAsync();
+        cut.Render(parameters => parameters.Add(x => x.Draft, Incoming));
+        Assert.Single(cut.FindAll(".hl-capture-surface__held"));
+        Assert.Equal(LocalName, NameValue(cut));
     }
 
     [Fact(DisplayName = "capture-surface.clean-replace: a new revision replaces a clean surface silently and advances the generation")]

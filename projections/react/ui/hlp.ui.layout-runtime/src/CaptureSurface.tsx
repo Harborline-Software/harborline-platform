@@ -110,7 +110,13 @@ export function CaptureSurface({
         actionState={states}
         onBlockAction={(action: FormActionConfig) => { if (!readOnly && !session.held && action.kind === 'intent') onIntent?.(action, change(session)) }}
         onChange={edit}
-        onSubmit={async () => { if (!readOnly) await onSubmit?.(change(session)) }}
+        onSubmit={async () => {
+          if (readOnly) return
+          const submitted = session
+          const outcome = await onSubmit?.(change(submitted))
+          if (outcome?.status === 'accepted') setSession(current => current.generation === submitted.generation && current.base === submitted.base ? { ...current, dirty: false } : current)
+          return outcome?.status === 'refused' ? outcome.reasons : undefined
+        }}
         readOnly={readOnly}
         validation={fenced}
         values={session.values}

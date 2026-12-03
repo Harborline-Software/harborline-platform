@@ -15,6 +15,9 @@ public sealed record CaptureChange(string Identity, string? Revision, int Genera
 /// <summary>Refusals the host holds for one write, shown only while identity, revision and generation match the surface.</summary>
 public sealed record CaptureValidation(string Identity, string? Revision, int Generation, SchemaFormValidationResult Result);
 
+/// <summary>The host's explicit write outcome, with validation reasons when refused.</summary>
+public sealed record CaptureSubmitOutcome(string Status, SchemaFormValidationResult? Reasons = null);
+
 /// <summary>An intent action the surface hands to the host, with the draft it applies to.</summary>
 public sealed record CaptureIntent(SchemaFormAction Action, CaptureChange Change);
 
