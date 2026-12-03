@@ -83,6 +83,7 @@
     <Compile Include="../hlp.ui.activity-log.tests/**/*.cs" Link="Navigation/ActivityLog/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chip.tests/**/*.cs" Link="Feedback/Chip/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.conversation-list.tests/**/*.cs" Link="AI/ConversationList/%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.conversation-list.tests/**/*.razor" Link="AI/ConversationList/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.guarded-control.tests/**/*.cs" Link="Buttons/GuardedControl/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.input.tests/**/*.cs" Link="Forms/Input/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.layers-rail.tests/**/*.cs" Link="Navigation/LayersRail/%(Filename)%(Extension)" />

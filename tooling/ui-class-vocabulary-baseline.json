@@ -48,9 +48,7 @@
     "hl-chart__series"
   ],
   "hlp.ui.collapsible blazor": [
-    "hl-collapsible--disabled",
-    "hl-collapsible__region",
-    "hl-collapsible__titles"
+    "hl-collapsible--disabled"
   ],
   "hlp.ui.collapsible react": [
     "hl-collapsible--disabled"
