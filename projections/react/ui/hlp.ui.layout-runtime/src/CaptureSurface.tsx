@@ -54,6 +54,7 @@ export function CaptureSurface({
   view, draft, binding = 'record', readOnly = false, validation, actionState, onChange, onSubmit, onIntent, strings,
 }: CaptureSurfaceProps) {
   const copy = { ...DEFAULT_STRINGS, ...strings }
+  const [submitting, setSubmitting] = React.useState(false)
   const [session, setSession] = React.useState<Session>(() => isCanonicalRevision(draft.revision)
     ? { base: draft, values: draft.values, generation: 0, dirty: false, held: null, kept: null, rejected: false }
     : { base: null, values: {}, generation: 0, dirty: false, held: null, kept: null, rejected: true })
@@ -76,11 +77,11 @@ export function CaptureSurface({
     emit(next)
   }
   const keep = () => {
-    if (readOnly || !session.held) return
+    if (readOnly || submitting || !session.held) return
     setSession({ ...session, held: null, kept: session.held })
   }
   const discard = () => {
-    if (readOnly || !session.held) return
+    if (readOnly || submitting || !session.held) return
     const next = { ...session, base: session.held, values: session.held.values, generation: session.generation + 1, dirty: false, held: null, kept: null }
     setSession(next)
     emit(next)
@@ -102,8 +103,8 @@ export function CaptureSurface({
       {session.held ? (
         <div className="hl-capture-surface__held" role="alert">
           <p>{copy.held}</p>
-          <Button disabled={readOnly} onClick={keep} type="button">{copy.keep}</Button>
-          <Button disabled={readOnly} onClick={discard} type="button">{copy.discard}</Button>
+          <Button disabled={readOnly || submitting} onClick={keep} type="button">{copy.keep}</Button>
+          <Button disabled={readOnly || submitting} onClick={discard} type="button">{copy.discard}</Button>
         </div>
       ) : null}
       {session.base ? <SchemaForm
@@ -113,9 +114,14 @@ export function CaptureSurface({
         onSubmit={async () => {
           if (readOnly) return
           const submitted = session
-          const outcome = await onSubmit?.(change(submitted))
-          if (outcome?.status === 'accepted') setSession(current => current.generation === submitted.generation && current.base === submitted.base ? { ...current, dirty: false } : current)
-          return outcome?.status === 'refused' ? outcome.reasons : undefined
+          setSubmitting(true)
+          try {
+            const outcome = await onSubmit?.(change(submitted))
+            if (outcome?.status === 'accepted') setSession(current => current.generation === submitted.generation && current.base === submitted.base ? { ...current, dirty: false } : current)
+            return outcome?.status === 'refused' ? outcome.reasons : undefined
+          } finally {
+            setSubmitting(false)
+          }
         }}
         readOnly={readOnly}
         validation={fenced}

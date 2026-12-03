@@ -141,6 +141,20 @@ describe('CaptureSurface (T-1317 G1)', () => {
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
   })
 
+  it('disables hold decisions while a submit is in flight', async () => {
+    let settle!: () => void
+    const write = new Promise<void>(resolve => { settle = resolve })
+    const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} onSubmit={() => write} view={view} />)
+    fireEvent.change(nameInput(), { target: { value: session.localName } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    rerender(<CaptureSurface binding="definition" draft={incoming} onSubmit={() => write} view={view} />)
+    expect(screen.getByRole('button', { name: 'Keep edits' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Discard edits' })).toBeDisabled()
+    await act(async () => { settle(); await write })
+    expect(screen.getByRole('button', { name: 'Keep edits' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Discard edits' })).toBeEnabled()
+  })
+
   it('capture-surface.read-only: read-only passes through, disables Keep and Discard, and emits nothing', () => {
     const emitted = vi.fn()
     const { rerender } = render(<CaptureSurface binding="definition" draft={loaded} onChange={emitted} view={view} />)

@@ -11,8 +11,8 @@
   {
     <div class="hl-capture-surface__held" role="alert">
       <p>@Copy.Held</p>
-      <HarborlineButton Enabled="@(!ReadOnly)" ButtonType="ButtonType.Button" OnClick="Keep">@Copy.Keep</HarborlineButton>
-      <HarborlineButton Enabled="@(!ReadOnly)" ButtonType="ButtonType.Button" OnClick="Discard">@Copy.Discard</HarborlineButton>
+      <HarborlineButton Enabled="@(!ReadOnly && !submitting)" ButtonType="ButtonType.Button" OnClick="Keep">@Copy.Keep</HarborlineButton>
+      <HarborlineButton Enabled="@(!ReadOnly && !submitting)" ButtonType="ButtonType.Button" OnClick="Discard">@Copy.Discard</HarborlineButton>
     </div>
   }
   @if (baseDraft is not null)
@@ -52,6 +52,7 @@
   private IReadOnlyDictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal);
   private int generation;
   private bool dirty;
+  private bool submitting;
   private bool rejected;
   private CaptureDraft? held;
   private CaptureDraft? kept;
@@ -121,14 +122,14 @@
 
   private void Keep()
   {
-    if (ReadOnly || held is null) return;
+    if (ReadOnly || submitting || held is null) return;
     kept = held;
     held = null;
   }
 
   private async Task Discard()
   {
-    if (ReadOnly || held is null) return;
+    if (ReadOnly || submitting || held is null) return;
     baseDraft = held;
     values = held.Values;
     generation++;
@@ -141,15 +142,25 @@
   private async ValueTask<SchemaFormValidationResult?> HandleSubmit(IReadOnlyDictionary<string, object?> _)
   {
     if (ReadOnly) return null;
-    var submitted = Change;
-    if (Submit is null)
+    submitting = true;
+    StateHasChanged();
+    try
     {
-      await OnSubmit.InvokeAsync(submitted);
-      return null;
+      var submitted = Change;
+      if (Submit is null)
+      {
+        await OnSubmit.InvokeAsync(submitted);
+        return null;
+      }
+      var outcome = await Submit(submitted);
+      if (outcome?.Status == "accepted" && generation == submitted.Generation && SameBase(baseDraft!, new(submitted.Identity, submitted.Revision, submitted.Values))) dirty = false;
+      return outcome?.Status == "refused" ? outcome.Reasons : null;
     }
-    var outcome = await Submit(submitted);
-    if (outcome?.Status == "accepted" && generation == submitted.Generation && SameBase(baseDraft!, new(submitted.Identity, submitted.Revision, submitted.Values))) dirty = false;
-    return outcome?.Status == "refused" ? outcome.Reasons : null;
+    finally
+    {
+      submitting = false;
+      StateHasChanged();
+    }
   }
 
   private async Task HandleIntent(SchemaFormAction action)

@@ -186,6 +186,23 @@ public sealed class CaptureSurfaceTests : BunitContext
         Assert.Null(cut.Find("button[type=submit]").GetAttribute("aria-busy"));
     }
 
+    [Fact]
+    public async Task HoldDecisionsDisabledDuringSubmit()
+    {
+        var write = new TaskCompletionSource();
+        var cut = Render<HarborlineCaptureSurface>(p => p.Add(x => x.View, View()).Add(x => x.Draft, Loaded)
+            .Add(x => x.Binding, CaptureBinding.Definition).Add(x => x.OnSubmit, (CaptureChange _) => write.Task));
+        cut.Find("input[name='name']").Input(LocalName);
+        var submitted = cut.Find("form").SubmitAsync();
+        cut.Render(p => p.Add(x => x.Draft, Incoming));
+        Assert.True(Button(cut, "Keep edits").HasAttribute("disabled"));
+        Assert.True(Button(cut, "Discard edits").HasAttribute("disabled"));
+        write.SetResult();
+        await submitted;
+        Assert.False(Button(cut, "Keep edits").HasAttribute("disabled"));
+        Assert.False(Button(cut, "Discard edits").HasAttribute("disabled"));
+    }
+
     [Fact(DisplayName = "capture-surface.read-only: read-only passes through, disables Keep and Discard, and emits nothing")]
     public void ReadOnly()
     {
