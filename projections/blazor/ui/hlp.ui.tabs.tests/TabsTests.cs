@@ -81,6 +81,25 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public void MalformedUtf16IdsAreDistinctAndLabelThePanel()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("\ud800", "A", false), ("\ud801", "B", false))).Add(x => x.Label, "Open tabs"));
+        var tabs = cut.FindAll("[role=tab]");
+        Assert.NotEqual(tabs[0].Id, tabs[1].Id);
+        Assert.Equal(tabs[0].Id, cut.Find("[role=tabpanel]").GetAttribute("aria-labelledby"));
+    }
+
+    [Fact]
+    public void SelectedTabBecomesTabStopWhenFocusLeaves()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs").Add(x => x.Activation, TabsActivation.Manual));
+        Tab(cut, "Tasks").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Tab(cut, "Pilot").Blur();
+        Assert.Equal("0", Tab(cut, "Tasks").GetAttribute("tabindex"));
+        Assert.Equal("-1", Tab(cut, "Pilot").GetAttribute("tabindex"));
+    }
+
+    [Fact]
     public void RovingTabStopFollowsFocusInRtlManualActivation()
     {
         module.Setup<bool>("isRtl", _ => true).SetResult(true);

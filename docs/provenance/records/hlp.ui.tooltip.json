@@ -7,7 +7,7 @@
   "sourceExtracted": true,
   "sourceState": "Interface revision 2 (content-width bubble, viewport containment, caller trigger left unstyled) preserves the exact pinned hlp.ui.tooltip source surface and proves every registered projection through native, shared-conformance, package-only, and applicable gallery/performance gates.",
   "contentHashes": {
-    "conformance/hlp.ui.tooltip/fixtures.yaml": "74d65af31c183befad4021fa4dccaa3f3c17e14a661d1698b0ee0666087f9d57",
+    "conformance/hlp.ui.tooltip/fixtures.yaml": "9534449ba33a6c93c46e64c4e35816b3028b54bddc407785618346d8e4f36dc7",
     "conformance/hlp.ui.tooltip/quality-fixtures.yaml": "eabb6ebfa0c9d9786fcdd278ba3b4c5ded3af0b61afb1e195e09ead0b060fa19",
     "conformance/hlp.ui.tooltip/runners/run-shared.mjs": "50b77026a830a5702f7f5a0c6349af0341892700c59f188efc90b2a96c2b9c2d",
     "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltip.razor": "5979b20f80392f994a6a24b497fdd70c555b367480864e639d31360c31425c21",
@@ -16,7 +16,7 @@
     "projections/blazor/ui/hlp.ui.tooltip/wwwroot/tooltip.js": "f1f2e1024eb4aa65dd8d25f86197125c5bcd58e9a19d8a9936fd29767f7caeb9",
     "projections/react/ui/hlp.ui.tooltip/src/Tooltip.tsx": "3b234a8b22b856ff326e4ce9aa4dca9f67a181712861ac130d873ff1ae74b7e8",
     "projections/react/ui/hlp.ui.tooltip/src/__tests__/Tooltip.conformance.test.tsx": "761fbc22baa9d770a3d1edbea7d54ae3b92820c0b917409fdd8d247b642b9a38",
-    "projections/react/ui/hlp.ui.tooltip/src/__tests__/Tooltip.native.test.tsx": "d558ad4f00406f926ce8731803f2e132fc50f5fe190ef450167d5900bbe41fd7",
+    "projections/react/ui/hlp.ui.tooltip/src/__tests__/Tooltip.native.test.tsx": "1b246ed168712ab0e0be143bc17b35219396e2b9c825526540ebd2da2c2639b6",
     "projections/react/ui/hlp.ui.tooltip/src/__tests__/fixtures.ts": "bf80a5bcc40c25711f28c1e68deff33b95c266b4b87f79262511f9fe014d3cef",
     "projections/react/ui/hlp.ui.tooltip/src/index.ts": "0e00c7f25722f962e3d30dc6af2c0c7923ecb1307fab0e8cb2210430836edb92",
     "projections/react/ui/hlp.ui.tooltip/src/test-setup.ts": "977afde26bba6a51325908cd7713cbfdc87d18f06b78b237c8f364c44864b7de",
@@ -25,7 +25,7 @@
     "specs/modules/ui/hlp.ui.tooltip/interface.yaml": "c11f064d6f662162cbf452add4acdc534371fc3a5aeab3f08bb6af3f2c7b406a",
     "specs/modules/ui/hlp.ui.tooltip/quality.yaml": "62593294425a4e8067fe5d0cbe26543a43598e89118fc565f9bce28d9dfee434",
     "specs/modules/ui/hlp.ui.tooltip/scenarios.json": "e4ec04e2ad9a006768ed5446a7059e54b40495041a646949bf46fc1cdb173fe4",
-    "specs/modules/ui/hlp.ui.tooltip/style.css": "293cd522b8dbd739078e21272d3624f6210d5b4a15f60e00378e2154775bd3df"
+    "specs/modules/ui/hlp.ui.tooltip/style.css": "217a26eb7b29d0c49616865f21c3c6e421c6efa65127b6e480af9a880d82855b"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

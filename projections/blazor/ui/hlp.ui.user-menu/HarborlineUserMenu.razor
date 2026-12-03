@@ -151,15 +151,27 @@
       // Closed while the import was pending: nothing was wired, so nothing is released or refocused.
       if(!CurrentOpen){restoreFocusOnClose=false;return;}
       attached=true;
-      registering=true;
-      outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
-      registering=false;if(disposed){await DisposeAsync();return;} if(!CurrentOpen){await WireAsync();return;}
-      registering=true;
-      keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
-      registering=false;if(disposed){await DisposeAsync();return;} if(!CurrentOpen){await WireAsync();return;}
-      registering=true;
-      placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
-      registering=false;if(disposed){await DisposeAsync();return;} if(!CurrentOpen){await WireAsync();return;}
+      try
+      {
+        registering=true;
+        outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
+        if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+        keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
+        if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+        placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
+        if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+      }
+      catch
+      {
+        attached=false;
+        if(!disposed)await ReleaseRegistrationsAsync();
+        throw;
+      }
+      finally
+      {
+        registering=false;
+        if(disposed)await DisposeAsync();
+      }
       await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom);
     }
     else

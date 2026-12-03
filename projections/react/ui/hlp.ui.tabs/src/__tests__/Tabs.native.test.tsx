@@ -19,6 +19,21 @@ describe('Tabs React projection', () => {
     expect(tabs[0].id).not.toBe(tabs[1].id)
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
   })
+  it('renders distinct malformed UTF-16 ids and associates the panel', () => {
+    render(<Tabs items={[{ id: '\uD800', label: 'A' }, { id: '\uD801', label: 'B' }]} label="Open tabs">Body</Tabs>)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs[0].id).not.toBe(tabs[1].id)
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
+  })
+  it('restores the selected tab stop after focus leaves', () => {
+    render(<><Tabs activation="manual" items={items} label="Open tabs">Body</Tabs><button>Outside</button></>)
+    const tasks = screen.getByRole('tab', { name: 'Tasks' })
+    const pilot = screen.getByRole('tab', { name: 'Pilot' })
+    fireEvent.focus(tasks)
+    fireEvent.keyDown(tasks, { key: 'ArrowRight' })
+    fireEvent.blur(pilot, { relatedTarget: screen.getByRole('button', { name: 'Outside' }) })
+    expect([tasks.tabIndex, pilot.tabIndex]).toEqual([0, -1])
+  })
   it('selects and focuses the next tab on an arrow key', () => {
     const onValueChange = vi.fn()
     render(<Tabs items={items} label="Open tabs" onValueChange={onValueChange}>Body</Tabs>)

@@ -19,6 +19,38 @@ public sealed class UserMenuTests : BunitContext
         Assert.Equal("0", cut.Find("[data-hl-item=safe]").GetAttribute("tabindex"));
     }
     [Fact]
+    public async Task FailedPendingRegistrationCompletesDeferredDisposal()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new FailedMenuRegistration();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("observeKeys"); i++) await Task.Delay(10);
+        Assert.Contains("observeKeys", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        imported.Pending.SetException(new OperationCanceledException());
+        for (var i = 0; i < 100 && !imported.Calls.Contains("DisposeAsync"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        Assert.Contains("DisposeAsync", imported.Calls);
+    }
+
+    private sealed class FailedMenuRegistration : Microsoft.JSInterop.IJSObjectReference
+    {
+        public TaskCompletionSource<long> Pending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> Calls { get; } = [];
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+        {
+            Calls.Add(identifier);
+            if (identifier == "observeKeys") return Await<T>();
+            return ValueTask.FromResult(typeof(T) == typeof(long) ? (T)(object)1L : default!);
+        }
+        private async ValueTask<T> Await<T>() => (T)(object)await Pending.Task;
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
     public async Task ClosedMenuReleasesPendingOutsideRegistrationWithoutWiringThePanel()
     {
         var runtime = new AwaitingRuntime();

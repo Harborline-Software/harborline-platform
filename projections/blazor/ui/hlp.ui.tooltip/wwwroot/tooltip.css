@@ -34,7 +34,7 @@
   font-weight: 500;
   line-height: 1.35;
   inline-size: max-content;
-  max-inline-size: min(260px, calc(var(--hl-tooltip-viewport-width, 276px) - 16px));
+  max-inline-size: min(260px, calc(var(--hl-tooltip-viewport-width, 100vw) - 16px));
   overflow-wrap: break-word;
   padding: 0.5rem 0.75rem;
   pointer-events: none;

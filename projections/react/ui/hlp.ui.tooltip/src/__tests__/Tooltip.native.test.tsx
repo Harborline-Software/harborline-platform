@@ -119,7 +119,7 @@ describe('Tooltip React projection', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     const bubble = css.match(/\.hl-tooltip__content \{([^}]*)\}/)![1]
     expect(bubble).toMatch(/(^|;|\s)inline-size: max-content;/)
-    expect(bubble).toContain('max-inline-size: min(260px, calc(var(--hl-tooltip-viewport-width, 276px) - 16px));')
+    expect(bubble).toContain('max-inline-size: min(260px, calc(var(--hl-tooltip-viewport-width, 100vw) - 16px));')
     expect(bubble).not.toContain('overflow-wrap: anywhere')
   })
 

@@ -118,7 +118,7 @@ export function Tabs({
   ...attributes
 }: TabsProps) {
   const baseId = `hl-tabs-${React.useId().replace(/:/g, '')}`
-  const tabId = (id: string) => `${baseId}-tab-${encodeURIComponent(id).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`
+  const tabId = (id: string) => `${baseId}-tab-${Array.from({ length: id.length }, (_, index) => id.charCodeAt(index).toString(16).padStart(4, '0')).join('')}`
   // The first item when no default is given, held so a reorder keeps the initial selection.
   const [ownValue, setOwnValue] = React.useState(defaultValue ?? items[0]?.id)
   const requested = value !== undefined ? value : ownValue
@@ -190,6 +190,7 @@ export function Tabs({
                     data-handled-keys={[...handledKeys, ...(item.closable ? CLOSE_KEYS : [])].join(' ')}
                     className="hl-tabs__trigger"
                     id={tabId(item.id)}
+                    onBlur={() => setFocusedId(undefined)}
                     onClick={() => select(item.id)}
                     onFocus={() => setFocusedId(item.id)}
                     onKeyDown={event => onKeyDown(event, item)}
