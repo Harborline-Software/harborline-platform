@@ -1,73 +1,304 @@
 {
   "schemaVersion": 1,
-  "status": "FAIL",
   "designReview": {
-    "status": "FAIL",
-    "expired": [
-      "hlp.ui.accordion",
-      "hlp.ui.action-menu",
-      "hlp.ui.activity-log",
-      "hlp.ui.alert",
-      "hlp.ui.app-layout",
-      "hlp.ui.app-shell",
-      "hlp.ui.badge",
-      "hlp.ui.breadcrumb",
-      "hlp.ui.button",
-      "hlp.ui.chart",
-      "hlp.ui.chat",
-      "hlp.ui.check-box",
-      "hlp.ui.chip",
-      "hlp.ui.confirm-dialog",
-      "hlp.ui.context-menu",
-      "hlp.ui.conversation-list",
-      "hlp.ui.data-export-button",
-      "hlp.ui.data-grid",
-      "hlp.ui.date-field",
-      "hlp.ui.date-time-field",
-      "hlp.ui.detail-panel",
-      "hlp.ui.dialog",
-      "hlp.ui.empty-state",
-      "hlp.ui.error-card",
-      "hlp.ui.form-field",
-      "hlp.ui.gantt",
-      "hlp.ui.guarded-control",
-      "hlp.ui.icon-button",
-      "hlp.ui.input",
-      "hlp.ui.layers-rail",
-      "hlp.ui.loading-state",
-      "hlp.ui.notification-center",
-      "hlp.ui.number-field",
-      "hlp.ui.numeric-text-box",
-      "hlp.ui.popover",
-      "hlp.ui.radio-group",
-      "hlp.ui.scheduler",
-      "hlp.ui.schema-form",
-      "hlp.ui.scroll-affordance",
-      "hlp.ui.search-input",
-      "hlp.ui.segmented-control",
-      "hlp.ui.sheet",
-      "hlp.ui.side-nav",
-      "hlp.ui.spinner",
-      "hlp.ui.spotlight",
-      "hlp.ui.switch",
-      "hlp.ui.text-area",
-      "hlp.ui.text-box",
-      "hlp.ui.toaster",
-      "hlp.ui.user-menu",
-      "hlp.ui.window"
-    ],
-    "failingExpired": [
-      "hlp.ui.schema-form"
-    ],
-    "staleBacklog": [],
-    "unfrozenBacklog": false,
-    "rule": "An EXPIRED verdict on a module counted by the catalogue fails the gate on every host.",
-    "backlog": {
-      "count": 50,
-      "ticket": 334,
-      "digest": "bb36db6a47450509cf8151619362a717cfcbc74256cdd45aa919babaf50c0cb8",
-      "frozen": "bb36db6a47450509cf8151619362a717cfcbc74256cdd45aa919babaf50c0cb8"
-    }
+    "rule": "A design review that is not current is reported on pull requests and merge groups and refuses the R1 release.",
+    "pending": [
+      {
+        "moduleId": "hlp.ui.accordion",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:27:53.253Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.accordion/fixtures.yaml, gallery/projections/blazor/Stories/Accordion.stories.razor, gallery/projections/blazor/Stories/AccordionScenario.razor, gallery/projections/react/src/Accordion.stories.tsx, gallery/scenarios/hlp.ui.accordion.json, projections/blazor/ui/hlp.ui.accordion/AccordionTypes.cs, projections/blazor/ui/hlp.ui.accordion/wwwroot/accordion.css, projections/react/ui/hlp.ui.accordion/src/Accordion.tsx, projections/react/ui/hlp.ui.accordion/src/style.css, specs/modules/ui/hlp.ui.accordion/scenarios.json, specs/modules/ui/hlp.ui.accordion/style.css; no longer has projections/blazor/ui/hlp.ui.accordion/ShipyardAccordion.razor; has gained projections/blazor/ui/hlp.ui.accordion/HarborlineAccordion.razor"
+      },
+      {
+        "moduleId": "hlp.ui.action-menu",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:29:00.273Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.action-menu/fixtures.yaml, gallery/projections/blazor/Stories/ActionMenu.stories.razor, gallery/projections/blazor/Stories/ActionMenuScenario.razor, gallery/projections/react/src/ActionMenu.stories.tsx, gallery/scenarios/hlp.ui.action-menu.json, projections/blazor/ui/hlp.ui.action-menu/ActionMenuTypes.cs, projections/blazor/ui/hlp.ui.action-menu/wwwroot/action-menu.css, projections/react/ui/hlp.ui.action-menu/src/ActionMenu.tsx, projections/react/ui/hlp.ui.action-menu/src/index.ts, projections/react/ui/hlp.ui.action-menu/src/style.css, specs/modules/ui/hlp.ui.action-menu/scenarios.json, specs/modules/ui/hlp.ui.action-menu/style.css; no longer has projections/blazor/ui/hlp.ui.action-menu/ShipyardActionMenu.razor; has gained conformance/hlp.ui.action-menu/disclosure-v1.json, projections/blazor/ui/hlp.ui.action-menu/HarborlineActionMenu.razor"
+      },
+      {
+        "moduleId": "hlp.ui.activity-log",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:56:43.329Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.activity-log/fixtures.yaml, gallery/projections/blazor/Stories/ActivityLogScenario.razor, gallery/scenarios/hlp.ui.activity-log.json, projections/blazor/ui/hlp.ui.activity-log/ActivityLogTypes.cs, projections/blazor/ui/hlp.ui.activity-log/wwwroot/activity-log.css, projections/react/ui/hlp.ui.activity-log/src/ActivityLog.tsx, projections/react/ui/hlp.ui.activity-log/src/style.css, specs/modules/ui/hlp.ui.activity-log/scenarios.json, specs/modules/ui/hlp.ui.activity-log/style.css; no longer has projections/blazor/ui/hlp.ui.activity-log/ShipyardActivityLog.razor; has gained projections/blazor/ui/hlp.ui.activity-log/HarborlineActivityLog.razor"
+      },
+      {
+        "moduleId": "hlp.ui.alert",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:57:34.072Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/AlertScenario.razor, gallery/scenarios/hlp.ui.alert.json, projections/blazor/ui/hlp.ui.alert/AlertTypes.cs, projections/react/ui/hlp.ui.alert/src/Alert.tsx, specs/modules/ui/hlp.ui.alert/scenarios.json; no longer has projections/blazor/ui/hlp.ui.alert/ShipyardAlert.razor; has gained projections/blazor/ui/hlp.ui.alert/HarborlineAlert.razor"
+      },
+      {
+        "moduleId": "hlp.ui.app-layout",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:57:42.875Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/AppLayoutScenario.razor, gallery/projections/react/src/AppLayout.stories.tsx, projections/blazor/ui/hlp.ui.app-layout/AppLayoutTypes.cs, projections/blazor/ui/hlp.ui.app-layout/wwwroot/app-layout.css, projections/blazor/ui/hlp.ui.app-layout/wwwroot/app-layout.js, projections/react/ui/hlp.ui.app-layout/src/AppLayout.tsx, projections/react/ui/hlp.ui.app-layout/src/style.css, specs/modules/ui/hlp.ui.app-layout/style.css; no longer has projections/blazor/ui/hlp.ui.app-layout/ShipyardAppLayout.razor; has gained projections/blazor/ui/hlp.ui.app-layout/HarborlineAppLayout.razor"
+      },
+      {
+        "moduleId": "hlp.ui.app-shell",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at f69d2ae361666bfd07b15f3fac15f67aacc1ac00 was recorded against a surface that has since changed in conformance/hlp.ui.app-shell/fixtures.yaml, conformance/hlp.ui.app-shell/quality-fixtures.yaml, gallery/projections/blazor/Stories/AppShell.stories.razor, gallery/projections/blazor/Stories/AppShellScenario.razor, gallery/projections/react/src/AppShell.stories.tsx, gallery/scenarios/hlp.ui.app-shell.json, projections/blazor/ui/hlp.ui.app-shell/AppShellTypes.cs, projections/blazor/ui/hlp.ui.app-shell/ShellStorage.cs, projections/blazor/ui/hlp.ui.app-shell/wwwroot/app-shell.css, projections/react/ui/hlp.ui.app-shell/src/AppShell.tsx, projections/react/ui/hlp.ui.app-shell/src/ScopeSwitcher.tsx, projections/react/ui/hlp.ui.app-shell/src/ShellRail.tsx, projections/react/ui/hlp.ui.app-shell/src/index.ts, projections/react/ui/hlp.ui.app-shell/src/shell-state.ts, projections/react/ui/hlp.ui.app-shell/src/style.css, projections/react/ui/hlp.ui.app-shell/src/types.ts, specs/modules/ui/hlp.ui.app-shell/scenarios.json, specs/modules/ui/hlp.ui.app-shell/style.css; no longer has projections/blazor/ui/hlp.ui.app-shell/ShipyardAppShell.razor, projections/blazor/ui/hlp.ui.app-shell/ShipyardScopeSwitcher.razor, projections/blazor/ui/hlp.ui.app-shell/ShipyardShellRail.razor; has gained conformance/hlp.ui.app-shell/adaptation-v1.json, conformance/hlp.ui.app-shell/api-58-pack-navigation.json, conformance/hlp.ui.app-shell/chrome-law-mutations.json, conformance/hlp.ui.app-shell/chrome-v1.json, conformance/hlp.ui.app-shell/dividers-v1.json, conformance/hlp.ui.app-shell/dock-splitter-v1.json, conformance/hlp.ui.app-shell/persistence-v1.json, projections/blazor/ui/hlp.ui.app-shell/DockDivider.razor, projections/blazor/ui/hlp.ui.app-shell/DockLayout.cs, projections/blazor/ui/hlp.ui.app-shell/DockState.cs, projections/blazor/ui/hlp.ui.app-shell/HarborlineAppShell.razor, projections/blazor/ui/hlp.ui.app-shell/HarborlineScopeSwitcher.razor, projections/blazor/ui/hlp.ui.app-shell/HarborlineShellRail.razor, projections/blazor/ui/hlp.ui.app-shell/PackNavigationMapper.cs, projections/blazor/ui/hlp.ui.app-shell/rev6/AppShellRev6FrameTypes.cs, projections/blazor/ui/hlp.ui.app-shell/rev6/AppShellRev6Types.cs, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6DirtyCloseDialog.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6Frame.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6TabHost.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6TabSurface.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/wwwroot/app-shell-rev6-focus.js, projections/blazor/ui/hlp.ui.app-shell/rev6/wwwroot/app-shell-rev6-frame.js, projections/blazor/ui/hlp.ui.app-shell/rev7/AppShellRev7Layout.cs, projections/blazor/ui/hlp.ui.app-shell/rev7/AppShellRev7Split.razor, projections/blazor/ui/hlp.ui.app-shell/rev7/HarborlineAppShellRev7.razor, projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7.css, projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7.js, projections/blazor/ui/hlp.ui.app-shell/wwwroot/dock-divider.js, projections/react/ui/hlp.ui.app-shell/src/DockDivider.tsx, projections/react/ui/hlp.ui.app-shell/src/dock-model.ts, projections/react/ui/hlp.ui.app-shell/src/pack-navigation-mapper.ts, projections/react/ui/hlp.ui.app-shell/src/rev6/AppShellRev6.tsx, projections/react/ui/hlp.ui.app-shell/src/rev7/AppShellRev7.tsx, projections/react/ui/hlp.ui.app-shell/src/rev7/shell-layout-state.ts, projections/react/ui/hlp.ui.app-shell/src/rev7/style.css"
+      },
+      {
+        "moduleId": "hlp.ui.badge",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:01:13.850Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/BadgeScenario.razor, gallery/scenarios/hlp.ui.badge.json, projections/blazor/ui/hlp.ui.badge/BadgeTypes.cs, projections/react/ui/hlp.ui.badge/src/Badge.tsx, specs/modules/ui/hlp.ui.badge/scenarios.json; no longer has projections/blazor/ui/hlp.ui.badge/ShipyardBadge.razor; has gained projections/blazor/ui/hlp.ui.badge/HarborlineBadge.razor"
+      },
+      {
+        "moduleId": "hlp.ui.booking-authoring",
+        "reason": "missing",
+        "note": "no design-review verdict recorded for this module"
+      },
+      {
+        "moduleId": "hlp.ui.breadcrumb",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:01:55.607Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.breadcrumb/fixtures.yaml, gallery/projections/blazor/Stories/BreadcrumbScenario.razor, gallery/scenarios/hlp.ui.breadcrumb.json, projections/blazor/ui/hlp.ui.breadcrumb/BreadcrumbTypes.cs, projections/blazor/ui/hlp.ui.breadcrumb/wwwroot/breadcrumb.css, projections/react/ui/hlp.ui.breadcrumb/src/Breadcrumb.tsx, specs/modules/ui/hlp.ui.breadcrumb/scenarios.json; no longer has projections/blazor/ui/hlp.ui.breadcrumb/ShipyardBreadcrumb.razor; has gained projections/blazor/ui/hlp.ui.breadcrumb/HarborlineBreadcrumb.razor"
+      },
+      {
+        "moduleId": "hlp.ui.button",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:02:15.672Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/ButtonScenario.razor, gallery/projections/react/src/Button.stories.tsx, gallery/scenarios/hlp.ui.button.json, projections/blazor/ui/hlp.ui.button/Components/Buttons/ButtonStyleBridge.cs, projections/blazor/ui/hlp.ui.button/HarborlineUiServiceCollectionExtensions.cs, projections/blazor/ui/hlp.ui.button/_Imports.razor, projections/react/ui/hlp.ui.button/scripts/aggregate-entry.ts, projections/react/ui/hlp.ui.button/src/Button.tsx, projections/react/ui/hlp.ui.button/src/ButtonGroup.tsx, projections/react/ui/hlp.ui.button/src/index.ts, projections/react/ui/hlp.ui.button/src/locale.tsx, specs/modules/ui/hlp.ui.button/scenarios.json; no longer has projections/blazor/ui/hlp.ui.button/Base/ShipyardComponentBase.cs, projections/blazor/ui/hlp.ui.button/Components/Buttons/ShipyardButton.razor, projections/blazor/ui/hlp.ui.button/Components/Buttons/ShipyardButton.razor.css, projections/blazor/ui/hlp.ui.button/Localization/ShipyardLocaleContext.cs, projections/blazor/ui/hlp.ui.button/Localization/ShipyardLocaleProvider.razor; has gained projections/blazor/ui/hlp.ui.button/Base/HarborlineComponentBase.cs, projections/blazor/ui/hlp.ui.button/Components/Buttons/HarborlineButton.razor, projections/blazor/ui/hlp.ui.button/Components/Buttons/HarborlineButton.razor.css, projections/blazor/ui/hlp.ui.button/Localization/HarborlineBlankText.cs, projections/blazor/ui/hlp.ui.button/Localization/HarborlineLocaleContext.cs, projections/blazor/ui/hlp.ui.button/Localization/HarborlineLocaleProvider.razor, projections/react/ui/hlp.ui.button/src/render-baseline.ts"
+      },
+      {
+        "moduleId": "hlp.ui.chart",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:35:43.761Z at f0869ebbf5f11c5506bc1d8859b2242d96d11e20 was recorded against a surface that has since changed in conformance/hlp.ui.chart/fixtures.yaml, gallery/projections/blazor/Stories/Chart.stories.razor, gallery/projections/blazor/Stories/ChartScenario.razor, gallery/projections/react/src/Chart.stories.tsx, gallery/scenarios/hlp.ui.chart.json, projections/blazor/ui/hlp.ui.chart/ChartTypes.cs, projections/blazor/ui/hlp.ui.chart/wwwroot/chart.css, projections/react/ui/hlp.ui.chart/src/Chart.tsx, projections/react/ui/hlp.ui.chart/src/Chart.types.ts, projections/react/ui/hlp.ui.chart/src/chart-model.ts, projections/react/ui/hlp.ui.chart/src/style.css, specs/modules/ui/hlp.ui.chart/scenarios.json, specs/modules/ui/hlp.ui.chart/style.css; no longer has projections/blazor/ui/hlp.ui.chart/ShipyardChart.razor; has gained projections/blazor/ui/hlp.ui.chart/HarborlineChart.razor"
+      },
+      {
+        "moduleId": "hlp.ui.chat",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:08:53.451Z at 809d6b0fbcc37be25e2ec164883bd9379a15c457 was recorded against a surface that has since changed in conformance/hlp.ui.chat/fixtures.yaml, gallery/projections/blazor/Stories/Chat.stories.razor, gallery/projections/blazor/Stories/ChatScenario.razor, gallery/projections/react/src/Chat.stories.tsx, gallery/scenarios/hlp.ui.chat.json, projections/blazor/ui/hlp.ui.chat/ChatTypes.cs, projections/blazor/ui/hlp.ui.chat/wwwroot/chat.css, projections/react/ui/hlp.ui.chat/src/Chat.tsx, projections/react/ui/hlp.ui.chat/src/Chat.types.ts, projections/react/ui/hlp.ui.chat/src/style.css, specs/modules/ui/hlp.ui.chat/scenarios.json; no longer has projections/blazor/ui/hlp.ui.chat/ShipyardChat.razor; has gained projections/blazor/ui/hlp.ui.chat/HarborlineChat.razor"
+      },
+      {
+        "moduleId": "hlp.ui.check-box",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:00.395Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.check-box/fixtures.yaml, gallery/projections/blazor/Stories/CheckBoxScenario.razor, gallery/scenarios/hlp.ui.check-box.json, projections/blazor/ui/hlp.ui.check-box/CheckBoxTypes.cs, projections/blazor/ui/hlp.ui.check-box/wwwroot/check-box.css, specs/modules/ui/hlp.ui.check-box/scenarios.json; no longer has projections/blazor/ui/hlp.ui.check-box/ShipyardCheckBox.razor; has gained projections/blazor/ui/hlp.ui.check-box/HarborlineCheckBox.razor"
+      },
+      {
+        "moduleId": "hlp.ui.chip",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:11:09.425Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/ChipScenario.razor, gallery/scenarios/hlp.ui.chip.json, projections/blazor/ui/hlp.ui.chip/ChipTypes.cs, projections/blazor/ui/hlp.ui.chip/wwwroot/chip.css, projections/react/ui/hlp.ui.chip/src/Chip.tsx, specs/modules/ui/hlp.ui.chip/scenarios.json; no longer has projections/blazor/ui/hlp.ui.chip/ShipyardChip.razor; has gained projections/blazor/ui/hlp.ui.chip/HarborlineChip.razor"
+      },
+      {
+        "moduleId": "hlp.ui.confirm-dialog",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:11:54.463Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.confirm-dialog/fixtures.yaml, gallery/projections/blazor/Stories/ConfirmDialogScenario.razor, gallery/projections/react/src/ConfirmDialog.stories.tsx, gallery/scenarios/hlp.ui.confirm-dialog.json, projections/blazor/ui/hlp.ui.confirm-dialog/ConfirmDialogVariant.cs, projections/blazor/ui/hlp.ui.confirm-dialog/wwwroot/confirm-dialog.css, projections/react/ui/hlp.ui.confirm-dialog/src/ConfirmDialog.tsx, projections/react/ui/hlp.ui.confirm-dialog/src/style.css, specs/modules/ui/hlp.ui.confirm-dialog/scenarios.json, specs/modules/ui/hlp.ui.confirm-dialog/style.css; no longer has projections/blazor/ui/hlp.ui.confirm-dialog/ShipyardConfirmDialog.razor; has gained projections/blazor/ui/hlp.ui.confirm-dialog/HarborlineConfirmDialog.razor"
+      },
+      {
+        "moduleId": "hlp.ui.context-menu",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:49:22.766Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.context-menu/fixtures.yaml, conformance/hlp.ui.context-menu/quality-fixtures.yaml, gallery/projections/blazor/Stories/ContextMenu.stories.razor, gallery/projections/blazor/Stories/ContextMenuScenario.razor, gallery/projections/react/src/ContextMenu.stories.tsx, gallery/scenarios/hlp.ui.context-menu.json, projections/blazor/ui/hlp.ui.context-menu/ContextMenuModel.cs, projections/blazor/ui/hlp.ui.context-menu/wwwroot/context-menu.css, projections/blazor/ui/hlp.ui.context-menu/wwwroot/context-menu.js, projections/react/ui/hlp.ui.context-menu/src/ContextMenu.tsx, projections/react/ui/hlp.ui.context-menu/src/style.css, specs/modules/ui/hlp.ui.context-menu/scenarios.json, specs/modules/ui/hlp.ui.context-menu/style.css; no longer has projections/blazor/ui/hlp.ui.context-menu/ShipyardContextMenu.razor; has gained projections/blazor/ui/hlp.ui.context-menu/HarborlineContextMenu.razor"
+      },
+      {
+        "moduleId": "hlp.ui.conversation-list",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:15:19.163Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.conversation-list/fixtures.yaml, gallery/projections/blazor/Stories/ConversationListScenario.razor, gallery/scenarios/hlp.ui.conversation-list.json, projections/blazor/ui/hlp.ui.conversation-list/ConversationListTypes.cs, projections/blazor/ui/hlp.ui.conversation-list/ResolvedConversationLabels.cs, projections/blazor/ui/hlp.ui.conversation-list/wwwroot/conversation-list.css, projections/react/ui/hlp.ui.conversation-list/src/ConversationList.tsx, specs/modules/ui/hlp.ui.conversation-list/scenarios.json; no longer has projections/blazor/ui/hlp.ui.conversation-list/ShipyardConversationList.razor, projections/blazor/ui/hlp.ui.conversation-list/ShipyardConversationRow.razor; has gained projections/blazor/ui/hlp.ui.conversation-list/HarborlineConversationList.razor, projections/blazor/ui/hlp.ui.conversation-list/HarborlineConversationRow.razor"
+      },
+      {
+        "moduleId": "hlp.ui.data-exchange",
+        "reason": "missing",
+        "note": "no design-review verdict recorded for this module"
+      },
+      {
+        "moduleId": "hlp.ui.data-export-button",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:23.097Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DataExportButtonScenario.razor, gallery/scenarios/hlp.ui.data-export-button.json, projections/blazor/ui/hlp.ui.data-export-button/DataExportTypes.cs, projections/react/ui/hlp.ui.data-export-button/src/DataExportButton.tsx, specs/modules/ui/hlp.ui.data-export-button/scenarios.json; no longer has projections/blazor/ui/hlp.ui.data-export-button/ShipyardDataExportButton.razor; has gained projections/blazor/ui/hlp.ui.data-export-button/HarborlineDataExportButton.razor"
+      },
+      {
+        "moduleId": "hlp.ui.data-grid",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.data-grid/fixtures.yaml, gallery/projections/blazor/Stories/DataGrid.stories.razor, gallery/projections/blazor/Stories/DataGridScenario.razor, gallery/projections/react/src/DataGrid.stories.tsx, gallery/scenarios/hlp.ui.data-grid.json, projections/blazor/ui/hlp.ui.data-grid/DataGridTypes.cs, projections/blazor/ui/hlp.ui.data-grid/wwwroot/data-grid-component.js, projections/blazor/ui/hlp.ui.data-grid/wwwroot/data-grid.css, projections/react/ui/hlp.ui.data-grid/src/DataGrid.tsx, projections/react/ui/hlp.ui.data-grid/src/DataGrid.types.ts, projections/react/ui/hlp.ui.data-grid/src/data-grid-model.ts, projections/react/ui/hlp.ui.data-grid/src/index.ts, projections/react/ui/hlp.ui.data-grid/src/style.css, specs/modules/ui/hlp.ui.data-grid/scenarios.json, specs/modules/ui/hlp.ui.data-grid/style.css; no longer has projections/blazor/ui/hlp.ui.data-grid/ShipyardDataGrid.razor; has gained conformance/hlp.ui.data-grid/lazy-children-v1.json, conformance/hlp.ui.data-grid/selection-v1.json, conformance/hlp.ui.data-grid/slice-1-grid.json, projections/blazor/ui/hlp.ui.data-grid/HarborlineDataGrid.razor"
+      },
+      {
+        "moduleId": "hlp.ui.date-field",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:36.423Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DateFieldScenario.razor, gallery/projections/react/src/DateField.stories.tsx, gallery/scenarios/hlp.ui.date-field.json, specs/modules/ui/hlp.ui.date-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.date-field/ShipyardDateField.razor; has gained projections/blazor/ui/hlp.ui.date-field/HarborlineDateField.razor"
+      },
+      {
+        "moduleId": "hlp.ui.date-time-field",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:51.937Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DateTimeFieldScenario.razor, gallery/projections/react/src/DateTimeField.stories.tsx, gallery/scenarios/hlp.ui.date-time-field.json, specs/modules/ui/hlp.ui.date-time-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.date-time-field/ShipyardDateTimeField.razor; has gained projections/blazor/ui/hlp.ui.date-time-field/HarborlineDateTimeField.razor"
+      },
+      {
+        "moduleId": "hlp.ui.detail-panel",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.detail-panel/fixtures.yaml, gallery/projections/blazor/Stories/DetailPanelScenario.razor, gallery/projections/react/src/DetailPanel.stories.tsx, gallery/scenarios/hlp.ui.detail-panel.json, projections/blazor/ui/hlp.ui.detail-panel/wwwroot/detail-panel.css, projections/react/ui/hlp.ui.detail-panel/src/DetailPanel.tsx, projections/react/ui/hlp.ui.detail-panel/src/index.ts, projections/react/ui/hlp.ui.detail-panel/src/style.css, specs/modules/ui/hlp.ui.detail-panel/scenarios.json, specs/modules/ui/hlp.ui.detail-panel/style.css; no longer has projections/blazor/ui/hlp.ui.detail-panel/ShipyardDetailPanel.razor; has gained conformance/hlp.ui.detail-panel/drilldown-v1.json, projections/blazor/ui/hlp.ui.detail-panel/DetailPanelTypes.cs, projections/blazor/ui/hlp.ui.detail-panel/HarborlineDetailPanel.razor, projections/blazor/ui/hlp.ui.detail-panel/wwwroot/detail-panel-tabs.js"
+      },
+      {
+        "moduleId": "hlp.ui.dialog",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:30:45.966Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DialogScenario.razor, gallery/projections/react/src/Dialog.stories.tsx, gallery/scenarios/hlp.ui.dialog.json, projections/blazor/ui/hlp.ui.dialog/wwwroot/dialog.css, projections/blazor/ui/hlp.ui.dialog/wwwroot/dialog.js, projections/react/ui/hlp.ui.dialog/src/Dialog.tsx, projections/react/ui/hlp.ui.dialog/src/style.css, specs/modules/ui/hlp.ui.dialog/scenarios.json, specs/modules/ui/hlp.ui.dialog/style.css; no longer has projections/blazor/ui/hlp.ui.dialog/ShipyardDialog.razor; has gained projections/blazor/ui/hlp.ui.dialog/HarborlineDialog.razor"
+      },
+      {
+        "moduleId": "hlp.ui.document-authoring",
+        "reason": "missing",
+        "note": "no design-review verdict recorded for this module"
+      },
+      {
+        "moduleId": "hlp.ui.empty-state",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:29:19.577Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/EmptyStateScenario.razor, gallery/scenarios/hlp.ui.empty-state.json, projections/blazor/ui/hlp.ui.empty-state/EmptyStateVariant.cs, projections/blazor/ui/hlp.ui.empty-state/wwwroot/empty-state.css, specs/modules/ui/hlp.ui.empty-state/scenarios.json; no longer has projections/blazor/ui/hlp.ui.empty-state/ShipyardEmptyState.razor; has gained projections/blazor/ui/hlp.ui.empty-state/HarborlineEmptyState.razor"
+      },
+      {
+        "moduleId": "hlp.ui.error-card",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.error-card/fixtures.yaml, gallery/projections/blazor/Stories/ErrorCardScenario.razor, gallery/scenarios/hlp.ui.error-card.json, projections/blazor/ui/hlp.ui.error-card/ErrorCardVariant.cs, projections/blazor/ui/hlp.ui.error-card/wwwroot/feedback.css, specs/modules/ui/hlp.ui.error-card/scenarios.json; no longer has projections/blazor/ui/hlp.ui.error-card/ShipyardErrorCard.razor; has gained projections/blazor/ui/hlp.ui.error-card/HarborlineErrorCard.razor"
+      },
+      {
+        "moduleId": "hlp.ui.form-field",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:29:23.952Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/FormFieldScenario.razor, gallery/projections/react/src/FormField.stories.tsx, gallery/scenarios/hlp.ui.form-field.json, projections/blazor/ui/hlp.ui.form-field/FormFieldContextValue.cs, projections/blazor/ui/hlp.ui.form-field/wwwroot/form-field.css, specs/modules/ui/hlp.ui.form-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.form-field/ShipyardFormField.razor; has gained projections/blazor/ui/hlp.ui.form-field/HarborlineFormField.razor"
+      },
+      {
+        "moduleId": "hlp.ui.gantt",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.gantt/fixtures.yaml, gallery/projections/blazor/Stories/GanttScenario.razor, gallery/projections/react/src/Gantt.stories.tsx, gallery/scenarios/hlp.ui.gantt.json, projections/blazor/ui/hlp.ui.gantt/GanttTypes.cs, projections/react/ui/hlp.ui.gantt/src/Gantt.tsx, projections/react/ui/hlp.ui.gantt/src/Gantt.types.ts, specs/modules/ui/hlp.ui.gantt/scenarios.json; no longer has projections/blazor/ui/hlp.ui.gantt/ShipyardGantt.razor; has gained projections/blazor/ui/hlp.ui.gantt/HarborlineGantt.razor"
+      },
+      {
+        "moduleId": "hlp.ui.guarded-control",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:31:44.660Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.guarded-control/fixtures.yaml, gallery/projections/blazor/Stories/GuardedControlScenario.razor, gallery/projections/react/src/GuardedControl.stories.tsx, gallery/scenarios/hlp.ui.guarded-control.json, projections/blazor/ui/hlp.ui.guarded-control/GuardedControlTypes.cs, projections/blazor/ui/hlp.ui.guarded-control/wwwroot/guarded-control.css, projections/react/ui/hlp.ui.guarded-control/src/GuardedControl.tsx, projections/react/ui/hlp.ui.guarded-control/src/style.css, specs/modules/ui/hlp.ui.guarded-control/scenarios.json, specs/modules/ui/hlp.ui.guarded-control/style.css; no longer has projections/blazor/ui/hlp.ui.guarded-control/ShipyardGuardedControl.razor; has gained projections/blazor/ui/hlp.ui.guarded-control/HarborlineGuardedControl.razor"
+      },
+      {
+        "moduleId": "hlp.ui.icon-button",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:37:23.569Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/IconButtonScenario.razor, gallery/scenarios/hlp.ui.icon-button.json, projections/blazor/ui/hlp.ui.icon-button/IconButtonTypes.cs, projections/blazor/ui/hlp.ui.icon-button/wwwroot/icon-button.css, specs/modules/ui/hlp.ui.icon-button/scenarios.json; no longer has projections/blazor/ui/hlp.ui.icon-button/ShipyardIconButton.razor; has gained projections/blazor/ui/hlp.ui.icon-button/HarborlineIconButton.razor"
+      },
+      {
+        "moduleId": "hlp.ui.input",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/InputScenario.razor, gallery/scenarios/hlp.ui.input.json, projections/blazor/ui/hlp.ui.input/InputTypes.cs, projections/blazor/ui/hlp.ui.input/wwwroot/input.css, specs/modules/ui/hlp.ui.input/scenarios.json; no longer has projections/blazor/ui/hlp.ui.input/ShipyardInput.razor; has gained projections/blazor/ui/hlp.ui.input/HarborlineInput.razor"
+      },
+      {
+        "moduleId": "hlp.ui.layers-rail",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:03.893Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.layers-rail/fixtures.yaml, gallery/projections/blazor/Stories/LayersRail.stories.razor, gallery/projections/blazor/Stories/LayersRailScenario.razor, gallery/projections/react/src/LayersRail.stories.tsx, gallery/scenarios/hlp.ui.layers-rail.json, projections/blazor/ui/hlp.ui.layers-rail/wwwroot/layers-rail.css, projections/blazor/ui/hlp.ui.layers-rail/wwwroot/layers-rail.js, projections/react/ui/hlp.ui.layers-rail/src/LayersRail.tsx, projections/react/ui/hlp.ui.layers-rail/src/style.css, specs/modules/ui/hlp.ui.layers-rail/scenarios.json, specs/modules/ui/hlp.ui.layers-rail/style.css; no longer has projections/blazor/ui/hlp.ui.layers-rail/ShipyardLayersRail.razor; has gained projections/blazor/ui/hlp.ui.layers-rail/HarborlineLayersRail.razor"
+      },
+      {
+        "moduleId": "hlp.ui.layout-runtime",
+        "reason": "missing",
+        "note": "module has no gallery scenario catalog to review against"
+      },
+      {
+        "moduleId": "hlp.ui.loading-state",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:13.969Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.loading-state/fixtures.yaml, gallery/projections/blazor/Stories/LoadingStateScenario.razor, gallery/scenarios/hlp.ui.loading-state.json, projections/blazor/ui/hlp.ui.loading-state/LoadingStateVariant.cs, specs/modules/ui/hlp.ui.loading-state/scenarios.json; no longer has projections/blazor/ui/hlp.ui.loading-state/ShipyardLoadingState.razor; has gained projections/blazor/ui/hlp.ui.loading-state/HarborlineLoadingState.razor, projections/blazor/ui/hlp.ui.loading-state/wwwroot/loading-state.css"
+      },
+      {
+        "moduleId": "hlp.ui.notification-center",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:26.517Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.notification-center/fixtures.yaml, gallery/projections/blazor/Stories/NotificationCenter.stories.razor, gallery/projections/blazor/Stories/NotificationCenterScenario.razor, gallery/projections/react/src/NotificationCenter.stories.tsx, gallery/scenarios/hlp.ui.notification-center.json, projections/blazor/ui/hlp.ui.notification-center/NotificationCenterTypes.cs, projections/blazor/ui/hlp.ui.notification-center/wwwroot/notification-center.css, projections/blazor/ui/hlp.ui.notification-center/wwwroot/notification-center.js, projections/react/ui/hlp.ui.notification-center/src/NotificationCenter.tsx, projections/react/ui/hlp.ui.notification-center/src/style.css, specs/modules/ui/hlp.ui.notification-center/scenarios.json, specs/modules/ui/hlp.ui.notification-center/style.css; no longer has projections/blazor/ui/hlp.ui.notification-center/ShipyardNotificationCenter.razor; has gained projections/blazor/ui/hlp.ui.notification-center/HarborlineNotificationCenter.razor"
+      },
+      {
+        "moduleId": "hlp.ui.number-field",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:45.865Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/NumberFieldScenario.razor, gallery/projections/react/src/NumberField.stories.tsx, gallery/scenarios/hlp.ui.number-field.json, projections/blazor/ui/hlp.ui.number-field/wwwroot/number-field.css, specs/modules/ui/hlp.ui.number-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.number-field/ShipyardNumberField.razor; has gained projections/blazor/ui/hlp.ui.number-field/HarborlineNumberField.razor"
+      },
+      {
+        "moduleId": "hlp.ui.numeric-text-box",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:38:42.768Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.numeric-text-box/fixtures.yaml, gallery/projections/blazor/Stories/NumericTextBoxScenario.razor, gallery/projections/react/src/NumericTextBox.stories.tsx, gallery/scenarios/hlp.ui.numeric-text-box.json, projections/blazor/ui/hlp.ui.numeric-text-box/NumericTextBoxTypes.cs, projections/blazor/ui/hlp.ui.numeric-text-box/wwwroot/numeric-text-box.css, projections/react/ui/hlp.ui.numeric-text-box/src/NumericTextBox.tsx, projections/react/ui/hlp.ui.numeric-text-box/src/NumericTextBox.types.ts, specs/modules/ui/hlp.ui.numeric-text-box/scenarios.json; no longer has projections/blazor/ui/hlp.ui.numeric-text-box/ShipyardNumericTextBox.razor; has gained projections/blazor/ui/hlp.ui.numeric-text-box/HarborlineNumericTextBox.razor"
+      },
+      {
+        "moduleId": "hlp.ui.popover",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:59.608Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.popover/fixtures.yaml, gallery/projections/blazor/Stories/Popover.stories.razor, gallery/projections/blazor/Stories/PopoverScenario.razor, gallery/projections/react/src/Popover.stories.tsx, gallery/scenarios/hlp.ui.popover.json, projections/blazor/ui/hlp.ui.popover/PopoverTypes.cs, projections/blazor/ui/hlp.ui.popover/wwwroot/popover.css, projections/blazor/ui/hlp.ui.popover/wwwroot/popover.js, projections/react/ui/hlp.ui.popover/src/Popover.tsx, projections/react/ui/hlp.ui.popover/src/style.css, specs/modules/ui/hlp.ui.popover/scenarios.json, specs/modules/ui/hlp.ui.popover/style.css; no longer has projections/blazor/ui/hlp.ui.popover/ShipyardPopover.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverAnchor.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverClose.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverContent.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverTrigger.razor; has gained conformance/hlp.ui.popover/placement-v1.json, projections/blazor/ui/hlp.ui.popover/HarborlinePopover.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverAnchor.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverClose.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverContent.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverTrigger.razor"
+      },
+      {
+        "moduleId": "hlp.ui.radio-group",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:40:07.499Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.radio-group/fixtures.yaml, gallery/projections/blazor/Stories/RadioGroupScenario.razor, gallery/projections/react/src/RadioGroup.stories.tsx, gallery/scenarios/hlp.ui.radio-group.json, projections/blazor/ui/hlp.ui.radio-group/RadioGroupTypes.cs, projections/blazor/ui/hlp.ui.radio-group/wwwroot/radio-group.css, projections/react/ui/hlp.ui.radio-group/src/RadioGroup.tsx, specs/modules/ui/hlp.ui.radio-group/scenarios.json; no longer has projections/blazor/ui/hlp.ui.radio-group/ShipyardRadioGroup.razor; has gained projections/blazor/ui/hlp.ui.radio-group/HarborlineRadioGroup.razor"
+      },
+      {
+        "moduleId": "hlp.ui.records-authoring",
+        "reason": "missing",
+        "note": "module has no gallery scenario catalog to review against"
+      },
+      {
+        "moduleId": "hlp.ui.report-authoring",
+        "reason": "missing",
+        "note": "no design-review verdict recorded for this module"
+      },
+      {
+        "moduleId": "hlp.ui.rule-authoring",
+        "reason": "missing",
+        "note": "no design-review verdict recorded for this module"
+      },
+      {
+        "moduleId": "hlp.ui.scheduler",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:25:11.790Z at f0869ebbf5f11c5506bc1d8859b2242d96d11e20 was recorded against a surface that has since changed in conformance/hlp.ui.scheduler/fixtures.yaml, gallery/projections/blazor/Stories/SchedulerScenario.razor, gallery/projections/react/src/Scheduler.stories.tsx, gallery/scenarios/hlp.ui.scheduler.json, projections/blazor/ui/hlp.ui.scheduler/SchedulerRecurrence.cs, projections/blazor/ui/hlp.ui.scheduler/SchedulerTypes.cs, projections/blazor/ui/hlp.ui.scheduler/wwwroot/scheduler.css, projections/react/ui/hlp.ui.scheduler/src/Scheduler.tsx, projections/react/ui/hlp.ui.scheduler/src/style.css, specs/modules/ui/hlp.ui.scheduler/scenarios.json, specs/modules/ui/hlp.ui.scheduler/style.css; no longer has projections/blazor/ui/hlp.ui.scheduler/ShipyardScheduler.razor; has gained projections/blazor/ui/hlp.ui.scheduler/HarborlineScheduler.razor, projections/blazor/ui/hlp.ui.scheduler/wwwroot/scheduler-now.js"
+      },
+      {
+        "moduleId": "hlp.ui.schema-form",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by CIC on 2026-09-22 at aba3f057eaa6cdba229c984e6fd460a9a8fbb561 was recorded against a surface that has since changed in conformance/hlp.ui.schema-form/fixtures.yaml, gallery/projections/blazor/Stories/SchemaForm.stories.razor, gallery/projections/blazor/Stories/SchemaFormScenario.razor, gallery/projections/react/src/SchemaForm.stories.tsx, gallery/scenarios/hlp.ui.schema-form.json, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaCollection.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaField.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaForm.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaSection.razor, projections/blazor/ui/hlp.ui.schema-form/SchemaFormTypes.cs, projections/react/ui/hlp.ui.schema-form/src/SchemaForm.tsx, projections/react/ui/hlp.ui.schema-form/src/SchemaForm.types.ts, projections/react/ui/hlp.ui.schema-form/src/index.ts, projections/react/ui/hlp.ui.schema-form/src/style.css, specs/modules/ui/hlp.ui.schema-form/scenarios.json, specs/modules/ui/hlp.ui.schema-form/style.css; has gained projections/blazor/ui/hlp.ui.schema-form/SchemaFormPlacement.cs"
+      },
+      {
+        "moduleId": "hlp.ui.scroll-affordance",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:57:48.843Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.scroll-affordance/fixtures.yaml, gallery/projections/blazor/Stories/ScrollAffordanceScenario.razor, gallery/projections/react/src/ScrollAffordance.stories.tsx, gallery/scenarios/hlp.ui.scroll-affordance.json, projections/blazor/ui/hlp.ui.scroll-affordance/wwwroot/scroll-affordance-component.css, projections/blazor/ui/hlp.ui.scroll-affordance/wwwroot/scroll-affordance-component.js, specs/modules/ui/hlp.ui.scroll-affordance/scenarios.json; no longer has projections/blazor/ui/hlp.ui.scroll-affordance/ShipyardScrollAffordance.razor; has gained projections/blazor/ui/hlp.ui.scroll-affordance/HarborlineScrollAffordance.razor"
+      },
+      {
+        "moduleId": "hlp.ui.search-input",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:59:39.404Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.search-input/fixtures.yaml, gallery/projections/blazor/Stories/SearchInputScenario.razor, gallery/projections/react/src/SearchInput.stories.tsx, gallery/scenarios/hlp.ui.search-input.json, projections/blazor/ui/hlp.ui.search-input/wwwroot/search-input.css, projections/react/ui/hlp.ui.search-input/src/SearchInput.tsx, specs/modules/ui/hlp.ui.search-input/scenarios.json; no longer has projections/blazor/ui/hlp.ui.search-input/ShipyardSearchInput.razor; has gained projections/blazor/ui/hlp.ui.search-input/HarborlineSearchInput.razor, projections/blazor/ui/hlp.ui.search-input/wwwroot/search-input.js"
+      },
+      {
+        "moduleId": "hlp.ui.segmented-control",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:45:17.309Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/SegmentedControlScenario.razor, gallery/projections/react/src/SegmentedControl.stories.tsx, gallery/scenarios/hlp.ui.segmented-control.json, projections/blazor/ui/hlp.ui.segmented-control/SegmentedControlTypes.cs, projections/blazor/ui/hlp.ui.segmented-control/wwwroot/segmented-control.css, projections/react/ui/hlp.ui.segmented-control/src/SegmentedControl.tsx, projections/react/ui/hlp.ui.segmented-control/src/style.css, specs/modules/ui/hlp.ui.segmented-control/scenarios.json, specs/modules/ui/hlp.ui.segmented-control/style.css; no longer has projections/blazor/ui/hlp.ui.segmented-control/ShipyardSegmentedControl.razor; has gained projections/blazor/ui/hlp.ui.segmented-control/HarborlineSegmentedControl.razor"
+      },
+      {
+        "moduleId": "hlp.ui.sheet",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:32:33.893Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.sheet/fixtures.yaml, gallery/projections/blazor/Stories/SheetScenario.razor, gallery/scenarios/hlp.ui.sheet.json, projections/blazor/ui/hlp.ui.sheet/SheetTypes.cs, projections/blazor/ui/hlp.ui.sheet/wwwroot/sheet.css, projections/blazor/ui/hlp.ui.sheet/wwwroot/sheet.js, projections/react/ui/hlp.ui.sheet/src/Sheet.tsx, projections/react/ui/hlp.ui.sheet/src/style.css, specs/modules/ui/hlp.ui.sheet/scenarios.json, specs/modules/ui/hlp.ui.sheet/style.css; no longer has projections/blazor/ui/hlp.ui.sheet/ShipyardSheet.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetClose.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetContent.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetDescription.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetFooter.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetHeader.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetTitle.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetTrigger.razor; has gained projections/blazor/ui/hlp.ui.sheet/HarborlineSheet.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetClose.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetContent.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetDescription.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetFooter.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetHeader.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetTitle.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetTrigger.razor"
+      },
+      {
+        "moduleId": "hlp.ui.side-nav",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:47:14.863Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.side-nav/fixtures.yaml, gallery/projections/blazor/Stories/SideNavScenario.razor, gallery/projections/react/src/SideNav.stories.tsx, gallery/scenarios/hlp.ui.side-nav.json, projections/blazor/ui/hlp.ui.side-nav/SideNavTypes.cs, projections/blazor/ui/hlp.ui.side-nav/wwwroot/side-nav.css, projections/react/ui/hlp.ui.side-nav/src/SideNav.tsx, projections/react/ui/hlp.ui.side-nav/src/style.css, specs/modules/ui/hlp.ui.side-nav/scenarios.json, specs/modules/ui/hlp.ui.side-nav/style.css; no longer has projections/blazor/ui/hlp.ui.side-nav/ShipyardSideNav.razor, projections/blazor/ui/hlp.ui.side-nav/ShipyardSideNavItems.razor; has gained projections/blazor/ui/hlp.ui.side-nav/HarborlineSideNav.razor, projections/blazor/ui/hlp.ui.side-nav/HarborlineSideNavItems.razor"
+      },
+      {
+        "moduleId": "hlp.ui.spinner",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at dd2e4f201950cfec5cda72dd42f50be3837d0d7a was recorded against a surface that has since changed in gallery/projections/blazor/Stories/SpinnerScenario.razor, gallery/scenarios/hlp.ui.spinner.json, projections/blazor/ui/hlp.ui.spinner/SpinnerTypes.cs, projections/blazor/ui/hlp.ui.spinner/wwwroot/spinner.css, projections/react/ui/hlp.ui.spinner/src/Spinner.tsx, projections/react/ui/hlp.ui.spinner/src/style.css, specs/modules/ui/hlp.ui.spinner/scenarios.json, specs/modules/ui/hlp.ui.spinner/style.css; no longer has projections/blazor/ui/hlp.ui.spinner/ShipyardSpinner.razor; has gained projections/blazor/ui/hlp.ui.spinner/HarborlineSpinner.razor"
+      },
+      {
+        "moduleId": "hlp.ui.spotlight",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:32:43.187Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.spotlight/fixtures.yaml, conformance/hlp.ui.spotlight/quality-fixtures.yaml, gallery/projections/blazor/Stories/SpotlightScenario.razor, gallery/projections/react/src/Spotlight.stories.tsx, gallery/scenarios/hlp.ui.spotlight.json, projections/blazor/ui/hlp.ui.spotlight/SpotlightTypes.cs, projections/blazor/ui/hlp.ui.spotlight/wwwroot/spotlight.css, projections/blazor/ui/hlp.ui.spotlight/wwwroot/spotlight.js, projections/react/ui/hlp.ui.spotlight/src/Spotlight.tsx, projections/react/ui/hlp.ui.spotlight/src/style.css, specs/modules/ui/hlp.ui.spotlight/scenarios.json, specs/modules/ui/hlp.ui.spotlight/style.css; no longer has projections/blazor/ui/hlp.ui.spotlight/ShipyardSpotlight.razor; has gained projections/blazor/ui/hlp.ui.spotlight/HarborlineSpotlight.razor"
+      },
+      {
+        "moduleId": "hlp.ui.switch",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:32:56.309Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.switch/fixtures.yaml, gallery/projections/blazor/Stories/SwitchScenario.razor, gallery/projections/react/src/Switch.stories.tsx, gallery/scenarios/hlp.ui.switch.json, projections/blazor/ui/hlp.ui.switch/SwitchTypes.cs, projections/react/ui/hlp.ui.switch/src/Switch.tsx, specs/modules/ui/hlp.ui.switch/scenarios.json; no longer has projections/blazor/ui/hlp.ui.switch/ShipyardSwitch.razor; has gained projections/blazor/ui/hlp.ui.switch/HarborlineSwitch.razor, projections/blazor/ui/hlp.ui.switch/SwitchTouchSizing.cs"
+      },
+      {
+        "moduleId": "hlp.ui.text-area",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:48:55.344Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/TextAreaScenario.razor, gallery/scenarios/hlp.ui.text-area.json, projections/blazor/ui/hlp.ui.text-area/TextAreaTypes.cs, projections/blazor/ui/hlp.ui.text-area/wwwroot/text-area.css, specs/modules/ui/hlp.ui.text-area/scenarios.json; no longer has projections/blazor/ui/hlp.ui.text-area/ShipyardTextArea.razor; has gained projections/blazor/ui/hlp.ui.text-area/HarborlineTextArea.razor"
+      },
+      {
+        "moduleId": "hlp.ui.text-box",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:48:57.437Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.text-box/fixtures.yaml, gallery/projections/blazor/Stories/TextBoxScenario.razor, gallery/projections/react/src/TextBox.stories.tsx, gallery/scenarios/hlp.ui.text-box.json, projections/react/ui/hlp.ui.text-box/src/TextBox.tsx, specs/modules/ui/hlp.ui.text-box/scenarios.json; no longer has projections/blazor/ui/hlp.ui.text-box/ShipyardTextBox.razor; has gained projections/blazor/ui/hlp.ui.text-box/HarborlineTextBox.razor, projections/blazor/ui/hlp.ui.text-box/wwwroot/text-box.js"
+      },
+      {
+        "moduleId": "hlp.ui.toaster",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:49:00.149Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/ToasterScenario.razor, gallery/projections/react/src/Toaster.stories.tsx, gallery/scenarios/hlp.ui.toaster.json, projections/blazor/ui/hlp.ui.toaster/ToastTypes.cs, projections/blazor/ui/hlp.ui.toaster/wwwroot/toaster.css, projections/react/ui/hlp.ui.toaster/src/Toaster.tsx, specs/modules/ui/hlp.ui.toaster/scenarios.json; no longer has projections/blazor/ui/hlp.ui.toaster/ShipyardToaster.razor; has gained projections/blazor/ui/hlp.ui.toaster/HarborlineToaster.razor"
+      },
+      {
+        "moduleId": "hlp.ui.user-menu",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at dd2e4f201950cfec5cda72dd42f50be3837d0d7a was recorded against a surface that has since changed in conformance/hlp.ui.user-menu/fixtures.yaml, gallery/projections/blazor/Stories/UserMenu.stories.razor, gallery/projections/blazor/Stories/UserMenuScenario.razor, gallery/projections/react/src/UserMenu.stories.tsx, gallery/scenarios/hlp.ui.user-menu.json, projections/blazor/ui/hlp.ui.user-menu/UserMenuTypes.cs, projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.js, projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx, specs/modules/ui/hlp.ui.user-menu/scenarios.json; no longer has projections/blazor/ui/hlp.ui.user-menu/ShipyardUserMenu.razor; has gained projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor"
+      },
+      {
+        "moduleId": "hlp.ui.view-runtime",
+        "reason": "missing",
+        "note": "no design-review verdict recorded for this module"
+      },
+      {
+        "moduleId": "hlp.ui.window",
+        "reason": "expired",
+        "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:33:53.236Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.window/fixtures.yaml, gallery/projections/blazor/Stories/WindowScenario.razor, gallery/projections/react/src/Window.stories.tsx, gallery/scenarios/hlp.ui.window.json, projections/blazor/ui/hlp.ui.window/WindowTypes.cs, projections/blazor/ui/hlp.ui.window/wwwroot/window.css, projections/blazor/ui/hlp.ui.window/wwwroot/window.js, projections/react/ui/hlp.ui.window/src/Window.tsx, projections/react/ui/hlp.ui.window/src/index.ts, projections/react/ui/hlp.ui.window/src/style.css, projections/react/ui/hlp.ui.window/src/window-model.ts, specs/modules/ui/hlp.ui.window/scenarios.json, specs/modules/ui/hlp.ui.window/style.css; no longer has projections/blazor/ui/hlp.ui.window/ShipyardWindow.razor, projections/blazor/ui/hlp.ui.window/ShipyardWindowActionsBar.razor; has gained projections/blazor/ui/hlp.ui.window/HarborlineWindow.razor, projections/blazor/ui/hlp.ui.window/HarborlineWindowActionsBar.razor"
+      }
+    ]
   },
   "ticket": "098",
   "subject": {
@@ -158,13 +389,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:27:53.253Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.accordion/fixtures.yaml, gallery/projections/blazor/Stories/Accordion.stories.razor, gallery/projections/blazor/Stories/AccordionScenario.razor, gallery/projections/react/src/Accordion.stories.tsx, gallery/scenarios/hlp.ui.accordion.json, projections/blazor/ui/hlp.ui.accordion/AccordionTypes.cs, projections/blazor/ui/hlp.ui.accordion/wwwroot/accordion.css, projections/react/ui/hlp.ui.accordion/src/Accordion.tsx, projections/react/ui/hlp.ui.accordion/src/style.css, specs/modules/ui/hlp.ui.accordion/scenarios.json, specs/modules/ui/hlp.ui.accordion/style.css; no longer has projections/blazor/ui/hlp.ui.accordion/ShipyardAccordion.razor; has gained projections/blazor/ui/hlp.ui.accordion/HarborlineAccordion.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -236,13 +467,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:29:00.273Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.action-menu/fixtures.yaml, gallery/projections/blazor/Stories/ActionMenu.stories.razor, gallery/projections/blazor/Stories/ActionMenuScenario.razor, gallery/projections/react/src/ActionMenu.stories.tsx, gallery/scenarios/hlp.ui.action-menu.json, projections/blazor/ui/hlp.ui.action-menu/ActionMenuTypes.cs, projections/blazor/ui/hlp.ui.action-menu/wwwroot/action-menu.css, projections/react/ui/hlp.ui.action-menu/src/ActionMenu.tsx, projections/react/ui/hlp.ui.action-menu/src/index.ts, projections/react/ui/hlp.ui.action-menu/src/style.css, specs/modules/ui/hlp.ui.action-menu/scenarios.json, specs/modules/ui/hlp.ui.action-menu/style.css; no longer has projections/blazor/ui/hlp.ui.action-menu/ShipyardActionMenu.razor; has gained conformance/hlp.ui.action-menu/disclosure-v1.json, projections/blazor/ui/hlp.ui.action-menu/HarborlineActionMenu.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -314,13 +545,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:56:43.329Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.activity-log/fixtures.yaml, gallery/projections/blazor/Stories/ActivityLogScenario.razor, gallery/scenarios/hlp.ui.activity-log.json, projections/blazor/ui/hlp.ui.activity-log/ActivityLogTypes.cs, projections/blazor/ui/hlp.ui.activity-log/wwwroot/activity-log.css, projections/react/ui/hlp.ui.activity-log/src/ActivityLog.tsx, projections/react/ui/hlp.ui.activity-log/src/style.css, specs/modules/ui/hlp.ui.activity-log/scenarios.json, specs/modules/ui/hlp.ui.activity-log/style.css; no longer has projections/blazor/ui/hlp.ui.activity-log/ShipyardActivityLog.razor; has gained projections/blazor/ui/hlp.ui.activity-log/HarborlineActivityLog.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -392,13 +623,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:57:34.072Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/AlertScenario.razor, gallery/scenarios/hlp.ui.alert.json, projections/blazor/ui/hlp.ui.alert/AlertTypes.cs, projections/react/ui/hlp.ui.alert/src/Alert.tsx, specs/modules/ui/hlp.ui.alert/scenarios.json; no longer has projections/blazor/ui/hlp.ui.alert/ShipyardAlert.razor; has gained projections/blazor/ui/hlp.ui.alert/HarborlineAlert.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -470,13 +701,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T19:57:42.875Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/AppLayoutScenario.razor, gallery/projections/react/src/AppLayout.stories.tsx, projections/blazor/ui/hlp.ui.app-layout/AppLayoutTypes.cs, projections/blazor/ui/hlp.ui.app-layout/wwwroot/app-layout.css, projections/blazor/ui/hlp.ui.app-layout/wwwroot/app-layout.js, projections/react/ui/hlp.ui.app-layout/src/AppLayout.tsx, projections/react/ui/hlp.ui.app-layout/src/style.css, specs/modules/ui/hlp.ui.app-layout/style.css; no longer has projections/blazor/ui/hlp.ui.app-layout/ShipyardAppLayout.razor; has gained projections/blazor/ui/hlp.ui.app-layout/HarborlineAppLayout.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -548,13 +779,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at f69d2ae361666bfd07b15f3fac15f67aacc1ac00 was recorded against a surface that has since changed in conformance/hlp.ui.app-shell/fixtures.yaml, conformance/hlp.ui.app-shell/quality-fixtures.yaml, gallery/projections/blazor/Stories/AppShell.stories.razor, gallery/projections/blazor/Stories/AppShellScenario.razor, gallery/projections/react/src/AppShell.stories.tsx, gallery/scenarios/hlp.ui.app-shell.json, projections/blazor/ui/hlp.ui.app-shell/AppShellTypes.cs, projections/blazor/ui/hlp.ui.app-shell/ShellStorage.cs, projections/blazor/ui/hlp.ui.app-shell/wwwroot/app-shell.css, projections/react/ui/hlp.ui.app-shell/src/AppShell.tsx, projections/react/ui/hlp.ui.app-shell/src/ScopeSwitcher.tsx, projections/react/ui/hlp.ui.app-shell/src/ShellRail.tsx, projections/react/ui/hlp.ui.app-shell/src/index.ts, projections/react/ui/hlp.ui.app-shell/src/shell-state.ts, projections/react/ui/hlp.ui.app-shell/src/style.css, projections/react/ui/hlp.ui.app-shell/src/types.ts, specs/modules/ui/hlp.ui.app-shell/scenarios.json, specs/modules/ui/hlp.ui.app-shell/style.css; no longer has projections/blazor/ui/hlp.ui.app-shell/ShipyardAppShell.razor, projections/blazor/ui/hlp.ui.app-shell/ShipyardScopeSwitcher.razor, projections/blazor/ui/hlp.ui.app-shell/ShipyardShellRail.razor; has gained conformance/hlp.ui.app-shell/adaptation-v1.json, conformance/hlp.ui.app-shell/api-58-pack-navigation.json, conformance/hlp.ui.app-shell/chrome-law-mutations.json, conformance/hlp.ui.app-shell/chrome-v1.json, conformance/hlp.ui.app-shell/dividers-v1.json, conformance/hlp.ui.app-shell/dock-splitter-v1.json, conformance/hlp.ui.app-shell/persistence-v1.json, projections/blazor/ui/hlp.ui.app-shell/DockDivider.razor, projections/blazor/ui/hlp.ui.app-shell/DockLayout.cs, projections/blazor/ui/hlp.ui.app-shell/DockState.cs, projections/blazor/ui/hlp.ui.app-shell/HarborlineAppShell.razor, projections/blazor/ui/hlp.ui.app-shell/HarborlineScopeSwitcher.razor, projections/blazor/ui/hlp.ui.app-shell/HarborlineShellRail.razor, projections/blazor/ui/hlp.ui.app-shell/PackNavigationMapper.cs, projections/blazor/ui/hlp.ui.app-shell/rev6/AppShellRev6FrameTypes.cs, projections/blazor/ui/hlp.ui.app-shell/rev6/AppShellRev6Types.cs, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6DirtyCloseDialog.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6Frame.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6TabHost.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/HarborlineAppShellRev6TabSurface.razor, projections/blazor/ui/hlp.ui.app-shell/rev6/wwwroot/app-shell-rev6-focus.js, projections/blazor/ui/hlp.ui.app-shell/rev6/wwwroot/app-shell-rev6-frame.js, projections/blazor/ui/hlp.ui.app-shell/rev7/AppShellRev7Layout.cs, projections/blazor/ui/hlp.ui.app-shell/rev7/AppShellRev7Split.razor, projections/blazor/ui/hlp.ui.app-shell/rev7/HarborlineAppShellRev7.razor, projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7.css, projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7.js, projections/blazor/ui/hlp.ui.app-shell/wwwroot/dock-divider.js, projections/react/ui/hlp.ui.app-shell/src/DockDivider.tsx, projections/react/ui/hlp.ui.app-shell/src/dock-model.ts, projections/react/ui/hlp.ui.app-shell/src/pack-navigation-mapper.ts, projections/react/ui/hlp.ui.app-shell/src/rev6/AppShellRev6.tsx, projections/react/ui/hlp.ui.app-shell/src/rev7/AppShellRev7.tsx, projections/react/ui/hlp.ui.app-shell/src/rev7/shell-layout-state.ts, projections/react/ui/hlp.ui.app-shell/src/rev7/style.css"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -704,13 +935,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:01:13.850Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/BadgeScenario.razor, gallery/scenarios/hlp.ui.badge.json, projections/blazor/ui/hlp.ui.badge/BadgeTypes.cs, projections/react/ui/hlp.ui.badge/src/Badge.tsx, specs/modules/ui/hlp.ui.badge/scenarios.json; no longer has projections/blazor/ui/hlp.ui.badge/ShipyardBadge.razor; has gained projections/blazor/ui/hlp.ui.badge/HarborlineBadge.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -860,13 +1091,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:01:55.607Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.breadcrumb/fixtures.yaml, gallery/projections/blazor/Stories/BreadcrumbScenario.razor, gallery/scenarios/hlp.ui.breadcrumb.json, projections/blazor/ui/hlp.ui.breadcrumb/BreadcrumbTypes.cs, projections/blazor/ui/hlp.ui.breadcrumb/wwwroot/breadcrumb.css, projections/react/ui/hlp.ui.breadcrumb/src/Breadcrumb.tsx, specs/modules/ui/hlp.ui.breadcrumb/scenarios.json; no longer has projections/blazor/ui/hlp.ui.breadcrumb/ShipyardBreadcrumb.razor; has gained projections/blazor/ui/hlp.ui.breadcrumb/HarborlineBreadcrumb.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -938,13 +1169,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:02:15.672Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/ButtonScenario.razor, gallery/projections/react/src/Button.stories.tsx, gallery/scenarios/hlp.ui.button.json, projections/blazor/ui/hlp.ui.button/Components/Buttons/ButtonStyleBridge.cs, projections/blazor/ui/hlp.ui.button/HarborlineUiServiceCollectionExtensions.cs, projections/blazor/ui/hlp.ui.button/_Imports.razor, projections/react/ui/hlp.ui.button/scripts/aggregate-entry.ts, projections/react/ui/hlp.ui.button/src/Button.tsx, projections/react/ui/hlp.ui.button/src/ButtonGroup.tsx, projections/react/ui/hlp.ui.button/src/index.ts, projections/react/ui/hlp.ui.button/src/locale.tsx, specs/modules/ui/hlp.ui.button/scenarios.json; no longer has projections/blazor/ui/hlp.ui.button/Base/ShipyardComponentBase.cs, projections/blazor/ui/hlp.ui.button/Components/Buttons/ShipyardButton.razor, projections/blazor/ui/hlp.ui.button/Components/Buttons/ShipyardButton.razor.css, projections/blazor/ui/hlp.ui.button/Localization/ShipyardLocaleContext.cs, projections/blazor/ui/hlp.ui.button/Localization/ShipyardLocaleProvider.razor; has gained projections/blazor/ui/hlp.ui.button/Base/HarborlineComponentBase.cs, projections/blazor/ui/hlp.ui.button/Components/Buttons/HarborlineButton.razor, projections/blazor/ui/hlp.ui.button/Components/Buttons/HarborlineButton.razor.css, projections/blazor/ui/hlp.ui.button/Localization/HarborlineBlankText.cs, projections/blazor/ui/hlp.ui.button/Localization/HarborlineLocaleContext.cs, projections/blazor/ui/hlp.ui.button/Localization/HarborlineLocaleProvider.razor, projections/react/ui/hlp.ui.button/src/render-baseline.ts"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness, assertResponsiveQuality"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1094,13 +1325,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:35:43.761Z at f0869ebbf5f11c5506bc1d8859b2242d96d11e20 was recorded against a surface that has since changed in conformance/hlp.ui.chart/fixtures.yaml, gallery/projections/blazor/Stories/Chart.stories.razor, gallery/projections/blazor/Stories/ChartScenario.razor, gallery/projections/react/src/Chart.stories.tsx, gallery/scenarios/hlp.ui.chart.json, projections/blazor/ui/hlp.ui.chart/ChartTypes.cs, projections/blazor/ui/hlp.ui.chart/wwwroot/chart.css, projections/react/ui/hlp.ui.chart/src/Chart.tsx, projections/react/ui/hlp.ui.chart/src/Chart.types.ts, projections/react/ui/hlp.ui.chart/src/chart-model.ts, projections/react/ui/hlp.ui.chart/src/style.css, specs/modules/ui/hlp.ui.chart/scenarios.json, specs/modules/ui/hlp.ui.chart/style.css; no longer has projections/blazor/ui/hlp.ui.chart/ShipyardChart.razor; has gained projections/blazor/ui/hlp.ui.chart/HarborlineChart.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1172,13 +1403,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:08:53.451Z at 809d6b0fbcc37be25e2ec164883bd9379a15c457 was recorded against a surface that has since changed in conformance/hlp.ui.chat/fixtures.yaml, gallery/projections/blazor/Stories/Chat.stories.razor, gallery/projections/blazor/Stories/ChatScenario.razor, gallery/projections/react/src/Chat.stories.tsx, gallery/scenarios/hlp.ui.chat.json, projections/blazor/ui/hlp.ui.chat/ChatTypes.cs, projections/blazor/ui/hlp.ui.chat/wwwroot/chat.css, projections/react/ui/hlp.ui.chat/src/Chat.tsx, projections/react/ui/hlp.ui.chat/src/Chat.types.ts, projections/react/ui/hlp.ui.chat/src/style.css, specs/modules/ui/hlp.ui.chat/scenarios.json; no longer has projections/blazor/ui/hlp.ui.chat/ShipyardChat.razor; has gained projections/blazor/ui/hlp.ui.chat/HarborlineChat.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness, assertResponsiveQuality"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1250,13 +1481,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:00.395Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.check-box/fixtures.yaml, gallery/projections/blazor/Stories/CheckBoxScenario.razor, gallery/scenarios/hlp.ui.check-box.json, projections/blazor/ui/hlp.ui.check-box/CheckBoxTypes.cs, projections/blazor/ui/hlp.ui.check-box/wwwroot/check-box.css, specs/modules/ui/hlp.ui.check-box/scenarios.json; no longer has projections/blazor/ui/hlp.ui.check-box/ShipyardCheckBox.razor; has gained projections/blazor/ui/hlp.ui.check-box/HarborlineCheckBox.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1328,13 +1559,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:11:09.425Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/ChipScenario.razor, gallery/scenarios/hlp.ui.chip.json, projections/blazor/ui/hlp.ui.chip/ChipTypes.cs, projections/blazor/ui/hlp.ui.chip/wwwroot/chip.css, projections/react/ui/hlp.ui.chip/src/Chip.tsx, specs/modules/ui/hlp.ui.chip/scenarios.json; no longer has projections/blazor/ui/hlp.ui.chip/ShipyardChip.razor; has gained projections/blazor/ui/hlp.ui.chip/HarborlineChip.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1562,13 +1793,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:11:54.463Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.confirm-dialog/fixtures.yaml, gallery/projections/blazor/Stories/ConfirmDialogScenario.razor, gallery/projections/react/src/ConfirmDialog.stories.tsx, gallery/scenarios/hlp.ui.confirm-dialog.json, projections/blazor/ui/hlp.ui.confirm-dialog/ConfirmDialogVariant.cs, projections/blazor/ui/hlp.ui.confirm-dialog/wwwroot/confirm-dialog.css, projections/react/ui/hlp.ui.confirm-dialog/src/ConfirmDialog.tsx, projections/react/ui/hlp.ui.confirm-dialog/src/style.css, specs/modules/ui/hlp.ui.confirm-dialog/scenarios.json, specs/modules/ui/hlp.ui.confirm-dialog/style.css; no longer has projections/blazor/ui/hlp.ui.confirm-dialog/ShipyardConfirmDialog.razor; has gained projections/blazor/ui/hlp.ui.confirm-dialog/HarborlineConfirmDialog.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1640,13 +1871,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:49:22.766Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.context-menu/fixtures.yaml, conformance/hlp.ui.context-menu/quality-fixtures.yaml, gallery/projections/blazor/Stories/ContextMenu.stories.razor, gallery/projections/blazor/Stories/ContextMenuScenario.razor, gallery/projections/react/src/ContextMenu.stories.tsx, gallery/scenarios/hlp.ui.context-menu.json, projections/blazor/ui/hlp.ui.context-menu/ContextMenuModel.cs, projections/blazor/ui/hlp.ui.context-menu/wwwroot/context-menu.css, projections/blazor/ui/hlp.ui.context-menu/wwwroot/context-menu.js, projections/react/ui/hlp.ui.context-menu/src/ContextMenu.tsx, projections/react/ui/hlp.ui.context-menu/src/style.css, specs/modules/ui/hlp.ui.context-menu/scenarios.json, specs/modules/ui/hlp.ui.context-menu/style.css; no longer has projections/blazor/ui/hlp.ui.context-menu/ShipyardContextMenu.razor; has gained projections/blazor/ui/hlp.ui.context-menu/HarborlineContextMenu.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1718,13 +1949,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:15:19.163Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.conversation-list/fixtures.yaml, gallery/projections/blazor/Stories/ConversationListScenario.razor, gallery/scenarios/hlp.ui.conversation-list.json, projections/blazor/ui/hlp.ui.conversation-list/ConversationListTypes.cs, projections/blazor/ui/hlp.ui.conversation-list/ResolvedConversationLabels.cs, projections/blazor/ui/hlp.ui.conversation-list/wwwroot/conversation-list.css, projections/react/ui/hlp.ui.conversation-list/src/ConversationList.tsx, specs/modules/ui/hlp.ui.conversation-list/scenarios.json; no longer has projections/blazor/ui/hlp.ui.conversation-list/ShipyardConversationList.razor, projections/blazor/ui/hlp.ui.conversation-list/ShipyardConversationRow.razor; has gained projections/blazor/ui/hlp.ui.conversation-list/HarborlineConversationList.razor, projections/blazor/ui/hlp.ui.conversation-list/HarborlineConversationRow.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1874,13 +2105,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:23.097Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DataExportButtonScenario.razor, gallery/scenarios/hlp.ui.data-export-button.json, projections/blazor/ui/hlp.ui.data-export-button/DataExportTypes.cs, projections/react/ui/hlp.ui.data-export-button/src/DataExportButton.tsx, specs/modules/ui/hlp.ui.data-export-button/scenarios.json; no longer has projections/blazor/ui/hlp.ui.data-export-button/ShipyardDataExportButton.razor; has gained projections/blazor/ui/hlp.ui.data-export-button/HarborlineDataExportButton.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -1952,13 +2183,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.data-grid/fixtures.yaml, gallery/projections/blazor/Stories/DataGrid.stories.razor, gallery/projections/blazor/Stories/DataGridScenario.razor, gallery/projections/react/src/DataGrid.stories.tsx, gallery/scenarios/hlp.ui.data-grid.json, projections/blazor/ui/hlp.ui.data-grid/DataGridTypes.cs, projections/blazor/ui/hlp.ui.data-grid/wwwroot/data-grid-component.js, projections/blazor/ui/hlp.ui.data-grid/wwwroot/data-grid.css, projections/react/ui/hlp.ui.data-grid/src/DataGrid.tsx, projections/react/ui/hlp.ui.data-grid/src/DataGrid.types.ts, projections/react/ui/hlp.ui.data-grid/src/data-grid-model.ts, projections/react/ui/hlp.ui.data-grid/src/index.ts, projections/react/ui/hlp.ui.data-grid/src/style.css, specs/modules/ui/hlp.ui.data-grid/scenarios.json, specs/modules/ui/hlp.ui.data-grid/style.css; no longer has projections/blazor/ui/hlp.ui.data-grid/ShipyardDataGrid.razor; has gained conformance/hlp.ui.data-grid/lazy-children-v1.json, conformance/hlp.ui.data-grid/selection-v1.json, conformance/hlp.ui.data-grid/slice-1-grid.json, projections/blazor/ui/hlp.ui.data-grid/HarborlineDataGrid.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2030,13 +2261,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:36.423Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DateFieldScenario.razor, gallery/projections/react/src/DateField.stories.tsx, gallery/scenarios/hlp.ui.date-field.json, specs/modules/ui/hlp.ui.date-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.date-field/ShipyardDateField.razor; has gained projections/blazor/ui/hlp.ui.date-field/HarborlineDateField.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2108,13 +2339,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:36:51.937Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DateTimeFieldScenario.razor, gallery/projections/react/src/DateTimeField.stories.tsx, gallery/scenarios/hlp.ui.date-time-field.json, specs/modules/ui/hlp.ui.date-time-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.date-time-field/ShipyardDateTimeField.razor; has gained projections/blazor/ui/hlp.ui.date-time-field/HarborlineDateTimeField.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2264,13 +2495,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.detail-panel/fixtures.yaml, gallery/projections/blazor/Stories/DetailPanelScenario.razor, gallery/projections/react/src/DetailPanel.stories.tsx, gallery/scenarios/hlp.ui.detail-panel.json, projections/blazor/ui/hlp.ui.detail-panel/wwwroot/detail-panel.css, projections/react/ui/hlp.ui.detail-panel/src/DetailPanel.tsx, projections/react/ui/hlp.ui.detail-panel/src/index.ts, projections/react/ui/hlp.ui.detail-panel/src/style.css, specs/modules/ui/hlp.ui.detail-panel/scenarios.json, specs/modules/ui/hlp.ui.detail-panel/style.css; no longer has projections/blazor/ui/hlp.ui.detail-panel/ShipyardDetailPanel.razor; has gained conformance/hlp.ui.detail-panel/drilldown-v1.json, projections/blazor/ui/hlp.ui.detail-panel/DetailPanelTypes.cs, projections/blazor/ui/hlp.ui.detail-panel/HarborlineDetailPanel.razor, projections/blazor/ui/hlp.ui.detail-panel/wwwroot/detail-panel-tabs.js"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2342,13 +2573,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:30:45.966Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/DialogScenario.razor, gallery/projections/react/src/Dialog.stories.tsx, gallery/scenarios/hlp.ui.dialog.json, projections/blazor/ui/hlp.ui.dialog/wwwroot/dialog.css, projections/blazor/ui/hlp.ui.dialog/wwwroot/dialog.js, projections/react/ui/hlp.ui.dialog/src/Dialog.tsx, projections/react/ui/hlp.ui.dialog/src/style.css, specs/modules/ui/hlp.ui.dialog/scenarios.json, specs/modules/ui/hlp.ui.dialog/style.css; no longer has projections/blazor/ui/hlp.ui.dialog/ShipyardDialog.razor; has gained projections/blazor/ui/hlp.ui.dialog/HarborlineDialog.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2498,13 +2729,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:29:19.577Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/EmptyStateScenario.razor, gallery/scenarios/hlp.ui.empty-state.json, projections/blazor/ui/hlp.ui.empty-state/EmptyStateVariant.cs, projections/blazor/ui/hlp.ui.empty-state/wwwroot/empty-state.css, specs/modules/ui/hlp.ui.empty-state/scenarios.json; no longer has projections/blazor/ui/hlp.ui.empty-state/ShipyardEmptyState.razor; has gained projections/blazor/ui/hlp.ui.empty-state/HarborlineEmptyState.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2576,13 +2807,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.error-card/fixtures.yaml, gallery/projections/blazor/Stories/ErrorCardScenario.razor, gallery/scenarios/hlp.ui.error-card.json, projections/blazor/ui/hlp.ui.error-card/ErrorCardVariant.cs, projections/blazor/ui/hlp.ui.error-card/wwwroot/feedback.css, specs/modules/ui/hlp.ui.error-card/scenarios.json; no longer has projections/blazor/ui/hlp.ui.error-card/ShipyardErrorCard.razor; has gained projections/blazor/ui/hlp.ui.error-card/HarborlineErrorCard.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2654,13 +2885,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:29:23.952Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/FormFieldScenario.razor, gallery/projections/react/src/FormField.stories.tsx, gallery/scenarios/hlp.ui.form-field.json, projections/blazor/ui/hlp.ui.form-field/FormFieldContextValue.cs, projections/blazor/ui/hlp.ui.form-field/wwwroot/form-field.css, specs/modules/ui/hlp.ui.form-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.form-field/ShipyardFormField.razor; has gained projections/blazor/ui/hlp.ui.form-field/HarborlineFormField.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2810,13 +3041,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in conformance/hlp.ui.gantt/fixtures.yaml, gallery/projections/blazor/Stories/GanttScenario.razor, gallery/projections/react/src/Gantt.stories.tsx, gallery/scenarios/hlp.ui.gantt.json, projections/blazor/ui/hlp.ui.gantt/GanttTypes.cs, projections/react/ui/hlp.ui.gantt/src/Gantt.tsx, projections/react/ui/hlp.ui.gantt/src/Gantt.types.ts, specs/modules/ui/hlp.ui.gantt/scenarios.json; no longer has projections/blazor/ui/hlp.ui.gantt/ShipyardGantt.razor; has gained projections/blazor/ui/hlp.ui.gantt/HarborlineGantt.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2888,13 +3119,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:31:44.660Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.guarded-control/fixtures.yaml, gallery/projections/blazor/Stories/GuardedControlScenario.razor, gallery/projections/react/src/GuardedControl.stories.tsx, gallery/scenarios/hlp.ui.guarded-control.json, projections/blazor/ui/hlp.ui.guarded-control/GuardedControlTypes.cs, projections/blazor/ui/hlp.ui.guarded-control/wwwroot/guarded-control.css, projections/react/ui/hlp.ui.guarded-control/src/GuardedControl.tsx, projections/react/ui/hlp.ui.guarded-control/src/style.css, specs/modules/ui/hlp.ui.guarded-control/scenarios.json, specs/modules/ui/hlp.ui.guarded-control/style.css; no longer has projections/blazor/ui/hlp.ui.guarded-control/ShipyardGuardedControl.razor; has gained projections/blazor/ui/hlp.ui.guarded-control/HarborlineGuardedControl.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -2966,13 +3197,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:37:23.569Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/IconButtonScenario.razor, gallery/scenarios/hlp.ui.icon-button.json, projections/blazor/ui/hlp.ui.icon-button/IconButtonTypes.cs, projections/blazor/ui/hlp.ui.icon-button/wwwroot/icon-button.css, specs/modules/ui/hlp.ui.icon-button/scenarios.json; no longer has projections/blazor/ui/hlp.ui.icon-button/ShipyardIconButton.razor; has gained projections/blazor/ui/hlp.ui.icon-button/HarborlineIconButton.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3044,13 +3275,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at 28e389ae42b64246f1c6d92e0002b78bc92791b3 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/InputScenario.razor, gallery/scenarios/hlp.ui.input.json, projections/blazor/ui/hlp.ui.input/InputTypes.cs, projections/blazor/ui/hlp.ui.input/wwwroot/input.css, specs/modules/ui/hlp.ui.input/scenarios.json; no longer has projections/blazor/ui/hlp.ui.input/ShipyardInput.razor; has gained projections/blazor/ui/hlp.ui.input/HarborlineInput.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3122,13 +3353,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:03.893Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.layers-rail/fixtures.yaml, gallery/projections/blazor/Stories/LayersRail.stories.razor, gallery/projections/blazor/Stories/LayersRailScenario.razor, gallery/projections/react/src/LayersRail.stories.tsx, gallery/scenarios/hlp.ui.layers-rail.json, projections/blazor/ui/hlp.ui.layers-rail/wwwroot/layers-rail.css, projections/blazor/ui/hlp.ui.layers-rail/wwwroot/layers-rail.js, projections/react/ui/hlp.ui.layers-rail/src/LayersRail.tsx, projections/react/ui/hlp.ui.layers-rail/src/style.css, specs/modules/ui/hlp.ui.layers-rail/scenarios.json, specs/modules/ui/hlp.ui.layers-rail/style.css; no longer has projections/blazor/ui/hlp.ui.layers-rail/ShipyardLayersRail.razor; has gained projections/blazor/ui/hlp.ui.layers-rail/HarborlineLayersRail.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3356,13 +3587,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:13.969Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.loading-state/fixtures.yaml, gallery/projections/blazor/Stories/LoadingStateScenario.razor, gallery/scenarios/hlp.ui.loading-state.json, projections/blazor/ui/hlp.ui.loading-state/LoadingStateVariant.cs, specs/modules/ui/hlp.ui.loading-state/scenarios.json; no longer has projections/blazor/ui/hlp.ui.loading-state/ShipyardLoadingState.razor; has gained projections/blazor/ui/hlp.ui.loading-state/HarborlineLoadingState.razor, projections/blazor/ui/hlp.ui.loading-state/wwwroot/loading-state.css"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3512,13 +3743,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:26.517Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.notification-center/fixtures.yaml, gallery/projections/blazor/Stories/NotificationCenter.stories.razor, gallery/projections/blazor/Stories/NotificationCenterScenario.razor, gallery/projections/react/src/NotificationCenter.stories.tsx, gallery/scenarios/hlp.ui.notification-center.json, projections/blazor/ui/hlp.ui.notification-center/NotificationCenterTypes.cs, projections/blazor/ui/hlp.ui.notification-center/wwwroot/notification-center.css, projections/blazor/ui/hlp.ui.notification-center/wwwroot/notification-center.js, projections/react/ui/hlp.ui.notification-center/src/NotificationCenter.tsx, projections/react/ui/hlp.ui.notification-center/src/style.css, specs/modules/ui/hlp.ui.notification-center/scenarios.json, specs/modules/ui/hlp.ui.notification-center/style.css; no longer has projections/blazor/ui/hlp.ui.notification-center/ShipyardNotificationCenter.razor; has gained projections/blazor/ui/hlp.ui.notification-center/HarborlineNotificationCenter.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3590,13 +3821,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:45.865Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/NumberFieldScenario.razor, gallery/projections/react/src/NumberField.stories.tsx, gallery/scenarios/hlp.ui.number-field.json, projections/blazor/ui/hlp.ui.number-field/wwwroot/number-field.css, specs/modules/ui/hlp.ui.number-field/scenarios.json; no longer has projections/blazor/ui/hlp.ui.number-field/ShipyardNumberField.razor; has gained projections/blazor/ui/hlp.ui.number-field/HarborlineNumberField.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3668,13 +3899,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:38:42.768Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.numeric-text-box/fixtures.yaml, gallery/projections/blazor/Stories/NumericTextBoxScenario.razor, gallery/projections/react/src/NumericTextBox.stories.tsx, gallery/scenarios/hlp.ui.numeric-text-box.json, projections/blazor/ui/hlp.ui.numeric-text-box/NumericTextBoxTypes.cs, projections/blazor/ui/hlp.ui.numeric-text-box/wwwroot/numeric-text-box.css, projections/react/ui/hlp.ui.numeric-text-box/src/NumericTextBox.tsx, projections/react/ui/hlp.ui.numeric-text-box/src/NumericTextBox.types.ts, specs/modules/ui/hlp.ui.numeric-text-box/scenarios.json; no longer has projections/blazor/ui/hlp.ui.numeric-text-box/ShipyardNumericTextBox.razor; has gained projections/blazor/ui/hlp.ui.numeric-text-box/HarborlineNumericTextBox.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3824,13 +4055,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:31:59.608Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.popover/fixtures.yaml, gallery/projections/blazor/Stories/Popover.stories.razor, gallery/projections/blazor/Stories/PopoverScenario.razor, gallery/projections/react/src/Popover.stories.tsx, gallery/scenarios/hlp.ui.popover.json, projections/blazor/ui/hlp.ui.popover/PopoverTypes.cs, projections/blazor/ui/hlp.ui.popover/wwwroot/popover.css, projections/blazor/ui/hlp.ui.popover/wwwroot/popover.js, projections/react/ui/hlp.ui.popover/src/Popover.tsx, projections/react/ui/hlp.ui.popover/src/style.css, specs/modules/ui/hlp.ui.popover/scenarios.json, specs/modules/ui/hlp.ui.popover/style.css; no longer has projections/blazor/ui/hlp.ui.popover/ShipyardPopover.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverAnchor.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverClose.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverContent.razor, projections/blazor/ui/hlp.ui.popover/ShipyardPopoverTrigger.razor; has gained conformance/hlp.ui.popover/placement-v1.json, projections/blazor/ui/hlp.ui.popover/HarborlinePopover.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverAnchor.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverClose.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverContent.razor, projections/blazor/ui/hlp.ui.popover/HarborlinePopoverTrigger.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -3902,13 +4133,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:40:07.499Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.radio-group/fixtures.yaml, gallery/projections/blazor/Stories/RadioGroupScenario.razor, gallery/projections/react/src/RadioGroup.stories.tsx, gallery/scenarios/hlp.ui.radio-group.json, projections/blazor/ui/hlp.ui.radio-group/RadioGroupTypes.cs, projections/blazor/ui/hlp.ui.radio-group/wwwroot/radio-group.css, projections/react/ui/hlp.ui.radio-group/src/RadioGroup.tsx, specs/modules/ui/hlp.ui.radio-group/scenarios.json; no longer has projections/blazor/ui/hlp.ui.radio-group/ShipyardRadioGroup.razor; has gained projections/blazor/ui/hlp.ui.radio-group/HarborlineRadioGroup.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -4292,13 +4523,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:25:11.790Z at f0869ebbf5f11c5506bc1d8859b2242d96d11e20 was recorded against a surface that has since changed in conformance/hlp.ui.scheduler/fixtures.yaml, gallery/projections/blazor/Stories/SchedulerScenario.razor, gallery/projections/react/src/Scheduler.stories.tsx, gallery/scenarios/hlp.ui.scheduler.json, projections/blazor/ui/hlp.ui.scheduler/SchedulerRecurrence.cs, projections/blazor/ui/hlp.ui.scheduler/SchedulerTypes.cs, projections/blazor/ui/hlp.ui.scheduler/wwwroot/scheduler.css, projections/react/ui/hlp.ui.scheduler/src/Scheduler.tsx, projections/react/ui/hlp.ui.scheduler/src/style.css, specs/modules/ui/hlp.ui.scheduler/scenarios.json, specs/modules/ui/hlp.ui.scheduler/style.css; no longer has projections/blazor/ui/hlp.ui.scheduler/ShipyardScheduler.razor; has gained projections/blazor/ui/hlp.ui.scheduler/HarborlineScheduler.razor, projections/blazor/ui/hlp.ui.scheduler/wwwroot/scheduler-now.js"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -4371,7 +4602,7 @@
         {
           "id": "assertDesignReview",
           "status": "FAIL",
-          "note": "verdict EXPIRED: \"approved\" was recorded against a surface that has since changed in conformance/hlp.ui.schema-form/fixtures.yaml, gallery/projections/blazor/Stories/SchemaForm.stories.razor, gallery/projections/blazor/Stories/SchemaFormScenario.razor, gallery/projections/react/src/SchemaForm.stories.tsx, gallery/scenarios/hlp.ui.schema-form.json, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaCollection.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaField.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaForm.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaSection.razor, projections/blazor/ui/hlp.ui.schema-form/SchemaFormTypes.cs, projections/react/ui/hlp.ui.schema-form/src/SchemaForm.tsx, projections/react/ui/hlp.ui.schema-form/src/SchemaForm.types.ts, projections/react/ui/hlp.ui.schema-form/src/index.ts, projections/react/ui/hlp.ui.schema-form/src/style.css, specs/modules/ui/hlp.ui.schema-form/scenarios.json, specs/modules/ui/hlp.ui.schema-form/style.css; has gained projections/blazor/ui/hlp.ui.schema-form/SchemaFormPlacement.cs; An EXPIRED verdict on a module counted by the catalogue fails the gate on every host."
+          "note": "verdict EXPIRED: approved by CIC on 2026-09-22 at aba3f057eaa6cdba229c984e6fd460a9a8fbb561 was recorded against a surface that has since changed in conformance/hlp.ui.schema-form/fixtures.yaml, gallery/projections/blazor/Stories/SchemaForm.stories.razor, gallery/projections/blazor/Stories/SchemaFormScenario.razor, gallery/projections/react/src/SchemaForm.stories.tsx, gallery/scenarios/hlp.ui.schema-form.json, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaCollection.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaField.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaForm.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor, projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaSection.razor, projections/blazor/ui/hlp.ui.schema-form/SchemaFormTypes.cs, projections/react/ui/hlp.ui.schema-form/src/SchemaForm.tsx, projections/react/ui/hlp.ui.schema-form/src/SchemaForm.types.ts, projections/react/ui/hlp.ui.schema-form/src/index.ts, projections/react/ui/hlp.ui.schema-form/src/style.css, specs/modules/ui/hlp.ui.schema-form/scenarios.json, specs/modules/ui/hlp.ui.schema-form/style.css; has gained projections/blazor/ui/hlp.ui.schema-form/SchemaFormPlacement.cs"
         },
         {
           "id": "assertDesignQuality",
@@ -4448,13 +4679,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:57:48.843Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.scroll-affordance/fixtures.yaml, gallery/projections/blazor/Stories/ScrollAffordanceScenario.razor, gallery/projections/react/src/ScrollAffordance.stories.tsx, gallery/scenarios/hlp.ui.scroll-affordance.json, projections/blazor/ui/hlp.ui.scroll-affordance/wwwroot/scroll-affordance-component.css, projections/blazor/ui/hlp.ui.scroll-affordance/wwwroot/scroll-affordance-component.js, specs/modules/ui/hlp.ui.scroll-affordance/scenarios.json; no longer has projections/blazor/ui/hlp.ui.scroll-affordance/ShipyardScrollAffordance.razor; has gained projections/blazor/ui/hlp.ui.scroll-affordance/HarborlineScrollAffordance.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -4526,13 +4757,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:59:39.404Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.search-input/fixtures.yaml, gallery/projections/blazor/Stories/SearchInputScenario.razor, gallery/projections/react/src/SearchInput.stories.tsx, gallery/scenarios/hlp.ui.search-input.json, projections/blazor/ui/hlp.ui.search-input/wwwroot/search-input.css, projections/react/ui/hlp.ui.search-input/src/SearchInput.tsx, specs/modules/ui/hlp.ui.search-input/scenarios.json; no longer has projections/blazor/ui/hlp.ui.search-input/ShipyardSearchInput.razor; has gained projections/blazor/ui/hlp.ui.search-input/HarborlineSearchInput.razor, projections/blazor/ui/hlp.ui.search-input/wwwroot/search-input.js"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -4604,13 +4835,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:45:17.309Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/SegmentedControlScenario.razor, gallery/projections/react/src/SegmentedControl.stories.tsx, gallery/scenarios/hlp.ui.segmented-control.json, projections/blazor/ui/hlp.ui.segmented-control/SegmentedControlTypes.cs, projections/blazor/ui/hlp.ui.segmented-control/wwwroot/segmented-control.css, projections/react/ui/hlp.ui.segmented-control/src/SegmentedControl.tsx, projections/react/ui/hlp.ui.segmented-control/src/style.css, specs/modules/ui/hlp.ui.segmented-control/scenarios.json, specs/modules/ui/hlp.ui.segmented-control/style.css; no longer has projections/blazor/ui/hlp.ui.segmented-control/ShipyardSegmentedControl.razor; has gained projections/blazor/ui/hlp.ui.segmented-control/HarborlineSegmentedControl.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness, assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -4838,13 +5069,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:32:33.893Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.sheet/fixtures.yaml, gallery/projections/blazor/Stories/SheetScenario.razor, gallery/scenarios/hlp.ui.sheet.json, projections/blazor/ui/hlp.ui.sheet/SheetTypes.cs, projections/blazor/ui/hlp.ui.sheet/wwwroot/sheet.css, projections/blazor/ui/hlp.ui.sheet/wwwroot/sheet.js, projections/react/ui/hlp.ui.sheet/src/Sheet.tsx, projections/react/ui/hlp.ui.sheet/src/style.css, specs/modules/ui/hlp.ui.sheet/scenarios.json, specs/modules/ui/hlp.ui.sheet/style.css; no longer has projections/blazor/ui/hlp.ui.sheet/ShipyardSheet.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetClose.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetContent.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetDescription.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetFooter.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetHeader.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetTitle.razor, projections/blazor/ui/hlp.ui.sheet/ShipyardSheetTrigger.razor; has gained projections/blazor/ui/hlp.ui.sheet/HarborlineSheet.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetClose.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetContent.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetDescription.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetFooter.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetHeader.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetTitle.razor, projections/blazor/ui/hlp.ui.sheet/HarborlineSheetTrigger.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -4916,13 +5147,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:47:14.863Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.side-nav/fixtures.yaml, gallery/projections/blazor/Stories/SideNavScenario.razor, gallery/projections/react/src/SideNav.stories.tsx, gallery/scenarios/hlp.ui.side-nav.json, projections/blazor/ui/hlp.ui.side-nav/SideNavTypes.cs, projections/blazor/ui/hlp.ui.side-nav/wwwroot/side-nav.css, projections/react/ui/hlp.ui.side-nav/src/SideNav.tsx, projections/react/ui/hlp.ui.side-nav/src/style.css, specs/modules/ui/hlp.ui.side-nav/scenarios.json, specs/modules/ui/hlp.ui.side-nav/style.css; no longer has projections/blazor/ui/hlp.ui.side-nav/ShipyardSideNav.razor, projections/blazor/ui/hlp.ui.side-nav/ShipyardSideNavItems.razor; has gained projections/blazor/ui/hlp.ui.side-nav/HarborlineSideNav.razor, projections/blazor/ui/hlp.ui.side-nav/HarborlineSideNavItems.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -5072,13 +5303,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at dd2e4f201950cfec5cda72dd42f50be3837d0d7a was recorded against a surface that has since changed in gallery/projections/blazor/Stories/SpinnerScenario.razor, gallery/scenarios/hlp.ui.spinner.json, projections/blazor/ui/hlp.ui.spinner/SpinnerTypes.cs, projections/blazor/ui/hlp.ui.spinner/wwwroot/spinner.css, projections/react/ui/hlp.ui.spinner/src/Spinner.tsx, projections/react/ui/hlp.ui.spinner/src/style.css, specs/modules/ui/hlp.ui.spinner/scenarios.json, specs/modules/ui/hlp.ui.spinner/style.css; no longer has projections/blazor/ui/hlp.ui.spinner/ShipyardSpinner.razor; has gained projections/blazor/ui/hlp.ui.spinner/HarborlineSpinner.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -5150,13 +5381,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:32:43.187Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.spotlight/fixtures.yaml, conformance/hlp.ui.spotlight/quality-fixtures.yaml, gallery/projections/blazor/Stories/SpotlightScenario.razor, gallery/projections/react/src/Spotlight.stories.tsx, gallery/scenarios/hlp.ui.spotlight.json, projections/blazor/ui/hlp.ui.spotlight/SpotlightTypes.cs, projections/blazor/ui/hlp.ui.spotlight/wwwroot/spotlight.css, projections/blazor/ui/hlp.ui.spotlight/wwwroot/spotlight.js, projections/react/ui/hlp.ui.spotlight/src/Spotlight.tsx, projections/react/ui/hlp.ui.spotlight/src/style.css, specs/modules/ui/hlp.ui.spotlight/scenarios.json, specs/modules/ui/hlp.ui.spotlight/style.css; no longer has projections/blazor/ui/hlp.ui.spotlight/ShipyardSpotlight.razor; has gained projections/blazor/ui/hlp.ui.spotlight/HarborlineSpotlight.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -5228,13 +5459,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:32:56.309Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.switch/fixtures.yaml, gallery/projections/blazor/Stories/SwitchScenario.razor, gallery/projections/react/src/Switch.stories.tsx, gallery/scenarios/hlp.ui.switch.json, projections/blazor/ui/hlp.ui.switch/SwitchTypes.cs, projections/react/ui/hlp.ui.switch/src/Switch.tsx, specs/modules/ui/hlp.ui.switch/scenarios.json; no longer has projections/blazor/ui/hlp.ui.switch/ShipyardSwitch.razor; has gained projections/blazor/ui/hlp.ui.switch/HarborlineSwitch.razor, projections/blazor/ui/hlp.ui.switch/SwitchTouchSizing.cs"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PARTIAL",
-          "note": "PARTIAL inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -5462,13 +5693,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:48:55.344Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/TextAreaScenario.razor, gallery/scenarios/hlp.ui.text-area.json, projections/blazor/ui/hlp.ui.text-area/TextAreaTypes.cs, projections/blazor/ui/hlp.ui.text-area/wwwroot/text-area.css, specs/modules/ui/hlp.ui.text-area/scenarios.json; no longer has projections/blazor/ui/hlp.ui.text-area/ShipyardTextArea.razor; has gained projections/blazor/ui/hlp.ui.text-area/HarborlineTextArea.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -5540,13 +5771,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:48:57.437Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in conformance/hlp.ui.text-box/fixtures.yaml, gallery/projections/blazor/Stories/TextBoxScenario.razor, gallery/projections/react/src/TextBox.stories.tsx, gallery/scenarios/hlp.ui.text-box.json, projections/react/ui/hlp.ui.text-box/src/TextBox.tsx, specs/modules/ui/hlp.ui.text-box/scenarios.json; no longer has projections/blazor/ui/hlp.ui.text-box/ShipyardTextBox.razor; has gained projections/blazor/ui/hlp.ui.text-box/HarborlineTextBox.razor, projections/blazor/ui/hlp.ui.text-box/wwwroot/text-box.js"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertStateCompleteness"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -5618,13 +5849,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-26T20:49:00.149Z at cc9eb48ed68c5033ec128cd53c40b1d2786bee66 was recorded against a surface that has since changed in gallery/projections/blazor/Stories/ToasterScenario.razor, gallery/projections/react/src/Toaster.stories.tsx, gallery/scenarios/hlp.ui.toaster.json, projections/blazor/ui/hlp.ui.toaster/ToastTypes.cs, projections/blazor/ui/hlp.ui.toaster/wwwroot/toaster.css, projections/react/ui/hlp.ui.toaster/src/Toaster.tsx, specs/modules/ui/hlp.ui.toaster/scenarios.json; no longer has projections/blazor/ui/hlp.ui.toaster/ShipyardToaster.razor; has gained projections/blazor/ui/hlp.ui.toaster/HarborlineToaster.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "PASS",
-          "note": "PASS inherited from assertTokenAdherence, assertStateCompleteness, assertFocusQuality, assertResponsiveQuality, assertEmptyAndErrorStates, assertContentResilience, assertDesignReview"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -6476,13 +6707,13 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-28T02:24:31.715Z at dd2e4f201950cfec5cda72dd42f50be3837d0d7a was recorded against a surface that has since changed in conformance/hlp.ui.user-menu/fixtures.yaml, gallery/projections/blazor/Stories/UserMenu.stories.razor, gallery/projections/blazor/Stories/UserMenuScenario.razor, gallery/projections/react/src/UserMenu.stories.tsx, gallery/scenarios/hlp.ui.user-menu.json, projections/blazor/ui/hlp.ui.user-menu/UserMenuTypes.cs, projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.js, projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx, specs/modules/ui/hlp.ui.user-menu/scenarios.json; no longer has projections/blazor/ui/hlp.ui.user-menu/ShipyardUserMenu.razor; has gained projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     },
@@ -6632,22 +6863,22 @@
         },
         {
           "id": "assertDesignReview",
-          "status": "PASS",
-          "note": "EXPIRED (backlog 334; owed before R1 is released publicly)"
+          "status": "FAIL",
+          "note": "verdict EXPIRED: approved by cic on 2026-08-27T05:33:53.236Z at e4c44eca8918b135e2dcd36060a8e8582d336f89 was recorded against a surface that has since changed in conformance/hlp.ui.window/fixtures.yaml, gallery/projections/blazor/Stories/WindowScenario.razor, gallery/projections/react/src/Window.stories.tsx, gallery/scenarios/hlp.ui.window.json, projections/blazor/ui/hlp.ui.window/WindowTypes.cs, projections/blazor/ui/hlp.ui.window/wwwroot/window.css, projections/blazor/ui/hlp.ui.window/wwwroot/window.js, projections/react/ui/hlp.ui.window/src/Window.tsx, projections/react/ui/hlp.ui.window/src/index.ts, projections/react/ui/hlp.ui.window/src/style.css, projections/react/ui/hlp.ui.window/src/window-model.ts, specs/modules/ui/hlp.ui.window/scenarios.json, specs/modules/ui/hlp.ui.window/style.css; no longer has projections/blazor/ui/hlp.ui.window/ShipyardWindow.razor, projections/blazor/ui/hlp.ui.window/ShipyardWindowActionsBar.razor; has gained projections/blazor/ui/hlp.ui.window/HarborlineWindow.razor, projections/blazor/ui/hlp.ui.window/HarborlineWindowActionsBar.razor"
         },
         {
           "id": "assertDesignQuality",
-          "status": "UNBUILT",
-          "note": "UNBUILT inherited from assertEmptyAndErrorStates"
+          "status": "FAIL",
+          "note": "FAIL inherited from assertDesignReview"
         }
       ]
     }
   ],
   "tally": {
-    "PASS": 688,
-    "PARTIAL": 105,
-    "UNBUILT": 220,
-    "NOT-APPLICABLE": 159,
-    "FAIL": 4
+    "PASS": 637,
+    "PARTIAL": 97,
+    "UNBUILT": 179,
+    "FAIL": 104,
+    "NOT-APPLICABLE": 159
   }
 }
