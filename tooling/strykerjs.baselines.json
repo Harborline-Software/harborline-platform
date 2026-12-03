@@ -899,6 +899,16 @@
       "report": "C:/hl-ab/wt-strykerjs/platform-reports/hlp.ui.view-runtime/mutation.json",
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
+    "projections/react/ui/hlp.ui.waffle-chart": {
+      "baseline": 83,
+      "break": 83,
+      "score": 83.14,
+      "tested": 336,
+      "observed": [
+        83.14
+      ],
+      "measured": "2026-12-03, winbox, the PR #621 head 8e1e67b87; StrykerJS 10.0.0 vitest-runner, node tooling/strykerjs.mjs run --all, every mutable file; 269 Killed / 55 Survived / 2 NoCoverage / 12 Timeout; 336 tested, score 83.14%."
+    },
     "projections/react/ui/hlp.ui.window": {
       "baseline": 60,
       "break": 60,
