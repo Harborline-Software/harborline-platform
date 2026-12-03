@@ -7,6 +7,7 @@
         class="@CombineClasses("hl-chart")" style="@CombineStyles()"
         data-chart-kind="@Kind" data-legend="@(ShowLegend ? "visible" : "hidden")"
         data-motion="@(Motion == ChartMotion.Disabled ? "disabled" : "host")"
+        data-size="@(Compact ? "compact" : "regular")"
         data-tooltip="@(ShowTooltip ? "enabled" : "disabled")"
         data-hl-chart-kind="@Kind" data-hl-legend="@(ShowLegend ? "visible" : "hidden")"
         data-hl-tooltip="@(ShowTooltip ? "enabled" : "disabled")" @attributes="AdditionalAttributes">
@@ -21,16 +22,20 @@
         }
         else if (Definition is LineChartDefinition line)
         {
-            <svg aria-hidden="true" class="hl-chart__graphic" focusable="false" viewBox="0 0 640 320">
-                <line class="hl-chart__axis" x1="28" x2="612" y1="292" y2="292"></line>
-                <line class="hl-chart__axis" x1="28" x2="28" y1="28" y2="292"></line>
+            @* Compact stretches the same coordinate space over its container (a sparkline) and drops the axes and point markers. *@
+            <svg aria-hidden="true" class="hl-chart__graphic" focusable="false" preserveAspectRatio="@(Compact ? "none" : null)" viewBox="0 0 640 320">
+                @if (!Compact)
+                {
+                    <line class="hl-chart__axis" x1="28" x2="612" y1="292" y2="292"></line>
+                    <line class="hl-chart__axis" x1="28" x2="28" y1="28" y2="292"></line>
+                }
                 @for (var seriesIndex = 0; seriesIndex < line.Series.Count; seriesIndex++)
                 {
                     var series = line.Series[seriesIndex];
                     <g class="hl-chart__series" data-series-name="@series.Name" style="@SeriesStyle(seriesIndex)">
                         <path class="hl-chart__line" d="@LinePath(line, series)" pathLength="1"
                               stroke-dasharray="@StrokeDashArray(seriesIndex)"></path>
-                        @if (ShowPoints(line))
+                        @if (!Compact && ShowPoints(line))
                         {
                             @for (var pointIndex = 0; pointIndex < series.Values.Count; pointIndex++)
                             {
@@ -54,7 +59,8 @@
         }
         else if (Definition is DonutChartDefinition donut)
         {
-            <svg aria-hidden="true" class="hl-chart__graphic" focusable="false" viewBox="0 0 640 320">
+            @* The ring's outer radius is 118 around the canvas centre; compact crops the view box to that square. *@
+            <svg aria-hidden="true" class="hl-chart__graphic" focusable="false" viewBox="@(Compact ? "202 42 236 236" : "0 0 640 320")">
                 @foreach (var slice in DonutPaths(donut))
                 {
                     <path class="hl-chart__slice" d="@slice.Path" data-slice="@slice.Slice.Label" style="@SeriesStyle(slice.Index)">
@@ -66,42 +72,85 @@
                 }
             </svg>
         }
+        else if (Definition is BarChartDefinition bar)
+        {
+            @* Bars are HTML boxes sized in percent of the plot, so the container sets the size and the labels stay text. A zero
+               keeps an empty box the stylesheet marks on the baseline; a null keeps a box with no size, which draws nothing. *@
+            var maximum = BarMaximum(bar);
+            <div aria-hidden="true" class="hl-chart__bars" data-orientation="@(bar.Orientation == ChartBarOrientation.Horizontal ? "horizontal" : "vertical")">
+                <div class="hl-chart__scale"><span>@FormatValue(maximum)</span><span>@FormatValue(maximum / 2)</span><span>@FormatValue(0)</span></div>
+                <div class="hl-chart__plot">
+                    @if (bar.Reference is { } reference)
+                    {
+                        <div class="hl-chart__reference" style="--hl-chart-at:@Percent(reference.Value, maximum)"><span>@($"{reference.Label} {FormatValue(reference.Value)}")</span></div>
+                    }
+                    @for (var categoryIndex = 0; categoryIndex < bar.Categories.Count; categoryIndex++)
+                    {
+                        var category = bar.Categories[categoryIndex];
+                        <div class="hl-chart__group" data-category="@category">
+                            @for (var seriesIndex = 0; seriesIndex < bar.Series.Count; seriesIndex++)
+                            {
+                                var series = bar.Series[seriesIndex];
+                                var value = series.Values[categoryIndex];
+                                <span class="hl-chart__bar" data-series-name="@series.Name"
+                                      data-value-state="@(value is null ? "missing" : value == 0 ? "zero" : "present")"
+                                      style="@(value is double size ? $"{SeriesStyle(seriesIndex)};--hl-chart-size:{Percent(size, maximum)}" : SeriesStyle(seriesIndex))"
+                                      title="@(ShowTooltip && value is double shown ? $"{series.Name} · {category} · {FormatValue(shown)}" : null)"></span>
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="hl-chart__categories">
+                    @foreach (var category in bar.Categories)
+                    {
+                        <span>@category</span>
+                    }
+                </div>
+            </div>
+        }
+        else if (Definition is SegmentedChartDefinition segmented)
+        {
+            @* One whole split into parts in slice order. A part keeps the colour of its slice position, so a zero or missing
+               part that draws nothing never repaints the parts after it. *@
+            <div aria-hidden="true" class="hl-chart__segments">
+                @for (var index = 0; index < segmented.Slices.Count; index++)
+                {
+                    var slice = segmented.Slices[index];
+                    if (slice.Value is double share && share > 0)
+                    {
+                        <span class="hl-chart__segment" data-slice="@slice.Label" style="@($"{SeriesStyle(index)};--hl-chart-share:{Decimal(share)}")"
+                              title="@(ShowTooltip ? $"{slice.Label} · {FormatValue(share)}" : null)"></span>
+                    }
+                }
+            </div>
+        }
     </div>
     @if (ShowLegend)
     {
+        @* A segmented legend pairs each part's swatch and name with its value, since the parts print none. *@
         <ul class="hl-chart__legend" data-chart-legend="visible">
-            @for (var index = 0; index < LegendLabels.Count; index++)
+            @for (var index = 0; index < LegendEntries.Count; index++)
             {
+                var entry = LegendEntries[index];
                 <li class="hl-chart__legend-item">
                     <span aria-hidden="true" class="hl-chart__legend-key" data-pattern="@(index % 3)" style="@SeriesStyle(index)"></span>
-                    <span>@LegendLabels[index]</span>
+                    <span>@if (entry.Value is double legendValue){<b class="hl-chart__legend-value">@FormatValue(legendValue)</b>@(" ")}@entry.Label</span>
                 </li>
             }
         </ul>
     }
-    <details class="hl-chart__data">
-        <summary>@ResolvedDataSummaryLabel</summary>
-        <div class="hl-chart__table-scroll">
-            <table>
-                @if (Definition is LineChartDefinition accessibleLine)
-                {
-                    <thead><tr><th scope="col">@SeriesLabel</th>@foreach (var category in accessibleLine.Categories){<th scope="col">@category</th>}</tr></thead>
-                    <tbody>
-                        @for (var row = 0; row < accessibleLine.Series.Count; row++)
-                        {
-                            var series = accessibleLine.Series[row];
-                            <tr data-chart-row="@row"><th scope="row">@series.Name</th>@foreach(var value in series.Values){<td data-value-state="@(value is null ? "missing" : "present")">@(value is double number ? FormatValue(number) : "null")</td>}</tr>
-                        }
-                    </tbody>
-                }
-                else if (Definition is DonutChartDefinition accessibleDonut)
-                {
-                    <thead><tr><th scope="col">@ItemLabel</th><th scope="col">@ValueLabel</th></tr></thead>
-                    <tbody>@for(var row = 0; row < accessibleDonut.Slices.Count; row++){var slice = accessibleDonut.Slices[row];<tr data-chart-row="@row"><th scope="row">@slice.Label</th><td data-value-state="@(slice.Value is null ? "missing" : "present")">@(slice.Value is double number ? FormatValue(number) : "null")</td></tr>}</tbody>
-                }
-            </table>
-        </div>
-    </details>
+    @* Regular charts disclose the table behind a summary; compact keeps it out of sight but in the accessibility tree. *@
+    @if (Compact)
+    {
+        <div class="hl-chart__data" data-chart-data="hidden">@DataTable</div>
+    }
+    else
+    {
+        <details class="hl-chart__data">
+            <summary>@ResolvedDataSummaryLabel</summary>
+            @DataTable
+        </details>
+    }
 </figure>
 
 @code {
@@ -118,14 +167,22 @@
     [Parameter] public bool ShowLegend { get; set; } = true;
     [Parameter] public bool ShowTooltip { get; set; } = true;
     [Parameter] public ChartMotion Motion { get; set; } = ChartMotion.Host;
+    [Parameter] public ChartSize Size { get; set; } = ChartSize.Regular;
 
+    private bool Compact => Size == ChartSize.Compact;
     private string Direction => LocaleContext?.Direction ?? "ltr";
     private string ResolvedAccessibleName => FirstNonblank(AccessibleName, Title, Translate("charts.chart", "Chart")) ?? "Chart";
     private string ResolvedDataSummaryLabel => FirstNonblank(DataSummaryLabel) ?? $"{ResolvedAccessibleName}: {ValueLabel}";
     private string SeriesLabel => Translate("charts.series", "Series");
     private string ItemLabel => Translate("charts.item", "Item");
     private string ValueLabel => Translate("charts.value", "Value");
-    private string Kind => Definition is DonutChartDefinition ? "donut" : "line";
+    private string Kind => Definition switch
+    {
+        DonutChartDefinition => "donut",
+        BarChartDefinition => "bar",
+        SegmentedChartDefinition => "segmented",
+        _ => "line"
+    };
     // A chart handed nothing to plot draws EmptyText instead of a coordinate space; Bounds() would
     // otherwise invent a 0-1 range and put axes and a numeric scale over no data. React decides the
     // same way, from the same counts.
@@ -133,15 +190,46 @@
     {
         LineChartDefinition line => !line.Series.SelectMany(series => series.Values).Any(value => value is not null),
         DonutChartDefinition donut => !donut.Slices.Any(slice => slice.Value is not null),
+        BarChartDefinition bar => !bar.Series.SelectMany(series => series.Values).Any(value => value is not null),
+        SegmentedChartDefinition segmented => !segmented.Slices.Any(slice => slice.Value > 0),
         _ => false
     };
     private string EmptyText => FirstNonblank(Empty, Resolve("charts.empty")) ?? "No data to display";
-    private IReadOnlyList<string> LegendLabels => Definition switch
+    private IReadOnlyList<(string Label, double? Value)> LegendEntries => Definition switch
     {
-        LineChartDefinition line => line.Series.Select(series => series.Name).ToArray(),
-        DonutChartDefinition donut => donut.Slices.Select(slice => slice.Label).ToArray(),
+        LineChartDefinition line => line.Series.Select(series => (series.Name, (double?)null)).ToArray(),
+        DonutChartDefinition donut => donut.Slices.Select(slice => (slice.Label, (double?)null)).ToArray(),
+        BarChartDefinition bar => bar.Series.Select(series => (series.Name, (double?)null)).ToArray(),
+        SegmentedChartDefinition segmented => segmented.Slices.Select(slice => (slice.Label, slice.Value)).ToArray(),
         _ => []
     };
+
+    private RenderFragment DataTable => @<div class="hl-chart__table-scroll">
+            <table>
+                @if (Definition is LineChartDefinition or BarChartDefinition)
+                {
+                    var (categories, allSeries) = Definition is BarChartDefinition barTable ? (barTable.Categories, barTable.Series) : (((LineChartDefinition)Definition).Categories, ((LineChartDefinition)Definition).Series);
+                    <thead><tr><th scope="col">@SeriesLabel</th>@foreach (var category in categories){<th scope="col">@category</th>}</tr></thead>
+                    <tbody>
+                        @for (var row = 0; row < allSeries.Count; row++)
+                        {
+                            var series = allSeries[row];
+                            <tr data-chart-row="@row"><th scope="row">@series.Name</th>@foreach(var value in series.Values){<td data-value-state="@(value is null ? "missing" : "present")">@(value is double number ? FormatValue(number) : "null")</td>}</tr>
+                        }
+                    </tbody>
+                    @if (Definition is BarChartDefinition { Reference: { } reference })
+                    {
+                        <tfoot><tr data-chart-row="reference"><th scope="row">@reference.Label</th><td colspan="@categories.Count">@FormatValue(reference.Value)</td></tr></tfoot>
+                    }
+                }
+                else
+                {
+                    var slices = Definition is SegmentedChartDefinition segmentedTable ? segmentedTable.Slices : ((DonutChartDefinition)Definition).Slices;
+                    <thead><tr><th scope="col">@ItemLabel</th><th scope="col">@ValueLabel</th></tr></thead>
+                    <tbody>@for(var row = 0; row < slices.Count; row++){var slice = slices[row];<tr data-chart-row="@row"><th scope="row">@slice.Label</th><td data-value-state="@(slice.Value is null ? "missing" : "present")">@(slice.Value is double number ? FormatValue(number) : "null")</td></tr>}</tbody>
+                }
+            </table>
+        </div>;
 
     protected override void OnParametersSet()
     {
@@ -156,20 +244,62 @@
     private static string SeriesStyle(int index) => $"--hl-chart-series:var(--hl-chart-series-{index % 6 + 1})";
     private static string? StrokeDashArray(int index) => (index % 3) switch { 1 => "0.04 0.02", 2 => "0.01 0.015", _ => null };
     private static bool ShowPoints(LineChartDefinition definition) => definition.Categories.Count * definition.Series.Count <= 1_000;
+    // Lengths along a zero-based scale, as text with at most three decimals; React writes the same text.
+    private static string Decimal(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string Percent(double value, double maximum) => $"{Decimal(value * 100 / maximum)}%";
+
+    // The top of the zero-based scale: the largest of the values, the reference and the caller maximum.
+    private static double BarMaximum(BarChartDefinition definition)
+    {
+        var maximum = definition.Series.SelectMany(series => series.Values).OfType<double>().DefaultIfEmpty(0).Max();
+        maximum = Math.Max(maximum, Math.Max(definition.Reference?.Value ?? 0, definition.Maximum ?? 0));
+        return maximum == 0 ? 1 : maximum;
+    }
+
+    private static void ValidateSeries(IReadOnlyList<string> categories, IReadOnlyList<LineChartSeries> series)
+    {
+        if (series.Any(entry => string.IsNullOrWhiteSpace(entry.Name))) throw new InvalidOperationException("label-required");
+        if (series.GroupBy(entry => entry.Name, StringComparer.Ordinal).Any(group => group.Count() > 1)) throw new InvalidOperationException("duplicate-series-name");
+        if (series.Any(entry => entry.Values.Count != categories.Count)) throw new InvalidOperationException("category-value-count-mismatch");
+        if (series.SelectMany(entry => entry.Values).Any(value => value is double number && !double.IsFinite(number))) throw new InvalidOperationException("non-finite-value");
+    }
+
+    private static void ValidateSlices(IReadOnlyList<DonutChartSlice> slices)
+    {
+        if (slices.Any(slice => string.IsNullOrWhiteSpace(slice.Label))) throw new InvalidOperationException("label-required");
+        if (slices.Any(slice => slice.Value is double number && !double.IsFinite(number))) throw new InvalidOperationException("non-finite-value");
+    }
+
+    private static void RequireNonNegative(double? value)
+    {
+        if (value is double number && !double.IsFinite(number)) throw new InvalidOperationException("non-finite-value");
+        if (value < 0) throw new InvalidOperationException("negative-value");
+    }
 
     private static void Validate(ChartDefinition definition)
     {
         switch (definition)
         {
             case LineChartDefinition line:
-                if (line.Series.Any(series => string.IsNullOrWhiteSpace(series.Name))) throw new InvalidOperationException("label-required");
-                if (line.Series.GroupBy(series => series.Name, StringComparer.Ordinal).Any(group => group.Count() > 1)) throw new InvalidOperationException("duplicate-series-name");
-                if (line.Series.Any(series => series.Values.Count != line.Categories.Count)) throw new InvalidOperationException("category-value-count-mismatch");
-                if (line.Series.SelectMany(series => series.Values).Any(value => value is double number && !double.IsFinite(number))) throw new InvalidOperationException("non-finite-value");
+                ValidateSeries(line.Categories, line.Series);
                 break;
             case DonutChartDefinition donut:
-                if (donut.Slices.Any(slice => string.IsNullOrWhiteSpace(slice.Label))) throw new InvalidOperationException("label-required");
-                if (donut.Slices.Any(slice => slice.Value is double number && !double.IsFinite(number))) throw new InvalidOperationException("non-finite-value");
+                ValidateSlices(donut.Slices);
+                break;
+            // Bars share the line contract and add a zero-based scale, so every value, the reference and the maximum are non-negative.
+            case BarChartDefinition bar:
+                ValidateSeries(bar.Categories, bar.Series);
+                foreach (var value in bar.Series.SelectMany(series => series.Values)) RequireNonNegative(value);
+                if (bar.Reference is { } reference)
+                {
+                    if (string.IsNullOrWhiteSpace(reference.Label)) throw new InvalidOperationException("label-required");
+                    RequireNonNegative(reference.Value);
+                }
+                RequireNonNegative(bar.Maximum);
+                break;
+            case SegmentedChartDefinition segmented:
+                ValidateSlices(segmented.Slices);
+                foreach (var slice in segmented.Slices) RequireNonNegative(slice.Value);
                 break;
             default:
                 throw new ArgumentException("Unsupported chart definition.", nameof(definition));

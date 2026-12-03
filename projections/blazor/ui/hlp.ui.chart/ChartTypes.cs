@@ -26,3 +26,43 @@ public enum ChartMotion
     /// <summary>Turns off chart animation.</summary>
     Disabled
 }
+
+/// <summary>Data for a bar chart: the line contract with non-negative values on a zero-based scale.</summary>
+public sealed record BarChartDefinition(
+    IReadOnlyList<string> Categories,
+    IReadOnlyList<LineChartSeries> Series) : ChartDefinition
+{
+    /// <summary>Whether the bars rise from the category axis or run along it.</summary>
+    public ChartBarOrientation Orientation { get; init; } = ChartBarOrientation.Vertical;
+
+    /// <summary>A named value drawn across the bars, such as an annual budget.</summary>
+    public ChartReference? Reference { get; init; }
+
+    /// <summary>The top of the value scale; give separate charts the same maximum to compare them on one scale.</summary>
+    public double? Maximum { get; init; }
+}
+
+/// <summary>A named value drawn across the bars of a bar chart.</summary>
+public sealed record ChartReference(string Label, double Value);
+
+/// <summary>Whether bars rise vertically from the category axis or run horizontally along it.</summary>
+public enum ChartBarOrientation
+{
+    /// <summary>Columns rising from a category axis along the bottom.</summary>
+    Vertical,
+    /// <summary>Bars running from a category axis along the start edge.</summary>
+    Horizontal
+}
+
+/// <summary>Data for one whole split into parts, in slice order; shares the donut slice contract.</summary>
+public sealed record SegmentedChartDefinition(
+    IReadOnlyList<DonutChartSlice> Slices) : ChartDefinition;
+
+/// <summary>How much room the chart takes.</summary>
+public enum ChartSize
+{
+    /// <summary>The bordered chart with its data disclosure.</summary>
+    Regular,
+    /// <summary>Fits its container with no visible disclosure, for sparklines and card figures; the data stays available to assistive technology.</summary>
+    Compact
+}
