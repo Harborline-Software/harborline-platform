@@ -66,3 +66,7 @@ public enum ChartSize
     /// <summary>Fits its container with no visible disclosure, for sparklines and card figures; the data stays available to assistive technology.</summary>
     Compact
 }
+
+/// <summary>Data for a waffle: a 10 by 10 grid of equal cells, each one percent of the total, filled by slice in order; shares the donut slice contract.</summary>
+public sealed record WaffleChartDefinition(
+    IReadOnlyList<DonutChartSlice> Slices) : ChartDefinition;

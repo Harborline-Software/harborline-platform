@@ -108,6 +108,23 @@
                 </div>
             </div>
         }
+        else if (Definition is WaffleChartDefinition waffle)
+        {
+            @* A 10 by 10 grid read by counting: each slice fills a contiguous run of cells in slice order, and the grid lays the
+               cells out row by row from the top-start corner, so RTL fills from the top right. The grid is one image named by
+               every share; the cells themselves are hidden from assistive technology. *@
+            var cells = WaffleCells(waffle.Slices);
+            <div aria-label="@WaffleName(waffle)" class="hl-chart__waffle" role="img">
+                @for (var index = 0; index < waffle.Slices.Count; index++)
+                {
+                    var slice = waffle.Slices[index];
+                    @for (var cell = 0; cell < cells[index]; cell++)
+                    {
+                        <span aria-hidden="true" class="hl-chart__cell" data-slice="@slice.Label" style="@SeriesStyle(index)"></span>
+                    }
+                }
+            </div>
+        }
         else if (Definition is SegmentedChartDefinition segmented)
         {
             @* One whole split into parts in slice order. A part keeps the colour of its slice position, so a zero or missing
@@ -127,14 +144,16 @@
     </div>
     @if (ShowLegend)
     {
-        @* A segmented legend pairs each part's swatch and name with its value, since the parts print none. *@
+        @* A segmented or waffle legend pairs each part's swatch and name with its value, since the parts print none; a waffle
+           legend adds each share, so a share too small for a cell is still stated. *@
+        var legendShares = Definition is WaffleChartDefinition waffleLegend ? WaffleShares(waffleLegend.Slices) : null;
         <ul class="hl-chart__legend" data-chart-legend="visible">
             @for (var index = 0; index < LegendEntries.Count; index++)
             {
                 var entry = LegendEntries[index];
                 <li class="hl-chart__legend-item">
                     <span aria-hidden="true" class="hl-chart__legend-key" data-pattern="@(index % 3)" style="@SeriesStyle(index)"></span>
-                    <span>@if (entry.Value is double legendValue){<b class="hl-chart__legend-value">@FormatValue(legendValue)</b>@(" ")}@entry.Label</span>
+                    <span>@if (entry.Value is double legendValue){<b class="hl-chart__legend-value">@FormatValue(legendValue)</b>@(" ")}@entry.Label@if (legendShares is not null && entry.Value is not null){@(" ")<span class="hl-chart__legend-share">@($"{FormatValue(legendShares[index])}%")</span>}</span>
                 </li>
             }
         </ul>
@@ -181,6 +200,7 @@
         DonutChartDefinition => "donut",
         BarChartDefinition => "bar",
         SegmentedChartDefinition => "segmented",
+        WaffleChartDefinition => "waffle",
         _ => "line"
     };
     // A chart handed nothing to plot draws EmptyText instead of a coordinate space; Bounds() would
@@ -192,6 +212,7 @@
         DonutChartDefinition donut => !donut.Slices.Any(slice => slice.Value is not null),
         BarChartDefinition bar => !bar.Series.SelectMany(series => series.Values).Any(value => value is not null),
         SegmentedChartDefinition segmented => !segmented.Slices.Any(slice => slice.Value > 0),
+        WaffleChartDefinition waffle => !waffle.Slices.Any(slice => slice.Value > 0),
         _ => false
     };
     private string EmptyText => FirstNonblank(Empty, Resolve("charts.empty")) ?? "No data to display";
@@ -201,6 +222,7 @@
         DonutChartDefinition donut => donut.Slices.Select(slice => (slice.Label, (double?)null)).ToArray(),
         BarChartDefinition bar => bar.Series.Select(series => (series.Name, (double?)null)).ToArray(),
         SegmentedChartDefinition segmented => segmented.Slices.Select(slice => (slice.Label, slice.Value)).ToArray(),
+        WaffleChartDefinition waffle => waffle.Slices.Select(slice => (slice.Label, slice.Value)).ToArray(),
         _ => []
     };
 
@@ -224,7 +246,12 @@
                 }
                 else
                 {
-                    var slices = Definition is SegmentedChartDefinition segmentedTable ? segmentedTable.Slices : ((DonutChartDefinition)Definition).Slices;
+                    var slices = Definition switch
+                    {
+                        SegmentedChartDefinition segmentedTable => segmentedTable.Slices,
+                        WaffleChartDefinition waffleTable => waffleTable.Slices,
+                        _ => ((DonutChartDefinition)Definition).Slices,
+                    };
                     <thead><tr><th scope="col">@ItemLabel</th><th scope="col">@ValueLabel</th></tr></thead>
                     <tbody>@for(var row = 0; row < slices.Count; row++){var slice = slices[row];<tr data-chart-row="@row"><th scope="row">@slice.Label</th><td data-value-state="@(slice.Value is null ? "missing" : "present")">@(slice.Value is double number ? FormatValue(number) : "null")</td></tr>}</tbody>
                 }
@@ -247,6 +274,47 @@
     // Lengths along a zero-based scale, as text with at most three decimals; React writes the same text.
     private static string Decimal(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
     private static string Percent(double value, double maximum) => $"{Decimal(value * 100 / maximum)}%";
+
+    // A waffle is a fixed 10 by 10 grid, so one cell is one percent of the total.
+    private const int WaffleCellCount = 100;
+
+    private static double PositiveTotal(IReadOnlyList<DonutChartSlice> slices) => slices.Sum(slice => slice.Value is double value && value > 0 ? value : 0);
+
+    // Largest-remainder (Hamilton) rounding: every slice gets the whole cells of its exact share, then the cells left over go
+    // one each to the largest fractional remainders, earlier slices first on a tie. The cells always total the grid, and a
+    // share smaller than the rounding gets no cell rather than an invented one that would misstate every other share.
+    private static int[] WaffleCells(IReadOnlyList<DonutChartSlice> slices)
+    {
+        var total = PositiveTotal(slices);
+        if (total == 0) return new int[slices.Count];
+        var exact = slices.Select(slice => slice.Value is double value && value > 0 ? value * WaffleCellCount / total : 0).ToArray();
+        var cells = exact.Select(share => (int)Math.Floor(share + 1e-9)).ToArray();
+        var left = WaffleCellCount - cells.Sum();
+        foreach (var index in exact.Select((share, index) => (Index: index, Remainder: share - cells[index]))
+                     .Where(entry => entry.Remainder > 1e-9)
+                     .OrderByDescending(entry => entry.Remainder).ThenBy(entry => entry.Index)
+                     .Take(left).Select(entry => entry.Index))
+        {
+            cells[index] += 1;
+        }
+        return cells;
+    }
+
+    // Each slice's share of the total in percent, rounded to one decimal; 0 for a zero or missing slice.
+    private static double[] WaffleShares(IReadOnlyList<DonutChartSlice> slices)
+    {
+        var total = PositiveTotal(slices);
+        return slices.Select(slice => total == 0 || slice.Value is not double value ? 0 : Math.Round(value * 1000 / total, MidpointRounding.AwayFromZero) / 10).ToArray();
+    }
+
+    private string WaffleName(WaffleChartDefinition definition)
+    {
+        var shares = WaffleShares(definition.Slices);
+        return string.Join(", ", definition.Slices
+            .Select((slice, index) => (slice, index))
+            .Where(entry => entry.slice.Value > 0)
+            .Select(entry => $"{FormatValue(shares[entry.index])}% {entry.slice.Label}"));
+    }
 
     // The top of the zero-based scale: the largest of the values, the reference and the caller maximum.
     private static double BarMaximum(BarChartDefinition definition)
@@ -300,6 +368,10 @@
             case SegmentedChartDefinition segmented:
                 ValidateSlices(segmented.Slices);
                 foreach (var slice in segmented.Slices) RequireNonNegative(slice.Value);
+                break;
+            case WaffleChartDefinition waffle:
+                ValidateSlices(waffle.Slices);
+                foreach (var slice in waffle.Slices) RequireNonNegative(slice.Value);
                 break;
             default:
                 throw new ArgumentException("Unsupported chart definition.", nameof(definition));

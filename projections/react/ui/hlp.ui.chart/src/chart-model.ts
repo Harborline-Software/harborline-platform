@@ -7,6 +7,7 @@ import type {
   DonutChartSlice,
   LineChartDefinition,
   SegmentedChartDefinition,
+  WaffleChartDefinition,
 } from './Chart.types'
 
 export interface PreparedLineChart {
@@ -44,7 +45,40 @@ export interface PreparedSegmentedChart {
   readonly validationOperations: number
 }
 
-export type PreparedChart = PreparedLineChart | PreparedDonutChart | PreparedBarChart | PreparedSegmentedChart
+export interface PreparedWaffleChart {
+  readonly kind: 'waffle'
+  readonly definition: WaffleChartDefinition
+  readonly empty: boolean
+  /** Cells per slice, in slice order, totalling WAFFLE_CELLS whenever anything is above zero. */
+  readonly cells: readonly number[]
+  /** Each slice's share of the total in percent, rounded to one decimal; 0 for a zero or missing slice. */
+  readonly shares: readonly number[]
+  readonly pointCount: number
+  readonly validationOperations: number
+}
+
+export type PreparedChart = PreparedLineChart | PreparedDonutChart | PreparedBarChart | PreparedSegmentedChart | PreparedWaffleChart
+
+/** A waffle is a fixed 10 by 10 grid, so one cell is one percent of the total. */
+export const WAFFLE_CELLS = 100
+
+// Largest-remainder (Hamilton) rounding: every slice gets the whole cells of its exact share, then the cells left over go
+// one each to the largest fractional remainders, earlier slices first on a tie. The cells always total the grid, and a
+// share smaller than the rounding gets no cell rather than an invented one that would misstate every other share.
+export function allocateWaffleCells(values: readonly (number | null)[]): number[] {
+  const total = values.reduce<number>((sum, value) => sum + (value !== null && value > 0 ? value : 0), 0)
+  if (total === 0) return values.map(() => 0)
+  const exact = values.map(value => value !== null && value > 0 ? value * WAFFLE_CELLS / total : 0)
+  const cells = exact.map(share => Math.floor(share + 1e-9))
+  const left = WAFFLE_CELLS - cells.reduce((sum, count) => sum + count, 0)
+  exact
+    .map((share, index) => ({ index, remainder: share - cells[index] }))
+    .filter(entry => entry.remainder > 1e-9)
+    .sort((first, second) => second.remainder - first.remainder || first.index - second.index)
+    .slice(0, left)
+    .forEach(entry => { cells[entry.index] += 1 })
+  return cells
+}
 
 function requireLabel(value: string): void {
   if (value.trim().length === 0) throw new Error('label-required')
@@ -148,11 +182,27 @@ function prepareDonut(definition: DonutChartDefinition): PreparedDonutChart {
   }
 }
 
+function prepareWaffle(definition: WaffleChartDefinition): PreparedWaffleChart {
+  const segmented = prepareSegmented({ ...definition, kind: 'segmented' })
+  const values = definition.slices.map(slice => slice.value)
+  const total = values.reduce<number>((sum, value) => sum + (value !== null && value > 0 ? value : 0), 0)
+  return {
+    kind: 'waffle',
+    definition,
+    empty: segmented.empty,
+    cells: allocateWaffleCells(values),
+    shares: values.map(value => total === 0 || value === null ? 0 : Math.round(value * 1000 / total) / 10),
+    pointCount: segmented.pointCount,
+    validationOperations: segmented.validationOperations,
+  }
+}
+
 export function prepareChartDefinition(definition: ChartDefinition): PreparedChart {
   switch (definition.kind) {
     case 'donut': return prepareDonut(definition)
     case 'bar': return prepareBar(definition)
     case 'segmented': return prepareSegmented(definition)
+    case 'waffle': return prepareWaffle(definition)
     default: return prepareLine(definition)
   }
 }

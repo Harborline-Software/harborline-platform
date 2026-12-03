@@ -35,6 +35,7 @@ describe('Chart revision-1 shared fixtures', () => {
       'chart.bar-reference',
       'chart.segmented',
       'chart.compact',
+      'chart.waffle',
     ])
   })
 
