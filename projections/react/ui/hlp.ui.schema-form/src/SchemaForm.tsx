@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Button } from '@harborline-platform/hlp.ui.button'
 import { cn } from '@harborline-platform/hlp.ui.cn'
 import { FormField } from '@harborline-platform/hlp.ui.form-field'
+import { FormFieldContext, useFormFieldContext } from '@harborline-platform/hlp.ui.form-field-context'
 import {
   resolveText,
   type ContentNode,
@@ -131,9 +132,12 @@ function useValueAtPath(path: ValuePath): unknown {
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-/** A refusal blocks unless it says it is a `warn` or `info` note (forms contract revision 10). */
+/**
+ * A refusal blocks unless it says it is a `warn` or `info` note (forms contract revision 10);
+ * a severity outside the contract fails closed and blocks.
+ */
 function isBlocking(error: ValidationError): boolean {
-  return error.severity === undefined || error.severity === 'error'
+  return error.severity !== 'warn' && error.severity !== 'info'
 }
 
 function pointerOf(path: ValuePath): string {
@@ -246,10 +250,25 @@ function usePlacedNotes(path: ValuePath): PlacedNotes {
   return React.useContext(PlacementContext).get(pointerOf(path)) ?? NO_NOTES
 }
 
-function Notes({ notes }: { notes: readonly ValidationError[] }) {
+function noteId(name: string, index: number): string {
+  return `${name}-note-${index}`
+}
+
+function Notes({ notes, describes }: { notes: readonly ValidationError[]; describes?: string }) {
   return <>{notes.map((note, index) => (
-    <p className="hl-schema-form__note" data-severity={note.severity ?? 'error'} key={`${index}:${note.message}`}>{note.message}</p>
+    <p className="hl-schema-form__note" data-severity={note.severity ?? 'error'} id={describes === undefined ? undefined : noteId(describes, index)} key={`${index}:${note.message}`}>{note.message}</p>
   ))}</>
+}
+
+/**
+ * Each note at a field describes its control after the form field's hint and error. Always
+ * rendered, so a note appearing never remounts the control under the caret.
+ */
+function DescribedByNotes({ name, count, children }: { name: string; count: number; children: React.ReactNode }) {
+  const outer = useFormFieldContext()
+  const describedBy = [outer.describedBy, ...Array.from({ length: count }, (_, index) => noteId(name, index))].filter(Boolean).join(' ') || undefined
+  const value = React.useMemo(() => ({ ...outer, describedBy }), [outer, describedBy])
+  return <FormFieldContext.Provider value={value}>{children}</FormFieldContext.Provider>
 }
 
 function unavailableControl(args: ControlArgs, hint: string): React.ReactElement {
@@ -356,6 +375,7 @@ const SchemaField = React.memo(function SchemaField({
   strings,
   onSet,
 }: SchemaFieldProps) {
+  const notePrefix = React.useId()
   const readOnly = React.useContext(ReadOnlyContext)
   const { error, notes } = usePlacedNotes(path)
   const value = useValueAtPath(path)
@@ -418,9 +438,9 @@ const SchemaField = React.memo(function SchemaField({
       name={field.name}
       required={required}
     >
-      {control}
+      <DescribedByNotes count={notes.length} name={notePrefix}>{control}</DescribedByNotes>
       {field.presentation ? <Presentation chain={chain} value={field.presentation} /> : null}
-      <Notes notes={notes} />
+      <Notes describes={notePrefix} notes={notes} />
     </FormField>
   )
 }, equalSchemaFieldProps)
@@ -701,37 +721,48 @@ export function SchemaForm({
   const [validation, setValidation] = React.useState<ValidationResult | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
   const [blockedAttempt, setBlockedAttempt] = React.useState(false)
+  // Bumped by each submit attempt that ends refused, so only a new attempt moves focus.
+  const [summaryFocus, setSummaryFocus] = React.useState(0)
   const formRef = React.useRef<HTMLFormElement>(null)
   const summaryRef = React.useRef<HTMLDivElement>(null)
   const emptyRef = React.useRef<HTMLParagraphElement>(null)
   const focusBeforeChange = React.useRef<HTMLElement | null>(null)
   const sectionRefs = React.useRef<Record<string, HTMLFieldSetElement | null>>({})
 
+  const hostValidationRef = React.useRef(hostValidation)
+  React.useLayoutEffect(() => { hostValidationRef.current = hostValidation }, [hostValidation])
+
   const shown = React.useMemo(() => mergeValidation(validation, hostValidation), [validation, hostValidation])
   // Rows come and go with the candidate, so placement follows the values; a signature keeps an
   // unchanged placement's identity, so a keystroke re-renders no field.
   const placedRef = React.useRef<{ signature: string; placement: Placement }>({ signature: placementSignature(EMPTY_PLACEMENT), placement: EMPTY_PLACEMENT })
+  // Scanned once per result, not per keystroke.
+  const hasPlaceable = React.useMemo(() => shown !== null && shown.errors.some(error => !shown.isValid || !isBlocking(error)), [shown])
   const placement = React.useMemo(() => {
-    // No result: nothing to place, and a keystroke pays nothing for placement.
-    if (!shown) {
+    // Nothing to place (no result, or a valid one with no notes): a keystroke pays nothing for placement.
+    if (!hasPlaceable) {
       placedRef.current = { signature: '', placement: EMPTY_PLACEMENT }
       return EMPTY_PLACEMENT
     }
-    const next = placeValidation(view, shown, values)
+    const next = placeValidation(view, shown!, values)
     const signature = placementSignature(next)
     if (signature !== placedRef.current.signature) placedRef.current = { signature, placement: next }
     return placedRef.current.placement
-  }, [view, shown, values])
+  }, [view, shown, hasPlaceable, values])
 
   React.useLayoutEffect(() => {
     valueStore.replace(values)
   }, [valueStore, values])
 
+  // A host result moves focus when it turns invalid, not each time it arrives as a new object.
+  const hostInvalid = hostValidation?.isValid === false
   React.useEffect(() => {
-    if ((blockedAttempt || (shown && !shown.isValid)) && summaryRef.current) {
-      summaryRef.current.focus()
-    }
-  }, [blockedAttempt, shown])
+    if (hostInvalid) setSummaryFocus(count => count + 1)
+  }, [hostInvalid])
+
+  React.useEffect(() => {
+    if (summaryFocus > 0) summaryRef.current?.focus()
+  }, [summaryFocus])
 
   React.useEffect(() => {
     const previous = focusBeforeChange.current
@@ -766,13 +797,16 @@ export function SchemaForm({
     if (disabled || readOnly || submitting) return
     if (saveBlocked) {
       setBlockedAttempt(true)
+      setSummaryFocus(count => count + 1)
       return
     }
     setBlockedAttempt(false)
     setSubmitting(true)
     try {
       const result = await onSubmit(valuesRef.current)
-      setValidation(result && typeof result === 'object' ? result : null)
+      const next = result && typeof result === 'object' ? result : null
+      setValidation(next)
+      if (next?.isValid === false || hostValidationRef.current?.isValid === false) setSummaryFocus(count => count + 1)
     } finally {
       setSubmitting(false)
     }

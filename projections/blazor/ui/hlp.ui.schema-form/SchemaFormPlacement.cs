@@ -29,8 +29,8 @@ internal sealed partial class SchemaFormPlacement
     public IReadOnlyList<SchemaFormValidationError> NotesAt(IReadOnlyList<object> path) =>
         byTarget.TryGetValue(PointerOf(path), out var entry) ? entry.Notes : [];
 
-    /// <summary>Absent or <c>error</c> blocks; <c>warn</c> and <c>info</c> do not.</summary>
-    public static bool IsBlocking(SchemaFormValidationError error) => error.Severity is null or "error";
+    /// <summary>Absent or <c>error</c> blocks; <c>warn</c> and <c>info</c> do not; a severity outside the contract fails closed and blocks.</summary>
+    public static bool IsBlocking(SchemaFormValidationError error) => error.Severity is not ("warn" or "info");
 
     public static SchemaFormValidationResult? Merge(SchemaFormValidationResult? left, SchemaFormValidationResult? right) =>
         right is null ? left : left is null ? right : new(left.IsValid && right.IsValid, [.. left.Errors, .. right.Errors]);
@@ -44,7 +44,8 @@ internal sealed partial class SchemaFormPlacement
     /// </summary>
     public static SchemaFormPlacement Place(IReadOnlyList<SchemaFormSection> sections, SchemaFormValidationResult? result, SchemaFormValueStore values)
     {
-        if (result is null) return Empty;
+        // Nothing to place (no result, or a valid one with no notes): a keystroke pays nothing for placement.
+        if (result is null || result.Errors.Count == 0 || result.IsValid && result.Errors.All(IsBlocking)) return Empty;
         var byTarget = new Dictionary<string, Entry>(StringComparer.Ordinal);
         var formLevel = new List<string>();
         var inline = new List<string>();
