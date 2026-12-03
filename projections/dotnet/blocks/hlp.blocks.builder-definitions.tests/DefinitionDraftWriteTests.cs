@@ -99,6 +99,7 @@ public sealed class DefinitionDraftWriteTests
     }
 
     [Theory]
+    [InlineData("x")]
     [InlineData("01")]
     [InlineData("-1")]
     [InlineData("9223372036854775808")]
@@ -114,6 +115,18 @@ public sealed class DefinitionDraftWriteTests
         Assert.Equal(("/expectedRevision", "definition.draft.revision_not_canonical"), (Assert.Single(result.Validation.Errors).JsonPointer, result.Validation.Errors[0].Code.Value));
         Assert.Equal(0, form.Calls);
         Assert.Null(store.Received);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("9223372036854775807")]
+    public async Task Canonical_revision_boundaries_are_admitted(string revision)
+    {
+        var store = new RecordingStore("booking.resource");
+        using var candidate = JsonDocument.Parse("{}");
+        var result = await new DefinitionDraftWrite(new PruningForm(), [store]).WriteAsync(new("booking.resource", "north-berth", revision, Form, candidate));
+        Assert.True(result.Validation.IsValid);
+        Assert.Equal(revision, store.Received?.ExpectedRevision);
     }
 
     [Fact]
