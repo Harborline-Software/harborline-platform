@@ -1,4 +1,4 @@
-{"schemaVersion":1,"moduleId":"hlp.ui.collapsible","fixtureRevision":1,"cases":[
+{"schemaVersion":1,"moduleId":"hlp.ui.collapsible","fixtureRevision":2,"cases":[
   {"id":"collapsible.initial-closed","input":{"title":"Settings"},"expected":{"open":false,"contentAvailable":false}},
   {"id":"collapsible.default-open","input":{"title":"Settings","defaultOpen":true},"expected":{"open":true,"contentAvailable":true}},
   {"id":"collapsible.controlled-change","input":{"title":"Settings","open":false,"activate":true},"expected":{"rendered":false,"emitted":true,"callbacks":1}},
@@ -8,5 +8,9 @@
   {"id":"collapsible.subtitle","input":{"title":"Settings","subtitle":"Optional configuration"},"expected":{"visible":true,"insideTrigger":true}},
   {"id":"collapsible.host-attributes","input":{"class":"consumer","id":"settings","lang":"ar","dir":"rtl","data-test":"x"},"expected":{"preserved":true}},
   {"id":"collapsible.title-required","input":{"title":""},"expected":{"error":"title-required"}},
-  {"id":"collapsible.projection-equivalence","input":{"projections":["react","blazor"]},"expected":{"stateAndAccessibilityEqual":true}}
+  {"id":"collapsible.projection-equivalence","input":{"projections":["react","blazor"]},"expected":{"stateAndAccessibilityEqual":true}},
+  {"id":"collapsible.title-content","input":{"titleText":"Settled","titleElement":"strong","elementText":"4"},"expected":{"titleChildTag":"STRONG","titleText":"Settled4","regionNamedByTitle":true}},
+  {"id":"collapsible.heading-level","input":{"title":"Settings","headingLevel":3,"headerAction":true,"levels":[2,6]},"expected":{"headingTag":"H3","headingClass":"hl-collapsible__heading","triggerParentTag":"H3","actionsInsideHeading":false,"otherTags":["H2","H6"],"withoutLevelHeadings":0}},
+  {"id":"collapsible.heading-level-invalid","input":{"headingLevels":[1,7]},"expected":{"error":"heading-level-invalid"}},
+  {"id":"collapsible.markup","input":{"title":"Settings","headingLevel":3,"content":"Content"},"expected":{"canonical":"<div class=\"hl-collapsible\" data-hl-open=\"false\" data-hl-state=\"closed\"><div class=\"hl-collapsible__header\"><h3 class=\"hl-collapsible__heading\"><button aria-controls=\"id-1\" aria-expanded=\"false\" aria-labelledby=\"id-2\" class=\"hl-collapsible__trigger\" type=\"button\"><span class=\"hl-collapsible__labels hl-collapsible__titles\"><span class=\"hl-collapsible__title\" id=\"id-2\">Settings</span></span><svg aria-hidden=\"true\" class=\"hl-collapsible__chevron\" fill=\"none\" focusable=\"false\" viewBox=\"0 0 16 16\"><path d=\"m4 6 4 4 4-4\"></path></svg></button></h3></div><div aria-labelledby=\"id-2\" class=\"hl-collapsible__content hl-collapsible__region\" data-hl-state=\"closed\" hidden=\"\" id=\"id-1\" role=\"region\">Content</div></div>"}}
 ]}

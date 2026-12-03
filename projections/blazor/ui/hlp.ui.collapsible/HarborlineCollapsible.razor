@@ -1,22 +1,26 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @inherits HarborlineComponentBase
 
-<div class="@CombineClasses("hl-collapsible", Disabled ? "hl-collapsible--disabled" : null)" style="@CombineStyles()" data-hl-open="@(CurrentOpen ? "true" : "false")" data-hl-state="@(CurrentOpen ? "open" : "closed")" @attributes="AdditionalAttributes">
+<div class="@CombineClasses("hl-collapsible", Disabled ? "hl-collapsible--disabled" : null)" style="@RootStyle" data-hl-open="@(CurrentOpen ? "true" : "false")" data-hl-state="@State" @attributes="AdditionalAttributes">
     <div class="hl-collapsible__header">
-        <button class="hl-collapsible__trigger" type="button" disabled="@Disabled" aria-expanded="@CurrentOpen.ToString().ToLowerInvariant()" aria-controls="@_contentId" aria-labelledby="@_titleId" aria-describedby="@(!string.IsNullOrWhiteSpace(Subtitle) ? _subtitleId : null)" @onclick="ToggleAsync">
-            <span class="hl-collapsible__labels hl-collapsible__titles">
-                <span class="hl-collapsible__title" id="@_titleId">@Title</span>
-                @if (!string.IsNullOrWhiteSpace(Subtitle)) { <span class="hl-collapsible__subtitle" id="@_subtitleId">@Subtitle</span> }
-            </span>
-            <svg aria-hidden="true" class="hl-collapsible__chevron" fill="none" focusable="false" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
-        </button>
+        @if (HeadingLevel is int level)
+        {
+            <HarborlineCollapsibleHeading Level="level">@Trigger</HarborlineCollapsibleHeading>
+        }
+        else
+        {
+            @Trigger
+        }
         @if (HeaderActions is not null) { <div class="hl-collapsible__actions">@HeaderActions</div> }
     </div>
-    <div id="@_contentId" class="hl-collapsible__content hl-collapsible__region" role="region" aria-labelledby="@_titleId" hidden="@(!CurrentOpen)" data-hl-state="@(CurrentOpen ? "open" : "closed")">@ChildContent</div>
+    <div id="@_contentId" class="hl-collapsible__content hl-collapsible__region" role="region" aria-labelledby="@_titleId" hidden="@(!CurrentOpen)" data-hl-state="@State">@ChildContent</div>
 </div>
 
 @code {
-    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    /// <summary>The trigger's name as text. Either Title or TitleContent is required.</summary>
+    [Parameter] public string Title { get; set; } = string.Empty;
+    /// <summary>The trigger's name as rich content, such as a label and a Badge count; used instead of Title.</summary>
+    [Parameter] public RenderFragment? TitleContent { get; set; }
     [Parameter] public string? Subtitle { get; set; }
     [Parameter] public RenderFragment? HeaderActions { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -24,6 +28,8 @@
     [Parameter] public bool DefaultOpen { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    /// <summary>Wraps the trigger in an h2 to h6, so the panel title is a heading.</summary>
+    [Parameter] public int? HeadingLevel { get; set; }
 
     private readonly string _contentId = $"hl-collapsible-{Guid.NewGuid():N}";
     private readonly string _titleId = $"hl-collapsible-{Guid.NewGuid():N}-title";
@@ -31,10 +37,15 @@
     private bool _localOpen;
     private bool _initialized;
     private bool CurrentOpen => Open ?? _localOpen;
+    private string State => CurrentOpen ? "open" : "closed";
+    private string? RootStyle => CombineStyles() is { Length: > 0 } style ? style : null;
+
+    private RenderFragment Trigger => @<button class="hl-collapsible__trigger" type="button" disabled="@Disabled" aria-expanded="@CurrentOpen.ToString().ToLowerInvariant()" aria-controls="@_contentId" aria-labelledby="@_titleId" aria-describedby="@(!string.IsNullOrWhiteSpace(Subtitle) ? _subtitleId : null)" @onclick="ToggleAsync"><span class="hl-collapsible__labels hl-collapsible__titles"><span class="hl-collapsible__title" id="@_titleId">@if (TitleContent is not null) { @TitleContent } else { @Title }</span>@if (!string.IsNullOrWhiteSpace(Subtitle)) { <span class="hl-collapsible__subtitle" id="@_subtitleId">@Subtitle</span> }</span><svg aria-hidden="true" class="hl-collapsible__chevron" fill="none" focusable="false" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg></button>;
 
     protected override void OnParametersSet()
     {
-        if (string.IsNullOrWhiteSpace(Title)) throw new InvalidOperationException("title-required");
+        if (TitleContent is null && string.IsNullOrWhiteSpace(Title)) throw new InvalidOperationException("title-required");
+        if (HeadingLevel is < 2 or > 6) throw new InvalidOperationException("heading-level-invalid");
         if (_initialized) return;
         _localOpen = DefaultOpen;
         _initialized = true;
