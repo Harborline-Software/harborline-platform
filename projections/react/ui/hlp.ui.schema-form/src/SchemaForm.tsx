@@ -131,9 +131,12 @@ function useValueAtPath(path: ValuePath): unknown {
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-/** A refusal blocks unless it says it is a `warn` or `info` note (forms contract revision 10). */
+/**
+ * A refusal blocks unless it says it is a `warn` or `info` note (forms contract revision 10);
+ * a severity outside the contract fails closed and blocks.
+ */
 function isBlocking(error: ValidationError): boolean {
-  return error.severity === undefined || error.severity === 'error'
+  return error.severity !== 'warn' && error.severity !== 'info'
 }
 
 function pointerOf(path: ValuePath): string {
@@ -701,6 +704,8 @@ export function SchemaForm({
   const [validation, setValidation] = React.useState<ValidationResult | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
   const [blockedAttempt, setBlockedAttempt] = React.useState(false)
+  // Bumped by each submit attempt that ends refused, so only a new attempt moves focus.
+  const [summaryFocus, setSummaryFocus] = React.useState(0)
   const formRef = React.useRef<HTMLFormElement>(null)
   const summaryRef = React.useRef<HTMLDivElement>(null)
   const emptyRef = React.useRef<HTMLParagraphElement>(null)
@@ -711,27 +716,33 @@ export function SchemaForm({
   // Rows come and go with the candidate, so placement follows the values; a signature keeps an
   // unchanged placement's identity, so a keystroke re-renders no field.
   const placedRef = React.useRef<{ signature: string; placement: Placement }>({ signature: placementSignature(EMPTY_PLACEMENT), placement: EMPTY_PLACEMENT })
+  // Scanned once per result, not per keystroke.
+  const hasPlaceable = React.useMemo(() => shown !== null && shown.errors.some(error => !shown.isValid || !isBlocking(error)), [shown])
   const placement = React.useMemo(() => {
-    // No result: nothing to place, and a keystroke pays nothing for placement.
-    if (!shown) {
+    // Nothing to place (no result, or a valid one with no notes): a keystroke pays nothing for placement.
+    if (!hasPlaceable) {
       placedRef.current = { signature: '', placement: EMPTY_PLACEMENT }
       return EMPTY_PLACEMENT
     }
-    const next = placeValidation(view, shown, values)
+    const next = placeValidation(view, shown!, values)
     const signature = placementSignature(next)
     if (signature !== placedRef.current.signature) placedRef.current = { signature, placement: next }
     return placedRef.current.placement
-  }, [view, shown, values])
+  }, [view, shown, hasPlaceable, values])
 
   React.useLayoutEffect(() => {
     valueStore.replace(values)
   }, [valueStore, values])
 
+  // A host result moves focus when it turns invalid, not each time it arrives as a new object.
+  const hostInvalid = hostValidation?.isValid === false
   React.useEffect(() => {
-    if ((blockedAttempt || (shown && !shown.isValid)) && summaryRef.current) {
-      summaryRef.current.focus()
-    }
-  }, [blockedAttempt, shown])
+    if (hostInvalid) setSummaryFocus(count => count + 1)
+  }, [hostInvalid])
+
+  React.useEffect(() => {
+    if (summaryFocus > 0) summaryRef.current?.focus()
+  }, [summaryFocus])
 
   React.useEffect(() => {
     const previous = focusBeforeChange.current
@@ -766,17 +777,20 @@ export function SchemaForm({
     if (disabled || readOnly || submitting) return
     if (saveBlocked) {
       setBlockedAttempt(true)
+      setSummaryFocus(count => count + 1)
       return
     }
     setBlockedAttempt(false)
     setSubmitting(true)
     try {
       const result = await onSubmit(valuesRef.current)
-      setValidation(result && typeof result === 'object' ? result : null)
+      const next = result && typeof result === 'object' ? result : null
+      setValidation(next)
+      if (next?.isValid === false || hostValidation?.isValid === false) setSummaryFocus(count => count + 1)
     } finally {
       setSubmitting(false)
     }
-  }, [disabled, readOnly, onSubmit, saveBlocked, submitting])
+  }, [disabled, readOnly, onSubmit, saveBlocked, submitting, hostValidation])
 
   const handleAction = React.useCallback((action: FormActionConfig) => {
     if (readOnly) return
