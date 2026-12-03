@@ -8,7 +8,83 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class UserMenuTests : BunitContext
 {
+    [Theory]
+    [InlineData("javascript:void(0)")][InlineData("//example.invalid/")][InlineData("data:text/html,x")][InlineData("vbscript:msgbox(1)")][InlineData(" /safe")][InlineData("/\\evil")][InlineData("/bad\npath")][InlineData("https://")]
+    public void UnsafeDestinationIsDisabled(string destination)
+    {
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new("unsafe", UserMenuEntryKind.Link, "Unsafe", Destination: destination)]));
+        var item = cut.Find("[role=menuitem]");
+        Assert.Equal("A", item.TagName);
+        Assert.False(item.HasAttribute("href"));
+        Assert.Equal("true", item.GetAttribute("aria-disabled"));
+        Assert.Equal("-1", item.GetAttribute("tabindex"));
+    }
+
+    [Theory]
+    [InlineData("/path")][InlineData("./path")][InlineData("../path")][InlineData("?q=1")][InlineData("#section")][InlineData("http://example.invalid/a")][InlineData("https://example.invalid/a")]
+    public void AllowedDestinationRemainsALink(string destination)
+    {
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new("safe", UserMenuEntryKind.Link, "Safe", Destination: destination)]));
+        Assert.Equal(destination, cut.Find("[role=menuitem]").GetAttribute("href"));
+    }
+
     public UserMenuTests()=>JSInterop.Mode=JSRuntimeMode.Loose;
+    [Fact]
+    public async Task AModuleArrivingAfterDisposalIsReleased()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new UserMenuEntry("profile", UserMenuEntryKind.Action, "Profile", ActivateAsync: () => Task.CompletedTask)]));
+        await DisposeComponentsAsync();
+        var late = new RecordingReference();
+        importing.SetResult(late);
+        await late.SettleAsync(1);
+        Assert.Equal(["DisposeAsync"], late.Calls);
+    }
+    [Fact]
+    public async Task AMenuClosedDuringThePendingImportIsNeverWired()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true).Add(x => x.Items, [new UserMenuEntry("profile", UserMenuEntryKind.Action, "Profile", ActivateAsync: () => Task.CompletedTask)]));
+        cut.Render(p => p.Add(x => x.Open, false));
+        var late = new RecordingReference();
+        importing.SetResult(late);
+        await Task.Delay(100);
+        Assert.Empty(late.Calls);
+    }
+    [Fact]
+    public async Task AMenuReopenedDuringThePendingImportImportsAndWiresOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true).Add(x => x.Items, [new UserMenuEntry("profile", UserMenuEntryKind.Action, "Profile", ActivateAsync: () => Task.CompletedTask)]));
+        cut.Render(p => p.Add(x => x.Open, false));
+        cut.Render(p => p.Add(x => x.Open, true));
+        var late = new RecordingReference();
+        importing.SetResult(late);
+        await late.SettleAsync(4);
+        await Task.Delay(50);
+        Assert.Single(JSInterop.Invocations, call => call.Identifier == "import");
+        Assert.Equal(["observeOutside", "observeKeys", "place", "focusFirst"], late.Calls);
+    }
+    [Theory]
+    [InlineData("observeOutside", "disposeOutside")]
+    [InlineData("observeKeys", "disposeKeys")]
+    [InlineData("place", "unplace")]
+    public async Task PendingRegistrationIsReleasedAfterDisposal(string registration, string release)
+    {
+        var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/user-menu.js");
+        module.Setup<long>("observeOutside", _ => true).SetResult(1);
+        module.Setup<long>("observeKeys", _ => true).SetResult(2);
+        module.Setup<long>("place", _ => true).SetResult(3);
+        var pending = module.Setup<long>(registration, _ => true);
+        Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, [new UserMenuEntry("profile", UserMenuEntryKind.Action, "Profile", ActivateAsync: () => Task.CompletedTask)]));
+        await DisposeComponentsAsync();
+        pending.SetResult(42);
+        await Task.Delay(100);
+        Assert.Contains(module.Invocations, call => call.Identifier == release && (long)call.Arguments[0]! == 42);
+    }
     [Fact] public void SimpleItemsUseMenuAndPreserveOrder(){var items=new UserMenuEntry[]{new("profile",UserMenuEntryKind.Action,"Profile",ActivateAsync:()=>Task.CompletedTask),new("settings",UserMenuEntryKind.Link,"Settings",Destination:"/settings")};var cut=Render<HarborlineUserMenu>(p=>p.Add(x=>x.Identity,new UserIdentity("Ada Lovelace","ada@example.test")).Add(x=>x.Items,items));Assert.Equal("AL",cut.Find(".hl-user-menu__avatar").TextContent.Trim());cut.Find(".hl-user-menu__trigger").Click();Assert.Equal("menu",cut.Find(".hl-user-menu__surface").GetAttribute("role"));Assert.False(cut.Find(".hl-user-menu__surface").HasAttribute("aria-modal"));Assert.Equal(new[]{"profile","settings"},cut.FindAll("[data-hl-item]").Select(node=>node.GetAttribute("data-hl-item")));}
     [Fact] public void CustomContentUsesDialog(){var items=new[]{new UserMenuEntry("theme",UserMenuEntryKind.Custom,Content:builder=>builder.AddMarkupContent(0,"<button>Theme</button>"),CloseOnSelect:false)};var cut=Render<HarborlineUserMenu>(p=>p.Add(x=>x.Identity,new UserIdentity("Ada")).Add(x=>x.Items,items));cut.Find(".hl-user-menu__trigger").Click();Assert.Equal("dialog",cut.Find(".hl-user-menu__surface").GetAttribute("role"));}
     [Fact] public void ActionInvokesOnceAndCloses(){var calls=0;var items=new[]{new UserMenuEntry("profile",UserMenuEntryKind.Action,"Profile",ActivateAsync:()=>{calls++;return Task.CompletedTask;})};var cut=Render<HarborlineUserMenu>(p=>p.Add(x=>x.Identity,new UserIdentity("Ada")).Add(x=>x.Items,items));cut.Find(".hl-user-menu__trigger").Click();cut.Find("[data-hl-item=profile]").Click();Assert.Equal(1,calls);Assert.Empty(cut.FindAll(".hl-user-menu__surface"));}
@@ -74,7 +150,8 @@ public sealed class UserMenuTests : BunitContext
     // [JSInvokable] entry points (user-menu.js observes them in a browser). projection-equivalence
     // compares lanes; rtl-touch asserts the touch marker and direction, the 44px minimum being
     // stylesheet behaviour. An unknown case id fails.
-    private static readonly string[] Unasserted=["user-menu.projection-equivalence"];
+    // viewport-contained is user-menu.js arithmetic, run against this fixture by conformance/hlp.ui.user-menu/user-menu-position.test.mjs.
+    private static readonly string[] Unasserted=["user-menu.projection-equivalence","user-menu.viewport-contained"];
     private (IRenderedComponent<HarborlineUserMenu> Cut,BunitJSModuleInterop Module,List<bool> Changes) Menu(IReadOnlyList<UserMenuEntry> items,Action<ComponentParameterCollectionBuilder<HarborlineUserMenu>>? more=null,UserIdentity? identity=null,bool open=false)
     {
         var module=JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/user-menu.js");module.Mode=JSRuntimeMode.Loose;var changes=new List<bool>();
@@ -128,6 +205,19 @@ public sealed class UserMenuTests : BunitContext
                 cut.Find(".hl-user-menu__avatar img").TriggerEvent("onerror",new Microsoft.AspNetCore.Components.Web.ErrorEventArgs());
                 Assert.Equal(expected.GetProperty("fallbackInitials").GetBoolean(),cut.FindAll(".hl-user-menu__avatar img").Count==0&&cut.Find(".hl-user-menu__avatar").TextContent.Trim()=="AL");
                 Assert.Equal(expected.GetProperty("triggerNameStable").GetBoolean(),cut.Find("button.hl-user-menu__trigger").GetAttribute("aria-label")==name);
+                break;
+            }
+            case "user-menu.presence":
+            {
+                var presence=Enum.Parse<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence>(input.GetProperty("presence").GetString()!,ignoreCase:true);
+                var (cut,_,_)=Menu([],identity:new UserIdentity(input.GetProperty("name").GetString()!){Presence=presence});
+                var avatar=cut.Find(".hl-user-menu__avatar");
+                Assert.Contains(expected.GetProperty("avatarClass").GetString()!,avatar.ClassList);
+                Assert.Equal(expected.GetProperty("dataPresence").GetString(),avatar.GetAttribute("data-presence"));
+                Assert.Equal(expected.GetProperty("ariaHidden").GetString(),avatar.GetAttribute("aria-hidden"));
+                Assert.Equal(expected.GetProperty("dots").GetInt32(),avatar.QuerySelectorAll(".hl-avatar__presence").Length);
+                Assert.Equal(expected.GetProperty("triggerName").GetString(),cut.Find("button.hl-user-menu__trigger").GetAttribute("aria-label"));
+                Assert.Equal(expected.GetProperty("dotsWithoutPresence").GetInt32(),Menu([],identity:new UserIdentity(input.GetProperty("name").GetString()!)).Cut.FindAll(".hl-avatar__presence").Count);
                 break;
             }
             case "user-menu.closed":
@@ -326,6 +416,25 @@ public sealed class UserMenuTests : BunitContext
                 Capture(()=>Menu([new UserMenuEntry("docs",UserMenuEntryKind.Link,"Docs")]));
                 Assert.Equal("link-without-destination",input.GetProperty("invalidEntry").GetString());
                 Assert.Equal(Strings(expected.GetProperty("errors")),errors.ToArray());
+                break;
+            }
+            case "user-menu.top-layer":
+            {
+                // bUnit has no top layer: the surface carries popover and user-menu.js places it once per opening.
+                var (cut,module,_)=Menu([Act("profile","Profile")],open:input.GetProperty("open").GetBoolean());
+                var surface=cut.Find(".hl-user-menu__surface");
+                Assert.Equal(expected.GetProperty("popover").GetString(),surface.GetAttribute("popover"));
+                Assert.Equal(expected.GetProperty("showPopoverCalls").GetInt32(),module.Invocations["place"].Count);
+                Assert.Equal(expected.GetProperty("surfaceInsideRoot").GetBoolean(),cut.Find(".hl-user-menu").Contains(surface));
+                break;
+            }
+            case "user-menu.surface-theme":
+            {
+                // The stylesheet is byte-identical to React's, whose jsdom test also renders it inside the host rule.
+                var css=File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../../../","projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.css")));
+                var rule=System.Text.RegularExpressions.Regex.Match(css,@"\.hl-user-menu__surface\{([^}]*)\}").Groups[1].Value.Split(';');
+                Assert.Contains($"background:{expected.GetProperty("surface").GetProperty("background").GetString()}",rule);
+                Assert.Contains($"color:{expected.GetProperty("surface").GetProperty("color").GetString()}",rule);
                 break;
             }
             default:

@@ -39,7 +39,7 @@ export const PACKAGES = [
   {path: 'projections/react/ui/*', toolchain: 'projections/react/ui/hlp.ui.button'},
   {path: 'projections/react/ui/hlp.ui.aspect-lens', exclude: 'types only: src/index.ts declares interfaces and type aliases, and StrykerJS generates 0 mutants from it'},
   // Button.conformance.test.tsx is driven by conformance/hlp.ui.button/runners/run-shared.mjs with fixture ids and fails standalone.
-  {path: 'projections/react/ui/hlp.ui.button', toolchain: 'projections/react/ui/hlp.ui.button', testFiles: ['src/__tests__/Button.native.test.tsx', 'src/__tests__/render-baseline.test.ts']},
+  {path: 'projections/react/ui/hlp.ui.button', toolchain: 'projections/react/ui/hlp.ui.button', testFiles: ['src/__tests__/Button.native.test.tsx', 'src/__tests__/render-baseline.test.ts', 'src/__tests__/safe-url.test.ts']},
   {path: 'projections/typescript/foundation/hlp.foundation.rule-runtime', toolchain: 'projections/typescript/foundation/hlp.foundation.rule-runtime'},
   {path: 'projections/typescript/foundation/hlp.foundation.rule-authoring', toolchain: 'projections/typescript/foundation/hlp.foundation.rule-authoring'},
   {path: '.', exclude: 'repository root: gate tooling self-tests and the orchestration scripts for the suites listed here, not a product package'},

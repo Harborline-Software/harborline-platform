@@ -92,6 +92,8 @@ const contributions = [
   ['select-field', resolve(root, '../hlp.ui.select-field'), true],
   ['switch', resolve(root, '../hlp.ui.switch'), true],
   ['toaster', resolve(root, '../hlp.ui.toaster'), true],
+  ['avatar', resolve(root, '../hlp.ui.avatar'), true],
+  ['tabs', resolve(root, '../hlp.ui.tabs'), true],
   ['user-menu', resolve(root, '../hlp.ui.user-menu'), true],
   ['app-layout', resolve(root, '../hlp.ui.app-layout'), true],
   ['app-shell', resolve(root, '../hlp.ui.app-shell'), true],
@@ -105,7 +107,6 @@ const contributions = [
   ['document-authoring', resolve(root, '../hlp.ui.document-authoring'), true],
   ['report-authoring', resolve(root, '../hlp.ui.report-authoring'), true],
   ['booking-authoring', resolve(root, '../hlp.ui.booking-authoring'), true],
-  ['layout-runtime', resolve(root, '../hlp.ui.layout-runtime'), true],
   ['data-exchange', resolve(root, '../hlp.ui.data-exchange'), true],
   ['gantt', resolve(root, '../hlp.ui.gantt'), true],
   ['numeric-text-box', resolve(root, '../hlp.ui.numeric-text-box'), true],
@@ -119,9 +120,11 @@ const contributions = [
   // Late: its declaration emit resolves against the dist of every form module above it.
   // Exported explicitly rather than by star, because it re-exports form-view value types.
   ['schema-form', resolve(root, '../hlp.ui.schema-form'), false],
-  // Last: its declaration emit resolves against schema-form's dist. Exported explicitly
+  // Next: its declaration emit resolves against schema-form's dist. Exported explicitly
   // rather than by star, because it re-exports schema-form's RuleGraphLike type.
   ['use-form-rule-graph', resolve(root, '../hlp.ui.use-form-rule-graph'), false],
+  // After schema-form: the capture surface (T-1317 G1) declares against schema-form's dist.
+  ['layout-runtime', resolve(root, '../hlp.ui.layout-runtime'), true],
 ]
 
 for (const [name, contributionRoot] of contributions) {
@@ -156,6 +159,11 @@ const contributionDeclarationAliases = [
   ['../hlp.ui.use-form-rule-graph/dist/useFormRuleGraph.d.ts', '@harborline-platform/hlp.ui.form-view', '../form-view/index'],
   ['../hlp.ui.use-form-rule-graph/dist/useFormRuleGraph.d.ts', '@harborline-platform/hlp.ui.schema-form', '../schema-form/index'],
   ['../hlp.ui.app-shell/dist/AppShell.d.ts', '@harborline-platform/hlp.ui.app-layout', '../app-layout/index'],
+  ['../hlp.ui.user-menu/dist/UserMenu.d.ts', '@harborline-platform/hlp.ui.avatar', '../avatar/index'],
+  ['../hlp.ui.layout-runtime/dist/CaptureSurface.d.ts', '@harborline-platform/hlp.ui.form-view', '../form-view/index'],
+  ['../hlp.ui.layout-runtime/dist/CaptureSurface.d.ts', '@harborline-platform/hlp.ui.schema-form', '../schema-form/index'],
+  ['../hlp.ui.layout-runtime/dist/LayoutRuntime.types.d.ts', '@harborline-platform/hlp.ui.form-view', '../form-view/index'],
+  ['../hlp.ui.layout-runtime/dist/LayoutRuntime.types.d.ts', '@harborline-platform/hlp.ui.schema-form', '../schema-form/index'],
 ]
 for (const [relativePath, source, replacement] of contributionDeclarationAliases) {
   const declaration = resolve(root, relativePath)
@@ -214,6 +222,7 @@ const alias = {
   '@harborline-platform/hlp.ui.use-scroll-affordance': resolve(root, '../hlp.ui.use-scroll-affordance/src/index.ts'),
   '@harborline-platform/hlp.ui.side-nav-group': resolve(root, '../hlp.ui.side-nav-group/src/index.ts'),
   '@harborline-platform/hlp.ui.tooltip': resolve(root, '../hlp.ui.tooltip/src/index.ts'),
+  '@harborline-platform/hlp.ui.avatar': resolve(root, '../hlp.ui.avatar/src/index.ts'),
   '@harborline-platform/hlp.ui.badge': resolve(root, '../hlp.ui.badge/src/index.ts'),
   '@harborline-platform/hlp.ui.collapsible': resolve(root, '../hlp.ui.collapsible/src/index.ts'),
   '@harborline-platform/hlp.ui.switch': resolve(root, '../hlp.ui.switch/src/index.ts'),
@@ -232,6 +241,7 @@ const alias = {
   '@harborline-platform/hlp.ui.number-field': resolve(root, '../hlp.ui.number-field/src/index.ts'),
   '@harborline-platform/hlp.ui.numeric-text-box': resolve(root, '../hlp.ui.numeric-text-box/src/index.ts'),
   '@harborline-platform/hlp.ui.schema-form': resolve(root, '../hlp.ui.schema-form/src/index.ts'),
+  '@harborline-platform/hlp.ui.rule-authoring': resolve(root, '../hlp.ui.rule-authoring/src/index.ts'),
   '@harborline-platform/hlp.ui.app-layout': resolve(root, '../hlp.ui.app-layout/src/index.ts'),
 }
 await build({ entryPoints: [resolve(root, 'scripts/aggregate-entry.ts')], bundle: true, external, alias, format: 'esm', outfile: resolve(dist, 'index.js'), platform: 'browser', jsx: 'automatic', minify: true })
@@ -284,6 +294,8 @@ writeFileSync(resolve(dist, 'style.css'), [
   readFileSync(resolve(root, '../hlp.ui.select-field/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.switch/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.toaster/src/style.css'), 'utf8'),
+  readFileSync(resolve(root, '../hlp.ui.avatar/src/style.css'), 'utf8'),
+  readFileSync(resolve(root, '../hlp.ui.tabs/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.user-menu/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.app-layout/src/style.css'), 'utf8'),
   readFileSync(resolve(root, '../hlp.ui.app-shell/src/style.css'), 'utf8'),

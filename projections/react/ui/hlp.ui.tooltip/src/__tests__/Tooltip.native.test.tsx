@@ -49,6 +49,27 @@ describe('Tooltip React projection', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
+  it('dismisses a hover-opened tooltip on Escape pressed anywhere on the page, and stops listening once closed', () => {
+    const onOpenChange = vi.fn()
+    render(<Tooltip content="Details" delayDuration={0} onOpenChange={onOpenChange}><button type="button">Trigger</button></Tooltip>)
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Trigger' }).parentElement!)
+    act(() => vi.runOnlyPendingTimers())
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(onOpenChange.mock.calls).toEqual([[true], [false]])
+  })
+
+  it('centres a top or bottom bubble on its trigger whatever the direction', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const centred = css.match(/\.hl-tooltip__content\[data-side='top'\],\s*\.hl-tooltip__content\[data-side='bottom'\] \{([^}]*)\}/)![1]
+    // translateX(-50%) is physical, so the offset it undoes must be too: inset-inline-start is the right edge in RTL.
+    expect(centred).toContain('left: 50%;')
+    expect(centred).toContain('transform: translateX(-50%);')
+    expect(centred).not.toContain('inset-inline-start')
+  })
+
   it('retains skipDelayDuration as a compatibility no-op', () => {
     render(<Tooltip content="Details" open skipDelayDuration={250}><button type="button">Trigger</button></Tooltip>)
     expect(screen.getByRole('tooltip')).toHaveTextContent('Details')
@@ -82,14 +103,75 @@ describe('Tooltip React projection', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     expect(css).toContain('--hl-tooltip-surface')
     expect(css).toContain('max-inline-size')
-    expect(css).toContain('overflow-wrap: anywhere')
     expect(css).toContain('inset-inline-start')
     expect(css).toContain("[data-theme='dark'] .hl-tooltip__content")
     expect(css).toContain('@media (forced-colors: active)')
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toMatch(/animation:\s*none/)
   })
-})
+
+  it('sizes the bubble to its content on one line up to a 260px wrap width', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const bubble = css.match(/\.hl-tooltip__content \{([^}]*)\}/)![1]
+    expect(bubble).toMatch(/(^|;|\s)inline-size: max-content;/)
+    expect(bubble).toContain('max-inline-size: min(260px, calc(100vw - 16px));')
+    expect(bubble).not.toContain('overflow-wrap: anywhere')
+  })
+
+  it('leaves the styling of the element inside the trigger wrapper alone', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const reached = [...css.matchAll(/\.hl-tooltip__trigger\s*[> ]\s*([^{,]+)/g)].map(match => match[1].trim())
+    expect(reached.filter(selector => !selector.startsWith('.hl-tooltip__content'))).toEqual([])
+  })
+
+  it('nudges an open bubble back inside the viewport with an 8px margin', () => {
+    const rects: Record<string, Partial<DOMRect>> = {
+      'start-overflow': { left: -40, right: 180, top: 20, bottom: 44, width: 220, height: 24 },
+      'end-overflow': { left: 900, right: 1100, top: 20, bottom: 44, width: 200, height: 24 },
+      'block-overflow': { left: 100, right: 300, top: -30, bottom: -6, width: 200, height: 24 },
+      inside: { left: 100, right: 300, top: 20, bottom: 44, width: 200, height: 24 },
+    }
+    // A 1024x768 layout viewport beside a 16px scrollbar, which window.innerWidth and innerHeight include.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1040)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(784)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return (rects[this.className.split(' ').find(name => name in rects) ?? 'inside'] ?? {}) as DOMRect
+    })
+    const expected: Record<string, string> = { 'start-overflow': '48px 0px', 'end-overflow': '-84px 0px', 'block-overflow': '0px 38px', inside: '' }
+    for (const [name, translate] of Object.entries(expected)) {
+      const { unmount } = render(<Tooltip className={name} content="Details" open><button type="button">Trigger</button></Tooltip>)
+      expect(screen.getByRole('tooltip').style.translate).toBe(translate)
+      unmount()
+    }
+    vi.restoreAllMocks()
+  })
+
+  it('contains an open bubble again when the viewport resizes or scrolls, until it closes', () => {
+    let rect = { left: 100, right: 300, top: 20, bottom: 44 }
+    // A 1024x768 layout viewport beside a 16px scrollbar, which window.innerWidth and innerHeight include.
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1040)
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(784)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect as DOMRect)
+    const { rerender } = render(<Tooltip content="Details" open><button type="button">Trigger</button></Tooltip>)
+    const bubble = screen.getByRole('tooltip')
+    expect(bubble.style.translate).toBe('')
+    rect = { left: 900, right: 1100, top: 20, bottom: 44 }
+    fireEvent(window, new Event('resize'))
+    expect(bubble.style.translate).toBe('-84px 0px')
+    rect = { left: -40, right: 180, top: 20, bottom: 44 }
+    fireEvent.scroll(document)
+    expect(bubble.style.translate).toBe('48px 0px')
+    rerender(<Tooltip content="Details" open={false}><button type="button">Trigger</button></Tooltip>)
+    rect = { left: 900, right: 1100, top: 20, bottom: 44 }
+    fireEvent(window, new Event('resize'))
+    expect(bubble.style.translate).toBe('48px 0px')
+    vi.restoreAllMocks()
+  })
+
   it('consumes every frozen quality case', () => {
     expect([...new Set(qualityCases.map(value => value.id))]).toEqual([
       'tooltip.quality.relationship',
@@ -107,3 +189,4 @@ describe('Tooltip React projection', () => {
       'tooltip.quality.visual-parity',
     ])
   })
+})

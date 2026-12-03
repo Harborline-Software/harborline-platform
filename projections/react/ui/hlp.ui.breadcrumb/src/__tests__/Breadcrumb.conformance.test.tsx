@@ -86,4 +86,31 @@ describe('Breadcrumb shared fixtures', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.getByText('Current')).toHaveAttribute('aria-current', 'page')
   })
+
+  it('breadcrumb.leading', () => {
+    const declared = fixture(sharedCases, 'breadcrumb.leading')
+    const expected = declared.expected as { leadingClass: string, rootClass: string, leadingText: string, listItems: number, current: string }
+    render(<Breadcrumb items={declared.input.items as never} leading={<b>{String(declared.input.leading)}</b>} />)
+    const landmark = screen.getByRole('navigation')
+    const leading = landmark.querySelector(`.${expected.leadingClass}`)!
+    expect(leading).toHaveTextContent(expected.leadingText)
+    expect(landmark).toHaveClass(expected.rootClass)
+    expect(leading.nextElementSibling).toBe(screen.getByRole('list'))
+    expect(leading.closest('li')).toBeNull()
+    expect(screen.getAllByRole('listitem')).toHaveLength(expected.listItems)
+    expect(screen.getByText(expected.current)).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('breadcrumb.leading-absent', () => {
+    const declared = fixture(sharedCases, 'breadcrumb.leading-absent')
+    const expected = declared.expected as { leadingElements: number, rootClass: string, rootHasLeadingClass: boolean }
+    render(<Breadcrumb items={declared.input.items as never} />)
+    expect(document.querySelectorAll('.hl-breadcrumb__leading')).toHaveLength(expected.leadingElements)
+    expect(screen.getByRole('navigation').classList.contains(expected.rootClass)).toBe(expected.rootHasLeadingClass)
+  })
+
+  it('renders nothing for an empty trail even with a leading slot', () => {
+    const { container } = render(<Breadcrumb items={[]} leading={<b>Acme</b>} />)
+    expect(container).toBeEmptyDOMElement()
+  })
 })

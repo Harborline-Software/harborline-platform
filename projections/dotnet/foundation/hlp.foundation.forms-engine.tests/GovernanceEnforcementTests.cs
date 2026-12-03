@@ -16,6 +16,14 @@ namespace Harborline.Foundation.Forms.Engine.Tests;
 public sealed class GovernanceEnforcementTests
 {
     [Fact]
+    public void Forms_engine_registers_candidate_acceptance()
+    {
+        var services = new ServiceCollection();
+        services.AddHarborlineFormsEngine(FormEngineHostEnvironment.Development);
+        Assert.Contains(services, row => row.ServiceType == typeof(IFormCandidateAcceptance) && row.ImplementationType == typeof(FormEngine) && row.Lifetime == ServiceLifetime.Scoped);
+    }
+
+    [Fact]
     public async Task Save_EncryptsClassifiedFieldValue_AtRest_NeverCleartext()
     {
         var harness = await FormFieldSecurityHarness.CreateAsync();

@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.tabs",
+  "interfaceRevision": 1,
+  "semantics": {
+    "operation": "show an ordered strip of tabs, one selected, each owning one tab panel, with optional closable tabs and leading and trailing strip slots",
+    "observableOutput": "Equivalent tablist, tab and tabpanel relationships, roving focus, automatic or manual activation, close requests, slot placement and controlled or uncontrolled selection in React and Blazor.",
+    "priorArt": "WAI-ARIA Authoring Practices tabs pattern (tablist, tab, tabpanel; roving tabindex; Left, Right, Home, End; automatic or manual activation). Closing follows the APG's optional Delete key (focus to the following tab), with Backspace for keyboards whose delete key sends it, and a real labelled close button outside the tablist (PatternFly names a closable tab's close button \"Close <tab>\") so touch screen readers can reach it without breaking tablist's required owned elements. Extracted from the tab lists in the rev6 app shell's TabHost, hlp.ui.detail-panel and hlp.ui.notification-center; visuals from the DES-0008 prototype End panel tab strip (.hx-tabstrip, .hx-tab, .hx-tab-btn, .hx-tab-x)."
+  },
+  "dependencies": [],
+  "vocabulary": {
+    "activation": [
+      "automatic",
+      "manual"
+    ],
+    "orientation": [
+      "horizontal",
+      "vertical"
+    ]
+  },
+  "invariants": [
+    "Items keep caller order and stable unique ids; each has a caller-localized label, optional decorative icons before and after the label (aria-hidden, so the label stays the tab's accessible name) and an optional closable flag. The caller owns the items: closing only requests it.",
+    "The tablist carries the caller's accessible label. Each tab is a button with role=tab, aria-selected and aria-controls naming the one tabpanel, which is labelled by the selected tab and is itself focusable.",
+    "Exactly one tab is selected: the controlled or uncontrolled value when it names an item, else the first item. Only the selected tab is a tab stop (tabindex 0); the others are -1.",
+    "Left and Right move focus to the previous and next tab, wrapping; Home and End move to the first and last. Focus moves at once, whether or not a controlled host has applied the selection yet; with one tab it stays put and nothing is requested. Only those keys, and Delete and Backspace on a closable tab, lose their browser default.",
+    "Automatic activation (default) selects the tab focus moves to; manual activation moves focus only, and a click, Enter or Space selects.",
+    "Orientation is horizontal (default) or vertical. The root carries data-orientation; a vertical tablist carries aria-orientation=\"vertical\", Up and Down replace Left and Right (which are then not handled), and Home and End are unchanged. Vertical tabs stack at full width in a column beside the panel, the leading slot above the tablist and the trailing slot below it.",
+    "A closable tab is closed by Delete or Backspace on it (announced by aria-keyshortcuts=\"Delete Backspace\"), by clicking its visible close mark, or by the strip's close button. The close mark is aria-hidden, unnamed and not a tab stop, so the tablist owns only tabs; a pointer press on it withholds the default, so it never takes focus. The close button is a real button outside the tablist, named \"Close <label>\" (caller-overridable) for the selected tab while that tab is closable; it is not a tab stop and is visually hidden until it has focus, so assistive technology (touch screen readers included) can reach and activate it.",
+    "Closing the selected tab first selects its neighbour (the next tab, else the previous); closing from the keyboard or the close button moves focus to that neighbour (before a slow selection callback completes), closing a focused unselected tab moves focus to its neighbour without selecting it, and clicking a close mark moves focus to the tab that holds the selection after the close, so focus never falls to the page. Then the close is requested.",
+    "Controlled selection emits the requested value without changing the rendered selection until the host supplies it; uncontrolled selection owns the value.",
+    "Optional leading and trailing slots render in the strip before and after the tablist, outside it (the End panel's \"+\" and its close button); an absent, null or boolean slot renders no wrapper.",
+    "Short of room, tabs shrink from their content width (at most 168px) to a token minimum (--hl-tabs-tab-min-size) and their labels end in an ellipsis; the full label stays the accessible name and no title is added.",
+    "Past that the tablist scrolls on its own, between the leading and trailing slots, which stay visible. data-overflow-start and data-overflow-end mark each logical side (top and bottom when vertical) with more tabs beyond it, recomputed on scroll, resize and tab changes, and the stylesheet fades that edge. The selected tab is scrolled into view on mount and when the selection moves, and a tab is when it takes focus, clear of the fades; the scroll is smooth only without prefers-reduced-motion.",
+    "With no items there is no tablist and no tabpanel; the strip and its slots still render.",
+    "Consumer class and host attributes are preserved on the root."
+  ],
+  "errors": [
+    {
+      "code": "duplicate-tab-id",
+      "when": "Two items share an id."
+    }
+  ],
+  "presentation": {
+    "disposition": "required",
+    "gallery": "gallery/scenarios/hlp.ui.tabs.json"
+  },
+  "cases": [
+    {
+      "id": "tabs.roles"
+    },
+    {
+      "id": "tabs.keyboard-automatic"
+    },
+    {
+      "id": "tabs.keyboard-manual"
+    },
+    {
+      "id": "tabs.close"
+    },
+    {
+      "id": "tabs.close-selected"
+    },
+    {
+      "id": "tabs.slots"
+    },
+    {
+      "id": "tabs.controlled"
+    },
+    {
+      "id": "tabs.empty"
+    },
+    {
+      "id": "tabs.focus-controlled"
+    },
+    {
+      "id": "tabs.single-tab"
+    },
+    {
+      "id": "tabs.trailing-icon"
+    },
+    {
+      "id": "tabs.shrink"
+    },
+    {
+      "id": "tabs.overflow"
+    },
+    {
+      "id": "tabs.vertical"
+    },
+    {
+      "id": "tabs.projection-equivalence"
+    }
+  ]
+}

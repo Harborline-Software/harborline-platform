@@ -85,10 +85,6 @@
   "hlp.ui.notification-center blazor": [
     "hl-notification-center__trigger--touch"
   ],
-  "hlp.ui.page blazor": [
-    "hl-page__body--padding-",
-    "hl-page__heading"
-  ],
   "hlp.ui.table blazor": [
     "hl-table--density-",
     "hl-table-scroll",
@@ -96,9 +92,5 @@
   ],
   "hlp.ui.text-area blazor": [
     "hl-text-area-wrap"
-  ],
-  "hlp.ui.tooltip blazor": [
-    "hl-tooltip",
-    "hl-tooltip--"
   ]
 }

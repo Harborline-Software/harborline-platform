@@ -1,12 +1,15 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Feedback
 @inherits HarborlineComponentBase
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@inject IJSRuntime JavaScript
 
-<span class="hl-tooltip__trigger">
+<span class="@(string.IsNullOrWhiteSpace(TriggerClass) ? "hl-tooltip__trigger" : $"hl-tooltip__trigger {TriggerClass}")">
  <CascadingValue Value="Context" IsFixed="true">@ChildContent</CascadingValue>
  @if (IsOpen)
  {
-  <span id="@Context.ContentId" role="tooltip" data-side="@SideName"
-        class="@CombineClasses("hl-tooltip__content", "hl-tooltip", $"hl-tooltip--{SideName}")"
+  <span @ref="bubble" id="@Context.ContentId" role="tooltip" data-side="@SideName"
+        class="@CombineClasses("hl-tooltip__content")"
         style="@CombineStyles()" @attributes="AdditionalAttributes">@Content</span>
  }
 </span>
@@ -20,9 +23,11 @@
     [Parameter] public bool DefaultOpen { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Additional classes for the trigger wrapper (React triggerClassName).</summary>
+    [Parameter] public string? TriggerClass { get; set; }
 
     private bool localOpen;
-    private bool initialized;
+    private bool initialized, disposed;
     private bool hovered;
     private bool focused;
     private CancellationTokenSource? pending;
@@ -69,6 +74,63 @@
         if (Open is null) localOpen = next;
         await OpenChanged.InvokeAsync(next);
         StateHasChanged();
+    }
+
+    private ElementReference bubble, connectedBubble;
+    private IJSObjectReference? module, connection;
+    private DotNetObjectReference<HarborlineTooltip>? reference;
+    private (TooltipSide Side, string Content)? contained;
+
+    // While the bubble is open, tooltip.js keeps it inside the viewport (measured and moved back by the
+    // overflow, again whenever its side or content changes) and reports Escape; closing releases it. Each
+    // render's reconcile runs after the previous one finishes and reads the open state when its turn comes,
+    // so a render during a pending import never imports or connects twice, nor connects a closed bubble.
+    private Task reconciling = Task.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender) => reconciling = ReconcileAfterAsync(reconciling);
+    private async Task ReconcileAfterAsync(Task previous) { await previous; await ReconcileAsync(); }
+
+    private async Task ReconcileAsync()
+    {
+        if (disposed) return;
+        if (!IsOpen) { contained = null; await ReleaseAsync(); return; }
+        if (contained == (Side, Content) && connectedBubble.Equals(bubble)) return;
+        module ??= await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/tooltip.js");
+        // DisposeAsync can run while the import is pending: release the module that arrived after it.
+        if (disposed) { await DisposeAsync(); return; }
+        // Closed while the import was pending: the closing render's reconcile is queued behind this one.
+        if (!IsOpen) return;
+        var placed = (Side, Content);
+        if (connection is not null && !connectedBubble.Equals(bubble)) await ReleaseAsync();
+        if (connection is null)
+        {
+            reference ??= DotNetObjectReference.Create(this);
+            connectedBubble = bubble;
+            connection = await module.InvokeAsync<IJSObjectReference>("connect", connectedBubble, reference);
+        }
+        else await connection.InvokeVoidAsync("contain");
+        contained = placed;
+        if (disposed) await DisposeAsync();
+    }
+
+    /// <summary>tooltip.js reports an Escape pressed on the trigger or anywhere on the page while the tooltip shows.</summary>
+    [JSInvokable] public Task OnEscapeKey() => InvokeAsync(DismissAsync);
+
+    private async Task ReleaseAsync()
+    {
+        if (connection is not { } open) return;
+        connection = null;
+        try { await open.InvokeVoidAsync("dispose"); await open.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // Blazor calls only DisposeAsync when both disposal interfaces are implemented.
+        disposed = true;
+        CancelPending();
+        await ReleaseAsync();
+        reference?.Dispose();
+        if (module is null) return;
+        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
     }
 
     private void CancelPending() { pending?.Cancel(); pending?.Dispose(); pending = null; }

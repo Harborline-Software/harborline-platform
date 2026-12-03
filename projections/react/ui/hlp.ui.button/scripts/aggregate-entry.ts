@@ -63,6 +63,8 @@ export * from '../../hlp.ui.segmented-control/src/index'
 export * from '../../hlp.ui.select-field/src/index'
 export * from '../../hlp.ui.switch/src/index'
 export * from '../../hlp.ui.toaster/src/index'
+export * from '../../hlp.ui.avatar/src/index'
+export * from '../../hlp.ui.tabs/src/index'
 export * from '../../hlp.ui.user-menu/src/index'
 export * from '../../hlp.ui.app-layout/src/index'
 export * from '../../hlp.ui.app-shell/src/index'
@@ -94,6 +96,8 @@ export type {ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, Schem
 export {projectRuleOutcomes, useFormRuleGraph, ReactiveSchemaForm} from '../../hlp.ui.use-form-rule-graph/src/index'
 export type {UseFormRuleGraphResult, ReactiveSchemaFormProps} from '../../hlp.ui.use-form-rule-graph/src/index'
 export * from '../../hlp.ui.confirm-dialog/src/index'
+// T-1317 G1: the layout runtime, with its capture surface, after schema-form which it renders through.
+export * from '../../hlp.ui.layout-runtime/src/index'
 
 export * from '../../hlp.ui.document-authoring/src/index'
 
