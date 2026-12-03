@@ -650,13 +650,13 @@
         "tooltip.lifecycle"
       ]
     },
-    "hlp.ui.unit-chart": {
+    "hlp.ui.waffle-chart": {
       "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
       "uncompared": [
-        "unit-chart.large",
-        "unit-chart.medium",
-        "unit-chart.segmented",
-        "unit-chart.small"
+        "waffle-chart.large",
+        "waffle-chart.medium",
+        "waffle-chart.segmented",
+        "waffle-chart.small"
       ]
     },
     "hlp.ui.user-menu": {

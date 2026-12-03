@@ -16,7 +16,7 @@ interface FixtureDocument {
 }
 
 function readFixture(name: string): FixtureDocument {
-  const path = resolve(process.cwd(), `../../../../conformance/hlp.ui.unit-chart/${name}`)
+  const path = resolve(process.cwd(), `../../../../conformance/hlp.ui.waffle-chart/${name}`)
   return JSON.parse(readFileSync(path, 'utf8')) as FixtureDocument
 }
 

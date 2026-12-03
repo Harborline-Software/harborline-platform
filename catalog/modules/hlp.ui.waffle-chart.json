@@ -1,8 +1,8 @@
 {
-  "moduleId": "hlp.ui.unit-chart",
+  "moduleId": "hlp.ui.waffle-chart",
   "module": {
     "interface": {
-      "path": "specs/modules/ui/hlp.ui.unit-chart/interface.yaml",
+      "path": "specs/modules/ui/hlp.ui.waffle-chart/interface.yaml",
       "revision": 1
     },
     "moduleKind": "interactive-component",
@@ -10,7 +10,7 @@
       "disposition": "visual"
     },
     "qualityProfile": {
-      "path": "specs/modules/ui/hlp.ui.unit-chart/quality.yaml",
+      "path": "specs/modules/ui/hlp.ui.waffle-chart/quality.yaml",
       "revision": 1
     },
     "owner": "platform-ui",
@@ -28,18 +28,18 @@
       "react": {
         "role": "adapter",
         "seam": "ui.avatar.framework",
-        "path": "projections/react/ui/hlp.ui.unit-chart",
+        "path": "projections/react/ui/hlp.ui.waffle-chart",
         "status": "conformant",
         "packageContribution": "@harborline-software/ui-react",
-        "conformanceRunner": "conformance/hlp.ui.unit-chart/runners/run-shared.mjs"
+        "conformanceRunner": "conformance/hlp.ui.waffle-chart/runners/run-shared.mjs"
       },
       "blazor": {
         "role": "adapter",
         "seam": "ui.avatar.framework",
-        "path": "projections/blazor/ui/hlp.ui.unit-chart",
+        "path": "projections/blazor/ui/hlp.ui.waffle-chart",
         "status": "conformant",
         "packageContribution": "Harborline.UIAdapters.Blazor",
-        "conformanceRunner": "conformance/hlp.ui.unit-chart/runners/run-shared.mjs"
+        "conformanceRunner": "conformance/hlp.ui.waffle-chart/runners/run-shared.mjs"
       }
     }
   },
