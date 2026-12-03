@@ -434,24 +434,24 @@ interface SchemaItemsProps {
   onAction: (action: FormActionConfig) => void
 }
 
-function ActionItem({ action, chain, disabled, onAction }: {
-  action: FormActionConfig
+function ActionItem({ config, chain, disabled, onAction }: {
+  config: FormActionConfig
   chain: readonly string[]
   disabled: boolean
   onAction: (action: FormActionConfig) => void
 }) {
   const states = React.useContext(ActionStateContext)
-  const state = action.kind === 'intent' && action.intentId !== undefined ? states?.[action.intentId] ?? 'enabled' : 'enabled'
+  const state = config.kind === 'intent' && config.intentId !== undefined ? states?.[config.intentId] ?? 'enabled' : 'enabled'
   if (state === 'hidden') return null
   return (
     <Button
       className="hl-schema-form__secondary-action"
       disabled={disabled || state === 'disabled'}
       loading={state === 'busy'}
-      onClick={() => onAction(action)}
+      onClick={() => onAction(config)}
       type="button"
     >
-      {resolveText(action.label, chain)}
+      {resolveText(config.label, chain)}
     </Button>
   )
 }
@@ -476,7 +476,7 @@ function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }:
         }
         if (item.kind === 'content') return <ContentBlock chain={chain} content={item.content} key={item.key} />
         if (item.kind === 'action') {
-          return <ActionItem action={item.action} chain={chain} disabled={disabled} key={item.key} onAction={onAction} />
+          return <ActionItem chain={chain} config={item.action} disabled={disabled} key={item.key} onAction={onAction} />
         }
         if (item.kind === 'group') {
           return (
