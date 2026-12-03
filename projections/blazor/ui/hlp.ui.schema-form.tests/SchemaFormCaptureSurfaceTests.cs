@@ -144,21 +144,21 @@ public sealed class SchemaFormCaptureSurfaceTests : BunitContext
     }
 
     [Fact]
-    public void A_parameter_change_places_the_result_once()
+    public void A_parameter_change_does_not_reenumerate_an_unplaceable_result()
     {
         var errors = new CountingErrors([new("/name", "Refused")]);
         var view = Form([Section("s", [Field("name", "Name")])]);
         var cut = Render<HarborlineSchemaForm>(parameters => parameters
             .Add(component => component.View, view)
             .Add(component => component.Values, new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = "Room" })
-            .Add(component => component.Validation, new SchemaFormValidationResult(false, errors))
+            .Add(component => component.Validation, new SchemaFormValidationResult(true, errors))
             .Add(component => component.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
         var before = errors.Enumerations;
 
         cut.Render(parameters => parameters.Add(component => component.Values,
             new Dictionary<string, object?>(StringComparer.Ordinal) { ["name"] = "Room 1" }));
 
-        Assert.Equal(before + 1, errors.Enumerations);
+        Assert.Equal(before, errors.Enumerations);
     }
 
     private int FocusCalls() => JSInterop.Invocations.Count(invocation =>

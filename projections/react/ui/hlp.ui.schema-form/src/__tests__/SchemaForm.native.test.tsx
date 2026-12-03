@@ -251,7 +251,7 @@ describe('SchemaForm React projection', () => {
     expect(css).toContain('@media (forced-colors: active)')
     // A blocking note keeps the field error's system colour in forced colours; other notes take text colour.
     const forced = css.slice(css.indexOf('@media (forced-colors: active)'))
-    expect(forced).toMatch(/\.hl-schema-form__note,\s*\.hl-schema-form__notes\s*\{[^}]*color: CanvasText/)
+    expect(forced).toMatch(/\.hl-schema-form__note:not\(\[data-severity='error'\]\),\s*\.hl-schema-form__notes\s*\{[^}]*color: CanvasText/)
     expect(forced).toMatch(/\.hl-schema-form__note\[data-severity='error'\]\s*\{[^}]*color: Mark/)
     expect(css).not.toMatch(/margin-(left|right)|padding-(left|right)|#[0-9a-f]{3,8}/i)
     expect(css).not.toContain('text-overflow: ellipsis')

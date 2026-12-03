@@ -308,7 +308,7 @@
     color: Mark;
   }
 
-  .hl-schema-form__note,
+  .hl-schema-form__note:not([data-severity='error']),
   .hl-schema-form__notes {
     color: CanvasText;
     forced-color-adjust: auto;

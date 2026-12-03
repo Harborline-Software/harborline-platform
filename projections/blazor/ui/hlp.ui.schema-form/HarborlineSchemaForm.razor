@@ -120,6 +120,10 @@
     private SchemaFormProjection projection = new([], EmptyValues);
     private SchemaFormValidationResult? validation;
     private SchemaFormValidationResult? previousHostValidation;
+    private SchemaFormValidationResult? placedValidation;
+    private SchemaFormValidationResult? placedHostValidation;
+    private SchemaFormValidationResult? placedResult;
+    private bool hasPlaceable;
     private bool hostInvalid;
     private SchemaFormPlacement placement = SchemaFormPlacement.Empty;
     private bool initialized;
@@ -340,7 +344,14 @@
     // unchanged placement's reference keeps every field's render stable across keystrokes.
     private void PlaceErrors()
     {
-        var next = SchemaFormPlacement.Place(projection.Sections, Shown, store!);
+        if (!ReferenceEquals(placedValidation, validation) || !ReferenceEquals(placedHostValidation, Validation))
+        {
+            placedValidation = validation;
+            placedHostValidation = Validation;
+            placedResult = SchemaFormPlacement.Merge(validation, Validation);
+            hasPlaceable = placedResult is not null && placedResult.Errors.Any(error => !placedResult.IsValid || !SchemaFormPlacement.IsBlocking(error));
+        }
+        var next = hasPlaceable ? SchemaFormPlacement.Place(projection.Sections, placedResult, store!) : SchemaFormPlacement.Empty;
         if (!next.SameAs(placement)) placement = next;
     }
 
