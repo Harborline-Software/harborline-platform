@@ -24,7 +24,7 @@
     "projections/blazor/ui/hlp.ui.conversation-list/HarborlineConversationListUnread.razor": "cb2a84eb408de4f5d6572fb775dad431c273bf6387de373bd2b3fc52e819e0c8",
     "projections/react/ui/hlp.ui.conversation-list/src/ConversationList.tsx": "879ebfc76f9f68ec10688bfdb63aae1d66247951aad8eeb531313049188c5c6b",
     "projections/react/ui/hlp.ui.conversation-list/src/__tests__/ConversationList.conformance.test.tsx": "9799544ea4e986722d7808ce88b1b095d7ab8f3c3a275a5e4636a0fc3bedadc4",
-    "projections/react/ui/hlp.ui.conversation-list/src/__tests__/ConversationList.native.test.tsx": "877af5b23f68fcea1fc36af3112ba65594164e37cead3a37cfd4fca041d914f3",
+    "projections/react/ui/hlp.ui.conversation-list/src/__tests__/ConversationList.native.test.tsx": "574a2714226184f2019479723e42d30143d3db82959f67e46e45ca3c27fd97c5",
     "projections/react/ui/hlp.ui.conversation-list/src/__tests__/canonical.ts": "eb460333ef68d71057ade70947773fab31f1f7e9b3b407274eb22a6f121260e1",
     "projections/react/ui/hlp.ui.conversation-list/src/__tests__/fixtures.ts": "abc14bd556159bc4999c0b5f5eafe4e54bb81c251564d7672a8a12d37f908f1e",
     "projections/react/ui/hlp.ui.conversation-list/src/index.ts": "b6431d60ee5c1564705680628d265f5b195efb40d399a579d6efe449b758f379",
@@ -34,7 +34,7 @@
     "specs/modules/ui/hlp.ui.conversation-list/interface.yaml": "07c5b66a48c58c3bb02d1467e0afcf3dcec1e12e4571402802e721a71377aa32",
     "specs/modules/ui/hlp.ui.conversation-list/quality.yaml": "0e16ce8ee9ae4e63611ba08675f841172a35f31916adf5ba0109cbf4213d1147",
     "specs/modules/ui/hlp.ui.conversation-list/scenarios.json": "322f079a8b13fbcfc545be349428de62a0adb87b80ff38907b15b214a8cd4489",
-    "specs/modules/ui/hlp.ui.conversation-list/style.css": "23d9678ad92709e86859e5614b167a2f945810723399a714de75c289a8e627a2"
+    "specs/modules/ui/hlp.ui.conversation-list/style.css": "931835e4967c4717a98b9952927625d481d2d741e10d5c2a7006b1d9bab7f9e4"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

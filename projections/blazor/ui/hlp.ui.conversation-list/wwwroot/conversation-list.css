@@ -164,6 +164,7 @@
 }
 
 .hl-conversation-list__item:hover .hl-conversation-list__actions,
+.hl-conversation-list__item:focus-within .hl-conversation-list__actions { opacity: 1; }
 
 .hl-conversation-list__item:has(.hl-conversation-list__actions):hover .hl-conversation-list__time,
 .hl-conversation-list__item:has(.hl-conversation-list__actions):focus-within .hl-conversation-list__time { visibility: hidden; }

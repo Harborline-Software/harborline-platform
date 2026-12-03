@@ -105,3 +105,19 @@ describe('Conversation List React projection', () => {
     expect(css).not.toContain('__confirm')
   })
 })
+
+describe('Conversation List row actions styles', () => {
+  // Each rule as [selectors, declarations], so a test can ask which rule sets what.
+  const rules = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(match => [match[1]!.split(',').map(selector => selector.trim()).filter(Boolean), match[2]!] as const)
+
+  it('reveals row actions on hover and focus-within, and hides only the time', () => {
+    const css = rules(readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8'))
+    for (const reveal of ['.hl-conversation-list__item:hover .hl-conversation-list__actions', '.hl-conversation-list__item:focus-within .hl-conversation-list__actions']) {
+      expect(css.some(([selectors, body]) => selectors.includes(reveal) && /opacity:\s*1\b/.test(body)), reveal).toBe(true)
+    }
+    for (const [selectors, body] of css) {
+      if (/visibility:\s*hidden/.test(body)) expect(selectors.filter(selector => selector.endsWith('__actions'))).toEqual([])
+    }
+  })
+})
