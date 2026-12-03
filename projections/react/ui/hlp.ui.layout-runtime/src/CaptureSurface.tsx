@@ -51,7 +51,7 @@ interface Session {
  * outside the candidate, and passes read-only through. Writes stay with the host.
  */
 export function CaptureSurface({
-  view, draft, binding = 'record', readOnly = false, validation, actionState, onChange, onSubmit, onIntent, strings,
+  view, draft, ruleGraph, binding = 'record', readOnly = false, validation, actionState, onChange, onSubmit, onIntent, strings,
 }: CaptureSurfaceProps) {
   const copy = { ...DEFAULT_STRINGS, ...strings }
   const [submitting, setSubmitting] = React.useState(false)
@@ -124,6 +124,7 @@ export function CaptureSurface({
           }
         }}
         readOnly={readOnly}
+        ruleGraph={ruleGraph}
         validation={fenced}
         values={session.values}
         view={view}

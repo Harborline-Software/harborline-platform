@@ -113,6 +113,22 @@ public sealed class CaptureSurfaceTests : BunitContext
         Assert.False(Button(cut, "Preview").HasAttribute("disabled"));
     }
 
+    [Fact]
+    public void ForwardsRuleGraphToForm()
+    {
+        var graph = new HideNameGraph();
+        var cut = Render<HarborlineCaptureSurface>(p => p.Add(x => x.View, View()).Add(x => x.Draft, Loaded).Add(x => x.RuleGraph, graph));
+        Assert.Empty(cut.FindAll("input[name='name']"));
+    }
+
+    private sealed class HideNameGraph : ISchemaFormRuleGraph
+    {
+        public SchemaFormRuleEvaluation EvaluateInstance(SchemaFormRuleInstance instance) => new()
+        {
+            Visibility = new Dictionary<string, SchemaFormVisibility> { ["field:name"] = new(false) },
+        };
+    }
+
     [Fact(DisplayName = "capture-surface.record-binding: dirty record edits keep the local values without a prompt")]
     public void RecordBinding()
     {

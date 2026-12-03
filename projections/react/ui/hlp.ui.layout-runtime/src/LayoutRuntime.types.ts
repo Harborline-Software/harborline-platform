@@ -1,6 +1,6 @@
 import type { RuleDefinitionExpression, RuleDefinitionValueType } from '@harborline-software/rule-authoring'
 import type { FormActionConfig, FormValues, FormView, ValidationResult } from '@harborline-platform/hlp.ui.form-view'
-import type { SchemaFormActionState } from '@harborline-platform/hlp.ui.schema-form'
+import type { RuleGraphLike, SchemaFormActionState } from '@harborline-platform/hlp.ui.schema-form'
 
 export type LayoutMedium = 'screen' | 'page'
 export type LayoutContainerToken = 'sm' | 'md' | 'lg'
@@ -214,6 +214,7 @@ export interface CaptureSurfaceProps {
   readonly draft: CaptureDraft
   readonly binding?: CaptureBinding
   readonly readOnly?: boolean
+  readonly ruleGraph?: RuleGraphLike | null
   readonly validation?: CaptureValidation
   /** The host's state per intent id; while a replacement is held every intent is disabled. */
   readonly actionState?: Readonly<Record<string, SchemaFormActionState>>

@@ -18,7 +18,7 @@
   @if (baseDraft is not null)
   {
     <HarborlineSchemaForm ActionState="@States" OnBlockAction="HandleIntent" OnSubmit="HandleSubmit" OnValuesChange="Edit"
-                          ReadOnly="@ReadOnly" Validation="@Fenced" Values="@values" View="@View" />
+                          ReadOnly="@ReadOnly" RuleGraph="@RuleGraph" Validation="@Fenced" Values="@values" View="@View" />
   }
 </div>
 
@@ -31,6 +31,8 @@
   [Parameter] public CaptureBinding Binding { get; set; } = CaptureBinding.Record;
   /// <summary>Shows values without editing, writes or intents.</summary>
   [Parameter] public bool ReadOnly { get; set; }
+  /// <summary>Rules evaluated by the form against the draft.</summary>
+  [Parameter] public ISchemaFormRuleGraph? RuleGraph { get; set; }
   /// <summary>Refusals the host holds for a write, fenced by identity, revision and generation.</summary>
   [Parameter] public CaptureValidation? Validation { get; set; }
   /// <summary>The host's state per intent id; while a replacement is held every intent is disabled.</summary>

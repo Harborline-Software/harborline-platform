@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import session from '../../../../../../_shared/layout/capture-surface-session.json'
 import type { FormView } from '@harborline-platform/hlp.ui.form-view'
 import { CaptureSurface } from '../CaptureSurface'
+import { evaluation } from '../../../hlp.ui.schema-form/src/__tests__/fixtures'
 import type { CaptureChange, CaptureDraft } from '../LayoutRuntime.types'
 
 const text = (value: string) => ({ defaultLocale: 'en', values: { en: value } })
@@ -86,6 +87,13 @@ describe('CaptureSurface (T-1317 G1)', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     expect(nameInput()).toHaveValue(session.localName)
     expect(screen.getByRole('button', { name: 'Preview' })).toBeEnabled()
+  })
+
+  it('forwards the rule graph to the form', () => {
+    const graph = { evaluateInstance: vi.fn(() => evaluation({ visibility: [['field:name', { visible: false }]] })) }
+    render(<CaptureSurface draft={loaded} ruleGraph={graph} view={view} />)
+    expect(graph.evaluateInstance).toHaveBeenCalled()
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull()
   })
 
   it('capture-surface.record-binding: dirty record edits keep the local values without a prompt', () => {
