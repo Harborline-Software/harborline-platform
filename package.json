@@ -25,6 +25,7 @@
     "gallery:prepare": "node tooling/prepare-galleries.mjs",
     "gallery:react": "node tooling/run-galleries.mjs react",
     "gallery:blazor": "node tooling/run-galleries.mjs blazor",
+    "gallery:blend": "node tooling/run-galleries.mjs blend",
     "gallery": "node tooling/run-galleries.mjs both",
     "test:gallery": "node tooling/run-gallery-gate.mjs",
     "capture:gallery": "node tooling/run-gallery-gate.mjs --capture",

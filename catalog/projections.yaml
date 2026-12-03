@@ -130,6 +130,8 @@
     {"moduleId":"hlp.ui.alert","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.alert"},
     {"moduleId":"hlp.ui.badge","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.badge"},
     {"moduleId":"hlp.ui.badge","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.badge"},
+    {"moduleId":"hlp.ui.stat","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.stat"},
+    {"moduleId":"hlp.ui.stat","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.stat"},
     {"moduleId":"hlp.ui.data-export-button","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.data-export-button"},
     {"moduleId":"hlp.ui.data-export-button","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.data-export-button"},
     {"moduleId":"hlp.ui.side-nav-group","projection":"react","role":"implementation","status":"conformant","path":"projections/react/ui/hlp.ui.side-nav-group"},

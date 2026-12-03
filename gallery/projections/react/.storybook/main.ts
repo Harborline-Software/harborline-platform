@@ -6,6 +6,8 @@ const repositoryRoot = fileURLToPath(new URL('../../../..', import.meta.url))
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(ts|tsx)'],
   addons: ['@storybook/addon-a11y'],
+  // The blend gallery's preview relay (gallery/README.md, "Blend gallery"); preview-head.html loads it.
+  staticDirs: [{ from: '../../../blend/relay', to: '/blend' }],
   framework: {
     name: '@storybook/react-vite',
     options: {},
@@ -37,6 +39,7 @@ const config: StorybookConfig = {
       ],
     },
   }),
+  storySorts: [{ order: ['Platform', ['Button', 'Context Menu', 'Error Card', 'Loading State']] }],
 }
 
 export default config

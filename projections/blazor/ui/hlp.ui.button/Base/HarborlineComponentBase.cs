@@ -22,10 +22,10 @@ public abstract class HarborlineComponentBase : ComponentBase, IDisposable
         " ",
         classes.Append(Class).Where(value => !string.IsNullOrWhiteSpace(value)));
 
-    /// <summary>Combines non-empty inline styles and the consumer style.</summary>
-    protected string CombineStyles(params string?[] styles) => string.Join(
+    /// <summary>Combines non-empty inline styles and the consumer style; null when there are none, so Blazor omits the style attribute.</summary>
+    protected string? CombineStyles(params string?[] styles) => string.Join(
         ";",
-        styles.Append(Style).Where(value => !string.IsNullOrWhiteSpace(value)));
+        styles.Append(Style).Where(value => !string.IsNullOrWhiteSpace(value))) is { Length: > 0 } style ? style : null;
 
     /// <summary>Releases component resources while preserving the legacy public disposal contract.</summary>
     public void Dispose()
