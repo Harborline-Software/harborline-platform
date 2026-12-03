@@ -9,6 +9,21 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 public sealed class UserMenuTests : BunitContext
 {
     [Fact]
+    public async Task ClosingDuringOutsideRegistrationDoesNotWireTheClosedPanel()
+    {
+        var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/user-menu.js");
+        module.Mode = JSRuntimeMode.Loose;
+        var pending = module.Setup<long>("observeOutside", _ => true);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true));
+        cut.Render(p => p.Add(x => x.Open, false));
+        pending.SetResult(42);
+        await Task.Delay(100);
+        Assert.Contains(module.Invocations, call => call.Identifier == "disposeOutside" && (long)call.Arguments[0]! == 42);
+        Assert.Empty(module.Invocations["observeKeys"]);
+        Assert.Empty(module.Invocations["place"]);
+    }
+
+    [Fact]
     public void CustomMenuItemsUseNativeTabOrderAndSharedAttributes()
     {
         var items = new UserMenuEntry[] { new("custom", UserMenuEntryKind.Custom, Content: b => b.AddContent(0, "Custom")), new("action", UserMenuEntryKind.Action, "Action", ActivateAsync: () => Task.CompletedTask), new("disabled", UserMenuEntryKind.Action, "Disabled", Disabled: true, ActivateAsync: () => Task.CompletedTask) };

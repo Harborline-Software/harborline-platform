@@ -10,7 +10,7 @@
     "conformance/hlp.ui.user-menu/fixtures.yaml": "3409aa0bc04d1f77687d796f4491bf185df829a924660ddfed8f1d01e18a40f3",
     "conformance/hlp.ui.user-menu/quality-fixtures.yaml": "080f9d15bf797f4d37115d0b7cc94e2ed443ac7a5dff5ce11e1720b9b1740f3e",
     "conformance/hlp.ui.user-menu/runners/run-shared.mjs": "0b705ef0256ec62eb5176d5ea963934e34f3248c9134c666671162d402779071",
-    "projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor": "3759a1f999ff33226747b5cb774f9893b0ce41e20108bb7bcc919513eaa5db1e",
+    "projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor": "826a3d05d1501628547f7605af3cb82f0acf25be6aae61d3e7fc7eb2a7e19245",
     "projections/blazor/ui/hlp.ui.user-menu/UserMenuTypes.cs": "b4f6fbc29da748ce8476f6045dedb908ade1390f8037e762f2644a0039f169f8",
     "projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.js": "5701a113efb51ec3e896d91f911a3e35a3a4bdc3ea999fffbb96a1a937e20082",
     "projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx": "5f3855c8d8cfdbc54add10012fb8df7af1562f705c1dd7282c9713fb4f8eb2c0",
