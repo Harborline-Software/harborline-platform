@@ -92,6 +92,43 @@ describe('SchemaForm capture-surface cases (T-1317)', () => {
     expect(screen.getByText('Name').closest('.hl-form-field')).toHaveTextContent('Read-only note')
   })
 
+  it('a new host result object that is still invalid does not pull focus back to the summary', async () => {
+    const view = form([section('s', [field('name', 'Name')])])
+    const refusal = () => ({ isValid: false, errors: [{ jsonPointer: '', message: 'Host form refusal', kind: 'Schema' as const }] })
+    const { rerender } = render(<SchemaForm initialValues={{ name: '' }} onSubmit={refusal} validation={refusal()} view={view} />)
+    await waitFor(() => expect(document.querySelector('.hl-schema-form__summary')).toHaveFocus())
+    const input = screen.getByRole('textbox', { name: 'Name' })
+    input.focus()
+    rerender(<SchemaForm initialValues={{ name: '' }} onSubmit={refusal} validation={refusal()} view={view} />)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(input).toHaveFocus()
+    fireEvent.submit(screen.getByRole('form', { name: 'Fixture form' }))
+    await waitFor(() => expect(document.querySelector('.hl-schema-form__summary')).toHaveFocus())
+  })
+
+  it('a keystroke under a result with nothing to place pays nothing for placement', () => {
+    let reads = 0
+    const errors = new Proxy([{ jsonPointer: '/name', message: 'Already resolved', kind: 'Schema' as const }], {
+      get(target, property, receiver) {
+        reads += 1
+        return Reflect.get(target, property, receiver)
+      },
+    })
+    render(<SchemaForm initialValues={{ name: 'Room' }} onSubmit={noSubmit} validation={{ isValid: true, errors }} view={form([section('s', [field('name', 'Name')])])} />)
+    const afterMount = reads
+    const input = screen.getByRole('textbox', { name: 'Name' })
+    fireEvent.change(input, { target: { value: 'Room 1' } })
+    fireEvent.change(input, { target: { value: 'Room 12' } })
+    expect(reads).toBe(afterMount)
+  })
+
+  it('a severity outside the contract fails closed and blocks', () => {
+    const unknown = { jsonPointer: '/name', message: 'Unknown severity refusal', kind: 'Schema' as const, severity: 'notice' as unknown as 'error' }
+    render(<SchemaForm initialValues={{ name: 'Room' }} onSubmit={noSubmit} validation={{ isValid: false, errors: [unknown] }} view={form([section('s', [field('name', 'Name')])])} />)
+    expect(document.getElementById('name-error')).toHaveTextContent('Unknown severity refusal')
+    expect(document.querySelector('.hl-schema-form__note')).toBeNull()
+  })
+
   it('schema-form.intent-action', () => {
     const onBlockAction = vi.fn()
     const intent = (intentId: string, label: string): FormViewItem => ({ kind: 'action', key: intentId, action: { kind: 'intent', label: text(label), intentId } })

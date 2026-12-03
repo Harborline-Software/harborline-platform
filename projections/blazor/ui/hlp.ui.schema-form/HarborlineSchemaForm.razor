@@ -120,6 +120,7 @@
     private SchemaFormProjection projection = new([], EmptyValues);
     private SchemaFormValidationResult? validation;
     private SchemaFormValidationResult? previousHostValidation;
+    private bool hostInvalid;
     private SchemaFormPlacement placement = SchemaFormPlacement.Empty;
     private bool initialized;
     private bool submitting;
@@ -168,6 +169,7 @@
             previousStrings = Strings;
         }
 
+        // Each evaluation places the result, so only a new host result alone needs placing here.
         if (!initialized)
         {
             var initialCandidate = Values ?? InitialValues ?? EmptyValues;
@@ -185,16 +187,20 @@
         {
             EvaluateRulesAndRecoverFocus(candidateStore!.Values);
         }
+        else if (!ReferenceEquals(previousHostValidation, Validation))
+        {
+            PlaceErrors();
+        }
 
         previousControlledValues = Values;
         previousRuleGraph = RuleGraph;
         previousView = View;
-        if (!ReferenceEquals(previousHostValidation, Validation))
-        {
-            previousHostValidation = Validation;
-            focusSummary = Validation is { IsValid: false };
-        }
-        PlaceErrors();
+        previousHostValidation = Validation;
+        // A host result moves focus when it turns invalid, not each time it arrives as a new
+        // object; it never clears a focus a blocked submit has queued.
+        var nowInvalid = Validation is { IsValid: false };
+        if (nowInvalid && !hostInvalid) focusSummary = true;
+        hostInvalid = nowInvalid;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -287,7 +293,7 @@
         {
             validation = await OnSubmit(store!.Values);
             PlaceErrors();
-            focusSummary = Shown is { IsValid: false };
+            if (Shown is { IsValid: false }) focusSummary = true;
         }
         finally
         {
