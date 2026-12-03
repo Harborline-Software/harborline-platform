@@ -111,6 +111,7 @@ button.hl-unit-chart__legend-item { cursor: pointer; }
 button.hl-unit-chart__legend-item:hover { border-color: var(--hl-unit-chart-muted); }
 .hl-unit-chart__legend-item[aria-pressed='true'] { background: color-mix(in srgb, var(--hl-unit-chart-ink) 8%, transparent); border-color: var(--hl-unit-chart-ink); }
 .hl-unit-chart__legend-item:focus-visible { outline: 2px solid var(--hl-unit-chart-ink); outline-offset: 2px; }
+.hl-unit-chart__legend-text { white-space: nowrap; }
 .hl-unit-chart__legend-count { font-variant-numeric: tabular-nums; font-weight: 700; }
 
 .hl-unit-chart__swatch {
