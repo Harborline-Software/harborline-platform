@@ -92,7 +92,7 @@ type Size = { width: number; height: number }
 // against the trigger, then clamped 8px inside the viewport, as the Tooltip clamps its bubble.
 // Must match positionSurface in the Blazor lane's user-menu.js (fixture user-menu.viewport-contained).
 const viewportMargin = 8
-export function positionSurface(trigger: Rect, surface: Size, viewport: Size, placement: 'top' | 'bottom', alignment: 'inline-start' | 'center' | 'inline-end', rtl: boolean) {
+function positionSurface(trigger: Rect, surface: Size, viewport: Size, placement: 'top' | 'bottom', alignment: 'inline-start' | 'center' | 'inline-end', rtl: boolean) {
   const left = alignment === 'center' ? trigger.left + (trigger.right - trigger.left - surface.width) / 2
     : (alignment === 'inline-start') !== rtl ? trigger.left : trigger.right - surface.width
   const top = placement === 'top' ? trigger.top - viewportMargin - surface.height : trigger.bottom + viewportMargin

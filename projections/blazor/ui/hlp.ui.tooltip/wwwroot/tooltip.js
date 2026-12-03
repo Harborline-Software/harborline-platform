@@ -10,7 +10,7 @@ function shift(start, end, limit) {
   return 0
 }
 
-export function contain(bubble) {
+function contain(bubble) {
   if (!bubble) return
   bubble.style.translate = ''
   const rect = bubble.getBoundingClientRect()

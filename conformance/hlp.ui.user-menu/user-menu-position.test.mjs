@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { position, place, unplace } from '../../projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.js'
+import { place, unplace } from '../../projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.js'
 
 // The Blazor lane's top-layer placement, run here because bUnit cannot execute JavaScript: the same
 // shared fixture cases the React lane asserts against its own positionSurface.
@@ -13,7 +13,24 @@ describe('UserMenu Blazor surface placement', () => {
 
   it('user-menu.viewport-contained', () => {
     const { input, expected } = fixture('user-menu.viewport-contained')
-    expect(input.situations.map(s => position(s.trigger, s.surface, s.viewport, s.placement, s.alignment, s.direction === 'rtl'))).toEqual(expected.positions)
+    const positions = input.situations.map(s => {
+      Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: s.viewport.width })
+      Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: s.viewport.height })
+      const trigger = document.createElement('button')
+      const surface = document.createElement('div')
+      trigger.style.direction = s.direction
+      trigger.getBoundingClientRect = () => s.trigger
+      surface.getBoundingClientRect = () => s.surface
+      surface.dataset.placement = s.placement
+      surface.dataset.alignment = s.alignment
+      document.body.append(trigger, surface)
+      const id = place(surface, trigger)
+      const result = { left: parseFloat(surface.style.left), top: parseFloat(surface.style.top) }
+      unplace(id)
+      trigger.remove(); surface.remove()
+      return result
+    })
+    expect(positions).toEqual(expected.positions)
   })
 
   it('user-menu.top-layer', () => {

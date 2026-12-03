@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { HarborlineLocaleProvider } from '@harborline-platform/hlp.ui.locale-provider'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { UserMenu, positionSurface, userInitials, type UserMenuItem } from '../UserMenu'
+import { UserMenu, userInitials, type UserMenuItem } from '../UserMenu'
 import { sharedCases } from './fixtures'
 
 // Each neutral case runs the production component against its own input and expected values.
@@ -267,8 +267,20 @@ const assertions: Record<string, (entry: Case) => void | Promise<void>> = {
     } finally { HTMLElement.prototype.showPopover = original }
   },
   'user-menu.viewport-contained': ({ input, expected }) => {
-    const positions = input.situations.map((s: any) => positionSurface(s.trigger, s.surface, s.viewport, s.placement, s.alignment, s.direction === 'rtl'))
-    expect(positions).toEqual(expected.positions)
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    try {
+      const positions = input.situations.map((s: any) => {
+        Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: s.viewport.width })
+        Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: s.viewport.height })
+        rect.mockImplementation(function (this: HTMLElement) { return (this.classList.contains('hl-user-menu__surface') ? s.surface : s.trigger) as DOMRect })
+        const view = render(<UserMenu identity={ada} defaultOpen placement={s.placement} alignment={s.alignment} direction={s.direction} items={[action('profile', 'Profile')]}/>)
+        const surface = view.container.querySelector<HTMLElement>('.hl-user-menu__surface')!
+        const result = { left: parseFloat(surface.style.left), top: parseFloat(surface.style.top) }
+        view.unmount()
+        return result
+      })
+      expect(positions).toEqual(expected.positions)
+    } finally { rect.mockRestore() }
   },
   'user-menu.surface-theme': ({ input, expected }) => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
