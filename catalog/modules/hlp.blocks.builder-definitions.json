@@ -3,7 +3,7 @@
   "module": {
     "interface": {
       "path": "specs/modules/blocks/hlp.blocks.builder-definitions/interface.yaml",
-      "revision": 39
+      "revision": 40
     },
     "verificationGrantValidity": "Optional EffectiveFrom/effectiveFrom and EffectiveTo/effectiveTo offset instants; from-inclusive, to-exclusive. Absent bounds are omitted from canonical JSON, preserving legacy bytes and SHA-256 digests; invalid windows are refused naming the fixture and grant.",
     "moduleKind": "runtime",
@@ -20,7 +20,8 @@
       "hlp.kernel.core",
       "hlp.foundation.actor",
       "hlp.contracts.fields",
-      "hlp.foundation.field-runtime"
+      "hlp.foundation.field-runtime",
+      "hlp.foundation.forms-engine"
     ],
     "status": "draft-native-green",
     "depth": {
@@ -46,7 +47,8 @@
             "Harborline.Foundation.Definitions",
             "Harborline.Foundation.Taxonomy",
             "Harborline.Kernel.Core",
-            "Harborline.Foundation.Authorization"
+            "Harborline.Foundation.Authorization",
+            "Harborline.Foundation.Forms.Engine"
           ],
           "identityAuthority": "Harborline",
           "producerRepository": "harborline-platform",
