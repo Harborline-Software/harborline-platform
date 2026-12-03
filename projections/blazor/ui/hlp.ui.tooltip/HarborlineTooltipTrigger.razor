@@ -2,7 +2,7 @@
 @inherits HarborlineComponentBase
 
 <button type="@Type" aria-describedby="@(Context?.Open == true ? Context.ContentId : null)"
-        class="@(string.IsNullOrWhiteSpace(Class) ? null : Class)" style="@CombineStyles()"
+        class="@(string.IsNullOrWhiteSpace(Class) ? "hl-tooltip__button" : Class)" style="@CombineStyles()"
         @onmouseenter="EnterAsync" @onmouseleave="LeaveAsync"
         @onfocus="FocusAsync" @onblur="BlurAsync"
         @onkeydown="HandleKeyAsync" @attributes="AdditionalAttributes">@ChildContent</button>

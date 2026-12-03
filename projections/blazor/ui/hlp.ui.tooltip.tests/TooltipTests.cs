@@ -75,10 +75,10 @@ public sealed class TooltipTests : BunitContext
     }
 
     [Fact]
-    public void TriggerPreservesCallerStylingWithoutADefaultClass()
+    public void TriggerUsesDefaultStylingAndPreservesCallerClass()
     {
         var plain = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger()));
-        Assert.Null(plain.Find("button").GetAttribute("class"));
+        Assert.Equal("hl-tooltip__button", plain.Find("button").GetAttribute("class"));
 
         var styled = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger("hl-icon-button")));
         Assert.Equal("hl-icon-button", styled.Find("button").GetAttribute("class"));
