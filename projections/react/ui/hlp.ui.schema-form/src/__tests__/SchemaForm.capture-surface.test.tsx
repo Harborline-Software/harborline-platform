@@ -129,6 +129,14 @@ describe('SchemaForm capture-surface cases (T-1317)', () => {
     expect(document.querySelector('.hl-schema-form__note')).toBeNull()
   })
 
+  it('a note at a field describes its control', () => {
+    render(<SchemaForm initialValues={{ name: 'Room' }} onSubmit={noSubmit} validation={{ isValid: true, errors: [
+      { jsonPointer: '/name', message: 'Name is unusually long', kind: 'Schema', severity: 'warn' },
+    ] }} view={form([section('s', [field('name', 'Name', { helpText: text('Shown on the board') })])])} />)
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveAttribute('aria-describedby', 'name-hint name-note-0')
+    expect(document.getElementById('name-note-0')).toHaveTextContent('Name is unusually long')
+  })
+
   it('schema-form.intent-action', () => {
     const onBlockAction = vi.fn()
     const intent = (intentId: string, label: string): FormViewItem => ({ kind: 'action', key: intentId, action: { kind: 'intent', label: text(label), intentId } })
