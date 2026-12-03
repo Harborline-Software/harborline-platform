@@ -11,6 +11,16 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('moves the roving tab stop with focus in RTL manual activation', () => {
+    render(<Tabs activation="manual" dir="rtl" items={items} label="Open tabs">Body</Tabs>)
+    const tasks = screen.getByRole('tab', { name: 'Tasks' })
+    const pilot = screen.getByRole('tab', { name: 'Pilot' })
+    tasks.focus()
+    fireEvent.keyDown(tasks, { key: 'ArrowLeft' })
+    expect(pilot).toHaveFocus()
+    expect([tasks.tabIndex, pilot.tabIndex]).toEqual([-1, 0])
+    expect(tasks).toHaveAttribute('aria-selected', 'true')
+  })
   it('offers each close control to keyboard users without activating its tab', () => {
     const onClose = vi.fn()
     const onValueChange = vi.fn()

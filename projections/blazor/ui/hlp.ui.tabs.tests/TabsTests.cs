@@ -23,6 +23,17 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public void RovingTabStopFollowsFocusInRtlManualActivation()
+    {
+        module.Setup<bool>("isRtl", _ => true).SetResult(true);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs").Add(x => x.Activation, TabsActivation.Manual));
+        Tab(cut, "Tasks").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft" });
+        Assert.Equal("-1", Tab(cut, "Tasks").GetAttribute("tabindex"));
+        Assert.Equal("0", Tab(cut, "Pilot").GetAttribute("tabindex"));
+        Assert.Equal("Tasks", SelectedName(cut));
+    }
+
+    [Fact]
     public void EachClosableTabHasOneCloseControlWhenSelected()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true), ("meeting", "Meeting", true))).Add(x => x.Label, "Open tabs"));

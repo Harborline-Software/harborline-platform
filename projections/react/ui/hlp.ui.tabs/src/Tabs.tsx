@@ -122,6 +122,8 @@ export function Tabs({
   const [ownValue, setOwnValue] = React.useState(defaultValue ?? items[0]?.id)
   const requested = value !== undefined ? value : ownValue
   const selected = items.find(item => item.id === requested) ?? items[0]
+  const [focusedId, setFocusedId] = React.useState<string>()
+  const tabStop = items.some(item => item.id === focusedId) ? focusedId : selected?.id
   const tabs = React.useRef(new Map<string, HTMLButtonElement>())
   const list = React.useRef<HTMLDivElement>(null)
   const hasItems = items.length > 0
@@ -188,10 +190,11 @@ export function Tabs({
                     className="hl-tabs__trigger"
                     id={`${baseId}-tab-${item.id}`}
                     onClick={() => select(item.id)}
+                    onFocus={() => setFocusedId(item.id)}
                     onKeyDown={event => onKeyDown(event, item)}
                     ref={element => { if (element) tabs.current.set(item.id, element); else tabs.current.delete(item.id) }}
                     role="tab"
-                    tabIndex={isSelected ? 0 : -1}
+                    tabIndex={item.id === tabStop ? 0 : -1}
                     type="button"
                   >
                     {present(item.icon) ? <span aria-hidden="true" className="hl-tabs__icon">{item.icon}</span> : null}
