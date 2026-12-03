@@ -67,6 +67,9 @@ import {
   type ChatProps,
   type AlertProps,
   type BadgeProps,
+  Stat,
+  type StatCaptionProps,
+  type StatProps,
   type CanvasModel,
   type CheckBoxProps,
   type CollapsibleProps,
@@ -144,6 +147,8 @@ const loadingProps: LoadingStateProps = { label: 'Loading', variant: 'inline' }
 const breadcrumbProps: BreadcrumbProps = { items: [{ label: 'Current' }] }
 const alertProps: AlertProps = { children: 'Saved', variant: 'success' }
 const badgeProps: BadgeProps = { children: 'Ready', fillMode: 'outline' }
+const statProps: StatProps = { size: 'lg', children: null }
+const statCaptionProps: StatCaptionProps = { direction: 'up', tone: 'danger', children: 'up 3' }
 const checkBoxProps: CheckBoxProps = { checked: 'mixed', label: 'Include' }
 const collapsibleProps: CollapsibleProps = { title: 'Details' }
 const dateProps: DateFieldProps = { name: 'issued', value: '2026-08-09', onChange() {} }
@@ -245,6 +250,9 @@ void [
   alertProps,
   Badge,
   badgeProps,
+  Stat,
+  statProps,
+  statCaptionProps,
   Breadcrumb,
   Chart,
   chartProps,

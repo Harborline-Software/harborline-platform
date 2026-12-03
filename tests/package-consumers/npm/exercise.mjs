@@ -9,6 +9,11 @@ import {
   ActivityLog,
   Alert,
   Badge,
+  Stat,
+  StatCaption,
+  StatLabel,
+  StatTrend,
+  StatValue,
   Breadcrumb,
   Button,
   Chart,
@@ -203,6 +208,15 @@ assert.match(waveThreeOneUi, /role="status"/)
 assert.match(waveThreeOneUi, /Pending/)
 assert.match(waveThreeOneUi, /aria-haspopup="menu"/)
 assert.match(waveThreeOneUi, /Loading records/)
+const statUi = renderToStaticMarkup(React.createElement(Stat, { size: 'lg' },
+  React.createElement(StatValue, null, '12'),
+  React.createElement(StatLabel, null, 'overdue'),
+  React.createElement(StatCaption, { direction: 'up', tone: 'danger' }, 'up 3 in 4 weeks'),
+  React.createElement(StatTrend, null, 'trend'),
+))
+assert.match(statUi, /<div class="hl-stat" data-size="lg"><div class="hl-stat__value">12<\/div>/)
+assert.match(statUi, /class="hl-stat__caption" data-direction="up" data-tone="danger"><svg class="hl-stat__icon"[^>]*aria-hidden="true"/)
+assert.match(statUi, /class="hl-stat__trend">trend</)
 assert.equal(createSideNavGroup('main', [{ id: 'home', label: 'Home' }]).items[0].id, 'home')
 
 const waveThreeTwoUi = renderToStaticMarkup(React.createElement('div', null,

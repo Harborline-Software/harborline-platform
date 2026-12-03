@@ -184,6 +184,7 @@ function assertNpmContributionTypeSurface(installed) {
     'toaster',
     'avatar',
     'tabs',
+    'stat',
     'user-menu',
     'app-layout',
     'scroll-affordance',
@@ -263,6 +264,7 @@ function assertNpmContributionTypeSurface(installed) {
     toaster: ['Toaster', 'createToastService', 'ToastAction', 'ToastDefaults', 'ToastEntry', 'ToastOptions', 'ToastPosition', 'ToastService', 'ToastServiceOptions', 'ToastSnapshot', 'ToastVariant', 'ToasterProps', 'TrackAsyncMessages'],
     tabs: ['Tabs', 'TabItem', 'TabsActivation', 'TabsProps'],
     avatar: ['Avatar', 'avatarInitials', 'AvatarPresence', 'AvatarProps', 'AvatarSize'],
+    stat: ['Stat', 'StatCaption', 'StatCaptionProps', 'StatDirection', 'StatLabel', 'StatPartProps', 'StatProps', 'StatSize', 'StatTone', 'StatTrend', 'StatValue'],
     'user-menu': ['UserMenu', 'userInitials', 'UserIdentity', 'UserMenuActionItem', 'UserMenuCustomItem', 'UserMenuItem', 'UserMenuLabels', 'UserMenuLinkItem', 'UserMenuProps', 'UserMenuSeparatorItem'],
     'app-layout': ['APP_LAYOUT_RAIL_QUERY', 'AppLayout', 'AppLayoutProps', 'ContentScroll', 'SideNavMode'],
     'scroll-affordance': ['ScrollAffordance', 'ScrollAffordanceOrientation', 'ScrollAffordanceProps'],
@@ -503,6 +505,7 @@ function verifyNpm() {
     'dist/toaster/index.d.ts',
     'dist/avatar/index.d.ts',
     'dist/tabs/index.d.ts',
+    'dist/stat/index.d.ts',
     'dist/user-menu/index.d.ts',
     'dist/app-layout/index.d.ts',
   ]

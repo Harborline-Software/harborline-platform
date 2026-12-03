@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   Chart,
   HarborlineLocaleProvider,
+  type BarChartDefinition,
   type ChartDefinition,
   type LineChartDefinition,
 } from '@harborline-software/ui-react'
@@ -20,6 +21,10 @@ type ScenarioId =
   | 'chart.locale-ar'
   | 'chart.theme-light'
   | 'chart.theme-dark'
+  | 'chart.bar-campus'
+  | 'chart.bar-years'
+  | 'chart.segmented'
+  | 'chart.compact'
 
 const copy: Record<ScenarioId, [string, string]> = {
   'chart.line-series': ['Line series and missing values', 'Ordered categories and series retain missing values without substituting zero.'],
@@ -34,6 +39,10 @@ const copy: Record<ScenarioId, [string, string]> = {
   'chart.locale-ar': ['Arabic RTL chart', 'Direction changes logically without reversing caller data order.'],
   'chart.theme-light': ['Light theme', 'Semantic chart tokens preserve visible series and non-color distinctions.'],
   'chart.theme-dark': ['Dark theme and reduced motion', 'The same definition remains readable with dark tokens and motion disabled.'],
+  'chart.bar-campus': ['Horizontal bars by campus', 'Long category labels sit beside horizontal bars on one zero-based scale.'],
+  'chart.bar-years': ['Year columns with a budget line', 'Columns by year against an annual budget line; a year with nothing scheduled is marked, not left blank, and compact small multiples share one maximum.'],
+  'chart.segmented': ['Segmented distribution', 'One whole split into parts in caller order, with a legend that pairs each swatch and name with its count; status parts take the platform tones and a pattern, untoned parts keep the categorical colours.'],
+  'chart.compact': ['Compact sparklines and donut', 'Compact charts fit a KPI strip or a card: no visible data disclosure, sized by their container, still named and tabled for assistive technology.'],
 }
 
 const occupancy: LineChartDefinition = {
@@ -75,6 +84,105 @@ const donut: ChartDefinition = {
     { label: 'Awaiting measurement', value: null },
     { label: 'Blocked', value: 4 },
   ],
+}
+
+const campusBars: BarChartDefinition = {
+  kind: 'bar',
+  orientation: 'horizontal',
+  accessibleName: 'Records by campus',
+  title: 'Records by campus',
+  legend: 'hidden',
+  categories: ['Riverside Residential Campus', 'Elmwood Training Campus', 'Kestrel Learning Campus', 'Southgate Campus', 'Lakeside Campus', 'Northfield Campus'],
+  series: [{ name: 'Records', values: [309, 288, 214, 161, 121, 103] }],
+}
+
+const years = Array.from({ length: 11 }, (_, index) => String(2026 + index))
+
+const renewalYears: BarChartDefinition = {
+  kind: 'bar',
+  accessibleName: 'Renewal cost by year, thousand USD',
+  title: 'Renewal cost by year (thousand USD)',
+  legend: 'hidden',
+  categories: years,
+  series: [{ name: 'Renewal cost', values: [412, 0, 186, 95, 0, 640, 228, 0, 310, 145, 72] }],
+  reference: { label: 'Annual budget', value: 300 },
+}
+
+const multiples: [string, number[]][] = [
+  ['Riverside Residential Campus', [4, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0]], ['Elmwood Training Campus', [1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0]],
+  ['Kestrel Learning Campus', [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2]], ['Southgate Campus', [4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+  ['Lakeside Campus', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], ['Northfield Campus', [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]],
+]
+
+const workStatus: ChartDefinition = {
+  kind: 'segmented',
+  accessibleName: '30 records by work status',
+  title: '30 records by work status',
+  slices: [
+    { label: 'No work order', value: 8, tone: 'danger', pattern: 'hatched' },
+    { label: 'Open', value: 1, tone: 'warning', pattern: 'dotted' },
+    { label: 'Not started', value: 18, tone: 'neutral' },
+    { label: 'In progress', value: 3, tone: 'info' },
+  ],
+}
+
+const distribution: ChartDefinition = {
+  kind: 'segmented',
+  accessibleName: '1,212 records by building system',
+  title: '1,212 records by building system',
+  slices: [
+    { label: 'Mechanical', value: 412 },
+    { label: 'Envelope', value: 318 },
+    { label: 'Electrical', value: 236 },
+    { label: 'Plumbing', value: 154 },
+    { label: 'Site', value: 92 },
+  ],
+}
+
+const weeks = ['4 weeks ago', '3 weeks ago', '2 weeks ago', 'Last week', 'This week']
+const kpis: [string, string, number[]][] = [
+  ['Buildings replacement value', '$416.4M', [416.4, 416.4, 416.4, 416.4, 416.4]],
+  ['Equipment and infrastructure value', '$19.0M', [18.974, 18.974, 18.974, 18.98, 19]],
+  ['Open work orders', '52', [61, 58, 64, 57, 52]],
+  ['Installed date recorded', '200', [188, 191, 196, 198, 200]],
+]
+
+// Small multiples are separate compact charts given the same maximum, so every campus reads on one scale.
+function YearColumns() {
+  return <div style={{ display: 'grid', gap: 16 }}>
+    <Chart definition={renewalYears} />
+    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(14rem, 1fr))' }}>
+      {multiples.map(([campus, values]) => <Chart key={campus} size="compact" definition={{
+        kind: 'bar',
+        title: `${campus} · ${values.reduce((total, value) => total + value, 0)}`,
+        legend: 'hidden',
+        maximum: 4,
+        categories: years,
+        series: [{ name: 'Records', values }],
+      }} />)}
+    </div>
+  </div>
+}
+
+// The container sets each compact chart's size: a 72 by 24 sparkline, a 48 by 48 donut.
+function CompactCharts() {
+  return <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(12rem, 1fr))' }}>
+    {kpis.map(([name, value, values]) => <div key={name} style={{ border: '1px solid var(--hl-border, #64748b)', borderRadius: 12, display: 'grid', gap: 4, padding: 12 }}>
+      <span style={{ fontSize: 13 }}>{name}</span>
+      <div style={{ alignItems: 'center', display: 'flex', gap: 12, justifyContent: 'space-between' }}>
+        <b style={{ fontSize: 22 }}>{value}</b>
+        <div style={{ blockSize: 24, inlineSize: 72 }}>
+          <Chart size="compact" definition={{ kind: 'line', accessibleName: `${name}, last 5 weeks`, legend: 'hidden', tooltip: 'disabled', categories: weeks, series: [{ name, values }] }} />
+        </div>
+      </div>
+    </div>)}
+    <div style={{ alignItems: 'center', border: '1px solid var(--hl-border, #64748b)', borderRadius: 12, display: 'flex', gap: 12, padding: 12 }}>
+      <div style={{ blockSize: 48, flex: 'none', inlineSize: 48 }}>
+        <Chart size="compact" definition={{ kind: 'donut', accessibleName: 'Assessment coverage: 5%', legend: 'hidden', tooltip: 'disabled', slices: [{ label: 'Assessed', value: 5 }, { label: 'Not assessed', value: 95 }] }} />
+      </div>
+      <span><b style={{ fontSize: 22 }}>5%</b> assessment coverage</span>
+    </div>
+  </div>
 }
 
 function ValidationBoundary() {
@@ -170,6 +278,10 @@ function ChartScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   else if (scenarioId === 'chart.replacement') content = <ReplacementChart />
   else if (scenarioId === 'chart.accessible-data') content = <Chart definition={{ ...occupancy, legend: 'hidden', tooltip: 'disabled' }} dataSummaryLabel="Ordered monthly occupancy data" />
   else if (scenarioId === 'chart.large-data') content = <LargeDataChart />
+  else if (scenarioId === 'chart.bar-campus') content = <Chart definition={campusBars} />
+  else if (scenarioId === 'chart.bar-years') content = <YearColumns />
+  else if (scenarioId === 'chart.segmented') content = <div style={{ display: 'grid', gap: 16 }}><Chart definition={workStatus} /><Chart definition={distribution} /></div>
+  else if (scenarioId === 'chart.compact') content = <CompactCharts />
   else if (scenarioId.startsWith('chart.locale-')) content = <Chart definition={localizedDefinition(scenarioId)} />
   else content = <Chart definition={{ ...occupancy, motion: scenarioId === 'chart.theme-dark' ? 'disabled' : 'host' }} />
 
@@ -209,3 +321,7 @@ export const PseudoLocale: Story = { name: 'Pseudo-expanded labels', args: { sce
 export const ArabicLocale: Story = { name: 'Arabic RTL chart', args: { scenarioId: 'chart.locale-ar' } }
 export const LightTheme: Story = { name: 'Light theme', args: { scenarioId: 'chart.theme-light' } }
 export const DarkTheme: Story = { name: 'Dark theme and reduced motion', args: { scenarioId: 'chart.theme-dark' } }
+export const BarCampus: Story = { name: 'Horizontal bars by campus', args: { scenarioId: 'chart.bar-campus' } }
+export const BarYears: Story = { name: 'Year columns with a budget line', args: { scenarioId: 'chart.bar-years' } }
+export const Segmented: Story = { name: 'Segmented distribution', args: { scenarioId: 'chart.segmented' } }
+export const Compact: Story = { name: 'Compact sparklines and donut', args: { scenarioId: 'chart.compact' } }

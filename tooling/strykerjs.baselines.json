@@ -701,6 +701,16 @@
       "report": "C:/hl-ab/wt-strykerjs/platform-reports/hlp.ui.spotlight/mutation.json",
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
+    "projections/react/ui/hlp.ui.stat": {
+      "baseline": 96,
+      "break": 96,
+      "score": 96,
+      "tested": 25,
+      "observed": [
+        96
+      ],
+      "measured": "2026-12-03, winbox, the PR #620 head 685569ce7; StrykerJS 10.0.0 vitest-runner, node tooling/strykerjs.mjs run --all, every mutable file; 24 Killed / 1 Survived; 25 tested, score 96%."
+    },
     "projections/react/ui/hlp.ui.switch-field": {
       "baseline": 100,
       "break": 100,

@@ -299,7 +299,7 @@ function runDynamicFormsInstall(state, paths = state.paths) {
 }
 
 test('the Dynamic Forms external graph is the actual pnpm capture with seven literal pins', () => {
-  assert.equal(createHash('sha256').update(dynamicBaseline).digest('hex'), 'c132aa0c46dc309765c60c3e88fa98fa23a046aff3f494abd595d603489ba82d')
+  assert.equal(createHash('sha256').update(dynamicBaseline).digest('hex'), 'ec9e13e52c7956d52fb482ea4f75ef23102b281fd775e8f9ac249c0fdadd9728')
   assert.equal(dynamicManifest.packageManager, 'pnpm@11.1.3')
   assert.deepEqual(dynamicManifest.dependencies, {
     jsdom: '26.1.0', react: '19.2.8', 'react-dom': '19.2.8',
