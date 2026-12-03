@@ -9,9 +9,9 @@ import cases from './picker-create-cases.json'
 
 it('PE-5 renders the shared picker corpus into normalized actions for cross-shell comparison', () => {
   const actual = cases.map(row => {
-    const capability = { targetKind: 'asset', displayName: 'asset', indefiniteName: 'an asset', canCreate: row.permission === 'granted' }
-    const view = FormView.normalize(form([section('main', [field('asset', 'Asset', { controlHint: 'RecordPicker', permittedValues: row.members })])]))
-    render(<SchemaForm view={view} recordCreateCapabilities={row.permission === 'absent' ? {} : { asset: capability }} onSubmit={() => undefined} />)
+    const capability = { targetKind: 'facility.asset', displayName: 'asset', indefiniteName: 'an asset', canCreate: row.permission === 'granted' }
+    const view = FormView.normalize(form([section('main', [field('primaryAsset', 'Asset', { controlHint: 'RecordPicker', permittedValues: row.members })])]))
+    render(<SchemaForm view={view} recordCreateCapabilities={row.permission === 'absent' ? {} : { primaryAsset: capability }} onSubmit={() => undefined} />)
     const input = screen.getByRole('combobox')
     fireEvent.focus(input)
     if (row.query) fireEvent.change(input, { target: { value: row.query } })

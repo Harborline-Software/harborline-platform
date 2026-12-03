@@ -568,6 +568,7 @@ export function SchemaForm({
   onRecordCreate,
 }: SchemaFormProps) {
   const copy = React.useMemo(() => ({ ...DEFAULT_STRINGS, ...strings }), [strings])
+  const recordCreate = React.useMemo(() => ({ recordCreateCapabilities, onRecordCreate }), [recordCreateCapabilities, onRecordCreate])
   const registry = React.useMemo<ControlRegistry>(() => ({
     ...DEFAULT_CONTROLS,
     ...controls,
@@ -678,7 +679,7 @@ export function SchemaForm({
     <ReadOnlyContext.Provider value={readOnly}>
     <ControlRegistryContext.Provider value={registry}>
       <FormValueStoreContext.Provider value={valueStore}>
-        <RecordCreateContext.Provider value={{ recordCreateCapabilities, onRecordCreate }}><form
+        <RecordCreateContext.Provider value={recordCreate}><form
           aria-label={title || undefined}
           className={cn('hl-schema-form', className)}
           dir={RTL_PRIMARY_SUBTAGS.has(localeChain[0]?.split('-')[0]?.toLocaleLowerCase() ?? '') ? 'rtl' : undefined}

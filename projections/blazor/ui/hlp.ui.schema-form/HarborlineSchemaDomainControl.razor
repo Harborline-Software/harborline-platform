@@ -23,7 +23,7 @@
     [CascadingParameter] private HarborlineSchemaForm? FormHost { get; set; }
     [Parameter, EditorRequired] public SchemaFormControlArgs Args { get; set; } = default!;
     private string Editor => Args.Field.ControlHint?.ToLowerInvariant() ?? "none";
-    private RecordCreateCapability? Capability => Editor == "recordpicker" && FormHost?.RecordCreateCapabilities.TryGetValue(Args.Field.Name, out var capability) == true ? capability : null;
+    private RecordCreateCapability? Capability => Editor == "recordpicker" && FormHost?.RecordCreateCapabilities?.TryGetValue(Args.Field.Name, out var capability) == true ? capability : null;
     private string Format(string template, string text) => System.Text.RegularExpressions.Regex.Replace(template, "\\{kind\\}|\\{text\\}|\\{indefiniteKind\\}",
         match => match.Value == "{kind}" ? Capability?.DisplayName ?? "" : match.Value == "{text}" ? text : Capability?.IndefiniteName ?? "");
     private string CreateLabel(string text) => Format(Args.Strings.RecordCreate, text);
