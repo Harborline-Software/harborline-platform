@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync, rmSync} from 'node:fs'
 import {dirname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {designReviewMessage, designReviewSummary} from './gates/design-review-status.mjs'
+import {designReviewSummary} from './gates/design-review-status.mjs'
 import {selectSharedSchedule} from './shared-module-scheduler.mjs'
 
 // Every path a reusable step reads. Under-declaring is unsound -- the step would reuse a result its
@@ -165,7 +165,7 @@ export function decideStepReuse({stepId, inputHash, previousPass,
 // never ran -- the failure mode a main-module guard regression produces under a symlinked or
 // junctioned checkout -- and the gate used to record that as a pass with an absent report. A scan
 // that scanned nothing is not a pass.
-export function evaluateStepStdout({stepId, json, status, stdout, designReviewOptions}) {
+export function evaluateStepStdout({stepId, json, status, stdout}) {
   if (!json) return {status}
   if (!stdout.trim()) {
     return {status: status === 0 ? 1 : status, failure: 'step produced no stdout; a JSON step that prints nothing did not run'}
@@ -173,10 +173,9 @@ export function evaluateStepStdout({stepId, json, status, stdout, designReviewOp
   try {
     const report = JSON.parse(stdout)
     if (stepId === 'ui-gate-model') {
-      report.designReview = designReviewSummary(report.modules, designReviewOptions)
-      report.status = report.designReview.status
-      if (report.status === 'FAIL') return {status: 1, report,
-        failure: designReviewMessage(report.designReview)}
+      // Recomputed from the rows by the one shared function, because gate.json records this block
+      // and the release receipt refuses on it (T-1317). It reports; it never fails the step.
+      report.designReview = designReviewSummary(report.modules)
     }
     return {status, report}
   } catch {
