@@ -9,6 +9,8 @@
 // logical start. The selected tab is scrolled
 // into view on connect and when the selection moves, and a tab is when it takes focus; the stylesheet's
 // scroll-padding keeps it clear of the fades and its scroll-behavior respects prefers-reduced-motion.
+export const isRtl = tablist => getComputedStyle(tablist).direction === 'rtl'
+
 export function connect(tablist) {
   const onKeyDown = event => {
     // A key with Alt, Ctrl or Meta is a browser or page shortcut (Alt+Left is Back); its default stays.

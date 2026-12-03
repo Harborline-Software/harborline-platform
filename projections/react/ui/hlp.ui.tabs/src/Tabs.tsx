@@ -161,9 +161,10 @@ export function Tabs({
     if (!handledKeys.includes(event.key)) return
     event.preventDefault()
     const index = items.indexOf(item)
+    const rtl = orientation === 'horizontal' && getComputedStyle(event.currentTarget).direction === 'rtl'
     const next = items[event.key === 'Home' ? 0
       : event.key === 'End' ? items.length - 1
-        : (index + (event.key === nextKey ? 1 : -1) + items.length) % items.length]
+        : (index + ((event.key === nextKey) !== rtl ? 1 : -1) + items.length) % items.length]
     // Focus moves at once, whether or not a controlled host applies the selection.
     tabs.current.get(next.id)?.focus()
     if (activation === 'automatic') select(next.id)
