@@ -191,7 +191,7 @@ public sealed class FormDefinitionKeystoneTests
         Assert.Equal(FormDefinitionStatus.Published, restored.Status);
         var stored = await registry.GetAsync(TenantA, schema.Id, schema.Version);
         Assert.Equal(FormDefinitionStatus.Published, stored.Status);
-        Assert.Equal(IdentityRef.System, stored.Owner);
+        Assert.Equal(new IdentityRef("system", "__sunfish"), stored.Owner);
         Assert.Equal(schema.SchemaRef, stored.SchemaRef);
         Assert.Equal(schema.Overlay, stored.Overlay);
         Assert.Equal(Now, stored.CreatedAt);
