@@ -12,7 +12,7 @@ import {blazorParameters, blueprintErrors, buildBlueprint, describeExpected, loa
 
 // Oracles: literal sources written here, literal values read off the conformance fixtures
 // (conformance/hlp.ui.card/fixtures.yaml card.defaults, conformance/hlp.ui.chart interface errors),
-// and the pilot's two authored blueprint.json files. Nothing is read back from the generator's own output.
+// the Scheduler interface's error codes and view values, and the authored blueprint.json files. Nothing is read back from the generator's own output.
 const root = resolve(import.meta.dirname, '../..')
 
 const valid = () => ({
@@ -106,10 +106,10 @@ test('a fixture expectation reads as one line', () => {
   assert.equal(describeExpected({semanticElements: ['h1', 'h2']}), 'semantic elements: h1, h2')
 })
 
-test('the pilot blueprints are Card and Chart, and both validate against the repository', () => {
+test('the authored blueprints are Card, Chart and Scheduler, and each validates against the repository', () => {
   const authored = readdirSync(resolve(root, 'specs/modules/ui'))
     .filter(id => existsSync(resolve(root, 'specs/modules/ui', id, 'blueprint.json'))).sort()
-  assert.deepEqual(authored, ['hlp.ui.card', 'hlp.ui.chart'])
+  assert.deepEqual(authored, ['hlp.ui.card', 'hlp.ui.chart', 'hlp.ui.scheduler'])
   for (const moduleId of authored) assert.deepEqual(loadBlueprint(root, moduleId).errors, [], moduleId)
 })
 
@@ -155,6 +155,21 @@ test('the generated Chart blueprint carries the interface refusals and the quali
   assert.deepEqual(legend, {name: 'ShowLegend', type: 'bool', values: [], required: false, default: 'true'})
 })
 
+
+test('the generated Scheduler blueprint carries the interface refusals and the view values of both lanes', () => {
+  const scheduler = buildBlueprint(root, 'hlp.ui.scheduler')
+  assert.deepEqual(scheduler.storyPrefix, {react: 'platform-scheduler-blueprint--', blazor: 'platform-scheduler-blueprint--'})
+  assert.deepEqual(scheduler.contract.errors.map(error => error.code),
+    ['invalid-event-range', 'duplicate-event-key', 'invalid-work-hours', 'invalid-work-day', 'invalid-view', 'invalid-recurrence', 'invalid-range', 'invalid-model-field'])
+  assert.deepEqual(scheduler.contract.required.react.map(entry => `${entry.symbol}.${entry.name}`), ['Scheduler.data'])
+  assert.deepEqual(scheduler.contract.required.blazor.map(entry => `${entry.symbol}.${entry.name}`), ['HarborlineScheduler.Data'])
+  const view = scheduler.api.react.find(part => part.symbol === 'Scheduler').props.find(prop => prop.name === 'defaultView')
+  assert.deepEqual(view, {name: 'defaultView', type: 'SchedulerViewType', values: ['day', 'week', 'month', 'agenda'], required: false, default: "'week'"})
+  const blazorView = scheduler.api.blazor.find(part => part.symbol === 'HarborlineScheduler').props.find(prop => prop.name === 'DefaultView')
+  assert.deepEqual(blazorView.values, ['Day', 'Week', 'Month', 'Agenda'])
+  assert.equal(scheduler.usage.scenario, 'scheduler.views-state')
+  assert.match(scheduler.usage.react, /^<Scheduler /)
+})
 
 test('IDs must be nonblank strings in every group', () => {
   for (const select of [b => b.parts[0], b => b.measure[0], b => b.specimens.states[0], b => b.specimens.variants[0], b => b.specimens.containers[0]]) {
