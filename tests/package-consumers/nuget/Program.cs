@@ -188,6 +188,16 @@ if (typeof(HarborlineChart).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineGantt).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineNumericTextBox).Assembly != typeof(HarborlineButton).Assembly)
     throw new InvalidOperationException("App-essential wave-03-05 Blazor UI surfaces are not packaged with the aggregate projection.");
+var packedWaffle = WaffleChartLayout.ComputeWaffle([new WaffleSegment("no_work_order", "No work order", 137, WaffleTone.Danger, WafflePattern.Dotted), new WaffleSegment("open", "Open", 64, WaffleTone.Warning), new WaffleSegment("not_started", "Not started", 712, WaffleTone.Neutral), new WaffleSegment("in_progress", "In progress", 87, WaffleTone.Info, WafflePattern.Hatched)]);
+if (typeof(HarborlineWaffleChart).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineWaffleChartField).Assembly != typeof(HarborlineButton).Assembly
+    || Enum.GetNames<WaffleTone>() is not ["Danger", "Warning", "Neutral", "Info", "Success", "Accent"]
+    || Enum.GetNames<WafflePattern>() is not ["Solid", "Hatched", "Dotted"]
+    || packedWaffle.Unit != 5
+    || packedWaffle.TotalCells != 200
+    || packedWaffle.Counts["open"] != 13
+    || typeof(HarborlineWaffleChart).GetProperty(nameof(HarborlineWaffleChart.SelectedKeyChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<string>))
+    throw new InvalidOperationException("Packed Waffle Chart surface changed.");
 if (Enum.GetNames<ChartMotion>() is not ["Host", "Disabled"]
     || Enum.GetNames<ChatMessageRole>() is not ["User", "Assistant", "System"]
     || Enum.GetNames<DataGridValueKind>() is not ["Text", "Number", "Date", "Boolean"]

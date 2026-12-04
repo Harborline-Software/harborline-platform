@@ -1,0 +1,7 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+<div class="@CombineClasses("hl-waffle-chart__header")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" @attributes="AdditionalAttributes">@ChildContent</div>
+@code {
+    /// <summary>HarborlineWaffleChartCount and the consumer's own words, such as "records by work status".</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,26 @@
+export {
+  computeWaffle,
+  WaffleChart,
+  WaffleChartCount,
+  WaffleChartEmpty,
+  WaffleChartField,
+  WaffleChartHeader,
+  WaffleChartLegend,
+  WaffleChartLegendItem,
+  WaffleChartUnitNote,
+} from './WaffleChart'
+export type {
+  WaffleChartCountProps,
+  WaffleChartEmptyProps,
+  WaffleChartFieldProps,
+  WaffleChartHeaderProps,
+  WaffleChartLegendItemProps,
+  WaffleChartLegendProps,
+  WaffleChartProps,
+  WaffleChartUnitNoteProps,
+  WaffleLayout,
+  WaffleOptions,
+  WafflePattern,
+  WaffleSegment,
+  WaffleTone,
+} from './WaffleChart'

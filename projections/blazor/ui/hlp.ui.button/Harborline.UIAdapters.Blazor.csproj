@@ -181,6 +181,9 @@
     <RazorComponent Include="../hlp.ui.chart/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chart/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.chart/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.waffle-chart/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.waffle-chart/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Content Include="../hlp.ui.waffle-chart/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
     <RazorComponent Include="../hlp.ui.numeric-text-box/**/*.razor" Link="Components/Forms/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.numeric-text-box/**/*.cs" Link="Components/Forms/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.numeric-text-box/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />

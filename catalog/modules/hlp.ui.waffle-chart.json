@@ -1,0 +1,58 @@
+{
+  "moduleId": "hlp.ui.waffle-chart",
+  "module": {
+    "interface": {
+      "path": "specs/modules/ui/hlp.ui.waffle-chart/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "interactive-component",
+    "presentation": {
+      "disposition": "visual"
+    },
+    "qualityProfile": {
+      "path": "specs/modules/ui/hlp.ui.waffle-chart/quality.yaml",
+      "revision": 1
+    },
+    "owner": "platform-ui",
+    "dependencies": [
+      "hlp.ui.default-strings",
+      "hlp.ui.locale-provider"
+    ],
+    "status": "gap-implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "unit scaling, largest-remainder rounding with no vanishing segment, and column choice repeated by every report and card that shows counts by category",
+        "tone tokens, status patterns, the figure's accessible name and data table, roving legend focus and selection dimming drifting between React and Blazor"
+      ]
+    },
+    "projections": {
+      "react": {
+        "role": "adapter",
+        "seam": "ui.waffle-chart.framework",
+        "path": "projections/react/ui/hlp.ui.waffle-chart",
+        "status": "conformant",
+        "packageContribution": "@harborline-software/ui-react",
+        "conformanceRunner": "conformance/hlp.ui.waffle-chart/runners/run-shared.mjs"
+      },
+      "blazor": {
+        "role": "adapter",
+        "seam": "ui.waffle-chart.framework",
+        "path": "projections/blazor/ui/hlp.ui.waffle-chart",
+        "status": "conformant",
+        "packageContribution": "Harborline.UIAdapters.Blazor",
+        "conformanceRunner": "conformance/hlp.ui.waffle-chart/runners/run-shared.mjs"
+      }
+    }
+  },
+  "seams": {
+    "ui.waffle-chart.framework": {
+      "status": "conformant",
+      "adapters": [
+        "react",
+        "blazor"
+      ]
+    }
+  }
+}
