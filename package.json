@@ -34,6 +34,7 @@
     "gates:affected": "node tooling/gates/select-affected.mjs",
     "gates:canaries": "bash tooling/gates/verify-canaries.sh",
     "gate:phase4": "node tooling/run-phase-4-gate.mjs",
-    "receipt:phase4": "node tooling/run-phase4-receipt.mjs"
+    "receipt:phase4": "node tooling/run-phase4-receipt.mjs",
+    "report:ui-projections": "node tooling/report-ui-projections.mjs"
   }
 }
