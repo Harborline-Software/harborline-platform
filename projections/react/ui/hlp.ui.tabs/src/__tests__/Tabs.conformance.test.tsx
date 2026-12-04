@@ -77,7 +77,10 @@ describe('Tabs shared fixtures', () => {
     expect(marks).toHaveLength(expected.marks)
     expect(marks.every(mark => mark.getAttribute('aria-hidden') === 'true')).toBe(expected.marksHidden)
     expect(marks.some(mark => mark.hasAttribute('aria-label'))).toBe(expected.marksNamed)
+    expect(marks.map(mark => mark.getAttribute('aria-label'))).toEqual(['Close Pilot', 'Close Meeting'])
+    expect(marks.every(mark => !screen.getByRole('tablist').contains(mark))).toBe(true)
     const button = screen.getByRole('button', { name: expected.closeButtonName })
+    expect(button).toHaveAccessibleName(expected.closeButtonName)
     expect(screen.getByRole('tablist').contains(button)).toBe(expected.closeButtonInsideTablist)
     expect(button.tabIndex).toBe(expected.closeButtonTabIndex)
     expect(tab('Meeting')).toHaveAttribute('aria-keyshortcuts', expected.keyshortcuts)
@@ -90,7 +93,6 @@ describe('Tabs shared fixtures', () => {
     }
     expect(closed).toEqual(expected.closed)
     expect(selected).toEqual(expected.selectedAfter)
-    expect(container.querySelectorAll('.hl-tabs__close-selected')).toHaveLength(expected.closeButtonsWhenSelectedNotClosable)
   })
 
   it('tabs.close-selected', () => {
@@ -120,7 +122,7 @@ describe('Tabs shared fixtures', () => {
     const { input, expected } = read('tabs.slots')
     const { container } = render(<Tabs items={input.items} label="Open tabs" leading={<button type="button">{input.leading}</button>} trailing={<button type="button">{input.trailing}</button>}>Body</Tabs>)
     const strip = container.querySelector('.hl-tabs__strip')!
-    const order = [...strip.children].map(child => child.classList.contains('hl-tabs__leading') ? 'leading' : child.classList.contains('hl-tabs__trailing') ? 'trailing' : child.getAttribute('role'))
+    const order = [...strip.children].map(child => child.classList.contains('hl-tabs__leading') ? 'leading' : child.classList.contains('hl-tabs__closes') ? 'closes' : child.classList.contains('hl-tabs__trailing') ? 'trailing' : child.getAttribute('role'))
     expect(order).toEqual(expected.order)
     expect(within(screen.getByRole('tablist')).queryAllByRole('button', { name: /^[+×]$/ })).toHaveLength(expected.slotsInsideTablist)
   })
@@ -165,7 +167,7 @@ describe('Tabs shared fixtures', () => {
       expect(document.activeElement).toBe(tab(expected.focused))
     }
     expect(onValueChange.mock.calls).toEqual(expected.emitted)
-    expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: expected.closeButtonName })).toHaveLength(1)
   })
 
   it('tabs.trailing-icon', () => {
@@ -175,7 +177,7 @@ describe('Tabs shared fixtures', () => {
     expect([...document.querySelectorAll('.hl-tabs__icon')].every(element => element.getAttribute('aria-hidden') === 'true')).toBe(expected.iconsHidden)
     expect(screen.getAllByRole('tab').map(element => element.textContent)).toEqual(expected.names)
     for (const name of expected.names) expect(tab(name)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: expected.closeButtonName })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: expected.closeButtonName })).toHaveLength(1)
   })
 
   it('tabs.shrink', () => {
@@ -252,7 +254,7 @@ describe('Tabs shared fixtures', () => {
       expect(container.querySelector('.hl-tabs')).toHaveAttribute('data-orientation', expected.dataOrientation)
       expect(screen.getAllByRole('tab').map(element => element.getAttribute('data-handled-keys'))).toEqual(expected.handledKeys)
       const strip = container.querySelector('.hl-tabs__strip')!
-      expect([...strip.children].map(child => child.classList.contains('hl-tabs__leading') ? 'leading' : child.classList.contains('hl-tabs__trailing') ? 'trailing' : child.getAttribute('role'))).toEqual(expected.order)
+      expect([...strip.children].map(child => child.classList.contains('hl-tabs__leading') ? 'leading' : child.classList.contains('hl-tabs__closes') ? 'closes' : child.classList.contains('hl-tabs__trailing') ? 'trailing' : child.getAttribute('role'))).toEqual(expected.order)
       tab('Tasks').focus()
       const focused: string[] = []
       const selected: string[] = []

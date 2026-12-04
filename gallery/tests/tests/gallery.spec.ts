@@ -4220,3 +4220,15 @@ for (const projection of ['react', 'blazor'] as const) {
     await context.close()
   })
 }
+
+for (const projection of ['react', 'blazor'] as const) {
+  test(`${projection} avatar gallery photo portraits load`, async ({ page }) => {
+    const index = projection === 'react' ? await reactIndex(page) : await blazorIndex(page)
+    await openStory(page, projection === 'react' ? reactBase : blazorBase, storyId(index, 'Platform/Avatar', 'Photo'))
+    const portraits = page.locator('[data-gallery-probe] img')
+    await expect(portraits).toHaveCount(4)
+    for (const portrait of await portraits.all()) {
+      await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+    }
+  })
+}

@@ -139,22 +139,17 @@
 .hl-tabs__trigger {
   align-items: center;
   background: none;
-  block-size: 100%;
   border: 0;
-  border-radius: inherit;
-  color: inherit;
   cursor: pointer;
   display: flex;
-  flex: 1;
   font: inherit;
   font-size: 12px;
   gap: 6px;
-  min-inline-size: 0;
   padding-block: 0;
   padding-inline: 10px;
 }
 
-.hl-tabs__tab[data-closable='true'] .hl-tabs__trigger { padding-inline-end: 4px; }
+.hl-tabs__tab[data-closable='true'] { padding-inline-end: 32px; }
 .hl-tabs__trigger:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
 
 .hl-tabs__icon {
@@ -168,7 +163,15 @@
   white-space: nowrap;
 }
 
+.hl-tabs__closes {
+  position: absolute;
+  overflow: clip;
+  pointer-events: none;
+}
+
 .hl-tabs__close {
+  position: absolute;
+  pointer-events: auto;
   align-items: center;
   background: none;
   block-size: 24px;
@@ -180,29 +183,13 @@
   flex: none;
   inline-size: 24px;
   justify-content: center;
-  margin-inline-end: 4px;
   padding: 0;
 }
 
 .hl-tabs__close:hover { background: var(--hl-tabs-hover); }
+.hl-tabs__close:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
 .hl-tabs__close svg { block-size: 12px; inline-size: 12px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.75; }
 
-/* The close button for the selected tab: a real button outside the tablist, for assistive technology
-   (touch screen readers included). It is not a tab stop and stays visually hidden until it has focus. */
-.hl-tabs__close-selected {
-  background: var(--hl-tabs-selected);
-  border: 1px solid var(--hl-tabs-line);
-  border-radius: 6px;
-  color: var(--hl-tabs-text);
-  cursor: pointer;
-  flex: none;
-  font: inherit;
-  font-size: 12px;
-  margin: 0 4px 4px;
-  padding: 2px 8px;
-}
-.hl-tabs__close-selected:not(:focus) { block-size: 1px; border: 0; clip-path: inset(50%); inline-size: 1px; margin: 0; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; }
-.hl-tabs__close-selected:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: 2px; }
 
 .hl-tabs__panel { min-block-size: 0; }
 .hl-tabs__panel:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
@@ -219,6 +206,6 @@
 @media (forced-colors: active) {
   .hl-tabs__tab[data-selected='true'] { box-shadow: none; outline: 1px solid CanvasText; }
   .hl-tabs__trigger:focus-visible,
-  .hl-tabs__close-selected:focus-visible,
+  .hl-tabs__close:focus-visible,
   .hl-tabs__panel:focus-visible { outline-color: Highlight; }
 }

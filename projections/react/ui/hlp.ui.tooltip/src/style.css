@@ -15,8 +15,7 @@
   position: relative;
 }
 /* The tooltip's own default trigger look. It never reaches a caller's element inside the wrapper:
-   the Blazor HarborlineTooltipTrigger carries it unless the caller supplies a Class, and a React
-   caller opts in with className="hl-tooltip__button". */
+   the Blazor trigger applies hl-tooltip__button by default; React callers opt in by class. */
 .hl-tooltip__button { background: var(--hl-tooltip-control); border: 1px solid var(--hl-tooltip-control-border); border-radius: var(--hl-radius-md, 0.375rem); color: var(--hl-tooltip-control-text); cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 600; min-block-size: 2.5rem; padding: 0.5rem 1rem; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
 .hl-tooltip__button:hover:not(:disabled) { background: var(--hl-tooltip-control-hover); }
 .hl-tooltip__button:active:not(:disabled) { background: color-mix(in srgb, var(--hl-tooltip-control-hover) 82%, var(--hl-tooltip-control-text)); }
@@ -35,7 +34,7 @@
   font-weight: 500;
   line-height: 1.35;
   inline-size: max-content;
-  max-inline-size: min(260px, calc(100vw - 16px));
+  max-inline-size: min(260px, calc(var(--hl-tooltip-viewport-width, 100vw) - 16px));
   overflow-wrap: break-word;
   padding: 0.5rem 0.75rem;
   pointer-events: none;
@@ -55,26 +54,26 @@
 .hl-tooltip__content[data-side='top'] {
   bottom: calc(100% + 0.375rem);
 }
-.hl-tooltip__content[data-side='top']::after { border-block-end: 1px solid var(--hl-tooltip-border); border-inline-end: 1px solid var(--hl-tooltip-border); inset-block-end: -0.3125rem; inset-inline-start: calc(50% - 0.25rem); }
+.hl-tooltip__content[data-side='top']::after { border-block-end: 1px solid var(--hl-tooltip-border); border-right: 1px solid var(--hl-tooltip-border); inset-block-end: -0.3125rem; left: calc(50% - 0.25rem); }
 
 .hl-tooltip__content[data-side='bottom'] {
   top: calc(100% + 0.375rem);
 }
-.hl-tooltip__content[data-side='bottom']::after { border-block-start: 1px solid var(--hl-tooltip-border); border-inline-start: 1px solid var(--hl-tooltip-border); inset-block-start: -0.3125rem; inset-inline-start: calc(50% - 0.25rem); }
+.hl-tooltip__content[data-side='bottom']::after { border-block-start: 1px solid var(--hl-tooltip-border); border-left: 1px solid var(--hl-tooltip-border); inset-block-start: -0.3125rem; left: calc(50% - 0.25rem); }
 
 .hl-tooltip__content[data-side='left'] {
   right: calc(100% + 0.375rem);
   top: 50%;
   transform: translateY(-50%);
 }
-.hl-tooltip__content[data-side='left']::after { border-block-start: 1px solid var(--hl-tooltip-border); border-inline-end: 1px solid var(--hl-tooltip-border); inset-block-start: calc(50% - 0.25rem); inset-inline-end: -0.3125rem; }
+.hl-tooltip__content[data-side='left']::after { border-block-start: 1px solid var(--hl-tooltip-border); border-right: 1px solid var(--hl-tooltip-border); inset-block-start: calc(50% - 0.25rem); right: -0.3125rem; }
 
 .hl-tooltip__content[data-side='right'] {
   left: calc(100% + 0.375rem);
   top: 50%;
   transform: translateY(-50%);
 }
-.hl-tooltip__content[data-side='right']::after { border-block-end: 1px solid var(--hl-tooltip-border); border-inline-start: 1px solid var(--hl-tooltip-border); inset-block-start: calc(50% - 0.25rem); inset-inline-start: -0.3125rem; }
+.hl-tooltip__content[data-side='right']::after { border-block-end: 1px solid var(--hl-tooltip-border); border-left: 1px solid var(--hl-tooltip-border); inset-block-start: calc(50% - 0.25rem); left: -0.3125rem; }
 
 [data-theme='dark'] .hl-tooltip__content,
 .hl-tooltip__content[data-theme='dark'] {

@@ -29,7 +29,7 @@ export function focus(element){element?.focus()}
 // against the trigger, then clamped 8px inside the viewport, as the Tooltip clamps its bubble.
 // Must match positionSurface in the React lane (fixture user-menu.viewport-contained).
 const margin=8
-export function position(trigger,surface,viewport,placement,alignment,rtl){const left=alignment==='center'?trigger.left+(trigger.right-trigger.left-surface.width)/2:(alignment==='inline-start')!==rtl?trigger.left:trigger.right-surface.width;const top=placement==='top'?trigger.top-margin-surface.height:trigger.bottom+margin;const clamp=(start,size,limit)=>Math.max(margin,Math.min(start,limit-margin-size));return{left:clamp(left,surface.width,viewport.width),top:clamp(top,surface.height,viewport.height)}}
+function position(trigger,surface,viewport,placement,alignment,rtl){const left=alignment==='center'?trigger.left+(trigger.right-trigger.left-surface.width)/2:(alignment==='inline-start')!==rtl?trigger.left:trigger.right-surface.width;const top=placement==='top'?trigger.top-margin-surface.height:trigger.bottom+margin;const clamp=(start,size,limit)=>Math.max(margin,Math.min(start,limit-margin-size));return{left:clamp(left,surface.width,viewport.width),top:clamp(top,surface.height,viewport.height)}}
 // Shows the surface as a manual popover (no ancestor's overflow clips the top layer) and keeps it placed
 // while open: on scroll, resize, a change of the surface's size, and a change of its placement or alignment
 // (re-rendered as data attributes). The closing render removes the surface, which takes it out of the top layer.

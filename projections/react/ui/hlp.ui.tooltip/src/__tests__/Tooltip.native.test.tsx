@@ -86,6 +86,11 @@ describe('Tooltip React projection', () => {
     expect(screen.getByRole('button', { name: 'Second' })).not.toHaveAttribute('aria-describedby')
   })
 
+  it('leaves a plain trigger without a default class', () => {
+    render(<Tooltip content="Details"><button type="button">Plain</button></Tooltip>)
+    expect(screen.getByRole('button', { name: 'Plain' })).not.toHaveAttribute('class')
+  })
+
   it('preserves ordinary trigger interaction', () => {
     const onClick = vi.fn()
     render(<Tooltip content="Details"><button onClick={onClick} type="button">Trigger</button></Tooltip>)
@@ -103,7 +108,7 @@ describe('Tooltip React projection', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     expect(css).toContain('--hl-tooltip-surface')
     expect(css).toContain('max-inline-size')
-    expect(css).toContain('inset-inline-start')
+    expect(css).toContain('border-right:')
     expect(css).toContain("[data-theme='dark'] .hl-tooltip__content")
     expect(css).toContain('@media (forced-colors: active)')
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
@@ -114,8 +119,18 @@ describe('Tooltip React projection', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     const bubble = css.match(/\.hl-tooltip__content \{([^}]*)\}/)![1]
     expect(bubble).toMatch(/(^|;|\s)inline-size: max-content;/)
-    expect(bubble).toContain('max-inline-size: min(260px, calc(100vw - 16px));')
+    expect(bubble).toContain('max-inline-size: min(260px, calc(var(--hl-tooltip-viewport-width, 100vw) - 16px));')
     expect(bubble).not.toContain('overflow-wrap: anywhere')
+  })
+
+  it('places side arrows on the physical edge in both text directions', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const left = css.match(/\.hl-tooltip__content\[data-side='left'\]::after \{([^}]*)\}/)![1]
+    const right = css.match(/\.hl-tooltip__content\[data-side='right'\]::after \{([^}]*)\}/)![1]
+    expect(left).toContain('right: -0.3125rem')
+    expect(left).toContain('border-right:')
+    expect(right).toContain('left: -0.3125rem')
+    expect(right).toContain('border-left:')
   })
 
   it('leaves the styling of the element inside the trigger wrapper alone', () => {
@@ -143,6 +158,7 @@ describe('Tooltip React projection', () => {
     for (const [name, translate] of Object.entries(expected)) {
       const { unmount } = render(<Tooltip className={name} content="Details" open><button type="button">Trigger</button></Tooltip>)
       expect(screen.getByRole('tooltip').style.translate).toBe(translate)
+      expect(screen.getByRole('tooltip').style.getPropertyValue('--hl-tooltip-viewport-width')).toBe('1024px')
       unmount()
     }
     vi.restoreAllMocks()

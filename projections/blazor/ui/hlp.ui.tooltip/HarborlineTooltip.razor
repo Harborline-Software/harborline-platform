@@ -119,7 +119,8 @@
     {
         if (connection is not { } open) return;
         connection = null;
-        try { await open.InvokeVoidAsync("dispose"); await open.DisposeAsync(); } catch (JSDisconnectedException) { }
+        try { await open.InvokeVoidAsync("dispose"); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
+        try { await open.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
     }
 
     public async ValueTask DisposeAsync()
@@ -129,8 +130,11 @@
         CancelPending();
         await ReleaseAsync();
         reference?.Dispose();
+        reference = null;
         if (module is null) return;
-        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        var imported = module;
+        module = null;
+        try { await imported.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
     }
 
     private void CancelPending() { pending?.Cancel(); pending?.Dispose(); pending = null; }

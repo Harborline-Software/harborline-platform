@@ -262,7 +262,7 @@ function assertNpmContributionTypeSurface(installed) {
     'select-field': ['SelectField', 'SelectFieldProps', 'SelectFieldSize', 'SelectOption'],
     switch: ['Switch', 'SwitchProps', 'SwitchSize'],
     toaster: ['Toaster', 'createToastService', 'ToastAction', 'ToastDefaults', 'ToastEntry', 'ToastOptions', 'ToastPosition', 'ToastService', 'ToastServiceOptions', 'ToastSnapshot', 'ToastVariant', 'ToasterProps', 'TrackAsyncMessages'],
-    tabs: ['Tabs', 'TabItem', 'TabsActivation', 'TabsProps'],
+    tabs: ['Tabs', 'TabItem', 'TabsActivation', 'TabsOrientation', 'TabsProps'],
     avatar: ['Avatar', 'avatarInitials', 'AvatarPresence', 'AvatarProps', 'AvatarSize'],
     stat: ['Stat', 'StatCaption', 'StatCaptionProps', 'StatDirection', 'StatLabel', 'StatPartProps', 'StatProps', 'StatSize', 'StatTone', 'StatTrend', 'StatValue'],
     'user-menu': ['UserMenu', 'userInitials', 'UserIdentity', 'UserMenuActionItem', 'UserMenuCustomItem', 'UserMenuItem', 'UserMenuLabels', 'UserMenuLinkItem', 'UserMenuProps', 'UserMenuSeparatorItem'],

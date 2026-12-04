@@ -13,27 +13,26 @@
                 @foreach (var item in Items)
                 {
                     var isSelected = item.Id == Selected?.Id;
-                    <div @key="item.Id" class="hl-tabs__tab" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")">
-                        <button @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__trigger" id="@TabId(item)"
+                    <button @key="item.Id" data-closable="@(item.Closable ? "true" : null)" data-selected="@(isSelected ? "true" : "false")" @ref="tabElements[item.Id]" type="button" role="tab" class="hl-tabs__tab hl-tabs__trigger" id="@TabId(item)"
                                 aria-selected="@(isSelected ? "true" : "false")" aria-controls="@PanelId" aria-keyshortcuts="@(item.Closable ? "Delete Backspace" : null)" data-handled-keys="@(item.Closable ? $"{HandledKeys} Delete Backspace" : HandledKeys)"
-                                tabindex="@(isSelected ? "0" : "-1")" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
+                                tabindex="@(item.Id == TabStop ? "0" : "-1")" @onfocus="() => focusedId = item.Id" @onblur="() => focusedId = null" @onclick="() => SelectAsync(item.Id)" @onkeydown="args => HandleKeyAsync(args, item)">
                             @if (item.Icon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.Icon</span> }
                             <span class="hl-tabs__label">@item.Label</span>
                             @if (item.TrailingIcon is not null) { <span class="hl-tabs__icon" aria-hidden="true">@item.TrailingIcon</span> }
                         </button>
-                        @if (item.Closable)
-                        {
-                            <button type="button" class="hl-tabs__close" tabindex="-1" aria-hidden="true" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault>
-                                <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg>
-                            </button>
-                        }
-                    </div>
+
                 }
             </div>
-        }
-        @if (Selected is { Closable: true } closable)
-        {
-            <button type="button" class="hl-tabs__close-selected" tabindex="-1" @onclick="() => CloseAsync(closable, false)">@CloseName(closable)</button>
+            <div class="hl-tabs__closes">
+                @for (var index = 0; index < Items.Count; index++)
+                {
+                    var item = Items[index];
+                    if (item.Closable)
+                    {
+                        <button @key="item.Id" type="button" class="hl-tabs__close" data-tab-index="@index" aria-label="@CloseName(item)" title="@CloseName(item)" @onclick="() => CloseAsync(item, true)" @onmousedown:preventDefault><svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6" /></svg></button>
+                    }
+                }
+            </div>
         }
         @if (Trailing is not null) { <div class="hl-tabs__trailing">@Trailing</div> }
     </div>
@@ -80,13 +79,15 @@
     private readonly Dictionary<string, ElementReference> tabElements = new(StringComparer.Ordinal);
     private ElementReference tabList;
     private string? ownValue;
+    private string? focusedId;
     private bool initialized, disposed;
     private IJSObjectReference? module, connection;
     private string? connectedId;
 
     private HarborlineTabItem? Selected => Items.FirstOrDefault(item => item.Id == (Value ?? ownValue)) ?? Items.FirstOrDefault();
+    private string? TabStop => Items.Any(item => item.Id == focusedId) ? focusedId : Selected?.Id;
     private string PanelId => $"{baseId}-panel";
-    private string TabId(HarborlineTabItem item) => $"{baseId}-tab-{item.Id}";
+    private string TabId(HarborlineTabItem item) => $"{baseId}-tab-{string.Concat(item.Id.Select(c => ((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture)))}";
     private string CloseName(HarborlineTabItem item) => (CloseLabel ?? DefaultCloseLabel)(item.Label);
 
     protected override void OnParametersSet()
@@ -131,7 +132,10 @@
             return;
         }
         var index = Items.ToList().IndexOf(item);
-        var rtl = !Vertical && (args.Key is "ArrowLeft" or "ArrowRight") && module is not null && await module.InvokeAsync<bool>("isRtl", tabList);
+        bool rtl;
+        try { rtl = !Vertical && (args.Key is "ArrowLeft" or "ArrowRight") && module is not null && await module.InvokeAsync<bool>("isRtl", tabList); }
+        catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) { return; }
         var next = args.Key == "Home" ? 0
             : args.Key == "End" ? Items.Count - 1
             : args.Key == Next ? (index + (rtl ? -1 : 1) + Items.Count) % Items.Count
@@ -139,8 +143,11 @@
             : -1;
         if (next < 0) return;
         var target = Items[next].Id;
+        focusedId = target;
         // Focus moves at once, before a slow selection callback completes.
-        if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync();
+        try { if (tabElements.TryGetValue(target, out var element)) await element.FocusAsync(); }
+        catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) { return; }
         if (Activation == TabsActivation.Automatic) await SelectAsync(target);
     }
 
@@ -169,8 +176,10 @@
     private async Task DisconnectAsync()
     {
         if (connection is null) return;
-        try { await connection.InvokeVoidAsync("dispose"); await connection.DisposeAsync(); } catch (JSDisconnectedException) { }
+        var open = connection;
         connection = null;
+        try { await open.InvokeVoidAsync("dispose"); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
+        try { await open.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
         connectedId = null;
     }
 
@@ -180,6 +189,8 @@
         disposed = true;
         await DisconnectAsync();
         if (module is null) return;
-        try { await module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        var imported = module;
+        module = null;
+        try { await imported.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
     }
 }

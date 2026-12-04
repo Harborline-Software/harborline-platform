@@ -11,6 +11,97 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('repositions close controls when the strip resizes', () => {
+    let resize: (target: Element) => void = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      targets = new Set<Element>()
+      constructor(callback: ResizeObserverCallback) { resize = target => { if (this.targets.has(target)) callback([], this as unknown as ResizeObserver) } }
+      observe(target: Element) { this.targets.add(target) }
+      disconnect() { this.targets.clear() }
+    })
+    try {
+      const { container } = render(<Tabs items={items} label="Open tabs" leading={<span>Leading</span>} />)
+      const strip = container.querySelector<HTMLElement>('.hl-tabs__strip')!
+      const list = screen.getByRole('tablist')
+      const layer = container.querySelector<HTMLElement>('.hl-tabs__closes')!
+      vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0 } as DOMRect)
+      vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 30, width: 100, height: 30 } as DOMRect)
+      resize(strip)
+      expect(layer.style.top).toBe('30px')
+    } finally { vi.unstubAllGlobals() }
+  })
+  it('does not reveal the selected tab when a strip slot changes', async () => {
+    const { container } = render(<Tabs items={items} label="Open tabs" leading={<span>Leading</span>} trailing={<span>Trailing</span>} />)
+    const list = screen.getByRole('tablist')
+    const tab = screen.getByRole('tab', { name: 'Tasks' })
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 100, top: 0, bottom: 30, width: 100, height: 30 } as DOMRect)
+    vi.spyOn(tab, 'getBoundingClientRect').mockReturnValue({ left: -40, right: -10, top: 0, bottom: 30, width: 30, height: 30 } as DOMRect)
+    const scroll = vi.fn()
+    list.scrollTo = scroll
+    await act(async () => {
+      container.querySelector('.hl-tabs__leading')!.append(document.createElement('span'))
+      container.querySelector('.hl-tabs__trailing')!.append(document.createElement('span'))
+    })
+    expect(scroll).not.toHaveBeenCalled()
+    await act(async () => { tab.append(document.createElement('span')) })
+    expect(scroll).toHaveBeenCalledOnce()
+  })
+  it('puts tabs directly in the tablist and uses one valid panel label reference', () => {
+    render(<Tabs items={[{ id: 'a b', label: 'A' }, { id: 'a%20b', label: 'B' }]} label="Open tabs">Body</Tabs>)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map(tab => tab.parentElement?.getAttribute('role'))).toEqual(['tablist', 'tablist'])
+    expect(tabs[0].id).not.toContain(' ')
+    expect(tabs[0].id).not.toBe(tabs[1].id)
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
+  })
+  it('renders distinct malformed UTF-16 ids and associates the panel', () => {
+    render(<Tabs items={[{ id: '\uD800', label: 'A' }, { id: '\uD801', label: 'B' }]} label="Open tabs">Body</Tabs>)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs[0].id).not.toBe(tabs[1].id)
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', tabs[0].id)
+  })
+  it('restores the selected tab stop after focus leaves', () => {
+    render(<><Tabs activation="manual" items={items} label="Open tabs">Body</Tabs><button>Outside</button></>)
+    const tasks = screen.getByRole('tab', { name: 'Tasks' })
+    const pilot = screen.getByRole('tab', { name: 'Pilot' })
+    fireEvent.focus(tasks)
+    fireEvent.keyDown(tasks, { key: 'ArrowRight' })
+    fireEvent.blur(pilot, { relatedTarget: screen.getByRole('button', { name: 'Outside' }) })
+    expect([tasks.tabIndex, pilot.tabIndex]).toEqual([0, -1])
+  })
+  it('selects and focuses the next tab on an arrow key', () => {
+    const onValueChange = vi.fn()
+    render(<Tabs items={items} label="Open tabs" onValueChange={onValueChange}>Body</Tabs>)
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Tasks' }), { key: 'ArrowRight' })
+    expect(screen.getByRole('tab', { name: 'Pilot' })).toHaveFocus()
+    expect(onValueChange).toHaveBeenCalledWith('pilot')
+  })
+  it('moves the roving tab stop with focus in RTL manual activation', () => {
+    render(<Tabs activation="manual" dir="rtl" items={items} label="Open tabs">Body</Tabs>)
+    const tasks = screen.getByRole('tab', { name: 'Tasks' })
+    const pilot = screen.getByRole('tab', { name: 'Pilot' })
+    tasks.focus()
+    fireEvent.keyDown(tasks, { key: 'ArrowLeft' })
+    expect(pilot).toHaveFocus()
+    expect([tasks.tabIndex, pilot.tabIndex]).toEqual([-1, 0])
+    expect(tasks).toHaveAttribute('aria-selected', 'true')
+  })
+  it('offers each close control to keyboard users without activating its tab', () => {
+    const onClose = vi.fn()
+    const onValueChange = vi.fn()
+    render(<Tabs items={items} label="Open tabs" onClose={onClose} onValueChange={onValueChange}>Body</Tabs>)
+    const close = screen.getByRole('button', { name: 'Close Pilot' })
+    expect(close.tabIndex).toBe(0)
+    fireEvent.click(close)
+    expect(onClose).toHaveBeenCalledWith('pilot')
+    expect(onValueChange).not.toHaveBeenCalled()
+  })
+  it('has one close control per closable tab when one is selected', () => {
+    render(<Tabs items={[{ id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting', closable: true }]} label="Open tabs">Body</Tabs>)
+    expect(screen.getAllByRole('button', { name: 'Close Pilot' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Close Meeting' })).toHaveLength(1)
+  })
+
   it('withholds the browser default only for the keys it handles, and stops no propagation', () => {
     const outer = vi.fn((event: React.KeyboardEvent) => event.defaultPrevented)
     render(<div onKeyDown={outer}><Tabs items={items} label="Open tabs">Body</Tabs></div>)
@@ -20,7 +111,7 @@ describe('Tabs React projection', () => {
 
   it('names the close button with the caller closeLabel', () => {
     render(<Tabs closeLabel={label => `Fermer ${label}`} defaultValue="pilot" items={items} label="Onglets">Body</Tabs>)
-    expect(screen.getByRole('button', { name: 'Fermer Pilot' })).toHaveClass('hl-tabs__close-selected')
+    expect(screen.getAllByRole('button', { name: 'Fermer Pilot' })).toHaveLength(1)
   })
 
   it('renders the item icon hidden from assistive technology', () => {

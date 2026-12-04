@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -21,13 +22,69 @@ public sealed class TooltipTests : BunitContext
     }
 
     [Fact]
-    public void DefaultTriggerCarriesTheTooltipButtonLookAndACallerClassReplacesIt()
+    public async Task CancellationDuringDisconnectStillDisposesTheConnection()
+    {
+        var connecting = new PendingReference("connect");
+        module.AddInvocationHandler(connecting);
+        var cancelled = new CancelledDisposalReference();
+        connecting.SetResult(cancelled);
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.ChildContent, Trigger()));
+        await cut.Instance.DisposeAsync();
+        Assert.True(cancelled.Disposed);
+    }
+
+    [Fact]
+    public async Task DisposingDuringConnectReleasesTheLateConnectionAndModuleOnce()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.ChildContent, Trigger()));
+        var imported = new AwaitingRegistration("connect");
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("connect"); i++) await Task.Delay(10);
+        Assert.Contains("connect", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        var late = new RecordingReference();
+        imported.Pending.SetResult(late);
+        await late.SettleAsync(2);
+        Assert.Equal(["dispose", "DisposeAsync"], late.Calls);
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalDisposesImportedModuleOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.ChildContent, Trigger()));
+        var imported = new RecordingReference();
+        importing.SetResult(imported);
+        await imported.SettleAsync(1);
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalReleasesEachInteropReferenceOnce()
+    {
+        var cut = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.DefaultOpen, true).Add(x => x.ChildContent, Trigger()));
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(["dispose", "DisposeAsync"], connection.Calls);
+    }
+
+    [Fact]
+    public void TriggerUsesDefaultStylingAndPreservesCallerClass()
     {
         var plain = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger()));
         Assert.Equal("hl-tooltip__button", plain.Find("button").GetAttribute("class"));
 
         var styled = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger("hl-icon-button")));
         Assert.Equal("hl-icon-button", styled.Find("button").GetAttribute("class"));
+
+        var unstyled = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger("")));
+        Assert.DoesNotContain("hl-tooltip__button", unstyled.Find("button").GetAttribute("class") ?? "");
     }
 
     [Fact]
