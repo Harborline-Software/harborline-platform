@@ -103,7 +103,7 @@ public sealed record ViewAdmissionRegisters(
 {
     /// <summary>
     /// Populates an empty host widget list from Helm through the interaction registry. A non-empty host list is checked
-    /// against Helm and retained unchanged. A missing widget or an inconsistent registry returning null refuses with
+    /// against Helm and snapshotted without adding widgets. A missing widget or an inconsistent registry returning null refuses with
     /// <see cref="ViewDefinitionCodes.WidgetUnknown"/>.
     /// </summary>
     public async ValueTask<ViewAdmissionRegisters> WithHelmWidgetsAsync(
@@ -113,13 +113,16 @@ public sealed record ViewAdmissionRegisters(
         ArgumentNullException.ThrowIfNull(interactions);
         if (Widgets.Count > 0)
         {
-            foreach (var widget in Widgets)
+            var configured = Widgets.ToArray();
+            for (var i = 0; i < configured.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var widget = configured[i];
                 if (helm.Resolve(widget.Widget) is null)
                     throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
+                configured[i] = SnapshotWidget(widget);
             }
-            return this;
+            return this with { Widgets = Array.AsReadOnly(configured) };
         }
         var widgets = new List<ViewWidgetDescriptor>();
         foreach (var widget in helm.Widgets)
@@ -128,11 +131,13 @@ public sealed record ViewAdmissionRegisters(
             var resolved = helm.Resolve(widget.Id)
                 ?? throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
             var descriptor = await interactions.ResolveWidgetAsync(resolved.Id, cancellationToken).ConfigureAwait(false) ?? new(resolved.Id, []);
-            widgets.Add(descriptor with { ParameterNames = Array.AsReadOnly(descriptor.ParameterNames.ToArray()) });
+            widgets.Add(SnapshotWidget(descriptor));
         }
         return this with { Widgets = Array.AsReadOnly(widgets.ToArray()) };
     }
 
+    private static ViewWidgetDescriptor SnapshotWidget(ViewWidgetDescriptor widget) =>
+        widget with { ParameterNames = Array.AsReadOnly(widget.ParameterNames.ToArray()) };
 }
 
 /// <summary>

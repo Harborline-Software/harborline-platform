@@ -61,6 +61,39 @@ public sealed class ViewDefinitionCatalogueTests
         Assert.NotNull(await shared.GetPublishedHeadAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue")));
     }
 
+    [Fact(DisplayName = "views-bound-5: authoring and store retain the configured host widget snapshot")]
+    public async Task ViewsBound5ConfiguredHelmWidgetListIsACompositionSnapshot()
+    {
+        var parameters = new List<string> { "measure" };
+        var configured = new List<ViewWidgetDescriptor> { new("helm.counter", parameters) };
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter"), new("helm.extra", "Extra")]);
+        var host = new EmptyInteractions();
+        var composed = await (ViewStores.Registers() with { Widgets = configured }).WithHelmWidgetsAsync(helm, host);
+        var (_, store) = ViewStores.Create(composed);
+        var authoring = ViewDefinitionAdmissionTests.AdmissionWith(new HelmViewInteractionRegistry(composed, host));
+
+        parameters.Clear();
+        configured.Clear();
+        configured.Add(new("helm.extra", []));
+
+        var draft = Draft();
+        var missingMeasure = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string>()) } };
+        var extra = draft with { Binding = draft.Binding with { Widget = new("helm.extra", new Dictionary<string, string>()) } };
+        foreach (var (candidate, code) in new[] { (missingMeasure, "view_definition.widget_parameter_missing"), (extra, "view_definition.widget_unknown") })
+        {
+            var authoringRefusal = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await authoring.ValidateAsync(candidate));
+            Assert.Contains(authoringRefusal.Refusals, refusal => refusal.Code == code);
+            var storeRefusal = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.SaveDraftAsync(Document(candidate), 0, code));
+            Assert.Contains(storeRefusal.Refusals, refusal => refusal.Code == code);
+        }
+
+        var known = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string> { ["measure"] = "work.count" }) } };
+        await authoring.ValidateAsync(known);
+        await store.SaveDraftAsync(Document(known), 0, "known-host");
+        await store.PublishAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue"), "1.0.0", 1, "publish-host");
+        Assert.NotNull(await store.GetPublishedHeadAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue")));
+    }
+
     [Fact]
     public async Task HelmCompositionRefusesRegistryThatCannotResolveItsOwnWidget()
     {
