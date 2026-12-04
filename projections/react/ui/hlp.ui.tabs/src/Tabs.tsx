@@ -61,8 +61,8 @@ function watchOverflow(list: HTMLElement) {
     if (!strip || !(layer instanceof HTMLElement)) return
     const viewport = list.getBoundingClientRect()
     const parent = strip.getBoundingClientRect()
-    layer.style.left = `${viewport.left - parent.left}px`
-    layer.style.top = `${viewport.top - parent.top}px`
+    layer.style.left = `${viewport.left - parent.left - strip.clientLeft}px`
+    layer.style.top = `${viewport.top - parent.top - strip.clientTop}px`
     layer.style.width = `${viewport.width}px`
     layer.style.height = `${viewport.height}px`
     const rtl = getComputedStyle(list).direction === 'rtl'
