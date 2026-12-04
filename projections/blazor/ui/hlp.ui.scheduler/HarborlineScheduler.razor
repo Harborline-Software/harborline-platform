@@ -459,11 +459,12 @@
       catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
     }
   }
+  // A trailing year goes with its quoted connector and suffix (es-ES "d 'de' MMMM 'de' yyyy", ru-RU "yyyy 'г'.").
   // ponytail: short forms derived from the culture's own long-date and month-day patterns, so field order follows
   // the culture; the pinned CLDR table (T-1319/calendar-grid) replaces these with real skeleton patterns.
   private string ShortMonthDay => Abbreviated(Culture.DateTimeFormat.MonthDayPattern);
   private string MediumDate => Abbreviated(Regex.Replace(Culture.DateTimeFormat.LongDatePattern, @"dddd[\s,،]*|[\s,،]*dddd", string.Empty)).Trim();
-  private string DayHeading => Abbreviated(Regex.Replace(Culture.DateTimeFormat.LongDatePattern.Replace("dddd", "ddd", StringComparison.Ordinal), @"[\s,،]*y+年?|\s*g+", string.Empty)).Trim();
+  private string DayHeading => Abbreviated(Regex.Replace(Culture.DateTimeFormat.LongDatePattern.Replace("dddd", "ddd", StringComparison.Ordinal), @"[\s,،]*('[^']*'\s*)?y+年?(\s*('[^']*'|[^\s'dMyHhmsfgtz]+))*\s*$|[\s,،]*y+年?|\s*g+", string.Empty)).Trim();
   private static string Abbreviated(string pattern) => pattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
   private static DateTimeOffset WeekStart(DateTimeOffset value) => new(value.Date.AddDays(-(int)value.DayOfWeek), value.Offset);
   private static bool SameDay(DateTimeOffset left, DateTimeOffset right) => left.Year == right.Year && left.Month == right.Month && left.Day == right.Day;

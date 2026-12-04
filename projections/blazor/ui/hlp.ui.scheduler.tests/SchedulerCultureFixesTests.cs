@@ -59,6 +59,13 @@ public sealed class SchedulerCultureFixesTests : BunitContext
         Assert.Matches(new Regex(@"^\S+, 11\. \S+$"), cut.FindAll(".hl-scheduler__day-heading")[2].TextContent);
     }
 
+    [Theory]
+    [InlineData("es-ES", @"^\S+, 11 de \S+$")]
+    [InlineData("pt-BR", @"^\S+, 11 de \S+$")]
+    [InlineData("ru-RU", @"^\S+, 11 \S+$")]
+    public void DayHeadingsDropTheYearWithItsConnector(string locale, string heading) =>
+        Assert.Matches(new Regex(heading), RenderIn(locale, SchedulerViewType.Week).FindAll(".hl-scheduler__day-heading")[2].TextContent);
+
     [Fact]
     public void AgendaDatePutsTheDayBeforeTheMonthInGerman()
     {
