@@ -20,7 +20,29 @@ public sealed class WaffleChartTests : BunitContext
         new("open", "Open", 1, WaffleTone.Warning),
     ];
 
-    public WaffleChartTests() => JSInterop.Mode = JSRuntimeMode.Loose;
+    private readonly BunitJSModuleInterop legendModule;
+
+    public WaffleChartTests()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        legendModule = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/waffle-chart.js");
+    }
+
+    [Theory]
+    [InlineData(true, "ltr", "ArrowLeft")]
+    [InlineData(false, "rtl", "ArrowRight")]
+    public void PhysicalArrowFollowsClientDirectionRatherThanLocale(bool cssRtl, string localeDirection, string key)
+    {
+        legendModule.Setup<bool>("isRtl", _ => true).SetResult(cssRtl);
+        WaffleSegment[] segments = [.. Two, new("waiting", "Waiting", 1, WaffleTone.Neutral)];
+        var cut = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "en-US").Add(x => x.Direction, localeDirection)
+            .AddChildContent<HarborlineWaffleChart>(c => c.Add(x => x.Segments, segments).Add(x => x.Label, "Records")
+                .Add(x => x.SelectedKeyChanged, (string? _) => { })
+                .AddChildContent<HarborlineWaffleChartLegend>(l => l.Add(x => x.Label, "Status"))));
+        var pills = cut.FindAll(".hl-waffle-chart__legend-item");
+        pills[0].KeyDown(new KeyboardEventArgs { Key = key });
+        Assert.Equal(new[] { "-1", "0", "-1" }, cut.FindAll(".hl-waffle-chart__legend-item").Select(pill => pill.GetAttribute("tabindex")).ToArray());
+    }
 
     [Fact]
     public void SpanishExtensionPreservesDistinctHostNumberFormatting()
@@ -166,8 +188,18 @@ public sealed class WaffleChartTests : BunitContext
                 return;
             }
             case "waffle-chart.property":
+            {
                 Assert.Equal(expected.GetProperty("holds").GetBoolean(), PropertyHolds(input.GetProperty("seed").GetUInt32(), input.GetProperty("iterations").GetInt32()));
+                var boundary = input.GetProperty("singletonBoundary");
+                var want = expected.GetProperty("singletonBoundary");
+                var singletons = Enumerable.Range(0, boundary.GetProperty("categories").GetInt32())
+                    .Select(i => new WaffleSegment($"boundary{i}", "Category", 1, WaffleTone.Neutral)).ToArray();
+                var layout = WaffleChartLayout.ComputeWaffle(singletons, maxCells: boundary.GetProperty("maxCells").GetInt32());
+                Assert.Equal(want.GetProperty("unit").GetInt64(), layout.Unit);
+                Assert.Equal(want.GetProperty("totalCells").GetInt32(), layout.TotalCells);
+                Assert.Equal(singletons.SelectMany(segment => Enumerable.Repeat(segment.Key, want.GetProperty("cellsPerCategory").GetInt32())), layout.Cells);
                 return;
+            }
             case "waffle-chart.empty":
             {
                 var segments = Segments(input.GetProperty("segments"));
@@ -226,6 +258,7 @@ public sealed class WaffleChartTests : BunitContext
                 selected.FindAll(".hl-waffle-chart__legend-item")[Array.IndexOf(Strings(expected.GetProperty("selectedTabStops")), "0")].Click();
                 selected.Render(p => p.Add(x => x.SelectedKey, null));
                 Assert.Equal(Strings(expected.GetProperty("deselectTabStops")), selected.FindAll(".hl-waffle-chart__legend-item").Select(pill => pill.GetAttribute("tabindex")).ToArray());
+                legendModule.Setup<bool>("isRtl", _ => true).SetResult(true);
                 var rtl = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "ar-SA").Add(x => x.Direction, "rtl")
                     .AddChildContent<HarborlineWaffleChart>(c => c.Add(x => x.Segments, segments).Add(x => x.Label, "Records").Add(x => x.SelectedKeyChanged, (string? _) => { })
                         .AddChildContent<HarborlineWaffleChartLegend>(l => l.Add(x => x.Label, "Status"))));

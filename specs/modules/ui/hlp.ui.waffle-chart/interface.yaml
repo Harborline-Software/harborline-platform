@@ -14,7 +14,7 @@
     "unitSteps": [1, 2, 5, 10, 20, 50, 100]
   },
   "invariants": [
-    "The consumer supplies segments {key, label, value, tone, pattern?}; their order is the fill order and the legend order. Keys are unique; values are integers >= 0; unit is an integer >= 1 (default 1); columns is a positive integer or auto (default); maxCells defaults to 200; total overrides only the headline count.",
+    "The consumer supplies segments {key, label, value, tone, pattern?}; their order is the fill order and the legend order. Keys are unique; values are integers >= 0; unit is an integer >= 1 (default 1); columns is a positive integer or auto (default); maxCells defaults to 200 and bounds the scaling target, not the final cell count; total overrides only the headline count.",
     "computeWaffle(segments, unit, columns, maxCells, containerWidth) is pure and is the only layout rule: if ceil(sum / unit) exceeds maxCells, unit rises to the smallest step at or above it in 1, 2, 5, 10, 20, 50, 100 and so on (each decade times 1, 2, 5) that brings the cells within maxCells.",
     "Cells per segment are floor(value / unit) plus one for the segments with the largest remainders (earlier segment first on ties) until they sum to ceil(sum / unit). A segment with value > 0 never gets zero cells: it takes one from the segment with the most cells (fewest remainder, then latest, on ties); only if no segment has two cells does the cell total rise to the number of non-zero segments.",
     "Columns auto are 10 when the chart is 360px wide or narrower and 20 above; above 360px, 10 is used instead when it divides the cell total and 20 does not. The renderer sets both counts and a container query picks one, so the chart never reads the viewport.",
@@ -34,7 +34,7 @@
     { "code": "waffle-chart-invalid-value", "when": "A value is negative or not an integer." },
     { "code": "waffle-chart-invalid-unit", "when": "The unit, columns or maxCells is not a positive integer." }
   ],
-  "performance": { "operation": "O(cells + segments log segments); cells are capped by maxCells" },
+  "performance": { "operation": "O(cells + segments log segments); the scale target is at most maxCells, and the final count is at most the greater of maxCells and the number of positive-value segments" },
   "presentation": { "disposition": "required", "gallery": "gallery/scenarios/hlp.ui.waffle-chart.json" },
   "cases": [
     { "id": "waffle-chart.eleven" },

@@ -112,6 +112,14 @@ describe('WaffleChart shared fixtures', () => {
         && segments.every(segment => (segment.value > 0) === (layout.counts[segment.key] > 0))
     }
     expect(holds).toBe(expected.holds)
+    // The next category beyond maxCells still gets one cell after unit scaling.
+    const boundary = input.singletonBoundary as { categories: number; maxCells: number }
+    const want = expected.singletonBoundary as { unit: number; totalCells: number; cellsPerCategory: number }
+    const singletons = Array.from({ length: boundary.categories }, (_, i): WaffleSegment => ({ key: `boundary${i}`, label: 'Category', value: 1, tone: 'neutral' }))
+    const layout = computeWaffle(singletons, { maxCells: boundary.maxCells })
+    expect(layout.unit).toBe(want.unit)
+    expect(layout.totalCells).toBe(want.totalCells)
+    expect(layout.cells).toEqual(singletons.flatMap(segment => Array<string>(want.cellsPerCategory).fill(segment.key)))
   })
 
   it('waffle-chart.empty', () => {

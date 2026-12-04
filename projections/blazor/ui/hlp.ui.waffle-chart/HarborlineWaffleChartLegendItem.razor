@@ -17,9 +17,25 @@ else
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private ElementReference pill;
+    private (HarborlineWaffleChartLegend Legend, string Key)? registration;
 
     protected override void OnAfterRender(bool firstRender)
     {
-        if (Chart.Selectable) Legend?.Register(Segment.Key, pill);
+        if (registration is { } current && (!Chart.Selectable || !ReferenceEquals(current.Legend, Legend) || current.Key != Segment.Key))
+            ClearRegistration();
+        if (!Chart.Selectable || Legend is null) return;
+        Legend.Register(Segment.Key, this, pill);
+        registration = (Legend, Segment.Key);
+    }
+
+    private void ClearRegistration()
+    {
+        if (registration is { } current) current.Legend.Unregister(current.Key, this);
+        registration = null;
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) ClearRegistration();
+        base.Dispose(disposing);
     }
 }

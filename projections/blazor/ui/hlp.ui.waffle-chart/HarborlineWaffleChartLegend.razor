@@ -11,7 +11,6 @@
 </CascadingValue>
 @code {
     [CascadingParameter] private HarborlineWaffleChart Chart { get; set; } = default!;
-    [CascadingParameter] private Harborline.UIAdapters.Blazor.Localization.HarborlineLocaleContext? Locale { get; set; }
     /// <summary>The group's accessible name, such as "Select a work status".</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
     /// <summary>Renders each segment; defaults to a HarborlineWaffleChartLegendItem.</summary>
@@ -19,7 +18,7 @@
 
     // The moved or pressed tab stop holds under the selection it expects; once the selection differs, the selected pill (else the first) is the tab stop.
     private (string Key, string? Under)? focused;
-    private readonly Dictionary<string, ElementReference> pills = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (HarborlineWaffleChartLegendItem Owner, ElementReference Target)> pills = new(StringComparer.Ordinal);
 
     internal string? Active
     {
@@ -31,7 +30,12 @@
         }
     }
 
-    internal void Register(string key, ElementReference pill) => pills[key] = pill;
+    internal void Register(string key, HarborlineWaffleChartLegendItem owner, ElementReference pill) => pills[key] = (owner, pill);
+
+    internal void Unregister(string key, HarborlineWaffleChartLegendItem owner)
+    {
+        if (pills.TryGetValue(key, out var entry) && ReferenceEquals(entry.Owner, owner)) pills.Remove(key);
+    }
 
     internal async Task Press(string key)
     {
@@ -39,19 +43,44 @@
         await Chart.Select(key);
     }
 
-    internal async Task KeyDown(string key, KeyboardEventArgs args)
+    // A server-backed circuit can be re-entered during JS interop. Queue moves so a later
+    // key cannot overtake the current direction read or focus operation.
+    private Task navigation = Task.CompletedTask;
+
+    internal Task KeyDown(string key, KeyboardEventArgs args)
     {
-        if (args.AltKey || args.CtrlKey || args.MetaKey || args.ShiftKey) return;
-        var pressed = args.Key;
-        var keys = Chart.Segments.Select(segment => segment.Key).ToList();
-        var index = keys.IndexOf(key);
-        var rtl = string.Equals(Locale?.Direction, "rtl", StringComparison.OrdinalIgnoreCase);
-        int? step = pressed switch { "ArrowRight" => rtl ? -1 : 1, "ArrowLeft" => rtl ? 1 : -1, "ArrowDown" => 1, "ArrowUp" => -1, _ => null };
-        var to = pressed == "Home" ? 0 : pressed == "End" ? keys.Count - 1 : step is { } delta ? (index + delta + keys.Count) % keys.Count : -1;
-        if (to < 0) return;
-        focused = (keys[to], Chart.SelectedKey);
-        StateHasChanged();
-        if (pills.TryGetValue(keys[to], out var target)) await target.FocusAsync();
+        if (args.AltKey || args.CtrlKey || args.MetaKey || args.ShiftKey
+            || args.Key is not ("ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown" or "Home" or "End"))
+            return Task.CompletedTask;
+        return navigation = NavigateAfterAsync(navigation, key, args.Key);
+    }
+
+    private async Task NavigateAfterAsync(Task previous, string key, string pressed)
+    {
+        try { await previous; }
+        catch (JSException) { } // A subsequent key can still be handled after an interop error.
+        if (disposed || !Chart.Selectable) return;
+        try
+        {
+            var rtl = false;
+            if (pressed is "ArrowLeft" or "ArrowRight")
+            {
+                if (module is null) return; // No direction guess while the interactive bridge connects.
+                rtl = await module.InvokeAsync<bool>("isRtl", legendElement);
+            }
+            if (disposed || !Chart.Selectable) return;
+            var keys = Chart.Segments.Select(segment => segment.Key).ToList();
+            var index = keys.IndexOf(key);
+            if (index < 0) return;
+            int? step = pressed switch { "ArrowRight" => rtl ? -1 : 1, "ArrowLeft" => rtl ? 1 : -1, "ArrowDown" => 1, "ArrowUp" => -1, _ => null };
+            var to = pressed == "Home" ? 0 : pressed == "End" ? keys.Count - 1 : step is { } delta ? (index + delta + keys.Count) % keys.Count : -1;
+            if (to < 0) return;
+            focused = (keys[to], Chart.SelectedKey);
+            StateHasChanged();
+            if (pills.TryGetValue(keys[to], out var target)) await target.Target.FocusAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
     private ElementReference legendElement;
     private IJSObjectReference? module;

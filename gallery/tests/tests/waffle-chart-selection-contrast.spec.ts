@@ -100,19 +100,28 @@ test('Waffle Chart Blazor bridge cancels navigation only and cleans up each lege
   await page.setContent(`<style>html { scroll-behavior: auto; } .space { height: 1700px; }</style>
 <div class="space"></div>
 <div id="first" class="hl-waffle-chart__legend">${pill('Open')}</div>
-<div id="second" class="hl-waffle-chart__legend">${pill('Waiting')}</div>
+<div dir="rtl"><div id="second" class="hl-waffle-chart__legend">${pill('Waiting')}</div></div>
 <button id="outside">Continue</button><div class="space"></div>`)
   const bridge = read('projections/blazor/ui/hlp.ui.waffle-chart/wwwroot/waffle-chart.js')
   await page.evaluate(async bridge => {
     const url = URL.createObjectURL(new Blob([bridge], { type: 'text/javascript' }))
     try {
-      const { connect } = await import(url)
-      for (const legend of document.querySelectorAll('.hl-waffle-chart__legend')) {
+      const { connect, isRtl } = await import(url)
+      for (const legend of document.querySelectorAll<HTMLElement>('.hl-waffle-chart__legend')) {
+        const initial = isRtl(legend)
+        legend.setAttribute('data-tested-initial-rtl', String(initial))
+        legend.style.direction = initial ? 'ltr' : 'rtl'
+        legend.setAttribute('data-tested-inline-rtl', String(isRtl(legend)))
+        legend.style.removeProperty('direction')
         const connection = connect(legend)
         legend.addEventListener('dispose-legend', connection.dispose, { once: true })
       }
     } finally { URL.revokeObjectURL(url) }
   }, bridge)
+  await expect(page.locator('#first')).toHaveAttribute('data-tested-initial-rtl', 'false')
+  await expect(page.locator('#first')).toHaveAttribute('data-tested-inline-rtl', 'true')
+  await expect(page.locator('#second')).toHaveAttribute('data-tested-initial-rtl', 'true')
+  await expect(page.locator('#second')).toHaveAttribute('data-tested-inline-rtl', 'false')
   const first = page.locator('#first button')
   await first.focus()
   const scroll = await page.evaluate(() => scrollY)

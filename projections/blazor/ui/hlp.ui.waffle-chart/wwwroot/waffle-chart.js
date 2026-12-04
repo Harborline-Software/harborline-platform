@@ -2,6 +2,8 @@
 // Limit synchronous cancellation to the unmodified keys this legend handles.
 const navigation = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'])
 
+export const isRtl = legend => getComputedStyle(legend).direction === 'rtl'
+
 export function connect(legend) {
   const onKeyDown = event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !navigation.has(event.key)) return
