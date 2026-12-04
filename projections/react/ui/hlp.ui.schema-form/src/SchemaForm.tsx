@@ -27,8 +27,11 @@ import type {
   SchemaFormStrings,
 } from './SchemaForm.types'
 import { useFormRuleGraph } from './useFormRuleGraph'
+import { RecordCreateContext } from './RecordCreateContext'
 
 const DEFAULT_STRINGS: SchemaFormStrings = {
+  recordCreate: "Create {kind} '{text}'",
+  recordCreatePrerequisite: "No {kind} you can see matches '{text}'. Creating {indefiniteKind} needs permission you don't have.",
   submit: 'Submit',
   submitting: 'Submitting…',
   errorSummaryTitle: 'Please fix the following errors',
@@ -699,8 +702,11 @@ export function SchemaForm({
   onBlockAction,
   validation: hostValidation,
   actionState,
+  recordCreateCapabilities,
+  onRecordCreate,
 }: SchemaFormProps) {
   const copy = React.useMemo(() => ({ ...DEFAULT_STRINGS, ...strings }), [strings])
+  const recordCreate = React.useMemo(() => ({ recordCreateCapabilities, onRecordCreate }), [recordCreateCapabilities, onRecordCreate])
   const registry = React.useMemo<ControlRegistry>(() => ({
     ...DEFAULT_CONTROLS,
     ...controls,
@@ -840,7 +846,7 @@ export function SchemaForm({
     <PlacementContext.Provider value={placement.byTarget}>
     <ControlRegistryContext.Provider value={registry}>
       <FormValueStoreContext.Provider value={valueStore}>
-        <form
+        <RecordCreateContext.Provider value={recordCreate}><form
           aria-label={title || undefined}
           className={cn('hl-schema-form', className)}
           dir={RTL_PRIMARY_SUBTAGS.has(localeChain[0]?.split('-')[0]?.toLocaleLowerCase() ?? '') ? 'rtl' : undefined}
@@ -904,7 +910,7 @@ export function SchemaForm({
             {submitting ? copy.submitting : copy.submit}
           </Button>
         ) : null}
-        </form>
+        </form></RecordCreateContext.Provider>
       </FormValueStoreContext.Provider>
     </ControlRegistryContext.Provider>
     </PlacementContext.Provider>
