@@ -75,6 +75,14 @@
         "app-shell.switchers"
       ]
     },
+    "hlp.ui.avatar": {
+      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
+      "uncompared": [
+        "avatar.content",
+        "avatar.photo",
+        "avatar.sizes"
+      ]
+    },
     "hlp.ui.badge": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
@@ -88,7 +96,10 @@
       "uncompared": [
         "breadcrumb.content",
         "breadcrumb.defaults",
-        "breadcrumb.navigation"
+        "breadcrumb.leading",
+        "breadcrumb.leading-icon",
+        "breadcrumb.navigation",
+        "breadcrumb.separator"
       ]
     },
     "hlp.ui.button": {
@@ -583,17 +594,6 @@
         "stat.metric-tiles"
       ]
     },
-    "hlp.ui.switch-field": {
-      "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
-      "uncompared": [
-        "switch-field.activation-states",
-        "switch-field.appearance-replacement",
-        "switch-field.content",
-        "switch-field.controlled-form",
-        "switch-field.locale-ar",
-        "switch-field.locale-pseudo"
-      ]
-    },
     "hlp.ui.switch": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
@@ -607,6 +607,17 @@
         "switch.states"
       ]
     },
+    "hlp.ui.switch-field": {
+      "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
+      "uncompared": [
+        "switch-field.activation-states",
+        "switch-field.appearance-replacement",
+        "switch-field.content",
+        "switch-field.controlled-form",
+        "switch-field.locale-ar",
+        "switch-field.locale-pseudo"
+      ]
+    },
     "hlp.ui.table": {
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
@@ -614,6 +625,17 @@
         "table.density",
         "table.reflow",
         "table.semantic"
+      ]
+    },
+    "hlp.ui.tabs": {
+      "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
+      "uncompared": [
+        "tabs.content",
+        "tabs.icons",
+        "tabs.shrinking",
+        "tabs.strip",
+        "tabs.too-many",
+        "tabs.vertical-strip"
       ]
     },
     "hlp.ui.text-area": {
@@ -657,6 +679,7 @@
       "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
       "uncompared": [
         "tooltip.content",
+        "tooltip.icon-trigger",
         "tooltip.interaction",
         "tooltip.lifecycle"
       ]

@@ -228,10 +228,12 @@ test('a multi-line union with leading pipes is read, in both lanes', () => {
 // this file warns about twice.
 test('schema-form derives its states from the lane that declares them, not a lane disagreement', () => {
   const derivation = deriveStateSet(platformRoot, 'hlp.ui.schema-form')
-  assert.deepEqual(derivation.blazor, ['error', 'loading'])
+  // T-1317 G5 adds the intent action state (Disabled, Busy) to the Blazor enum; the React lane keeps it
+  // inline on the actionState prop, so it still declares no standalone union of its own.
+  assert.deepEqual(derivation.blazor, ['disabled', 'error', 'loading'])
   assert.equal(derivation.react, null, 'the React lane declares no union of its own; null says unread, [] would claim stateless')
   assert.equal(derivation.laneAgreement, null)
-  assert.deepEqual(derivation.derived, ['error', 'loading'])
+  assert.deepEqual(derivation.derived, ['disabled', 'error', 'loading'])
   assert.notEqual(stateCompletenessVerdict(derivation, [], null, [], deriveModeSet(platformRoot, 'hlp.ui.schema-form'))[0], 'FAIL')
 })
 

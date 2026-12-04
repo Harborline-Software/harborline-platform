@@ -169,6 +169,9 @@ public static class FormDefinitionCodes
     /// in <see cref="Models.HarborlineOverlay.Sections"/> (or is missing entirely).</summary>
     public const string BlocksActionUnknownSection = "form.blocks.action_unknown_section";
 
+    /// <summary>An <c>intent</c> action names no host intent (T-1317, forms contract revision 10).</summary>
+    public const string BlocksActionMissingIntent = "form.blocks.action_missing_intent";
+
     // ── Layout intents (F-23) — fail-closed zone/intent invariants ───────────────
 
     /// <summary>A layout's <c>CollapseBelow</c> token is outside

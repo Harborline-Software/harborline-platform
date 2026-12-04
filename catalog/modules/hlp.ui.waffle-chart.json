@@ -30,7 +30,7 @@
     "projections": {
       "react": {
         "role": "adapter",
-        "seam": "ui.avatar.framework",
+        "seam": "ui.waffle-chart.framework",
         "path": "projections/react/ui/hlp.ui.waffle-chart",
         "status": "conformant",
         "packageContribution": "@harborline-software/ui-react",
@@ -38,7 +38,7 @@
       },
       "blazor": {
         "role": "adapter",
-        "seam": "ui.avatar.framework",
+        "seam": "ui.waffle-chart.framework",
         "path": "projections/blazor/ui/hlp.ui.waffle-chart",
         "status": "conformant",
         "packageContribution": "Harborline.UIAdapters.Blazor",
@@ -47,7 +47,7 @@
     }
   },
   "seams": {
-    "ui.avatar.framework": {
+    "ui.waffle-chart.framework": {
       "status": "conformant",
       "adapters": [
         "react",

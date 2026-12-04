@@ -1,5 +1,9 @@
 import type * as React from 'react'
 import {
+  Avatar,
+  Tabs,
+  type AvatarProps,
+  type TabsProps,
   Breadcrumb,
   Chart,
   WaffleChart,
@@ -220,7 +224,9 @@ void [searchableSelectSurface, ordinarySelectSurface, multipleSelectSurface, wro
 const switchProps: SwitchProps = { checked: true, onCheckedChange() {}, accessibleName: 'Alerts' }
 const toastService: ToastService = createToastService()
 const toasterProps: ToasterProps = { service: toastService, maximumVisible: 3 }
-const userMenuProps: UserMenuProps = { identity: { name: 'Ada Lovelace' }, items: [] }
+const userMenuProps: UserMenuProps = { identity: { name: 'Ada Lovelace', presence: 'online' }, items: [] }
+const avatarProps: AvatarProps = { name: 'Ada Lovelace', presence: 'busy', size: 'xl', decorative: true }
+const tabsProps: TabsProps = { label: 'Open tabs', items: [{ id: 'pilot', label: 'Pilot', closable: true }], activation: 'manual', onClose() {} }
 const appLayoutProps: AppLayoutProps = { body: null, sideNavMode: 'auto', contentScroll: 'main' }
 const waffleChartProps: WaffleChartProps = { label: 'Records by work status', segments: [{ key: 'open', label: 'Open', value: 3, tone: 'warning', pattern: 'hatched' }], unit: 1, columns: 'auto', maxCells: 200, selectedKey: null, onSegmentSelect(key) { void key } }
 const waffleLayout: WaffleLayout = computeWaffle(waffleChartProps.segments, { containerWidth: 360 })
@@ -316,6 +322,10 @@ void [
   toasterProps,
   UserMenu,
   userMenuProps,
+  Avatar,
+  avatarProps,
+  Tabs,
+  tabsProps,
   AppLayout,
   appLayoutProps,
   Sheet,

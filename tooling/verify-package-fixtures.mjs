@@ -182,6 +182,8 @@ function assertNpmContributionTypeSurface(installed) {
     'select-field',
     'switch',
     'toaster',
+    'avatar',
+    'tabs',
     'waffle-chart',
     'stat',
     'user-menu',
@@ -262,6 +264,8 @@ function assertNpmContributionTypeSurface(installed) {
     switch: ['Switch', 'SwitchProps', 'SwitchSize'],
     'waffle-chart': ['computeWaffle', 'WaffleChart', 'WaffleChartCount', 'WaffleChartEmpty', 'WaffleChartField', 'WaffleChartHeader', 'WaffleChartLegend', 'WaffleChartLegendItem', 'WaffleChartUnitNote', 'WaffleChartCountProps', 'WaffleChartEmptyProps', 'WaffleChartFieldProps', 'WaffleChartHeaderProps', 'WaffleChartLegendItemProps', 'WaffleChartLegendProps', 'WaffleChartProps', 'WaffleChartUnitNoteProps', 'WaffleLayout', 'WaffleOptions', 'WafflePattern', 'WaffleSegment', 'WaffleTone'],
     toaster: ['Toaster', 'createToastService', 'ToastAction', 'ToastDefaults', 'ToastEntry', 'ToastOptions', 'ToastPosition', 'ToastService', 'ToastServiceOptions', 'ToastSnapshot', 'ToastVariant', 'ToasterProps', 'TrackAsyncMessages'],
+    tabs: ['Tabs', 'TabItem', 'TabsActivation', 'TabsOrientation', 'TabsProps'],
+    avatar: ['Avatar', 'avatarInitials', 'AvatarPresence', 'AvatarProps', 'AvatarSize'],
     stat: ['Stat', 'StatCaption', 'StatCaptionProps', 'StatDirection', 'StatLabel', 'StatPartProps', 'StatProps', 'StatSize', 'StatTone', 'StatTrend', 'StatValue'],
     'user-menu': ['UserMenu', 'userInitials', 'UserIdentity', 'UserMenuActionItem', 'UserMenuCustomItem', 'UserMenuItem', 'UserMenuLabels', 'UserMenuLinkItem', 'UserMenuProps', 'UserMenuSeparatorItem'],
     'app-layout': ['APP_LAYOUT_RAIL_QUERY', 'AppLayout', 'AppLayoutProps', 'ContentScroll', 'SideNavMode'],
@@ -501,6 +505,8 @@ function verifyNpm() {
     'dist/select-field/index.d.ts',
     'dist/switch/index.d.ts',
     'dist/toaster/index.d.ts',
+    'dist/avatar/index.d.ts',
+    'dist/tabs/index.d.ts',
     'dist/waffle-chart/index.d.ts',
     'dist/stat/index.d.ts',
     'dist/user-menu/index.d.ts',
@@ -934,6 +940,9 @@ function verifyNuget() {
       }
       for (const bridge of ['segmented-control.js', 'select-field.js', 'user-menu.js', 'app-layout.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-03-04 DOM bridge`)
+      }
+      for (const bridge of ['tooltip.js', 'tabs.js']) {
+        if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} DOM bridge`)
       }
       for (const bridge of ['scroll-affordance-component.js', 'dialog.js']) {
         if (!names.includes(`staticwebassets/${bridge}`)) throw new Error(`Blazor NuGet package lacks the ${bridge} wave-04-01 DOM bridge`)
