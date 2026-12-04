@@ -223,31 +223,7 @@ public static class RecordTypeDefinitionJson
             if (category is null) return $"/categories/{index}";
         if (document.Fields is null) return "/fields";
         foreach (var (field, index) in document.Fields.Select((field, index) => (field, index)))
-        {
-            var pointer = $"/fields/{index}";
-            if (field is null) return pointer;
-            if (field.FieldKey is null) return pointer + "/field_key";
-            if (field.DisplayName is null) return pointer + "/display_name";
-            if (field.DefaultsProvenance is { KindId: null }) return pointer + "/defaults_provenance/kind_id";
-            if (field.DefaultsProvenance is { KindVersion: null }) return pointer + "/defaults_provenance/kind_version";
-            if (field.Reference?.Pin is { } pin)
-            {
-                if (pin.PackageId is null) return pointer + "/reference/pin/package_id";
-                if (pin.DefinitionId is null) return pointer + "/reference/pin/definition_id";
-                if (pin.Version is null) return pointer + "/reference/pin/version";
-                if (pin.Digest is null) return pointer + "/reference/pin/digest";
-            }
-            if (field.Calculation is { Name: null }) return pointer + "/calculation/name";
-            if (field.Calculation is { Version: null }) return pointer + "/calculation/version";
-            if (field.Calculation is { Digest: null }) return pointer + "/calculation/digest";
-            if (field.Binding is not { } binding) continue;
-            if (binding.Kind is null) return pointer + "/binding/kind";
-            if (binding.Kind.KindId is null) return pointer + "/binding/kind/kind_id";
-            if (binding.Kind.Version is null) return pointer + "/binding/kind/version";
-            if (binding.Kind.Parameters is null) return pointer + "/binding/kind/parameters";
-            if (binding.Constraints is null) return pointer + "/binding/constraints";
-            if (binding.Constraints.ReadRoleIds is null) return pointer + "/binding/constraints/read_role_ids";
-        }
+            if (FirstMissingIn(field, $"/fields/{index}") is { } missing) return missing;
         foreach (var (trait, index) in (document.Traits ?? []).Select((trait, index) => (trait, index)))
         {
             var pointer = $"/traits/{index}";
@@ -261,6 +237,43 @@ public static class RecordTypeDefinitionJson
                 if (binding.FieldKey is null) return $"{pointer}/slot_bindings/{slot}/field_key";
             }
         }
+        return null;
+    }
+
+    // One field's required members, then those of each Structured List row part (T-1252): a part is a field declaration,
+    // so the same walk names what a partial part left absent.
+    private static string? FirstMissingIn(FieldDefinition? field, string pointer)
+    {
+        if (field is null) return pointer;
+        if (field.FieldKey is null) return pointer + "/field_key";
+        if (field.DisplayName is null) return pointer + "/display_name";
+        if (field.DefaultsProvenance is { KindId: null }) return pointer + "/defaults_provenance/kind_id";
+        if (field.DefaultsProvenance is { KindVersion: null }) return pointer + "/defaults_provenance/kind_version";
+        if (field.Reference?.Pin is { } pin)
+        {
+            if (pin.PackageId is null) return pointer + "/reference/pin/package_id";
+            if (pin.DefinitionId is null) return pointer + "/reference/pin/definition_id";
+            if (pin.Version is null) return pointer + "/reference/pin/version";
+            if (pin.Digest is null) return pointer + "/reference/pin/digest";
+        }
+        if (field.Calculation is { Name: null }) return pointer + "/calculation/name";
+        if (field.Calculation is { Version: null }) return pointer + "/calculation/version";
+        if (field.Calculation is { Digest: null }) return pointer + "/calculation/digest";
+        if (field.Binding is { } binding)
+        {
+            if (binding.Kind is null) return pointer + "/binding/kind";
+            if (binding.Kind.KindId is null) return pointer + "/binding/kind/kind_id";
+            if (binding.Kind.Version is null) return pointer + "/binding/kind/version";
+            if (binding.Kind.Parameters is null) return pointer + "/binding/kind/parameters";
+            if (binding.Constraints is null) return pointer + "/binding/constraints";
+            if (binding.Constraints.ReadRoleIds is null) return pointer + "/binding/constraints/read_role_ids";
+        }
+        if (field.StructuredList is not { } list) return null;
+        if (list.Constraints is null) return pointer + "/structured_list/constraints";
+        if (list.Constraints.ReadRoleIds is null) return pointer + "/structured_list/constraints/read_role_ids";
+        if (list.Parts is null) return pointer + "/structured_list/parts";
+        foreach (var (part, index) in list.Parts.Select((part, index) => (part, index)))
+            if (FirstMissingIn(part, $"{pointer}/structured_list/parts/{index}") is { } missing) return missing;
         return null;
     }
 }

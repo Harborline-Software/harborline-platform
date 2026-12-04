@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Page } from '@harborline-software/ui-react'
+import { Card, CardContent, CardHeader, CardTitle, Page } from '@harborline-software/ui-react'
 
 type ScenarioId =
   | 'page.structure'
@@ -11,6 +11,7 @@ type ScenarioId =
   | 'page.theme-light'
   | 'page.theme-dark'
   | 'page.content'
+  | 'page.with-card'
 
 const copy: Record<ScenarioId, [string, string]> = {
   'page.structure': ['Header and body structure', 'One header landmark sits above a keyboard-scrollable section; the application shell retains the main landmark.'],
@@ -22,6 +23,7 @@ const copy: Record<ScenarioId, [string, string]> = {
   'page.theme-light': ['Light theme', 'Header, body, boundary, and focus states use public light-theme tokens.'],
   'page.theme-dark': ['Dark theme', 'The same route shell on the Harborline dark surface.'],
   'page.content': ['Content resilience', 'Hostile page content carries a long action label, the grouped number 1,284,905, escaped angle brackets and an ampersand, and a name with diacritics and an em dash.'],
+  'page.with-card': ['Place page with a card', "A place page's header, with its title, summary and one action at the inline end, over a body that holds an outlined card."],
 }
 
 function ContentFixture() {
@@ -32,6 +34,14 @@ function ContentFixture() {
       actions={<button type="button">{'Review affected inspection records and continue'}</button>}
     >
       <p>{'1,284,905 records at Bay 4 <grid C-7> & 8'}</p>
+    </Page>
+  </div>
+}
+
+function WithCardFixture() {
+  return <div style={{ height: 360, minWidth: 0 }}>
+    <Page title="Campus tasks" subtitle="Open work at North campus" actions={<button type="button">New task</button>}>
+      <Card><CardHeader><CardTitle as="h2">Inspection summary</CardTitle></CardHeader><CardContent>Three rooms remain ready for review.</CardContent></Card>
     </Page>
   </div>
 }
@@ -65,7 +75,7 @@ function PageScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const [title, description] = copy[scenarioId]
   const arabic = scenarioId === 'page.locale-ar'
   const theme = scenarioId === 'page.theme-light' ? 'light' : scenarioId === 'page.theme-dark' ? 'dark' : undefined
-  const page = scenarioId === 'page.content' ? <ContentFixture /> : <PageFixture scenarioId={scenarioId} />
+  const page = scenarioId === 'page.content' ? <ContentFixture /> : scenarioId === 'page.with-card' ? <WithCardFixture /> : <PageFixture scenarioId={scenarioId} />
   return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId} data-theme={theme} dir={arabic ? 'rtl' : 'ltr'}>
     <header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header>
     <div className="hl-gallery-stage">{page}</div>
@@ -85,3 +95,4 @@ export const ArabicLocale: Story = { name: 'Arabic locale', args: { scenarioId: 
 export const LightTheme: Story = { name: 'Light theme', args: { scenarioId: 'page.theme-light' } }
 export const DarkTheme: Story = { name: 'Dark theme', args: { scenarioId: 'page.theme-dark' } }
 ;export const Content: Story = { name: 'Content resilience', args: { scenarioId: 'page.content' } }
+export const PlacePageWithACard: Story = { name: 'Place page with a card', args: { scenarioId: 'page.with-card' } }

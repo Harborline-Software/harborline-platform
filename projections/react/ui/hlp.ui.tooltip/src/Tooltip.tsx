@@ -23,6 +23,28 @@ function mergeDescriptionIds(existing: string | undefined, tooltipId: string): s
   return [...new Set(`${existing ?? ''} ${tooltipId}`.trim().split(/\s+/).filter(Boolean))].join(' ')
 }
 
+const VIEWPORT_MARGIN = 8
+
+function overflowShift(start: number, end: number, limit: number): number {
+  if (start < VIEWPORT_MARGIN) return VIEWPORT_MARGIN - start
+  if (end > limit - VIEWPORT_MARGIN) return Math.max(VIEWPORT_MARGIN - start, limit - VIEWPORT_MARGIN - end)
+  return 0
+}
+
+// Keeps an open bubble inside the viewport: it is measured where the side rule placed it and moved
+// back by the overflow, as the DES-0008 prototype clamps its tooltip to 8px from each edge; again on
+// every viewport resize or scroll while it is open. The layout viewport excludes a classic scrollbar,
+// which window.innerWidth and innerHeight include.
+function containInViewport(bubble: HTMLElement) {
+  bubble.style.translate = ''
+  const viewport = document.documentElement
+  bubble.style.setProperty('--hl-tooltip-viewport-width', `${viewport.clientWidth}px`)
+  const rect = bubble.getBoundingClientRect()
+  const x = overflowShift(rect.left, rect.right, viewport.clientWidth)
+  const y = overflowShift(rect.top, rect.bottom, viewport.clientHeight)
+  if (x !== 0 || y !== 0) bubble.style.translate = `${x}px ${y}px`
+}
+
 export function Tooltip({
   children,
   className,
@@ -73,6 +95,33 @@ export function Tooltip({
 
   React.useEffect(() => clearPending, [clearPending])
 
+  const bubble = React.useRef<HTMLSpanElement>(null)
+  React.useLayoutEffect(() => {
+    const element = bubble.current
+    if (!visible || !element) return
+    const contain = () => containInViewport(element)
+    contain()
+    window.addEventListener('resize', contain)
+    window.addEventListener('scroll', contain, true)
+    return () => {
+      window.removeEventListener('resize', contain)
+      window.removeEventListener('scroll', contain, true)
+    }
+  }, [visible, side, content])
+
+  // WCAG 1.4.13: Escape dismisses an open tooltip wherever focus is, so a hover-opened one too. An Escape
+  // on the trigger is consumed there (below) and never reaches this listener.
+  React.useEffect(() => {
+    if (!visible) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      clearPending()
+      requestOpen(false)
+    }
+    document.addEventListener('keydown', dismiss)
+    return () => document.removeEventListener('keydown', dismiss)
+  }, [visible, clearPending, requestOpen])
+
   const childCount = React.Children.count(children)
   const canonicalTrigger = childCount === 1 && React.isValidElement<Record<string, unknown>>(children)
     ? children
@@ -120,6 +169,7 @@ export function Tooltip({
           className={classes('hl-tooltip__content', className)}
           data-side={side}
           id={tooltipId}
+          ref={bubble}
           role="tooltip"
         >
           {content}

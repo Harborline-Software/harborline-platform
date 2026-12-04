@@ -1,0 +1,55 @@
+@namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
+@inherits HarborlineComponentBase
+
+<CascadingValue Value="this" IsFixed="false">
+<div class="@CombineClasses("hl-waffle-chart")" style="@NullIfEmpty(CombineStyles())" data-selection="@(HasSelection ? "true" : null)" @attributes="AdditionalAttributes">@ChildContent</div>
+</CascadingValue>
+
+@code {
+    /// <summary>Order is fill order and legend order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<WaffleSegment> Segments { get; set; } = [];
+    /// <summary>The figure's accessible name and table caption, such as "30 records by work status".</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    /// <summary>Records per cell; default 1.</summary>
+    [Parameter] public int Unit { get; set; } = 1;
+    /// <summary>A fixed column count, or null for auto.</summary>
+    [Parameter] public int? Columns { get; set; }
+    /// <summary>Default 200; above it the unit rises.</summary>
+    [Parameter] public int MaxCells { get; set; } = 200;
+    /// <summary>Overrides the headline count only; defaults to the sum of the values.</summary>
+    [Parameter] public long? Total { get; set; }
+    /// <summary>The selected segment; the others dim.</summary>
+    [Parameter] public string? SelectedKey { get; set; }
+    /// <summary>Selecting a pill or a cell requests its key; selecting the selected segment requests null.</summary>
+    [Parameter] public EventCallback<string?> SelectedKeyChanged { get; set; }
+    /// <summary>The parts: Header, UnitNote, Legend, Field and Empty.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [CascadingParameter] private Harborline.UIAdapters.Blazor.Localization.HarborlineLocaleContext? Locale { get; set; }
+
+    internal WaffleLayout Wide { get; private set; } = WaffleChartLayout.ComputeWaffle([]);
+    internal WaffleLayout Narrow { get; private set; } = WaffleChartLayout.ComputeWaffle([]);
+    internal long Sum { get; private set; }
+    internal long Headline => Total ?? Sum;
+    internal bool Selectable => SelectedKeyChanged.HasDelegate;
+    private bool HasSelection => Segments.Any(segment => segment.Key == SelectedKey);
+
+    protected override void OnParametersSet()
+    {
+        if (string.IsNullOrWhiteSpace(Label)) throw new InvalidOperationException("waffle-chart-label-required");
+        Wide = WaffleChartLayout.ComputeWaffle(Segments, Unit, Columns, MaxCells);
+        Narrow = WaffleChartLayout.ComputeWaffle(Segments, Unit, Columns, MaxCells, 360);
+        Sum = Segments.Sum(segment => (long)segment.Value);
+    }
+
+    internal string Format(long count) => WaffleChartLayout.Format(count, Locale);
+
+    internal string Share(int value) => WaffleChartLayout.Share(value, Sum, Locale);
+
+    internal Task Select(string key) => SelectedKeyChanged.InvokeAsync(key == SelectedKey ? null : key);
+
+    internal static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+
+    internal static string? PatternOf(WaffleSegment segment) => segment.Pattern == WafflePattern.Solid ? null : segment.Pattern.ToString().ToLowerInvariant();
+
+    internal static string ToneOf(WaffleSegment segment) => segment.Tone.ToString().ToLowerInvariant();
+}

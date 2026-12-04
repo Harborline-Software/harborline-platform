@@ -45,6 +45,7 @@ export * from '../../hlp.ui.table/src/index'
 export * from '../../hlp.ui.window/src/index'
 export * from '../../hlp.ui.alert/src/index'
 export * from '../../hlp.ui.badge/src/index'
+export * from '../../hlp.ui.stat/src/index'
 export * from '../../hlp.ui.data-export-button/src/index'
 export * from '../../hlp.ui.side-nav-group/src/index'
 export * from '../../hlp.ui.spinner/src/index'
@@ -62,11 +63,14 @@ export * from '../../hlp.ui.segmented-control/src/index'
 export * from '../../hlp.ui.select-field/src/index'
 export * from '../../hlp.ui.switch/src/index'
 export * from '../../hlp.ui.toaster/src/index'
+export * from '../../hlp.ui.avatar/src/index'
+export * from '../../hlp.ui.tabs/src/index'
 export * from '../../hlp.ui.user-menu/src/index'
 export * from '../../hlp.ui.app-layout/src/index'
 export * from '../../hlp.ui.app-shell/src/index'
 export * from '../../hlp.ui.detail-panel/src/index'
 export * from '../../hlp.ui.chart/src/index'
+export * from '../../hlp.ui.waffle-chart/src/index'
 export * from '../../hlp.ui.chat/src/index'
 export * from '../../hlp.ui.data-grid/src/index'
 export * from '../../hlp.ui.view-runtime/src/index'
@@ -87,12 +91,14 @@ export * from '../../hlp.ui.scheduler/src/index'
 // Named rather than star: schema-form re-exports FormValues, FormView and ValidationResult,
 // which hlp.ui.form-view already contributes above.
 export {SchemaForm, DEFAULT_CONTROLS} from '../../hlp.ui.schema-form/src/index'
-export type {ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, SchemaFormProps, SchemaFormStrings} from '../../hlp.ui.schema-form/src/index'
+export type {ControlArgs, ControlRegistry, ControlRenderer, RuleGraphLike, SchemaFormActionState, SchemaFormProps, SchemaFormStrings} from '../../hlp.ui.schema-form/src/index'
 // Named rather than star: use-form-rule-graph re-exports RuleGraphLike, which
 // schema-form already contributes above.
 export {projectRuleOutcomes, useFormRuleGraph, ReactiveSchemaForm} from '../../hlp.ui.use-form-rule-graph/src/index'
 export type {UseFormRuleGraphResult, ReactiveSchemaFormProps} from '../../hlp.ui.use-form-rule-graph/src/index'
 export * from '../../hlp.ui.confirm-dialog/src/index'
+// T-1317 G1: the layout runtime, with its capture surface, after schema-form which it renders through.
+export * from '../../hlp.ui.layout-runtime/src/index'
 
 export * from '../../hlp.ui.document-authoring/src/index'
 

@@ -40,6 +40,19 @@ public sealed class ButtonNativeTests : BunitContext
     }
 
     [Fact]
+    public void ConsumerClassStaysOnTheButtonAndOffTheSpinner()
+    {
+        var cut = Render<HarborlineButton>(parameters => parameters
+            .Add(component => component.Class, "hl-schema-form__submit")
+            .Add(component => component.Loading, true)
+            .AddChildContent("Save"));
+        Assert.Contains("hl-schema-form__submit", cut.Find("button").ClassList);
+        Assert.Equal(
+            "hl-button__loading-indicator hl-button__loading-indicator--small",
+            cut.Find("[data-loader-variant]").GetAttribute("class"));
+    }
+
+    [Fact]
     public void PublicThemeTokensAndThemeMetadataSurviveHostComposition()
     {
         var cut = Render<HarborlineButton>(parameters => parameters

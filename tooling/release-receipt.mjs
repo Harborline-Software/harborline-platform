@@ -18,9 +18,9 @@
 //                    digest-free bytes, which is how PlatformPackageExporter computes it.
 //   evidence.digest  sha256 of the blob at <commit>:docs/evidence/phase-4/gate.json.
 //   evidence.run     that document's own subject; its baseHead and testedTree must be real objects.
-//                    Its designReview.expired must be present and empty: T-631 binds the 51 owed
-//                    design reviews to public release rather than to a date, and this is that
-//                    binding. Absent is refused too -- it is not the same as none expired.
+//                    Its designReview.pending must be present and empty: T-1317 binds design
+//                    review to release, so every catalogued UI module needs a current approved
+//                    verdict. Absent is refused too -- it is not the same as none pending.
 //   transcript       the run emitting this receipt, and the phase-4 receipt when one is present.
 //
 // Nothing here trusts a value the receipt carries: every comparison re-derives from git or from the
@@ -123,9 +123,10 @@ export function emitReleaseReceipt(root, {baseHead, testedTree, mode} = {}) {
  * either way, and a phase-4 receipt that is present but unreadable refuses under both settings --
  * an input that cannot be evaluated is never the same as nothing to evaluate.
  *
- * `requireCurrentDesignReviews` takes the same posture, for the same reason, and is T-631's. A
- * release whose recorded run found ANY expired design review on a catalogued module is refused.
- * It defaults ON; the gate step is again the only opt-out and again says why at its call site.
+ * `requireCurrentDesignReviews` takes the same posture, for the same reason, and is T-1317's. A
+ * release whose recorded run found ANY catalogued UI module without a current approved verdict --
+ * expired, never reviewed, or not approved -- is refused. It defaults ON; the gate step is again
+ * the only opt-out and again says why at its call site.
  */
 export function checkReleaseReceipt(root, document, {requireAttestation = true, requireCurrentDesignReviews = true} = {}) {
   const parsed = parseReceipt(document)
@@ -154,25 +155,17 @@ export function checkReleaseReceipt(root, document, {requireAttestation = true, 
   const recorded = readJson(evidence)
   if (!recorded) return refuse('release-receipt-evidence-unreadable', 'evidence.path')
   if (recorded.status !== 'PASS') return refuse('release-receipt-evidence-not-a-pass', 'evidence.run')
-  // T-631, the owner's ruling of 2026-09-20. The design-review amnesty (T-334's backlog) is what
-  // keeps 51 EXPIRED verdicts from redding every pull request; it was never a licence to SHIP them.
-  // The ruling withdrew the 2026-09-30 deadline that would have turned the board red and bound the
-  // obligation to public release instead -- a red check can be waited out, a refused release
-  // cannot -- and R1's own done-when clause names this receipt, so this is where it binds.
+  // T-1317, the owner's ruling of 2026-12-02: the human design review exists to see the components
+  // before release, so it binds here, at release, and not at merge. T-631 (2026-09-20) had already
+  // moved the 51 then-expired reviews here; this refuses every module that lacks a current
+  // approved verdict, never-reviewed ones included, which T-631's expired-only check let ship.
   //
   // The referent is the recorded run's own finding, in the same document `evidence.run` is read
-  // from, which `evidence.digest` already pinned above -- so an expired module cannot be edited
-  // out of the list without refusing on that digest first. The amnesty is deliberately NOT
-  // consulted here: being on the backlog is what lets a module merge, and the whole point of the
-  // ruling is that it is not what lets one ship.
+  // from, which `evidence.digest` already pinned above -- so a module cannot be edited out of the
+  // list without refusing on that digest first.
   if (requireCurrentDesignReviews) {
-    // Absent is never empty, the same rule an unreadable phase-4 receipt gets below.
-    // run-phase-4-gate.mjs writes `byId['ui-gate-model']?.designReview`, so a recording whose
-    // sweep step is missing carries no block at all -- and reading that as "nothing expired"
-    // would license exactly the release this refuses.
-    const reviewed = recorded.designReview?.expired
-    if (!Array.isArray(reviewed)) return refuse('release-receipt-design-review-unrecorded', 'evidence.run.designReview')
-    if (reviewed.length > 0) return refuse('release-receipt-design-review-expired', 'evidence.run.designReview')
+    const refusal = designReviewRefusal(recorded.designReview)
+    if (refusal) return refusal
   }
   if (receipt.evidence.run.baseHead !== recorded.subject?.baseHead) return refuse('release-receipt-evidence-run-mismatch', 'evidence.run.baseHead')
   if (receipt.evidence.run.testedTree !== recorded.subject?.testedTree) return refuse('release-receipt-evidence-run-mismatch', 'evidence.run.testedTree')
@@ -203,6 +196,19 @@ export function checkReleaseReceipt(root, document, {requireAttestation = true, 
     if (sha256(JSON.stringify(phase4.gate)) !== phase4.reportSha256) return refuse('release-receipt-transcript-report-altered', 'transcript')
   }
   return null
+}
+
+/**
+ * Null when a recorded run's design-review block says every catalogued UI module is current, else a
+ * refusal naming the first pending module's reason (expired, missing, not-approved or invalid).
+ * Absent is never empty: run-phase-4-gate.mjs writes `byId['ui-gate-model']?.designReview`, so a
+ * recording whose sweep step is missing carries no block at all, and one from before T-1317 carries
+ * no `pending` list -- reading either as "nothing pending" would license the release this refuses.
+ */
+export function designReviewRefusal(designReview) {
+  const pending = designReview?.pending
+  if (!Array.isArray(pending)) return refuse('release-receipt-design-review-unrecorded', 'evidence.run.designReview')
+  return pending.length > 0 ? refuse(`release-receipt-design-review-${pending[0].reason}`, 'evidence.run.designReview') : null
 }
 
 /** `{present, receipt}` — `present` without a `receipt` means the file is there and unreadable. */
@@ -267,14 +273,11 @@ if (import.meta.main) {
   // red by construction. What this therefore does not check is that some OTHER receipt was produced
   // by a release; that belongs where a receipt is presented, and there the default applies.
   //
-  // requireCurrentDesignReviews is the second, and T-631's. This step runs on every pull request
-  // and every merge group, so refusing here on the 51 amnestied EXPIRED verdicts would be exactly
-  // the red board the 2026-09-20 ruling removed: the obligation binds at release, not at merge.
-  // What makes that tolerable rather than an escape is that the amnestied set cannot grow --
-  // tooling/gates/design-review-status.mjs freezes the list by digest and the `ui-gate-model` step
-  // fails on any expired module outside it, in the same required gate, where it cannot be skipped.
-  // So what is waived here is a FIXED list, not the rule; and this call is the only place in the
-  // tree that waives it, so every other reader of a receipt gets the refusal by default.
+  // requireCurrentDesignReviews is the second, and T-1317's. This step runs on every pull request
+  // and every merge group, where the owner's ruling of 2026-12-02 has a review that is not current
+  // reported (by the `ui-gate-model` step) rather than refused: the obligation binds at release,
+  // not at merge. This call is the only place in the tree that waives it, so every other reader of
+  // a receipt -- the receipt runner and the release staging -- gets the refusal by default.
   const emitted = emitReleaseReceipt(root)
   const refusal = checkReleaseReceipt(root, emitted, {requireAttestation: false, requireCurrentDesignReviews: false})
   if (refusal) {

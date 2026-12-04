@@ -33,6 +33,10 @@ const requiredFiles = [
   'gallery/projections/react/pnpm-lock.yaml',
   'gallery/projections/react/.storybook/main.ts',
   'gallery/projections/react/.storybook/preview.ts',
+  'gallery/projections/react/.storybook/preview-head.html',
+  'gallery/blend/index.html',
+  'gallery/blend/blend.mjs',
+  'gallery/blend/relay/blend-relay.js',
   'gallery/projections/blazor/Harborline.Gallery.Blazor.csproj',
   ...definitions.map(definition => definition.stories.blazor.replace('.stories.razor', 'Scenario.razor')),
   'gallery/projections/blazor/wwwroot/gallery.css',
@@ -286,7 +290,7 @@ if (exists(tabWalkRegisterPath)) {
 }
 
 const rootManifest = load('package.json')
-for (const script of ['gallery:react', 'gallery:blazor', 'gallery', 'test:gallery']) {
+for (const script of ['gallery:react', 'gallery:blazor', 'gallery:blend', 'gallery', 'test:gallery']) {
   if (!rootManifest.scripts?.[script]) errors.push(`missing root script ${script}`)
 }
 

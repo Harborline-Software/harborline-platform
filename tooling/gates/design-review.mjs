@@ -19,7 +19,6 @@ import {dirname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 import {carriesRender, renderDigest} from './render-digest.mjs'
-import {EXPIRED_RULE} from './design-review-status.mjs'
 import {validateIndexProvenance} from './design-review-provenance-format.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -201,6 +200,10 @@ export function recordVerdict({platformRoot, moduleId, reviewer, verdict, notes,
   return record
 }
 
+// The commit a verdict was given against: the staged-index base a recorded verdict binds, or the pin
+// the ticket 138 migration resolved for records written before that. Null when neither is known.
+export const recordedCommit = record => record?.reference?.provenance?.baseHead ?? record?.reference?.pin ?? null
+
 // Returns [status, note]. FAIL outranks UNBUILT deliberately: an expired verdict is a stronger
 // statement than a missing one -- somebody approved this, and then the thing they approved changed.
 export function reviewVerdict({record, revision, surface}) {
@@ -245,7 +248,8 @@ export function reviewVerdict({record, revision, surface}) {
       gone.length > 0 && `no longer has ${gone.join(', ')}`,
       arrived.length > 0 && `has gained ${arrived.join(', ')}`,
     ].filter(Boolean)
-    return ['FAIL', `verdict EXPIRED: "${record.verdict}" was recorded against a surface that has since ${parts.join('; ')}; ${EXPIRED_RULE}`]
+    const at = recordedCommit(record)
+    return ['FAIL', `verdict EXPIRED: ${record.verdict} by ${record.reviewer} on ${record.recordedAt}${at ? ` at ${at}` : ''} was recorded against a surface that has since ${parts.join('; ')}`]
   }
   return record.verdict !== 'approved'
     ? ['FAIL', `recorded verdict is "${record.verdict}"`]

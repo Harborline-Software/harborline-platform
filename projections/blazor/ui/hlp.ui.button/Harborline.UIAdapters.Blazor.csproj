@@ -64,6 +64,12 @@
     <RazorComponent Include="../hlp.ui.badge/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.badge/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.badge/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.avatar/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.avatar/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Content Include="../hlp.ui.avatar/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.stat/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.stat/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Content Include="../hlp.ui.stat/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
     <RazorComponent Include="../hlp.ui.data-export-button/**/*.razor" Link="Components/Buttons/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.data-export-button/**/*.cs" Link="Components/Buttons/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.data-export-button/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" />
@@ -119,6 +125,9 @@
     <RazorComponent Include="../hlp.ui.breadcrumb/**/*.razor" Link="Components/Navigation/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.breadcrumb/**/*.cs" Link="Components/Navigation/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.breadcrumb/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.tabs/**/*.razor" Link="Components/Navigation/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.tabs/**/*.cs" Link="Components/Navigation/%(Filename)%(Extension)" />
+    <Content Include="../hlp.ui.tabs/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
     <RazorComponent Include="../hlp.ui.check-box/**/*.razor" Link="Components/Forms/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.check-box/**/*.cs" Link="Components/Forms/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.check-box/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
@@ -172,6 +181,9 @@
     <RazorComponent Include="../hlp.ui.chart/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chart/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.chart/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.waffle-chart/**/*.razor" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.waffle-chart/**/*.cs" Link="Components/DataDisplay/%(Filename)%(Extension)" />
+    <Content Include="../hlp.ui.waffle-chart/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
     <RazorComponent Include="../hlp.ui.numeric-text-box/**/*.razor" Link="Components/Forms/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.numeric-text-box/**/*.cs" Link="Components/Forms/%(Filename)%(Extension)" />
     <Content Include="../hlp.ui.numeric-text-box/wwwroot/**" Link="wwwroot/%(Filename)%(Extension)" />
