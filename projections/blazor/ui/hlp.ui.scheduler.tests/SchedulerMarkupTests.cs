@@ -78,49 +78,81 @@ public sealed class SchedulerMarkupTests : BunitContext
         Assert.Equal("Now", cut.Find(".hl-scheduler__now-action").TextContent);
     }
 
-    [Fact]
-    public void NewEventEditorHasItsTitleFieldsAndSave()
+    // Each dialog check runs bare (the English fallback) and under a locale provider (the catalog key).
+    private void Both(SchedulerViewType view, Action<Func<string, AngleSharp.Dom.IElement>, Func<string, IReadOnlyList<AngleSharp.Dom.IElement>>> check)
     {
-        var cut = Plain(SchedulerViewType.Week);
-        cut.Find("[data-hour-row='10']").DoubleClick();
-        Assert.Equal("New event", cut.Find(".hl-dialog__title").TextContent);
-        Assert.Equal(["Event title", "Start", "End"], cut.FindAll(".hl-scheduler__editor-field > span").Select(s => s.TextContent));
-        Assert.Contains(cut.FindAll("button"), b => b.TextContent == "Save");
+        var bare = Plain(view);
+        check(bare.Find, bare.FindAll);
+        var hosted = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "en-US")
+            .AddChildContent<HarborlineScheduler>(s => s.Add(x => x.Data, new[] { Single, Series }).Add(x => x.DefaultView, view).Add(x => x.DefaultDate, Anchor).Add(x => x.Now, Anchor).Add(x => x.EventDeleted, _ => { })));
+        check(hosted.Find, hosted.FindAll);
     }
 
     [Fact]
-    public void EditingASingleEventSaysEditEvent()
+    public void NewEventEditorHasItsTitleFieldsAndSave() => Both(SchedulerViewType.Week, (find, findAll) =>
     {
-        var cut = Plain(SchedulerViewType.Agenda);
-        AgendaAction(cut, "Review", "Edit event").Click();
-        Assert.Equal("Edit event", cut.Find(".hl-dialog__title").TextContent);
-    }
+        find("[data-hour-row='10']").DoubleClick();
+        Assert.Equal("New event", find(".hl-dialog__title").TextContent);
+        Assert.Equal(["Event title", "Start", "End"], findAll(".hl-scheduler__editor-field > span").Select(s => s.TextContent));
+        Assert.Contains(findAll("button"), b => b.TextContent == "Save");
+    });
 
     [Fact]
-    public void EditingARecurringEventAsksThenOpensTheOccurrence()
+    public void EditingASingleEventSaysEditEvent() => Both(SchedulerViewType.Agenda, (find, findAll) =>
     {
-        var cut = Plain(SchedulerViewType.Agenda);
-        AgendaAction(cut, "Drill", "Edit event").Click();
-        Assert.Equal("Edit recurring event", cut.Find(".hl-dialog__title").TextContent);
-        Assert.Equal("Do you want to change only this event, or all events in the series?", cut.Find(".hl-dialog__description").TextContent);
-        var choices = cut.FindAll(".hl-scheduler__dialog-actions button");
+        AgendaAction(findAll, "Review", "Edit event").Click();
+        Assert.Equal("Edit event", find(".hl-dialog__title").TextContent);
+    });
+
+    [Fact]
+    public void EditingARecurringEventAsksThenOpensTheOccurrence() => Both(SchedulerViewType.Agenda, (find, findAll) =>
+    {
+        AgendaAction(findAll, "Drill", "Edit event").Click();
+        Assert.Equal("Edit recurring event", find(".hl-dialog__title").TextContent);
+        Assert.Equal("Do you want to change only this event, or all events in the series?", find(".hl-dialog__description").TextContent);
+        var choices = findAll(".hl-scheduler__dialog-actions button");
         Assert.Equal(["Edit this event", "Edit all events in the series"], choices.Select(b => b.TextContent));
         choices[0].Click();
-        Assert.Equal("Edit this occurrence", cut.Find(".hl-dialog__title").TextContent);
+        Assert.Equal("Edit this occurrence", find(".hl-dialog__title").TextContent);
+    });
+
+    [Fact]
+    public void DeletingARecurringEventAsksWithDeleteWording() => Both(SchedulerViewType.Agenda, (find, findAll) =>
+    {
+        AgendaAction(findAll, "Drill", "Delete event").Click();
+        Assert.Equal("Delete recurring event", find(".hl-dialog__title").TextContent);
+        Assert.Equal("Do you want to delete only this event, or all events in the series?", find(".hl-dialog__description").TextContent);
+        Assert.Equal(["Delete this event", "Delete all events in the series"], findAll(".hl-scheduler__dialog-actions button").Select(b => b.TextContent));
+    });
+
+    [Fact]
+    public void PreviousAndTheToolbarLabelsAreNamed() => Both(SchedulerViewType.Week, (find, findAll) =>
+    {
+        Assert.Equal(["Previous", "Today", "Next"], findAll("[data-toolbar-nav] button").Select(b => b.GetAttribute("aria-label")));
+    });
+
+    [Fact]
+    public void PreviousRequestsTheWeekBefore()
+    {
+        var requests = new List<DateTimeOffset>();
+        var cut = Render<HarborlineScheduler>(p => p.Add(x => x.Data, new[] { Single }).Add(x => x.DefaultDate, Anchor).Add(x => x.Now, Anchor).Add(x => x.DateChanged, value => requests.Add(value)));
+        cut.Find("[aria-label=Previous]").Click();
+        Assert.Equal([new DateTimeOffset(2026, 8, 4, 9, 0, 0, TimeSpan.Zero)], requests);
     }
 
     [Fact]
-    public void DeletingARecurringEventAsksWithDeleteWording()
+    public void TheTypedTitleIsSaved()
     {
-        var cut = Plain(SchedulerViewType.Agenda);
-        AgendaAction(cut, "Drill", "Delete event").Click();
-        Assert.Equal("Delete recurring event", cut.Find(".hl-dialog__title").TextContent);
-        Assert.Equal("Do you want to delete only this event, or all events in the series?", cut.Find(".hl-dialog__description").TextContent);
-        Assert.Equal(["Delete this event", "Delete all events in the series"], cut.FindAll(".hl-scheduler__dialog-actions button").Select(b => b.TextContent));
+        SchedulerEvent? added = null;
+        var cut = Render<HarborlineScheduler>(p => p.Add(x => x.Data, Array.Empty<SchedulerEvent>()).Add(x => x.DefaultDate, Anchor).Add(x => x.Now, Anchor).Add(x => x.EventAdded, value => added = value));
+        cut.Find("[data-hour-row='10']").DoubleClick();
+        cut.Find(".hl-scheduler__editor-field input").Input("Fire drill");
+        cut.FindAll("button").First(b => b.TextContent == "Save").Click();
+        Assert.Equal("Fire drill", added?.Title);
     }
 
-    private static AngleSharp.Dom.IElement AgendaAction<T>(IRenderedComponent<T> cut, string title, string action) where T : Microsoft.AspNetCore.Components.IComponent =>
-        cut.FindAll(".hl-scheduler__agenda > li").First(li => li.QuerySelector("strong")!.TextContent == title)
+    private static AngleSharp.Dom.IElement AgendaAction(Func<string, IReadOnlyList<AngleSharp.Dom.IElement>> findAll, string title, string action) =>
+        findAll(".hl-scheduler__agenda > li").First(li => li.QuerySelector("strong")!.TextContent == title)
             .QuerySelectorAll(".hl-scheduler__agenda-actions button").First(b => b.TextContent == action);
 
     private sealed class NarrowOff : IMediaQueryObserver { public ValueTask<IMediaQuerySubscription> ObserveAsync(string query, Func<MediaQueryChange, ValueTask> callback, CancellationToken cancellationToken = default) => new(new Subscription(query)); private sealed class Subscription(string query) : IMediaQuerySubscription { public string Query { get; } = query; public bool Matches => false; public ValueTask DisposeAsync() => ValueTask.CompletedTask; } }
