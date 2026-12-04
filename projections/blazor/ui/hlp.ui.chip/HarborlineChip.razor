@@ -14,16 +14,17 @@
 }
 else if (Selectable)
 {
- <button type="button" class="@CombineClasses("hl-chip__body", "hl-chip")" data-fill="@Lower(FillMode)" data-theme="@Lower(ThemeColor)" data-size="@CanonicalSize" data-rounded="@Lower(Rounded)" data-selected="@SelectedState.ToString().ToLowerInvariant()" data-hl-fill-mode="@Lower(FillMode)" data-hl-theme-color="@Lower(ThemeColor)" data-hl-size="@CanonicalSize" data-hl-rounded="@Lower(Rounded)" data-hl-selected="@(SelectedState ? "true" : null)" dir="@(LocaleContext?.Direction)" disabled="@Disabled" aria-pressed="@SelectedState.ToString().ToLowerInvariant()" aria-label="@AriaLabel" @onclick="ToggleAsync" @attributes="AdditionalAttributes">@Content</button>
+ <button type="button" class="@CombineClasses("hl-chip__body", "hl-chip")" data-fill="@Lower(FillMode)" data-theme="@Lower(ThemeColor)" data-size="@CanonicalSize" data-rounded="@Lower(Rounded)" data-selected="@SelectedState.ToString().ToLowerInvariant()" data-hl-fill-mode="@Lower(FillMode)" data-hl-theme-color="@Lower(ThemeColor)" data-hl-size="@CanonicalSize" data-hl-rounded="@Lower(Rounded)" data-hl-selected="@(SelectedState ? "true" : null)" dir="@(LocaleContext?.Direction)" disabled="@Disabled" aria-pressed="@SelectedState.ToString().ToLowerInvariant()" aria-label="@BodyLabel" @onclick="ToggleAsync" @attributes="AdditionalAttributes">@Content</button>
 }
 else
 {
- <span class="@CombineClasses("hl-chip__body", "hl-chip")" data-fill="@Lower(FillMode)" data-theme="@Lower(ThemeColor)" data-size="@CanonicalSize" data-rounded="@Lower(Rounded)" data-selected="@SelectedState.ToString().ToLowerInvariant()" data-hl-fill-mode="@Lower(FillMode)" data-hl-theme-color="@Lower(ThemeColor)" data-hl-size="@CanonicalSize" data-hl-rounded="@Lower(Rounded)" data-hl-selected="@(SelectedState ? "true" : null)" dir="@(LocaleContext?.Direction)" aria-label="@AriaLabel" @attributes="AdditionalAttributes">@Content</span>
+ <span class="@CombineClasses("hl-chip__body", "hl-chip")" data-fill="@Lower(FillMode)" data-theme="@Lower(ThemeColor)" data-size="@CanonicalSize" data-rounded="@Lower(Rounded)" data-selected="@SelectedState.ToString().ToLowerInvariant()" data-hl-fill-mode="@Lower(FillMode)" data-hl-theme-color="@Lower(ThemeColor)" data-hl-size="@CanonicalSize" data-hl-rounded="@Lower(Rounded)" data-hl-selected="@(SelectedState ? "true" : null)" dir="@(LocaleContext?.Direction)" @attributes="AdditionalAttributes">@Content</span>
 }
 
 @code {
  [CascadingParameter] private HarborlineLocaleContext? LocaleContext {get;set;}
  [Parameter] public string? Text {get;set;}
+ [Parameter] public object? Count {get;set;}
  [Parameter] public string? AriaLabel {get;set;}
  [Parameter] public RenderFragment? Icon {get;set;}
  [Parameter] public string? Avatar {get;set;}
@@ -51,10 +52,27 @@ else
   ["data-hl-size"] = CanonicalSize, ["data-hl-rounded"] = Lower(Rounded),
   ["data-hl-selected"] = SelectedState ? "true" : null
  };
+ private string? countText;
+ private string? BodyLabel => countText is null ? (string.IsNullOrWhiteSpace(AriaLabel) ? null : AriaLabel) : $"{(string.IsNullOrWhiteSpace(AriaLabel) ? Text : AriaLabel)} {countText}";
  private string RemoveAccessibleLabel=>LocaleContext?.ResolveString("feedback.removeItem",new Dictionary<string,object?>{{"label",Text??AriaLabel??""}},RemoveLabel)??RemoveLabel??$"Remove {Text??AriaLabel}";
- private RenderFragment Content=>b=>{var i=0;if(Avatar is not null)b.AddMarkupContent(i++,$"<img src=\"{System.Net.WebUtility.HtmlEncode(Avatar)}\" alt=\"\" class=\"hl-chip__avatar\" />");if(Icon is not null){b.OpenElement(i++,"span");b.AddAttribute(i++,"aria-hidden","true");b.AddAttribute(i++,"class","hl-chip__icon");b.AddContent(i++,Icon);b.CloseElement();}if(Text is not null){b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__text");b.AddContent(i++,Text);b.CloseElement();}};
- private RenderFragment BodyElement=>b=>{var i=0;if(Selectable){b.OpenElement(i++,"button");b.AddAttribute(i++,"type","button");b.AddAttribute(i++,"class","hl-chip__body");b.AddAttribute(i++,"disabled",Disabled);b.AddAttribute(i++,"aria-pressed",SelectedState.ToString().ToLowerInvariant());b.AddAttribute(i++,"aria-label",AriaLabel);b.AddAttribute(i++,"onclick",EventCallback.Factory.Create(this,ToggleAsync));foreach(var attribute in StyleAttributes)b.AddAttribute(i++,attribute.Key,attribute.Value);b.AddContent(i++,Content);b.CloseElement();}else{b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__body");b.AddAttribute(i++,"aria-label",AriaLabel);foreach(var attribute in StyleAttributes)b.AddAttribute(i++,attribute.Key,attribute.Value);b.AddContent(i++,Content);b.CloseElement();}};
- protected override void OnParametersSet(){if(!initialized){internalSelected=DefaultSelected;initialized=true;}if(string.IsNullOrWhiteSpace(Text)&&string.IsNullOrWhiteSpace(AriaLabel))throw new InvalidOperationException("accessible-content-required");}
+ private RenderFragment Content=>b=>{var i=0;if(Avatar is not null)b.AddMarkupContent(i++,$"<img src=\"{System.Net.WebUtility.HtmlEncode(Avatar)}\" alt=\"\" class=\"hl-chip__avatar\" />");if(Icon is not null){b.OpenElement(i++,"span");b.AddAttribute(i++,"aria-hidden","true");b.AddAttribute(i++,"class","hl-chip__icon");b.AddContent(i++,Icon);b.CloseElement();}if(!Selectable && !string.IsNullOrWhiteSpace(AriaLabel)){b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__sr-only");b.AddContent(i++,AriaLabel);b.CloseElement();}if(Text is not null){b.OpenElement(i++,"span");if(!Selectable && !string.IsNullOrWhiteSpace(AriaLabel))b.AddAttribute(i++,"aria-hidden","true");b.AddAttribute(i++,"class","hl-chip__text");b.AddContent(i++,Text);b.CloseElement();}if(countText is not null){b.AddContent(i++," ");b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__count");b.AddContent(i++,countText);b.CloseElement();}};
+ private RenderFragment BodyElement=>b=>{var i=0;if(Selectable){b.OpenElement(i++,"button");b.AddAttribute(i++,"type","button");b.AddAttribute(i++,"class","hl-chip__body");b.AddAttribute(i++,"disabled",Disabled);b.AddAttribute(i++,"aria-pressed",SelectedState.ToString().ToLowerInvariant());b.AddAttribute(i++,"aria-label",BodyLabel);b.AddAttribute(i++,"onclick",EventCallback.Factory.Create(this,ToggleAsync));foreach(var attribute in StyleAttributes)b.AddAttribute(i++,attribute.Key,attribute.Value);b.AddContent(i++,Content);b.CloseElement();}else{b.OpenElement(i++,"span");b.AddAttribute(i++,"class","hl-chip__body");foreach(var attribute in StyleAttributes)b.AddAttribute(i++,attribute.Key,attribute.Value);b.AddContent(i++,Content);b.CloseElement();}};
+ protected override void OnParametersSet(){if(!initialized){internalSelected=DefaultSelected;initialized=true;}if(string.IsNullOrWhiteSpace(Text)&&string.IsNullOrWhiteSpace(AriaLabel))throw new InvalidOperationException("accessible-content-required");countText=FormatCount(Count);}
+ private static string? FormatCount(object? count)
+ {
+  if (count is null) return null;
+  if (count is string text) return string.IsNullOrWhiteSpace(text) ? throw new InvalidOperationException("invalid-count") : text;
+  if (count is sbyte and < 0 or short and < 0 or int and < 0 or long and < 0) throw new InvalidOperationException("invalid-count");
+  if (count is byte or sbyte or short or ushort or int or uint or long or ulong)
+   return ((IFormattable)count).ToString(null, System.Globalization.CultureInfo.InvariantCulture);
+  if (count is decimal exact)
+   return exact < 0 || decimal.Truncate(exact) != exact ? throw new InvalidOperationException("invalid-count") : exact.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+  if (count is not (float or double)) throw new InvalidOperationException("invalid-count");
+  var number = Convert.ToDouble(count, System.Globalization.CultureInfo.InvariantCulture);
+  if (!double.IsFinite(number) || number < 0 || number > 9_007_199_254_740_991d || Math.Truncate(number) != number)
+   throw new InvalidOperationException("invalid-count");
+  return ((long)number).ToString(null, System.Globalization.CultureInfo.InvariantCulture);
+ }
  private async Task ToggleAsync(){if(Disabled)return;var next=!SelectedState;if(Selected is null)internalSelected=next;await SelectedChanged.InvokeAsync(next);}
  private async Task RemoveAsync(){if(!Disabled)await OnRemove.InvokeAsync();}
  private Task RemoveKeyAsync(KeyboardEventArgs e)=>e.Key is "Backspace" or "Delete"?RemoveAsync():Task.CompletedTask;

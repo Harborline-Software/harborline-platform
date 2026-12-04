@@ -3,13 +3,26 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   Accordion,
+  Avatar,
+  Tabs,
   ActionMenu,
   ActivityLog,
   Alert,
   Badge,
+  Stat,
+  StatCaption,
+  StatLabel,
+  StatTrend,
+  StatValue,
   Breadcrumb,
   Button,
   Chart,
+  WaffleChart,
+  WaffleChartCount,
+  WaffleChartField,
+  WaffleChartHeader,
+  WaffleChartLegend,
+  computeWaffle,
   Chat,
   Card,
   CardContent,
@@ -201,6 +214,15 @@ assert.match(waveThreeOneUi, /role="status"/)
 assert.match(waveThreeOneUi, /Pending/)
 assert.match(waveThreeOneUi, /aria-haspopup="menu"/)
 assert.match(waveThreeOneUi, /Loading records/)
+const statUi = renderToStaticMarkup(React.createElement(Stat, { size: 'lg' },
+  React.createElement(StatValue, null, '12'),
+  React.createElement(StatLabel, null, 'overdue'),
+  React.createElement(StatCaption, { direction: 'up', tone: 'danger' }, 'up 3 in 4 weeks'),
+  React.createElement(StatTrend, null, 'trend'),
+))
+assert.match(statUi, /<div class="hl-stat" data-size="lg"><div class="hl-stat__value">12<\/div>/)
+assert.match(statUi, /class="hl-stat__caption" data-direction="up" data-tone="danger"><svg class="hl-stat__icon"[^>]*aria-hidden="true"/)
+assert.match(statUi, /class="hl-stat__trend">trend</)
 assert.equal(createSideNavGroup('main', [{ id: 'home', label: 'Home' }]).items[0].id, 'home')
 
 const waveThreeTwoUi = renderToStaticMarkup(React.createElement('div', null,
@@ -273,6 +295,23 @@ assert.match(waveThreeFourUi, /Account menu for Ada Lovelace/)
 assert.match(waveThreeFourUi, /role="status"/)
 assert.equal((waveThreeFourUi.match(/<main/g) ?? []).length, 1)
 assert.equal((waveThreeFourUi.match(/<nav/g) ?? []).length, 1)
+
+const avatarTabsUi = renderToStaticMarkup(React.createElement('div', null,
+  React.createElement(Avatar, { name: 'Ada Lovelace', presence: 'away', presenceLabel: 'Away', size: 'lg' }),
+  React.createElement(Tabs, {
+    label: 'Open tabs',
+    defaultValue: 'pilot',
+    items: [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }],
+  }, 'Pilot'),
+))
+assert.match(avatarTabsUi, /<span aria-label="Ada Lovelace, Away" class="hl-avatar"[^>]*role="img"/)
+assert.match(avatarTabsUi, /data-presence="away"/)
+assert.match(avatarTabsUi, /data-size="lg"/)
+assert.match(avatarTabsUi, />AL</)
+assert.match(avatarTabsUi, /aria-label="Open tabs" class="hl-tabs__list" role="tablist"/)
+assert.equal((avatarTabsUi.match(/role="tab"/g) ?? []).length, 2)
+assert.match(avatarTabsUi, /role="tabpanel"/)
+assert.match(avatarTabsUi, /aria-label="Close Pilot" class="hl-tabs__close"/)
 
 const searchableSelectUi = renderToStaticMarkup(React.createElement(SelectField, {
   name: 'search-status', accessibleName: 'Search status', searchable: true,
@@ -435,5 +474,24 @@ const normalizedView = FormView.normalize({
   }],
 }, { amount: { valueKind: 'decimal-string' } })
 assert.equal(normalizedView.sections[0].fields[0].value, null)
+
+const waffleSegments = [
+  { key: 'no_work_order', label: 'No work order', value: 8, tone: 'danger', pattern: 'dotted' },
+  { key: 'open', label: 'Open', value: 1, tone: 'warning' },
+  { key: 'not_started', label: 'Not started', value: 18, tone: 'neutral' },
+  { key: 'in_progress', label: 'In progress', value: 3, tone: 'info', pattern: 'hatched' },
+]
+const waffleUi = renderToStaticMarkup(React.createElement(WaffleChart, { segments: waffleSegments, label: '30 records by work status', selectedKey: 'open', onSegmentSelect() {} },
+  React.createElement(WaffleChartHeader, null, React.createElement(WaffleChartCount), ' records by work status'),
+  React.createElement(WaffleChartLegend, { label: 'Select a work status' }),
+  React.createElement(WaffleChartField),
+))
+assert.match(waffleUi, /class="hl-waffle-chart" data-selection="true"/)
+assert.match(waffleUi, /<span class="hl-waffle-chart__count">30<\/span>/)
+assert.match(waffleUi, /aria-label="30 records by work status: 8 No work order, 1 Open, 18 Not started, 3 In progress" class="hl-waffle-chart__grid" role="img"/)
+assert.equal((waffleUi.match(/class="hl-waffle-chart__cell"/g) ?? []).length, 30)
+assert.equal((waffleUi.match(/aria-pressed="true"/g) ?? []).length, 1)
+assert.match(waffleUi, /--hl-waffle-chart-columns:10;--hl-waffle-chart-narrow-columns:10/)
+assert.deepEqual(computeWaffle(waffleSegments.map(segment => ({ ...segment, value: segment.value * 40 })), { maxCells: 200 }).unit, 10)
 
 process.stdout.write('packed npm aggregate rendered App waves through wave-03-05, including Chart, Chat, Data Grid, Gantt, and Numeric Text Box\n')

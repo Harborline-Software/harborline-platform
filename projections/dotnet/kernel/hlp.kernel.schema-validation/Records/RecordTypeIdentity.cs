@@ -42,6 +42,12 @@ public sealed record FieldDefinition(
     RecordReferenceDefinition? Reference = null)
 {
     /// <summary>
+    /// The row declaration that makes this field a Structured List. Exclusive with <see cref="Binding"/> and
+    /// <see cref="Reference"/>; absent on every other field.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public StructuredListDeclaration? StructuredList { get; init; }
+    /// <summary>
     /// The Rules expression over the record that requires this field when true (records-ck-8, records-ck-42).
     /// Absent on a new field; attachment evidence conditions have no implicit default.
     /// </summary>
@@ -67,6 +73,22 @@ public sealed record FieldDefinition(
     /// field in its mutate stage, before validation, replacing any supplied value: nobody edits a derived value.
     /// </summary>
     public FieldCalculationPin? Calculation { get; init; }
+}
+
+/// <summary>
+/// The row declaration of a Structured List field (DES-0030 section 2.1): a bounded collection of typed composite
+/// rows owned by one parent record. Each stored row is a JSON object carrying <see cref="RowIdentityKey"/> beside
+/// its part keys.
+/// </summary>
+/// <param name="Constraints">The collection's own bound: its minimum and finite maximum row count, with no value domain.</param>
+/// <param name="Parts">
+/// The parts each row carries, keyed uniquely within the row: a scalar part carries its binding, and a typed
+/// reference part a single-valued reference. A part is never itself a Structured List.
+/// </param>
+public sealed record StructuredListDeclaration(FieldConstraintDefinition Constraints, IReadOnlyList<FieldDefinition> Parts)
+{
+    /// <summary>The reserved member of each stored row that carries its identity, unique within the parent field.</summary>
+    public const string RowIdentityKey = "id";
 }
 
 /// <summary>The exact pin of the named calculation that derives a field (DES-0018 rules-ck-23). Nothing floats.</summary>
@@ -297,6 +319,7 @@ public sealed class RecordsIntentValidator
 
         ValidateTraitBindings(candidate, fieldKeys, refusals);
         ValidateReferences(candidate, refusals);
+        ValidateStructuredLists(candidate, refusals);
 
         return refusals;
     }
@@ -315,46 +338,7 @@ public sealed class RecordsIntentValidator
             }
 
             var pointer = $"/fields/{index}/reference";
-            if (field.Binding is not null)
-            {
-                refusals.Add(new("records.reference.binding_conflict", pointer,
-                    "A reference field's value is a record reference, so it has no field-kind binding."));
-            }
-
-            if (string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId))
-            {
-                refusals.Add(new("records.reference.target_ambiguous", pointer,
-                    "A reference names exactly one target type or one target class."));
-            }
-
-            if (reference.Cardinality is null)
-            {
-                refusals.Add(new("records.reference.cardinality_required", pointer + "/cardinality",
-                    "A reference declares whether it names one record or many."));
-            }
-            else if (!Enum.IsDefined(reference.Cardinality.Value))
-            {
-                refusals.Add(new("records.reference.cardinality_invalid", pointer + "/cardinality",
-                    "A reference cardinality is one or many."));
-            }
-
-            if (reference.OnDelete is null)
-            {
-                refusals.Add(new("records.reference.on_delete_required", pointer + "/on_delete",
-                    "A reference declares block, orphan or cascade."));
-            }
-            else if (!Enum.IsDefined(reference.OnDelete.Value))
-            {
-                refusals.Add(new("records.reference.on_delete_invalid", pointer + "/on_delete",
-                    "A reference delete behaviour is block, orphan or cascade."));
-            }
-
-            if (reference.RequiredTraitId is { } trait && string.IsNullOrWhiteSpace(trait))
-            {
-                refusals.Add(new("records.reference.trait_invalid", pointer + "/required_trait_id",
-                    "A required trait names a Trait."));
-            }
-
+            ValidateReference(reference, field.Binding is not null, pointer, refusals);
             if (!reference.Parent)
             {
                 continue;
@@ -371,6 +355,192 @@ public sealed class RecordsIntentValidator
                 refusals.Add(new("records.reference.parent_cardinality", pointer + "/cardinality",
                     "A hierarchy edge names exactly one parent."));
             }
+        }
+    }
+
+    // The checks every reference declaration takes, whether it is a field's or a Structured List row part's.
+    private static void ValidateReference(
+        RecordReferenceDefinition reference, bool bound, string pointer, List<FieldRefusal> refusals)
+    {
+        if (bound)
+        {
+            refusals.Add(new("records.reference.binding_conflict", pointer,
+                "A reference field's value is a record reference, so it has no field-kind binding."));
+        }
+
+        if (string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId))
+        {
+            refusals.Add(new("records.reference.target_ambiguous", pointer,
+                "A reference names exactly one target type or one target class."));
+        }
+
+        if (reference.Cardinality is null)
+        {
+            refusals.Add(new("records.reference.cardinality_required", pointer + "/cardinality",
+                "A reference declares whether it names one record or many."));
+        }
+        else if (!Enum.IsDefined(reference.Cardinality.Value))
+        {
+            refusals.Add(new("records.reference.cardinality_invalid", pointer + "/cardinality",
+                "A reference cardinality is one or many."));
+        }
+
+        if (reference.OnDelete is null)
+        {
+            refusals.Add(new("records.reference.on_delete_required", pointer + "/on_delete",
+                "A reference declares block, orphan or cascade."));
+        }
+        else if (!Enum.IsDefined(reference.OnDelete.Value))
+        {
+            refusals.Add(new("records.reference.on_delete_invalid", pointer + "/on_delete",
+                "A reference delete behaviour is block, orphan or cascade."));
+        }
+
+        if (reference.RequiredTraitId is { } trait && string.IsNullOrWhiteSpace(trait))
+        {
+            refusals.Add(new("records.reference.trait_invalid", pointer + "/required_trait_id",
+                "A required trait names a Trait."));
+        }
+    }
+
+    // T-1252, DES-0030 section 2.1 (ticket Log, 2026-12-01): a Structured List is a field with no binding and no
+    // reference that declares a finite row bound and its row parts. A part is a scalar binding or a single typed
+    // reference; anything else the ruling does not admit is refused here, so no declared member is silently ignored
+    // by the write or read paths.
+    private static void ValidateStructuredLists(RecordTypeDefinition candidate, List<FieldRefusal> refusals)
+    {
+        foreach (var (field, index) in (candidate.Fields ?? []).Select((field, index) => (field, index)))
+        {
+            if (field.StructuredList is not { } list)
+            {
+                continue;
+            }
+
+            var pointer = $"/fields/{index}/structured_list";
+            if (field.Binding is not null)
+            {
+                refusals.Add(new("records.structured_list.binding_conflict", pointer,
+                    "A Structured List's value is its rows, so the field has no field-kind binding."));
+            }
+
+            if (field.Reference is not null)
+            {
+                refusals.Add(new("records.structured_list.reference_conflict", pointer,
+                    "A Structured List's value is its rows, so the field is not itself a reference."));
+            }
+
+            ValidateRowBound(list.Constraints, pointer + "/constraints", refusals);
+            if (list.Parts is not { Count: > 0 } parts)
+            {
+                refusals.Add(new("records.structured_list.parts_required", pointer + "/parts",
+                    "A Structured List declares at least one row part."));
+                continue;
+            }
+
+            var partKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var (part, partIndex) in parts.Select((part, partIndex) => (part, partIndex)))
+            {
+                ValidateRowPart(part, partKeys, $"{pointer}/parts/{partIndex}", refusals);
+            }
+        }
+    }
+
+    private static void ValidateRowBound(FieldConstraintDefinition? constraints, string pointer, List<FieldRefusal> refusals)
+    {
+        if (constraints?.MaximumCount is null)
+        {
+            refusals.Add(new("records.structured_list.bound_required", pointer + "/maximum_count",
+                "A Structured List declares a finite maximum row count."));
+        }
+
+        if (constraints is null)
+        {
+            return;
+        }
+
+        if (constraints.ValueDomain is not null)
+        {
+            refusals.Add(new("records.structured_list.value_domain_forbidden", pointer + "/value_domain",
+                "A Structured List's constraints bound its rows; each part declares its own value domain."));
+        }
+
+        if (constraints.ReadRoleIds is { Count: > 0 })
+        {
+            refusals.Add(new(RowReadRoles, pointer + "/read_role_ids", RowReadRolesMessage));
+        }
+
+        RecordTypeSchemaCompiler.Multiplicity(constraints, pointer, refusals);
+    }
+
+    private const string RowReadRoles = "records.structured_list.read_roles_unsupported";
+    private const string RowReadRolesMessage = "A Structured List and its row parts declare no read roles.";
+
+    private static void ValidateRowPart(FieldDefinition part, HashSet<string> partKeys, string pointer, List<FieldRefusal> refusals)
+    {
+        if (string.IsNullOrWhiteSpace(part.FieldKey))
+        {
+            refusals.Add(new("records.identity.field_key_required", pointer + "/field_key", "field_key is required."));
+        }
+        else if (string.Equals(part.FieldKey, StructuredListDeclaration.RowIdentityKey, StringComparison.Ordinal))
+        {
+            refusals.Add(new("records.structured_list.part_key_reserved", pointer + "/field_key",
+                "A row's id member is its row identity, so no part takes that key."));
+        }
+        else if (!partKeys.Add(part.FieldKey))
+        {
+            refusals.Add(new("records.structured_list.duplicate_part_key", pointer + "/field_key",
+                "A part key must be unique within its row."));
+        }
+
+        foreach (var (member, declared) in new[]
+        {
+            ("governance", part.Governance is not null),
+            ("defaults_provenance", part.DefaultsProvenance is not null),
+            ("required_condition", part.RequiredCondition is not null),
+            ("conflict_policy", part.ConflictPolicy is not null),
+            ("write_role_id", part.WriteRoleId is not null),
+            ("calculation", part.Calculation is not null),
+        })
+        {
+            if (declared)
+            {
+                refusals.Add(new("records.structured_list.part_member_unsupported", pointer + "/" + member,
+                    "A row part declares only its key, its display name and its binding or reference."));
+            }
+        }
+
+        if (part.StructuredList is not null)
+        {
+            refusals.Add(new("records.structured_list.nested", pointer + "/structured_list",
+                "A row part may not itself be a Structured List."));
+        }
+        else if (part.Binding is null && part.Reference is null)
+        {
+            refusals.Add(new("records.structured_list.part_untyped", pointer,
+                "A row part carries a field-kind binding or a typed reference."));
+        }
+
+        if (part.Binding?.Constraints?.ReadRoleIds is { Count: > 0 })
+        {
+            refusals.Add(new(RowReadRoles, pointer + "/binding/constraints/read_role_ids", RowReadRolesMessage));
+        }
+
+        if (part.Reference is not { } reference)
+        {
+            return;
+        }
+
+        ValidateReference(reference, part.Binding is not null, pointer + "/reference", refusals);
+        if (reference.Cardinality == ReferenceCardinality.Many)
+        {
+            refusals.Add(new("records.structured_list.reference_cardinality", pointer + "/reference/cardinality",
+                "A row's reference part names exactly one record."));
+        }
+
+        if (reference.Parent)
+        {
+            refusals.Add(new("records.structured_list.reference_parent", pointer + "/reference/parent",
+                "A hierarchy edge is a field of the Record Type, never a row part."));
         }
     }
 
@@ -520,24 +690,27 @@ public sealed class RecordTypeSchemaCompiler
         var boundKinds = new Dictionary<string, AdmittedFieldKind>(StringComparer.Ordinal);
         foreach (var (field, index) in (candidate.Fields ?? []).Select((field, index) => (field, index)))
         {
+            if (field.StructuredList is { } list)
+            {
+                RequireConditionExpression(field, index, refusals);
+                if (ProjectRows(list, $"/fields/{index}/structured_list", refusals) is { } rows)
+                {
+                    properties.Add(field.FieldKey, rows.Schema);
+                    if (rows.Required)
+                    {
+                        required.Add(field.FieldKey);
+                    }
+                }
+                continue;
+            }
             var compiledField = BindField(field.Binding, $"/fields/{index}/binding", refusals);
             // The count bounds do not depend on the kind, so an unbound or invalid kind still reports them;
             // CompileAsync collects every refusal. They follow the binding's own refusals, as before.
             var bounds = field.Binding?.Constraints;
-            var minimum = bounds is null ? 0 : Math.Max(bounds.MinimumCount, bounds.Required ? 1 : 0);
-            if (bounds is not null && (bounds.MinimumCount < 0 || bounds.MaximumCount < 0
-                || bounds.MaximumCount < minimum))
-            {
-                refusals.Add(new(
-                    "field.constraint_intersection_empty",
-                    $"/fields/{index}/binding/constraints",
-                    "The declared field multiplicity has no permitted value count."));
-            }
+            var minimum = Multiplicity(bounds, $"/fields/{index}/binding/constraints", refusals);
 
             // records-ck-8: every field's condition is an expression, bound or not.
-            if (field.RequiredCondition is { ValueKind: not JsonValueKind.Object })
-                refusals.Add(new("field.required_condition_invalid", $"/fields/{index}/required_condition",
-                    "A required condition is a Rules expression, never a boolean."));
+            RequireConditionExpression(field, index, refusals);
 
             if (compiledField.HasValue)
             {
@@ -550,34 +723,11 @@ public sealed class RecordTypeSchemaCompiler
                 var constraints = field.Binding!.Constraints;
                 if (refusals.Count == 0)
                 {
-                    // IFieldDomainRuntime counts absence/null as zero, a scalar as one and an array
-                    // by its length. Keep the admitted kind executable on every original scalar.
-                    var shapes = new List<object>();
-                    if (compiled.Kind.ValueShape != FieldScalarValueShape.ContentReference
-                        && minimum <= 1 && (constraints.MaximumCount is null || constraints.MaximumCount >= 1))
-                    {
-                        shapes.Add(compiled.Schema);
-                    }
-                    var repeated = new Dictionary<string, object>
-                    {
-                        ["type"] = "array",
-                        ["items"] = compiled.Schema,
-                        ["minItems"] = minimum,
-                    };
-                    if (constraints.MaximumCount is { } maximum)
-                    {
-                        repeated["maxItems"] = maximum;
-                    }
-                    shapes.Add(repeated);
-                    if (minimum == 0 && compiled.Kind.ValueShape != FieldScalarValueShape.ContentReference)
-                    {
-                        shapes.Add(new Dictionary<string, string> { ["type"] = "null" });
-                    }
-                    else if (minimum > 0)
+                    properties.Add(field.FieldKey, ValueShapes(compiled, constraints, minimum));
+                    if (minimum > 0)
                     {
                         required.Add(field.FieldKey);
                     }
-                    properties.Add(field.FieldKey, new Dictionary<string, object> { ["anyOf"] = shapes });
                 }
             }
             else if (field.Binding is null && refusals.Count == 0)
@@ -608,6 +758,128 @@ public sealed class RecordTypeSchemaCompiler
             document["required"] = required;
         }
         return new(JsonSerializer.Serialize(document), []);
+    }
+
+    // The declared count bounds admit at least one value count, or the declaration is refused where it stands.
+    internal static int Multiplicity(FieldConstraintDefinition? bounds, string pointer, List<FieldRefusal> refusals)
+    {
+        var minimum = bounds is null ? 0 : Math.Max(bounds.MinimumCount, bounds.Required ? 1 : 0);
+        if (bounds is not null && (bounds.MinimumCount < 0 || bounds.MaximumCount < 0
+            || bounds.MaximumCount < minimum))
+        {
+            refusals.Add(new(
+                "field.constraint_intersection_empty",
+                pointer,
+                "The declared field multiplicity has no permitted value count."));
+        }
+
+        return minimum;
+    }
+
+    private static void RequireConditionExpression(FieldDefinition field, int index, List<FieldRefusal> refusals)
+    {
+        if (field.RequiredCondition is { ValueKind: not JsonValueKind.Object })
+            refusals.Add(new("field.required_condition_invalid", $"/fields/{index}/required_condition",
+                "A required condition is a Rules expression, never a boolean."));
+    }
+
+    // IFieldDomainRuntime counts absence/null as zero, a scalar as one and an array by its length. Keep the
+    // admitted kind executable on every original scalar. A field and a Structured List row part share this
+    // projection, so the schema and the write-time domain check agree on a part as they do on a field.
+    private static Dictionary<string, object> ValueShapes(
+        (object Schema, AdmittedFieldKind Kind) compiled, FieldConstraintDefinition constraints, int minimum)
+    {
+        var shapes = new List<object>();
+        if (compiled.Kind.ValueShape != FieldScalarValueShape.ContentReference
+            && minimum <= 1 && (constraints.MaximumCount is null || constraints.MaximumCount >= 1))
+        {
+            shapes.Add(compiled.Schema);
+        }
+        var repeated = new Dictionary<string, object>
+        {
+            ["type"] = "array",
+            ["items"] = compiled.Schema,
+            ["minItems"] = minimum,
+        };
+        if (constraints.MaximumCount is { } maximum)
+        {
+            repeated["maxItems"] = maximum;
+        }
+        shapes.Add(repeated);
+        if (minimum == 0 && compiled.Kind.ValueShape != FieldScalarValueShape.ContentReference)
+        {
+            shapes.Add(new Dictionary<string, string> { ["type"] = "null" });
+        }
+        return new Dictionary<string, object> { ["anyOf"] = shapes };
+    }
+
+    // T-1252, DES-0030 section 2.1: the stored value is an array of row objects. Each row carries the reserved
+    // identity member beside its part keys, the declared bound is the array's own, and the field runtime refuses a
+    // repeated identity because uniqueItems compares whole rows. Returns nothing while any refusal stands.
+    private (Dictionary<string, object> Schema, bool Required)? ProjectRows(
+        StructuredListDeclaration list, string pointer, List<FieldRefusal> refusals)
+    {
+        if (_fieldKindRuntime is not IStructuredListRuntime)
+        {
+            refusals.Add(new("records.field.runtime_required", pointer,
+                "A Structured List requires the field runtime to refuse a repeated row identity."));
+        }
+
+        var rowProperties = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            [StructuredListDeclaration.RowIdentityKey] = new Dictionary<string, object> { ["type"] = "string", ["minLength"] = 1 },
+        };
+        var rowRequired = new List<string> { StructuredListDeclaration.RowIdentityKey };
+        foreach (var (part, partIndex) in (list.Parts ?? []).Select((part, partIndex) => (part, partIndex)))
+        {
+            var binding = $"{pointer}/parts/{partIndex}/binding";
+            var bound = BindField(part.Binding, binding, refusals);
+            var minimum = Multiplicity(part.Binding?.Constraints, binding + "/constraints", refusals);
+            if (bound is { } compiled)
+            {
+                // Row-level attachments are deferred (DES-0030 section 2.1). A kind's governance values are creation
+                // defaults for a Records field (records-ck-38); a part declares none, so they do not bar the kind.
+                if (compiled.Kind.ValueShape == FieldScalarValueShape.ContentReference)
+                    refusals.Add(new("records.structured_list.attachment_part", binding + "/kind",
+                        "Row-level attachments are not admitted in a Structured List."));
+                if (refusals.Count == 0)
+                {
+                    rowProperties.Add(part.FieldKey, ValueShapes(compiled, part.Binding!.Constraints, minimum));
+                    if (minimum > 0)
+                    {
+                        rowRequired.Add(part.FieldKey);
+                    }
+                }
+            }
+            else if (part.Reference is { } reference && refusals.Count == 0)
+            {
+                // A reference part names one record in every row; the row is the party in its role.
+                rowProperties.Add(part.FieldKey, ReferenceSchema(reference));
+                rowRequired.Add(part.FieldKey);
+            }
+        }
+
+        if (refusals.Count != 0)
+        {
+            return null;
+        }
+
+        var minimumRows = Math.Max(list.Constraints.MinimumCount, list.Constraints.Required ? 1 : 0);
+        var rows = new Dictionary<string, object>
+        {
+            ["type"] = "array",
+            [StructuredListIdentityKeyword.KeywordName] = true,
+            ["minItems"] = minimumRows,
+            ["maxItems"] = list.Constraints.MaximumCount!.Value,
+            ["items"] = new Dictionary<string, object>
+            {
+                ["type"] = "object",
+                ["properties"] = rowProperties,
+                ["required"] = rowRequired,
+                ["additionalProperties"] = false,
+            },
+        };
+        return (rows, minimumRows > 0);
     }
 
     /// <summary>

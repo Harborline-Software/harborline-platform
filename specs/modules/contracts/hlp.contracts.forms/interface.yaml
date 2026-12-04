@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.contracts.forms",
-  "interfaceRevision": 9,
+  "interfaceRevision": 10,
   "status": "frozen",
   "purpose": "Provide the complete projection-neutral dynamic-forms authoring, rendering, validation, submission, draft, rule-outcome, layout, and governance wire vocabulary required by Harborline App.",
   "dependencies": ["hlp.contracts.authorization", "hlp.contracts.rules", "hlp.contracts.text", "hlp.contracts.presentation"],
@@ -16,11 +16,11 @@
   "additiveGap": {
     "reason": "The pinned wire omits dependent-choice Options outcomes, Harborline App fieldsMeta needed for a lossless save/load authoring cycle, and the complete server-side FormView field-rule projection present in the pinned Forms Engine.",
     "evidence": ["packages/foundation-forms/Models/RuleEnums.cs", "packages/foundation-rule-engine/Model/RuleOutcome.cs", "packages/rule-engine/src/model.ts", "packages/foundation-rule-engine/Conformance/corpus/output-types.json", "packages/foundation-forms-engine/FormView.cs", "packages/foundation-forms-engine/tests/RuleProjectionTests.cs", "apps/carrier/src/forms/builder/model.ts", "apps/carrier/src/forms/builder/definitionsClient.ts", "apps/local-node-host/Health/FormDefinitionRoutes.cs"],
-    "additions": ["RuleActionKind.Options", "OutputType.Options", "OptionsOutcome", "RuleOutcome.options", "FormFieldValidationCode", "FormFieldValidation", "FormFieldAuthoringMetadata", "FormDefinition.fieldsMeta", "FormViewFieldRules", "FormViewField.rules", "FormDefinition.recordTypeId"],
+    "additions": ["RuleActionKind.Options", "OutputType.Options", "OptionsOutcome", "RuleOutcome.options", "FormFieldValidationCode", "FormFieldValidation", "FormFieldAuthoringMetadata", "FormDefinition.fieldsMeta", "FormViewFieldRules", "FormViewField.rules", "FormDefinition.recordTypeId", "FormActionKind.intent", "FormActionConfig.intentId", "ValidationError.severity", "ValidationError.target"],
     "compatibility": "additive; every revision-1 value remains unchanged"
   },
-  "surfaceCounts": {"declarations": 85, "interfaces": 56, "typeAliases": 28, "constants": 1, "closedLiteralMembers": 104},
-  "fixtureCases": 30,
+  "surfaceCounts": {"declarations": 85, "interfaces": 56, "typeAliases": 28, "constants": 1, "closedLiteralMembers": 105},
+  "fixtureCases": 33,
   "exports": ["InternationalizedText", "FormDefinitionStatus", "PiiSensitivity", "RuleTier", "RuleScope", "RuleActionKind", "PresentationHint", "ControlHint", "SectionLayoutKind", "FlexDirection", "FlexWrap", "LayoutGap", "LayoutBreakpoint", "LayoutDensity", "LayoutAlign", "FieldWidth", "SectionLayout", "FieldPlacement", "SectionAccess", "FormItemKind", "ContentNode", "FormActionKind", "FormActionConfig", "ReusableUnitVersionSelector", "ReusableUnitRef", "Cardinality", "CollectionColumn", "CollectionTableConfig", "FormItem", "FormSection", "FieldConfig", "FieldOverlay", "RuleDefinition", "OutputType", "ValueState", "Severity", "RuleError", "ComputedValue", "Validity", "VisibilityState", "PresentationOutcome", "OptionsOutcome", "RuleOutcome", "OnSuccessConfig", "WizardSettings", "FormPage", "AsyncValidationCheck", "HarborlineOverlay", "FormDefinitionLineage", "IdentityRef", "FormFieldValidationCode", "FormFieldValidation", "FormFieldAuthoringMetadata", "FormDefinition", "FormViewFieldRules", "FormViewField", "FormViewItem", "FormViewSection", "FormViewPage", "FormView", "ValidationErrorKind", "ValidationError", "ValidationResult", "FormSubmitResponse", "HARBORLINE_JSONLOGIC_V1", "SubmissionBindingHeader", "SnapshotCaptureMode", "SignedDtbsHash", "SubmissionSnapshot", "SubmissionMintAuditPayload", "DraftSaveRequest", "DraftSavedResponse", "DraftView", "Immutability", "ProvenanceKind", "MeasureRole", "Tag", "ClassificationAspect", "AccessAspect", "RetentionRequirement", "ResidencyRequirement", "Provenance", "LifecycleAspect", "DiscoveryAspect", "AspectOverlay"],
   "selectedDesign": {
     "choice": "one complete hash-bound Forms wire module with additive revision-4 Options, lossless Harborline App authoring vocabulary, and complete server-side field-rule projection, maintained as TypeScript and C# bindings of the canonical wire model",
@@ -28,6 +28,7 @@
     "reason": "The direct import closure omits runtime FormView, submit, validation, snapshot, and draft DTOs reached through Carrier-local mirrors and HTTP clients. A partial contract would preserve two competing wire authorities and force immediate revision churn."
   },
   "invariants": [
+    "Revision 10 (T-1317) adds the intent action kind with an optional FormActionConfig.intentId the host runs (the renderer only hands it over), and the optional ValidationError.severity (reusing Severity; absent or error blocks, warn and info do not) and ValidationError.target (a fetchable definition the host resolves). All are omitted when absent, so every revision-9 document keeps its bytes.",
     "Revision 9 relocates rule grammar to Rules, locale-keyed text to Text, and presentation hints to Presentation within the existing Contracts artifacts. Forms borrows these declarations and retains its complete 85-export wire surface. This is a nominal CLR source migration, not binary compatibility; TypeScript Forms imports retain type re-exports.",
     "The committed projection manifest model and maintained TypeScript declarations, checked against literal neutral fixtures, define the wire contract. Maintained C# bindings preserve it; the existing generator owns only wire.ts and the embedded ModelJson data.",
     "Revision 8 adds the optional FormDefinition.recordTypeId (T-485, DES-0016 forms-ck-3): the Records record type a submission of the form creates. It is omitted when absent, so every revision-7 document keeps its bytes, and a reader that does not know it ignores it.",

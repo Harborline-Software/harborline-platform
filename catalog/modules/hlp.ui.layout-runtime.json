@@ -3,7 +3,7 @@
   "module": {
     "interface": {
       "path": "specs/modules/ui/hlp.ui.layout-runtime/interface.yaml",
-      "revision": 5
+      "revision": 6
     },
     "moduleKind": "runtime",
     "presentation": {
@@ -13,7 +13,8 @@
     "owner": "platform-ui",
     "dependencies": [
       "hlp.blocks.layout-runtime",
-      "hlp.ui.rule-authoring"
+      "hlp.ui.rule-authoring",
+      "hlp.ui.schema-form"
     ],
     "status": "draft-native-green",
     "depth": {

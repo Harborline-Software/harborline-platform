@@ -64,7 +64,11 @@ public sealed class ButtonConformanceTests : BunitContext
         Assert.Equal("true", button.GetAttribute("aria-busy"));
         Assert.Equal("true", button.GetAttribute("aria-disabled"));
         Assert.Contains("Saving", button.TextContent);
-        Assert.NotNull(button.QuerySelector(".hl-button__loading-indicator"));
+        // The spinner is the shared Loader shape (spec style.css): an aria-hidden wrapper holding one ring.
+        var indicator = button.QuerySelector("[data-loader-variant='spinner']");
+        Assert.NotNull(indicator);
+        Assert.Equal("true", indicator!.GetAttribute("aria-hidden"));
+        Assert.Single(indicator.QuerySelectorAll(":scope > span"));
         button.Click();
         Assert.Equal(0, activations);
     }

@@ -203,11 +203,8 @@ public sealed class RecordTypeDefinitionStore
             Edge(CatalogueDefinitionType.Trait, trait.TraitId, trait.Version, DefinitionDependencyKind.Derived, "traits");
         // Plain locals rather than `is not { } x` pattern variables keep each statement independently mutable. Admission has
         // already refused a body without fields (records.document_invalid at /fields).
-        foreach (var (reference, index) in document.Fields.Select((field, index) => (field.Reference, index)))
+        foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            if (reference is null)
-                continue;
-            var pointer = $"/fields/{index}/reference";
             var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
             var targetId = classTarget ? reference.TargetClassId! : reference.TargetTypeId!;
             var self = !classTarget && StringComparer.Ordinal.Equals(targetId, document.RecordTypeId);
@@ -238,6 +235,22 @@ public sealed class RecordTypeDefinitionStore
         if (refusals.Count > 0)
             throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, refusals);
         return edges.Distinct().ToArray();
+    }
+
+    // T-1252: a Structured List row part's reference is an edge of the type as a field's own is. Each is reported at its
+    // own declaration, in declaration order; a part of a part is not read, because admission refuses a nested list.
+    private static IEnumerable<(RecordReferenceDefinition Reference, string Pointer)> ReferenceSites(RecordTypeDocument document)
+    {
+        foreach (var (field, index) in (document.Fields ?? []).Select((field, index) => (field, index)))
+        {
+            if (field.Reference is { } reference)
+                yield return (reference, $"/fields/{index}/reference");
+            if (field.StructuredList is not { } list)
+                continue;
+            foreach (var (part, partIndex) in list.Parts.Select((part, partIndex) => (part, partIndex)))
+                if (part.Reference is { } partReference)
+                    yield return (partReference, $"/fields/{index}/structured_list/parts/{partIndex}/reference");
+        }
     }
 
     /// <summary>The shared-store key for one tenant's Record Type.</summary>
@@ -428,17 +441,21 @@ public sealed class RecordTypeDefinitionStore
     // T-618: publication never resolves the edges of a body admission refused, so the preview resolves only what such a
     // body soundly reaches. A blank class, a reference not naming exactly one target (target_ambiguous) and a blank
     // required trait (trait_invalid) are dropped from this lookup copy instead of resolved against an invented target.
-    // Field indices and every other member stay, so each pointer is the candidate's own.
+    // Field and part indices and every other member stay, so each pointer is the candidate's own. A Structured List row
+    // part's reference is dropped on the same terms (T-1252).
     private static RecordTypeDocument EdgeLookup(RecordTypeDocument document) => document with
     {
         ClassId = string.IsNullOrWhiteSpace(document.ClassId) ? null : document.ClassId,
-        Fields = (document.Fields ?? []).Select(field => field.Reference is not { } reference ? field
-            : string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId)
-                ? field with { Reference = null }
-                : reference.RequiredTraitId is { } trait && string.IsNullOrWhiteSpace(trait)
-                    ? field with { Reference = reference with { RequiredTraitId = null } }
-                    : field).ToArray(),
+        Fields = (document.Fields ?? []).Select(field => LookupReference(field.StructuredList is not { } list ? field
+            : field with { StructuredList = list with { Parts = list.Parts.Select(LookupReference).ToArray() } })).ToArray(),
     };
+
+    private static FieldDefinition LookupReference(FieldDefinition field) => field.Reference is not { } reference ? field
+        : string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId)
+            ? field with { Reference = null }
+            : reference.RequiredTraitId is { } trait && string.IsNullOrWhiteSpace(trait)
+                ? field with { Reference = reference with { RequiredTraitId = null } }
+                : field;
 
     // T-618: the first occurrence of each refusal across and within the preview's stages. The compile re-runs the identity
     // rules Structural already ran; a Target keeps target-bearing refusals at one pointer apart.
@@ -449,7 +466,8 @@ public sealed class RecordTypeDefinitionStore
     /// Writes each cross-package reference's pin from current state (records-ck-41): the target's package, id, published
     /// version, body digest and exposed interface version. A same-package reference loses any pin; a target that is
     /// unpublished or unexposed gets none, for publication to refuse. The author saves the result as a draft, and
-    /// publication seals it by refusing any pin that no longer matches.
+    /// publication seals it by refusing any pin that no longer matches. A Structured List row part's reference is pinned
+    /// as a field's own is (T-1252).
     /// </summary>
     public async ValueTask<RecordTypeDocument> PinReferencesAsync(string tenant, RecordTypeDocument document,
         CancellationToken cancellationToken = default)
@@ -458,20 +476,32 @@ public sealed class RecordTypeDefinitionStore
         var fields = new List<FieldDefinition>();
         foreach (var field in document.Fields ?? [])
         {
-            if (field.Reference is not { } reference)
+            var pinned = await PinAsync(tenant, document, field, cancellationToken).ConfigureAwait(false);
+            if (pinned.StructuredList is not { } list)
             {
-                fields.Add(field);
+                fields.Add(pinned);
                 continue;
             }
-            var target = await TargetAsync(tenant, document, reference, cancellationToken).ConfigureAwait(false);
-            var pin = target is { Revision: { } revision, Envelope.Exposes: { } exposes }
-                && !SamePackage(document.Envelope, target.Envelope)
-                ? new RecordReferencePin(target.Envelope.PackageId!, revision.Document.Key.DefinitionId, revision.Document.Version,
-                    CatalogueFieldSource.DigestOf(revision), exposes.InterfaceVersion)
-                : null;
-            fields.Add(field with { Reference = reference with { Pin = pin } });
+            var parts = new List<FieldDefinition>();
+            foreach (var part in list.Parts)
+                parts.Add(await PinAsync(tenant, document, part, cancellationToken).ConfigureAwait(false));
+            fields.Add(pinned with { StructuredList = list with { Parts = parts } });
         }
         return document with { Fields = fields };
+    }
+
+    private async ValueTask<FieldDefinition> PinAsync(string tenant, RecordTypeDocument document, FieldDefinition field,
+        CancellationToken cancellationToken)
+    {
+        if (field.Reference is not { } reference)
+            return field;
+        var target = await TargetAsync(tenant, document, reference, cancellationToken).ConfigureAwait(false);
+        var pin = target is { Revision: { } revision, Envelope.Exposes: { } exposes }
+            && !SamePackage(document.Envelope, target.Envelope)
+            ? new RecordReferencePin(target.Envelope.PackageId!, revision.Document.Key.DefinitionId, revision.Document.Version,
+                CatalogueFieldSource.DigestOf(revision), exposes.InterfaceVersion)
+            : null;
+        return field with { Reference = reference with { Pin = pin } };
     }
 
     private async ValueTask<List<DefinitionRefusal>> ResolveCatalogueEdgesAsync(string tenant, RecordTypeDocument document,
@@ -482,11 +512,8 @@ public sealed class RecordTypeDefinitionStore
             && await _store.GetPublishedHeadAsync(ClassDefinitionStore.KeyOf(tenant, classId), cancellationToken).ConfigureAwait(false) is null)
             refusals.Add(new("records.class.unresolved", "/class_id"));
         refusals.AddRange(RoleRefusals(document, publishing));
-        foreach (var (field, index) in (document.Fields ?? []).Select((field, index) => (field, index)))
+        foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            if (field.Reference is not { } reference)
-                continue;
-            var pointer = $"/fields/{index}/reference";
             var target = await TargetAsync(tenant, document, reference, cancellationToken).ConfigureAwait(false);
             if (target is null)
             {
@@ -773,11 +800,8 @@ public sealed class RecordTypeDefinitionStore
             .Select(requirement => RecordsRequirement.TryParse(requirement?.Capability, out var package, out var version)
                 ? (Package: package, Version: version) : (Package: "", Version: 0))
             .ToArray();
-        foreach (var (field, index) in (document.Fields ?? []).Select((field, index) => (field, index)))
+        foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            if (field.Reference is not { } reference)
-                continue;
-            var pointer = $"/fields/{index}/reference";
             var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
             var targetKind = classTarget ? DefinitionKind.Classes : DefinitionKind.Records;
             var targetId = classTarget ? reference.TargetClassId! : reference.TargetTypeId!;
