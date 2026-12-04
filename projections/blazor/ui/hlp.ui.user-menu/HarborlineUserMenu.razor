@@ -160,6 +160,8 @@
         if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
         placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
         if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+        try { await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom); }
+        catch(JSDisconnectedException){} catch(OperationCanceledException){}
       }
       catch
       {
@@ -172,13 +174,18 @@
         registering=false;
         if(disposed)await DisposeAsync();
       }
-      await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom);
     }
     else
     {
       attached=false;
       await ReleaseRegistrationsAsync();
-      if(restoreFocusOnClose&&module is not null)await module.InvokeVoidAsync("focus",Trigger);
+      if(!disposed&&restoreFocusOnClose&&module is not null)
+      {
+        registering=true;
+        try { await module.InvokeVoidAsync("focus",Trigger); }
+        catch(JSDisconnectedException){} catch(OperationCanceledException){}
+        finally { registering=false; if(disposed)await DisposeAsync(); }
+      }
       restoreFocusOnClose=false;
     }
   }

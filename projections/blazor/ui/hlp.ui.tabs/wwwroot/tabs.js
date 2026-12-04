@@ -65,15 +65,27 @@ export function connect(tablist) {
   }
   const selected = () => tablist.querySelector('.hl-tabs__tab[data-selected="true"]')
   const onFocus = event => reveal(event.target.closest('.hl-tabs__tab'), 'auto')
+  const layer = tablist.nextElementSibling
+  const onCloseFocus = event => {
+    const button = event.target.closest('.hl-tabs__close')
+    if (button) reveal(tablist.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+  }
   const changes = new MutationObserver(records => {
+    if (records.some(record => record.type === 'childList' && record.target === tablist)) {
+      resize?.disconnect()
+      resize?.observe(tablist)
+      if (tablist.parentElement) resize?.observe(tablist.parentElement)
+      tablist.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
+    }
     update()
     // A moved selection, or new tabs (which arrive already selected), bring the selected tab into view.
-    if (records.some(record => record.type === 'childList' || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
+    if (records.some(record => (record.type === 'childList' && tablist.contains(record.target)) || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
   })
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
   tablist.addEventListener('keydown', onKeyDown)
   tablist.addEventListener('scroll', update, { passive: true })
   tablist.addEventListener('focusin', onFocus)
+  layer?.addEventListener('focusin', onCloseFocus)
   changes.observe(tablist, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   if (tablist.nextElementSibling) changes.observe(tablist.nextElementSibling, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(tablist)
@@ -86,6 +98,7 @@ export function connect(tablist) {
       tablist.removeEventListener('keydown', onKeyDown)
       tablist.removeEventListener('scroll', update)
       tablist.removeEventListener('focusin', onFocus)
+      layer?.removeEventListener('focusin', onCloseFocus)
       changes.disconnect()
       resize?.disconnect()
     }

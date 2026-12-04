@@ -11,7 +11,7 @@
     "conformance/hlp.ui.tooltip/quality-fixtures.yaml": "eabb6ebfa0c9d9786fcdd278ba3b4c5ded3af0b61afb1e195e09ead0b060fa19",
     "conformance/hlp.ui.tooltip/runners/run-shared.mjs": "50b77026a830a5702f7f5a0c6349af0341892700c59f188efc90b2a96c2b9c2d",
     "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltip.razor": "5979b20f80392f994a6a24b497fdd70c555b367480864e639d31360c31425c21",
-    "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltipTrigger.razor": "a920df5be30ed8dadd1c12861fb5dc1f3a06a85b04b941e80f36cce0534ea1c6",
+    "projections/blazor/ui/hlp.ui.tooltip/HarborlineTooltipTrigger.razor": "0fddd98ec33a338984d44e76990de2c04b76aad917d7c1098e50ca7c8bc042e7",
     "projections/blazor/ui/hlp.ui.tooltip/TooltipTypes.cs": "0f1d4443c8d8e253fbe43cc3e025a3f8d6e5e9c8a62931c1569f34e6cad6e683",
     "projections/blazor/ui/hlp.ui.tooltip/wwwroot/tooltip.js": "f1f2e1024eb4aa65dd8d25f86197125c5bcd58e9a19d8a9936fd29767f7caeb9",
     "projections/react/ui/hlp.ui.tooltip/src/Tooltip.tsx": "3b234a8b22b856ff326e4ce9aa4dca9f67a181712861ac130d873ff1ae74b7e8",
@@ -25,7 +25,7 @@
     "specs/modules/ui/hlp.ui.tooltip/interface.yaml": "c11f064d6f662162cbf452add4acdc534371fc3a5aeab3f08bb6af3f2c7b406a",
     "specs/modules/ui/hlp.ui.tooltip/quality.yaml": "62593294425a4e8067fe5d0cbe26543a43598e89118fc565f9bce28d9dfee434",
     "specs/modules/ui/hlp.ui.tooltip/scenarios.json": "e4ec04e2ad9a006768ed5446a7059e54b40495041a646949bf46fc1cdb173fe4",
-    "specs/modules/ui/hlp.ui.tooltip/style.css": "9b55ba6857031aabbcec105543052f504c903b59411b5923dc3480b7f3185f5d"
+    "specs/modules/ui/hlp.ui.tooltip/style.css": "a05ee939864194f531c08385aeac76f3b21421252fa96ccbe4527040caaefc74"
   },
   "nextGate": "Retain this conformant aggregate contribution while HLF-052 advances to the next Carrier-essential dependency wave."
 }

@@ -10,6 +10,57 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 public sealed class UserMenuTests : BunitContext
 {
     [Fact]
+    public async Task DisposalDuringCloseCleanupDoesNotRestoreFocus()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new PendingCleanup();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        await cut.InvokeAsync(() => cut.Instance.OnEscapeKey());
+        for (var i = 0; i < 100 && !imported.Calls.Contains("disposeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        var disposal = cut.Instance.DisposeAsync().AsTask();
+        imported.Pending.SetResult();
+        await disposal;
+        Assert.DoesNotContain("focus", imported.Calls);
+    }
+
+    [Fact]
+    public async Task DisposalWaitsForInitialFocusBeforeDisposingModule()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new PendingFocus();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        Assert.Contains("focusFirst", imported.Calls);
+        var disposal = cut.Instance.DisposeAsync().AsTask();
+        try { Assert.DoesNotContain("DisposeAsync", imported.Calls); }
+        finally { imported.Pending.SetResult(); }
+        await disposal;
+        for (var i = 0; i < 100 && !imported.Calls.Contains("DisposeAsync"); i++) await Task.Delay(10);
+        Assert.Contains("DisposeAsync", imported.Calls);
+    }
+
+    private sealed class PendingFocus : Microsoft.JSInterop.IJSObjectReference
+    {
+        public TaskCompletionSource Pending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> Calls { get; } = [];
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+        {
+            Calls.Add(identifier);
+            if (identifier == "focusFirst") return Wait<T>();
+            return ValueTask.FromResult(typeof(T) == typeof(long) ? (T)(object)1L : default!);
+        }
+        private async ValueTask<T> Wait<T>() { await Pending.Task; return default!; }
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
     public async Task DisposalWaitsForCloseCleanupBeforeDisposingModule()
     {
         var runtime = new AwaitingRuntime();

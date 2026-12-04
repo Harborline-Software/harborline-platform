@@ -100,14 +100,26 @@ function watchOverflow(list: HTMLElement) {
   }
   const selected = () => list.querySelector('.hl-tabs__tab[data-selected="true"]')
   const onFocus = (event: FocusEvent) => reveal((event.target as Element).closest('.hl-tabs__tab'), 'auto')
+  const layer = list.nextElementSibling
+  const onCloseFocus = (event: Event) => {
+    const button = (event.target as Element).closest<HTMLElement>('.hl-tabs__close')
+    if (button) reveal(list.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+  }
   const changes = new MutationObserver(records => {
+    if (records.some(record => record.type === 'childList' && record.target === list)) {
+      resize?.disconnect()
+      resize?.observe(list)
+      if (list.parentElement) resize?.observe(list.parentElement)
+      list.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
+    }
     update()
     // A moved selection, or new tabs (which arrive already selected), bring the selected tab into view.
-    if (records.some(record => record.type === 'childList' || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
+    if (records.some(record => (record.type === 'childList' && list.contains(record.target)) || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
   })
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
   list.addEventListener('scroll', update, { passive: true })
   list.addEventListener('focusin', onFocus)
+  layer?.addEventListener('focusin', onCloseFocus)
   changes.observe(list, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   if (list.nextElementSibling) changes.observe(list.nextElementSibling, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(list)
@@ -118,6 +130,7 @@ function watchOverflow(list: HTMLElement) {
   return () => {
     list.removeEventListener('scroll', update)
     list.removeEventListener('focusin', onFocus)
+    layer?.removeEventListener('focusin', onCloseFocus)
     changes.disconnect()
     resize?.disconnect()
   }

@@ -82,6 +82,9 @@ public sealed class TooltipTests : BunitContext
 
         var styled = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger("hl-icon-button")));
         Assert.Equal("hl-icon-button", styled.Find("button").GetAttribute("class"));
+
+        var unstyled = Render<HarborlineTooltip>(p => p.Add(x => x.Content, "Hint").Add(x => x.ChildContent, Trigger("")));
+        Assert.DoesNotContain("hl-tooltip__button", unstyled.Find("button").GetAttribute("class") ?? "");
     }
 
     [Fact]

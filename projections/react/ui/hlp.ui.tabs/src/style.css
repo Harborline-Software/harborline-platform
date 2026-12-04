@@ -139,16 +139,12 @@
 .hl-tabs__trigger {
   align-items: center;
   background: none;
-  block-size: 100%;
   border: 0;
-  border-radius: inherit;
-  color: inherit;
   cursor: pointer;
   display: flex;
   font: inherit;
   font-size: 12px;
   gap: 6px;
-  min-inline-size: 0;
   padding-block: 0;
   padding-inline: 10px;
 }
@@ -169,7 +165,7 @@
 
 .hl-tabs__closes {
   position: absolute;
-  overflow: hidden;
+  overflow: clip;
   pointer-events: none;
 }
 
@@ -191,6 +187,7 @@
 }
 
 .hl-tabs__close:hover { background: var(--hl-tabs-hover); }
+.hl-tabs__close:focus-visible { outline: 2px solid var(--hl-tabs-focus); outline-offset: -2px; }
 .hl-tabs__close svg { block-size: 12px; inline-size: 12px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.75; }
 
 
@@ -209,5 +206,6 @@
 @media (forced-colors: active) {
   .hl-tabs__tab[data-selected='true'] { box-shadow: none; outline: 1px solid CanvasText; }
   .hl-tabs__trigger:focus-visible,
+  .hl-tabs__close:focus-visible,
   .hl-tabs__panel:focus-visible { outline-color: Highlight; }
 }
