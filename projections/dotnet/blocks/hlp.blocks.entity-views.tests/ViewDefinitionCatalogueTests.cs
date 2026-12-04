@@ -15,6 +15,166 @@ public sealed class ViewDefinitionCatalogueTests
 {
     private const string Tenant = "tenant-a";
 
+    [Fact(DisplayName = "views-bound-5: Helm-backed store admits known widget and refuses unknown widget")]
+    public async Task ViewsBound5StoreUsesHelmBackedWidgets()
+    {
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, new EmptyInteractions());
+        var (_, shared) = ViewStores.Create(registers);
+        var draft = Draft();
+        var known = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string>()) } };
+        await shared.SaveDraftAsync(Document(known), 0, "known");
+        await shared.PublishAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue"), "1.0.0", 1, "publish-known");
+        var unknown = draft with { Binding = draft.Binding with { Widget = new("helm.missing", new Dictionary<string, string>()) } };
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
+            await shared.SaveDraftAsync(Document(unknown) with { VersionId = "1.0.1", Version = "1.0.1" }, 2, "unknown"));
+        Assert.Equal([new DefinitionRefusal("view_definition.widget_unknown", "/binding/widget/widget")], refused.Refusals);
+    }
+
+    [Fact]
+    public async Task HelmCompositionRefusesHostWidgetMissingFromHelm()
+    {
+        var registers = ViewStores.Registers() with { Widgets = [new("helm.missing", [])] };
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var error = await Assert.ThrowsAsync<ViewQueryException>(async () => await registers.WithHelmWidgetsAsync(helm, new EmptyInteractions()));
+        Assert.Equal("view_definition.widget_unknown", error.Code);
+    }
+
+    [Fact]
+    public async Task HelmCompositionKeepsHostWidgetsAndPublishesKnownWidget()
+    {
+        var registers = ViewStores.Registers() with { Widgets = [new("helm.counter", ["measure"])] };
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter"), new("helm.extra", "Extra")]);
+        var composed = await registers.WithHelmWidgetsAsync(helm, new EmptyInteractions());
+        Assert.Collection(composed.Widgets, widget => { Assert.Equal("helm.counter", widget.Widget); Assert.Equal(["measure"], widget.ParameterNames); });
+        var (_, shared) = ViewStores.Create(composed);
+        var draft = Draft();
+        var known = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string> { ["measure"] = "work.count" }) } };
+        var extra = draft with { Binding = draft.Binding with { Widget = new("helm.extra", new Dictionary<string, string>()) } };
+        var authoring = ViewDefinitionAdmissionTests.AdmissionWith(new HelmViewInteractionRegistry(composed, new EmptyInteractions()));
+        var authoringRefusal = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await authoring.ValidateAsync(extra));
+        Assert.Contains(authoringRefusal.Refusals, refusal => refusal.Code == "view_definition.widget_unknown");
+        var storeRefusal = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await shared.SaveDraftAsync(Document(extra), 0, "extra"));
+        Assert.Contains(storeRefusal.Refusals, refusal => refusal.Code == "view_definition.widget_unknown");
+        await shared.SaveDraftAsync(Document(known), 0, "known-host");
+        await shared.PublishAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue"), "1.0.0", 1, "publish-host");
+        Assert.NotNull(await shared.GetPublishedHeadAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue")));
+    }
+
+    [Fact(DisplayName = "views-bound-5: authoring and store retain the configured host widget snapshot")]
+    public async Task ViewsBound5ConfiguredHelmWidgetListIsACompositionSnapshot()
+    {
+        var parameters = new List<string> { "measure" };
+        var configured = new List<ViewWidgetDescriptor> { new("helm.counter", parameters) };
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter"), new("helm.extra", "Extra")]);
+        var host = new EmptyInteractions();
+        var composed = await (ViewStores.Registers() with { Widgets = configured }).WithHelmWidgetsAsync(helm, host);
+        var (_, store) = ViewStores.Create(composed);
+        var authoring = ViewDefinitionAdmissionTests.AdmissionWith(new HelmViewInteractionRegistry(composed, host));
+
+        parameters.Clear();
+        configured.Clear();
+        configured.Add(new("helm.extra", []));
+
+        var draft = Draft();
+        var missingMeasure = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string>()) } };
+        var extra = draft with { Binding = draft.Binding with { Widget = new("helm.extra", new Dictionary<string, string>()) } };
+        foreach (var (candidate, code) in new[] { (missingMeasure, "view_definition.widget_parameter_missing"), (extra, "view_definition.widget_unknown") })
+        {
+            var authoringRefusal = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await authoring.ValidateAsync(candidate));
+            Assert.Contains(authoringRefusal.Refusals, refusal => refusal.Code == code);
+            var storeRefusal = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.SaveDraftAsync(Document(candidate), 0, code));
+            Assert.Contains(storeRefusal.Refusals, refusal => refusal.Code == code);
+        }
+
+        var known = draft with { Binding = draft.Binding with { Widget = new("helm.counter", new Dictionary<string, string> { ["measure"] = "work.count" }) } };
+        await authoring.ValidateAsync(known);
+        await store.SaveDraftAsync(Document(known), 0, "known-host");
+        await store.PublishAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue"), "1.0.0", 1, "publish-host");
+        Assert.NotNull(await store.GetPublishedHeadAsync(ViewDefinitionCatalogue.KeyOf(Tenant, "work.queue")));
+    }
+
+    [Fact]
+    public async Task HelmCompositionRefusesRegistryThatCannotResolveItsOwnWidget()
+    {
+        var registers = ViewStores.Registers() with { Widgets = [] };
+        var error = await Assert.ThrowsAsync<ViewQueryException>(async () => await registers.WithHelmWidgetsAsync(new BrokenHelm(), new EmptyInteractions()));
+        Assert.Equal("view_definition.widget_unknown", error.Code);
+    }
+
+    [Fact]
+    public async Task HelmCompositionHonorsCancellationWithHostWidgets()
+    {
+        var registers = ViewStores.Registers() with { Widgets = [new("helm.counter", [])] };
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await registers.WithHelmWidgetsAsync(helm, new EmptyInteractions(), cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await (registers with { Widgets = [] }).WithHelmWidgetsAsync(helm, new EmptyInteractions(), cancellation.Token));
+    }
+    private sealed class BrokenHelm : IHelmWidgetRegistry
+    {
+        public IReadOnlyList<HelmWidgetDescriptor> Widgets => [new("helm.counter", "Counter")];
+        public HelmWidgetDescriptor? Resolve(string id) => null;
+    }
+    private sealed class EmptyInteractions : IViewInteractionRegistry
+    {
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) => ValueTask.FromResult<ViewWidgetDescriptor?>(null);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
+
+    [Fact(DisplayName = "views-bound-5: composition does not resume on the caller's synchronization context")]
+    public async Task HelmCompositionDoesNotPostToTheCallersContext()
+    {
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var host = new LateInteractions();
+        var context = new RecordingContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+        ValueTask<ViewAdmissionRegisters> composing;
+        try
+        {
+            composing = (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+        host.Widget.SetResult(new("helm.counter", ["measure"]));
+        await composing;
+        Assert.Equal(0, context.Posts);
+    }
+
+    private sealed class LateInteractions : IViewInteractionRegistry
+    {
+        public TaskCompletionSource<ViewWidgetDescriptor?> Widget { get; } = new();
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) => new(Widget.Task);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
+
+    private sealed class RecordingContext : SynchronizationContext
+    {
+        private int _posts;
+        public int Posts => Volatile.Read(ref _posts);
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref _posts);
+            ThreadPool.QueueUserWorkItem(_ => d(state));
+        }
+    }
+
+    [Fact(DisplayName = "views-bound-5: composition rejects null registries")]
+    public async Task HelmCompositionRejectsNullRegistries()
+    {
+        var helm = new HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        Assert.Equal("helm", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(null!, new EmptyInteractions()))).ParamName);
+        Assert.Equal("interactions", (await Assert.ThrowsAsync<ArgumentNullException>(async () => await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, null!))).ParamName);
+    }
+
     [Fact(DisplayName = "views-eng-16: a draft saved straight through the shared store is refused by Views admission, and nothing is stored")]
     public async Task ADraftSavedStraightThroughTheSharedStoreIsAdmittedByViews()
     {

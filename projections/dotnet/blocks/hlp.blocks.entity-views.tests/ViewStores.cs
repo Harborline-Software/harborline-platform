@@ -33,15 +33,24 @@ internal static class ViewStores
         ("title", "test.text"), ("state", "test.text"), ("assignee", "test.text"), ("priority", "test.integer"), ("tags", "test.text"),
     ];
 
-    public static ViewAdmissionRegisters Registers(IReadOnlyList<ViewKindDescriptor>? kinds = null) => new(
+    public static ViewAdmissionRegisters Registers(IReadOnlyList<ViewKindDescriptor>? kinds = null) => new ViewAdmissionRegisters(
         kinds ?? [new("layout.table", "hlp.ui.data-grid", [ViewShapeRole.Title])],
         [new("work.count", ["format"])],
         new ViewExpressionFunctionRegistry(),
-        [new("helm.counter", ["measure"])],
+        [],
         [],
         [],
         FieldKinds,
-        ViewsExpressionEnvironment.Admitted);
+        ViewsExpressionEnvironment.Admitted).WithHelmWidgetsAsync(
+            new HelmWidgetRegistry([new("helm.counter", "Counter")]), new HostInteractions()).AsTask().GetAwaiter().GetResult();
+
+    private sealed class HostInteractions : IViewInteractionRegistry
+    {
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ViewWidgetDescriptor?>(widget == "helm.counter" ? new(widget, ["measure"]) : null);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
 
     public static (ViewDefinitionCatalogue Catalogue, IVersionedDefinitionStore Shared) Create(
         ViewAdmissionRegisters? registers = null,
