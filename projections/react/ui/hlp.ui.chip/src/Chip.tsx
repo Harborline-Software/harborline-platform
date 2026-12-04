@@ -19,6 +19,7 @@ export type ChipRounded = 'small' | 'medium' | 'large' | 'full'
 export interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>,
   'children' | 'className' | 'disabled' | 'onClick' | 'onSelect'> {
   readonly text?: string
+  readonly count?: number | string
   readonly accessibleLabel?: string
   readonly icon?: React.ReactNode
   readonly avatar?: string
@@ -48,18 +49,23 @@ interface ChipContentProps {
   readonly avatar?: string
   readonly icon?: React.ReactNode
   readonly text?: string
+  readonly count?: string
+  readonly textAlternative?: string
 }
 
-function ChipContent({ avatar, icon, text }: ChipContentProps) {
+function ChipContent({ avatar, icon, text, count, textAlternative }: ChipContentProps) {
   return <>
     {avatar ? <img alt="" className="hl-chip__avatar" src={avatar} /> : null}
     {icon ? <span aria-hidden="true" className="hl-chip__icon">{icon}</span> : null}
-    {text ? <span className="hl-chip__text">{text}</span> : null}
+    {textAlternative ? <span className="hl-chip__sr-only">{textAlternative}</span> : null}
+    {text ? <span aria-hidden={textAlternative ? true : undefined} className="hl-chip__text">{text}</span> : null}
+    {count !== undefined ? <> <span className="hl-chip__count">{count}</span></> : null}
   </>
 }
 
 export function Chip({
   text,
+  count,
   accessibleLabel,
   icon,
   avatar,
@@ -87,6 +93,9 @@ export function Chip({
   const canonicalSize = normalizeSize(size)
 
   if (!(text?.trim() || effectiveLabel?.trim())) throw new Error('accessible-content-required')
+  if (count !== undefined && (typeof count === 'number' ? !Number.isSafeInteger(count) || count < 0 : typeof count !== 'string' || !count.trim())) throw new Error('invalid-count')
+  const countText = count === undefined ? undefined : String(count)
+  const bodyLabel = countText === undefined ? (effectiveLabel?.trim() ? effectiveLabel : undefined) : `${effectiveLabel?.trim() ? effectiveLabel : text} ${countText}`
 
   const styleAttributes = {
     'data-hl-fill-mode': fillMode,
@@ -107,7 +116,7 @@ export function Chip({
     <button
       {...buttonAttributes}
       {...styleAttributes}
-      aria-label={effectiveLabel}
+      aria-label={bodyLabel}
       aria-pressed={selected}
       className={cn('hl-chip__body', !removable && 'hl-chip', !removable && className)}
       dir={!removable ? direction : undefined}
@@ -115,16 +124,15 @@ export function Chip({
       onClick={toggle}
       type="button"
     >
-      <ChipContent avatar={avatar} icon={icon} text={text} />
+      <ChipContent avatar={avatar} icon={icon} text={text} count={countText} />
     </button>
   ) : (
     <span
       {...styleAttributes}
-      aria-label={effectiveLabel}
       className={cn('hl-chip__body', !removable && 'hl-chip', !removable && className)}
       dir={!removable ? direction : undefined}
     >
-      <ChipContent avatar={avatar} icon={icon} text={text} />
+      <ChipContent avatar={avatar} icon={icon} text={text} count={countText} textAlternative={effectiveLabel?.trim() ? effectiveLabel : undefined} />
     </span>
   )
 

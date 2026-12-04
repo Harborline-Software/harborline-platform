@@ -20,7 +20,10 @@
         "chip.content",
         "chip.defaults",
         "chip.noninteractive",
-        "chip.icon-avatar"
+        "chip.icon-avatar",
+        "chip.count-number",
+        "chip.count-zero",
+        "chip.count-string"
       ],
       "sourceQualityCaseIds": [
         "chip.quality.pattern",
@@ -40,8 +43,8 @@
         "body": [
           {
             "control": "raw",
-            "react": "<header className=\"hl-gallery-heading\"><h2>Chips</h2></header><div className=\"hl-gallery-stage hl-gallery-button-row\"><Chip text=\"Priority\" removable onRemove={()=>{}}/><Chip text=\"Selected\" defaultSelected themeColor=\"primary\"/><Chip text=\"Warning\" fillMode=\"outline\" themeColor=\"warning\"/><Chip text=\"Disabled\" disabled/></div>",
-            "blazor": "<header class=\"hl-gallery-heading\"><h2>Chips</h2></header><div class=\"hl-gallery-stage hl-gallery-button-row\"><HarborlineChip Text=\"Priority\" Removable OnRemove=\"@(()=>{})\"/><HarborlineChip Text=\"Selected\" DefaultSelected ThemeColor=\"ChipThemeColor.Primary\"/><HarborlineChip Text=\"Warning\" FillMode=\"ChipFillMode.Outline\" ThemeColor=\"ChipThemeColor.Warning\"/><HarborlineChip Text=\"Disabled\" Disabled/></div>",
+            "react": "<header className=\"hl-gallery-heading\"><h2>Chips</h2></header><div className=\"hl-gallery-stage hl-gallery-button-row\"><Chip text=\"Priority\" removable onRemove={()=>{}}/><Chip text=\"Selected\" defaultSelected themeColor=\"primary\"/><Chip text=\"Warning\" fillMode=\"outline\" themeColor=\"warning\"/><Chip text=\"Disabled\" disabled/><Chip text=\"Open\" count={12}/><Chip text=\"Open\" count={12} defaultSelected/><Chip text=\"Open\" count={12} fillMode=\"outline\"/><Chip text=\"Open\" count={12} fillMode=\"outline\" defaultSelected/><Chip text=\"Open\" count={12} fillMode=\"flat\"/><Chip text=\"Open\" count={12} fillMode=\"flat\" defaultSelected/></div>",
+            "blazor": "<header class=\"hl-gallery-heading\"><h2>Chips</h2></header><div class=\"hl-gallery-stage hl-gallery-button-row\"><HarborlineChip Text=\"Priority\" Removable OnRemove=\"@(()=>{})\"/><HarborlineChip Text=\"Selected\" DefaultSelected ThemeColor=\"ChipThemeColor.Primary\"/><HarborlineChip Text=\"Warning\" FillMode=\"ChipFillMode.Outline\" ThemeColor=\"ChipThemeColor.Warning\"/><HarborlineChip Text=\"Disabled\" Disabled/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\"/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" DefaultSelected/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Outline\"/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Outline\" DefaultSelected/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Flat\"/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Flat\" DefaultSelected/></div>",
             "rationale": "The closed descriptor vocabulary has no heading or chip control and therefore cannot express the four rendered chip components, their selection/removal behavior, or their visual variants without approximation."
           }
         ],
@@ -101,8 +104,8 @@
         "body": [
           {
             "control": "raw",
-            "react": "<header className=\"hl-gallery-heading\"><h2>وسوم</h2></header><div className=\"hl-gallery-stage hl-gallery-button-row\"><Chip text=\"أولوية\" removable onRemove={()=>{}}/><Chip text=\"Selected\" defaultSelected themeColor=\"primary\"/><Chip text=\"Warning\" fillMode=\"outline\" themeColor=\"warning\"/><Chip text=\"Disabled\" disabled/></div>",
-            "blazor": "<header class=\"hl-gallery-heading\"><h2>وسوم</h2></header><div class=\"hl-gallery-stage hl-gallery-button-row\"><HarborlineChip Text=\"أولوية\" Removable OnRemove=\"@(()=>{})\"/><HarborlineChip Text=\"Selected\" DefaultSelected ThemeColor=\"ChipThemeColor.Primary\"/><HarborlineChip Text=\"Warning\" FillMode=\"ChipFillMode.Outline\" ThemeColor=\"ChipThemeColor.Warning\"/><HarborlineChip Text=\"Disabled\" Disabled/></div>",
+            "react": "<header className=\"hl-gallery-heading\"><h2>وسوم</h2></header><div className=\"hl-gallery-stage hl-gallery-button-row\"><Chip text=\"أولوية\" removable onRemove={()=>{}}/><Chip text=\"Selected\" defaultSelected themeColor=\"primary\"/><Chip text=\"Warning\" fillMode=\"outline\" themeColor=\"warning\"/><Chip text=\"Disabled\" disabled/><Chip text=\"Open\" count={12}/><Chip text=\"Open\" count={12} defaultSelected/><Chip text=\"Open\" count={12} fillMode=\"outline\"/><Chip text=\"Open\" count={12} fillMode=\"outline\" defaultSelected/><Chip text=\"Open\" count={12} fillMode=\"flat\"/><Chip text=\"Open\" count={12} fillMode=\"flat\" defaultSelected/></div>",
+            "blazor": "<header class=\"hl-gallery-heading\"><h2>وسوم</h2></header><div class=\"hl-gallery-stage hl-gallery-button-row\"><HarborlineChip Text=\"أولوية\" Removable OnRemove=\"@(()=>{})\"/><HarborlineChip Text=\"Selected\" DefaultSelected ThemeColor=\"ChipThemeColor.Primary\"/><HarborlineChip Text=\"Warning\" FillMode=\"ChipFillMode.Outline\" ThemeColor=\"ChipThemeColor.Warning\"/><HarborlineChip Text=\"Disabled\" Disabled/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\"/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" DefaultSelected/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Outline\"/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Outline\" DefaultSelected/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Flat\"/><HarborlineChip Text=\"Open\" Count=\"@((object)12)\" FillMode=\"ChipFillMode.Flat\" DefaultSelected/></div>",
             "rationale": "The closed descriptor vocabulary has no heading or chip control and therefore cannot express the localized removable chip plus the three rendered chip variants without approximation."
           }
         ],
@@ -114,7 +117,8 @@
       "name": "Accessible content validation",
       "surface": "invalid-input",
       "sourceCaseIds": [
-        "chip.invalid-input"
+        "chip.invalid-input",
+        "chip.invalid-count"
       ],
       "sourceQualityCaseIds": [
         "chip.quality.pattern"

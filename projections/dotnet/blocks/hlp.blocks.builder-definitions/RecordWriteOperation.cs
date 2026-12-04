@@ -908,21 +908,8 @@ public sealed class RecordWriteOperation
                 if (!validation.IsValid) throw new RefusedWriteException(new(ValidateStage, BodyInvalid, Pointers(validation)));
                 using (var parsed = JsonDocument.Parse(submitted))
                 {
-                    var domainScope = new FieldDomainScope(Harborline.Foundation.Assets.Common.TenantId.FromString(scope.Tenant), scope.ActorId);
-                    foreach (var field in definition.Fields)
-                    {
-                        if (field.Binding is not { } binding) continue;
-                        var pointer = "/" + field.FieldKey.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
-                        parsed.RootElement.TryGetProperty(field.FieldKey, out var value);
-                        try
-                        {
-                            var boundKind = _fieldKinds.Bind(binding.Kind, pointer);
-                            var constraints = await _fieldDomains.IntersectAsync([binding.Constraints], domainScope, pointer, token).ConfigureAwait(false);
-                            if (_fieldDomains.Validate(constraints, boundKind, value, pointer).Count > 0)
-                                throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
-                        }
-                        catch (FieldAdmissionException) { throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer])); }
-                    }
+                    await ValidateBoundValuesAsync(definition, parsed.RootElement,
+                        new(Harborline.Foundation.Assets.Common.TenantId.FromString(scope.Tenant), scope.ActorId), token).ConfigureAwait(false);
                 }
                 await ValidateReferencesAsync(definition, candidate, scope.Tenant, recordId, from, to,
                     contentPort.References, token).ConfigureAwait(false);
@@ -1318,30 +1305,10 @@ public sealed class RecordWriteOperation
                         throw new RefusedWriteException(new(ValidateStage, BodyInvalid, Pointers(validation)));
 
                     // Validate the bound declarations against the submitted JSON, not the retry intent encoding.
-                    // A field key is one literal property; dots and slashes never introduce traversal.
                     using var instance = JsonDocument.Parse(body);
-                    var scope = new FieldDomainScope(Harborline.Foundation.Assets.Common.TenantId.FromString(plan.Tenant),
-                        plan.DelegatedActor is null ? plan.ExecutorId : plan.OriginatorId ?? plan.ExecutorId);
-                    foreach (var field in definition.Fields)
-                    {
-                        if (field.Binding is not { } binding) continue;
-                        var pointer = "/" + field.FieldKey.Replace("~", "~0", StringComparison.Ordinal)
-                            .Replace("/", "~1", StringComparison.Ordinal);
-                        instance.RootElement.TryGetProperty(field.FieldKey, out var value); // Undefined when absent.
-                        try
-                        {
-                            var kind = _fieldKinds.Bind(binding.Kind, pointer);
-                            var constraints = await _fieldDomains.IntersectAsync([binding.Constraints], scope, pointer, token)
-                                .ConfigureAwait(false);
-                            if (_fieldDomains.Validate(constraints, kind, value, pointer).Count > 0)
-                                throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
-                        }
-                        catch (FieldAdmissionException)
-                        {
-                            // Substrate diagnostics and authored definition coordinates are not public instance errors.
-                            throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
-                        }
-                    }
+                    await ValidateBoundValuesAsync(definition, instance.RootElement,
+                        new(Harborline.Foundation.Assets.Common.TenantId.FromString(plan.Tenant),
+                            plan.DelegatedActor is null ? plan.ExecutorId : plan.OriginatorId ?? plan.ExecutorId), token).ConfigureAwait(false);
 
                     await ValidateReferencesAsync(definition, candidate, plan.Tenant, recordId, instant, null,
                         contentPort.References, token).ConfigureAwait(false);
@@ -1633,6 +1600,80 @@ public sealed class RecordWriteOperation
         return RecordWriteRules.Bind(recordTypeId, [rule]);
     }
 
+    // The schema has already admitted the body, so a Structured List value is an array of row objects. A field or
+    // part key is one literal property; dots and slashes never introduce traversal. T-1252 (ruling 2026-12-01):
+    // a row part's binding is checked as a field's is, at /{field}/{row}/{part}.
+    private async ValueTask ValidateBoundValuesAsync(RecordTypeDocument definition, JsonElement body, FieldDomainScope scope,
+        CancellationToken ct)
+    {
+        foreach (var field in definition.Fields)
+        {
+            var pointer = "/" + PointerToken(field.FieldKey);
+            body.TryGetProperty(field.FieldKey, out var value); // Undefined when absent.
+            if (field.Binding is { } binding)
+                await ValidateBoundValueAsync(binding, value, pointer, scope, ct).ConfigureAwait(false);
+            if (field.StructuredList is not { } list || value.ValueKind != JsonValueKind.Array) continue;
+            var index = 0;
+            foreach (var row in value.EnumerateArray())
+            {
+                var at = pointer + "/" + index++.ToString(CultureInfo.InvariantCulture);
+                foreach (var part in list.Parts)
+                {
+                    if (part.Binding is not { } partBinding) continue;
+                    row.TryGetProperty(part.FieldKey, out var partValue);
+                    await ValidateBoundValueAsync(partBinding, partValue, at + "/" + PointerToken(part.FieldKey), scope, ct)
+                        .ConfigureAwait(false);
+                }
+            }
+        }
+    }
+
+    private async ValueTask ValidateBoundValueAsync(FieldBindingDefinition binding, JsonElement value, string pointer,
+        FieldDomainScope scope, CancellationToken ct)
+    {
+        try
+        {
+            var kind = _fieldKinds.Bind(binding.Kind, pointer);
+            var constraints = await _fieldDomains.IntersectAsync([binding.Constraints], scope, pointer, ct).ConfigureAwait(false);
+            if (_fieldDomains.Validate(constraints, kind, value, pointer).Count > 0)
+                throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
+        }
+        catch (FieldAdmissionException)
+        {
+            // Substrate diagnostics and authored definition coordinates are not public instance errors.
+            throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
+        }
+    }
+
+    // RFC 6901 section 3: "~" is written "~0" and "/" is written "~1".
+    private static string PointerToken(string key)
+        => key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+
+    // T-1252 (ruling 2026-12-01): a row's reference part is checked as a field's reference is, at
+    // /{field}/{row}/{part}. Admission keeps a part reference single and never a parent, and the published schema
+    // requires it in every row.
+    private static IEnumerable<(RecordReferenceDefinition Reference, JsonNode Supplied, string Pointer)> ReferenceSites(
+        RecordTypeDocument definition, JsonObject body)
+    {
+        foreach (var field in definition.Fields)
+        {
+            if (body[field.FieldKey] is not { } supplied) continue;
+            var pointer = "/" + PointerToken(field.FieldKey);
+            if (field.Reference is { } reference) yield return (reference, supplied, pointer);
+            if (field.StructuredList is not { } list) continue;
+            var rows = (JsonArray)supplied;
+            for (var index = 0; index < rows.Count; index++)
+            {
+                foreach (var part in list.Parts)
+                {
+                    if (part.Reference is { } partReference)
+                        yield return (partReference, rows[index]![part.FieldKey]!,
+                            pointer + "/" + index.ToString(CultureInfo.InvariantCulture) + "/" + PointerToken(part.FieldKey));
+                }
+            }
+        }
+    }
+
     // DES-0015 records-eng-16 / records-auth-34: authorization precedes these internal integrity reads;
     // Historical meaning is not historical permission. Refusals name only the referring field (ADR-0176 D10).
     private async ValueTask ValidateReferencesAsync(RecordTypeDocument definition, JsonObject body, string tenant,
@@ -1663,10 +1704,8 @@ public sealed class RecordWriteOperation
             return retainedTypes[key] = publication is null ? null
                 : RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
         }
-        foreach (var field in definition.Fields)
+        foreach (var (reference, supplied, pointer) in ReferenceSites(definition, body))
         {
-            if (field.Reference is not { } reference || body[field.FieldKey] is not { } supplied) continue;
-            var pointer = "/" + field.FieldKey.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
             var values = reference.Cardinality == ReferenceCardinality.Many ? ((JsonArray)supplied).ToArray() : [supplied];
             for (var i = 0; i < values.Length; i++)
             {

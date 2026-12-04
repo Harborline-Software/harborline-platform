@@ -40,6 +40,17 @@ describe('RadioGroup shared fixtures', () => {
     expect(screen.getByRole('radio', { name: 'Monthly' })).toBeChecked()
   })
 
+  it('radio-group.reselect', async () => {
+    const expected = fixture(sharedCases, 'radio-group.reselect').expected as { reselected: string, reselectCallbacks: number, changeCallbacks: number }
+    const onChange = vi.fn()
+    const onReselect = vi.fn()
+    render(<RadioGroup aria-label="Billing" name="billing" onChange={onChange} onReselect={onReselect} options={options} value="monthly" />)
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Monthly' }))
+    expect(onReselect).toHaveBeenCalledTimes(expected.reselectCallbacks)
+    expect(onReselect).toHaveBeenCalledWith(expected.reselected)
+    expect(onChange).toHaveBeenCalledTimes(expected.changeCallbacks)
+  })
+
   it('radio-group.option-disabled', async () => {
     fixture(sharedCases, 'radio-group.option-disabled')
     const onChange = vi.fn()
