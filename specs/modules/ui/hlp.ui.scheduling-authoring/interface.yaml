@@ -15,7 +15,8 @@
   "invariants": [
     "No local admission or solver implementation.",
     "No automatic backend, module or chain-scope selection.",
-    "Host-owned and unknown body members survive field edits."
+    "Host-owned and unknown body members survive field edits.",
+    "Clearing both escalation fields removes the escalation group only when it holds no other member; otherwise the group and its host members stay in the draft and server admission reports why it cannot save. Remove escalation, shown while the group exists, deletes the whole group."
   ],
   "presentation": {
     "disposition": "required",
@@ -225,6 +226,18 @@
     },
     {
       "id": "scheduling-authoring.threshold-host-leading-zero-mantissa"
+    },
+    {
+      "id": "scheduling-authoring.escalation-clear-both-preserves-host-members"
+    },
+    {
+      "id": "scheduling-authoring.escalation-clear-one-preserves-group"
+    },
+    {
+      "id": "scheduling-authoring.escalation-remove-action"
+    },
+    {
+      "id": "scheduling-authoring.escalation-remove-action-absent"
     }
   ],
   "errors": []

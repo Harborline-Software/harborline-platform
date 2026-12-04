@@ -453,6 +453,10 @@ public sealed class SchedulingAuthoringTests : BunitContext
             case "scheduling-authoring.threshold-host-zero-exponent-29": LaneParity(65); break;
             case "scheduling-authoring.threshold-host-exponent-thirty-digit-coefficient": LaneParity(66); break;
             case "scheduling-authoring.threshold-host-leading-zero-mantissa": LaneParity(67); break;
+            case "scheduling-authoring.escalation-clear-both-preserves-host-members": LaneParity(68); break;
+            case "scheduling-authoring.escalation-clear-one-preserves-group": LaneParity(69); break;
+            case "scheduling-authoring.escalation-remove-action": LaneParity(70); break;
+            case "scheduling-authoring.escalation-remove-action-absent": LaneParity(71); break;
             default: Assert.Fail("Unknown Scheduling fixture: " + caseId); break;
         }
     });
@@ -500,7 +504,7 @@ public sealed class SchedulingAuthoringTests : BunitContext
     [InlineData(40)] [InlineData(41)] [InlineData(42)] [InlineData(43)] [InlineData(44)] [InlineData(45)]
     [InlineData(46)] [InlineData(47)] [InlineData(48)] [InlineData(49)] [InlineData(50)] [InlineData(51)]
     [InlineData(52)] [InlineData(53)] [InlineData(54)] [InlineData(55)]
-    [InlineData(56)] [InlineData(57)] [InlineData(58)] [InlineData(59)] [InlineData(60)] [InlineData(61)] [InlineData(62)] [InlineData(63)] [InlineData(64)] [InlineData(65)] [InlineData(66)] [InlineData(67)]
+    [InlineData(56)] [InlineData(57)] [InlineData(58)] [InlineData(59)] [InlineData(60)] [InlineData(61)] [InlineData(62)] [InlineData(63)] [InlineData(64)] [InlineData(65)] [InlineData(66)] [InlineData(67)] [InlineData(68)] [InlineData(69)] [InlineData(70)] [InlineData(71)]
     public void LaneParity(int index)
     {
         var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scheduling-authoring-fixtures/fixtures.yaml")))!["cases"]![index]!;
@@ -527,6 +531,8 @@ public sealed class SchedulingAuthoringTests : BunitContext
                 Assert.Equal(alert.Id, invalid.GetAttribute("aria-describedby"));
                 continue;
             }
+            if (action == "expect-button") { Assert.Single(cut.FindAll("button"), button => button.TextContent == label); continue; }
+            if (action == "expect-no-button") { Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent == label); continue; }
             if (action == "expect-no-errors") { Assert.Empty(cut.FindAll("[role='alert']")); Assert.Empty(cut.FindAll("[aria-invalid='true'], [aria-describedby]")); continue; }
             if (action == "toggle") cut.FindAll("label").Single(element => element.TextContent == label).QuerySelector("input")!.Change(value == "true");
             else if (action == "click") cut.FindAll("button").Single(button => button.TextContent == label).Click();

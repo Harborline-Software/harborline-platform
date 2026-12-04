@@ -53,6 +53,7 @@
         @Pick("Missed behaviour", Text(Value["missed_behaviour"]), Words(["record_and_replan", "window_closed"]), next => SetOptional("missed_behaviour", next))
         @Input("Escalation after", Object(Value["escalation"])["after"], next => Nested("escalation", "after", next))
         @Input("Escalation to", Object(Value["escalation"])["to"], next => Nested("escalation", "to", next))
+        @if (Value.ContainsKey("escalation")) { <button type="button" @onclick='() => SetOptional("escalation", "")'>Remove escalation</button> }
         @Pick("Problem class", Text(Value["problem_class"]) is "" ? "None" : Text(Value["problem_class"]), Words(["None", "Workforce", "Timetabling", "ProtocolAdmission", "Project", "JobShop", "Mobility", "CompositeRecovery"]), next => Set("problem_class", next))
         @Pick("Legality citation", Text(Value["legality_ref"]), Catalogue.Legality, next => SetOptional("legality_ref", next))
         <fieldset><legend>Solver binding</legend>
@@ -190,7 +191,8 @@
         var group = (JsonObject)Object(Value[member]).DeepClone();
         if (member == "solver" && !group.ContainsKey("parameters")) group["parameters"] = new JsonObject();
         group[key] = next?.DeepClone();
-        if (member == "escalation" && Text(group["after"]).Length == 0 && Text(group["to"]).Length == 0) return SetOptional(member, "");
+        // Clearing both fields drops the group only when it holds nothing else; host members leave through Remove escalation.
+        if (member == "escalation" && Text(group["after"]).Length == 0 && Text(group["to"]).Length == 0 && group.All(entry => entry.Key is "after" or "to")) return SetOptional(member, "");
         return Set(member, group);
     }
     private Task ChooseBasis(string next) { var body = (JsonObject)Value.DeepClone(); if (next.Length == 0) body.Remove("basis"); else { body["basis"] = new JsonObject { ["kind"] = next }; body.Remove("due_date"); } return ValueChanged.InvokeAsync(body); }

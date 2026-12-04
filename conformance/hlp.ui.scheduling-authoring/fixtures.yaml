@@ -682,6 +682,30 @@
       "unchangedThresholdEdit": true,
       "expectedChanges": 1,
       "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.escalation-clear-both-preserves-host-members",
+      "initial": {"name":"Inspection","escalation":{"after":"PT1H","to":"team.operations","host_channel":"pager"},"host_note":"preserve"},
+      "steps": [["Escalation after",""],["Escalation to",""],["Remove escalation","","expect-button"]],
+      "expected": {"name":"Inspection","escalation":{"after":"","to":"","host_channel":"pager"},"host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.escalation-clear-one-preserves-group",
+      "initial": {"name":"Inspection","escalation":{"after":"PT1H","to":"team.operations","host_channel":"pager"},"host_note":"preserve"},
+      "steps": [["Escalation to",""]],
+      "expected": {"name":"Inspection","escalation":{"after":"PT1H","to":"","host_channel":"pager"},"host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.escalation-remove-action",
+      "initial": {"name":"Inspection","escalation":{"after":"PT1H","to":"team.operations","host_channel":"pager"},"host_note":"preserve"},
+      "steps": [["Remove escalation","","click"],["Remove escalation","","expect-no-button"]],
+      "expected": {"name":"Inspection","host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.escalation-remove-action-absent",
+      "initial": {"name":"Inspection","host_note":"preserve"},
+      "steps": [["Remove escalation","","expect-no-button"]],
+      "expected": {"name":"Inspection","host_note":"preserve"}
     }
   ]
 }

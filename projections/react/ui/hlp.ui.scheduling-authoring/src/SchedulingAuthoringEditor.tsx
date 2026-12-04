@@ -156,7 +156,8 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
   const nested = (member: string, key: string, next: ScheduleJson) => {
     if (member === 'solver' && key === 'backend_id' && next === '') return change(member, undefined)
     const group: ScheduleBody = { ...(member === 'solver' ? { parameters: {} } : {}), ...object(latest.current[member]), [key]: next }
-    change(member, member === 'escalation' && !text(group.after) && !text(group.to) ? undefined : group)
+    // Clearing both fields drops the group only when it holds nothing else; host members leave through Remove escalation.
+    change(member, member === 'escalation' && !text(group.after) && !text(group.to) && Object.keys(group).every(key => key === 'after' || key === 'to') ? undefined : group)
   }
   const input = (label: string, current: ScheduleJson | undefined, update: (next: string) => void) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} aria-label={label} value={text(current)} onChange={event => update(event.currentTarget.value)} /></label>
   const numberInput = (label: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} key={`${label === 'Work budget' && Object.hasOwn(value, 'solver')}:${numberText(current)}`} aria-label={label} aria-invalid={errors[label]?.message ? true : undefined} aria-describedby={errors[label]?.message ? errorId(label) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
@@ -233,6 +234,7 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
       {pick('Missed behaviour', text(value.missed_behaviour), words(['record_and_replan', 'window_closed']), next => change('missed_behaviour', next || undefined))}
       {input('Escalation after', object(value.escalation).after, next => nested('escalation', 'after', next))}
       {input('Escalation to', object(value.escalation).to, next => nested('escalation', 'to', next))}
+      {Object.hasOwn(value, 'escalation') && <button type="button" onClick={() => change('escalation', undefined)}>Remove escalation</button>}
       {pick('Problem class', text(value.problem_class) || 'None', words(classes), next => change('problem_class', next))}
       {pick('Legality citation', text(value.legality_ref), catalogue.legality ?? [], next => change('legality_ref', next || undefined))}
       <fieldset><legend>Solver binding</legend>

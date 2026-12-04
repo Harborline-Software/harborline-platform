@@ -396,6 +396,8 @@ describe('Schedule authoring', () => {
         expect(invalid[0].getAttribute('aria-describedby')).toBe(error.id)
         continue
       }
+      if (action === 'expect-button') { expect(screen.getByRole('button', { name: label })).toBeInTheDocument(); continue }
+      if (action === 'expect-no-button') { expect(screen.queryByRole('button', { name: label })).toBeNull(); continue }
       if (action === 'expect-no-errors') { expect(screen.queryByRole('alert')).toBeNull(); expect(document.querySelector('[aria-invalid="true"]')).toBeNull(); expect(document.querySelector('[aria-describedby]')).toBeNull(); continue }
       if (action === 'toggle') fireEvent.click(screen.getByLabelText(label))
       else if (action === 'click') fireEvent.click(screen.getByRole('button', { name: label }))
