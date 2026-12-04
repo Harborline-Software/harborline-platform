@@ -34,6 +34,7 @@
     {"id": "loading-state.locale-direction"},
     {"id": "loading-state.host-attributes"},
     {"id": "loading-state.variant-classes"},
-    {"id": "loading-state.projection-equivalence"}
+    {"id": "loading-state.projection-equivalence"},
+    {"id": "loading-state.markup"}
   ]
 }

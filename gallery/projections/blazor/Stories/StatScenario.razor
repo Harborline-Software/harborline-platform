@@ -1,0 +1,51 @@
+@* Stat.stories.tsx renders the same markup from the same data. *@
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@(Rtl ? "dark" : null)" dir="@(Rtl ? "rtl" : null)">
+  <header class="hl-gallery-heading"><h2>@Titles[ScenarioId]</h2></header>
+  <div class="hl-gallery-stage hl-gallery-stat-grid" data-size="@(Large ? "lg" : null)">@foreach (var row in Rows[ScenarioId])
+  {
+    <HarborlineCard Padding="@(Large ? CardPadding.Medium : CardPadding.Small)"><HarborlineCardContent>
+      <HarborlineStat Size="@(Large ? StatSize.Lg : StatSize.Md)">
+        <HarborlineStatValue>@row.Value</HarborlineStatValue>
+        <HarborlineStatLabel>@row.Label@if (row.Missing is not null) {<text> </text><a href="#installed-missing">@row.Missing</a>}</HarborlineStatLabel>
+        @if (row.Caption is not null) {<HarborlineStatCaption Direction="row.Direction" Tone="row.Tone">@row.Caption</HarborlineStatCaption>}
+        @* ponytail: placeholder until Chart's compact sparkline lands; HarborlineStatTrend takes any child. *@
+        @if (row.Trend) {<HarborlineStatTrend><span class="hl-gallery-stat-trend" aria-hidden="true"></span></HarborlineStatTrend>}
+      </HarborlineStat>
+    </HarborlineCardContent></HarborlineCard>
+  }</div>
+</section>
+@code {
+  [Parameter, EditorRequired] public string ScenarioId { get; set; } = "stat.metric-tiles";
+  private bool Rtl => ScenarioId == "stat.rtl-theme";
+  private bool Large => ScenarioId is "stat.metric-tiles" or "stat.area-summaries";
+  private sealed record Row(string Value, string Label, string? Caption = null, StatDirection Direction = StatDirection.None, StatTone Tone = StatTone.Neutral, bool Trend = false, string? Missing = null);
+  private static readonly Dictionary<string, string> Titles = new()
+  {
+    ["stat.metric-tiles"] = "Metric tiles", ["stat.area-summaries"] = "Area summaries", ["stat.kpi-strip"] = "KPI strip", ["stat.rtl-theme"] = "RTL and theme",
+  };
+  private static readonly Dictionary<string, Row[]> Rows = new()
+  {
+    ["stat.metric-tiles"] = [
+      new("25 and 175", "Buildings and component sections", "no change in 4 weeks", StatDirection.Flat, Trend: true),
+      new("$416.4M", "Buildings replacement value", "no change in 4 weeks", StatDirection.Flat, Trend: true),
+      new("$19.0M", "Equipment and infrastructure value", "up $26k in 4 weeks", StatDirection.Up, Trend: true),
+      new("200 of 1,212", "Installed date recorded", "no change in 4 weeks", StatDirection.Flat, Trend: true, Missing: "show the missing"),
+    ],
+    ["stat.area-summaries"] = [
+      new("3", "Fund", "decisions waiting", Tone: StatTone.Danger),
+      new("2", "Sequence", "decisions waiting", Tone: StatTone.Danger),
+      new("5%", "Explain", "assessment coverage"),
+    ],
+    ["stat.kpi-strip"] = [
+      new("148", "Open work orders", "up 12 in 4 weeks", StatDirection.Up, StatTone.Warning, true),
+      new("12", "Overdue", "up 3 in 4 weeks", StatDirection.Up, StatTone.Danger, true),
+      new("86", "Closed this month", "up 9 in 4 weeks", StatDirection.Up, StatTone.Success, true),
+      new("$1.2M", "Backlog value", "down $40k in 4 weeks", StatDirection.Down, StatTone.Success, true),
+      new("6.5", "Median days to close", "no change in 4 weeks", StatDirection.Flat, Trend: true),
+    ],
+    ["stat.rtl-theme"] = [
+      new("12", "أعمال متأخرة", "ارتفاع 3 في 4 أسابيع", StatDirection.Up, StatTone.Danger, true),
+      new("86", "أُغلقت هذا الشهر", "انخفاض 5 في 4 أسابيع", StatDirection.Down, StatTone.Warning, true),
+    ],
+  };
+}

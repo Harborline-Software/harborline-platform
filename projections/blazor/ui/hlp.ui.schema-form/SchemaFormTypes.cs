@@ -118,14 +118,30 @@ public enum SchemaFormActionKind
     ScrollToSection,
     /// <summary>Opens the target URL when activated.</summary>
     OpenUrl,
+    /// <summary>Hands the named host intent to the host when activated (forms contract revision 10).</summary>
+    Intent,
 }
 
-/// <summary>A link-style action in a form: what it does, its label and the section or URL it targets.</summary>
+/// <summary>What the host says an intent action may do now (T-1317 G5); an intent it does not name is enabled.</summary>
+public enum SchemaFormActionState
+{
+    /// <summary>The action can be activated.</summary>
+    Enabled,
+    /// <summary>The action shows but cannot be activated.</summary>
+    Disabled,
+    /// <summary>The intent is running: the action shows as loading and cannot be activated.</summary>
+    Busy,
+    /// <summary>The action is not shown.</summary>
+    Hidden,
+}
+
+/// <summary>A link-style action in a form: what it does, its label and the section, URL or host intent it targets.</summary>
 public sealed record SchemaFormAction(
     SchemaFormActionKind Kind,
     SchemaFormText Label,
     string? SectionId = null,
-    string? Url = null);
+    string? Url = null,
+    string? IntentId = null);
 
 /// <summary>A section item that shows one action.</summary>
 public sealed record SchemaFormActionItem(string ItemKey, SchemaFormAction Action) : SchemaFormItem(ItemKey);
@@ -158,8 +174,17 @@ public sealed record SchemaFormView
     public required IReadOnlyList<SchemaFormSection> Sections { get; init; }
 }
 
-/// <summary>A validation error: the JSON pointer of the field, the message and the kind of error.</summary>
-public sealed record SchemaFormValidationError(string JsonPointer, string Message, string Kind = "Schema");
+/// <summary>
+/// A validation error: the JSON pointer it addresses, the message, the kind of error, how it weighs
+/// (absent or <c>error</c> blocks; <c>warn</c> and <c>info</c> are non-blocking notes), and the
+/// definition it names for the host to resolve (forms contract revision 10).
+/// </summary>
+public sealed record SchemaFormValidationError(
+    string JsonPointer,
+    string Message,
+    string Kind = "Schema",
+    string? Severity = null,
+    string? Target = null);
 
 /// <summary>The outcome of validating a form: whether it is valid and the errors found.</summary>
 public sealed record SchemaFormValidationResult(bool IsValid, IReadOnlyList<SchemaFormValidationError> Errors)

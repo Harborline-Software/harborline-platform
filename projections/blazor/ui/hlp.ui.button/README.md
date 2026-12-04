@@ -32,3 +32,7 @@ nothing. The empty listbox has no content and its stylesheet collapses it, so it
 popup. It stays in the DOM, and `aria-controls` keeps pointing at it, which the pattern allows for
 an element that is not visible. A loading section is displayed content, so the popup stays
 expanded while one is present.
+
+Each component ships its own stylesheet under `_content/Harborline.UIAdapters.Blazor/`. A component that draws
+another component needs that component's stylesheet too: User Menu draws its trigger avatar with Avatar, so a host
+that links `user-menu.css` also links `avatar.css`. The React aggregate's `style.css` already carries both.

@@ -1,0 +1,6 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@inherits HarborlineComponentBase
+<p class="@CombineClasses("hl-card__overline")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes">@ChildContent</p>
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

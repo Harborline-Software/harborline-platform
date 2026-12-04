@@ -2,9 +2,10 @@
 @inherits HarborlineComponentBase
 
 <CascadingValue Value="Context" IsFixed="false">
-<div class="@CombineClasses("hl-card")" style="@CombineStyles()" @attributes="AdditionalAttributes"
+<div class="@CombineClasses("hl-card")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes"
      data-hl-variant="@Name(Appearance)" data-hl-padding="@PaddingName" data-hl-orientation="@Name(Orientation)"
-     data-hl-separators="@Separators.ToString().ToLowerInvariant()">@ChildContent</div>
+     data-hl-separators="@Separators.ToString().ToLowerInvariant()" data-hl-tone="@(Tone is null ? null : Name(Tone.Value))"
+     data-hl-accent="@(Accent == CardAccent.Top ? "top" : null)" data-hl-interactive="@Flag(Interactive)" data-hl-selected="@Flag(Selected)">@ChildContent</div>
 </CascadingValue>
 
 @code {
@@ -12,8 +13,13 @@
     [Parameter] public CardPadding Padding { get; set; } = CardPadding.Medium;
     [Parameter] public CardOrientation Orientation { get; set; } = CardOrientation.Vertical;
     [Parameter] public bool Separators { get; set; }
+    [Parameter] public CardTone? Tone { get; set; }
+    [Parameter] public CardAccent Accent { get; set; } = CardAccent.None;
+    [Parameter] public bool Interactive { get; set; }
+    [Parameter] public bool Selected { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
-    private HarborlineCardContext Context => new(Padding, Orientation);
+    private HarborlineCardContext Context => new(Padding, Orientation, Selected);
     private string PaddingName => Padding switch { CardPadding.Small => "sm", CardPadding.Medium => "md", CardPadding.Large => "lg", _ => "none" };
+    private static string? Flag(bool value) => value ? "true" : null;
     private static string Name<T>(T value) where T : Enum => value.ToString().ToLowerInvariant();
 }

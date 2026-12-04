@@ -1,41 +1,148 @@
 # Harborline Platform
 
+Reusable behavioral contracts for Harborline, the language- and framework-specific implementations of those contracts, and the conformance evidence that checks one against the other.
+
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)](#harborline-platform)
+[![verify](https://github.com/Harborline-Software/harborline-platform/actions/workflows/verify.yml/badge.svg?event=merge_group)](https://github.com/Harborline-Software/harborline-platform/actions/workflows/verify.yml)
+
 > **Status: pre-release.** Harborline is under active development and is not ready for production use. APIs, schemas, storage formats and package names change without notice, and there are no supported installs yet. Source is licensed under [Apache-2.0](LICENSE); see [NOTICE](NOTICE) and the [trademark policy](TRADEMARKS.md).
 
-Harborline Platform defines reusable capabilities through module specifications and supplies their language- and framework-specific implementations. Consumers compose these capabilities to support Harborline's domain models, execution and human interfaces. Conformance checks assess implementations against those contracts.
+## What this repository is
 
-The [product purpose](PRODUCT.md) explains the users and design principles. The [domain language](CONTEXT.md) defines module, interface, projection and related terms.
+Harborline Platform is three things kept side by side:
 
-For the shared product model and repository roles, read the [Harborline solution overview](https://github.com/Harborline-Software/harborline-app/blob/docs/solution-purpose/docs/solution-overview.md).
+- **Specifications** that define each module's intended behavior and quality requirements.
+- **Implementations** of those specifications for specific languages and frameworks.
+- **Conformance evidence**: shared fixtures and checks that assess an implementation against its specification.
 
-## Specifications and inventory
+A module being specified, catalogued or implemented here does not mean that the Harborline API or App consumes it, that it is permanent, or that it has shipped. Registrations are not readiness.
 
-Start with [module specifications](specs/modules/) for intended behavior and quality requirements. The [module catalog](catalog/modules/) records ownership, dependencies and interfaces, one file per module ([HLP-0009](docs/architecture/decisions/HLP-0009-one-file-per-module-for-catalog-and-provenance.md)); the [projection catalog](catalog/projections.yaml) records implementation locations and declared status. [Conformance fixtures](conformance/) provide shared checks.
+Harborline is developed across four repositories:
 
-Use the catalogs to calculate inventory and coverage for the revision you are reviewing. A module can have several projections, and a projection can live inside another module's directory. UI support behavior may have a .NET implementation without a standalone Blazor component. Directory counts therefore do not measure behavioral coverage.
+| Repository | Role |
+|---|---|
+| App | The human UI. |
+| API | Governed programmatic access and authoritative execution. |
+| **Platform** (this repository) | Reusable contracts and implementations. |
+| Toolbox | An optional operator interface. |
 
-For example, this read-only command reports distinct registered UI modules per projection from the JSON-formatted projection catalog:
+This repository is for:
 
-```sh
-node --input-type=module -e "import fs from 'node:fs'; const rows=JSON.parse(fs.readFileSync('catalog/projections.yaml','utf8')).projections.filter(r=>r.moduleId.startsWith('hlp.ui.')); for(const lane of [...new Set(rows.map(r=>r.projection))].sort()) console.log(lane,new Set(rows.filter(r=>r.projection===lane).map(r=>r.moduleId)).size);"
+- **Module authors** who write or revise a module specification and its catalog entry.
+- **Projection implementers** who build or maintain a language- or framework-specific implementation of a module.
+- **Conformance reviewers** who check whether an implementation satisfies its specification.
+
+If you want to use Harborline rather than work on its reusable modules, start with the [Harborline solution overview](https://github.com/Harborline-Software/harborline-app/blob/main/docs/solution-overview.md), which explains the shared product model and who each part of Harborline is for.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    spec["Module specification (specs/modules)"] --> modules["Module catalog (catalog/modules)"]
+    modules --> projections["Projection catalog (catalog/projections.yaml)"]
+    projections --> impl["Implementation (projections/...)"]
+    fixtures["Conformance fixtures (conformance)"] --> impl
 ```
 
-These totals describe registrations, not passing tests or production readiness. Inspect recorded statuses and run the relevant checks before making a conformance claim. Package identity and distribution decisions are recorded in [repository metadata](repository.yaml); consult the applicable release workflow and its evidence before publishing.
+- **Module**: a cohesive capability behind one stable interface.
+- **Module specification**: the projection-neutral contract for a module: its interface, quality requirements and related material.
+- **Module catalog**: one file per module recording ownership, dependencies, interface and declared projections ([HLP-0009](docs/architecture/decisions/HLP-0009-one-file-per-module-for-catalog-and-provenance.md)).
+- **Projection**: a language- or framework-specific realization of a module interface, such as React, Blazor, .NET or TypeScript.
+- **Projection catalog**: every registered projection with its location, role and declared status. It records the module catalog as its source.
+- **Conformance fixtures**: neutral cases shared across projections. Projection parity means each realization satisfies the same fixtures; matching names alone are not parity.
 
-## Verification
+A module can have several projections, and a projection can live inside another module's directory. UI support behavior may have a .NET implementation without a standalone Blazor component. Directory counts therefore do not measure behavioral coverage.
 
-Run the repository gate with:
+[CONTEXT.md](CONTEXT.md) is the authority for these and related terms.
 
-```bash
+## Documentation
+
+| Read this | To answer |
+|---|---|
+| [PRODUCT.md](PRODUCT.md) | Who uses Platform, and what design principles guide it? |
+| [CONTEXT.md](CONTEXT.md) | What do module, interface, projection, seam and related terms mean? |
+| [Module specifications](specs/modules/) | What is a module supposed to do, and what quality requirements apply? |
+| [Module catalog](catalog/modules/) | Who owns a module, what does it depend on, and which projections does it declare? |
+| [Projection catalog](catalog/projections.yaml) | Where does each implementation live, and what status does it declare? |
+| [Conformance fixtures](conformance/) | Which shared cases must every projection of a module satisfy? |
+| [Architecture decisions](docs/architecture/decisions/) | Why is the repository structured the way it is? |
+| [repository.yaml](repository.yaml) | What package identity and distribution decisions apply to this repository? |
+
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| [`specs/modules/`](specs/modules/) | Module specifications, grouped by module family. |
+| [`catalog/`](catalog/) | The module catalog (`modules/`, indexed by `modules.yaml`), the projection catalog (`projections.yaml`) and other registries. |
+| [`conformance/`](conformance/) | Per-module conformance fixtures and the runners that apply them. |
+| [`projections/dotnet/`](projections/dotnet/) | .NET implementations. |
+| [`projections/typescript/`](projections/typescript/) | TypeScript implementations. |
+| [`projections/react/`](projections/react/) | React UI implementations. |
+| [`projections/blazor/`](projections/blazor/) | Blazor UI implementations. |
+| [`projections/shared/`](projections/shared/) | UI projection material shared across frameworks. <!-- TODO: confirm a precise purpose statement for projections/shared/ with its owners. --> |
+| [`projections/shared.tests/`](projections/shared.tests/) | Tests for shared projection material. <!-- TODO: confirm a precise purpose statement for projections/shared.tests/ with its owners. --> |
+| [`gallery/`](gallery/) | Gallery applications and scenarios that present modules through the React and Blazor projections. See [gallery/README.md](gallery/README.md). |
+| [`tests/`](tests/) | Repository-level tests, including Blazor browser tests and package-consumer fixtures. |
+| [`_shared/`](_shared/) | JSON definitions and schemas grouped as content kinds, layout, packs and records. <!-- TODO: confirm a precise purpose statement for _shared/ with its owners. --> |
+| [`experiments/`](experiments/) | Experimental work. <!-- TODO: confirm the status and purpose of experiments/ with its owners. --> |
+| [`eng/`](eng/) | Engineering scripts, such as the boundary check in `verify-boundaries.sh`. |
+| [`tooling/`](tooling/) | Repository scripts: validation, gates, generators and reports. [package.json](package.json) maps the npm commands to them. |
+| [`docs/`](docs/) | Architecture decisions, recorded evidence, provenance, release and maintenance notes. |
+| [`.github/`](.github/) | GitHub workflows and repository automation. |
+
+## Working with the catalogs
+
+Use the catalogs to calculate inventory and coverage for the revision you are reviewing, rather than relying on totals written into documents.
+
+For example, this read-only command reports the number of distinct registered UI modules for each projection:
+
+```sh
+npm run report:ui-projections
+```
+
+These totals describe registrations, not passing tests or production readiness. Inspect each projection's recorded status and run the relevant checks before making a conformance claim. Package identity and distribution decisions are recorded in [repository.yaml](repository.yaml); consult the applicable release workflow and its evidence before publishing.
+
+## Verify a checkout
+
+### Prerequisites
+
+- **Node.js 24**, the version the CI workflows set up.
+- **pnpm**, pinned by the `packageManager` field in [package.json](package.json).
+- **.NET SDK**, pinned exactly by [global.json](global.json) (roll-forward is disabled).
+- **Git Bash on Windows**, for the scripts that run under `bash`.
+
+The [gate implementation](tooling/run-phase-4-gate.mjs) defines any further prerequisites. Consult it when preparing an environment or investigating a failure.
+
+### Full gate
+
+```sh
 npm run gate:phase4
 ```
 
-The [gate implementation](tooling/run-phase-4-gate.mjs) defines the checks and prerequisites for this checkout. Consult it when preparing an environment or investigating a failure.
+### Focused checks
 
-For focused checks, run `npm run` to list the commands available in this checkout. [package.json](package.json) maps each command to its maintained implementation. Choose the native, shared, package-consumer, UI or gallery checks relevant to the change; a passing subset does not establish that the complete gate passed.
+Run `npm run` to list the commands available in this checkout. [package.json](package.json) maps each command to its maintained implementation. Common focused checks include:
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for change and compatibility requirements.
+| Command | Checks |
+|---|---|
+| `npm run validate` | Repository and catalog policy. |
+| `npm run build` | The native build, without running tests. |
+| `npm run test:native` | The native test suites. |
+| `npm run test:shared` | Shared conformance runners. |
+| `npm run test:packages` | Package-consumer fixtures. |
+| `npm run test:tooling` | Self-tests for the repository tooling. |
+| `npm run test:gallery` | The gallery gate. |
 
-For usage questions and bug reports, see [SUPPORT.md](SUPPORT.md). Report sensitive vulnerabilities through [SECURITY.md](SECURITY.md).
+> [!WARNING]
+> A passing subset of checks does not establish that the complete gate passed. Choose the checks relevant to your change, and run the full gate before claiming a full pass.
 
-![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/Harborline-Software/harborline-platform?utm_source=oss&utm_medium=github&utm_campaign=Harborline-Software%2Fharborline-platform&labelColor=171717&color=FF570A&link=https%3A%2F%2Fcoderabbit.ai&label=CodeRabbit+Reviews)
+## Community and policy
+
+| Read this | For |
+|---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | The contribution policy and the change and compatibility requirements for maintainers. |
+| [SUPPORT.md](SUPPORT.md) | Usage questions and bug reports. |
+| [SECURITY.md](SECURITY.md) | Reporting a suspected vulnerability privately. |
+| [LICENSE](LICENSE) and [NOTICE](NOTICE) | The Apache-2.0 license and attribution notices. |
+| [TRADEMARKS.md](TRADEMARKS.md) | What you may do with the Harborline name and marks. |

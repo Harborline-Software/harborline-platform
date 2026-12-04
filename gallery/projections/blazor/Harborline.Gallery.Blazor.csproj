@@ -37,6 +37,9 @@
     <Content Include="..\..\..\projections\shared\ui\hlp.ui.app-shell\rev6\tab-identity-state.mjs" Link="wwwroot\rev6\tab-identity-state.mjs" ContentRoot="$(MSBuildThisFileDirectory)..\..\..\projections\shared\ui\hlp.ui.app-shell\" CopyToOutputDirectory="PreserveNewest" />
     <!-- The blend gallery's preview relay (gallery/README.md, "Blend gallery"); iframe.html loads it. -->
     <Content Include="..\..\blend\relay\blend-relay.js" Link="wwwroot\blend-relay.js" ContentRoot="$(MSBuildThisFileDirectory)..\..\blend\relay\" CopyToOutputDirectory="PreserveNewest" />
+    <!-- T-1317: the component Blueprint page's shared script, stylesheet and generated data (gallery/blueprint);
+         prepare-galleries writes generated/ before the build. -->
+    <Content Include="..\..\blueprint\**\*.*" Link="wwwroot\blueprint\%(RecursiveDir)%(Filename)%(Extension)" ContentRoot="$(MSBuildThisFileDirectory)..\..\blueprint\" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="BlazingStory" />
