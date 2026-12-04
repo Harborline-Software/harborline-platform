@@ -57,6 +57,28 @@ describe('Scheduler culture defect fixes', () => {
     expect(host).toHaveAttribute('data-scroll-edge', 'end')
   })
 
+  it('scrolls vertically with End when only the block axis overflows', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(401)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    const { container } = render(<Scheduler data={[]} defaultDate={date} defaultView="week" now={date} />)
+    const host = container.querySelector<HTMLElement>('.hl-scheduler__scroll')!
+    Object.defineProperty(host, 'scrollLeft', { configurable: true, value: 0, writable: true })
+    Object.defineProperty(host, 'scrollTop', { configurable: true, value: 0, writable: true })
+    fireEvent.keyDown(host, { key: 'End' })
+    expect(host.scrollTop).toBe(2000)
+    expect(host.scrollLeft).toBe(0)
+  })
+
+  it('keeps the en-US week range and month cell day text', () => {
+    const { container, unmount } = render(<Scheduler data={[]} defaultDate={date} defaultView="week" now={date} />)
+    expect(container.querySelector('.hl-scheduler__range')?.textContent).toBe('Aug 9 – Aug 15, 2026')
+    unmount()
+    const month = render(<Scheduler data={[]} defaultDate={date} defaultView="month" now={date} />)
+    expect(month.container.querySelector('.hl-scheduler__month-day time')?.textContent).toBe('26')
+  })
+
   it('builds event, delete and week-range labels from catalog templates', () => {
     render(
       <HarborlineLocaleProvider
@@ -68,11 +90,12 @@ describe('Scheduler culture defect fixes', () => {
         }}
         locale="en-US"
       >
-        <Scheduler data={[event, { ...event, id: 'b', title: 'Drill', start: new Date(2026, 7, 12, 9), end: new Date(2026, 7, 12, 10), recurrenceRule: 'FREQ=DAILY;COUNT=1' }]} defaultDate={date} defaultView="week" now={date} />
+        <Scheduler data={[event, { ...event, id: 'b', title: 'Drill', start: new Date(2026, 7, 12, 9), end: new Date(2026, 7, 12, 10), recurrenceRule: 'FREQ=DAILY;COUNT=1' }, { ...event, id: 'c', title: 'Moved', start: new Date(2026, 7, 13, 9), end: new Date(2026, 7, 13, 10), recurrenceId: 'b', originalStart: new Date(2026, 7, 13, 9) }]} defaultDate={date} defaultView="week" now={date} />
       </HarborlineLocaleProvider>,
     )
     expect(screen.getByRole('button', { name: /^Inspection \[[^|]+\|[^\]]+\]$/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Drill \[[^|]+\|[^\]]+\] \(Recurring event\)$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Moved \[[^|]+\|[^\]]+\] \(Recurring event \(modified\)\)$/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove Inspection' })).toBeInTheDocument()
     expect(document.querySelector('.hl-scheduler__range')?.textContent).toMatch(/^from .+ until .+$/)
   })
