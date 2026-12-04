@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -464,6 +466,144 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
+    [Fact]
+    public void TypeScript_process_timeout_stops_the_tree_and_reports_the_config()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), $"telemetry-child-{Guid.NewGuid():N}");
+        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1]+'.tmp',String(process.pid));require('fs').renameSync(process.argv[1]+'.tmp',process.argv[1]);setTimeout(()=>process.exit(0),60000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),60000)""";
+        using var process = StartCompilerFixture(script, marker);
+        int? childId = null;
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(10)));
+            childId = int.Parse(File.ReadAllText(marker), CultureInfo.InvariantCulture);
+            var failure = Record.Exception(() => ReadCompilerResult(process, "projections/react/ui/timeout-fixture/tsconfig.build.json", TimeSpan.FromMilliseconds(200)));
+            Assert.NotNull(failure);
+            Assert.Contains("projections/react/ui/timeout-fixture/tsconfig.build.json: TypeScript timed out", failure.Message);
+            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId.Value), TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            CleanUpCompilerTimeoutFixture(
+                () => process.Kill(entireProcessTree: true),
+                () =>
+                {
+                    if (childId is not int capturedId) return;
+                    using var child = Process.GetProcessById(capturedId);
+                    child.Kill(entireProcessTree: true);
+                },
+                marker);
+        }
+    }
+
+    [Fact]
+    public void TypeScript_fixture_cleanup_continues_after_tree_kill_failures()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), $"telemetry-cleanup-{Guid.NewGuid():N}");
+        var childAttempted = false;
+        try
+        {
+            File.WriteAllText(marker, "1234");
+            File.WriteAllText(marker + ".tmp", "1234");
+            CleanUpCompilerTimeoutFixture(
+                () => throw new AggregateException("parent tree termination failed"),
+                () =>
+                {
+                    childAttempted = true;
+                    throw new AggregateException("child tree termination failed");
+                },
+                marker);
+            Assert.True(childAttempted);
+            Assert.False(File.Exists(marker));
+            Assert.False(File.Exists(marker + ".tmp"));
+        }
+        finally
+        {
+            File.Delete(marker);
+            File.Delete(marker + ".tmp");
+        }
+    }
+
+    private static void CleanUpCompilerTimeoutFixture(Action killParent, Action killChild, string marker)
+    {
+        try { killParent(); }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception or AggregateException) { }
+        try { killChild(); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception or AggregateException) { }
+        DeleteMarker(marker);
+        DeleteMarker(marker + ".tmp");
+
+        // Marker cleanup is best effort and must not replace the fixture's original failure.
+        static void DeleteMarker(string path)
+        {
+            try { File.Delete(path); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    [Fact]
+    public void TypeScript_process_reports_success_and_failure_output()
+    {
+        using var success = StartCompilerFixture("process.stdout.write('compiler-ok')");
+        Assert.Equal("compiler-ok", ReadCompilerResult(success, "success.json", TimeSpan.FromSeconds(10)));
+        using var failure = StartCompilerFixture("process.stderr.write('planted compiler error');process.exitCode=3");
+        var exception = Record.Exception(() => ReadCompilerResult(failure, "failure-config.json", TimeSpan.FromSeconds(10)));
+        Assert.NotNull(exception);
+        Assert.Contains("failure-config.json: TypeScript failed", exception.Message);
+        Assert.Contains("planted compiler error", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("win32")]
+    [InlineData("aggregate")]
+    public void TypeScript_timeout_diagnostic_survives_kill_failures(string kind)
+    {
+        using var process = StartCompilerFixture("setTimeout(()=>process.exit(0),60000)");
+        try
+        {
+            var failure = Record.Exception(() => ReadCompilerResult(process, "fixture-config.json", TimeSpan.FromMilliseconds(200), _ =>
+                throw kind switch
+                {
+                    "invalid" => new InvalidOperationException(),
+                    "win32" => new Win32Exception(),
+                    _ => new AggregateException(),
+                }));
+            Assert.NotNull(failure);
+            Assert.Contains("fixture-config.json: TypeScript timed out", failure.Message, StringComparison.Ordinal);
+        }
+        finally { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } }
+    }
+
+    private static Process StartCompilerFixture(string script, string? argument = null)
+    {
+        var start = new ProcessStartInfo("node") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        start.ArgumentList.Add("-e");
+        start.ArgumentList.Add(script);
+        if (argument is not null) start.ArgumentList.Add(argument);
+        return Process.Start(start)!;
+    }
+
+    private static bool ProcessRunning(int id)
+    {
+        try { using var child = Process.GetProcessById(id); return !child.HasExited; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    private static string ReadCompilerResult(Process process, string config, TimeSpan timeout, Action<Process>? kill = null)
+    {
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeout))
+        {
+            try { if (kill is null) process.Kill(entireProcessTree: true); else kill(process); }
+            catch (Exception killError) when (killError is InvalidOperationException or Win32Exception or AggregateException) { /* Preserve the timeout diagnostic. */ }
+            Assert.Fail($"{config}: TypeScript timed out");
+        }
+        Assert.True(process.ExitCode == 0, $"{config}: TypeScript failed\n{output.Result}\n{error.Result}");
+        return output.Result;
+    }
+
     private static string RunTypeScript(string config, string arguments)
     {
         var compiler = Path.Combine(RepositoryRoot(), "projections", "react", "ui", "hlp.ui.button", "node_modules", ".bin", OperatingSystem.IsWindows() ? "tsc.cmd" : "tsc");
@@ -478,11 +618,7 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
             CreateNoWindow = true,
         };
         using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, $"{config}: TypeScript failed\n{output.Result}\n{error.Result}");
-        return output.Result;
+        return ReadCompilerResult(process, config, TimeSpan.FromMinutes(2));
     }
 
     private sealed record Finding(string Path, int Line, string Text);
@@ -516,6 +652,9 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         }
     }
 
+    // The walk skips test-like names. Packable projects add compiled files back through project items
+    // and the Directory.Build import chain; React builds add bundled files inside or outside the lanes.
+    // An unreadable MSBuild import or import specifier is itself a finding.
     private static Finding[] Scan(string root)
     {
         var findings = new List<Finding>();
