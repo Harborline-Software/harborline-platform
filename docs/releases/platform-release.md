@@ -15,7 +15,7 @@ tag. Do not delete or replace a draft without owner review.
 The seed is the committed export checked by the existing exporter/conformance gate;
 staging reads its bytes from the approved git commit, never a mutable workspace copy.
 The existing strict receipt checker and a fresh full phase-4 receipt both gate staging.
-All expired reviews block release, including reviews permitted to merge by the amnesty.
+Every catalogued UI module needs a current approved design review: an expired, missing or non-approved verdict blocks release, although none of them blocks a merge (owner ruling of 2026-12-02, T-1317). `node tooling/gates/design-review-queue.mjs` lists what is pending.
 The workflow reuses the existing gate's dependency token; it adds no persistent access.
 Immutable releases must remain enabled and owner-enforced (owner D6); the publication
 job checks this and refuses an existing tag or release before attestation. Lookup
@@ -57,5 +57,5 @@ The live control M10 exit test still says “the signed release artefacts” in
 replace that phrase with “the release artefacts, each covered by a GitHub
 build-provenance attestation (Sigstore public-good) verified by the published
 command”. This is an acceptance wording obligation, not a executable receipt
-predicate. The separate strict expired-review predicate intentionally blocks the
-current recorded evidence's 50 expired reviews; neither gate is waived here.
+predicate. The separate strict design-review predicate intentionally blocks every
+catalogued UI module without a current approved verdict; neither gate is waived here.

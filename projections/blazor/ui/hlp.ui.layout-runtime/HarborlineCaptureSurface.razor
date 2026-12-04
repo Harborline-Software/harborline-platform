@@ -1,0 +1,184 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@using Harborline.UIAdapters.Blazor.Components.Buttons
+@using Harborline.UIAdapters.Blazor.Components.Forms
+
+<div class="hl-capture-surface" data-capture-binding="@(Binding == CaptureBinding.Definition ? "definition" : "record")" data-generation="@generation">
+  @if (rejected)
+  {
+    <p class="hl-capture-surface__status" role="status">@Copy.RevisionRejected</p>
+  }
+  @if (held is not null)
+  {
+    <div class="hl-capture-surface__held" role="alert">
+      <p>@Copy.Held</p>
+      <HarborlineButton Enabled="@(!ReadOnly && !submitting)" ButtonType="ButtonType.Button" OnClick="Keep">@Copy.Keep</HarborlineButton>
+      <HarborlineButton Enabled="@(!ReadOnly && !submitting)" ButtonType="ButtonType.Button" OnClick="Discard">@Copy.Discard</HarborlineButton>
+    </div>
+  }
+  @if (baseDraft is not null)
+  {
+    <HarborlineSchemaForm ActionState="@States" OnBlockAction="HandleIntent" OnSubmit="HandleSubmit" OnValuesChange="Edit"
+                          ReadOnly="@ReadOnly" RuleGraph="@RuleGraph" Validation="@Fenced" Values="@values" View="@View" />
+  }
+</div>
+
+@code {
+  /// <summary>The capture block's form view.</summary>
+  [Parameter, EditorRequired] public SchemaFormView View { get; set; } = default!;
+  /// <summary>The draft the surface is bound to; a new identity or revision is a replacement.</summary>
+  [Parameter, EditorRequired] public CaptureDraft Draft { get; set; } = default!;
+  /// <summary>How a replacement lands on an edited surface; Keep or Discard only for a definition.</summary>
+  [Parameter] public CaptureBinding Binding { get; set; } = CaptureBinding.Record;
+  /// <summary>Shows values without editing, writes or intents.</summary>
+  [Parameter] public bool ReadOnly { get; set; }
+  /// <summary>Rules evaluated by the form against the draft.</summary>
+  [Parameter] public ISchemaFormRuleGraph? RuleGraph { get; set; }
+  /// <summary>Refusals the host holds for a write, fenced by identity, revision and generation.</summary>
+  [Parameter] public CaptureValidation? Validation { get; set; }
+  /// <summary>The host's state per intent id; while a replacement is held every intent is disabled.</summary>
+  [Parameter] public IReadOnlyDictionary<string, SchemaFormActionState>? ActionState { get; set; }
+  /// <summary>Reported after every local edit and after Discard.</summary>
+  [Parameter] public EventCallback<CaptureChange> OnChange { get; set; }
+  /// <summary>The host writes the draft (the definition-draft write for a definition binding) and answers with <see cref="Validation"/>.</summary>
+  [Parameter] public EventCallback<CaptureChange> OnSubmit { get; set; }
+  /// <summary>Writes a draft and returns an explicit outcome; absent outcomes leave edits dirty.</summary>
+  [Parameter] public Func<CaptureChange, ValueTask<CaptureSubmitOutcome?>>? Submit { get; set; }
+  /// <summary>The host runs an intent action against the draft.</summary>
+  [Parameter] public EventCallback<CaptureIntent> OnIntent { get; set; }
+  /// <summary>The fixed text the surface shows.</summary>
+  [Parameter] public CaptureSurfaceStrings? Strings { get; set; }
+
+  private CaptureDraft? offered;
+  // Null until a draft with a canonical revision arrives; a refused first draft is never adopted.
+  private CaptureDraft? baseDraft;
+  private IReadOnlyDictionary<string, object?> values = new Dictionary<string, object?>(StringComparer.Ordinal);
+  private int generation;
+  private bool dirty;
+  private bool submitting;
+  private bool rejected;
+  private CaptureDraft? held;
+  private CaptureDraft? kept;
+
+  private CaptureSurfaceStrings Copy => Strings ?? new();
+  // Only reachable from the form, which renders only once a draft is adopted.
+  private CaptureChange Change => new(baseDraft!.Identity, baseDraft.Revision, generation, values);
+  private SchemaFormValidationResult? Fenced => Validation is { } validation
+      && validation.Identity == baseDraft?.Identity && validation.Revision == baseDraft?.Revision && validation.Generation == generation
+      ? validation.Result
+      : null;
+  private IReadOnlyDictionary<string, SchemaFormActionState>? States => held is null
+      ? ActionState
+      : View.Sections.SelectMany(section => IntentIds(section.Items ?? [])).Distinct()
+          .ToDictionary(id => id, id => ActionState?.GetValueOrDefault(id) == SchemaFormActionState.Hidden ? SchemaFormActionState.Hidden : SchemaFormActionState.Disabled, StringComparer.Ordinal);
+
+  protected override void OnParametersSet()
+  {
+    ArgumentNullException.ThrowIfNull(View);
+    ArgumentNullException.ThrowIfNull(Draft);
+    if (offered is null)
+    {
+      offered = Draft;
+      rejected = !CaptureRevision.IsCanonical(Draft.Revision);
+      if (rejected) return;
+      baseDraft = Draft;
+      values = Draft.Values;
+      return;
+    }
+    if (ReferenceEquals(offered, Draft)) return;
+    offered = Draft;
+    Adopt(Draft);
+  }
+
+  // An echo or a refused revision changes nothing; a clean surface takes the replacement.
+  private void Adopt(CaptureDraft draft)
+  {
+    if (!CaptureRevision.IsCanonical(draft.Revision))
+    {
+      rejected = true;
+      return;
+    }
+    rejected = false;
+    if (SameBase(draft, baseDraft)) { held = null; return; }
+    if (!dirty)
+    {
+      baseDraft = draft;
+      values = draft.Values;
+      generation++;
+      held = null;
+      kept = null;
+      return;
+    }
+    if (Binding != CaptureBinding.Definition) return;
+    if (kept is not null && SameBase(draft, kept)) { held = null; return; }
+    held = draft;
+  }
+
+  private async Task Edit(IReadOnlyDictionary<string, object?> next)
+  {
+    if (ReadOnly) return;
+    values = next;
+    generation++;
+    dirty = true;
+    await OnChange.InvokeAsync(Change);
+  }
+
+  private void Keep()
+  {
+    if (ReadOnly || submitting || held is null) return;
+    kept = held;
+    held = null;
+  }
+
+  private async Task Discard()
+  {
+    if (ReadOnly || submitting || held is null) return;
+    baseDraft = held;
+    values = held.Values;
+    generation++;
+    dirty = false;
+    held = null;
+    kept = null;
+    await OnChange.InvokeAsync(Change);
+  }
+
+  private async ValueTask<SchemaFormValidationResult?> HandleSubmit(IReadOnlyDictionary<string, object?> _)
+  {
+    if (ReadOnly) return null;
+    submitting = true;
+    StateHasChanged();
+    try
+    {
+      var submitted = Change;
+      if (Submit is null)
+      {
+        await OnSubmit.InvokeAsync(submitted);
+        return null;
+      }
+      var outcome = await Submit(submitted);
+      if (outcome?.Status == "accepted" && generation == submitted.Generation && SameBase(baseDraft!, new(submitted.Identity, submitted.Revision, submitted.Values))) dirty = false;
+      return outcome?.Status == "refused" ? outcome.Reasons : null;
+    }
+    finally
+    {
+      submitting = false;
+      StateHasChanged();
+    }
+  }
+
+  private async Task HandleIntent(SchemaFormAction action)
+  {
+    if (ReadOnly || held is not null || action.Kind != SchemaFormActionKind.Intent) return;
+    await OnIntent.InvokeAsync(new(action, Change));
+  }
+
+  private static bool SameBase(CaptureDraft left, CaptureDraft? right) =>
+    left.Identity == right?.Identity && left.Revision == right.Revision;
+
+  private static IEnumerable<string> IntentIds(IReadOnlyList<SchemaFormItem> items) => items.SelectMany(item => item switch
+  {
+    SchemaFormActionItem { Action: { Kind: SchemaFormActionKind.Intent, IntentId: { } id } } => [id],
+    SchemaFormGroupItem group => IntentIds(group.Items),
+    SchemaFormCollectionItem collection => IntentIds(collection.Items),
+    _ => [],
+  });
+}

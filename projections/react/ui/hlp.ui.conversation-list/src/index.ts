@@ -1,6 +1,22 @@
-export { ConversationList } from './ConversationList'
+export {
+  ConversationList,
+  ConversationListCollapsibleGroup,
+  ConversationListGroup,
+  ConversationListIcon,
+  ConversationListItem,
+  ConversationListPinned,
+  ConversationListPreview,
+  ConversationListStatus,
+  ConversationListTime,
+  ConversationListTitle,
+  ConversationListUnread,
+} from './ConversationList'
 export type {
-  ConversationListLabels,
+  ConversationListCollapsibleGroupProps,
+  ConversationListGroupProps,
+  ConversationListItemProps,
+  ConversationListPartProps,
   ConversationListProps,
-  ConversationSummary,
+  ConversationListUnreadProps,
+  ConversationState,
 } from './ConversationList'

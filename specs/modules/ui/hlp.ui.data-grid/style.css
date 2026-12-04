@@ -19,11 +19,13 @@
 }
 
 .hl-data-grid__scroller {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
   overflow-x: auto;
 }
 
-.hl-data-grid__header,
 .hl-data-grid__viewport {
+  inline-size: 100%;
   min-inline-size: max-content;
 }
 
@@ -34,23 +36,30 @@
    offset, which is why an earlier pass measured columns 0, 7 and 19 as identical and found nothing.
    Reserving the same gutter on the header makes the two boxes the same width. */
 .hl-data-grid__header {
+  contain: inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
   overflow-y: scroll;
+  scrollbar-color: transparent transparent;
   scrollbar-gutter: stable;
 }
 
 /* The header reserves the gutter but never scrolls, so its scrollbar must not paint. */
-.hl-data-grid__header::-webkit-scrollbar { inline-size: 0; block-size: 0; }
+.hl-data-grid__header::-webkit-scrollbar { background: transparent; }
+.hl-data-grid__header::-webkit-scrollbar-thumb { background: transparent; }
 
 .hl-data-grid__viewport {
   block-size: min(28rem, 70vh);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-color: var(--hl-data-grid-foreground) var(--hl-data-grid-background);
   scrollbar-gutter: stable;
 }
 
 .hl-data-grid__canvas {
-  min-inline-size: max-content;
+  inline-size: 100%;
+  min-inline-size: calc(var(--hl-data-grid-column-count, 1) * 10rem);
   position: relative;
 }
 
@@ -58,7 +67,6 @@
   display: grid;
   grid-template-columns: var(--hl-data-grid-columns);
   inline-size: 100%;
-  min-inline-size: max-content;
 }
 
 .hl-data-grid__row:not(.hl-data-grid__row--header) {
@@ -78,15 +86,24 @@
 
 .hl-data-grid__header-cell,
 .hl-data-grid__cell {
-  align-items: center;
+  align-content: center;
   border-inline-end: 1px solid var(--hl-data-grid-border);
-  display: flex;
+  display: block;
   min-block-size: 44px;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
   padding-block: 0.5rem;
   padding-inline: 0.75rem;
   text-align: start;
+}
+
+.hl-data-grid__header-cell {
+  overflow-wrap: break-word;
+}
+
+.hl-data-grid__cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hl-data-grid__header-cell:last-child,
@@ -116,6 +133,8 @@
 }
 
 .hl-data-grid__group-cell {
+  align-items: center;
+  display: flex;
   min-block-size: 44px;
 }
 
@@ -159,6 +178,13 @@
   grid-template-columns: 1rem minmax(0, 1fr);
   gap: 0 0.5rem;
   padding-block: 0.25rem;
+}
+
+.hl-data-grid__group-cell-content {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hl-data-grid__row[data-children-state] .hl-data-grid__disclosure { grid-row: 1 / span 2; }

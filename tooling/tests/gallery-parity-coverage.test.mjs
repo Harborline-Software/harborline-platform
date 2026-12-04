@@ -47,6 +47,10 @@ const real = galleryParityCoverage(
 )
 assert.deepEqual(real.errors, [])
 assert.ok(real.totals.compared > 0 && real.totals.uncompared > 0)
+const card = real.modules.find(module => module.moduleId === 'hlp.ui.card')
+for (const id of ['card.area', 'card.catalogue', 'card.metrics', 'card.distribution', 'card.list', 'card.bar-lists', 'card.people', 'card.teams']) {
+  assert.ok(card.compared.includes(id), `${id} must be compared`)
+}
 
 // The known-divergence register the gallery tile rule reads: every row names a real scenario, a
 // ticket, and per-host measurements — at least one of them above the frozen tile threshold (that is

@@ -1,0 +1,8 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@inherits HarborlineComponentBase
+<p class="@CombineClasses("hl-card__description")" style="@(string.IsNullOrWhiteSpace(Style) ? null : Style)" @attributes="AdditionalAttributes" data-hl-clamp="@Lines?.ToString(System.Globalization.CultureInfo.InvariantCulture)">@ChildContent</p>
+@code {
+    [Parameter] public int? Lines { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    protected override void OnParametersSet() { if (Lines is < 1 or > 3) throw new InvalidOperationException("card-description-lines-invalid"); }
+}
