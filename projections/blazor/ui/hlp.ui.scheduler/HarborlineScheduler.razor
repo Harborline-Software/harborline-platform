@@ -12,8 +12,8 @@
 @inject IMediaQueryObserver MediaQueries
 @inject IJSRuntime JavaScript
 
-<div @ref="root" class="@CombineClasses("hl-scheduler")" style="@CombineStyles()" dir="@Direction" data-hl-view="@ViewToken" data-hl-readonly="@(ReadOnly ? "true" : null)" @attributes="AdditionalAttributes">
-  <div class="hl-scheduler__toolbar" data-scheduler-toolbar>
+<div @ref="root" class="@CombineClasses("hl-scheduler")" style="@CombineStyles()" dir="@Direction" data-hl-view="@ViewToken" data-hl-readonly="@(ReadOnly ? "true" : null)" @attributes="AdditionalAttributes" role="region" aria-label="@RegionLabel">
+  <div class="hl-scheduler__toolbar" role="toolbar" data-scheduler-toolbar>
     <div class="hl-scheduler__nav" data-toolbar-nav>
       <button type="button" aria-label="@T("scheduler.previous", "Previous")" @onclick="@(() => NavigateAsync(-1))">@(Direction == "rtl" ? "›" : "‹")</button>
       <button type="button" aria-label="@T("scheduler.today", "Today")" @onclick="GoTodayAsync">@T("scheduler.today", "Today")</button>
@@ -24,7 +24,7 @@
       <button type="button" class="hl-scheduler__now-action" @onclick="ScrollToNowAsync">@T("scheduler.now", "Now")</button>
     }
     <strong class="hl-scheduler__range">@HeaderLabel</strong>
-    <div class="hl-scheduler__views" data-toolbar-views>
+    <div class="hl-scheduler__views" role="group" aria-label="@T("scheduler.agenda", "Agenda")" data-toolbar-views>
       @foreach (var option in EffectiveViews)
       {
         <button type="button" aria-pressed="@(ActiveView == option.Type ? "true" : "false")" data-active="@(ActiveView == option.Type ? "true" : null)"
@@ -97,6 +97,9 @@
   [Parameter] public IReadOnlyList<SchedulerWorkDay> WorkDays { get; set; } = [SchedulerWorkDay.Monday, SchedulerWorkDay.Tuesday, SchedulerWorkDay.Wednesday, SchedulerWorkDay.Thursday, SchedulerWorkDay.Friday];
   [Parameter] public bool ReadOnly { get; set; }
   [Parameter] public bool? Narrow { get; set; }
+  [Parameter] public string? AccessibleName { get; set; }
+
+  private string RegionLabel => new[] { AccessibleName, AdditionalAttributes?.GetValueOrDefault("aria-label") as string }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim() ?? T("scheduler.agenda", "Agenda");
 
   private SchedulerViewType localView;
   private DateTimeOffset localDate;
@@ -172,7 +175,7 @@
     }
     try
     {
-      mediaSubscription = await MediaQueries.ObserveAsync("(max-width: 767px)", change => { observedNarrow = change.Matches; return new ValueTask(InvokeAsync(StateHasChanged)); });
+      mediaSubscription = await MediaQueries.ObserveAsync("(max-width: 48rem)", change => { observedNarrow = change.Matches; return new ValueTask(InvokeAsync(StateHasChanged)); });
       observedNarrow = mediaSubscription.Matches;
     }
     catch (InvalidOperationException) { }

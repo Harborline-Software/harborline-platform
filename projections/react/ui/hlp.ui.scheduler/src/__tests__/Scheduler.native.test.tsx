@@ -54,6 +54,22 @@ describe('Scheduler React projection quality', () => {
     expect(edit).toHaveFocus()
   })
 
+  // T-1320. Oracle: the authority stylesheet's literal @media breakpoint, which the Blazor lane observes too.
+  it('observes the authority narrow breakpoint', () => {
+    const queries: string[] = []
+    const original = window.matchMedia
+    window.matchMedia = (query: string) => {
+      queries.push(query)
+      return { matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList
+    }
+    try {
+      render(<Scheduler data={[]} defaultDate={now} now={now} />)
+    } finally {
+      window.matchMedia = original
+    }
+    expect(queries).toContain('(max-width: 48rem)')
+  })
+
   it('publishes semantic themes, reflow, forced colors, focus, and reduced motion', () => {
     const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
     expect(css).toContain('--hl-scheduler-surface')
