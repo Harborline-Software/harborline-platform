@@ -484,15 +484,60 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         }
         finally
         {
-            try { process.Kill(entireProcessTree: true); }
-            catch (Exception error) when (error is InvalidOperationException or Win32Exception) { }
-            if (childId is not null)
-            {
-                try { using var child = Process.GetProcessById(childId.Value); child.Kill(entireProcessTree: true); }
-                catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception) { }
-            }
-            if (File.Exists(marker)) File.Delete(marker);
-            if (File.Exists(marker + ".tmp")) File.Delete(marker + ".tmp");
+            CleanUpCompilerTimeoutFixture(
+                () => process.Kill(entireProcessTree: true),
+                () =>
+                {
+                    if (childId is not int capturedId) return;
+                    using var child = Process.GetProcessById(capturedId);
+                    child.Kill(entireProcessTree: true);
+                },
+                marker);
+        }
+    }
+
+    [Fact]
+    public void TypeScript_fixture_cleanup_continues_after_tree_kill_failures()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), $"telemetry-cleanup-{Guid.NewGuid():N}");
+        var childAttempted = false;
+        try
+        {
+            File.WriteAllText(marker, "1234");
+            File.WriteAllText(marker + ".tmp", "1234");
+            CleanUpCompilerTimeoutFixture(
+                () => throw new AggregateException("parent tree termination failed"),
+                () =>
+                {
+                    childAttempted = true;
+                    throw new AggregateException("child tree termination failed");
+                },
+                marker);
+            Assert.True(childAttempted);
+            Assert.False(File.Exists(marker));
+            Assert.False(File.Exists(marker + ".tmp"));
+        }
+        finally
+        {
+            File.Delete(marker);
+            File.Delete(marker + ".tmp");
+        }
+    }
+
+    private static void CleanUpCompilerTimeoutFixture(Action killParent, Action killChild, string marker)
+    {
+        try { killParent(); }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception or AggregateException) { }
+        try { killChild(); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception or AggregateException) { }
+        DeleteMarker(marker);
+        DeleteMarker(marker + ".tmp");
+
+        // Marker cleanup is best effort and must not replace the fixture's original failure.
+        static void DeleteMarker(string path)
+        {
+            try { File.Delete(path); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
     }
 
