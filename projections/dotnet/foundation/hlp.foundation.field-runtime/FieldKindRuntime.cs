@@ -5,10 +5,27 @@ using Harborline.Contracts.Fields;
 namespace Harborline.Foundation.FieldRuntime;
 
 /// <summary>Binds exact kind revisions to one schema projection and one complete value validator.</summary>
-public sealed class FieldKindRuntime : IFieldKindRuntime
+public sealed class FieldKindRuntime : IFieldKindRuntime, IStructuredListRuntime
 {
     private readonly FieldKindRegistry _kinds;
     private readonly long? _attachmentStoreLimitBytes;
+
+    /// <inheritdoc />
+    public IReadOnlyList<FieldRefusal> ValidateRowIdentities(JsonElement value, string jsonPointer)
+    {
+        if (value.ValueKind != JsonValueKind.Array) return [];
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var refusals = new List<FieldRefusal>();
+        var index = 0;
+        foreach (var row in value.EnumerateArray())
+        {
+            if (row.ValueKind == JsonValueKind.Object && row.TryGetProperty("id", out var id)
+                && id.ValueKind == JsonValueKind.String && id.GetString() is { } identity && !seen.Add(identity))
+                refusals.Add(new("field.value_duplicate", jsonPointer + "/" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/id", "Row identities must be unique within the field."));
+            index++;
+        }
+        return refusals;
+    }
 
     /// <summary>Uses the composing runtime's admitted registry, without guessing built-in kinds.</summary>
     public FieldKindRuntime(FieldKindRegistry kinds, long? attachmentStoreLimitBytes = null)
