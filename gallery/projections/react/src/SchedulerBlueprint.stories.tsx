@@ -71,7 +71,15 @@ function Editable({ initialView, initialData }: { initialView: SchedulerViewType
   return <Live data={events} initialView={initialView}
     onEventAdd={event => setEvents(current => [...current, event])}
     onEventDelete={event => setEvents(current => current.filter(candidate => candidate.id !== event.id))}
-    onEventUpdate={event => setEvents(current => current.map(candidate => candidate.id === event.id ? event : candidate))} />
+    onEventUpdate={event => setEvents(current => upsert(current, event))} />
+}
+// An occurrence edit arrives with the series id and an originalStart. Keep the master and store the edit as an
+// exception with its own id, replacing any earlier exception for the same occurrence; anything else replaces by id.
+function upsert(current: readonly SchedulerEvent[], event: SchedulerEvent): readonly SchedulerEvent[] {
+  const original = event.originalStart
+  if (event.recurrenceId === undefined || !original) return current.map(candidate => candidate.id === event.id ? event : candidate)
+  const sameOccurrence = (candidate: SchedulerEvent) => candidate.recurrenceId === event.recurrenceId && candidate.originalStart?.getTime() === original.getTime()
+  return [...current.filter(candidate => !sameOccurrence(candidate)), { ...event, id: `${String(event.recurrenceId)}@${original.toISOString()}` }]
 }
 
 const week = <Live initialView="week" readOnly />

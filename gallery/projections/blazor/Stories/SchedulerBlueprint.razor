@@ -61,8 +61,17 @@
                                  View="@(views.GetValueOrDefault(key, initialView))" ViewChanged="@(next => views[key] = next)"
                                  SelectedDate="@(dates.GetValueOrDefault(key, SelectedDate))" DateChanged="@(next => dates[key] = next)"
                                  EventAdded="@(item => events.Add(item))"
-                                 EventUpdated="@(item => events[events.FindIndex(candidate => Equals(candidate.Id, item.Id))] = item)"
+                                 EventUpdated="@(item => Upsert(events, item))"
                                  EventDeleted="@(item => events.RemoveAll(candidate => Equals(candidate.Id, item.Id)))" />;
+  }
+
+  // An occurrence edit arrives with the series id and an OriginalStart. Keep the master and store the edit as an
+  // exception with its own id, replacing any earlier exception for the same occurrence; anything else replaces by id.
+  private static void Upsert(List<SchedulerEvent> events, SchedulerEvent item)
+  {
+    if (item.RecurrenceId is null || item.OriginalStart is not { } original) { events[events.FindIndex(candidate => Equals(candidate.Id, item.Id))] = item; return; }
+    events.RemoveAll(candidate => Equals(candidate.RecurrenceId, item.RecurrenceId) && candidate.OriginalStart == original);
+    events.Add(item with { Id = $"{item.RecurrenceId}@{original.UtcDateTime:O}" });
   }
 
   private IReadOnlyList<(string, RenderFragment)> States =>
