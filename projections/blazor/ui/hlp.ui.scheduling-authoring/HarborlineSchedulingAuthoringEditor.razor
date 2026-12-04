@@ -107,6 +107,8 @@
     private bool HasError(string key) => _errors.TryGetValue(key, out var message) && message.Length > 0;
     private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _parameterErrors = new(StringComparer.Ordinal);
+    // Rejected textarea text, rendered as the value so that clearing it changes the attribute and Blazor updates the live control.
+    private readonly Dictionary<string, string> _parameterDrafts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Text, string Canonical)> _numberDrafts = new(StringComparer.Ordinal);
     private static readonly System.Text.Json.JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
     private JsonObject Basis => Object(Value["basis"]);
@@ -126,7 +128,7 @@
         foreach (var key in _errors.Keys.Where(key => !controls.Contains(key)).ToArray()) _errors.Remove(key);
         var parameterValues = new Dictionary<string, string?> { ["Backend parameters"] = Value.ContainsKey("solver") + ":" + Solver["parameters"]?.ToJsonString() };
         foreach (var module in Catalogue.Modules) { var entry = Modules.FirstOrDefault(entry => ModuleId(entry) == module.Id); if (entry is not null) parameterValues["module.parameters." + module.Id] = Object(entry)["parameters"]?.ToJsonString(); }
-        foreach (var (key, canonical) in _parameterErrors.ToArray()) if (!parameterValues.TryGetValue(key, out var current) || canonical != current) { _parameterErrors.Remove(key); _errors.Remove(key); }
+        foreach (var (key, canonical) in _parameterErrors.ToArray()) if (!parameterValues.TryGetValue(key, out var current) || canonical != current) { _parameterErrors.Remove(key); _parameterDrafts.Remove(key); _errors.Remove(key); }
         foreach (var key in _numberDrafts.Keys.Where(key => !controls.Contains(key)).ToArray()) _numberDrafts.Remove(key);
         foreach (var (key, value) in new[] { ("Threshold", Basis["value"]), ("Work budget", Solver["work_budget"]) })
             if (_numberDrafts.TryGetValue(key, out var draft) && draft.Canonical != NumberCanonical(key, value)) { _numberDrafts.Remove(key); _errors.Remove(key); }
@@ -196,7 +198,7 @@
         return Set(member, group);
     }
     private Task ChooseBasis(string next) { var body = (JsonObject)Value.DeepClone(); if (next.Length == 0) body.Remove("basis"); else { body["basis"] = new JsonObject { ["kind"] = next }; body.Remove("due_date"); } return ValueChanged.InvokeAsync(body); }
-    private Task UpdateNode(int index, string key, JsonNode? next) { var nodes = (JsonArray)Nodes.DeepClone(); Object(nodes[index])[key] = next?.DeepClone(); return Nested("basis", "nodes", nodes); }
+    private Task UpdateNode(int index, string key, JsonNode? next) { var nodes = (JsonArray)Nodes.DeepClone(); if (nodes[index] is not JsonObject node) nodes[index] = node = new JsonObject(); node[key] = next?.DeepClone(); return Nested("basis", "nodes", nodes); }
     private Task RemoveNodeWindow(int index) { var nodes = (JsonArray)Nodes.DeepClone(); Object(nodes[index]).Remove("window"); return Nested("basis", "nodes", nodes); }
     private Task UpdateNodeGroup(int index, string group, string key, string next) { var node = Object(Nodes[index]); var values = (JsonObject)Object(node[group]).DeepClone(); values[key] = next; return UpdateNode(index, group, values); }
     private Task AddNode() { var nodes = (JsonArray)Nodes.DeepClone(); nodes.Add(new JsonObject { ["node_id"] = "", ["after_node_id"] = null, ["offset"] = "", ["tolerance"] = new JsonObject { ["early"] = "", ["late"] = "" } }); return Nested("basis", "nodes", nodes); }
@@ -225,12 +227,13 @@
         builder.CloseElement(); builder.CloseElement();
     };
     private RenderFragment Parameters(string label, JsonNode? value, Func<JsonObject, Task> changed, string? controlKey = null) => builder => {
-        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(controlKey ?? label)); builder.AddContent(2, label); builder.OpenElement(3, "textarea"); builder.AddAttribute(4, "id", FieldId(controlKey ?? label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", value?.ToJsonString(IndentedJson) ?? "{}"); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, async args => {
+        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(controlKey ?? label)); builder.AddContent(2, label); builder.OpenElement(3, "textarea"); builder.AddAttribute(4, "id", FieldId(controlKey ?? label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", _parameterDrafts.TryGetValue(controlKey ?? label, out var draft) ? draft : value?.ToJsonString(IndentedJson) ?? "{}"); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, async args => {
             JsonNode? parsed;
             try { parsed = JsonNode.Parse(args.Value?.ToString() ?? ""); }
-            catch (System.Text.Json.JsonException) { _parameterErrors[controlKey ?? label] = controlKey is null && label == "Backend parameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
-            if (parsed is not JsonObject parameters) { _parameterErrors[controlKey ?? label] = controlKey is null && label == "Backend parameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
+            catch (System.Text.Json.JsonException) { _parameterErrors[controlKey ?? label] = controlKey is null && label == "Backend parameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _parameterDrafts[controlKey ?? label] = args.Value?.ToString() ?? ""; _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
+            if (parsed is not JsonObject parameters) { _parameterErrors[controlKey ?? label] = controlKey is null && label == "Backend parameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _parameterDrafts[controlKey ?? label] = args.Value?.ToString() ?? ""; _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
             _parameterErrors.Remove(controlKey ?? label);
+            _parameterDrafts.Remove(controlKey ?? label);
             _errors[controlKey ?? label] = "";
             await changed(parameters);
         })); builder.AddAttribute(8, "aria-invalid", HasError(controlKey ?? label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(controlKey ?? label) ? ErrorId(controlKey ?? label) : null); builder.CloseElement(); builder.CloseElement();

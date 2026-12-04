@@ -11,6 +11,14 @@ const root = existsSync(resolve(process.cwd(), 'conformance')) ? process.cwd() :
 const fixtures = JSON.parse(readFileSync(resolve(root, 'conformance/hlp.ui.scheduling-authoring/fixtures.yaml'), 'utf8'))
 const catalogue = { types: [{ id: 'types.asset', label: 'Asset' }], legality: [{ id: 'legality.safety', label: 'Safety rules' }], backends: [{ id: 'prototype.exhaustive-proof.v2', label: 'Prototype', guarantees: ['feasible_proof'] }], modules: [{ id: 'precedence', label: 'Precedence', scope: 'chain' as const }] }
 
+// Hides JSON members for a fallback test and returns their restore. A runtime without a member gets a temporary
+// configurable one, which restore deletes, so the test runs (and cleans up) on runtimes with or without native support.
+function hideJson(...names: Array<'rawJSON' | 'isRawJSON'>) {
+  const saved = names.map(name => [name, Object.getOwnPropertyDescriptor(JSON, name)] as const)
+  for (const [name, descriptor] of saved) Object.defineProperty(JSON, name, { ...descriptor, configurable: true, writable: true, value: undefined })
+  return () => { for (const [name, descriptor] of saved) { if (descriptor) Object.defineProperty(JSON, name, descriptor); else delete (JSON as unknown as Record<string, unknown>)[name] } }
+}
+
 describe('Schedule authoring', () => {
   it('clears a backend error when removing a partial solver', () => {
     function Host() { const [body, setBody] = useState<ScheduleBody>({ solver: {} }); return <SchedulingAuthoringEditor value={body} onChange={setBody} /> }
@@ -92,11 +100,15 @@ describe('Schedule authoring', () => {
   })
   it('does not classify host callback failures as malformed JSON', () => {
     const error = new Error('host failure')
-    const prevent = (event: ErrorEvent) => event.preventDefault()
+    const onChange = vi.fn(() => { throw error })
+    const prevent = (event: ErrorEvent) => { if (event.error === error) event.preventDefault() }
     window.addEventListener('error', prevent)
     try {
-      render(<SchedulingAuthoringEditor value={{}} onChange={() => { throw error }} />)
+      render(<SchedulingAuthoringEditor value={{}} onChange={onChange} />)
       fireEvent.blur(screen.getByLabelText('Backend parameters'), { target: { value: '{"seed":8}' } })
+      expect(onChange).toHaveBeenCalledTimes(1)
+      expect(onChange).toHaveBeenCalledWith({ solver: { parameters: { seed: 8 } } })
+      expect(onChange).toHaveReturnedTimes(0)
       expect(screen.queryByRole('alert')).toBeNull()
     } finally { window.removeEventListener('error', prevent) }
   })
@@ -105,29 +117,24 @@ describe('Schedule authoring', () => {
     [1, '[null]', '[\n  null\n]'],
     [2, '[null,null]', '[\n  null,\n  null\n]'],
   ])('fallback serializer preserves sparse array holes: %s', (length, compact, indented) => {
-    const raw = Object.getOwnPropertyDescriptor(JSON, 'rawJSON')!
+    const restore = hideJson('rawJSON')
     try {
-      Object.defineProperty(JSON, 'rawJSON', { ...raw, value: undefined })
       const value = new Array(Number(length))
       expect(scheduling.stringifyScheduleBody(value)).toBe(compact)
       expect(scheduling.stringifyScheduleBody(value, 2)).toBe(indented)
     } finally {
-      Object.defineProperty(JSON, 'rawJSON', raw)
+      restore()
     }
   })
 
   // Oracle: literal producer JSON, exact JSON number grammar and the existing numeric-input normalization rule.
   it.each(['no rawJSON', 'no source text', 'neither'])('preserves exact JSON without native support: %s', mode => {
     const nativeParse = JSON.parse
-    const raw = Object.getOwnPropertyDescriptor(JSON, 'rawJSON')!
-    const isRaw = Object.getOwnPropertyDescriptor(JSON, 'isRawJSON')!
+    let restore = () => {}
     let actual: ScheduleBody | string = '{"name":"Inspection","basis":{"kind":"threshold","value":9007199254740993},"solver":{"parameters":{"limit":79228162514264337593543950335,"seed":7,"$schedule.number":"keep","quoted":"1e30 9007199254740993","nested":[9007199254740993,true,null,{"rawJSON":"9007199254740993"}]}}}'
     function Host() { const [body, setBody] = useState(actual); return <SchedulingAuthoringEditor value={body} onChange={next => { actual = next; setBody(next) }} /> }
     try {
-      if (mode !== 'no source text') {
-        Object.defineProperty(JSON, 'rawJSON', { ...raw, value: undefined })
-        Object.defineProperty(JSON, 'isRawJSON', { ...isRaw, value: undefined })
-      }
+      if (mode !== 'no source text') restore = hideJson('rawJSON', 'isRawJSON')
       if (mode !== 'no rawJSON') vi.spyOn(JSON, 'parse').mockImplementation((source, reviver) => nativeParse(source, reviver ? function (key, value) { return reviver.call(this, key, value) } : undefined))
       render(<Host />)
       expect(screen.getByLabelText('Threshold')).toHaveValue('9007199254740993')
@@ -155,8 +162,7 @@ describe('Schedule authoring', () => {
       if (mode !== 'no source text') expect(() => JSON.stringify(actual)).toThrow('Use stringifyScheduleBody to serialize exact Schedule numbers on this runtime.')
     } finally {
       vi.restoreAllMocks()
-      Object.defineProperty(JSON, 'rawJSON', raw)
-      Object.defineProperty(JSON, 'isRawJSON', isRaw)
+      restore()
     }
   })
 

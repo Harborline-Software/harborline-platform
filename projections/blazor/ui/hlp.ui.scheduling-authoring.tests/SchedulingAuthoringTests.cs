@@ -313,6 +313,37 @@ public sealed class SchedulingAuthoringTests : BunitContext
             Assert.Same(control, cut.FindAll("[id]").Single(element => element.Id == label.GetAttribute("for")));
         }
     }
+    // Oracle: literal chain bodies; a null or non-object row becomes the object the author edited.
+    [Theory(DisplayName = "scheduling-auth-6: editing a null or non-object chain row stores the edit")]
+    [InlineData("null")]
+    [InlineData("\"malformed\"")]
+    public void EditingANonObjectNodeStoresTheEdit(string row)
+    {
+        JsonObject actual = JsonNode.Parse("""{"basis":{"kind":"event_anchored_chain","nodes":[ROW,{"node_id":"b"}]}}""".Replace("ROW", row, StringComparison.Ordinal))!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.ValueChanged, next => actual = next));
+        cut.Find("[aria-label='Node 1 id']").Change("a");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"basis":{"kind":"event_anchored_chain","nodes":[{"node_id":"a"},{"node_id":"b"}]}}"""), actual), actual.ToJsonString());
+    }
+
+    // Oracle: Blazor diffs the value attribute only, so the rendered attribute is what the live control shows;
+    // literal texts. Rejected text survives an unrelated host edit and gives way when the solver is removed.
+    [Fact(DisplayName = "scheduling-bound-1: removing the solver replaces rejected Backend parameters text")]
+    public void RemovingTheSolverReplacesRejectedParametersText()
+    {
+        JsonObject actual = JsonNode.Parse("""{"name":"before","solver":{"parameters":{}}}""")!.AsObject();
+        var cut = Render<HarborlineSchedulingAuthoringEditor>(p => p.Add(x => x.Value, actual).Add(x => x.ValueChanged, next => actual = next));
+        string Shown() => cut.Find("textarea[aria-label='Backend parameters']").GetAttribute("value")!;
+        cut.Find("textarea[aria-label='Backend parameters']").Change("{");
+        Assert.Equal("{", Shown());
+        Assert.Single(cut.FindAll("[role='alert']"));
+        cut.Render(p => p.Add(x => x.Value, JsonNode.Parse("""{"name":"after","solver":{"parameters":{}}}""")!.AsObject()));
+        Assert.Equal("{", Shown());
+        Assert.Single(cut.FindAll("[role='alert']"));
+        cut.Render(p => p.Add(x => x.Value, JsonNode.Parse("""{"name":"after"}""")!.AsObject()));
+        Assert.Equal("{}", Shown());
+        Assert.Empty(cut.FindAll("[role='alert']"));
+    }
+
     [Fact(DisplayName = "scheduling-auth-2 scheduling-auth-3: review R3 removes the optional window after choosing a chain")]
     public void RemovesValidityWindowForChain()
     {
