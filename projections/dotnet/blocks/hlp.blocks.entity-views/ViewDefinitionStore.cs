@@ -99,7 +99,46 @@ public sealed record ViewAdmissionRegisters(
     IReadOnlyList<string> RowActions,
     IReadOnlyList<string> WorkflowTransitions,
     IReadOnlyList<AdmittedFieldKind> FieldKinds,
-    AdmittedEnvironment? Environment = null);
+    AdmittedEnvironment? Environment = null)
+{
+    /// <summary>
+    /// Populates an empty host widget list from Helm through the interaction registry. A non-empty host list is checked
+    /// against Helm and snapshotted without adding widgets. A missing widget or an inconsistent registry returning null refuses with
+    /// <see cref="ViewDefinitionCodes.WidgetUnknown"/>.
+    /// </summary>
+    public async ValueTask<ViewAdmissionRegisters> WithHelmWidgetsAsync(
+        IHelmWidgetRegistry helm, IViewInteractionRegistry interactions, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(helm);
+        ArgumentNullException.ThrowIfNull(interactions);
+        if (Widgets.Count > 0)
+        {
+            var configured = Widgets.ToArray();
+            for (var i = 0; i < configured.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var widget = configured[i];
+                if (helm.Resolve(widget.Widget) is null)
+                    throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
+                configured[i] = SnapshotWidget(widget);
+            }
+            return this with { Widgets = Array.AsReadOnly(configured) };
+        }
+        var widgets = new List<ViewWidgetDescriptor>();
+        foreach (var widget in helm.Widgets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var resolved = helm.Resolve(widget.Id)
+                ?? throw new ViewQueryException(ViewDefinitionCodes.WidgetUnknown, "The view widget is not registered in Helm.");
+            var descriptor = await interactions.ResolveWidgetAsync(resolved.Id, cancellationToken).ConfigureAwait(false) ?? new(resolved.Id, []);
+            widgets.Add(SnapshotWidget(descriptor));
+        }
+        return this with { Widgets = Array.AsReadOnly(widgets.ToArray()) };
+    }
+
+    private static ViewWidgetDescriptor SnapshotWidget(ViewWidgetDescriptor widget) =>
+        widget with { ParameterNames = Array.AsReadOnly(widget.ParameterNames.ToArray()) };
+}
 
 /// <summary>
 /// The Views member of the shared definition store (T-620): each view definition is a <see cref="DefinitionKind.Views"/>
