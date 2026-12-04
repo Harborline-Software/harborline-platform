@@ -70,14 +70,20 @@ function Editable({ initialView, initialData }: { initialView: SchedulerViewType
   const [events, setEvents] = useState<readonly SchedulerEvent[]>(initialData)
   return <Live data={events} initialView={initialView}
     onEventAdd={event => setEvents(current => [...current, event])}
-    onEventDelete={event => setEvents(current => current.filter(candidate => candidate.id !== event.id))}
+    onEventDelete={event => setEvents(current => current.filter(candidate => candidate.id !== event.id && candidate.recurrenceId !== event.id))}
     onEventUpdate={event => setEvents(current => upsert(current, event))} />
 }
 // An occurrence edit arrives with the series id and an originalStart. Keep the master and store the edit as an
-// exception with its own id, replacing any earlier exception for the same occurrence; anything else replaces by id.
+// exception with its own id, replacing any earlier exception for the same occurrence. Anything else replaces by id;
+// a master update also drops stored exceptions for the occurrences it now excludes.
 function upsert(current: readonly SchedulerEvent[], event: SchedulerEvent): readonly SchedulerEvent[] {
   const original = event.originalStart
-  if (event.recurrenceId === undefined || !original) return current.map(candidate => candidate.id === event.id ? event : candidate)
+  if (event.recurrenceId === undefined || !original) {
+    const excluded = new Set((event.recurrenceExceptions ?? []).map(date => date.getTime()))
+    return current
+      .filter(candidate => !(candidate.recurrenceId === event.id && candidate.originalStart && excluded.has(candidate.originalStart.getTime())))
+      .map(candidate => candidate.id === event.id ? event : candidate)
+  }
   const sameOccurrence = (candidate: SchedulerEvent) => candidate.recurrenceId === event.recurrenceId && candidate.originalStart?.getTime() === original.getTime()
   return [...current.filter(candidate => !sameOccurrence(candidate)), { ...event, id: `${String(event.recurrenceId)}@${original.toISOString()}` }]
 }
