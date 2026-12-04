@@ -76,5 +76,26 @@ public sealed class SchedulerCultureFixesTests : BunitContext
         Assert.Equal("August 2026", RenderIn("en-US", SchedulerViewType.Month).Find(".hl-scheduler__range").TextContent);
     }
 
+    [Fact]
+    public void PseudoLocaleFormatsDatesAsEnglishUs() =>
+        Assert.Equal("Tuesday, August 11, 2026", RenderIn("en-XA", SchedulerViewType.Day).Find(".hl-scheduler__range").TextContent);
+
+    [Fact]
+    public void RecurringLabelsNameTheSeriesAndTheModifiedException()
+    {
+        SchedulerEvent[] events =
+        [
+            new("b", "Drill", Anchor.AddDays(1), Anchor.AddDays(1).AddHours(1), RecurrenceRule: "FREQ=DAILY;COUNT=1"),
+            new("c", "Moved", Anchor.AddDays(2), Anchor.AddDays(2).AddHours(1), RecurrenceId: "b", OriginalStart: Anchor.AddDays(2)),
+        ];
+        var cut = Render<HarborlineLocaleProvider>(p => p
+            .Add(x => x.Locale, "en-US")
+            .Add(x => x.Catalog, new Dictionary<string, string> { ["scheduler.eventLabelWithNote"] = "{title} ({note})" })
+            .AddChildContent<HarborlineScheduler>(s => s.Add(x => x.Data, events).Add(x => x.DefaultView, SchedulerViewType.Week).Add(x => x.DefaultDate, Anchor).Add(x => x.Now, Anchor)));
+        var labels = cut.FindAll(".hl-scheduler__event-main").Select(e => e.GetAttribute("aria-label")).ToArray();
+        Assert.Contains("Drill (Recurring event)", labels);
+        Assert.Contains("Moved (Recurring event (modified))", labels);
+    }
+
     private sealed class NarrowOff : IMediaQueryObserver { public ValueTask<IMediaQuerySubscription> ObserveAsync(string query, Func<MediaQueryChange, ValueTask> callback, CancellationToken cancellationToken = default) => new(new Subscription(query)); private sealed class Subscription(string query) : IMediaQuerySubscription { public string Query { get; } = query; public bool Matches => false; public ValueTask DisposeAsync() => ValueTask.CompletedTask; } }
 }
