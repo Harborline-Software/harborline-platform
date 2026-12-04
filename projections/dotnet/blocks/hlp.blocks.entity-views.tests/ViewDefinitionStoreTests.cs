@@ -59,6 +59,31 @@ public sealed class ViewDefinitionStoreTests
         });
     }
 
+    [Fact(DisplayName = "pack export includes only published nonpersonal views ordered by key and version")]
+    public void PackExportFiltersAndOrdersViews()
+    {
+        ViewDefinitionRevision Revision(string key, string version, ViewDefinitionStatus status, ViewOwnershipTier ownership = ViewOwnershipTier.Public) =>
+            new(Definition(version) with { Envelope = Definition(version).Envelope with { Identity = key }, Ownership = ownership }, Binding(), status);
+        var export = ViewDefinitionPackExporter.Export([
+            Revision("work.z", "1.0.0", ViewDefinitionStatus.Published),
+            Revision("work.a", "2.0.0", ViewDefinitionStatus.Published),
+            Revision("work.a", "1.0.0", ViewDefinitionStatus.Published),
+            Revision("work.draft", "1.0.0", ViewDefinitionStatus.Draft),
+            Revision("work.personal", "1.0.0", ViewDefinitionStatus.Published, ViewOwnershipTier.Personal)]);
+        Assert.Equal(["work.a:1.0.0", "work.a:2.0.0", "work.z:1.0.0"],
+            export.Select(item => $"{item.Definition.Key}:{item.Definition.Version}"));
+    }
+
+    [Fact(DisplayName = "view history orders semantic version prereleases before release")]
+    public async Task HistoryOrdersSemanticVersionPrereleases()
+    {
+        var store = ViewStores.Catalogue();
+        foreach (var version in new[] { "1.0.0", "1.0.0-beta.11", "1.0.0-alpha.1", "1.0.0-beta", "1.0.0-alpha", "1.0.0-beta.2", "1.0.0-1", "1.0.0-alpha.beta" })
+            await store.CreateDraftAsync(Definition(version), Binding());
+        Assert.Equal(["1.0.0-1", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0"],
+            (await store.ListHistoryAsync("tenant-a", "work.queue")).Select(item => item.Definition.Version));
+    }
+
     [Fact(DisplayName = "the store snapshots every mutable definition and binding collection")]
     public async Task StoreSnapshotsEveryMutableDefinitionAndBindingCollection()
     {
