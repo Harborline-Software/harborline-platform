@@ -25,6 +25,51 @@ public sealed class RadioGroupTests : BunitContext
         Assert.Contains("Four times a year", cut.Markup);
     }
 
+    [Fact]
+    public void CurrentOptionReselectionIsSeparateFromChange()
+    {
+        var changes = new List<string>();
+        var reselections = new List<string>();
+        var cut = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, "monthly")
+            .Add(x => x.Options, Options).Add(x => x.ValueChanged, value => changes.Add(value))
+            .Add(x => x.OnReselect, value => reselections.Add(value)));
+        cut.Find("input[value=monthly]").Click();
+        Assert.Equal(new[] { "monthly" }, reselections);
+        Assert.Empty(changes);
+        cut.Find("input[value=quarterly]").Click();
+        cut.Find("input[value=quarterly]").Change(true);
+        Assert.Equal(new[] { "quarterly" }, changes);
+        Assert.Single(reselections);
+    }
+
+    [Fact]
+    public void DisabledCurrentOptionDoesNotReselect()
+    {
+        var reselections = new List<string>();
+        var cut = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, "monthly")
+            .Add(x => x.Disabled, true).Add(x => x.Options, Options).Add(x => x.OnReselect, value => reselections.Add(value)));
+        cut.Find("input[value=monthly]").Click();
+        Assert.Empty(reselections);
+        Assert.Equal("true", cut.Find("[role=radiogroup]").GetAttribute("data-hl-disabled"));
+    }
+
+    [Fact]
+    public void MarkupAssociatesDistinctOptionsAndDescriptionsAcrossGroups()
+    {
+        var first = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Options, Options));
+        var second = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Options, Options));
+        var control = first.Find("input[value=quarterly]");
+        var id = control.GetAttribute("id");
+        Assert.False(string.IsNullOrEmpty(id));
+        Assert.Equal(id, control.ParentElement!.GetAttribute("for"));
+        Assert.Equal("Quarterly", control.GetAttribute("aria-label"));
+        Assert.Equal(id + "-description", control.GetAttribute("aria-describedby"));
+        Assert.Equal(id + "-description", first.Find(".hl-radio-group__description").Id);
+        Assert.NotEqual(id, second.Find("input[value=quarterly]").Id);
+        Assert.Equal("vertical", first.Find("[role=radiogroup]").GetAttribute("data-hl-orientation"));
+        Assert.False(first.Find("[role=radiogroup]").HasAttribute("aria-orientation"));
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.radio-group")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.radio-group", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
@@ -36,6 +81,20 @@ public sealed class RadioGroupTests : BunitContext
             Assert.StartsWith("radio-group.", id);
             Assert.Equal(3, Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, "").Add(x => x.Options, Options)).FindAll("input").Count);
 
+            if (id == "radio-group.reselect")
+            {
+                var expectedReselect = fixture.RootElement.GetProperty("expected");
+                var changes = new List<string>();
+                var reselections = new List<string>();
+                var group = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, "monthly")
+                    .Add(x => x.Options, Options).Add(x => x.ValueChanged, value => changes.Add(value))
+                    .Add(x => x.OnReselect, value => reselections.Add(value)));
+                group.Find("input[value=monthly]").Click();
+                Assert.Equal(expectedReselect.GetProperty("reselected").GetString(), Assert.Single(reselections));
+                Assert.Equal(expectedReselect.GetProperty("reselectCallbacks").GetInt32(), reselections.Count);
+                Assert.Equal(expectedReselect.GetProperty("changeCallbacks").GetInt32(), changes.Count);
+                return;
+            }
             if (id != "radio-group.class-parity") return;
             var input = fixture.RootElement.GetProperty("input");
             var expected = fixture.RootElement.GetProperty("expected");
