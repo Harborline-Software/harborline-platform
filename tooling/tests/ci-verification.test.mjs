@@ -83,7 +83,7 @@ test('the general Phase4 evidence upload retains its original hidden-file behavi
   const evidence = block('phase-4-gate').split('      - name: Evidence\n')[1]
     .split('\n      - name:')[0]
   assert.match(evidence, /^        if: always\(\)\n/)
-  assert.match(evidence, /\n        uses: actions\/upload-artifact@v7\n/)
+  assert.match(evidence, /\n        uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n/)
   assert.ok(evidence.includes('          name: verify-evidence-${{ github.run_id }}\n'))
   assert.doesNotMatch(evidence, /include-hidden-files:/)
   assert.match(evidence, /\n          if-no-files-found: ignore\n/)
@@ -99,7 +99,7 @@ test('only manual shared scheduling uploads the one exact hidden report with the
   const condition = upload.match(/^        if: ([^\n]+)$/m)?.[1]
   assert.equal(condition, "always() && github.event_name == 'workflow_dispatch'")
   assert.doesNotMatch(condition, /pull_request|merge_group|push/)
-  assert.match(upload, /\n        uses: actions\/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7\n/)
+  assert.match(upload, /\n        uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n/)
   assert.ok(upload.includes('          name: ui-shared-schedule-${{ github.run_id }}\n'))
   assert.deepEqual([...upload.matchAll(/^          path: ([^\n]+)$/gm)].map(match => match[1]),
     ['.claude/gate-evidence/ui-shared-schedule.json'])
@@ -107,6 +107,14 @@ test('only manual shared scheduling uploads the one exact hidden report with the
   assert.match(upload, /\n          if-no-files-found: error\n/)
   assert.match(upload, /\n          retention-days: 14\n/)
   assert.equal(workflow.match(/- name: Shared schedule evidence \(manual\)/g)?.length, 1)
+})
+
+test('F2: every governed upload-artifact uses the R-0223 v7 commit', () => {
+  for (const name of ['verify', 'license-sbom', 'verify-gallery-receipt', 'sign-gallery-receipt', 'release-platform', 'review', 'review-gate']) {
+    const text = readFileSync(resolve(root, `.github/workflows/${name}.yml`), 'utf8')
+    for (const line of text.split('\n').filter(line => /uses: actions\/upload-artifact@/.test(line)))
+      assert.match(line, /uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7$/, name)
+  }
 })
 
 test('implementation and uncertain inputs retain early headless behavioral validation', () => {
