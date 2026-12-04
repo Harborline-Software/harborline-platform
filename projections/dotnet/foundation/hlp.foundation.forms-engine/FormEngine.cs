@@ -68,7 +68,7 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
         IFormAcceptedCommandRevocations? revocations = null)
     {
         _recordBodies = recordBodies ?? projections as IFormAcceptedRecordBodies;
-        _revocations = revocations ?? projections as IFormAcceptedCommandRevocations;
+        _revocations = revocations ?? projections as IFormAcceptedCommandRevocations ?? submissions as IFormAcceptedCommandFenceStore;
         _submitGates = submitGates;
         _recordTypePolicies = recordTypePolicies;
         _recordCreations = Harborline.Foundation.Forms.RecordCreationDeclarations.Select(recordCreations, projections);
