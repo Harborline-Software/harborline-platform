@@ -416,7 +416,6 @@ const ACKNOWLEDGED = [
   {rule: R5, module: 'hlp.ui.page', subject: '.hl-page__actions>button:not([data-hl-intent]):focus-visible { outline }', reason: `b20 follow-up: focus ring to Highlight; ${OWNER_REVIEW}`},
   {rule: R5, module: 'hlp.ui.page', subject: '.hl-page__body:focus-visible { outline }', reason: `b20 follow-up: focus ring to Highlight; ${OWNER_REVIEW}`},
   {rule: R5, module: 'hlp.ui.schema-form', subject: ".hl-schema-form :is(fieldset, output, [role='alert']):focus-visible { outline }", reason: `b20 follow-up: focus ring to Highlight; ${OWNER_REVIEW}`},
-  {rule: R5, module: 'hlp.ui.tooltip', subject: '.hl-tooltip__trigger > button:not([data-hl-intent]):focus-visible { outline }', reason: `b20 follow-up: trigger focus ring to Highlight; ${OWNER_REVIEW}`},
   {rule: R5, module: 'hlp.ui.date-field', subject: '.hl-date-field { accent-color }', reason: `b20 follow-up: picker accent to Highlight; ${IN_PAGE}`},
   {rule: R5, module: 'hlp.ui.date-field', subject: '.hl-date-field:focus-visible { border-color }', reason: `b20 follow-up: focus border to Highlight; ${IN_PAGE}`},
   {rule: R5, module: 'hlp.ui.date-field', subject: '.hl-date-field:focus-visible { outline }', reason: `b20 follow-up: focus ring to Highlight; ${IN_PAGE}`},

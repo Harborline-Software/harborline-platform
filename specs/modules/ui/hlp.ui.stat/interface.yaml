@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.stat",
+  "interfaceRevision": 1,
+  "semantics": {
+    "operation": "show one headline figure with its label, an optional toned caption or change, and an optional trend",
+    "observableOutput": "Equivalent root and Value, Label, Caption and Trend parts, size token, caption direction icon and tone, tabular figures, caller reading order, and host classes in React and Blazor.",
+    "priorArt": "Stat tile contract (label, value, delta against a named period coloured by direction times whether up is good, optional sparkline) as in Tremor Metric and BadgeDelta, Carbon and Polaris KPI tiles, learned clean-room. Sizes and type follow the DES-0008 Harness v7 prototype KPI strip (.v7-rmet-v, .v7-kpi-t, rptKpiHist) and figures (.v7-units-n, .hx-big). Deviation: no built-in number formatting or direction copy; the caller passes localized text."
+  },
+  "dependencies": [],
+  "vocabulary": {
+    "size": [
+      "md",
+      "lg"
+    ],
+    "direction": [
+      "up",
+      "down",
+      "flat"
+    ],
+    "tone": [
+      "neutral",
+      "success",
+      "warning",
+      "danger"
+    ]
+  },
+  "invariants": [
+    "Stat is a thin root (div.hl-stat) with four parts: Value, Label, Caption and Trend, each a div so assistive technology reads each as its own block. Parts render in the caller order, which is the reading order; the recommended order is Value, Label, Caption, Trend, which reads \"12, overdue, up 3 from last 4 weeks\". The module adds no text of its own and no role or accessible name on the root.",
+    "Size is md (default, 1.625rem value) or lg (2.5rem value), exposed as data-size on the root. Layout is fixed by CSS grid areas, not DOM order: the caption sits beside the value, or beside the trend when a Trend part is present, and the label runs underneath.",
+    "Caption direction is up, down or flat, or absent. A direction draws one decorative arrow or dash icon (aria-hidden) before the caption text and is exposed as data-direction; no direction draws no icon. The caption text itself states the change so meaning never rests on colour or the icon alone.",
+    "Caption tone is neutral (default, muted text), success, warning or danger, exposed as data-tone (absent for neutral). Tone is independent of direction: an increase in overdue work is direction up with tone danger.",
+    "Value and Caption use tabular figures so digits line up across a strip of stats.",
+    "Trend takes any child (a Chart sparkline in practice) and owns no data contract.",
+    "Colours are tokens: tones use --hl-success, --hl-warning and --hl-danger with fallbacks; forced colours draw the caption in CanvasText.",
+    "Consumer class and host attributes are preserved on the root and every part."
+  ],
+  "errors": [],
+  "presentation": {
+    "disposition": "required",
+    "gallery": "gallery/scenarios/hlp.ui.stat.json"
+  },
+  "cases": [
+    {
+      "id": "stat.parts"
+    },
+    {
+      "id": "stat.sizes"
+    },
+    {
+      "id": "stat.caption-direction"
+    },
+    {
+      "id": "stat.caption-tone"
+    },
+    {
+      "id": "stat.direction-independent-of-tone"
+    },
+    {
+      "id": "stat.tabular-figures"
+    },
+    {
+      "id": "stat.accessible-text"
+    },
+    {
+      "id": "stat.trend-slot"
+    },
+    {
+      "id": "stat.host-attributes"
+    },
+    {
+      "id": "stat.projection-equivalence"
+    }
+  ]
+}

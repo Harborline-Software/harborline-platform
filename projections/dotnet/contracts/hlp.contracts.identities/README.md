@@ -1,6 +1,6 @@
 # Harborline.Contracts local shadow
 
-This package contains the revision-2 `hlp.contracts.identities` implementation, maintained revision-9 Forms and revision-3 Workflow bindings,
+This package contains the revision-2 `hlp.contracts.identities` implementation, maintained revision-10 Forms and revision-3 Workflow bindings,
 and revision-1 Rules, Text, Presentation and Authorization contributions. Authorization
 preserves the API's qualified role and owner shapes, validates the two admitted vocabularies, and
 exposes pure fail-closed role-gate resolution without I/O, grants, or standing derivation.

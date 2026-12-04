@@ -9,6 +9,7 @@ import { computePackageVersion, PROPS_RELATIVE_PATH, readPackageVersionProps } f
 import { resolveAppshellFeed } from './resolve-appshell-feed.mjs'
 import { runnerEnvironment, spawnWithBudget, stepBudgetMs } from './resolve-command.mjs'
 import { resolvePinnedDotnet } from './resolve-dotnet.mjs'
+import { writeBlueprints } from './component-blueprint.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const reactGallery = resolve(root, 'gallery/projections/react')
@@ -193,6 +194,9 @@ export function prepareGalleries({ packagesReady = false } = {}) {
     throw new Error(`packed package artifacts are not ready:\n${JSON.stringify(relativeReadiness(unusable), null, 2)}`)
   }
   assertFeedMatchesSources()
+  // T-1317: the component Blueprint pages read gallery/blueprint/generated/, which both galleries serve;
+  // generated here so the Blazor build's Content glob sees it and the design-review status is current.
+  writeBlueprints(root)
 
   run('pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], reactGallery)
   run('npm', [

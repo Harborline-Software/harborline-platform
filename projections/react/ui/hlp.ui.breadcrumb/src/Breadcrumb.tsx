@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { safeUrl } from '../../hlp.ui.button/src/safe-url.js'
 
 export interface BreadcrumbItem {
   id?: string
@@ -11,6 +12,8 @@ export interface BreadcrumbProps
   extends Omit<React.HTMLAttributes<HTMLElement>, 'aria-label' | 'children'> {
   items: readonly BreadcrumbItem[]
   separator?: React.ReactNode
+  /** Rendered before the trail, outside the list: an icon, or a tenant mark plus name. */
+  leading?: React.ReactNode
   accessibleLabel?: string
 }
 
@@ -33,6 +36,7 @@ function DefaultSeparator() {
 export function Breadcrumb({
   items,
   separator,
+  leading,
   accessibleLabel = 'Breadcrumb',
   className,
   ...hostAttributes
@@ -47,26 +51,29 @@ export function Breadcrumb({
 
   const landmarkLabel = accessibleLabel.trim() || 'Breadcrumb'
   const renderedSeparator = separator ?? <DefaultSeparator />
+  // A null or boolean leading renders no slot, as an unset Blazor Leading.
+  const hasLeading = leading != null && typeof leading !== 'boolean'
 
   return (
     <nav
       {...hostAttributes}
       aria-label={landmarkLabel}
-      className={classes('hl-breadcrumb', className)}
+      className={classes('hl-breadcrumb', hasLeading ? 'hl-breadcrumb--leading' : undefined, className)}
     >
+      {hasLeading ? <span className="hl-breadcrumb__leading">{leading}</span> : null}
       <ol className="hl-breadcrumb__list">
         {items.map((item, index) => {
           const current = item.current ?? index === items.length - 1
           const key = item.id ?? `${index}:${item.href ?? ''}:${item.label}`
 
           return (
-            <li className="hl-breadcrumb__item" data-hl-current={current || undefined} key={key}>
+            <li className="hl-breadcrumb__item" key={key}>
               {index > 0 ? (
                 <span aria-hidden="true" className="hl-breadcrumb__separator">
                   {renderedSeparator}
                 </span>
               ) : null}
-              {item.href && !current ? (
+              {safeUrl(item.href) && !current ? (
                 <a className="hl-breadcrumb__link" href={item.href}>{item.label}</a>
               ) : (
                 <span
