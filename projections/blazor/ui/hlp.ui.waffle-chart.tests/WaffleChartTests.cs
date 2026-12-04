@@ -23,6 +23,33 @@ public sealed class WaffleChartTests : BunitContext
     public WaffleChartTests() => JSInterop.Mode = JSRuntimeMode.Loose;
 
     [Fact]
+    public void SpanishExtensionPreservesDistinctHostNumberFormatting()
+    {
+        var cut = Render<HarborlineLocaleProvider>(p => p
+            .Add(x => x.Locale, "es-ES-u-nu-latn")
+            .Add(x => x.NumberFormatter, request => $"host:{request.Value.ToString(CultureInfo.InvariantCulture)}")
+            .AddChildContent<HarborlineWaffleChart>(w => w
+                .Add(x => x.Segments, [new("spanish", "Spanish", 1000, WaffleTone.Neutral)])
+                .Add(x => x.Label, "Records")
+                .AddChildContent<HarborlineWaffleChartCount>()));
+        Assert.Equal("host:1000", cut.Find(".hl-waffle-chart__count").TextContent);
+    }
+
+    [Fact]
+    public void DonorPriorityScalesAndRetainsItsTieBreaks()
+    {
+        var singletons = Enumerable.Range(0, 10_000)
+            .Select(i => new WaffleSegment($"s{i}", "Singleton", 1, WaffleTone.Neutral)).ToArray();
+        var layout = WaffleChartLayout.ComputeWaffle(singletons);
+        Assert.Equal(50, layout.Unit);
+        Assert.Equal(singletons.Select(segment => segment.Key), layout.Cells);
+        int[] values = [40, 40, 1, 1, 1, 1];
+        var donors = values.Select((v, i) => new WaffleSegment($"d{i}", "Row", v, WaffleTone.Neutral)).ToArray();
+        var tie = WaffleChartLayout.ComputeWaffle(donors, unit: 10);
+        Assert.Equal([3, 2, 1, 1, 1, 1], donors.Select(d => tie.Counts[d.Key]));
+    }
+
+    [Fact]
     public void ThePartsAndTheReactProjectionEmitTheSameMarkup()
     {
         var cut = Render<HarborlineWaffleChart>(p => p.Add(x => x.Segments, Two).Add(x => x.Label, "Records").Add(x => x.SelectedKeyChanged, (string? _) => { })

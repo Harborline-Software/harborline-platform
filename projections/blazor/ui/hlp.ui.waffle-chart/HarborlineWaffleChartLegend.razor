@@ -1,7 +1,10 @@
 @namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
 @inherits HarborlineComponentBase
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JavaScript
 <CascadingValue Value="this" IsFixed="false">
-<div aria-label="@Label" class="@CombineClasses("hl-waffle-chart__legend")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" role="group" @attributes="AdditionalAttributes">@foreach (var segment in Chart.Segments)
+<div aria-label="@Label" class="@CombineClasses("hl-waffle-chart__legend")" style="@HarborlineWaffleChart.NullIfEmpty(CombineStyles())" role="group" @ref="legendElement" @attributes="AdditionalAttributes">@foreach (var segment in Chart.Segments)
 {
     @if (ChildContent is null) { <HarborlineWaffleChartLegendItem @key="segment.Key" Segment="segment" /> } else { @ChildContent(segment) }
 }</div>
@@ -36,8 +39,10 @@
         await Chart.Select(key);
     }
 
-    internal async Task KeyDown(string key, string pressed)
+    internal async Task KeyDown(string key, KeyboardEventArgs args)
     {
+        if (args.AltKey || args.CtrlKey || args.MetaKey || args.ShiftKey) return;
+        var pressed = args.Key;
         var keys = Chart.Segments.Select(segment => segment.Key).ToList();
         var index = keys.IndexOf(key);
         var rtl = string.Equals(Locale?.Direction, "rtl", StringComparison.OrdinalIgnoreCase);
@@ -48,4 +53,47 @@
         StateHasChanged();
         if (pills.TryGetValue(keys[to], out var target)) await target.FocusAsync();
     }
+    private ElementReference legendElement;
+    private IJSObjectReference? module;
+    private IJSObjectReference? connection;
+    private bool disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || disposed) return;
+        try
+        {
+            var imported = await JavaScript.InvokeAsync<IJSObjectReference>("import", "./_content/Harborline.UIAdapters.Blazor/waffle-chart.js");
+            if (imported is null) return;
+            try
+            {
+                if (!disposed) connection = await imported.InvokeAsync<IJSObjectReference>("connect", legendElement);
+            }
+            finally
+            {
+                module = imported;
+                if (disposed) await DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        var open = connection;
+        var imported = module;
+        connection = module = null;
+        if (open is not null)
+        {
+            try { await open.InvokeVoidAsync("dispose"); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
+            try { await open.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
+        }
+        if (imported is not null)
+        {
+            try { await imported.DisposeAsync(); } catch (JSDisconnectedException) { } catch (OperationCanceledException) { }
+        }
+    }
+
 }

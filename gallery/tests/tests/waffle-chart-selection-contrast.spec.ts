@@ -95,3 +95,47 @@ for (const [lane, file] of Object.entries(sheets)) {
     })
   }
 }
+
+test('Waffle Chart Blazor bridge cancels navigation only and cleans up each legend', async ({ page }) => {
+  await page.setContent(`<style>html { scroll-behavior: auto; } .space { height: 1700px; }</style>
+<div class="space"></div>
+<div id="first" class="hl-waffle-chart__legend">${pill('Open')}</div>
+<div id="second" class="hl-waffle-chart__legend">${pill('Waiting')}</div>
+<button id="outside">Continue</button><div class="space"></div>`)
+  const bridge = read('projections/blazor/ui/hlp.ui.waffle-chart/wwwroot/waffle-chart.js')
+  await page.evaluate(async bridge => {
+    const url = URL.createObjectURL(new Blob([bridge], { type: 'text/javascript' }))
+    try {
+      const { connect } = await import(url)
+      for (const legend of document.querySelectorAll('.hl-waffle-chart__legend')) {
+        const connection = connect(legend)
+        legend.addEventListener('dispose-legend', connection.dispose, { once: true })
+      }
+    } finally { URL.revokeObjectURL(url) }
+  }, bridge)
+  const first = page.locator('#first button')
+  await first.focus()
+  const scroll = await page.evaluate(() => scrollY)
+  await first.press('Home')
+  await first.press('End')
+  expect(await page.evaluate(() => scrollY)).toBe(scroll)
+  const behavior = await page.evaluate(() => {
+    const first = document.querySelector('#first button')!
+    const second = document.querySelector('#second button')!
+    const outside = document.querySelector('#outside')!
+    const cancels = (target: Element, key: string, altKey = false) =>
+      !target.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true, cancelable: true }))
+    const navigation = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].every(key => cancels(first, key))
+    const defaults = ['Tab', 'Enter', ' ', 'Escape'].every(key => !cancels(first, key))
+      && !cancels(first, 'ArrowLeft', true) && !cancels(outside, 'Home')
+    document.querySelector('#first')!.dispatchEvent(new Event('dispose-legend'))
+    return { navigation, defaults, detached: !cancels(first, 'Home'), stillConnected: cancels(second, 'Home') }
+  })
+  expect(behavior).toEqual({ navigation: true, defaults: true, detached: true, stillConnected: true })
+  const second = page.locator('#second button')
+  await second.evaluate(button => button.addEventListener('click', () => button.setAttribute('data-activated', 'true')))
+  await second.press('Enter')
+  await expect(second).toHaveAttribute('data-activated', 'true')
+  await second.press('Tab')
+  await expect(page.locator('#outside')).toBeFocused()
+})

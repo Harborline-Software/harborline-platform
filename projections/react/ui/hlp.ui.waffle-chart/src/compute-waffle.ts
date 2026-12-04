@@ -76,15 +76,38 @@ export function computeWaffle(segments: readonly WaffleSegment[], options: Waffl
     .sort((a, b) => remainders[b] - remainders[a] || a - b)
   let missing = target - counts.reduce((total, count) => total + count, 0)
   for (const index of byRemainder) { if (missing-- <= 0) break; counts[index] += 1 }
-  // No non-zero segment vanishes: it takes a cell from the segment with the most (fewest remainder, then latest, on ties).
+  // Only eligible donors are indexed; heap order is count, then remainder, then latest index.
+  const donors: number[] = []
+  const before = (a: number, b: number) => counts[a] > counts[b] || (counts[a] === counts[b]
+    && (remainders[a] < remainders[b] || (remainders[a] === remainders[b] && a > b)))
+  counts.forEach((count, index) => {
+    if (count < 2) return
+    let i = donors.length
+    donors.push(index)
+    while (i > 0) {
+      const parent = (i - 1) >>> 1
+      if (!before(donors[i], donors[parent])) break
+      ;[donors[i], donors[parent]] = [donors[parent], donors[i]]
+      i = parent
+    }
+  })
   segments.forEach((segment, index) => {
     if (segment.value === 0 || counts[index] > 0) return
-    let donor = -1
-    counts.forEach((count, candidate) => {
-      if (count < 2) return
-      if (donor < 0 || count > counts[donor] || (count === counts[donor] && remainders[candidate] <= remainders[donor])) donor = candidate
-    })
-    if (donor >= 0) counts[donor] -= 1
+    if (donors.length) {
+      if (--counts[donors[0]] < 2) {
+        const tail = donors.pop()!
+        if (donors.length) donors[0] = tail
+      }
+      // The root can only lose priority; restore heap order down from it.
+      for (let i = 0; 2 * i + 1 < donors.length;) {
+        const left = 2 * i + 1
+        const right = left + 1
+        const child = right < donors.length && before(donors[right], donors[left]) ? right : left
+        if (!before(donors[child], donors[i])) break
+        ;[donors[i], donors[child]] = [donors[child], donors[i]]
+        i = child
+      }
+    }
     counts[index] = 1
   })
   const cells = segments.flatMap((segment, index) => Array<string>(counts[index]).fill(segment.key))

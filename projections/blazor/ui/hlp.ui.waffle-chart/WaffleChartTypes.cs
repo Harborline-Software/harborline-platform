@@ -79,17 +79,15 @@ public static class WaffleChartLayout
             if (missing-- <= 0) break;
             counts[index] += 1;
         }
-        // No non-zero segment vanishes: it takes a cell from the segment with the most (fewest remainder, then latest, on ties).
+        // Only eligible donors are indexed; priority tracks count, then remainder, then latest index.
+        var donors = new PriorityQueue<int, (int Count, long Remainder, int Index)>();
+        for (var i = 0; i < counts.Length; i++)
+            if (counts[i] >= 2) donors.Enqueue(i, (-counts[i], remainders[i], -i));
         for (var index = 0; index < segments.Count; index++)
         {
             if (segments[index].Value == 0 || counts[index] > 0) continue;
-            var donor = -1;
-            for (var candidate = 0; candidate < counts.Length; candidate++)
-            {
-                if (counts[candidate] < 2) continue;
-                if (donor < 0 || counts[candidate] > counts[donor] || (counts[candidate] == counts[donor] && remainders[candidate] <= remainders[donor])) donor = candidate;
-            }
-            if (donor >= 0) counts[donor] -= 1;
+            if (donors.TryDequeue(out var donor, out _) && --counts[donor] >= 2)
+                donors.Enqueue(donor, (-counts[donor], remainders[donor], -donor));
             counts[index] = 1;
         }
         var cells = segments.SelectMany((segment, index) => Enumerable.Repeat(segment.Key, counts[index])).ToList();
@@ -124,9 +122,14 @@ public static class WaffleChartLayout
         var formatted = locale is null ? count.ToString("N0", CultureInfo.GetCultureInfo("en")) : locale.FormatNumber(count, 0, 0);
         // Intl's Spanish (Spain and neutral Spanish) groups only from five digits. Normalize the
         // .NET fallback spelling of four-digit counts, leaving other host formatter output intact.
-        if (count is >= 1_000 and < 10_000 && locale is not null
-            && (locale.Locale.Equals("es-ES", StringComparison.OrdinalIgnoreCase)
-                || locale.Locale.Equals("es", StringComparison.OrdinalIgnoreCase))
+        var tag = locale?.Locale.Split('-') ?? [];
+        var extension = tag.Length > 1 ? Array.FindIndex(tag, 1, part => part.Length == 1) : -1;
+        var baseLocale = extension < 0 ? locale?.Locale : string.Join('-', tag[..extension]);
+        // The locale API supplies no formatter identity. An override deliberately returning the
+        // exact grouped default is indistinguishable; distinct custom results remain unchanged.
+        if (count is >= 1_000 and < 10_000
+            && (string.Equals(baseLocale, "es-ES", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(baseLocale, "es", StringComparison.OrdinalIgnoreCase))
             && formatted == count.ToString("N0", CultureInfo.GetCultureInfo("es-ES")))
             return count.ToString(CultureInfo.InvariantCulture);
         return formatted.Replace('٬', ',');

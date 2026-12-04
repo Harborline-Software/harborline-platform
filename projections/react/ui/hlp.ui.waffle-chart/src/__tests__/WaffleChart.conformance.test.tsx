@@ -169,7 +169,10 @@ describe('WaffleChart shared fixtures', () => {
     fireEvent.click(pills(container)[(expected.selectedTabStops as string[]).indexOf('0')])
     rerender(<Full segments={segments} selectedKey={null} onSegmentSelect={() => {}} />)
     expect(pills(container).map(pill => pill.getAttribute('tabindex'))).toEqual(expected.deselectTabStops)
-    rerender(<div dir="rtl"><Full segments={segments} onSegmentSelect={() => {}} /></div>)
+    rerender(<div dir="ltr"><Full segments={segments} onSegmentSelect={() => {}} /></div>)
+    // JSDOM does not fully inherit direction, so set the resolved CSS property directly.
+    pills(container).forEach(pill => { pill.style.direction = 'rtl' })
+    expect(getComputedStyle(pills(container)[0]).direction).toBe('rtl')
     pills(container)[0].focus()
     fireEvent.keyDown(pills(container)[0], { key: 'ArrowLeft' })
     expect(name()).toBe(expected.rtlArrowLeft)
@@ -238,6 +241,19 @@ describe('WaffleChart shared fixtures', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => render(<WaffleChart segments={ok} label={String(input.label)} />)).toThrow(String(expected.label))
     vi.restoreAllMocks()
+  })
+
+  it('retains every singleton without repeatedly looking for an absent donor', () => {
+    const segments = Array.from({ length: 10_000 }, (_, i): WaffleSegment => ({ key: `s${i}`, label: 'Singleton', value: 1, tone: 'neutral' }))
+    const layout = computeWaffle(segments)
+    expect(layout.unit).toBe(50)
+    expect(layout.cells).toEqual(segments.map(segment => segment.key))
+  })
+
+  it('reconsiders the leading donor after every transfer and gives ties to the latest donor', () => {
+    const values = [40, 40, 1, 1, 1, 1]
+    const layout = computeWaffle(values.map((value, i) => ({ key: String(i), label: 'Row', value, tone: 'neutral' })), { unit: 10 })
+    expect(Object.values(layout.counts)).toEqual([3, 2, 1, 1, 1, 1])
   })
 
   it('rejects counts that cannot be represented as exact integers in React', () => {

@@ -148,9 +148,10 @@ export function WaffleChartLegendItem({ segment, children, className, ...attribu
   if (!model.select) return <span {...common}>{content}</span>
   const select = model.select
   const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     const keys = model.segments.map(item => item.key)
     const index = keys.indexOf(segment.key)
-    const rtl = event.currentTarget.closest('[dir]')?.getAttribute('dir') === 'rtl'
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
     const next = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[event.key]
     const to = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length - 1 : next === undefined ? -1 : (index + next + keys.length) % keys.length
     if (to < 0) return
