@@ -12,7 +12,7 @@
     "projections/dotnet/kernel/hlp.kernel.schema-validation/InMemorySchemaRegistry.cs": "f194d3c5a7945a9dbd5273b4f44dfa1bafa7d697698635dca8a9e576d4799eb0",
     "projections/dotnet/kernel/hlp.kernel.schema-validation.tests/SchemaValidationTests.cs": "0523fc9dbb0e533cf94b3b8f96278d1ad9793a31f99faf4a497903788dd13dfb",
     "conformance/hlp.kernel.schema-validation/fixtures.yaml": "418ee767736d44511ae063c381a841530a2d0a94716e3d24e517064f842eba13",
-    "specs/modules/kernel/hlp.kernel.schema-validation/interface.yaml": "8b0689400b1d6eee678e88c25eb3378d9e007b900ddfc6998e02e17bbe0081fd"
+    "specs/modules/kernel/hlp.kernel.schema-validation/interface.yaml": "1952c0009566f0148a90f62246ab8deb2309e2a01c680bf5338f5d6e25eef6ab"
   },
   "nextGate": "Consume this package and the completed Rule Runtime from Forms state and Forms Engine."
 }

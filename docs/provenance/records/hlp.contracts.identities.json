@@ -8,7 +8,7 @@
     "projections/dotnet/contracts/hlp.contracts.identities/EntityId.cs": "00b43910d1f8d87d3929caa1b019d3bf47adf37953f429cc525e70dae23b6825",
     "projections/dotnet/contracts/hlp.contracts.identities.tests/IdentityContractTests.cs": "f309427a4625ef94e0b75dc332f1b11565e4c1fad17dae74b9c4f6cda9523a98",
     "conformance/hlp.contracts.identities/fixtures.yaml": "5aa40b346ab1a295ea1ff4709af46038a17b6a86f1b0f2f10ccf6e40793bb56a",
-    "specs/modules/contracts/hlp.contracts.identities/interface.yaml": "7023262c58b0f1876f3e0bcb0dceb55a268bbf13221c39e80c3a8143c64a025b",
+    "specs/modules/contracts/hlp.contracts.identities/interface.yaml": "ddb949bf676519eed015f23f2e2a5da7bf2fe94c77501273ba6af83fb4680a63",
     "projections/dotnet/contracts/hlp.contracts.identities/Fields/FieldDefinitions.cs": "e8c8a54f7089dd8691d0c63044fbea2b16a20d072c8101ad5db5ae9d34649b18"
   },
   "nextGate": "Consume through the completed tenancy package and continue the next dependency-ready Wave-0 contract without changing aggregate authority."
