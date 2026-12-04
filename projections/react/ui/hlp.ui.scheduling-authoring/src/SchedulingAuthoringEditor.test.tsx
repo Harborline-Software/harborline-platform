@@ -396,6 +396,9 @@ describe('Schedule authoring', () => {
         expect(invalid[0].getAttribute('aria-describedby')).toBe(error.id)
         continue
       }
+      if (action === 'expect-value') { expect(screen.getByLabelText(label)).toHaveValue(value); continue }
+      if (action === 'expect-options') { expect(Array.from((screen.getByLabelText(label) as HTMLSelectElement).options, option => option.value).filter(Boolean)).toEqual(value.split('|').filter(Boolean)); continue }
+      if (action === 'expect-region') { expect(screen.getByRole('region', { name: label })).toBeInTheDocument(); continue }
       if (action === 'expect-button') { expect(screen.getByRole('button', { name: label })).toBeInTheDocument(); continue }
       if (action === 'expect-no-button') { expect(screen.queryByRole('button', { name: label })).toBeNull(); continue }
       if (action === 'expect-no-errors') { expect(screen.queryByRole('alert')).toBeNull(); expect(document.querySelector('[aria-invalid="true"]')).toBeNull(); expect(document.querySelector('[aria-describedby]')).toBeNull(); continue }

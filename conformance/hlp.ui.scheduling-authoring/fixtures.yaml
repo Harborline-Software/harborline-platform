@@ -706,6 +706,42 @@
       "initial": {"name":"Inspection","host_note":"preserve"},
       "steps": [["Remove escalation","","expect-no-button"]],
       "expected": {"name":"Inspection","host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.display-plain-fields",
+      "initial": {"name":"Inspection","on_type_id":"types.asset","starts":{"kind":"workflow","target_id":"workflows.review"},"due_date":"2027-01-01T00:00:00Z","window":{"earliest":"2026-12-01T00:00:00Z","latest":"2027-02-01T00:00:00Z"},"tolerance":{"early":"PT1H","late":"PT2H"},"grace":"PT3H","missed_behaviour":"window_closed","escalation":{"after":"PT4H","to":"team.operations"},"problem_class":"Project","legality_ref":"legality.safety","solver":{"backend_id":"prototype.exhaustive-proof.v2","parameters":{"seed":7},"guarantee":"feasible_proof","work_budget":10},"host_note":"preserve"},
+      "steps": [["Schedule name","Inspection","expect-value"],["Record type","types.asset","expect-value"],["Starts kind","workflow","expect-value"],["Starts target","workflows.review","expect-value"],["Due date","2027-01-01T00:00:00Z","expect-value"],["Window earliest","2026-12-01T00:00:00Z","expect-value"],["Window latest","2027-02-01T00:00:00Z","expect-value"],["Tolerance early","PT1H","expect-value"],["Tolerance late","PT2H","expect-value"],["Grace","PT3H","expect-value"],["Missed behaviour","window_closed","expect-value"],["Escalation after","PT4H","expect-value"],["Escalation to","team.operations","expect-value"],["Problem class","Project","expect-value"],["Legality citation","legality.safety","expect-value"],["Backend","prototype.exhaustive-proof.v2","expect-value"],["Guarantee","feasible_proof","expect-value"],["Work budget","10","expect-value"],["Record type","types.asset","expect-options"],["Starts kind","form|workflow|work_item","expect-options"],["Basis","fixed_calendar|completion_offset|threshold|event_anchored_chain","expect-options"],["Missed behaviour","record_and_replan|window_closed","expect-options"],["Problem class","None|Workforce|Timetabling|ProtocolAdmission|Project|JobShop|Mobility|CompositeRecovery","expect-options"],["Legality citation","legality.safety","expect-options"],["Backend","prototype.exhaustive-proof.v2","expect-options"],["Guarantee","feasible_proof","expect-options"],["Refusal list","","expect-region"]],
+      "expected": {"name":"Inspection","on_type_id":"types.asset","starts":{"kind":"workflow","target_id":"workflows.review"},"due_date":"2027-01-01T00:00:00Z","window":{"earliest":"2026-12-01T00:00:00Z","latest":"2027-02-01T00:00:00Z"},"tolerance":{"early":"PT1H","late":"PT2H"},"grace":"PT3H","missed_behaviour":"window_closed","escalation":{"after":"PT4H","to":"team.operations"},"problem_class":"Project","legality_ref":"legality.safety","solver":{"backend_id":"prototype.exhaustive-proof.v2","parameters":{"seed":7},"guarantee":"feasible_proof","work_budget":10},"host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.display-defaults-without-solver",
+      "initial": {"name":"Inspection","host_note":"preserve"},
+      "steps": [["Problem class","None","expect-value"],["Guarantee","","expect-options"]],
+      "expected": {"name":"Inspection","host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.display-fixed-calendar",
+      "initial": {"name":"Inspection","basis":{"kind":"fixed_calendar","rrule":"FREQ=WEEKLY"}},
+      "steps": [["Basis","fixed_calendar","expect-value"],["Recurrence rule","FREQ=WEEKLY","expect-value"]],
+      "expected": {"name":"Inspection","basis":{"kind":"fixed_calendar","rrule":"FREQ=WEEKLY"}}
+    },
+    {
+      "id": "scheduling-authoring.display-completion-offset",
+      "initial": {"name":"Inspection","basis":{"kind":"completion_offset","offset":"P30D"}},
+      "steps": [["Basis","completion_offset","expect-value"],["Completion offset","P30D","expect-value"]],
+      "expected": {"name":"Inspection","basis":{"kind":"completion_offset","offset":"P30D"}}
+    },
+    {
+      "id": "scheduling-authoring.display-threshold-fields",
+      "initial": {"name":"Inspection","basis":{"kind":"threshold","reading":"meter.hours","crossing":"below","value":250}},
+      "steps": [["Basis","threshold","expect-value"],["Reading","meter.hours","expect-value"],["Crossing","below","expect-value"],["Crossing","above|below","expect-options"]],
+      "expected": {"name":"Inspection","basis":{"kind":"threshold","reading":"meter.hours","crossing":"below","value":250}}
+    },
+    {
+      "id": "scheduling-authoring.display-chain-nodes",
+      "initial": {"name":"Inspection","basis":{"kind":"event_anchored_chain","anchor":"inspection.completed","nodes":[{"node_id":"n1","after_node_id":null,"offset":"P1D","tolerance":{"early":"PT1H","late":"PT2H"},"window":{"earliest":"P1D","latest":"P2D"}},{"node_id":"n2","after_node_id":"n1","offset":"P2D","tolerance":{"early":"PT3H","late":"PT4H"}}]},"host_note":"preserve"},
+      "steps": [["Chain anchor","inspection.completed","expect-value"],["Node 1 id","n1","expect-value"],["Node 1 follows","","expect-value"],["Node 1 offset","P1D","expect-value"],["Node 1 tolerance early","PT1H","expect-value"],["Node 1 tolerance late","PT2H","expect-value"],["Node 1 earliest","P1D","expect-value"],["Node 1 latest","P2D","expect-value"],["Node 2 id","n2","expect-value"],["Node 2 follows","n1","expect-value"],["Node 2 offset","P2D","expect-value"],["Node 2 tolerance early","PT3H","expect-value"],["Node 2 tolerance late","PT4H","expect-value"],["Remove node 1 window","","expect-button"],["Remove node 2","","expect-button"],["Remove node 2 window","","expect-no-button"],["Node 2 follows",""]],
+      "expected": {"name":"Inspection","basis":{"kind":"event_anchored_chain","anchor":"inspection.completed","nodes":[{"node_id":"n1","after_node_id":null,"offset":"P1D","tolerance":{"early":"PT1H","late":"PT2H"},"window":{"earliest":"P1D","latest":"P2D"}},{"node_id":"n2","after_node_id":null,"offset":"P2D","tolerance":{"early":"PT3H","late":"PT4H"}}]},"host_note":"preserve"}
     }
   ]
 }

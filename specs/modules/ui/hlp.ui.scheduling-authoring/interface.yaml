@@ -238,6 +238,24 @@
     },
     {
       "id": "scheduling-authoring.escalation-remove-action-absent"
+    },
+    {
+      "id": "scheduling-authoring.display-plain-fields"
+    },
+    {
+      "id": "scheduling-authoring.display-defaults-without-solver"
+    },
+    {
+      "id": "scheduling-authoring.display-fixed-calendar"
+    },
+    {
+      "id": "scheduling-authoring.display-completion-offset"
+    },
+    {
+      "id": "scheduling-authoring.display-threshold-fields"
+    },
+    {
+      "id": "scheduling-authoring.display-chain-nodes"
     }
   ],
   "errors": []

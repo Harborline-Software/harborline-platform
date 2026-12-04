@@ -457,6 +457,12 @@ public sealed class SchedulingAuthoringTests : BunitContext
             case "scheduling-authoring.escalation-clear-one-preserves-group": LaneParity(69); break;
             case "scheduling-authoring.escalation-remove-action": LaneParity(70); break;
             case "scheduling-authoring.escalation-remove-action-absent": LaneParity(71); break;
+            case "scheduling-authoring.display-plain-fields": LaneParity(72); break;
+            case "scheduling-authoring.display-defaults-without-solver": LaneParity(73); break;
+            case "scheduling-authoring.display-fixed-calendar": LaneParity(74); break;
+            case "scheduling-authoring.display-completion-offset": LaneParity(75); break;
+            case "scheduling-authoring.display-threshold-fields": LaneParity(76); break;
+            case "scheduling-authoring.display-chain-nodes": LaneParity(77); break;
             default: Assert.Fail("Unknown Scheduling fixture: " + caseId); break;
         }
     });
@@ -504,7 +510,7 @@ public sealed class SchedulingAuthoringTests : BunitContext
     [InlineData(40)] [InlineData(41)] [InlineData(42)] [InlineData(43)] [InlineData(44)] [InlineData(45)]
     [InlineData(46)] [InlineData(47)] [InlineData(48)] [InlineData(49)] [InlineData(50)] [InlineData(51)]
     [InlineData(52)] [InlineData(53)] [InlineData(54)] [InlineData(55)]
-    [InlineData(56)] [InlineData(57)] [InlineData(58)] [InlineData(59)] [InlineData(60)] [InlineData(61)] [InlineData(62)] [InlineData(63)] [InlineData(64)] [InlineData(65)] [InlineData(66)] [InlineData(67)] [InlineData(68)] [InlineData(69)] [InlineData(70)] [InlineData(71)]
+    [InlineData(56)] [InlineData(57)] [InlineData(58)] [InlineData(59)] [InlineData(60)] [InlineData(61)] [InlineData(62)] [InlineData(63)] [InlineData(64)] [InlineData(65)] [InlineData(66)] [InlineData(67)] [InlineData(68)] [InlineData(69)] [InlineData(70)] [InlineData(71)] [InlineData(72)] [InlineData(73)] [InlineData(74)] [InlineData(75)] [InlineData(76)] [InlineData(77)]
     public void LaneParity(int index)
     {
         var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scheduling-authoring-fixtures/fixtures.yaml")))!["cases"]![index]!;
@@ -531,6 +537,9 @@ public sealed class SchedulingAuthoringTests : BunitContext
                 Assert.Equal(alert.Id, invalid.GetAttribute("aria-describedby"));
                 continue;
             }
+            if (action == "expect-value") { Assert.Equal(value, cut.Find($"[aria-label='{label}']").GetAttribute("value") ?? ""); continue; }
+            if (action == "expect-options") { Assert.Equal(value.Split('|', StringSplitOptions.RemoveEmptyEntries), cut.Find($"[aria-label='{label}']").QuerySelectorAll("option").Select(option => option.GetAttribute("value") ?? "").Where(option => option.Length > 0)); continue; }
+            if (action == "expect-region") { var region = cut.Find("section[aria-labelledby]"); Assert.Equal(label, cut.Find($"#{region.GetAttribute("aria-labelledby")}").TextContent); continue; }
             if (action == "expect-button") { Assert.Single(cut.FindAll("button"), button => button.TextContent == label); continue; }
             if (action == "expect-no-button") { Assert.DoesNotContain(cut.FindAll("button"), button => button.TextContent == label); continue; }
             if (action == "expect-no-errors") { Assert.Empty(cut.FindAll("[role='alert']")); Assert.Empty(cut.FindAll("[aria-invalid='true'], [aria-describedby]")); continue; }
