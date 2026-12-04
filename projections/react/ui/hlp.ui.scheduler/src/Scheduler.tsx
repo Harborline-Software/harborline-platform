@@ -46,6 +46,10 @@ function safeFormat(locale: string, value: Date, options: Intl.DateTimeFormatOpt
   }
 }
 
+function dateKey(value: Date): string {
+  return `${String(value.getFullYear()).padStart(4, '0')}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+}
+
 function dateTimeInput(value: Date): string {
   const local = new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
   return local.toISOString().slice(0, 16)
@@ -212,8 +216,9 @@ interface EventChipProps {
 function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragStart, t }: EventChipProps) {
   const start = safeFormat(locale, event.start, { hour: 'numeric', minute: '2-digit' })
   const end = safeFormat(locale, event.end, { hour: 'numeric', minute: '2-digit' })
-  const recurrence = event.recurrenceId === undefined ? '' : `, ${t(event.originalStart ? 'scheduler.recurringEventModified' : 'scheduler.recurringEvent')}`
-  const label = `${event.title}: ${start} – ${end}${recurrence}`
+  const label = event.recurrenceId === undefined
+    ? t('scheduler.eventLabel', { title: event.title, start, end })
+    : t('scheduler.eventLabelWithNote', { title: event.title, start, end, note: t(event.originalStart ? 'scheduler.recurringEventModified' : 'scheduler.recurringEvent') })
   return (
     <div
       className="hl-scheduler__event"
@@ -236,7 +241,7 @@ function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragSta
           {event.recurrenceId !== undefined ? <span aria-hidden="true" className="hl-scheduler__recurrence">↻</span> : null}
         </button>
       )}
-      {!readOnly ? <button aria-label={`${t('scheduler.deleteEvent')}: ${event.title}`} onClick={click => { click.stopPropagation(); onDelete(event) }} type="button">×</button> : null}
+      {!readOnly ? <button aria-label={t('scheduler.deleteEventNamed', { title: event.title })} onClick={click => { click.stopPropagation(); onDelete(event) }} type="button">×</button> : null}
     </div>
   )
 }
@@ -280,7 +285,7 @@ function TimeGrid({ days, events, locale, now, readOnly, workDays, workStart, wo
         return (
           <div
             className="hl-scheduler__day-column"
-            data-day={day.toISOString().slice(0, 10)}
+            data-day={dateKey(day)}
             data-work-day={isWorkDay}
             key={day.toISOString()}
             onDragOver={event => !readOnly && event.preventDefault()}
@@ -352,7 +357,7 @@ function MonthView({ date, events, locale, readOnly, onEdit, onDelete, onDrilldo
         const dayEvents = events.filter(event => sameDay(day, event.start)).slice().sort((a, b) => a.start.getTime() - b.start.getTime())
         return (
           <div className="hl-scheduler__month-day" data-outside-month={day.getMonth() !== date.getMonth()} key={day.toISOString()}>
-            <time dateTime={day.toISOString().slice(0, 10)}>{safeFormat(locale, day, { day: 'numeric' })}</time>
+            <time dateTime={dateKey(day)}>{safeFormat(locale, day, { day: 'numeric' })}</time>
             {dayEvents.slice(0, 3).map(event => <EventChip event={event} key={eventKey(event)} locale={locale} onDelete={onDelete} onEdit={onEdit} readOnly={readOnly} t={t} />)}
             {dayEvents.length > 3 ? <button className="hl-scheduler__more" onClick={() => onDrilldown(day)} type="button">{t('scheduler.more', { count: dayEvents.length - 3 })}</button> : null}
           </div>
@@ -558,7 +563,7 @@ export function Scheduler({
   const header = activeView === 'day'
     ? safeFormat(locale, activeDate, { dateStyle: 'full' })
     : activeView === 'week'
-      ? `${safeFormat(locale, timeDays[0]!, { month: 'short', day: 'numeric' })} – ${safeFormat(locale, timeDays[6]!, { dateStyle: 'medium' })}`
+      ? t('scheduler.weekRange', { start: safeFormat(locale, timeDays[0]!, { month: 'short', day: 'numeric' }), end: safeFormat(locale, timeDays[6]!, { dateStyle: 'medium' }) })
       : safeFormat(locale, activeDate, { month: 'long', year: 'numeric' })
 
   const onScrollKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -574,7 +579,8 @@ export function Scheduler({
       host.scrollTop += Math.max(40, host.clientHeight * 0.8) * (event.key === 'ArrowDown' ? 1 : -1)
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault()
-      if (host.scrollWidth > host.clientWidth + 1) host.scrollLeft = event.key === 'Home' ? 0 : host.scrollWidth
+      // RTL scrollLeft runs from 0 at the inline start to a negative inline end (CSSOM View).
+      if (host.scrollWidth > host.clientWidth + 1) host.scrollLeft = event.key === 'Home' ? 0 : (host.scrollWidth - host.clientWidth) * (direction === 'rtl' ? -1 : 1)
       else host.scrollTop = event.key === 'Home' ? 0 : host.scrollHeight
     } else return
     const atStart = Math.abs(host.scrollLeft) < 2
