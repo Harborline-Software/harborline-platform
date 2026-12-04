@@ -6,6 +6,10 @@ import {
   type TabsProps,
   Breadcrumb,
   Chart,
+  WaffleChart,
+  computeWaffle,
+  type WaffleChartProps,
+  type WaffleLayout,
   Chat,
   Alert,
   Badge,
@@ -224,6 +228,8 @@ const userMenuProps: UserMenuProps = { identity: { name: 'Ada Lovelace', presenc
 const avatarProps: AvatarProps = { name: 'Ada Lovelace', presence: 'busy', size: 'xl', decorative: true }
 const tabsProps: TabsProps = { label: 'Open tabs', items: [{ id: 'pilot', label: 'Pilot', closable: true }], activation: 'manual', onClose() {} }
 const appLayoutProps: AppLayoutProps = { body: null, sideNavMode: 'auto', contentScroll: 'main' }
+const waffleChartProps: WaffleChartProps = { label: 'Records by work status', segments: [{ key: 'open', label: 'Open', value: 3, tone: 'warning', pattern: 'hatched' }], unit: 1, columns: 'auto', maxCells: 200, selectedKey: null, onSegmentSelect(key) { void key } }
+const waffleLayout: WaffleLayout = computeWaffle(waffleChartProps.segments, { containerWidth: 360 })
 const chartProps: ChartProps = { definition: { categories: ['Bay 1'], series: [{ name: 'Captured', values: [12] }] } }
 const chatProps: ChatProps = { messages: [], user: { name: 'Inspector' }, inputValue: '', onInputValueChange() {}, onSubmit() {} }
 type GridRow = { id: string; structure: string; photos: number }
@@ -256,6 +262,9 @@ void [
   Breadcrumb,
   Chart,
   chartProps,
+  WaffleChart,
+  waffleChartProps,
+  waffleLayout,
   Chat,
   chatProps,
   CheckBox,

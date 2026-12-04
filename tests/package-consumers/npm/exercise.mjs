@@ -17,6 +17,12 @@ import {
   Breadcrumb,
   Button,
   Chart,
+  WaffleChart,
+  WaffleChartCount,
+  WaffleChartField,
+  WaffleChartHeader,
+  WaffleChartLegend,
+  computeWaffle,
   Chat,
   Card,
   CardContent,
@@ -468,5 +474,24 @@ const normalizedView = FormView.normalize({
   }],
 }, { amount: { valueKind: 'decimal-string' } })
 assert.equal(normalizedView.sections[0].fields[0].value, null)
+
+const waffleSegments = [
+  { key: 'no_work_order', label: 'No work order', value: 8, tone: 'danger', pattern: 'dotted' },
+  { key: 'open', label: 'Open', value: 1, tone: 'warning' },
+  { key: 'not_started', label: 'Not started', value: 18, tone: 'neutral' },
+  { key: 'in_progress', label: 'In progress', value: 3, tone: 'info', pattern: 'hatched' },
+]
+const waffleUi = renderToStaticMarkup(React.createElement(WaffleChart, { segments: waffleSegments, label: '30 records by work status', selectedKey: 'open', onSegmentSelect() {} },
+  React.createElement(WaffleChartHeader, null, React.createElement(WaffleChartCount), ' records by work status'),
+  React.createElement(WaffleChartLegend, { label: 'Select a work status' }),
+  React.createElement(WaffleChartField),
+))
+assert.match(waffleUi, /class="hl-waffle-chart" data-selection="true"/)
+assert.match(waffleUi, /<span class="hl-waffle-chart__count">30<\/span>/)
+assert.match(waffleUi, /aria-label="30 records by work status: 8 No work order, 1 Open, 18 Not started, 3 In progress" class="hl-waffle-chart__grid" role="img"/)
+assert.equal((waffleUi.match(/class="hl-waffle-chart__cell"/g) ?? []).length, 30)
+assert.equal((waffleUi.match(/aria-pressed="true"/g) ?? []).length, 1)
+assert.match(waffleUi, /--hl-waffle-chart-columns:10;--hl-waffle-chart-narrow-columns:10/)
+assert.deepEqual(computeWaffle(waffleSegments.map(segment => ({ ...segment, value: segment.value * 40 })), { maxCells: 200 }).unit, 10)
 
 process.stdout.write('packed npm aggregate rendered App waves through wave-03-05, including Chart, Chat, Data Grid, Gantt, and Numeric Text Box\n')

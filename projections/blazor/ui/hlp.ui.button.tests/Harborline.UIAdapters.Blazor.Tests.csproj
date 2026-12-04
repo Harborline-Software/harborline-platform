@@ -102,6 +102,7 @@
     <Compile Include="../hlp.ui.app-shell.tests/**/*.cs" Link="Layout/AppShell/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.detail-panel.tests/**/*.cs" Link="Layout/DetailPanel/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chart.tests/**/*.cs" Link="DataDisplay/Chart/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.waffle-chart.tests/**/*.cs" Link="DataDisplay/WaffleChart/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.numeric-text-box.tests/**/*.cs" Link="Forms/NumericTextBox/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chat.tests/**/*.cs" Link="AI/Chat/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.gantt.tests/**/*.cs" Link="Scheduling/Gantt/%(Filename)%(Extension)" />
