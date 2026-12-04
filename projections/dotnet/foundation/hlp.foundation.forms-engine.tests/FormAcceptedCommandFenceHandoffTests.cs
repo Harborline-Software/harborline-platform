@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Harborline.Foundation.Assets.Common;
 using Harborline.Foundation.Forms.Engine.Persistence;
@@ -250,6 +253,66 @@ public sealed class FormAcceptedCommandFenceHandoffTests
             (store as IDisposable)?.Dispose();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task LegacyFormat3ClaimReplaysForAuditButCannotRecoverWithoutFenceEvidence()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"forms-legacy-fence-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, "submission.hlfj");
+        FileJournalFormSubmissionStore Open() => new(new() { JournalPath = path });
+
+        try
+        {
+            string commandId;
+            using (var store = Open())
+            {
+                var submitter = await AcceptingAsync(storeDecorator: _ => store);
+                using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+                await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "legacy-fence-op"));
+                var row = Assert.Single(await store.LeasePendingAsync(1));
+                commandId = row.AcceptedCommand!.CommandId;
+            }
+
+            // Pre-revision-23 wire grammar: HLFJ, format 3, type 4, a checksummed claims-only payload.
+            // The ordinary acceptance prefix is shared with the older store. No new claim writer is used.
+            byte[] header = [(byte)'H', (byte)'L', (byte)'F', (byte)'J', 3, 4, 0, 0, 0, 0, 0, 0];
+            var payload = Encoding.UTF8.GetBytes(
+                "{\"CommandId\":" + JsonSerializer.Serialize(commandId) +
+                ",\"WorkerId\":\"sys.forms-worker\",\"At\":\"2026-08-08T12:00:00.0000000+00:00\"}");
+            BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8, 4), payload.Length);
+            using (var append = new FileStream(path, FileMode.Append, FileAccess.Write))
+            {
+                append.Write(header);
+                append.Write(SHA256.HashData(header));
+                append.Write(payload);
+                append.Write(SHA256.HashData([.. header, .. payload]));
+            }
+            var legacyBytes = File.ReadAllBytes(path);
+
+            var sink = new RecordsSink();
+            for (var restart = 0; restart < 2; restart++)
+            {
+                using var store = Open();
+                var consumer = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery",
+                    storeDecorator: _ => store);
+                await consumer.Engine.RecoverProjectionsAsync(10);
+
+                var retained = (await store.GetAcceptedCommandAsync(Tenant, commandId))!;
+                Assert.Empty(sink.Executions);
+                Assert.Empty(sink.Records);
+                Assert.Equal(FormAcceptedCommandState.Claimed, retained.State);
+                AssertClaimEvidence(retained); // the original actor/time and acceptance evidence remain inspectable
+                Assert.True(retained.StateSnapshot.IsEmpty);
+                Assert.Null(retained.RefusalCode);
+                var pending = Assert.Single(await store.LeasePendingAsync(1));
+                Assert.Equal(commandId, pending.OutboxId);
+                await store.ReleaseProjectionLeaseAsync(pending.OutboxId);
+            }
+            Assert.True(File.ReadAllBytes(path).AsSpan().StartsWith(legacyBytes)); // retries may append, never rewrite prior evidence
+        }
+        finally { Directory.Delete(directory, recursive: true); }
     }
 
     [Theory]

@@ -162,7 +162,7 @@ public sealed class FormAcceptedCommandRestartTests
         Assert.Equal((1, 2, 1, 0), quarantinedCounts);
         Assert.Equal(FormAcceptedCommandState.Cancelled, abandoned!.State);
         Assert.Equal((1, 3, 0, 1), finalCounts);
-        Assert.Equal([(3, 1), (3, 4), (3, 8), (3, 7), (3, 9)], frames);
+        Assert.Equal([(3, 1), (3, 11), (3, 8), (3, 7), (3, 9)], frames);
     }
 
     [Fact(DisplayName = "R3-L1: the journal refuses a direct completion of a quarantined row; its audited resolution is one frame and survives a reopen")]
@@ -192,7 +192,7 @@ public sealed class FormAcceptedCommandRestartTests
 
         Assert.Equal(FormAcceptedCommandState.Completed, command!.State);
         Assert.Equal((1, 3, 0, 1), counts);
-        Assert.Equal([(3, 1), (3, 4), (3, 7), (3, 10)], frames);
+        Assert.Equal([(3, 1), (3, 11), (3, 7), (3, 10)], frames);
     }
 
     [Fact(DisplayName = "R2-L4: the lease queue is rebuilt from the journal's frame order on reopen; a failed row stays behind rows waiting at its failure")]
@@ -233,7 +233,7 @@ public sealed class FormAcceptedCommandRestartTests
         var acceptedFrames = FrameVersions(await File.ReadAllBytesAsync(accepted.JournalPath));
         var ordinaryFrames = FrameVersions(await File.ReadAllBytesAsync(ordinary.JournalPath));
 
-        Assert.Equal([(3, 1), (3, 4)], acceptedFrames);
+        Assert.Equal([(3, 1), (3, 11)], acceptedFrames);
         Assert.Equal([(2, 1)], ordinaryFrames);
     }
 

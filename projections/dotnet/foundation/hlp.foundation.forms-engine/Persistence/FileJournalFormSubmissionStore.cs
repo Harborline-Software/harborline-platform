@@ -46,6 +46,8 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
     // format-2 reader, and a format-2 reader refuses a journal that holds one instead of silently dropping the command or
     // its fence. Revision 16 also adds the binding-failure, quarantine and abandonment frames (review R2-M1, R2-L1) and
     // the resolution frame (review R3-L1), all format 3 only; format 3 is unreleased, so no released reader meets them.
+    // Revision 23 writes fenced claims as a new record type so old claim frames cannot acquire new authority on replay.
+    // Older readers reject that unknown record type rather than treating a fenced claim as a legacy claim.
     private const byte CommandFormatVersion = 3;
     private const int HeaderBytes = 12;
     private const int HeaderChecksumBytes = 32;
@@ -245,8 +247,8 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
             if (!_commands.TryGetValue(commandId, out var entry)) return null;
             if (entry.Command.State != FormAcceptedCommandState.Pending) return new(FormSubmissionStoreModel.Clone(entry.Command), false);
             // The claim is durable before it is visible and before any effect: the fence a cancel contends on.
-            await AppendAsync(JournalRecordType.CommandClaimed, new ClaimDto(commandId, workerId, Format(at)), cancellationToken, CommandFormatVersion).ConfigureAwait(false);
-            return new(ApplyClaim(commandId, workerId, at), true);
+            await AppendAsync(JournalRecordType.CommandFencedClaimed, new ClaimDto(commandId, workerId, Format(at)), cancellationToken, CommandFormatVersion).ConfigureAwait(false);
+            return new(ApplyClaim(commandId, workerId, at, fenced: true), true);
         }
         finally { _gate.Release(); }
     }
@@ -592,7 +594,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
                 throw new InvalidDataException("The Forms submission journal header checksum is invalid.");
             var type = (JournalRecordType)header[5];
             if (!Enum.IsDefined(type)) throw new InvalidDataException("The Forms submission journal record type is unsupported.");
-            if (type is JournalRecordType.CommandClaimed or JournalRecordType.CommandCancelled or JournalRecordType.CommandRefused
+            if (type is JournalRecordType.CommandClaimed or JournalRecordType.CommandFencedClaimed or JournalRecordType.CommandCancelled or JournalRecordType.CommandRefused
                     or JournalRecordType.CommandQuarantined or JournalRecordType.CommandBindingFailed or JournalRecordType.CommandAbandoned
                     or JournalRecordType.CommandResolved
                 && header[4] != CommandFormatVersion)
@@ -647,10 +649,11 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
                 ApplyCompletion(completion.OutboxId, completion.Skips.Select(FromDto).ToArray());
                 break;
             case JournalRecordType.CommandClaimed:
+            case JournalRecordType.CommandFencedClaimed:
                 var claim = Deserialize<ClaimDto>(payload);
                 if (!_commands.TryGetValue(claim.CommandId, out var claimed) || claimed.Command.State != FormAcceptedCommandState.Pending)
                     throw new InvalidDataException("Claim record names no pending accepted command.");
-                ApplyClaim(claim.CommandId, claim.WorkerId, Parse(claim.At));
+                ApplyClaim(claim.CommandId, claim.WorkerId, Parse(claim.At), fenced: type == JournalRecordType.CommandFencedClaimed);
                 break;
             case JournalRecordType.CommandCancelled:
                 var cancel = Deserialize<CancelDto>(payload);
@@ -733,11 +736,11 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         }
     }
 
-    private FormAcceptedRecordCommand ApplyClaim(string commandId, string workerId, DateTimeOffset at) =>
+    private FormAcceptedRecordCommand ApplyClaim(string commandId, string workerId, DateTimeOffset at, bool fenced) =>
         ApplyTransition(commandId, command => command with
         {
             State = FormAcceptedCommandState.Claimed, StateActorId = workerId, StateChangedAt = at,
-            StateSnapshot = command.AcceptanceSnapshot.ToArray(),
+            StateSnapshot = fenced ? command.AcceptanceSnapshot.ToArray() : ReadOnlyMemory<byte>.Empty,
         }, settle: false);
 
     private FormAcceptedRecordCommand ApplyCancel(string commandId, FormMutationAuditEnvelope audit)
@@ -955,7 +958,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
     private enum JournalRecordType : byte
     {
         Commit = 1, ProjectionRetried = 2, ProjectionCompleted = 3, CommandClaimed = 4, CommandCancelled = 5, CommandRefused = 6,
-        CommandQuarantined = 7, CommandBindingFailed = 8, CommandAbandoned = 9, CommandResolved = 10,
+        CommandQuarantined = 7, CommandBindingFailed = 8, CommandAbandoned = 9, CommandResolved = 10, CommandFencedClaimed = 11,
     }
     private sealed record CommitDto(string IdempotencyKey, SubmissionDto Submission, AuditDto Audit, ProjectionDto Projection, ReceiptDto Receipt);
     private sealed record SubmissionDto(string InstanceId, string Tenant, string PartyId, string ActorId, string FormId, int VersionMajor, int VersionMinor, int VersionPatch, string RequestFingerprint, byte[] ProtectedAcceptedCandidate, string SubmittedAt, string? SchemaRef = null, string? RecordTypeId = null);
