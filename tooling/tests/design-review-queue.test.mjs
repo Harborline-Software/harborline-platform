@@ -1,9 +1,11 @@
 // T-1317: the owner's review queue, so pending design reviews can be batched before R1.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
+import {existsSync, readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import test from 'node:test'
 import {formatQueue} from '../gates/design-review-queue.mjs'
+import {loadModuleCatalog} from '../module-catalog.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
 
@@ -37,6 +39,21 @@ test('the queue over this tree lists only pending modules, each with a reason an
     }
     if (entry.reason === 'missing') assert.equal(entry.recorded, null)
   }
-  // A module with a current approval is not queued: hlp.ui.select-field carries Chris's 2026-09-20 approval.
-  assert.ok(!queue.pending.some(entry => entry.moduleId === 'hlp.ui.select-field'))
+  const pending = new Map(queue.pending.map(entry => [entry.moduleId, entry]))
+  for (const moduleId of Object.keys(loadModuleCatalog(root).modules).filter(id => id.startsWith('hlp.ui.'))) {
+    const path = resolve(root, `docs/evidence/design-review/${moduleId}.json`)
+    const record = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
+    const qualityPath = resolve(root, `specs/modules/ui/${moduleId}/quality.yaml`)
+    const quality = existsSync(qualityPath) ? JSON.parse(readFileSync(qualityPath, 'utf8')) : null
+    const disposition = quality?.gates?.assertDesignReview
+    const notApplicable = disposition?.disposition === 'not-applicable'
+      && typeof disposition.rationale === 'string' && disposition.rationale.trim().length > 0
+      && typeof disposition.decidedBy === 'string' && disposition.decidedBy.trim().length > 0
+    const entry = pending.get(moduleId)
+    if (!entry) assert.ok(record?.verdict === 'approved' || notApplicable, `${moduleId}: absent without approval or disposition`)
+    if (!record && !notApplicable) assert.equal(entry?.reason, 'missing', `${moduleId}: missing record`)
+    if (entry && ['expired', 'not-approved'].includes(entry.reason)) assert.ok(record, `${moduleId}: ${entry.reason} without record`)
+    if (entry?.reason === 'not-approved') assert.notEqual(record.verdict, 'approved', `${moduleId}: not-approved record is approved`)
+    if (notApplicable) assert.equal(entry, undefined, `${moduleId}: not-applicable review is queued`)
+  }
 })

@@ -176,13 +176,15 @@ function StandardScheduler({ scenarioId }: { scenarioId: ScenarioId }) {
   const arabic = scenarioId === 'scheduler.locale-ar'
   const pseudo = scenarioId === 'scheduler.locale-pseudo'
   const readonly = scenarioId === 'scheduler.now-readonly' || Boolean(arabic || pseudo || scenarioId.startsWith('scheduler.theme-'))
-  const view: SchedulerViewType = pseudo ? 'month' : arabic ? 'agenda' : 'day'
+  // Controlled, so the initial view holds on narrow viewports; the handlers keep navigation live (as in ControlledScheduler).
+  const [view, setView] = useState<SchedulerViewType>(pseudo ? 'month' : arabic ? 'agenda' : 'day')
+  const [date, setDate] = useState(selectedDate)
   const events = pseudo
     ? baseEvents.map(event => ({ ...event, title: `⟦ ${event.title} ······ ⟧`, description: event.description ? `⟦ ${event.description} ······ ⟧` : undefined }))
     : arabic
       ? baseEvents.map((event, index) => ({ ...event, title: ['مراجعة سلامة الهيكل', 'التقاط صورة مع الوضعية', 'موضع المخطط', 'تسليم الفحص', 'التحقق الميداني'][index] }))
       : baseEvents
-  return <div style={{ height: 560, inlineSize: '100%' }}><Scheduler data={events} now={frozenNow} readOnly={readonly} selectedDate={selectedDate} view={view} /></div>
+  return <div style={{ height: 560, inlineSize: '100%' }}><Scheduler data={events} now={frozenNow} onDateChange={setDate} onViewChange={setView} readOnly={readonly} selectedDate={date} view={view} /></div>
 }
 
 function SchedulerFixture({ scenarioId }: { scenarioId: ScenarioId }) {
