@@ -61,7 +61,7 @@ public sealed class PickerCreateTests : BunitContext
     {
         var cut = RenderPicker(Granted with { CanCreate = false });
         var input = cut.Find("[role=combobox]"); input.Input("missing");
-        Assert.Equal("No asset you can see match 'missing'. Creating an asset needs permission you don't have.", cut.Find("[role=status]").TextContent);
+        Assert.Equal("No asset you can see matches 'missing'. Creating an asset needs permission you don't have.", cut.Find("[role=status]").TextContent);
         input.Input("Al");
         Assert.Empty(cut.FindAll("[role=status]"));
     }

@@ -31,7 +31,7 @@ import { RecordCreateContext } from './RecordCreateContext'
 
 const DEFAULT_STRINGS: SchemaFormStrings = {
   recordCreate: "Create {kind} '{text}'",
-  recordCreatePrerequisite: "No {kind} you can see match '{text}'. Creating {indefiniteKind} needs permission you don't have.",
+  recordCreatePrerequisite: "No {kind} you can see matches '{text}'. Creating {indefiniteKind} needs permission you don't have.",
   submit: 'Submit',
   submitting: 'Submitting…',
   errorSummaryTitle: 'Please fix the following errors',

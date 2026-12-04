@@ -40,7 +40,7 @@ it('PE-3 explains denied empty matches literally and removes the explanation whe
   render(<SchemaForm {...host} view={view()} onSubmit={() => undefined} />)
   const input = screen.getByRole('combobox')
   fireEvent.change(input, { target: { value: 'missing' } })
-  expect(screen.getByRole('status').textContent).toBe("No asset you can see match 'missing'. Creating an asset needs permission you don't have.")
+  expect(screen.getByRole('status').textContent).toBe("No asset you can see matches 'missing'. Creating an asset needs permission you don't have.")
   fireEvent.change(input, { target: { value: 'Al' } })
   expect(screen.queryByRole('status')).toBeNull()
 })
