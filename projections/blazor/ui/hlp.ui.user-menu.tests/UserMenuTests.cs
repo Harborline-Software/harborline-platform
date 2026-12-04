@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Harborline.UIAdapters.Blazor.Localization;
@@ -8,6 +9,205 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class UserMenuTests : BunitContext
 {
+    [Fact]
+    public async Task DisposalDuringCloseCleanupDoesNotRestoreFocus()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new PendingCleanup();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        await cut.InvokeAsync(() => cut.Instance.OnEscapeKey());
+        for (var i = 0; i < 100 && !imported.Calls.Contains("disposeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        var disposal = cut.Instance.DisposeAsync().AsTask();
+        imported.Pending.SetResult();
+        await disposal;
+        Assert.DoesNotContain("focus", imported.Calls);
+    }
+
+    [Fact]
+    public async Task DisposalWaitsForInitialFocusBeforeDisposingModule()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new PendingFocus();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        Assert.Contains("focusFirst", imported.Calls);
+        var disposal = cut.Instance.DisposeAsync().AsTask();
+        try { Assert.DoesNotContain("DisposeAsync", imported.Calls); }
+        finally { imported.Pending.SetResult(); }
+        await disposal;
+        for (var i = 0; i < 100 && !imported.Calls.Contains("DisposeAsync"); i++) await Task.Delay(10);
+        Assert.Contains("DisposeAsync", imported.Calls);
+    }
+
+    private sealed class PendingFocus : Microsoft.JSInterop.IJSObjectReference
+    {
+        public TaskCompletionSource Pending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> Calls { get; } = [];
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+        {
+            Calls.Add(identifier);
+            if (identifier == "focusFirst") return Wait<T>();
+            return ValueTask.FromResult(typeof(T) == typeof(long) ? (T)(object)1L : default!);
+        }
+        private async ValueTask<T> Wait<T>() { await Pending.Task; return default!; }
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task DisposalWaitsForCloseCleanupBeforeDisposingModule()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true));
+        var imported = new PendingCleanup();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        Assert.Contains("focusFirst", imported.Calls);
+        cut.Render(p => p.Add(x => x.Open, false));
+        for (var i = 0; i < 100 && !imported.Calls.Contains("disposeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        var disposal = cut.Instance.DisposeAsync().AsTask();
+        try { Assert.DoesNotContain("DisposeAsync", imported.Calls); }
+        finally { imported.Pending.SetResult(); }
+        await disposal;
+        Assert.Equal(new[] { "disposeOutside", "disposeKeys", "unplace", "DisposeAsync" }, imported.Calls.Where(c => c is "disposeOutside" or "disposeKeys" or "unplace" or "DisposeAsync"));
+    }
+
+    private sealed class PendingCleanup : Microsoft.JSInterop.IJSObjectReference
+    {
+        public TaskCompletionSource Pending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> Calls { get; } = [];
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+        {
+            Calls.Add(identifier);
+            if (identifier == "disposeOutside") return Wait<T>();
+            return ValueTask.FromResult(typeof(T) == typeof(long) ? (T)(object)1L : default!);
+        }
+        private async ValueTask<T> Wait<T>() { await Pending.Task; return default!; }
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
+    public void InitiallyOpenMenuStartsAtFirstEnabledSafeItem()
+    {
+        var items = new UserMenuEntry[] { new("disabled", UserMenuEntryKind.Action, "Disabled", Disabled: true, ActivateAsync: () => Task.CompletedTask), new("unsafe", UserMenuEntryKind.Link, "Unsafe", Destination: "javascript:void(0)"), new("safe", UserMenuEntryKind.Link, "Safe", Destination: "/safe") };
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, items));
+        Assert.Equal("-1", cut.Find("[data-hl-item=disabled]").GetAttribute("tabindex"));
+        Assert.Equal("-1", cut.Find("[data-hl-item=unsafe]").GetAttribute("tabindex"));
+        Assert.Equal("0", cut.Find("[data-hl-item=safe]").GetAttribute("tabindex"));
+    }
+    [Fact]
+    public async Task FailedPendingRegistrationCompletesDeferredDisposal()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new FailedMenuRegistration();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("observeKeys"); i++) await Task.Delay(10);
+        Assert.Contains("observeKeys", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        imported.Pending.SetException(new OperationCanceledException());
+        for (var i = 0; i < 100 && !imported.Calls.Contains("DisposeAsync"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        Assert.Contains("DisposeAsync", imported.Calls);
+    }
+
+    private sealed class FailedMenuRegistration : Microsoft.JSInterop.IJSObjectReference
+    {
+        public TaskCompletionSource<long> Pending { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public List<string> Calls { get; } = [];
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+        {
+            Calls.Add(identifier);
+            if (identifier == "observeKeys") return Await<T>();
+            return ValueTask.FromResult(typeof(T) == typeof(long) ? (T)(object)1L : default!);
+        }
+        private async ValueTask<T> Await<T>() => (T)(object)await Pending.Task;
+        public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<T>(identifier, args);
+        public ValueTask DisposeAsync() { Calls.Add("DisposeAsync"); return ValueTask.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task ClosedMenuReleasesPendingOutsideRegistrationWithoutWiringThePanel()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true));
+        var imported = new AwaitingMenuRegistration();
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("observeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("observeOutside", imported.Calls);
+        cut.Render(p => p.Add(x => x.Open, false));
+        imported.Pending.SetResult(42);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("disposeOutside"); i++) await Task.Delay(10);
+        Assert.Contains("disposeOutside", imported.Calls);
+        Assert.DoesNotContain("observeKeys", imported.Calls);
+        Assert.DoesNotContain("place", imported.Calls);
+    }
+
+    [Fact]
+    public async Task CancelledOutsideCleanupStillReleasesOtherRegistrationsAndModule()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new CancelledMenuReference();
+        importing.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("focusFirst"); i++) await Task.Delay(10);
+        Assert.Contains("focusFirst", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        Assert.Contains("disposeKeys", imported.Calls);
+        Assert.Contains("unplace", imported.Calls);
+        Assert.Contains("DisposeAsync", imported.Calls);
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalDisposesImportedModuleOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true));
+        var imported = new RecordingReference();
+        importing.SetResult(imported);
+        await imported.SettleAsync(1);
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task ClosingDuringOutsideRegistrationDoesNotWireTheClosedPanel()
+    {
+        var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/user-menu.js");
+        module.Mode = JSRuntimeMode.Loose;
+        var pending = module.Setup<long>("observeOutside", _ => true);
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.Open, true));
+        cut.Render(p => p.Add(x => x.Open, false));
+        pending.SetResult(42);
+        await Task.Delay(100);
+        Assert.Contains(module.Invocations, call => call.Identifier == "disposeOutside" && (long)call.Arguments[0]! == 42);
+        Assert.Empty(module.Invocations["observeKeys"]);
+        Assert.Empty(module.Invocations["place"]);
+    }
+
+    [Fact]
+    public void CustomMenuItemsUseNativeTabOrderAndSharedAttributes()
+    {
+        var items = new UserMenuEntry[] { new("custom", UserMenuEntryKind.Custom, Content: b => b.AddContent(0, "Custom")), new("action", UserMenuEntryKind.Action, "Action", ActivateAsync: () => Task.CompletedTask), new("disabled", UserMenuEntryKind.Action, "Disabled", Disabled: true, ActivateAsync: () => Task.CompletedTask) };
+        var cut = Render<HarborlineUserMenu>(p => p.Add(x => x.Identity, new UserIdentity("Ada")).Add(x => x.DefaultOpen, true).Add(x => x.Items, items));
+        Assert.Equal("custom", cut.Find(".hl-user-menu__custom").GetAttribute("data-item-id"));
+        Assert.Null(cut.Find("[data-hl-item=action]").GetAttribute("tabindex"));
+        Assert.Equal("true", cut.Find("[data-hl-item=disabled]").GetAttribute("aria-disabled"));
+    }
     [Theory]
     [InlineData("javascript:void(0)")][InlineData("//example.invalid/")][InlineData("data:text/html,x")][InlineData("vbscript:msgbox(1)")][InlineData(" /safe")][InlineData("/\\evil")][InlineData("/bad\npath")][InlineData("https://")]
     public void UnsafeDestinationIsDisabled(string destination)

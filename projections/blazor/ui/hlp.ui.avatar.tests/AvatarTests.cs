@@ -9,6 +9,24 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 // which the component never reads; its colours and pixel sizes are the DES-0008 prototype's.
 public sealed class AvatarTests : BunitContext
 {
+    [Fact]
+    public void NonePresenceOmitsPresenceLabel()
+    {
+        var root = Render<HarborlineAvatar>(p => p.Add(x => x.Name, "Ada Lovelace").Add(x => x.Presence, AvatarPresence.None).Add(x => x.PresenceLabel, "Away")).Find(".hl-avatar");
+        Assert.Equal("Ada Lovelace", root.GetAttribute("aria-label"));
+    }
+    [Fact]
+    public void SharedImageUrlPolicy()
+    {
+        using var cases = JsonDocument.Parse(File.ReadAllText(Repo("conformance/hlp.ui.safe-url/fixtures.json")));
+        foreach (var item in cases.RootElement.EnumerateArray())
+        {
+            var url = item.GetProperty("url").GetString()!;
+            var cut = Render<HarborlineAvatar>(p => p.Add(x => x.Name, "Ada Lovelace").Add(x => x.Src, url));
+            Assert.Equal(item.GetProperty("allowed").GetBoolean(), cut.FindAll("img").Count == 1);
+        }
+    }
+
     [Theory]
     [InlineData("//example.invalid/a.png")][InlineData("javascript:void(0)")][InlineData("http://example.invalid/a.png")][InlineData(" /a.png")][InlineData("/\\evil")]
     public void UnsafePhotoFallsBackBeforeImageExists(string src)
@@ -19,7 +37,7 @@ public sealed class AvatarTests : BunitContext
     }
 
     [Theory]
-    [InlineData("/photo.png")][InlineData("./photo.png")][InlineData("../photo.png")][InlineData("?photo=1")][InlineData("#photo")][InlineData("https://example.invalid/a.png")][InlineData("data:image/svg+xml,%3Csvg%3E%3C/svg%3E")]
+    [InlineData("/photo.png")][InlineData("./photo.png")][InlineData("../photo.png")][InlineData("?photo=1")][InlineData("#photo")][InlineData("https://example.invalid/a.png")]
     public void AllowedPhotoRendersAnImage(string src)
     {
         var cut = Render<HarborlineAvatar>(p => p.Add(x => x.Name, "Ada Lovelace").Add(x => x.Src, src));

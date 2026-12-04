@@ -305,7 +305,7 @@ assert.match(avatarTabsUi, />AL</)
 assert.match(avatarTabsUi, /aria-label="Open tabs" class="hl-tabs__list" role="tablist"/)
 assert.equal((avatarTabsUi.match(/role="tab"/g) ?? []).length, 2)
 assert.match(avatarTabsUi, /role="tabpanel"/)
-assert.match(avatarTabsUi, /class="hl-tabs__close-selected"[^>]*>Close Pilot</)
+assert.match(avatarTabsUi, /aria-label="Close Pilot" class="hl-tabs__close"/)
 
 const searchableSelectUi = renderToStaticMarkup(React.createElement(SelectField, {
   name: 'search-status', accessibleName: 'Search status', searchable: true,

@@ -53,12 +53,35 @@ const present = (node: React.ReactNode) => node != null && typeof node !== 'bool
 // view on mount and when the selection moves, and a tab is when it takes focus; the stylesheet's scroll-padding
 // keeps it clear of the fades and its scroll-behavior respects prefers-reduced-motion.
 function watchOverflow(list: HTMLElement) {
+  // The sibling close layer tracks the scrollport and its tabs in physical coordinates,
+  // so clipping, RTL and vertical scrolling use the same geometry.
+  const positionCloses = () => {
+    const strip = list.parentElement
+    const layer = list.nextElementSibling
+    if (!strip || !(layer instanceof HTMLElement)) return
+    const viewport = list.getBoundingClientRect()
+    const parent = strip.getBoundingClientRect()
+    layer.style.left = `${viewport.left - parent.left - strip.clientLeft}px`
+    layer.style.top = `${viewport.top - parent.top - strip.clientTop}px`
+    layer.style.width = `${viewport.width}px`
+    layer.style.height = `${viewport.height}px`
+    const rtl = getComputedStyle(list).direction === 'rtl'
+    const tabs = list.querySelectorAll('.hl-tabs__tab')
+    layer.querySelectorAll<HTMLElement>('.hl-tabs__close').forEach(button => {
+      const tab = tabs[Number(button.dataset.tabIndex)]
+      if (!tab) return
+      const box = tab.getBoundingClientRect()
+      button.style.left = `${(rtl ? box.left + 4 : box.right - 28) - viewport.left}px`
+      button.style.top = `${box.top + (box.height - 24) / 2 - viewport.top}px`
+    })
+  }
   const vertical = () => list.getAttribute('aria-orientation') === 'vertical'
   const update = () => {
     const position = vertical() ? list.scrollTop : Math.abs(list.scrollLeft)
     const hidden = vertical() ? list.scrollHeight - list.clientHeight : list.scrollWidth - list.clientWidth
     list.toggleAttribute('data-overflow-start', position > 1)
     list.toggleAttribute('data-overflow-end', hidden - position > 1)
+    positionCloses()
   }
   const reveal = (tab: Element | null, behavior: ScrollBehavior) => {
     if (!tab) return
@@ -77,21 +100,37 @@ function watchOverflow(list: HTMLElement) {
   }
   const selected = () => list.querySelector('.hl-tabs__tab[data-selected="true"]')
   const onFocus = (event: FocusEvent) => reveal((event.target as Element).closest('.hl-tabs__tab'), 'auto')
+  const layer = list.nextElementSibling
+  const onCloseFocus = (event: Event) => {
+    const button = (event.target as Element).closest<HTMLElement>('.hl-tabs__close')
+    if (button) reveal(list.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+  }
   const changes = new MutationObserver(records => {
+    if (records.some(record => record.type === 'childList' && record.target === list)) {
+      resize?.disconnect()
+      resize?.observe(list)
+      if (list.parentElement) resize?.observe(list.parentElement)
+      list.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
+    }
     update()
     // A moved selection, or new tabs (which arrive already selected), bring the selected tab into view.
-    if (records.some(record => record.type === 'childList' || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
+    if (records.some(record => (record.type === 'childList' && list.contains(record.target)) || record.attributeName === 'data-selected')) reveal(selected(), 'auto')
   })
   const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(update)
   list.addEventListener('scroll', update, { passive: true })
   list.addEventListener('focusin', onFocus)
+  layer?.addEventListener('focusin', onCloseFocus)
   changes.observe(list, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
+  if (list.nextElementSibling) changes.observe(list.nextElementSibling, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(list)
+  if (list.parentElement) resize?.observe(list.parentElement)
+  list.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
   update()
   reveal(selected(), 'instant')
   return () => {
     list.removeEventListener('scroll', update)
     list.removeEventListener('focusin', onFocus)
+    layer?.removeEventListener('focusin', onCloseFocus)
     changes.disconnect()
     resize?.disconnect()
   }
@@ -118,10 +157,13 @@ export function Tabs({
   ...attributes
 }: TabsProps) {
   const baseId = `hl-tabs-${React.useId().replace(/:/g, '')}`
+  const tabId = (id: string) => `${baseId}-tab-${Array.from({ length: id.length }, (_, index) => id.charCodeAt(index).toString(16).padStart(4, '0')).join('')}`
   // The first item when no default is given, held so a reorder keeps the initial selection.
   const [ownValue, setOwnValue] = React.useState(defaultValue ?? items[0]?.id)
   const requested = value !== undefined ? value : ownValue
   const selected = items.find(item => item.id === requested) ?? items[0]
+  const [focusedId, setFocusedId] = React.useState<string>()
+  const tabStop = items.some(item => item.id === focusedId) ? focusedId : selected?.id
   const tabs = React.useRef(new Map<string, HTMLButtonElement>())
   const list = React.useRef<HTMLDivElement>(null)
   const hasItems = items.length > 0
@@ -175,48 +217,49 @@ export function Tabs({
       <div className="hl-tabs__strip">
         {present(leading) ? <div className="hl-tabs__leading">{leading}</div> : null}
         {items.length > 0 ? (
+          <>
           <div aria-label={label} aria-orientation={orientation === 'vertical' ? 'vertical' : undefined} className="hl-tabs__list" ref={list} role="tablist">
             {items.map(item => {
               const isSelected = item.id === selected?.id
               return (
-                <div className="hl-tabs__tab" data-closable={item.closable || undefined} data-selected={isSelected} key={item.id}>
-                  <button
+                <button
+                    key={item.id}
+                    data-closable={item.closable || undefined}
+                    data-selected={isSelected}
                     aria-controls={`${baseId}-panel`}
                     aria-keyshortcuts={item.closable ? 'Delete Backspace' : undefined}
                     aria-selected={isSelected}
                     data-handled-keys={[...handledKeys, ...(item.closable ? CLOSE_KEYS : [])].join(' ')}
-                    className="hl-tabs__trigger"
-                    id={`${baseId}-tab-${item.id}`}
+                    className="hl-tabs__tab hl-tabs__trigger"
+                    id={tabId(item.id)}
+                    onBlur={() => setFocusedId(undefined)}
                     onClick={() => select(item.id)}
+                    onFocus={() => setFocusedId(item.id)}
                     onKeyDown={event => onKeyDown(event, item)}
                     ref={element => { if (element) tabs.current.set(item.id, element); else tabs.current.delete(item.id) }}
                     role="tab"
-                    tabIndex={isSelected ? 0 : -1}
+                    tabIndex={item.id === tabStop ? 0 : -1}
                     type="button"
                   >
                     {present(item.icon) ? <span aria-hidden="true" className="hl-tabs__icon">{item.icon}</span> : null}
                     <span className="hl-tabs__label">{item.label}</span>
                     {present(item.trailingIcon) ? <span aria-hidden="true" className="hl-tabs__icon">{item.trailingIcon}</span> : null}
                   </button>
-                  {item.closable ? (
-                    <button aria-hidden="true" className="hl-tabs__close" onClick={() => close(item, true)} onMouseDown={event => event.preventDefault()} tabIndex={-1} title={closeLabel(item.label)} type="button">
-                      <CloseMark />
-                    </button>
-                  ) : null}
-                </div>
+
               )
             })}
           </div>
-        ) : null}
-        {selected?.closable ? (
-          <button className="hl-tabs__close-selected" onClick={() => close(selected, false)} tabIndex={-1} type="button">
-            {closeLabel(selected.label)}
-          </button>
+          <div className="hl-tabs__closes">
+            {items.map((item, index) => item.closable ? (
+              <button aria-label={closeLabel(item.label)} className="hl-tabs__close" data-tab-index={index} key={item.id} onClick={() => close(item, true)} onMouseDown={event => event.preventDefault()} title={closeLabel(item.label)} type="button"><CloseMark /></button>
+            ) : null)}
+          </div>
+          </>
         ) : null}
         {present(trailing) ? <div className="hl-tabs__trailing">{trailing}</div> : null}
       </div>
       {selected ? (
-        <div aria-labelledby={`${baseId}-tab-${selected.id}`} className="hl-tabs__panel" id={`${baseId}-panel`} role="tabpanel" tabIndex={0}>
+        <div aria-labelledby={tabId(selected.id)} className="hl-tabs__panel" id={`${baseId}-panel`} role="tabpanel" tabIndex={0}>
           {children}
         </div>
       ) : null}

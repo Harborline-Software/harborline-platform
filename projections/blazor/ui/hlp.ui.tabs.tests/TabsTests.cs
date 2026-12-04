@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 using AngleSharp.Dom;
 using Bunit;
@@ -23,6 +24,135 @@ public sealed class TabsTests : BunitContext
     }
 
     [Fact]
+    public async Task CancellationDuringDisconnectStillDisposesTheConnection()
+    {
+        var connecting = new PendingReference("connect");
+        module.AddInvocationHandler(connecting);
+        var cancelled = new CancelledDisposalReference();
+        connecting.SetResult(cancelled);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        await cut.Instance.DisposeAsync();
+        Assert.True(cancelled.Disposed);
+    }
+
+    [Fact]
+    public async Task DisposingDuringConnectReleasesTheLateConnectionAndModuleOnce()
+    {
+        var runtime = new AwaitingRuntime();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(runtime);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        var imported = new AwaitingRegistration("connect");
+        runtime.Import.SetResult(imported);
+        for (var i = 0; i < 100 && !imported.Calls.Contains("connect"); i++) await Task.Delay(10);
+        Assert.Contains("connect", imported.Calls);
+        await cut.Instance.DisposeAsync();
+        var late = new RecordingReference();
+        imported.Pending.SetResult(late);
+        await late.SettleAsync(2);
+        Assert.Equal(["dispose", "DisposeAsync"], late.Calls);
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalDisposesImportedModuleOnce()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        var imported = new RecordingReference();
+        importing.SetResult(imported);
+        await imported.SettleAsync(1);
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(1, imported.Calls.Count(call => call == "DisposeAsync"));
+    }
+
+    [Fact]
+    public async Task RepeatedDisposalReleasesEachInteropReferenceOnce()
+    {
+        var connection = new RecordingReference();
+        var connecting = new PendingReference("connect");
+        module.AddInvocationHandler(connecting);
+        connecting.SetResult(connection);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false))).Add(x => x.Label, "Open tabs"));
+        await cut.Instance.DisposeAsync();
+        await cut.Instance.DisposeAsync();
+        Assert.Equal(["dispose", "DisposeAsync"], connection.Calls);
+    }
+
+    [Fact]
+    public void MalformedUtf16IdsAreDistinctAndLabelThePanel()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("\ud800", "A", false), ("\ud801", "B", false))).Add(x => x.Label, "Open tabs"));
+        var tabs = cut.FindAll("[role=tab]");
+        Assert.NotEqual(tabs[0].Id, tabs[1].Id);
+        Assert.Equal(tabs[0].Id, cut.Find("[role=tabpanel]").GetAttribute("aria-labelledby"));
+    }
+
+    [Fact]
+    public void SelectedTabBecomesTabStopWhenFocusLeaves()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs").Add(x => x.Activation, TabsActivation.Manual));
+        Tab(cut, "Tasks").KeyDown(new KeyboardEventArgs { Key = "ArrowRight" });
+        Tab(cut, "Pilot").Blur();
+        Assert.Equal("0", Tab(cut, "Tasks").GetAttribute("tabindex"));
+        Assert.Equal("-1", Tab(cut, "Pilot").GetAttribute("tabindex"));
+    }
+
+    [Fact]
+    public void RovingTabStopFollowsFocusInRtlManualActivation()
+    {
+        module.Setup<bool>("isRtl", _ => true).SetResult(true);
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs").Add(x => x.Activation, TabsActivation.Manual));
+        Tab(cut, "Tasks").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft" });
+        Assert.Equal("-1", Tab(cut, "Tasks").GetAttribute("tabindex"));
+        Assert.Equal("0", Tab(cut, "Pilot").GetAttribute("tabindex"));
+        Assert.Equal("Tasks", SelectedName(cut));
+    }
+
+    [Fact]
+    public async Task DirectionLookupAfterCircuitDisconnectDoesNotThrowOrSelect()
+    {
+        module.Setup<bool>("isRtl", _ => true).SetException(new JSDisconnectedException("disconnected"));
+        var changes = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs")
+            .Add(x => x.ValueChanged, (string id) => changes.Add(id)));
+        await Tab(cut, "Tasks").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Empty(changes);
+    }
+
+    [Fact]
+    public async Task FocusAfterCircuitDisconnectDoesNotThrowOrSelect()
+    {
+        JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true).SetException(new JSDisconnectedException("disconnected"));
+        var changes = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", false))).Add(x => x.Label, "Open tabs")
+            .Add(x => x.ValueChanged, (string id) => changes.Add(id)));
+        await Tab(cut, "Tasks").KeyDownAsync(new KeyboardEventArgs { Key = "End" });
+        Assert.Empty(changes);
+    }
+
+    [Fact]
+    public void EachClosableTabHasOneCloseControlWhenSelected()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true), ("meeting", "Meeting", true))).Add(x => x.Label, "Open tabs"));
+        Assert.Single(cut.FindAll("button[aria-label='Close Pilot']"));
+        Assert.Single(cut.FindAll("button"), button => button.GetAttribute("aria-label") == "Close Pilot" || button.TextContent.Trim() == "Close Pilot");
+        Assert.Single(cut.FindAll("button[aria-label='Close Meeting']"));
+    }
+
+    [Fact]
+    public void TabsAreDirectChildrenAndPanelHasOneValidLabelReference()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a b", "A", false), ("a%20b", "B", false))).Add(x => x.Label, "Open tabs"));
+        var tabs = cut.FindAll("[role=tab]");
+        Assert.All(tabs, tab => Assert.Equal("tablist", tab.ParentElement!.GetAttribute("role")));
+        Assert.DoesNotContain(" ", tabs[0].Id);
+        Assert.NotEqual(tabs[0].Id, tabs[1].Id);
+        Assert.Equal(tabs[0].Id, cut.Find("[role=tabpanel]").GetAttribute("aria-labelledby"));
+    }
+
+    [Fact]
     public void TheTabsModuleWithholdsTheDefaultOnlyForHandledKeys()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("a", "A", false), ("b", "B", true))).Add(x => x.Label, "Open tabs"));
@@ -35,7 +165,7 @@ public sealed class TabsTests : BunitContext
     public void ACallerCloseLabelNamesTheCloseMark()
     {
         var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("pilot", "Pilot", true))).Add(x => x.Label, "Onglets").Add(x => x.CloseLabel, label => $"Fermer {label}"));
-        Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+        Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
         Assert.Equal("Fermer Pilot", cut.Find(".hl-tabs__close").GetAttribute("title"));
     }
 
@@ -122,6 +252,22 @@ public sealed class TabsTests : BunitContext
         importing.SetResult(late);
         await Task.Delay(100);
         Assert.Empty(late.Calls);
+    }
+
+    [Fact]
+    public void EachCloseButtonIsKeyboardReachableAndDoesNotActivateItsTab()
+    {
+        var closed = new List<string>();
+        var changes = new List<string>();
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", true))).Add(x => x.Label, "Open tabs")
+            .Add(x => x.OnClose, (string id) => closed.Add(id)).Add(x => x.ValueChanged, (string id) => changes.Add(id)));
+        var button = cut.Find(".hl-tabs__close");
+        Assert.Equal("Close Pilot", button.GetAttribute("aria-label"));
+        Assert.Null(button.GetAttribute("aria-hidden"));
+        Assert.NotEqual("-1", button.GetAttribute("tabindex"));
+        button.Click();
+        Assert.Equal(["pilot"], closed);
+        Assert.Empty(changes);
     }
 
     [Fact]
@@ -235,24 +381,25 @@ public sealed class TabsTests : BunitContext
                 Assert.Equal(expected.GetProperty("marks").GetInt32(), marks.Count);
                 Assert.Equal(expected.GetProperty("marksHidden").GetBoolean(), marks.All(mark => mark.GetAttribute("aria-hidden") == "true"));
                 Assert.Equal(expected.GetProperty("marksNamed").GetBoolean(), marks.Any(mark => mark.HasAttribute("aria-label")));
-                var button = cut.Find(".hl-tabs__close-selected");
-                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), button.TextContent.Trim());
+                Assert.Equal(["Close Pilot", "Close Meeting"], marks.Select(mark => mark.GetAttribute("aria-label")!).ToArray());
+                Assert.All(marks, mark => Assert.Null(mark.Closest("[role=tablist]")));
+                var button = cut.Find(".hl-tabs__close");
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), button.GetAttribute("aria-label"));
                 Assert.Equal("BUTTON", button.TagName);
                 Assert.Equal(expected.GetProperty("closeButtonInsideTablist").GetBoolean(), button.Closest("[role=tablist]") is not null);
-                Assert.Equal(expected.GetProperty("closeButtonTabIndex").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture), button.GetAttribute("tabindex"));
+                Assert.Equal(expected.GetProperty("closeButtonTabIndex").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture), (button.GetAttribute("tabindex") ?? "0"));
                 Assert.Equal(expected.GetProperty("keyshortcuts").GetString(), Tab(cut, "Meeting").GetAttribute("aria-keyshortcuts"));
                 Assert.Null(Tab(cut, "Tasks").GetAttribute("aria-keyshortcuts"));
                 var selected = new List<string?>();
                 foreach (var step in input.GetProperty("steps").EnumerateArray())
                 {
-                    if (step.TryGetProperty("closeButton", out _)) cut.Find(".hl-tabs__close-selected").Click();
+                    if (step.TryGetProperty("closeButton", out _)) cut.Find(".hl-tabs__close").Click();
                     else Tab(cut, step.GetProperty("on").GetString()!).KeyDown(new KeyboardEventArgs { Key = step.GetProperty("key").GetString()! });
                     Apply();
                     selected.Add(SelectedName(cut));
                 }
                 Assert.Equal(Strings(expected.GetProperty("closed")), closed.ToArray());
                 Assert.Equal(Strings(expected.GetProperty("selectedAfter")), selected.ToArray());
-                Assert.Equal(expected.GetProperty("closeButtonsWhenSelectedNotClosable").GetInt32(), cut.FindAll(".hl-tabs__close-selected").Count);
                 return;
             }
             case "tabs.close-selected":
@@ -286,7 +433,7 @@ public sealed class TabsTests : BunitContext
             {
                 var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, ItemsOf(input)).Add(x => x.Label, "Open tabs")
                     .Add(x => x.Leading, Button(input.GetProperty("leading").GetString()!)).Add(x => x.Trailing, Button(input.GetProperty("trailing").GetString()!)));
-                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
+                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__closes") ? "closes" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
                 Assert.Equal(Strings(expected.GetProperty("order")), order);
                 Assert.Equal(expected.GetProperty("slotsInsideTablist").GetInt32(), cut.Find("[role=tablist]").QuerySelectorAll("button:not([role=tab]):not(.hl-tabs__close)").Length);
                 return;
@@ -340,7 +487,7 @@ public sealed class TabsTests : BunitContext
                     Assert.Equal(refs[only], LastFocused());
                 }
                 Assert.Equal(Strings(expected.GetProperty("emitted")), emitted.ToArray());
-                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
                 return;
             }
             case "tabs.trailing-icon":
@@ -350,7 +497,7 @@ public sealed class TabsTests : BunitContext
                     Assert.Equal(Strings(part.Value), Tab(cut, part.Name).Children.Select(child => child.ClassName!).ToArray());
                 Assert.Equal(expected.GetProperty("iconsHidden").GetBoolean(), cut.FindAll(".hl-tabs__icon").All(icon => icon.GetAttribute("aria-hidden") == "true"));
                 Assert.Equal(Strings(expected.GetProperty("names")), cut.FindAll("[role=tab]").Select(tab => tab.TextContent).ToArray());
-                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close-selected").TextContent.Trim());
+                Assert.Equal(expected.GetProperty("closeButtonName").GetString(), cut.Find(".hl-tabs__close").GetAttribute("aria-label"));
                 return;
             }
             case "tabs.shrink":
@@ -383,7 +530,7 @@ public sealed class TabsTests : BunitContext
                 Assert.Equal(expected.GetProperty("ariaOrientation").GetString(), cut.Find("[role=tablist]").GetAttribute("aria-orientation"));
                 Assert.Equal(expected.GetProperty("dataOrientation").GetString(), cut.Find(".hl-tabs").GetAttribute("data-orientation"));
                 Assert.Equal(Strings(expected.GetProperty("handledKeys")), cut.FindAll("[role=tab]").Select(tab => tab.GetAttribute("data-handled-keys")!).ToArray());
-                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
+                var order = cut.Find(".hl-tabs__strip").Children.Select(child => child.ClassList.Contains("hl-tabs__leading") ? "leading" : child.ClassList.Contains("hl-tabs__closes") ? "closes" : child.ClassList.Contains("hl-tabs__trailing") ? "trailing" : child.GetAttribute("role")).ToArray();
                 Assert.Equal(Strings(expected.GetProperty("order")), order);
                 var refs = References(cut);
                 var focused = new List<string>();

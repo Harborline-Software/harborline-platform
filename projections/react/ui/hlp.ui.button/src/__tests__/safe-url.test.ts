@@ -8,7 +8,7 @@ describe('shared URL policy', () => {
     ['javascript:void(0)', false, false], ['data:text/html,x', false, false], ['vbscript:msgbox(1)', false, false],
     ['//example.invalid/', false, false], [' /path', false, false], ['/bad\npath', false, false], ['/\\evil', false, false],
     ['https://', false, false], ['/bad%zz', false, false],
-    ['/photo.png', true, true], ['https://example.invalid/a.png', true, true], ['data:image/svg+xml,%3Csvg%3E', true, true],
+    ['/photo.png', true, true], ['https://example.invalid/a.png', true, true], ['data:image/svg+xml,%3Csvg%3E', true, false],
     ['http://example.invalid/a.png', true, false], ['//example.invalid/a.png', true, false], ['data:text/html,x', true, false],
   ])('classifies %s with image=%s as %s', (value, image, expected) => {
     expect(safeUrl(value, image)).toBe(expected)

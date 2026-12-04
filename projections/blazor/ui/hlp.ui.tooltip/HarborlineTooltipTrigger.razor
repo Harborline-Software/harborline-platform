@@ -2,14 +2,12 @@
 @inherits HarborlineComponentBase
 
 <button type="@Type" aria-describedby="@(Context?.Open == true ? Context.ContentId : null)"
-        class="@CombineClasses(Class is null ? "hl-tooltip__button" : null)" style="@CombineStyles()"
+        class="@(Class ?? "hl-tooltip__button")" style="@CombineStyles()"
         @onmouseenter="EnterAsync" @onmouseleave="LeaveAsync"
         @onfocus="FocusAsync" @onblur="BlurAsync"
         @onkeydown="HandleKeyAsync" @attributes="AdditionalAttributes">@ChildContent</button>
 
 @code {
-    // The tooltip's default trigger look applies only while the caller supplies no Class, so a
-    // caller's own button styling (an icon button, say) is never overridden by the tooltip.
     [CascadingParameter] public TooltipContext? Context { get; set; }
     [Parameter] public string Type { get; set; } = "button";
     [Parameter] public RenderFragment? ChildContent { get; set; }

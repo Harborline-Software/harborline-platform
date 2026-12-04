@@ -169,8 +169,10 @@ if (typeof(Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar)
     || Enum.GetNames<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence>() is not ["None", "Online", "Away", "Busy", "Offline"]
     || Enum.GetNames<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarSize>() is not ["Sm", "Md", "Lg", "Xl"]
     || packedTabs.Activation != TabsActivation.Automatic
+    || packedTabs.Orientation != TabsOrientation.Horizontal
     || packedTabs.Items.Count(item => item.Closable) != 1
     || Enum.GetNames<TabsActivation>() is not ["Automatic", "Manual"]
+    || Enum.GetNames<TabsOrientation>() is not ["Horizontal", "Vertical"]
     || new UserIdentity("Ada Lovelace") { Presence = Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Online }.Presence != Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Online)
     throw new InvalidOperationException("Packed Avatar or Tabs surface changed.");
 if (typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.ValueChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<string>)

@@ -33,7 +33,7 @@
 
     // The failure belongs to the source it happened on; any change of source tries the image again.
     private string? failedSrc, lastSrc;
-    private string Label => string.IsNullOrWhiteSpace(PresenceLabel) ? Name : $"{Name}, {PresenceLabel}";
+    private string Label => Presence == AvatarPresence.None || string.IsNullOrWhiteSpace(PresenceLabel) ? Name : $"{Name}, {PresenceLabel}";
 
     protected override void OnParametersSet()
     {

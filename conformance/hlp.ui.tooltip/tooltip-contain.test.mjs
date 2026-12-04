@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { connect, contain } from '../../projections/blazor/ui/hlp.ui.tooltip/wwwroot/tooltip.js'
+import { connect } from '../../projections/blazor/ui/hlp.ui.tooltip/wwwroot/tooltip.js'
 
 // The Blazor lane's viewport containment and Escape dismissal, run here because bUnit cannot execute
 // JavaScript. The expected shifts are literals: an 8px margin inside a 1024x768 layout viewport, beside a
@@ -25,8 +25,10 @@ describe('Tooltip Blazor viewport containment', () => {
     ['inside the viewport', { left: 100, right: 300, top: 20, bottom: 44 }, ''],
   ])('moves a bubble %s back inside', (_, rect, translate) => {
     const element = bubble(rect)
-    contain(element)
+    const connection = connect(element, { invokeMethodAsync: () => Promise.resolve() })
     expect(element.style.translate).toBe(translate)
+    expect(element.style.getPropertyValue('--hl-tooltip-viewport-width')).toBe('1024px')
+    connection.dispose()
   })
 
   const open = rect => {

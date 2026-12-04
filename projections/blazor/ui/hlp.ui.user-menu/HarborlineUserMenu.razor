@@ -23,7 +23,7 @@
         {
           var item = pair.item;
           @if (item.Kind == UserMenuEntryKind.Separator) { <hr role="@(HasCustom ? null : "separator")" /> }
-          else if (item.Kind == UserMenuEntryKind.Custom) { <div class="hl-user-menu__custom" data-hl-item="@item.Id" @onclick="() => CustomActivatedAsync(item)">@item.Content</div> }
+          else if (item.Kind == UserMenuEntryKind.Custom) { <div class="hl-user-menu__custom" data-hl-item="@item.Id" data-item-id="@item.Id" @onclick="() => CustomActivatedAsync(item)">@item.Content</div> }
           else if (item.Kind == UserMenuEntryKind.Link)
           {
             <a role="@(HasCustom ? null : "menuitem")" href="@(Disabled(item) ? null : item.Destination)" aria-disabled="@(Disabled(item) ? "true" : null)" tabindex="@(MenuTabIndex(pair.index,item))"
@@ -33,12 +33,12 @@
           }
           else
           {
-            <button type="button" role="@(HasCustom ? null : "menuitem")" disabled="@item.Disabled" tabindex="@(MenuTabIndex(pair.index,item))" data-hl-item="@item.Id" class="hl-user-menu__item" @onfocus="() => activeIndex = pair.index" @onclick="() => ActivateAsync(item)">
+            <button type="button" role="@(HasCustom ? null : "menuitem")" disabled="@item.Disabled" aria-disabled="@(item.Disabled ? "true" : null)" tabindex="@(MenuTabIndex(pair.index,item))" data-hl-item="@item.Id" class="hl-user-menu__item" @onfocus="() => activeIndex = pair.index" @onclick="() => ActivateAsync(item)">
               @if(item.Icon is not null){<span aria-hidden="true">@item.Icon</span>}<span><span>@item.Label</span>@if(item.Subtitle is not null){<small>@item.Subtitle</small>}</span>
             </button>
           }
         }
-        @if (OnSignOut.HasDelegate) { <button type="button" role="@(HasCustom ? null : "menuitem")" tabindex="@(HasCustom ? 0 : activeIndex == Items.Count ? 0 : -1)" class="hl-user-menu__item hl-user-menu__sign-out" @onfocus="() => activeIndex = Items.Count" @onclick="SignOutAsync">@L.SignOut</button> }
+        @if (OnSignOut.HasDelegate) { <button type="button" role="@(HasCustom ? null : "menuitem")" tabindex="@(HasCustom ? (int?)null : activeIndex == Items.Count ? 0 : -1)" class="hl-user-menu__item hl-user-menu__sign-out" @onfocus="() => activeIndex = Items.Count" @onclick="SignOutAsync">@L.SignOut</button> }
       </div>
     </div>
   }
@@ -93,7 +93,7 @@
   // them too. Driving them from the render rather than the click handler is what makes the two
   // routes behave identically.
   private bool attached, restoreFocusOnClose;
-  private int activeIndex;
+  private int activeIndex = -1;
   private ElementReference Root, Trigger, Panel;
   private DotNetObjectReference<HarborlineUserMenu>? reference;
   private IJSObjectReference? module;
@@ -114,10 +114,11 @@
     if (string.IsNullOrWhiteSpace(Identity.Name)) throw new InvalidOperationException("user-menu-name-required");
     if (Items.Where(item=>item.Kind!=UserMenuEntryKind.Separator).GroupBy(item=>item.Id,StringComparer.Ordinal).Any(group=>group.Count()>1)) throw new InvalidOperationException("duplicate-user-menu-item-id");
     if (Items.Any(item=>item.Kind==UserMenuEntryKind.Action && (string.IsNullOrWhiteSpace(item.Label)||item.ActivateAsync is null) || item.Kind==UserMenuEntryKind.Link && (string.IsNullOrWhiteSpace(item.Label)||string.IsNullOrWhiteSpace(item.Destination)) || item.Kind==UserMenuEntryKind.Custom && item.Content is null)) throw new InvalidOperationException("invalid-user-menu-entry");
+    if (!RovingEntries.Any(entry => entry.index == activeIndex)) activeIndex = RovingEntries.Select(entry => entry.index).DefaultIfEmpty(-1).First();
   }
 
   private static bool Disabled(UserMenuEntry item) => item.Disabled || item.Kind == UserMenuEntryKind.Link && !HarborlineSafeUrl.IsAllowed(item.Destination);
-  private int MenuTabIndex(int index, UserMenuEntry item)=>Disabled(item) ? -1 : HasCustom ? 0 : index==activeIndex ? 0 : -1;
+  private int? MenuTabIndex(int index, UserMenuEntry item)=>Disabled(item) ? -1 : HasCustom ? null : index==activeIndex ? 0 : -1;
   protected override void OnInitialized()=>_localOpen=DefaultOpen;
 
   // Every transition goes through here, so a click, a key, a selection and a controlled host all
@@ -126,7 +127,7 @@
   private async Task RequestAsync(bool next,bool restoreFocus)
   {
     if(CurrentOpen==next)return;
-    if(next)activeIndex=EnabledMenuItems.FirstOrDefault().index;else restoreFocusOnClose=restoreFocus;
+    if(next)activeIndex=RovingEntries.Select(entry=>entry.index).DefaultIfEmpty(-1).First();else restoreFocusOnClose=restoreFocus;
     if(Open is null)_localOpen=next;
     await OpenChanged.InvokeAsync(next);
     await InvokeAsync(StateHasChanged);
@@ -150,24 +151,41 @@
       // Closed while the import was pending: nothing was wired, so nothing is released or refocused.
       if(!CurrentOpen){restoreFocusOnClose=false;return;}
       attached=true;
-      registering=true;
-      outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
-      registering=false;if(disposed){await DisposeAsync();return;}
-      registering=true;
-      keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
-      registering=false;if(disposed){await DisposeAsync();return;}
-      registering=true;
-      placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
-      registering=false;if(disposed){await DisposeAsync();return;}
-      await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom);
+      try
+      {
+        registering=true;
+        outsideId=await module!.InvokeAsync<long>("observeOutside",Root,reference);
+        if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+        keysId=await module!.InvokeAsync<long>("observeKeys",Panel,!HasCustom,reference,Trigger);
+        if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+        placedId=await module!.InvokeAsync<long>("place",Panel,Trigger);
+        if(disposed)return; if(!CurrentOpen){registering=false;await WireAsync();return;}
+        try { await module!.InvokeVoidAsync("focusFirst",Panel,HasCustom); }
+        catch(JSDisconnectedException){} catch(OperationCanceledException){}
+      }
+      catch
+      {
+        attached=false;
+        if(!disposed)await ReleaseRegistrationsAsync();
+        throw;
+      }
+      finally
+      {
+        registering=false;
+        if(disposed)await DisposeAsync();
+      }
     }
     else
     {
       attached=false;
-      if(module is not null&&outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}
-      if(module is not null&&keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}
-      if(module is not null&&placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}
-      if(restoreFocusOnClose&&module is not null)await module.InvokeVoidAsync("focus",Trigger);
+      await ReleaseRegistrationsAsync();
+      if(!disposed&&restoreFocusOnClose&&module is not null)
+      {
+        registering=true;
+        try { await module.InvokeVoidAsync("focus",Trigger); }
+        catch(JSDisconnectedException){} catch(OperationCanceledException){}
+        finally { registering=false; if(disposed)await DisposeAsync(); }
+      }
       restoreFocusOnClose=false;
     }
   }
@@ -190,5 +208,26 @@
   [JSInvokable] public Task OnEscapeKey()=>RequestAsync(false,true);
   // Tab out from the page body (the focused item was already removed): close without taking focus back.
   [JSInvokable] public Task OnTabOut()=>RequestAsync(false,false);
-  public async ValueTask DisposeAsync(){disposed=true;if(registering){reference?.Dispose();return;}if(module is not null){try{if(outsideId!=0){await module.InvokeVoidAsync("disposeOutside",outsideId);outsideId=0;}if(keysId!=0){await module.InvokeVoidAsync("disposeKeys",keysId);keysId=0;}if(placedId!=0){await module.InvokeVoidAsync("unplace",placedId);placedId=0;}await module.DisposeAsync();}catch(JSDisconnectedException){}}reference?.Dispose();}
+  private Task release = Task.CompletedTask;
+  private Task ReleaseRegistrationsAsync() => release = ReleaseCoreAsync();
+  private async Task ReleaseCoreAsync()
+  {
+    var imported=module;
+    var outside=outsideId;outsideId=0;var keys=keysId;keysId=0;var placed=placedId;placedId=0;
+    if(imported is null)return;
+    async Task Release(Func<ValueTask> release,long id){if(id==0)return;try{await release();}catch(JSDisconnectedException){}catch(OperationCanceledException){}}
+    await Release(()=>imported.InvokeVoidAsync("disposeOutside",outside),outside);
+    await Release(()=>imported.InvokeVoidAsync("disposeKeys",keys),keys);
+    await Release(()=>imported.InvokeVoidAsync("unplace",placed),placed);
+  }
+  public async ValueTask DisposeAsync()
+  {
+    disposed=true;
+    if(registering)return;
+    await release;
+    await ReleaseRegistrationsAsync();
+    var imported=module;module=null;
+    if(imported is not null){try{await imported.DisposeAsync();}catch(JSDisconnectedException){}catch(OperationCanceledException){}}
+    reference?.Dispose();reference=null;
+  }
 }
