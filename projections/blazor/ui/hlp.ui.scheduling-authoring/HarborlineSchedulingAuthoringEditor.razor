@@ -134,23 +134,29 @@
     private static string NumberText(JsonNode? node)
     {
         if (node is not JsonValue || node.GetValueKind() != System.Text.Json.JsonValueKind.Number) return Text(node);
-        // Expand the original token, including host values beyond the authoring precision limit.
+        // Expand the stored token to plain decimal only when its exact value is a System.Decimal; otherwise show it verbatim.
+        // The exact scale is bounded before any zero padding, so a huge exponent cannot overflow or allocate.
         var text = node.ToJsonString();
         var sign = text.StartsWith('-') ? "-" : "";
         var unsigned = text.TrimStart('-');
-        var exponent = unsigned.IndexOfAny(['e', 'E']);
-        var mantissa = exponent < 0 ? unsigned : unsigned[..exponent];
-        var parts = mantissa.Split('.');
-        var digits = string.Concat(parts);
-        var point = parts[0].Length + (exponent < 0 ? 0 : int.Parse(unsigned[(exponent + 1)..], System.Globalization.CultureInfo.InvariantCulture));
-        var plain = point <= 0 ? "0." + new string('0', -point) + digits
-            : point >= digits.Length ? digits + new string('0', point - digits.Length)
-            : digits.Insert(point, ".");
-        var normalized = plain.Split('.');
-        var whole = normalized[0].TrimStart('0');
-        var fraction = normalized.Length > 1 ? normalized[1].TrimEnd('0') : "";
-        if (whole.Length == 0 && fraction.Length == 0) return "0";
-        return sign + (whole.Length == 0 ? "0" : whole) + (fraction.Length == 0 ? "" : "." + fraction);
+        var exponentAt = unsigned.IndexOfAny(['e', 'E']);
+        var parts = (exponentAt < 0 ? unsigned : unsigned[..exponentAt]).Split('.');
+        var fraction = parts.Length > 1 ? parts[1] : "";
+        var exponent = exponentAt < 0 ? System.Numerics.BigInteger.Zero
+            : System.Numerics.BigInteger.Parse(unsigned[(exponentAt + 1)..], System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture);
+        var significant = (parts[0] + fraction).TrimStart('0');
+        var coefficient = significant.TrimEnd('0');
+        var scale = fraction.Length - exponent - (significant.Length - coefficient.Length);
+        // Zero gets the same ±28 window any nonzero Decimal can occupy, so huge-exponent zero tokens stay raw.
+        if (scale > 28 || scale < -28) return text;
+        if (coefficient.Length == 0) return "0";
+        var places = (int)scale;
+        var digits = places < 0 ? coefficient + new string('0', -places) : coefficient;
+        const string maximum = "79228162514264337593543950335";
+        if (digits.Length > maximum.Length || (digits.Length == maximum.Length && string.CompareOrdinal(digits, maximum) > 0)) return text;
+        if (places <= 0) return sign + digits;
+        var padded = digits.PadLeft(places + 1, '0');
+        return sign + padded[..^places] + "." + padded[^places..];
     }
 
     private static JsonNode? Number(string value, bool integer)

@@ -441,6 +441,18 @@ public sealed class SchedulingAuthoringTests : BunitContext
             case "scheduling-authoring.module-parameter-preserves-number-token": LaneParity(53); break;
             case "scheduling-authoring.remove-solver": LaneParity(54); break;
             case "scheduling-authoring.remove-escalation": LaneParity(55); break;
+            case "scheduling-authoring.threshold-host-huge-positive-exponent": LaneParity(56); break;
+            case "scheduling-authoring.threshold-host-huge-negative-exponent": LaneParity(57); break;
+            case "scheduling-authoring.threshold-host-zero-huge-exponent": LaneParity(58); break;
+            case "scheduling-authoring.threshold-host-exponent-scale-28": LaneParity(59); break;
+            case "scheduling-authoring.threshold-host-exponent-scale-29": LaneParity(60); break;
+            case "scheduling-authoring.threshold-host-exponent-decimal-maximum": LaneParity(61); break;
+            case "scheduling-authoring.threshold-host-exponent-after-decimal-maximum": LaneParity(62); break;
+            case "scheduling-authoring.threshold-host-insignificant-zeros": LaneParity(63); break;
+            case "scheduling-authoring.threshold-host-zero-exponent-28": LaneParity(64); break;
+            case "scheduling-authoring.threshold-host-zero-exponent-29": LaneParity(65); break;
+            case "scheduling-authoring.threshold-host-exponent-thirty-digit-coefficient": LaneParity(66); break;
+            case "scheduling-authoring.threshold-host-leading-zero-mantissa": LaneParity(67); break;
             default: Assert.Fail("Unknown Scheduling fixture: " + caseId); break;
         }
     });
@@ -488,6 +500,7 @@ public sealed class SchedulingAuthoringTests : BunitContext
     [InlineData(40)] [InlineData(41)] [InlineData(42)] [InlineData(43)] [InlineData(44)] [InlineData(45)]
     [InlineData(46)] [InlineData(47)] [InlineData(48)] [InlineData(49)] [InlineData(50)] [InlineData(51)]
     [InlineData(52)] [InlineData(53)] [InlineData(54)] [InlineData(55)]
+    [InlineData(56)] [InlineData(57)] [InlineData(58)] [InlineData(59)] [InlineData(60)] [InlineData(61)] [InlineData(62)] [InlineData(63)] [InlineData(64)] [InlineData(65)] [InlineData(66)] [InlineData(67)]
     public void LaneParity(int index)
     {
         var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "scheduling-authoring-fixtures/fixtures.yaml")))!["cases"]![index]!;

@@ -309,11 +309,12 @@
     {
       "id": "scheduling-authoring.threshold-host-preserve-scale-29",
       "initial": {"name":"Inspection","basis":{"kind":"threshold","reading":"meter.hours","crossing":"above","value":1.23456789012345e-15},"host_note":"preserve"},
-      "steps": [["Threshold","0.00000000000000123456789012345"]],
+      "steps": [["Threshold","1.23456789012345e-15"],["Threshold","0.00000000000000123456789012345"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","1.23456789012345e-15"]],
       "expected": {"name":"Inspection","basis":{"kind":"threshold","reading":"meter.hours","crossing":"above","value":1.23456789012345e-15},"host_note":"preserve"},
       "expectedThresholdWire": ["1.23456789012345e-15"],
-      "expectedThresholdDisplay": "0.00000000000000123456789012345",
-      "unchangedThresholdEdit": true
+      "expectedThresholdDisplay": "1.23456789012345e-15",
+      "unchangedThresholdEdit": true,
+      "expectedEditedThresholdJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"reading\":\"meter.hours\",\"crossing\":\"above\",\"value\":25},\"host_note\":\"preserve\"}"
     },
     {
       "id": "scheduling-authoring.threshold-host-negative-zero",
@@ -561,6 +562,126 @@
       "initial": {"name":"Inspection","escalation":{"after":"PT1H","to":"team.operations"},"grace":"PT3H","host_note":"preserve"},
       "steps": [["Escalation after",""],["Escalation to",""]],
       "expected": {"name":"Inspection","grace":"PT3H","host_note":"preserve"}
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-huge-positive-exponent",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":1e1000000000},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","1e1000000000"],["Threshold","1e5"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","1e1000000000"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":1e1000000000},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "1e1000000000",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-huge-negative-exponent",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":-1e-1000000000},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","-1e-1000000000"],["Threshold","-1e-5"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","-1e-1000000000"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":-1e-1000000000},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "-1e-1000000000",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-zero-huge-exponent",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":0e1000000000},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","0e1000000000"],["Threshold","0e5"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","0e1000000000"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":0e1000000000},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "0e1000000000",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-exponent-scale-28",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":1e-28},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","0.0000000000000000000000000001"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":1e-28},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "0.0000000000000000000000000001",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-exponent-scale-29",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":1e-29},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","1e-29"],["Threshold","0.00000000000000000000000000001"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","1e-29"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":1e-29},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "1e-29",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-exponent-decimal-maximum",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":7.9228162514264337593543950335e28},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","79228162514264337593543950335"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":7.9228162514264337593543950335e28},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "79228162514264337593543950335",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-exponent-after-decimal-maximum",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":7.9228162514264337593543950336e28},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","7.9228162514264337593543950336e28"],["Threshold","79228162514264337593543950336"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","7.9228162514264337593543950336e28"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":7.9228162514264337593543950336e28},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "7.9228162514264337593543950336e28",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-insignificant-zeros",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":12.500},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","12.5"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":12.500},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "12.5",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-zero-exponent-28",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":0e28},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","0"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":0e28},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "0",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-zero-exponent-29",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":0e29},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","0e29"],["Threshold","0e5"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","0e29"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":0e29},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "0e29",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-exponent-thirty-digit-coefficient",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":1.00000000000000000000000000001e29},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","1.00000000000000000000000000001e29"],["Threshold","100000000000000000000000000001"],["Threshold","Threshold must be an exact decimal with at most 15 significant digits and scale 28.","expect-error"],["Threshold","1.00000000000000000000000000001e29"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":1.00000000000000000000000000001e29},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "1.00000000000000000000000000001e29",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
+    },
+    {
+      "id": "scheduling-authoring.threshold-host-leading-zero-mantissa",
+      "initialJson": "{\"name\":\"Inspection\",\"basis\":{\"kind\":\"threshold\",\"value\":0.0079228162514264337593543950335e3},\"host_note\":\"preserve\"}",
+      "steps": [["Schedule name","Updated"],["Threshold","7.9228162514264337593543950335"]],
+      "expectedJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":0.0079228162514264337593543950335e3},\"host_note\":\"preserve\"}",
+      "expectedThresholdDisplay": "7.9228162514264337593543950335",
+      "unchangedThresholdEdit": true,
+      "expectedChanges": 1,
+      "expectedEditedThresholdJson": "{\"name\":\"Updated\",\"basis\":{\"kind\":\"threshold\",\"value\":25},\"host_note\":\"preserve\"}"
     }
   ]
 }

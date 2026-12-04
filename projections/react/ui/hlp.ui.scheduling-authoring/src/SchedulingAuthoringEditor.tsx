@@ -87,22 +87,27 @@ export function stringifyScheduleBody(value: ScheduleJson | undefined, space = 0
 const isObject = (value: ScheduleJson | undefined): value is ScheduleBody => value !== null && typeof value === 'object' && !Array.isArray(value) && !isNumberToken(value)
 const object = (value: ScheduleJson | undefined): ScheduleBody => isObject(value) ? value : {}
 const text = (value: ScheduleJson | undefined): string => isNumberToken(value) ? value.rawJSON : typeof value === 'string' || typeof value === 'number' ? String(value) : ''
+// Expand a stored token to plain decimal only when its exact value is a System.Decimal; otherwise show the token verbatim.
+// The exact scale is bounded before any zero padding, so a huge exponent cannot allocate.
 const numberText = (value: ScheduleJson | undefined): string => {
   const raw = text(value)
   if (typeof value !== 'number' && !isNumberToken(value)) return raw
-  const [mantissa, exponent = '0'] = raw.split(/[eE]/)
-  const sign = mantissa.startsWith('-') ? '-' : ''
-  const [whole, fraction = ''] = mantissa.replace('-', '').split('.')
-  const digits = whole + fraction
-  const point = whole.length + Number(exponent)
-  const plain = point <= 0 ? '0.' + '0'.repeat(-point) + digits
-    : point >= digits.length ? digits + '0'.repeat(point - digits.length)
-    : digits.slice(0, point) + '.' + digits.slice(point)
-  const [integer, decimal = ''] = plain.split('.')
-  const normalizedWhole = integer.replace(/^0+/, '')
-  const normalizedFraction = decimal.replace(/0+$/, '')
-  if (!normalizedWhole && !normalizedFraction) return '0'
-  return sign + (normalizedWhole || '0') + (normalizedFraction ? '.' + normalizedFraction : '')
+  const match = /^(-?)([0-9]+)(?:\.([0-9]+))?(?:[eE]\+?(-?[0-9]+))?$/.exec(raw)
+  if (!match) return raw
+  const [, sign, whole, fraction = '', exponent = '0'] = match
+  const significant = (whole + fraction).replace(/^0+/, '')
+  const coefficient = significant.replace(/0+$/, '')
+  const scale = BigInt(fraction.length) - BigInt(exponent) - BigInt(significant.length - coefficient.length)
+  // Zero gets the same ±28 window any nonzero Decimal can occupy, so huge-exponent zero tokens stay raw.
+  if (scale > 28n || scale < -28n) return raw
+  if (!coefficient) return '0'
+  const places = Number(scale)
+  const digits = places < 0 ? coefficient + '0'.repeat(-places) : coefficient
+  const maximum = '79228162514264337593543950335'
+  if (digits.length > maximum.length || (digits.length === maximum.length && digits > maximum)) return raw
+  if (places <= 0) return sign + digits
+  const padded = digits.padStart(places + 1, '0')
+  return sign + padded.slice(0, -places) + '.' + padded.slice(-places)
 }
 const list = (value: ScheduleJson | undefined): readonly ScheduleJson[] => Array.isArray(value) ? value : []
 const classes = ['None', 'Workforce', 'Timetabling', 'ProtocolAdmission', 'Project', 'JobShop', 'Mobility', 'CompositeRecovery']
