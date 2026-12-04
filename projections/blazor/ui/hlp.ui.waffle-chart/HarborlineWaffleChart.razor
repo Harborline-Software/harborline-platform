@@ -47,7 +47,7 @@
 
     internal Task Select(string key) => SelectedKeyChanged.InvokeAsync(key == SelectedKey ? null : key);
 
-    internal static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
+    internal static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     internal static string? PatternOf(WaffleSegment segment) => segment.Pattern == WafflePattern.Solid ? null : segment.Pattern.ToString().ToLowerInvariant();
 

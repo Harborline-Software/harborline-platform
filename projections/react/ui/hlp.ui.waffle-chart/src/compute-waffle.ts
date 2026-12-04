@@ -63,9 +63,10 @@ export function computeWaffle(segments: readonly WaffleSegment[], options: Waffl
   for (const segment of segments) {
     if (keys.has(segment.key)) throw new Error('waffle-chart-duplicate-segment')
     keys.add(segment.key)
-    if (!Number.isInteger(segment.value) || segment.value < 0) throw new Error('waffle-chart-invalid-value')
+    if (!Number.isSafeInteger(segment.value) || segment.value < 0) throw new Error('waffle-chart-invalid-value')
   }
   const sum = segments.reduce((total, segment) => total + segment.value, 0)
+  if (!Number.isSafeInteger(sum)) throw new Error('waffle-chart-invalid-value')
   const unit = scaleUnit(sum, requested, maxCells)
   const target = Math.ceil(sum / unit)
   // Largest remainder: floors, then one more cell for the largest remainders, earlier segment first on ties.

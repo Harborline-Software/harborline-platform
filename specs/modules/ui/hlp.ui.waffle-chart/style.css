@@ -5,6 +5,7 @@
   --hl-waffle-chart-surface: var(--hl-card, var(--hl-background, Canvas));
   --hl-waffle-chart-ink: var(--hl-foreground, CanvasText);
   --hl-waffle-chart-muted: var(--hl-muted-foreground, #5b6577);
+  --hl-waffle-chart-dim-opacity: 0.45;
   --hl-waffle-chart-line: var(--hl-border, GrayText);
   color: var(--hl-waffle-chart-ink);
   container-type: inline-size;
@@ -77,7 +78,7 @@
   border: 1px solid var(--hl-waffle-chart-line);
   border-radius: 999px;
   box-sizing: border-box;
-  color: inherit;
+  color: var(--hl-waffle-chart-ink);
   display: inline-flex;
   font: inherit;
   font-size: 13px;
@@ -85,12 +86,15 @@
   min-block-size: 44px;
   padding-block: 0;
   padding-inline: 12px 16px;
-  transition: opacity 0.15s;
 }
 
 button.hl-waffle-chart__legend-item { cursor: pointer; }
 button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-muted); }
-.hl-waffle-chart__legend-item[aria-pressed='true'] { background: color-mix(in srgb, var(--hl-waffle-chart-ink) 8%, transparent); border-color: var(--hl-waffle-chart-ink); }
+.hl-waffle-chart__legend-item[data-selected='true'] {
+  border-color: var(--hl-waffle-chart-ink);
+  border-width: 2px;
+  padding-inline: 11px 15px;
+}
 .hl-waffle-chart__legend-item:focus-visible { outline: 2px solid var(--hl-focus, var(--hl-waffle-chart-ink)); outline-offset: 2px; }
 .hl-waffle-chart__legend-text { min-inline-size: 0; overflow-wrap: anywhere; }
 .hl-waffle-chart__legend-count { font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -100,6 +104,7 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
   border-radius: 3px;
   flex: none;
   inline-size: 12px;
+  transition: opacity 0.15s;
 }
 
 /* Clip, so the visually hidden table (a table never shrinks to the 1px it is given) adds no scroll width; the margin keeps forced-colour cell outlines. */
@@ -113,7 +118,7 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
 }
 
 .hl-waffle-chart__cell {
-  animation: hl-waffle-chart-in 240ms ease-out both;
+  animation: hl-waffle-chart-in 240ms ease-out backwards;
   aspect-ratio: 1;
   border-radius: 25%;
   display: block;
@@ -123,10 +128,10 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
 
 .hl-waffle-chart__cell[title] { cursor: default; }
 
-/* With a selection, everything else dims. */
+/* Dim only decorative surfaces; labels and interactive controls keep full contrast. */
 .hl-waffle-chart[data-selection='true'] .hl-waffle-chart__cell:not([data-selected='true']),
-.hl-waffle-chart[data-selection='true'] .hl-waffle-chart__legend-item:not([data-selected='true']) {
-  opacity: 0.35;
+.hl-waffle-chart[data-selection='true'] .hl-waffle-chart__legend-item:not([data-selected='true']) > .hl-waffle-chart__swatch {
+  opacity: var(--hl-waffle-chart-dim-opacity);
 }
 
 /* The data table, for assistive technology. */
@@ -156,10 +161,10 @@ button.hl-waffle-chart__legend-item:hover { border-color: var(--hl-waffle-chart-
 @media (forced-colors: active) {
   .hl-waffle-chart__cell,
   .hl-waffle-chart__swatch { forced-color-adjust: none; outline: 1px solid CanvasText; }
-  .hl-waffle-chart__legend-item[aria-pressed='true'] { outline: 2px solid Highlight; }
+  .hl-waffle-chart__legend-item[data-selected='true'] { outline: 2px solid Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hl-waffle-chart__cell { animation: none; transition: none; }
-  .hl-waffle-chart__legend-item { transition: none; }
+  .hl-waffle-chart__swatch { transition: none; }
 }

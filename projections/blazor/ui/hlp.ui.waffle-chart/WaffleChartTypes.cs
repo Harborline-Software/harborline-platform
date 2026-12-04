@@ -119,8 +119,18 @@ public static class WaffleChartLayout
     // Every number is formatted for the locale provider's locale (en without one, as React's provider default) with
     // Western digits, which .NET always uses and React requests with numberingSystem latn. .NET pairs Arabic locales'
     // Western digits with the Arabic thousands separator (U+066C) where CLDR's latn symbols use a comma, so it maps.
-    internal static string Format(long count, HarborlineLocaleContext? locale) =>
-        (locale is null ? count.ToString("N0", CultureInfo.GetCultureInfo("en")) : locale.FormatNumber(count, 0, 0)).Replace('٬', ',');
+    internal static string Format(long count, HarborlineLocaleContext? locale)
+    {
+        var formatted = locale is null ? count.ToString("N0", CultureInfo.GetCultureInfo("en")) : locale.FormatNumber(count, 0, 0);
+        // Intl's Spanish (Spain and neutral Spanish) groups only from five digits. Normalize the
+        // .NET fallback spelling of four-digit counts, leaving other host formatter output intact.
+        if (count is >= 1_000 and < 10_000 && locale is not null
+            && (locale.Locale.Equals("es-ES", StringComparison.OrdinalIgnoreCase)
+                || locale.Locale.Equals("es", StringComparison.OrdinalIgnoreCase))
+            && formatted == count.ToString("N0", CultureInfo.GetCultureInfo("es-ES")))
+            return count.ToString(CultureInfo.InvariantCulture);
+        return formatted.Replace('٬', ',');
+    }
 
     internal static string Share(int value, long sum, HarborlineLocaleContext? locale) => $"{Format(value, locale)} ({Format((200L * value + sum) / (2 * sum), locale)}%)";
 }

@@ -240,6 +240,14 @@ describe('WaffleChart shared fixtures', () => {
     vi.restoreAllMocks()
   })
 
+  it('rejects counts that cannot be represented as exact integers in React', () => {
+    const segment = (key: string, value: number): WaffleSegment => ({ key, label: key, value, tone: 'neutral' })
+    expect(() => computeWaffle([segment('a', Number.MAX_SAFE_INTEGER + 1)])).toThrow('waffle-chart-invalid-value')
+    expect(() => computeWaffle([segment('a', Number.MAX_SAFE_INTEGER), segment('b', 1)])).toThrow('waffle-chart-invalid-value')
+    expect(() => computeWaffle([segment('a', Number.POSITIVE_INFINITY)])).toThrow('waffle-chart-invalid-value')
+    expect(computeWaffle([segment('a', 2_100_000_000)], { maxCells: 1 }).unit).toBe(5_000_000_000)
+  })
+
   it('waffle-chart.projection-equivalence', () => {
     const { input, expected } = fixture(sharedCases, 'waffle-chart.projection-equivalence')
     const part = String(expected.partClass)
