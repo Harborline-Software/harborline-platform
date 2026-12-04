@@ -987,34 +987,19 @@ public sealed class FormAcceptedRecordCommandTests
     }
 
     // ---- ADR-0110 open item 6: a revocation that is not ordinary (the owner's ruling, 2026-11-07) -----------------------
-    // Oracles: the ruling's text (refuse before the fence, the result stands after it, ordinary revocations keep decision 3)
-    // and literal instants either side of the claim, which the fixed clock puts at Now.
+    // Oracles: rebase ordering decision (rev 23) and ADR-0110; only a retained claiming fence orders the decision.
 
-    [Theory(DisplayName = "Open item 6: a compromise or tenant suspension at or before the claim refuses the command, audited, with no Records effect")]
-    [InlineData(FormAcceptedCommandRevocationReason.Compromise, -1, "records.command.revoked_compromise")]
-    [InlineData(FormAcceptedCommandRevocationReason.Compromise, 0, "records.command.revoked_compromise")]
-    [InlineData(FormAcceptedCommandRevocationReason.TenantSuspension, -1, "records.command.revoked_tenant_suspension")]
-    public async Task NonOrdinaryRevocationBeforeTheClaimRefusesTheCommand(FormAcceptedCommandRevocationReason reason, int minutes, string code)
+    [Theory(DisplayName = "Revision 23: a separate legacy timestamp at or before the claim cannot establish order")]
+    [InlineData(FormAcceptedCommandRevocationReason.Compromise, -1)]
+    [InlineData(FormAcceptedCommandRevocationReason.Compromise, 0)]
+    [InlineData(FormAcceptedCommandRevocationReason.TenantSuspension, -1)]
+    public async Task LegacyTimestampAtOrBeforeClaimDoesNotDecideOrder(FormAcceptedCommandRevocationReason reason, int minutes)
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
         sink.Revocations.Add(new(reason, Now.AddMinutes(minutes)));
         var worker = await RevokingWorkerAsync(state, sink);
-
-        await worker.Engine.RecoverProjectionsAsync(10);
-        var again = await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Equal(new FormProjectionRecoveryResult(0, 0, 0), again);
-        Assert.Empty(sink.Records.Executions);
-        Assert.Empty(sink.Records.Records);
-        var refused = Assert.Single(state.Commands.Values).Command;
-        Assert.Equal(FormAcceptedCommandState.Refused, refused.State);
-        Assert.Equal(code, refused.RefusalCode);
-        Assert.Equal(FormProjectionStatus.Refused, Assert.Single(state.Idempotency.Values).Receipt.ProjectionStatus);
-        var query = Assert.Single(sink.Queries);
-        Assert.Equal("alice", query.SubmitterId);
-        Assert.Equal("tenant-engine", query.Tenant.Value);
-        AssertTerminalAudit(state, "accepted-command-refused", Worker, code, afterClaim: true);
+        await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
 
     // R-0229 and slice acceptance 1 require a retained fence decision before delivery.
@@ -1041,7 +1026,8 @@ public sealed class FormAcceptedRecordCommandTests
         var state = await AcceptedAsync();
         var sink = new HostFenceSink();
         sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
-        var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedStore(inner, [])
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
+            storeDecorator: inner => new ObservedFenceStore(inner, sink)
         {
             ReportClaim = command => omitEvidence
                 ? command with { StateSnapshot = ReadOnlyMemory<byte>.Empty }
@@ -1071,23 +1057,16 @@ public sealed class FormAcceptedRecordCommandTests
         var worker = await RevokingWorkerAsync(state, sink,
             storeDecorator: claimStoreHasFence ? null : inner => new ObservedStore(inner, []));
 
-        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
-
-        var query = Assert.Single(sink.Queries);
-        Assert.Equal("tenant-engine", query.Tenant.Value);
-        Assert.Equal("alice", query.SubmitterId);
-        Assert.Equal(FormAcceptedCommandState.Claimed, query.Command.State);
-        Assert.False(query.Command.StateSnapshot.IsEmpty);
-        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
-        Assert.Empty(sink.Records.Executions);
-        Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
+        await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
 
-    // Revision 25: an unattested or malformed lookup leaves the claim retryable and cannot deliver.
+    // Revision 23: an unattested or malformed lookup leaves the claim retryable and cannot deliver.
     [Theory]
     [InlineData("empty-fence")]
     [InlineData("undefined-legacy")]
     [InlineData("ordinary-fence")]
+    [InlineData("compromise-separate")]
+    [InlineData("multiple-same-fence")]
     public async Task UnusableRevocationDecisionLeavesClaimRetryable(string scenario)
     {
         var state = await AcceptedAsync();
@@ -1096,11 +1075,19 @@ public sealed class FormAcceptedRecordCommandTests
             sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-1)));
         if (scenario == "ordinary-fence")
             sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Ordinary, Now.AddMinutes(-1)));
-        var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedStore(inner, []));
+        if (scenario is "compromise-separate" or "multiple-same-fence")
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
+        if (scenario == "multiple-same-fence")
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1)));
+        var sameFence = scenario is "ordinary-fence" or "multiple-same-fence";
+        var worker = sameFence
+            ? await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
+                storeDecorator: inner => new ObservedFenceStore(inner, sink))
+            : await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedStore(inner, []));
 
         var recovered = await worker.Engine.RecoverProjectionsAsync(10);
 
-        Assert.Single(sink.Queries);
+        Assert.Equal(sameFence ? 1 : 0, sink.Queries.Count);
         Assert.Empty(sink.Records.Executions);
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
@@ -1110,22 +1097,15 @@ public sealed class FormAcceptedRecordCommandTests
 
     // Slice acceptance 1: the claim store's fence decision still applies with a separate legacy lookup.
     [Fact]
-    public async Task LegacyLookupCannotOverrideTheClaimStoresFenceWinner()
+    public async Task LegacyLookupCannotReplaceTheClaimStoresFence()
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
         var worker = await RevokingWorkerAsync(state, sink, storeDecorator: inner => new ObservedFenceStore(inner));
-
-        await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Empty(sink.Records.Executions);
-        Assert.Empty(sink.Queries);
-        var command = Assert.Single(state.Commands.Values).Command;
-        Assert.Equal(FormAcceptedCommandState.Refused, command.State);
-        Assert.Equal("records.command.revoked_compromise", command.RefusalCode);
+        await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
 
-    // Revision 20 supplies the eligible times and literal refusal code. An unknown reason cannot authorize delivery.
+    // Revision 23: neither malformed nor apparently eligible legacy rows establish a fence decision.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1138,17 +1118,7 @@ public sealed class FormAcceptedRecordCommandTests
             sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
         var worker = await RevokingWorkerAsync(state, sink);
 
-        await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Empty(sink.Records.Executions);
-        var command = Assert.Single(state.Commands.Values).Command;
-        Assert.Equal(eligibleCompromise ? FormAcceptedCommandState.Refused : FormAcceptedCommandState.Claimed, command.State);
-        if (eligibleCompromise)
-        {
-            Assert.Equal("records.command.revoked_compromise", command.RefusalCode);
-            AssertTerminalAudit(state, "accepted-command-refused", "sys.forms-worker", "records.command.revoked_compromise", afterClaim: true);
-            Assert.Equal(new FormProjectionRecoveryResult(0, 0, 0), await worker.Engine.RecoverProjectionsAsync(10));
-        }
+        await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
 
     // R-0229 makes the winning row authoritative irrespective of skew. Revision 16 defines the refusal audit shape.
@@ -1158,9 +1128,9 @@ public sealed class FormAcceptedRecordCommandTests
         var state = await AcceptedAsync();
         var row = Assert.Single(state.Pending.Values);
         var sink = new HostFenceSink();
-        sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-1)));
         sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1)));
-        var worker = await RevokingWorkerAsync(state, sink);
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
+            storeDecorator: inner => new ObservedFenceStore(inner, sink));
 
         await worker.Engine.RecoverProjectionsAsync(10);
 
@@ -1187,7 +1157,8 @@ public sealed class FormAcceptedRecordCommandTests
         var state = await AcceptedAsync();
         var sink = new HostFenceSink();
         sink.Revocations.Add(new(reason, Now.AddMinutes(-1)));
-        var worker = await RevokingWorkerAsync(state, sink);
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
+            storeDecorator: inner => new ObservedFenceStore(inner, sink));
 
         await worker.Engine.RecoverProjectionsAsync(10);
 
@@ -1197,51 +1168,43 @@ public sealed class FormAcceptedRecordCommandTests
         Assert.Equal(code, command.RefusalCode);
     }
     [Fact]
-    public async Task EarliestNonOrdinaryRevocationDeterminesRefusalCode()
+    public async Task LegacyEarliestRevocationDoesNotDetermineRefusalCode()
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
         sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(-1)));
         sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-2)));
         var worker = await RevokingWorkerAsync(state, sink);
-
-        await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Empty(sink.Records.Executions);
-        Assert.Empty(sink.Records.Records);
-        var refused = Assert.Single(state.Commands.Values).Command;
-        Assert.Equal(FormAcceptedCommandState.Refused, refused.State);
-        Assert.Equal("records.command.revoked_compromise", refused.RefusalCode);
+        await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
     [Fact(DisplayName = "Open item 6: an earlier ordinary revocation does not mask a later compromise before the claim; the command is refused")]
     public async Task EarlierOrdinaryRevocationDoesNotMaskACompromise()
     {
         var state = await AcceptedAsync();
-        var sink = new RevokingSink();
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Ordinary, Now.AddMinutes(-2)));
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
-        var worker = await RevokingWorkerAsync(state, sink);
-
+        var worker = await AcceptingAsync(state: state, worker: Worker, actorId: "sys.forms-recovery");
+        var command = Assert.Single(state.Commands.Values).Command;
+        var fence = (IFormAcceptedCommandFenceStore)worker.Store;
+        Assert.False((await fence.RevokeAcceptedCommandAsync(new TenantId("tenant-engine"), command.CommandId,
+            FormAcceptedCommandRevocationReason.Ordinary, Worker, Now.AddMinutes(2), "authority"u8.ToArray()))!.Changed);
+        Assert.True((await fence.RevokeAcceptedCommandAsync(new TenantId("tenant-engine"), command.CommandId,
+            FormAcceptedCommandRevocationReason.Compromise, Worker, Now.AddMinutes(-2), "authority"u8.ToArray()))!.Changed);
         await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Empty(sink.Records.Records);
-        var refused = Assert.Single(state.Commands.Values).Command;
-        Assert.Equal(FormAcceptedCommandState.Refused, refused.State);
-        Assert.Equal("records.command.revoked_compromise", refused.RefusalCode);
+        Assert.Equal(FormAcceptedCommandState.Refused, Assert.Single(state.Commands.Values).Command.State);
+        Assert.Equal("records.command.revoked_compromise", Assert.Single(state.Commands.Values).Command.RefusalCode);
     }
 
     [Fact(DisplayName = "Open item 6 and decision 3: an ordinary revocation before the claim does not refuse; the command completes")]
     public async Task OrdinaryRevocationBeforeTheClaimStillCompletes()
     {
         var state = await AcceptedAsync();
-        var sink = new RevokingSink();
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Ordinary, Now.AddMinutes(-1)));
-        var worker = await RevokingWorkerAsync(state, sink);
-
-        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Equal(new FormProjectionRecoveryResult(1, 1, 0), recovered);
-        Assert.Single(sink.Records.Records);
+        var sink = new RecordsSink();
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink, actorId: "sys.forms-recovery");
+        var command = Assert.Single(state.Commands.Values).Command;
+        var fence = (IFormAcceptedCommandFenceStore)worker.Store;
+        Assert.False((await fence.RevokeAcceptedCommandAsync(new TenantId("tenant-engine"), command.CommandId,
+            FormAcceptedCommandRevocationReason.Ordinary, Worker, Now.AddMinutes(-1), "authority"u8.ToArray()))!.Changed);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 1, 0), await worker.Engine.RecoverProjectionsAsync(10));
+        Assert.Single(sink.Records);
         Assert.Equal(FormAcceptedCommandState.Completed, Assert.Single(state.Commands.Values).Command.State);
     }
 
@@ -1251,35 +1214,35 @@ public sealed class FormAcceptedRecordCommandTests
     public async Task NonOrdinaryRevocationAfterTheClaimDoesNotRefuse(FormAcceptedCommandRevocationReason reason)
     {
         var state = await AcceptedAsync();
-        var sink = new RevokingSink();
-        sink.Revocations.Add(new(reason, Now.AddTicks(1)));
-        var worker = await RevokingWorkerAsync(state, sink);
-
-        var recovered = await worker.Engine.RecoverProjectionsAsync(10);
-
-        Assert.Equal(new FormProjectionRecoveryResult(1, 1, 0), recovered);
-        Assert.Single(sink.Records.Records);
+        var sink = new RecordsSink();
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink, actorId: "sys.forms-recovery");
+        var command = Assert.Single(state.Commands.Values).Command;
+        Assert.True((await worker.Store.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        var fence = (IFormAcceptedCommandFenceStore)worker.Store;
+        Assert.False((await fence.RevokeAcceptedCommandAsync(new TenantId("tenant-engine"), command.CommandId, reason, Worker,
+            Now.AddMinutes(-1), "authority"u8.ToArray()))!.Changed);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 1, 0), await worker.Engine.RecoverProjectionsAsync(10));
+        Assert.Single(sink.Records);
         Assert.Equal(FormAcceptedCommandState.Completed, Assert.Single(state.Commands.Values).Command.State);
     }
 
-    [Fact(DisplayName = "Open item 6: a resumed claim is never refused for a revocation, since its interrupted run may have committed; it is quarantined, audited, and the record stands")]
-    public async Task RevocationFoundOnAResumedClaimQuarantinesAndTheRecordStands()
+    [Fact(DisplayName = "Revision 23: a legacy lookup cannot quarantine or redeliver a resumed claim")]
+    public async Task LegacyLookupOnAResumedClaimLeavesTheRecordAndClaimPending()
     {
         var sink = new RevokingSink();
         sink.Records.FailuresAfterEffect = 1;
-        var harness = await RevokingWorkerAsync(new InMemoryFormSubmissionState(), sink, actorId: "alice");
+        var harness = await AcceptingAsync(worker: Worker, sink: sink.Records);
         using var ada = JsonDocument.Parse("""{"name":"Ada"}""");
         await harness.Engine.SubmitAsync(new(harness.Definition.Id, ada, "op-1"));
         sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
-
-        await harness.Engine.RecoverProjectionsAsync(10);
-
-        var quarantined = Assert.Single(harness.State.Commands.Values).Command;
-        Assert.Equal(FormAcceptedCommandState.Quarantined, quarantined.State);
-        Assert.Equal("records.command.revoked_compromise", quarantined.RefusalCode);
+        var recovery = await RevokingWorkerAsync(harness.State, sink);
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), await recovery.Engine.RecoverProjectionsAsync(10));
+        Assert.Empty(sink.Queries);
+        var pending = Assert.Single(harness.State.Commands.Values).Command;
+        Assert.Equal(FormAcceptedCommandState.Claimed, pending.State);
+        Assert.Null(pending.RefusalCode);
         Assert.Single(sink.Records.Records);
         Assert.Single(sink.Records.Executions);
-        AssertTerminalAudit(harness.State, "accepted-command-quarantined", Worker, "records.command.revoked_compromise", afterClaim: true);
     }
 
     [Fact]
@@ -1287,7 +1250,8 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new HostFenceSink { FailLookup = true };
-        var worker = await RevokingWorkerAsync(state, sink);
+        var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
+            storeDecorator: inner => new ObservedFenceStore(inner, sink));
 
         var recovered = await worker.Engine.RecoverProjectionsAsync(10);
 
@@ -1308,10 +1272,24 @@ public sealed class FormAcceptedRecordCommandTests
 
         var recovered = await worker.Engine.RecoverProjectionsAsync(10);
 
-        Assert.Single(sink.Queries);
+        Assert.Empty(sink.Queries);
         Assert.Empty(sink.Records.Executions);
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
+        var pending = Assert.Single(state.Pending.Values);
+        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+    }
+
+    private static async Task AssertUntrustedLookupPendingAsync(InMemoryFormSubmissionState state, RevokingSink sink, Harness worker)
+    {
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), await worker.Engine.RecoverProjectionsAsync(10));
+        Assert.Empty(sink.Queries);
+        Assert.Empty(sink.Records.Executions);
+        Assert.Empty(sink.Records.Records);
+        var claimed = Assert.Single(state.Commands.Values).Command;
+        Assert.Equal(FormAcceptedCommandState.Claimed, claimed.State);
+        Assert.Null(claimed.RefusalCode);
+        Assert.False(claimed.StateSnapshot.IsEmpty);
         var pending = Assert.Single(state.Pending.Values);
         Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
     }
@@ -1706,12 +1684,12 @@ internal static class AcceptedCommandFixtures
     }
 
     // Supplies a retained winner to the consumer. The built-in stores exercise actual fence retention separately.
-    internal sealed class ObservedFenceStore(IFormSubmissionTransactionStore inner)
+    internal sealed class ObservedFenceStore(IFormSubmissionTransactionStore inner, IFormAcceptedCommandRevocations? lookup = null)
         : ObservedStore(inner, []), IFormAcceptedCommandFenceStore
     {
         public ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
             CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult<IReadOnlyList<FormAcceptedCommandRevocation>>(
+            lookup?.FindAsync(query, cancellationToken) ?? ValueTask.FromResult<IReadOnlyList<FormAcceptedCommandRevocation>>(
                 [new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(1))]);
 
         public ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,

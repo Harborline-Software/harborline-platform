@@ -141,7 +141,7 @@ public sealed record FormAcceptedRecordCommand(
     /// </summary>
     public int BindingFailures { get; init; }
 
-    /// <summary>The retained transition authority: acceptance evidence on claim, revocation evidence on fenced refusal, or cancellation evidence.</summary>
+    /// <summary>The retained transition authority: acceptance evidence on claim, the refusal audit's authority on either fenced or worker refusal, or cancellation evidence.</summary>
     public ReadOnlyMemory<byte> StateSnapshot { get; init; }
 
     /// <summary>

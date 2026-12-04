@@ -3,7 +3,7 @@
   <div class="hl-gallery-stage hl-gallery-feedback-stack">
     @if (ScenarioId == "segmented-control.content")
     {
-      <HarborlineSegmentedControl AccessibleName="Content cases" Options="@ContentOptions" Value="@contentValue" ValueChanged="SetContentValue" Direction="ltr" />
+      <div style="width:180px"><HarborlineSegmentedControl AccessibleName="Content cases" Options="@ContentOptions" Value="@contentValue" ValueChanged="SetContentValue" Direction="ltr" FullWidth /></div>
     }
     else if (ScenarioId == "segmented-control.sizing" || Theme is not null)
     {

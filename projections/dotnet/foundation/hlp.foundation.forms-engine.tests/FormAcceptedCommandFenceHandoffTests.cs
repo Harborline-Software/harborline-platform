@@ -368,7 +368,7 @@ public sealed class FormAcceptedCommandFenceHandoffTests
         var submitter = await AcceptingAsync(state: state);
         using var body = JsonDocument.Parse("""{"name":"Ada"}""");
         await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "worker-gate-op"));
-        var sink = new ContractEmptyLookupSink();
+        var sink = new WorkerAuthorizationSink();
         sink.DenyWorker = true;
         var worker = await Harness.CreateAsync(state: state, definitionFactory: Targeted, submitGates: Port(new Decider()),
             recordTypePolicies: new FormOnlyReader(), projectionSink: sink,
@@ -443,11 +443,10 @@ public sealed class FormAcceptedCommandFenceHandoffTests
     private static byte[] ExpectedAcceptanceSnapshot() =>
         """{"tenant":"tenant-engine","principal":"alice","version":2,"steps":[{"ordinal":1,"stage":"act","facts":["kind:Gate","act:forms:submit-gate","target:form/inspection@1.0.0","principal:alice","tenant:tenant-engine","at:2026-08-08T12:00:00.0000000\u002B00:00"]},{"ordinal":2,"stage":"effective-roles","facts":["roles:none","deciding:grant:fixture@1"]},{"ordinal":3,"stage":"standings","facts":["standings:none"]},{"ordinal":4,"stage":"verdict","facts":["verdict:allowed","refusal:None","version:2"]}]}"""u8.ToArray();
 
-    // Host-contract input, not a production retention adapter or a lookup-conformance oracle.
-    private sealed class ContractEmptyLookupSink : IFormProjectionSink, IFormAcceptedRecordBodies, IFormAcceptedCommandRevocations
+    // Worker authorization can fail independently after the real built-in fence validates the claim.
+    private sealed class WorkerAuthorizationSink : IFormProjectionSink, IFormAcceptedRecordBodies
     {
         internal RecordsSink Records { get; } = new();
-        internal int Lookups { get; private set; }
         internal bool DenyWorker { get; set; }
         internal List<FormAcceptedCommandDelivery> WorkerAttempts { get; } = [];
         public bool ExecutesAcceptedCommands => true;
@@ -461,13 +460,6 @@ public sealed class FormAcceptedCommandFenceHandoffTests
         }
         public ValueTask<FormAcceptedRecordBodyDigest> DigestAsync(FormAcceptedRecordBodyRequest request, CancellationToken cancellationToken = default) =>
             Records.DigestAsync(request, cancellationToken);
-        public ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query, CancellationToken cancellationToken = default)
-        {
-            Lookups++;
-            // Consumer callback oracle: the query contract requires the literal Claimed lifecycle state.
-            Assert.Equal(FormAcceptedCommandState.Claimed, query.Command.State);
-            // Supplied revision-22 input only; never assert this fixture's output as proof of host retention.
-            return ValueTask.FromResult<IReadOnlyList<FormAcceptedCommandRevocation>>([]);
-        }
+
     }
 }

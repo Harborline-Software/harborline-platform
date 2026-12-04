@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.app-shell",
+  "interfaceRevision": 7,
+  "sourceFixture": "conformance/hlp.ui.app-shell/fixtures.yaml",
+  "qualityFixture": "conformance/hlp.ui.app-shell/quality-fixtures.yaml",
+  "galleryInterface": {
+    "probeAttribute": "data-gallery-probe",
+    "scenarioAttribute": "data-gallery-scenario",
+    "projectionTitles": {
+      "react": "Platform/App Shell (rev 7)",
+      "blazor": "Platform/App Shell (rev 7)"
+    }
+  },
+  "stateKeys": {
+    "pack": "Domain pack id from packs.json (campus, facilities, clinic, retail, legal, roofing).",
+    "viewer": "Active viewer id (e.g. MO, JK, AW, DR, MGR, PTN, OWN).",
+    "dest": "Current primary destination (home, needs, conversations, workorder, projects, schedules, asset, settings:profile, etc.).",
+    "chan": "Active conversation channel (all, pilot, dm:<id>, place:<id>, grp:<id>, rec:<id>).",
+    "rec": "Focused record id.",
+    "panel": "End panel visibility boolean (docked when hostW - railW >= 944, overlay otherwise).",
+    "detMode": "End sidebar placement (inline or popover).",
+    "asAt": "Time Machine cutoff timestamp or null for Now.",
+    "cmp": "Compare view pair { a, b } or null.",
+    "newForm": "Active schema-driven Create dialog state in #hl-react-portal.",
+    "confirmEmb2b": "First-use ~1.1 GB Qwen3.5-2B weight download ConfirmDialog state in #hl-react-confirm-portal.",
+    "embStatus": "Embedded WebLLM state (off, loading, ready, error) and emb-2b-ack flag.",
+    "workshop": "Layout authoring mode (author or arrange)."
+  },
+  "scenarios": [
+    {
+      "id": "app-shell.rev7.home-day-one-and-blocks",
+      "name": "Home blocks & Day one empty surface",
+      "group": "Core rev 7 shell",
+      "surface": "home",
+      "decisionIds": ["H1", "H2", "H3", "ADR-0188"],
+      "sourceCaseIds": [
+        "app-shell.home-blocks-and-search",
+        "app-shell.eight-pane-frame"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.landmarks",
+        "app-shell.quality.search-dialog"
+      ],
+      "content": {
+        "blurb": "Home renders package-composed blocks around a unified Search & Ask super-input. At Day one with no work, counts stay hidden and Home explains what it is for.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "campus",
+        "width": 1440,
+        "state": { "dest": "home", "viewer": "MO", "stage": 0 }
+      },
+      "expect": [
+        "Eight-pane landmark structure (ADR-0200) renders in Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel order.",
+        "Home Search & Ask super-input opens unified matching records, navigation actions, and Ask Pilot on Ctrl+K or typing."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.conversations-private-pilot",
+      "name": "Conversations destination & private Pilot thread",
+      "group": "Conversations & Pilot",
+      "surface": "conversations",
+      "decisionIds": ["C1", "C2", "C7", "ADR-0164", "ADR-0185"],
+      "sourceCaseIds": [
+        "app-shell.conversations-and-pilot",
+        "app-shell.pilot-context-inspector"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.conversation-rows",
+        "app-shell.quality.focus"
+      ],
+      "content": {
+        "blurb": "Conversations has its own rail entry and thread navigator beside the active stream. Pilot stays private per signed-in user and traces retrieved context when enabled.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "campus",
+        "width": 1440,
+        "state": { "dest": "conversations", "chan": "pilot", "viewer": "MO" }
+      },
+      "expect": [
+        "Switching #viewas isolates Pilot history per user so restricted viewers never see another user's private Pilot conversation.",
+        "Inspect context displays SCOPE, RETRIEVED, SENT TO QWEN (without <think>), and RETURNED with zero unauthorized records."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.schema-create-and-coercion",
+      "name": "Schema-driven Create & typed field coercion",
+      "group": "Forms & React integration",
+      "surface": "create-dialog",
+      "decisionIds": ["F1", "F2", "F4", "F5", "DES-0016", "DES-0030"],
+      "sourceCaseIds": [
+        "app-shell.four-layer-pack-agnostic",
+        "app-shell.schema-driven-create"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.schema-create-coercion",
+        "app-shell.quality.keyboard"
+      ],
+      "content": {
+        "blurb": "Every domain pack's + Create menu and React Dialog form render from Catalogue schema data, validating required fields and coercing typed values such as Retail money.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "retail",
+        "width": 1440,
+        "state": { "dest": "product", "viewer": "MGR", "newForm": "product" }
+      },
+      "expect": [
+        "Retail Product Create opens an external-portal @harborline-software/ui-react Dialog with focus on nf-name.",
+        "Submitting a price string such as '64.50' coerces to numeric 64.5 through FieldRuntime before KernelCore commit."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.empty-state-action",
+      "name": "React EmptyState & Create launcher",
+      "group": "Forms & React integration",
+      "surface": "empty-list",
+      "decisionIds": ["HLP-0002"],
+      "sourceCaseIds": [
+        "app-shell.empty-state-actionable"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.keyboard",
+        "app-shell.quality.focus"
+      ],
+      "content": {
+        "blurb": "Empty domain lists mount real @harborline-software/ui-react EmptyState inside inline slot boundaries whose action button opens the schema Create dialog.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "light" },
+        "pack": "retail",
+        "width": 1280,
+        "state": { "dest": "ret", "viewer": "MGR" }
+      },
+      "expect": [
+        "Inline mount replaces [data-hl-slot='empty'] with .hl-empty-state and invokes Create on button.hl-empty-state__action click without double-dispatch."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.pack-switch-portal-redraw",
+      "name": "Redraw boundary across repeated pack switches",
+      "group": "Forms & React integration",
+      "surface": "portal-redraw",
+      "decisionIds": ["HLP-0002"],
+      "sourceCaseIds": [
+        "app-shell.react-redraw-and-portal-stability",
+        "app-shell.four-layer-pack-agnostic"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.portal-redraw-stability",
+        "app-shell.quality.dismissal"
+      ],
+      "content": {
+        "blurb": "Switching packs rapidly across Facilities, Clinic, Legal, and Roofing keeps external React portal mounts isolated from #v7-app innerHTML replacement.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "facilities",
+        "width": 1280,
+        "state": { "dest": "workorder", "newForm": "inspection" }
+      },
+      "expect": [
+        "Unmounting inline slots before app.innerHTML replacement and remounting after leaves zero leaked roots and submits new records with delta === +1."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.qwen2b-download-prompt",
+      "name": "First-use ~1.1 GB Qwen3.5-2B download confirmation",
+      "group": "Conversations & Pilot",
+      "surface": "confirm-dialog",
+      "decisionIds": ["R-0246"],
+      "sourceCaseIds": [
+        "app-shell.qwen2b-download-confirm-gate"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.confirm-download-gate",
+        "app-shell.quality.dismissal"
+      ],
+      "content": {
+        "blurb": "Activating Qwen3.5-2B in Display, Pilot model picker, crash retry, or desktop Meeting drafting opens a confirmation Dialog warning about the ~1.1 GB weight download.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "campus",
+        "width": 1280,
+        "state": { "dest": "conversations", "chan": "pilot", "embStatus": "off", "confirmEmb2b": true }
+      },
+      "expect": [
+        "Cancel closes the dialog, reverts #emb-model to its previous selection, and starts no network download.",
+        "Choosing 'Use Qwen3.5-0.8B instead' loads 0.8B without marking emb-2b-ack.",
+        "Confirming 'Download & enable (~1.1 GB)' loads 2B and sets emb-2b-ack='1' so sticky reloads and subsequent toggles do not re-prompt."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.time-machine-and-compare",
+      "name": "Time Machine read-only history & Compare",
+      "group": "Time & Analysis",
+      "surface": "time-machine",
+      "decisionIds": ["DES-0058", "ADR-0156", "ADR-0162"],
+      "sourceCaseIds": [
+        "app-shell.time-machine-readonly-and-compare"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.time-machine-readonly"
+      ],
+      "content": {
+        "blurb": "Viewing a past date projects historical record states (such as WO-4412 Open on 2026-10-15 vs Closed now), shows stacked ghost depth cues, and enforces strict read-only safety.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "campus",
+        "width": 1440,
+        "state": { "dest": "workorder", "asAt": "2026-10-15T23:59:59" }
+      },
+      "expect": [
+        "Infobar renders Time Machine status with Back to now control; Create and workflow mutations are disabled.",
+        "Navigating earlier than retention start shows Unavailable card preserving the requested date link."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.projects-and-schedules",
+      "name": "Projects 4-view hub & Preventive Schedules",
+      "group": "Domain Hubs",
+      "surface": "projects-gantt",
+      "decisionIds": ["DES-0017"],
+      "sourceCaseIds": [
+        "app-shell.projects-portfolio-four-views",
+        "app-shell.maintenance-schedules-rrule"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.performance.schedule-expansion"
+      ],
+      "content": {
+        "blurb": "Projects provides Overview, List, interactive Gantt Schedule (with clickable project bars and F-S dependency arrows), and Board; Assets include RFC 5545 maintenance schedules.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "campus",
+        "width": 1440,
+        "state": { "dest": "projects", "viewer": "MO" }
+      },
+      "expect": [
+        "Schedule tab draws Gantt bars with dependency connectors; Places sidebar filters Schedules cleanly and resets on Everywhere."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.settings-rtl-and-nodes",
+      "name": "Single-page Settings, Nodes & RTL (Arabic)",
+      "group": "Settings & Localization",
+      "surface": "settings-rtl",
+      "decisionIds": ["ADR-0184", "ADR-0186", "S2", "A3"],
+      "sourceCaseIds": [
+        "app-shell.settings-short-menu-and-nodes",
+        "app-shell.rtl-bdi-and-reduced-motion"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.rtl",
+        "app-shell.quality.bdi-id-isolation",
+        "app-shell.quality.relative-time"
+      ],
+      "content": {
+        "blurb": "Selecting Arabic mirrors #host with dir='rtl' while keeping IDs isolated inside <bdi>. Nodes & connection shows 6-step sync progress, batch Conflicts with Undo, and Backups.",
+        "environment": { "locale": "ar", "direction": "rtl", "theme": "dark" },
+        "pack": "campus",
+        "width": 1280,
+        "state": { "dest": "settings:pilot", "viewer": "MO" }
+      },
+      "expect": [
+        "#host carries dir='rtl', Time Machine bar stays hidden inside Settings, and Restoring auto/LTR restores dir='ltr'."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.phone-tabbar-and-push",
+      "name": "Phone bottom rail tab bar & push sheets",
+      "group": "Responsive & Offline",
+      "surface": "phone-shell",
+      "decisionIds": ["C7", "S4"],
+      "sourceCaseIds": [
+        "app-shell.phone-bottom-tabbar-and-push"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.reflow",
+        "app-shell.quality.targets"
+      ],
+      "content": {
+        "blurb": "At <= 640px, the rail moves to a full-width horizontally scrollable bottom tab bar with edge fade, and drill-down views use full-width push pages with Back rows.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "clinic",
+        "width": 390,
+        "state": { "dest": "settings:profile", "viewer": "DR" }
+      },
+      "expect": [
+        "All interactive targets maintain >= 44px touch area on coarse pointers and push views always expose an accessible Back row."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.workshop-and-offline-bundle",
+      "name": "Workshop authoring & offline standalone boot",
+      "group": "Responsive & Offline",
+      "surface": "standalone-offline",
+      "decisionIds": ["L15", "L18", "HLP-0002"],
+      "sourceCaseIds": [
+        "app-shell.workshop-layout-builder",
+        "app-shell.standalone-offline-boot",
+        "app-shell.operations-and-scoped-roles"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.performance.standalone-offline-boot",
+        "app-shell.quality.themes"
+      ],
+      "content": {
+        "blurb": "Opening handoff/index.standalone.html over file:// with networking disabled boots window.HL and window.HLUI in one inlined bundle with zero network requests and zero errors.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "light" },
+        "pack": "legal",
+        "width": 1440,
+        "state": { "dest": "home", "viewer": "PTN" }
+      },
+      "expect": [
+        "window.HL.bundled === true, window.HLUI.ready === true, Workshop distinguishes Author vs Arrange tiers, and offline WebLLM shows honest unavailability."
+      ]
+    },
+    {
+      "id": "app-shell.rev7.pane-resize-handles",
+      "name": "Pane resize handles",
+      "group": "Core rev 7 shell",
+      "surface": "home",
+      "decisionIds": ["DES-0008", "ADR-0200"],
+      "sourceCaseIds": [
+        "app-shell.pane-resize-handles",
+        "app-shell.eight-pane-frame"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.keyboard",
+        "app-shell.quality.focus"
+      ],
+      "content": {
+        "blurb": "Each present pane edge carries the prototype's resize handle: the rail and Start sidebar on their inline-end edge, the docked End panel on its inline-start edge, the Bottom panel on its block-start edge. Drag, arrows, Home, End and double-click resize within the pane's budgets; the rail folds to icons below 150px.",
+        "environment": { "locale": "en-US", "direction": "ltr", "theme": "dark" },
+        "pack": "facilities",
+        "width": 1440,
+        "state": { "dest": "home", "viewer": "MO", "panel": true }
+      },
+      "expect": [
+        "Four role=separator handles with aria-orientation, aria-label (Resize the rail / start sidebar / end panel / bottom panel), aria-valuemin, aria-valuemax and aria-valuenow from the budgets (rail 180-360, Start sidebar 200-440, End panel 320-900, Bottom panel 120-520), tabindex 0 and the tooltip 'Drag to resize · double-click to reset'.",
+        "Arrows step 16px (64px with Shift); Home folds the rail to the 64px compact rail and takes every other pane to its min; End takes each pane to its max, a folded rail unfolding at 360; Enter and double-click reset to the default (236, 260, 480, 220). Every size is clamped to the pane's budgets, the rail's 180-360 applying only while it is expanded, and reported to the host through onPaneResize.",
+        "Dragging the labelled rail below 150px folds it to the compact rail (railLabels false); an overlay End panel and a phone width (<= 640px) show no handle."
+      ]
+    }
+  ]
+}

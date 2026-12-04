@@ -18,7 +18,7 @@ using Harborline.Kernel.Core;
 namespace Harborline.Foundation.Forms.Engine;
 
 /// <summary>Coordinates tenant-scoped form rendering, validation, submission, projection delivery, and recovery.</summary>
-public sealed class FormEngine : IFormEngine
+public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
 {
     private readonly IFormExecutionContextProvider _contexts;
     private readonly Harborline.Foundation.Forms.IFormDefinitionStore _definitions;
@@ -157,6 +157,27 @@ public sealed class FormEngine : IFormEngine
             : null;
         using var evaluation = await EvaluateAsync(scope, definition, candidate, _clock.GetUtcNow(), FormAcceptedCommandReadings.Qualifies(definition, creationGate), cancellationToken).ConfigureAwait(false);
         return new Contract.ValidationResult { IsValid = evaluation.Errors.Count == 0, Errors = evaluation.Errors };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormCandidateAcceptance> AcceptAsync(
+        State.FormDefinitionId formId,
+        JsonDocument candidate,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        var scope = await RequiredScopeAsync(FormEngineAction.Validate, cancellationToken).ConfigureAwait(false);
+        State.FormDefinition definition;
+        try { definition = await LoadEffectiveAsync(scope, formId, cancellationToken).ConfigureAwait(false); }
+        catch (FormEngineNotFoundException)
+        {
+            return new(JsonDocument.Parse(candidate.RootElement.GetRawText()), Invalid(new Contract.ValidationError { JsonPointer = "", Message = "The form was not found.", Kind = Contract.ValidationErrorKind.NotFound, Code = "form.engine.not-found" }));
+        }
+
+        using var evaluation = await EvaluateAsync(scope, definition, candidate, _clock.GetUtcNow(), acceptsStagedAttachments: false, cancellationToken).ConfigureAwait(false);
+        return new(
+            JsonDocument.Parse(evaluation.AcceptedCandidate.RootElement.GetRawText()),
+            new Contract.ValidationResult { IsValid = evaluation.Errors.Count == 0, Errors = evaluation.Errors });
     }
 
     /// <inheritdoc />

@@ -427,7 +427,7 @@ public enum FormAcceptedCommandRevocationReason
 
 /// <summary>One revocation that affects an accepted command: of its submitter's authority in its tenant, or of the tenant.</summary>
 /// <param name="Reason">Why the revocation was made.</param>
-/// <param name="RevokedAt">The revocation's host-clock audit timestamp; not fence-order evidence for revision-22 hosts.</param>
+/// <param name="RevokedAt">The revocation's host-clock audit timestamp; not fence-order evidence.</param>
 public sealed record FormAcceptedCommandRevocation(FormAcceptedCommandRevocationReason Reason, DateTimeOffset RevokedAt);
 
 /// <summary>One claimed accepted command whose revocations the host is asked about.</summary>
@@ -448,9 +448,7 @@ public sealed record FormAcceptedCommandRevocationQuery(TenantId Tenant, string 
 /// Any undo is a separately authorized amend or delete. Ordinary revocations do not re-decide an accepted command.
 /// For a conforming host the revocation branch of resumed-claim quarantine is unreachable; binding-failure and
 /// Records-refusal quarantine remain applicable.
-/// The compatibility consumer still ignores ordinary rows and filters returned revocations by RevokedAt at or before
-/// the claim instant: it refuses a newly claimed command or quarantines a resumed claim. That filter is not proof of
-/// fence order. A missing or failing lookup leaves the claimed command pending for retry.
+/// A missing, separate, legacy-only or failing lookup leaves the claimed command pending for retry without delivery.
 /// </summary>
 public interface IFormAcceptedCommandRevocations
 {
@@ -623,8 +621,8 @@ internal sealed class FormAcceptedCommandExecution(
             return FormAcceptedCommandRun.Settled;
         }
 
-        // Legacy lookups apply the compatibility cutoff. A fence lookup reads the retained decision even when
-        // its audit clock is ahead of the claim. A resumed claim may already have committed the Records effect.
+        // Only this claim store's retained fence decision is evidence. Its audit clock is not order.
+        // A resumed claim may already have committed the Records effect.
         string? revoked;
         try
         {
@@ -717,49 +715,23 @@ internal sealed class FormAcceptedCommandExecution(
     private async ValueTask<string?> RevocationRefusalAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
         FormAcceptedRecordCommand claimed, CancellationToken cancellationToken)
     {
-        var lookup = revocations ?? throw new InvalidOperationException("Claim execution requires a revocation lookup.");
-        var query = new FormAcceptedCommandRevocationQuery(row.Tenant, row.ActorId, claimed);
-        var fence = lookup as IFormAcceptedCommandFenceStore ?? submissions as IFormAcceptedCommandFenceStore;
-        if (fence is not null)
+        if (revocations is not IFormAcceptedCommandFenceStore fence || !ReferenceEquals(fence, commands))
+            throw new InvalidOperationException("Claim execution requires the claiming store's retained fence decision.");
+
+        // Bind the lookup to the durable claim for this delivery row. Hosts can return detached copies of the
+        // evidence, so compare snapshot contents instead of ReadOnlyMemory identity.
+        var retained = await commands.GetAcceptedCommandAsync(row.Tenant, row.OutboxId, cancellationToken).ConfigureAwait(false);
+        if (retained is null || !retained.MatchesRetainedClaim(claimed))
+            throw new InvalidOperationException("The fence lookup requires the exact retained claim and its evidence.");
+
+        var winners = await fence.FindAsync(new(row.Tenant, row.ActorId, claimed), cancellationToken).ConfigureAwait(false);
+        if (winners.Count == 0) return null;
+        if (winners.Count == 1)
         {
-            // Bind the lookup to the durable claim for this delivery row. Hosts can return detached copies of the
-            // evidence, so compare snapshot contents instead of ReadOnlyMemory identity.
-            var retained = await commands.GetAcceptedCommandAsync(row.Tenant, row.OutboxId, cancellationToken).ConfigureAwait(false);
-            if (retained is null || !retained.MatchesRetainedClaim(claimed))
-                throw new InvalidOperationException("The fence lookup requires the exact retained claim and its evidence.");
-
-            var winners = await fence.FindAsync(query, cancellationToken).ConfigureAwait(false);
-            // A separate lookup's empty list cannot attest to a decision made by the claiming store.
-            if (winners.Count == 0 && !ReferenceEquals(fence, commands))
-                throw new InvalidOperationException();
-            var refusal = RevocationRefusal(winners, legacyClaimInstant: null);
-            if (refusal is not null || ReferenceEquals(lookup, fence)) return refusal;
+            if (winners[0].Reason == FormAcceptedCommandRevocationReason.Compromise) return FormAcceptedCommandAuthority.RevokedForCompromise;
+            if (winners[0].Reason == FormAcceptedCommandRevocationReason.TenantSuspension) return FormAcceptedCommandAuthority.RevokedForTenantSuspension;
         }
-
-        // An explicit legacy lookup still applies compatibility rules, including when a built-in store
-        // has already confirmed the retained fence decision.
-        var claimedAt = claimed.StateChangedAt ?? throw new InvalidOperationException("A claimed command carries its claim instant.");
-        var found = await lookup.FindAsync(query, cancellationToken).ConfigureAwait(false);
-        return RevocationRefusal(found, claimedAt);
-    }
-
-    private static string? RevocationRefusal(IReadOnlyList<FormAcceptedCommandRevocation> found, DateTimeOffset? legacyClaimInstant)
-    {
-        // A malformed row cannot authorize delivery or mask a known refusal. Only legacy lookups use audit times.
-        var hasUndefinedReason = found.Any(revocation => !Enum.IsDefined(revocation.Reason));
-        var candidates = found.Where(revocation =>
-            revocation.Reason is FormAcceptedCommandRevocationReason.Compromise or FormAcceptedCommandRevocationReason.TenantSuspension);
-        var first = (legacyClaimInstant is { } claimedAt
-            ? candidates.Where(revocation => revocation.RevokedAt <= claimedAt).OrderBy(revocation => revocation.RevokedAt)
-            : candidates).FirstOrDefault();
-        if (first is not null)
-            return first.Reason == FormAcceptedCommandRevocationReason.Compromise
-                ? FormAcceptedCommandAuthority.RevokedForCompromise
-                : FormAcceptedCommandAuthority.RevokedForTenantSuspension;
-
-        if (hasUndefinedReason || (legacyClaimInstant is null && found.Count > 0))
-            throw new InvalidOperationException("The lookup returned no usable revocation decision.");
-        return null;
+        throw new InvalidOperationException("The lookup returned no usable retained revocation decision.");
     }
 
     private async ValueTask<FormAcceptedCommandRun> RefuseAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
