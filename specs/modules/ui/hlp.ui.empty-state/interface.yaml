@@ -25,6 +25,7 @@
     {"id": "empty-state.description"}, {"id": "empty-state.no-description"}, {"id": "empty-state.action"},
     {"id": "empty-state.no-action"}, {"id": "empty-state.action-any-variant"}, {"id": "empty-state.decorative-icon"},
     {"id": "empty-state.native-button"}, {"id": "empty-state.host-attributes"}, {"id": "empty-state.invalid-title"},
-    {"id": "empty-state.incomplete-action"}, {"id": "empty-state.projection-equivalence"}
+    {"id": "empty-state.incomplete-action"}, {"id": "empty-state.projection-equivalence"},
+    {"id": "empty-state.markup"}
   ]
 }

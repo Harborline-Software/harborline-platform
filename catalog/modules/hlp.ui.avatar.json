@@ -1,0 +1,55 @@
+{
+  "moduleId": "hlp.ui.avatar",
+  "module": {
+    "interface": {
+      "path": "specs/modules/ui/hlp.ui.avatar/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "non-interactive-component",
+    "presentation": {
+      "disposition": "visual"
+    },
+    "qualityProfile": {
+      "path": "specs/modules/ui/hlp.ui.avatar/quality.yaml",
+      "revision": 1
+    },
+    "owner": "platform-ui",
+    "dependencies": [],
+    "status": "gap-implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "grapheme initials, image-error fallback and presence geometry repeated by every place that shows a person",
+        "presence colours, the xl ring, decorative hiding and reduced motion drifting between React and Blazor"
+      ]
+    },
+    "projections": {
+      "react": {
+        "role": "adapter",
+        "seam": "ui.avatar.framework",
+        "path": "projections/react/ui/hlp.ui.avatar",
+        "status": "conformant",
+        "packageContribution": "@harborline-software/ui-react",
+        "conformanceRunner": "conformance/hlp.ui.avatar/runners/run-shared.mjs"
+      },
+      "blazor": {
+        "role": "adapter",
+        "seam": "ui.avatar.framework",
+        "path": "projections/blazor/ui/hlp.ui.avatar",
+        "status": "conformant",
+        "packageContribution": "Harborline.UIAdapters.Blazor",
+        "conformanceRunner": "conformance/hlp.ui.avatar/runners/run-shared.mjs"
+      }
+    }
+  },
+  "seams": {
+    "ui.avatar.framework": {
+      "status": "conformant",
+      "adapters": [
+        "react",
+        "blazor"
+      ]
+    }
+  }
+}

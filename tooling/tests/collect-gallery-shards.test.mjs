@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
 import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import test from 'node:test'
@@ -58,4 +59,20 @@ test('CI runs the headless gate beside the gallery shards, and verify needs all 
   assert.match(verify, /node tooling\/run-base-policy\.mjs aggregate\n\s+else\n\s+node tooling\/verify-ci-lanes\.mjs/)
   const validate = readFileSync(resolve(root, '.github/workflows/validate.yml'), 'utf8')
   assert.doesNotMatch(validate, /run-phase-4-gate|run-gallery-gate/, 'one copy of the gate only')
+})
+
+test('collector reports a missing TypeScript dependency without a fabricated status', () => {
+  const empty = mkdtempSync(join(tmpdir(), 'collect-no-typescript-'))
+  try {
+    const loader = join(empty, 'block-typescript.mjs')
+    writeFileSync(loader, `export async function resolve(specifier, context, next) {
+  if (specifier === 'typescript') { const error = new Error("Cannot find package 'typescript'"); error.code = 'ERR_MODULE_NOT_FOUND'; throw error }
+  return next(specifier, context)
+}
+`)
+    const run = spawnSync(process.execPath, ['tooling/collect-gallery-shards.mjs', empty], {cwd: root, encoding: 'utf8', env: {...process.env, NODE_OPTIONS: `--experimental-loader=${pathToFileURL(loader).href}`}})
+    assert.equal(run.status, 1)
+    assert.match(run.stderr, /ERR_MODULE_NOT_FOUND[\s\S]*typescript|typescript[\s\S]*ERR_MODULE_NOT_FOUND/)
+    assert.doesNotMatch(run.stderr, /status undefined: no failure text/)
+  } finally { rmSync(empty, {recursive: true, force: true}) }
 })

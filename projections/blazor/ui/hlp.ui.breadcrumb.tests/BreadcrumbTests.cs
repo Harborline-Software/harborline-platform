@@ -8,6 +8,15 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class BreadcrumbTests : BunitContext
 {
+    [Theory]
+    [InlineData("javascript:void(0)")][InlineData("//example.invalid/")][InlineData("data:text/html,x")][InlineData("vbscript:msgbox(1)")][InlineData(" /safe")][InlineData("/\\evil")][InlineData("/bad\npath")][InlineData("https://")]
+    public void UnsafeBreadcrumbIsText(string href)
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, [new("a", "Unsafe", href), new("b", "Current")]));
+        Assert.Empty(cut.FindAll("a"));
+        Assert.Equal("Unsafe", cut.Find(".hl-breadcrumb__text").TextContent);
+    }
+
     private static readonly IReadOnlyList<HarborlineBreadcrumbItem> Items =
     [
         new("home", "Home", "/"),
@@ -64,6 +73,14 @@ public sealed class BreadcrumbTests : BunitContext
         return items;
     }
 
+    [Theory]
+    [InlineData("/path")][InlineData("./path")][InlineData("../path")][InlineData("?q=1")][InlineData("#section")][InlineData("http://example.invalid/a")][InlineData("https://example.invalid/a")]
+    public void AllowedBreadcrumbRemainsALink(string href)
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, [new("a", "Safe", href), new("b", "Current")]));
+        Assert.Equal(href, cut.Find("a").GetAttribute("href"));
+    }
+
     [Fact]
     public void OrderedTrailInfersCurrentAndPreservesHostAttributes()
     {
@@ -79,6 +96,27 @@ public sealed class BreadcrumbTests : BunitContext
         Assert.Equal(2, cut.FindAll(".hl-breadcrumb__separator").Count);
         Assert.Contains("consumer", cut.Find("nav").ClassList);
         Assert.Equal("rtl", cut.Find("nav").GetAttribute("dir"));
+    }
+
+    // T-1317 parity with the React projection: no consumer style means no style attribute at all,
+    // and the default divider icon is hidden and unfocusable as React draws it.
+    [Fact]
+    public void WithoutAConsumerStyleTheLandmarkCarriesNoStyleAttribute()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items));
+        Assert.False(cut.Find("nav").HasAttribute("style"));
+
+        var styled = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items).Add(x => x.Style, "color: red"));
+        Assert.Equal("color: red", styled.Find("nav").GetAttribute("style"));
+    }
+
+    [Fact]
+    public void TheDefaultDividerIconIsHiddenAndUnfocusable()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items));
+        var icon = cut.Find(".hl-breadcrumb__separator-icon");
+        Assert.Equal("true", icon.GetAttribute("aria-hidden"));
+        Assert.Equal("false", icon.GetAttribute("focusable"));
     }
 
     // Ticket 124: an empty trail is a refusal to render, so there is no landmark, no list and no
@@ -98,6 +136,24 @@ public sealed class BreadcrumbTests : BunitContext
         Assert.Empty(cut.FindAll("ol"));
     }
 
+    [Fact]
+    public void ABlankAccessibleLabelFallsBackToBreadcrumb()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items).Add(x => x.AccessibleLabel, "   "));
+        Assert.Equal("Breadcrumb", cut.Find("nav").GetAttribute("aria-label"));
+        var trimmed = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, Items).Add(x => x.AccessibleLabel, "  Location  "));
+        Assert.Equal("Location", trimmed.Find("nav").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void EmptyTrailRendersNothingEvenWithALeadingSlot()
+    {
+        var cut = Render<HarborlineBreadcrumb>(p => p
+            .Add(x => x.Items, Array.Empty<HarborlineBreadcrumbItem>())
+            .Add(x => x.Leading, (RenderFragment)(b => b.AddContent(0, "Acme"))));
+        Assert.Empty(cut.Markup.Trim());
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.breadcrumb")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.breadcrumb", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
@@ -111,7 +167,10 @@ public sealed class BreadcrumbTests : BunitContext
             Assert.StartsWith("breadcrumb.", id);
 
             var expected = fixture.GetProperty("expected");
-            var cut = Render<HarborlineBreadcrumb>(p => p.Add(x => x.Items, ItemsOf(fixture)));
+            var leading = fixture.GetProperty("input").TryGetProperty("leading", out var declaredLeading) ? declaredLeading.GetString() : null;
+            var cut = Render<HarborlineBreadcrumb>(p => p
+                .Add(x => x.Items, ItemsOf(fixture))
+                .Add(x => x.Leading, leading is null ? null : (RenderFragment)(b => { b.OpenElement(0, "b"); b.AddContent(1, leading); b.CloseElement(); })));
 
             if (expected.TryGetProperty("rendered", out var rendered) && !rendered.GetBoolean())
             {
@@ -126,6 +185,24 @@ public sealed class BreadcrumbTests : BunitContext
             }
 
             Assert.Equal("page", cut.Find("[aria-current=page]").GetAttribute("aria-current"));
+
+            if (id == "breadcrumb.leading")
+            {
+                var slot = cut.Find($".{expected.GetProperty("leadingClass").GetString()}");
+                Assert.Equal(expected.GetProperty("leadingText").GetString(), slot.TextContent);
+                Assert.Contains(expected.GetProperty("rootClass").GetString()!, cut.Find("nav").ClassList);
+                Assert.Equal("OL", slot.NextElementSibling?.TagName);
+                Assert.Null(slot.Closest("li"));
+                Assert.Equal(expected.GetProperty("listItems").GetInt32(), cut.FindAll("li").Count);
+                Assert.Equal(expected.GetProperty("current").GetString(), cut.Find("[aria-current=page]").TextContent);
+                return;
+            }
+            if (id == "breadcrumb.leading-absent")
+            {
+                Assert.Equal(expected.GetProperty("leadingElements").GetInt32(), cut.FindAll(".hl-breadcrumb__leading").Count);
+                Assert.Equal(expected.GetProperty("rootHasLeadingClass").GetBoolean(), cut.Find("nav").ClassList.Contains(expected.GetProperty("rootClass").GetString()!));
+                return;
+            }
 
             if (id != "breadcrumb.current-class") return;
             Assert.Equal(Classes(expected, "currentClasses"), cut.Find("[aria-current=page]").ClassList);

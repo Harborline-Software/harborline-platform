@@ -1,3 +1,36 @@
 import { resolve } from 'node:path'
 const aggregateRoot = resolve(import.meta.dirname, '../hlp.ui.button')
-export default { resolve: { alias: { '@harborline-platform/hlp.ui.rule-authoring': resolve(aggregateRoot, '../hlp.ui.rule-authoring/src/index.ts'), '@harborline-platform/hlp.ui.button': resolve(aggregateRoot, 'src/Button.tsx'), '@harborline-software/rule-authoring': resolve(aggregateRoot, '../../../typescript/foundation/hlp.foundation.rule-authoring/src/index.ts'), '@harborline-software/rule-engine': resolve(aggregateRoot, '../../../typescript/foundation/hlp.foundation.rule-runtime/src/index.ts'), '@harborline-platform/hlp.ui.default-strings': resolve(aggregateRoot, '../hlp.ui.default-strings/src/index.ts'), '@harborline-platform/hlp.ui.locale-provider': resolve(aggregateRoot, '../hlp.ui.locale-provider/src/index.ts'), react: resolve(aggregateRoot, 'node_modules/react'), 'react-dom': resolve(aggregateRoot, 'node_modules/react-dom'), '@testing-library/react': resolve(aggregateRoot, 'node_modules/@testing-library/react'), '@testing-library/jest-dom': resolve(aggregateRoot, 'node_modules/@testing-library/jest-dom'), '@harborline-platform/hlp.ui.app-layout': resolve('../hlp.ui.app-layout/src/index.ts') } }, test: { globals: true, environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false } }
+const ui = (module: string, entry = 'src/index.ts') => resolve(import.meta.dirname, `../${module}/${entry}`)
+export default { resolve: { alias: {
+  '@harborline-platform/hlp.ui.rule-authoring': resolve(aggregateRoot, '../hlp.ui.rule-authoring/src/index.ts'),
+  '@harborline-platform/hlp.ui.button': resolve(aggregateRoot, 'src/Button.tsx'),
+  '@harborline-software/rule-authoring': resolve(aggregateRoot, '../../../typescript/foundation/hlp.foundation.rule-authoring/src/index.ts'),
+  '@harborline-software/rule-engine': resolve(aggregateRoot, '../../../typescript/foundation/hlp.foundation.rule-runtime/src/index.ts'),
+  '@harborline-platform/hlp.ui.default-strings': resolve(aggregateRoot, '../hlp.ui.default-strings/src/index.ts'),
+  '@harborline-platform/hlp.ui.locale-provider': resolve(aggregateRoot, '../hlp.ui.locale-provider/src/index.ts'),
+  // T-1317 G1: the capture surface renders through SchemaForm and its controls.
+  '@harborline-platform/hlp.ui.schema-form': ui('hlp.ui.schema-form'),
+  '@harborline-platform/hlp.ui.form-view': ui('hlp.ui.form-view'),
+  '@harborline-platform/hlp.ui.form-field-context': ui('hlp.ui.form-field', 'src/FormFieldContext.tsx'),
+  '@harborline-platform/hlp.ui.form-field': ui('hlp.ui.form-field'),
+  '@harborline-platform/hlp.ui.input': ui('hlp.ui.input'),
+  '@harborline-platform/hlp.ui.text-box': ui('hlp.ui.text-box'),
+  '@harborline-platform/hlp.ui.text-area': ui('hlp.ui.text-area'),
+  '@harborline-platform/hlp.ui.select-field': ui('hlp.ui.select-field'),
+  '@harborline-platform/hlp.ui.check-box': ui('hlp.ui.check-box'),
+  '@harborline-platform/hlp.ui.radio-group': ui('hlp.ui.radio-group'),
+  '@harborline-platform/hlp.ui.switch': ui('hlp.ui.switch'),
+  '@harborline-platform/hlp.ui.date-field': ui('hlp.ui.date-field'),
+  '@harborline-platform/hlp.ui.date-time-field': ui('hlp.ui.date-time-field'),
+  '@harborline-platform/hlp.ui.number-field': ui('hlp.ui.number-field'),
+  '@harborline-platform/hlp.ui.numeric-text-box': ui('hlp.ui.numeric-text-box'),
+  '@harborline-platform/hlp.ui.cn': ui('hlp.ui.cn'),
+  '@harborline-platform/hlp.ui.use-can-show-master-detail': ui('hlp.ui.use-can-show-master-detail'),
+  '@harborline-platform/hlp.ui.use-media-query': ui('hlp.ui.use-media-query'),
+  react: resolve(aggregateRoot, 'node_modules/react'), 'react-dom': resolve(aggregateRoot, 'node_modules/react-dom'),
+  '@testing-library/react': resolve(aggregateRoot, 'node_modules/@testing-library/react'),
+  '@testing-library/jest-dom': resolve(aggregateRoot, 'node_modules/@testing-library/jest-dom'),
+  clsx: resolve(aggregateRoot, 'node_modules/clsx'),
+  'tailwind-merge': resolve(aggregateRoot, 'node_modules/tailwind-merge'),
+  '@harborline-platform/hlp.ui.app-layout': resolve('../hlp.ui.app-layout/src/index.ts'),
+} }, test: { globals: true, environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false } }

@@ -5,39 +5,45 @@
   "scenarios": [
     {
       "scenarioId": "chip.defaults",
-      "sha256": "e743dc68c3a49e43c56b1e95813f06016dd94d9512896e40ccc96c357232b32c",
-      "bytes": 9488,
-      "artifact": "../baselines/sha256/e743dc68c3a49e43c56b1e95813f06016dd94d9512896e40ccc96c357232b32c.png"
+      "sha256": "9c51bac1f577c5ae1bf92403ecb13d03308ea26361546ae581b96b0fba664d3a",
+      "bytes": 19181,
+      "artifact": "../baselines/sha256/9c51bac1f577c5ae1bf92403ecb13d03308ea26361546ae581b96b0fba664d3a.png"
     },
     {
       "scenarioId": "chip.interactions",
-      "sha256": "abb7a33e7c6544af12080f493bc2dae8ae5f5aecb2d93ab69702bf2a147e53c4",
-      "bytes": 10558,
-      "artifact": "../baselines/sha256/abb7a33e7c6544af12080f493bc2dae8ae5f5aecb2d93ab69702bf2a147e53c4.png"
+      "sha256": "7d4017014341c4c50224d62d261059ac9b64e90e4769b63368038625974c496f",
+      "bytes": 19887,
+      "artifact": "../baselines/sha256/7d4017014341c4c50224d62d261059ac9b64e90e4769b63368038625974c496f.png"
     },
     {
       "scenarioId": "chip.locale-ar",
-      "sha256": "44120b092ee4f6221d77f87e01aff2269d6879970d6ea814aa0da37418ed8ce8",
-      "bytes": 9995,
-      "artifact": "../baselines/sha256/44120b092ee4f6221d77f87e01aff2269d6879970d6ea814aa0da37418ed8ce8.png"
+      "sha256": "6b1e847fbc277a17fd3efb3259546d36b19451a4a7671f5e3dcbfc96b0a9ce77",
+      "bytes": 19642,
+      "artifact": "../baselines/sha256/6b1e847fbc277a17fd3efb3259546d36b19451a4a7671f5e3dcbfc96b0a9ce77.png"
     },
     {
       "scenarioId": "chip.invalid",
-      "sha256": "e743dc68c3a49e43c56b1e95813f06016dd94d9512896e40ccc96c357232b32c",
-      "bytes": 9488,
-      "artifact": "../baselines/sha256/e743dc68c3a49e43c56b1e95813f06016dd94d9512896e40ccc96c357232b32c.png"
+      "sha256": "9c51bac1f577c5ae1bf92403ecb13d03308ea26361546ae581b96b0fba664d3a",
+      "bytes": 19181,
+      "artifact": "../baselines/sha256/9c51bac1f577c5ae1bf92403ecb13d03308ea26361546ae581b96b0fba664d3a.png"
     },
     {
       "scenarioId": "chip.theme-light",
-      "sha256": "e743dc68c3a49e43c56b1e95813f06016dd94d9512896e40ccc96c357232b32c",
-      "bytes": 9488,
-      "artifact": "../baselines/sha256/e743dc68c3a49e43c56b1e95813f06016dd94d9512896e40ccc96c357232b32c.png"
+      "sha256": "9c51bac1f577c5ae1bf92403ecb13d03308ea26361546ae581b96b0fba664d3a",
+      "bytes": 19181,
+      "artifact": "../baselines/sha256/9c51bac1f577c5ae1bf92403ecb13d03308ea26361546ae581b96b0fba664d3a.png"
     },
     {
       "scenarioId": "chip.theme-dark",
-      "sha256": "4bfcb971218df58f285d78bb46ea91fb3c2245121dcb56e9488211ab7231e734",
-      "bytes": 10020,
-      "artifact": "../baselines/sha256/4bfcb971218df58f285d78bb46ea91fb3c2245121dcb56e9488211ab7231e734.png"
+      "sha256": "c60b4110ad872152f8b09b1e340290c9b8b5146a7e90ea09fce46ebfba1c30d2",
+      "bytes": 19280,
+      "artifact": "../baselines/sha256/c60b4110ad872152f8b09b1e340290c9b8b5146a7e90ea09fce46ebfba1c30d2.png"
+    },
+    {
+      "scenarioId": "chip.content",
+      "sha256": "44009982023c004bdb0d034b5dd18501334f7b531c30350224a3edf0ccede645",
+      "bytes": 16094,
+      "artifact": "../baselines/sha256/44009982023c004bdb0d034b5dd18501334f7b531c30350224a3edf0ccede645.png"
     }
   ]
 }

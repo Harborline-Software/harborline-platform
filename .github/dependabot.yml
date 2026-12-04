@@ -27,6 +27,21 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+  # The React gallery is its own pnpm project; the root entry does not reach it.
+  - package-ecosystem: "npm"
+    directory: "/gallery/projections/react"
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      storybook:
+        patterns: ["storybook", "@storybook/*"]
+      minor-and-patch:
+        update-types: ["minor", "patch"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

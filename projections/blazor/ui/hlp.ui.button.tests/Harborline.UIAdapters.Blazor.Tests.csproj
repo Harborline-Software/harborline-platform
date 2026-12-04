@@ -54,6 +54,7 @@
     <Compile Include="../hlp.ui.icon-button.tests/**/*.cs" Link="Buttons/IconButton/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.separator.tests/**/*.cs" Link="Layout/Separator/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.breadcrumb.tests/**/*.cs" Link="Navigation/Breadcrumb/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.tabs.tests/**/*.cs" Link="Navigation/Tabs/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.check-box.tests/**/*.cs" Link="Forms/CheckBox/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.collapsible.tests/**/*.cs" Link="Layout/Collapsible/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.locale-provider.tests/**/*.cs" Link="Localization/%(Filename)%(Extension)" />
@@ -74,6 +75,8 @@
     <Compile Include="../hlp.ui.window.tests/**/*.cs" Link="Layout/Window/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.alert.tests/**/*.cs" Link="Feedback/Alert/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.badge.tests/**/*.cs" Link="DataDisplay/Badge/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.avatar.tests/**/*.cs" Link="DataDisplay/Avatar/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.stat.tests/**/*.cs" Link="DataDisplay/Stat/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.data-export-button.tests/**/*.cs" Link="Buttons/DataExport/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.spinner.tests/**/*.cs" Link="Feedback/Spinner/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.use-scroll-affordance.tests/**/*.cs" Link="Browser/ScrollAffordance/%(Filename)%(Extension)" />
@@ -81,6 +84,7 @@
     <Compile Include="../hlp.ui.activity-log.tests/**/*.cs" Link="Navigation/ActivityLog/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chip.tests/**/*.cs" Link="Feedback/Chip/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.conversation-list.tests/**/*.cs" Link="AI/ConversationList/%(Filename)%(Extension)" />
+    <RazorComponent Include="../hlp.ui.conversation-list.tests/**/*.razor" Link="AI/ConversationList/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.guarded-control.tests/**/*.cs" Link="Buttons/GuardedControl/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.input.tests/**/*.cs" Link="Forms/Input/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.layers-rail.tests/**/*.cs" Link="Navigation/LayersRail/%(Filename)%(Extension)" />
@@ -98,6 +102,7 @@
     <Compile Include="../hlp.ui.app-shell.tests/**/*.cs" Link="Layout/AppShell/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.detail-panel.tests/**/*.cs" Link="Layout/DetailPanel/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chart.tests/**/*.cs" Link="DataDisplay/Chart/%(Filename)%(Extension)" />
+    <Compile Include="../hlp.ui.waffle-chart.tests/**/*.cs" Link="DataDisplay/WaffleChart/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.numeric-text-box.tests/**/*.cs" Link="Forms/NumericTextBox/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.chat.tests/**/*.cs" Link="AI/Chat/%(Filename)%(Extension)" />
     <Compile Include="../hlp.ui.gantt.tests/**/*.cs" Link="Scheduling/Gantt/%(Filename)%(Extension)" />
