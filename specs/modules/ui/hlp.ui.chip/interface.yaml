@@ -34,7 +34,7 @@
     "Text, decorative icon, and decorative avatar remain distinguishable without adding an independent accessible name.",
     "Fill mode, theme color, size, and rounding are independent style axes with deterministic defaults.",
     "RTL changes logical spacing only and does not reverse selection or removal semantics.",
-    "An optional count is a nonnegative integer or nonblank string, rendered after the label with invariant spelling and included in the accessible name.",
+    "An optional count is a nonnegative integer or nonblank string, rendered after the label with invariant spelling and included in the accessible name. A React number or a Blazor float or double must be a safe integer from 0 through 9007199254740991 inclusive. Blazor native integral types and whole decimals retain their exact invariant digits. Use a string to carry larger exact digits across projections.",
     "Counts on outline and flat chips use the muted foreground; solid counts inherit the label foreground."
   ],
   "errors": [
@@ -44,7 +44,7 @@
     },
     {
       "code": "invalid-count",
-      "when": "The count is negative, fractional, non-finite, or a blank string."
+      "when": "The count is negative, fractional, non-finite, an unsafe binary number, or a blank string."
     }
   ],
   "performance": {
@@ -98,6 +98,12 @@
     },
     {
       "id": "chip.count-string"
+    },
+    {
+      "id": "chip.count-max-safe-integer"
+    },
+    {
+      "id": "chip.count-exact-quoted-digits"
     },
     {
       "id": "chip.invalid-count"

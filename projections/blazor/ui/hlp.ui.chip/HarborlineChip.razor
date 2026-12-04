@@ -69,16 +69,9 @@ else
    return exact < 0 || decimal.Truncate(exact) != exact ? throw new InvalidOperationException("invalid-count") : exact.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
   if (count is not (float or double)) throw new InvalidOperationException("invalid-count");
   var number = Convert.ToDouble(count, System.Globalization.CultureInfo.InvariantCulture);
-  if (!double.IsFinite(number) || number < 0 || Math.Truncate(number) != number) throw new InvalidOperationException("invalid-count");
-  if (number == 0) return "0";
-  var value = number.ToString("G", System.Globalization.CultureInfo.InvariantCulture);
-  var marker = value.IndexOfAny(['e','E']);
-  if (marker < 0) return value;
-  var digits = value[..marker].Replace(".", "", StringComparison.Ordinal);
-  var exponent = int.Parse(value[(marker+1)..], System.Globalization.CultureInfo.InvariantCulture);
-  var point = exponent + 1;
-  if (point is > 0 and <= 21) return point >= digits.Length ? digits + new string('0', point - digits.Length) : digits.Insert(point, ".");
-  return (digits.Length == 1 ? digits : digits.Insert(1, ".")) + "e+" + exponent.ToString(System.Globalization.CultureInfo.InvariantCulture);
+  if (!double.IsFinite(number) || number < 0 || number > 9_007_199_254_740_991d || Math.Truncate(number) != number)
+   throw new InvalidOperationException("invalid-count");
+  return ((long)number).ToString(null, System.Globalization.CultureInfo.InvariantCulture);
  }
  private async Task ToggleAsync(){if(Disabled)return;var next=!SelectedState;if(Selected is null)internalSelected=next;await SelectedChanged.InvokeAsync(next);}
  private async Task RemoveAsync(){if(!Disabled)await OnRemove.InvokeAsync();}

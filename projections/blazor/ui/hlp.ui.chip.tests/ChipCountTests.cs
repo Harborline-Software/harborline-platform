@@ -71,6 +71,14 @@ public sealed class ChipCountTests : BunitContext
   Assert.Equal("Open", cut.Find(".hl-chip__body").TextContent);
  }
  [Theory]
+ [InlineData(9007199254740992f)]
+ [InlineData(1e21f)]
+ public void UnsafeSinglePrecisionCountIsRejected(float count)
+ {
+  var error = Assert.Throws<InvalidOperationException>(() => Render<HarborlineChip>(p => p.Add(x => x.Text, "Open").Add(x => x.Count, count)));
+  Assert.Contains("invalid-count", error.Message);
+ }
+ [Theory]
  [InlineData(double.NaN)] [InlineData(double.PositiveInfinity)] [InlineData(double.NegativeInfinity)]
  public void NonFiniteCountIsRejected(double count)
  {

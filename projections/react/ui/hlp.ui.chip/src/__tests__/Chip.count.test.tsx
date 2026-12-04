@@ -17,7 +17,7 @@ it('keeps the label and count as the only flex items', () => {
   expect(Array.from(body.children, child => child.className)).toEqual(['hl-chip__text', 'hl-chip__count'])
 })
 // T-1303 acceptance 2–3: ticket literals are the oracle.
-it.each(['chip.count-number', 'chip.count-zero', 'chip.count-string'])('%s renders its fixture count and name', id => {
+it.each(['chip.count-number', 'chip.count-zero', 'chip.count-string', 'chip.count-max-safe-integer', 'chip.count-exact-quoted-digits'])('%s renders its fixture count and name', id => {
   const { input, expected } = fixture(sharedCases, id)
   if ((typeof input.count !== 'number' && typeof input.count !== 'string') || typeof expected.accessibleName !== 'string') throw new Error('invalid fixture')
   render(<Chip text="Open" count={input.count} />)

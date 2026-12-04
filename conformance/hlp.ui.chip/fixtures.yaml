@@ -195,11 +195,35 @@
       }
     },
     {
+      "id": "chip.count-max-safe-integer",
+      "input": {
+        "text": "Open",
+        "count": 9007199254740991
+      },
+      "expected": {
+        "text": "9007199254740991",
+        "accessibleName": "Open 9007199254740991"
+      }
+    },
+    {
+      "id": "chip.count-exact-quoted-digits",
+      "input": {
+        "text": "Open",
+        "count": "9007199254740993"
+      },
+      "expected": {
+        "text": "9007199254740993",
+        "accessibleName": "Open 9007199254740993"
+      }
+    },
+    {
       "id": "chip.invalid-count",
       "input": {
         "values": [
           -1,
           1.5,
+          9007199254740992,
+          1e21,
           "",
           "   "
         ]
