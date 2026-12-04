@@ -11,6 +11,25 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('repositions close controls when the strip resizes', () => {
+    let resize: (target: Element) => void = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      targets = new Set<Element>()
+      constructor(callback: ResizeObserverCallback) { resize = target => { if (this.targets.has(target)) callback([], this as unknown as ResizeObserver) } }
+      observe(target: Element) { this.targets.add(target) }
+      disconnect() { this.targets.clear() }
+    })
+    try {
+      const { container } = render(<Tabs items={items} label="Open tabs" leading={<span>Leading</span>} />)
+      const strip = container.querySelector<HTMLElement>('.hl-tabs__strip')!
+      const list = screen.getByRole('tablist')
+      const layer = container.querySelector<HTMLElement>('.hl-tabs__closes')!
+      vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0 } as DOMRect)
+      vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 30, width: 100, height: 30 } as DOMRect)
+      resize(strip)
+      expect(layer.style.top).toBe('30px')
+    } finally { vi.unstubAllGlobals() }
+  })
   it('does not reveal the selected tab when a strip slot changes', async () => {
     const { container } = render(<Tabs items={items} label="Open tabs" leading={<span>Leading</span>} trailing={<span>Trailing</span>} />)
     const list = screen.getByRole('tablist')

@@ -3,6 +3,28 @@ import { connect } from '../../projections/blazor/ui/hlp.ui.tabs/wwwroot/tabs.js
 
 afterEach(() => document.body.replaceChildren())
 
+it('repositions close controls when the strip resizes', () => {
+  let resize: (target: Element) => void = () => {}
+  vi.stubGlobal('ResizeObserver', class {
+    targets = new Set<Element>()
+    constructor(callback: ResizeObserverCallback) { resize = target => { if (this.targets.has(target)) callback([], this as unknown as ResizeObserver) } }
+    observe(target: Element) { this.targets.add(target) }
+    disconnect() { this.targets.clear() }
+  })
+  document.body.innerHTML = '<div class="strip"><div role="tablist"><button class="hl-tabs__tab" data-selected="true">Tasks</button></div><div class="hl-tabs__closes"></div></div>'
+  const strip = document.querySelector<HTMLElement>('.strip')!
+  const list = document.querySelector<HTMLElement>('[role=tablist]')!
+  const layer = document.querySelector<HTMLElement>('.hl-tabs__closes')!
+  vi.spyOn(strip, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0 } as DOMRect)
+  const bounds = vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 30 } as DOMRect)
+  const connection = connect(list)
+  try {
+    bounds.mockReturnValue({ left: 0, top: 30, width: 100, height: 30 } as DOMRect)
+    resize(strip)
+    expect(layer.style.top).toBe('30px')
+  } finally { connection.dispose(); vi.unstubAllGlobals() }
+})
+
 it('does not reveal the selected tab when a strip slot changes', async () => {
   document.body.innerHTML = '<div><div class="leading"></div><div role="tablist"><button class="hl-tabs__tab" data-selected="true">Tasks</button></div><div class="hl-tabs__closes"></div><div class="trailing"></div></div>'
   const list = document.querySelector<HTMLElement>('[role=tablist]')!

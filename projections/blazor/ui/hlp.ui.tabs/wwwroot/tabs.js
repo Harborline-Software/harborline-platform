@@ -77,6 +77,7 @@ export function connect(tablist) {
   changes.observe(tablist, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   if (tablist.nextElementSibling) changes.observe(tablist.nextElementSibling, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(tablist)
+  if (tablist.parentElement) resize?.observe(tablist.parentElement)
   tablist.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
   update()
   reveal(selected(), 'instant')

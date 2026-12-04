@@ -111,6 +111,7 @@ function watchOverflow(list: HTMLElement) {
   changes.observe(list, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   if (list.nextElementSibling) changes.observe(list.nextElementSibling, { childList: true, subtree: true, attributeFilter: ['data-selected', 'aria-orientation'] })
   resize?.observe(list)
+  if (list.parentElement) resize?.observe(list.parentElement)
   list.querySelectorAll('.hl-tabs__tab').forEach(tab => resize?.observe(tab))
   update()
   reveal(selected(), 'instant')
