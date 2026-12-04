@@ -198,6 +198,44 @@
         "footer": []
       },
       "interaction": "pointer"
+    },
+    {
+      "id": "rule-authoring.field-presets",
+      "name": "Field presets",
+      "surface": "authoring",
+      "sourceCaseIds": [
+        "rule-authoring.field-presets"
+      ],
+      "sourceQualityCaseIds": [
+        "rule-authoring.quality.labels",
+        "rule-authoring.quality.reflow",
+        "rule-authoring.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Apply a field preset and edit the resulting catalogue rule.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "preview": "sample"
+        },
+        "state": {
+          "keyboard": true,
+          "narrow": true
+        },
+        "body": [
+          {
+            "control": "rule-editor",
+            "react": "<RulesAuthoringEditor />",
+            "blazor": "<HarborlineRulesAuthoringEditor />",
+            "rationale": "No raw JSON authoring surface is supplied; the editor forwards producer-owned drafts and lifecycle requests."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }
