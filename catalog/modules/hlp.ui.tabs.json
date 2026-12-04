@@ -1,0 +1,55 @@
+{
+  "moduleId": "hlp.ui.tabs",
+  "module": {
+    "interface": {
+      "path": "specs/modules/ui/hlp.ui.tabs/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "interactive-component",
+    "presentation": {
+      "disposition": "visual"
+    },
+    "qualityProfile": {
+      "path": "specs/modules/ui/hlp.ui.tabs/quality.yaml",
+      "revision": 1
+    },
+    "owner": "platform-ui",
+    "dependencies": [],
+    "status": "gap-implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "tablist, tab and tabpanel relationships, roving focus and activation repeated by the TabHost, the detail panel, the notification center and the End panel",
+        "closable tabs, neighbour selection on close and strip slots drifting between React and Blazor"
+      ]
+    },
+    "projections": {
+      "react": {
+        "role": "adapter",
+        "seam": "ui.tabs.framework",
+        "path": "projections/react/ui/hlp.ui.tabs",
+        "status": "conformant",
+        "packageContribution": "@harborline-software/ui-react",
+        "conformanceRunner": "conformance/hlp.ui.tabs/runners/run-shared.mjs"
+      },
+      "blazor": {
+        "role": "adapter",
+        "seam": "ui.tabs.framework",
+        "path": "projections/blazor/ui/hlp.ui.tabs",
+        "status": "conformant",
+        "packageContribution": "Harborline.UIAdapters.Blazor",
+        "conformanceRunner": "conformance/hlp.ui.tabs/runners/run-shared.mjs"
+      }
+    }
+  },
+  "seams": {
+    "ui.tabs.framework": {
+      "status": "conformant",
+      "adapters": [
+        "react",
+        "blazor"
+      ]
+    }
+  }
+}

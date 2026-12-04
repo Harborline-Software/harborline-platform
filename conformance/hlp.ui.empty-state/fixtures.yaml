@@ -16,6 +16,7 @@
     {"id": "empty-state.host-attributes", "input": {"class": "consumer-empty", "lang": "ar", "dir": "rtl", "data-case": "empty"}, "expected": {"preserved": true, "ownedVariantPreserved": true}},
     {"id": "empty-state.invalid-title", "input": {"title": "   "}, "expected": {"error": "title-required"}},
     {"id": "empty-state.incomplete-action", "input": {"label": "Act", "callbackPresent": false}, "expected": {"error": "action-incomplete"}},
-    {"id": "empty-state.projection-equivalence", "input": {"variants": ["informational", "positive", "actionable"], "description": true, "action": true}, "expected": {"typescriptEqualsBlazor": true}}
+    {"id": "empty-state.projection-equivalence", "input": {"variants": ["informational", "positive", "actionable"], "description": true, "action": true}, "expected": {"typescriptEqualsBlazor": true}},
+    {"id": "empty-state.markup", "input": {"variant": "informational", "title": "Empty", "description": "Nothing matches", "label": "Act"}, "expected": {"canonical": "<div class=\"hl-empty-state hl-empty-state--informational\" data-hl-variant=\"informational\"><svg aria-hidden=\"true\" class=\"hl-empty-state__icon\" data-hl-icon=\"info\" data-hl-tone=\"muted\" focusable=\"false\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"></circle><path d=\"M12 10.75v5.5\"></path><path d=\"M12 7.75h.01\"></path></svg><p class=\"hl-empty-state__title\" data-hl-tone=\"foreground\">Empty</p><p class=\"hl-empty-state__description\" data-hl-tone=\"muted\">Nothing matches</p><button class=\"hl-empty-state__action\" data-hl-tone=\"secondary\" type=\"button\">Act</button></div>"}}
   ]
 }

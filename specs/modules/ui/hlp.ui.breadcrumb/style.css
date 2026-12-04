@@ -12,6 +12,26 @@
   text-align: start;
 }
 
+/* With a leading slot (an icon, or a tenant mark plus name) the slot and the trail share one row,
+   as in the DES-0008 prototype's banner breadcrumb. On a narrow host a long slot shrinks and wraps
+   rather than overflowing. */
+.hl-breadcrumb--leading {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hl-breadcrumb__leading {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .hl-breadcrumb__list {
   align-items: center;
   display: flex;

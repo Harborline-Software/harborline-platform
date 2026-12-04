@@ -32,4 +32,26 @@ public enum CardOrientation
     /// <summary>Lays the card sections out side by side.</summary>
     Horizontal
 }
-internal sealed record HarborlineCardContext(CardPadding Padding, CardOrientation Orientation);
+/// <summary>The tone of a card: it tints the surface and sets the accent colour.</summary>
+public enum CardTone
+{
+    /// <summary>Uses the muted foreground as the accent.</summary>
+    Neutral,
+    /// <summary>Uses the informational accent.</summary>
+    Info,
+    /// <summary>Uses the success accent.</summary>
+    Success,
+    /// <summary>Uses the warning accent.</summary>
+    Warning,
+    /// <summary>Uses the danger accent.</summary>
+    Danger
+}
+/// <summary>Where a card draws its accent: nowhere, or as an edge along the top.</summary>
+public enum CardAccent
+{
+    /// <summary>Draws no accent.</summary>
+    None,
+    /// <summary>Draws an accent edge along the top of the card.</summary>
+    Top
+}
+internal sealed record HarborlineCardContext(CardPadding Padding, CardOrientation Orientation, bool Selected = false);

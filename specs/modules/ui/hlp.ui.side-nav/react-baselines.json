@@ -5,15 +5,15 @@
   "scenarios": [
     {
       "scenarioId": "side-nav.structure-active",
-      "sha256": "ad1488a335293353f1e05ed5c130ca33c85166e9449df6519337403ec122e632",
-      "bytes": 17408,
-      "artifact": "../baselines/sha256/ad1488a335293353f1e05ed5c130ca33c85166e9449df6519337403ec122e632.png"
+      "sha256": "35a93d5ce0636d820e86aad8c41445a9637722262b1be3e98c6362bb8b9f0e3d",
+      "bytes": 28149,
+      "artifact": "../baselines/sha256/35a93d5ce0636d820e86aad8c41445a9637722262b1be3e98c6362bb8b9f0e3d.png"
     },
     {
       "scenarioId": "side-nav.activation-states",
-      "sha256": "e4e781b89892b541e8ed79a11a64eb1dd8584bb72f7482e7df3ceee53e538792",
-      "bytes": 18174,
-      "artifact": "../baselines/sha256/e4e781b89892b541e8ed79a11a64eb1dd8584bb72f7482e7df3ceee53e538792.png"
+      "sha256": "7aacd518fd1dd23075873dc561ff5068461f6b33292c7f542c5f98ed80183e82",
+      "bytes": 29644,
+      "artifact": "../baselines/sha256/7aacd518fd1dd23075873dc561ff5068461f6b33292c7f542c5f98ed80183e82.png"
     },
     {
       "scenarioId": "side-nav.collapsed-badges",
@@ -23,33 +23,33 @@
     },
     {
       "scenarioId": "side-nav.replacement",
-      "sha256": "9a9af7d29784bc2b3907b4ff2bc024fa4e0fc756e15cd0d3c67a52588c6d4b3d",
-      "bytes": 18491,
-      "artifact": "../baselines/sha256/9a9af7d29784bc2b3907b4ff2bc024fa4e0fc756e15cd0d3c67a52588c6d4b3d.png"
+      "sha256": "b59887d3e5b1647e20eeed6bdd354ed2f3d365746dad71107a0cd0be0544d7ed",
+      "bytes": 31499,
+      "artifact": "../baselines/sha256/b59887d3e5b1647e20eeed6bdd354ed2f3d365746dad71107a0cd0be0544d7ed.png"
     },
     {
       "scenarioId": "side-nav.locale-pseudo",
-      "sha256": "d0360c5387d6564201f587a422ad989e427d8bb0a09133e36c62cedd7d42920d",
-      "bytes": 17856,
-      "artifact": "../baselines/sha256/d0360c5387d6564201f587a422ad989e427d8bb0a09133e36c62cedd7d42920d.png"
+      "sha256": "42264b5c1ae9d321a25be19edab18f9237b69785ab8e9146e9932b8b4ec412f8",
+      "bytes": 28265,
+      "artifact": "../baselines/sha256/42264b5c1ae9d321a25be19edab18f9237b69785ab8e9146e9932b8b4ec412f8.png"
     },
     {
       "scenarioId": "side-nav.locale-ar",
-      "sha256": "9c46037972c10d49cc6de2e30f6b14307f165dce2e326bff99781e8c993f8a50",
-      "bytes": 15425,
-      "artifact": "../baselines/sha256/9c46037972c10d49cc6de2e30f6b14307f165dce2e326bff99781e8c993f8a50.png"
+      "sha256": "3ab2be43af729b0cb28e5133bfaa1e56ea87d9c0af4aa3d80378323b437d2570",
+      "bytes": 24659,
+      "artifact": "../baselines/sha256/3ab2be43af729b0cb28e5133bfaa1e56ea87d9c0af4aa3d80378323b437d2570.png"
     },
     {
       "scenarioId": "side-nav.theme-light",
-      "sha256": "fff3b5ca1c753627a560d28c5582bd1a08ed9caab678b7b46ca6cdcc9c5c1c6f",
-      "bytes": 15884,
-      "artifact": "../baselines/sha256/fff3b5ca1c753627a560d28c5582bd1a08ed9caab678b7b46ca6cdcc9c5c1c6f.png"
+      "sha256": "3f4ff353b69efcbdfbabff2ad29d570e50edfb7b71f54d702053c4f714b90491",
+      "bytes": 25846,
+      "artifact": "../baselines/sha256/3f4ff353b69efcbdfbabff2ad29d570e50edfb7b71f54d702053c4f714b90491.png"
     },
     {
       "scenarioId": "side-nav.theme-dark",
-      "sha256": "3900d855c9268696613c28ba93efdb0747b682d8989d0767bae0aa80b4d1480e",
-      "bytes": 15297,
-      "artifact": "../baselines/sha256/3900d855c9268696613c28ba93efdb0747b682d8989d0767bae0aa80b4d1480e.png"
+      "sha256": "4a5c4a2696475ec718ad15bdc31d7c1f001f18563e8c66f2c40b1ecd846b5769",
+      "bytes": 23347,
+      "artifact": "../baselines/sha256/4a5c4a2696475ec718ad15bdc31d7c1f001f18563e8c66f2c40b1ecd846b5769.png"
     }
   ]
 }

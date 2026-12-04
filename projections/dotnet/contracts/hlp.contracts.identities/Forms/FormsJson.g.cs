@@ -405,7 +405,8 @@ public static partial class FormsJson
       "kind": "enum",
       "values": [
         "open-url",
-        "scroll-to-section"
+        "scroll-to-section",
+        "intent"
       ]
     },
     "FormActionConfig": {
@@ -432,6 +433,12 @@ public static partial class FormsJson
           }
         },
         "sectionId": {
+          "optional": true,
+          "shape": {
+            "kind": "string"
+          }
+        },
+        "intentId": {
           "optional": true,
           "shape": {
             "kind": "string"
@@ -2068,6 +2075,19 @@ public static partial class FormsJson
             "value": {
               "kind": "string"
             }
+          }
+        },
+        "severity": {
+          "optional": true,
+          "shape": {
+            "kind": "ref",
+            "name": "Severity"
+          }
+        },
+        "target": {
+          "optional": true,
+          "shape": {
+            "kind": "string"
           }
         }
       }

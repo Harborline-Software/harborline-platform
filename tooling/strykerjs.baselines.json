@@ -79,17 +79,16 @@
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
     "projections/react/ui/hlp.ui.booking-authoring": {
-      "baseline": 89,
-      "break": 89,
-      "score": 89.66,
-      "tested": 545,
+      "baseline": 97,
+      "break": 97,
+      "score": 97.78,
+      "tested": 586,
       "observed": [
-        92.56,
-        89.66
+        97.78
       ],
       "report": "projections/react/ui/hlp.ui.booking-authoring/reports/mutation/mutation.json",
-      "measured": "2026-11-08, Mac validation lane, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers",
-      "note": "two full runs: 92.56 with 132 timeouts under host load, 89.66 with 21; the lower run is the floor. The 51 survivors left are equivalent (charCodeAt past the end is NaN) or unreachable (Discard and Keep guards behind disabled buttons)."
+      "measured": "2026-11-30, Windows PC writer lane, every mutable file (--all), StrykerJS 10.1.1 vitest-runner, 15 workers",
+      "note": "Full run: 572 killed, 1 timeout, 13 survived, none without coverage."
     },
     "projections/react/ui/hlp.ui.breadcrumb": {
       "baseline": 72,
@@ -702,6 +701,16 @@
       "report": "C:/hl-ab/wt-strykerjs/platform-reports/hlp.ui.spotlight/mutation.json",
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
+    "projections/react/ui/hlp.ui.stat": {
+      "baseline": 96,
+      "break": 96,
+      "score": 96,
+      "tested": 25,
+      "observed": [
+        96
+      ],
+      "measured": "2026-12-03, winbox, the PR #620 head 685569ce7; StrykerJS 10.0.0 vitest-runner, node tooling/strykerjs.mjs run --all, every mutable file; 24 Killed / 1 Survived; 25 tested, score 96%."
+    },
     "projections/react/ui/hlp.ui.switch-field": {
       "baseline": 100,
       "break": 100,
@@ -900,6 +909,16 @@
       "report": "C:/hl-ab/wt-strykerjs/platform-reports/hlp.ui.view-runtime/mutation.json",
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
+    "projections/react/ui/hlp.ui.waffle-chart": {
+      "baseline": 83,
+      "break": 83,
+      "score": 83.14,
+      "tested": 336,
+      "observed": [
+        83.14
+      ],
+      "measured": "2026-12-03, winbox, the PR #621 head 8e1e67b87; StrykerJS 10.0.0 vitest-runner, node tooling/strykerjs.mjs run --all, every mutable file; 269 Killed / 55 Survived / 2 NoCoverage / 12 Timeout; 336 tested, score 83.14%."
+    },
     "projections/react/ui/hlp.ui.window": {
       "baseline": 60,
       "break": 60,
@@ -939,12 +958,32 @@
     "projections/react/ui/hlp.ui.report-authoring": {
       "baseline": 70,
       "break": 70,
-      "score": 70.59,
-      "tested": 378,
+      "score": 81.51,
+      "tested": 501,
       "observed": [
-        70.59
+        81.51
       ],
-      "measured": "2026-11-16, PC, T-489 full run (--all, every mutable file) on f000edad plus the gallery parity fix committed with this entry, StrykerJS 10.1.1 vitest-runner, 15 workers: 276 Killed / 102 Survived / 13 NoCoverage"
+      "measured": "2026-11-21, DESKTOP-UMT08RN (PC), commit 37ed624282e66c690b02bc668a858e4372d96630, tree 5c169bab6400d9195f99bcc23d7739c624fb04f5; StrykerJS 10.0.0, --concurrency 2, full package through host-lane session pc-536; 503 generated: 410 Killed / 91 Survived / 2 NoCoverage / 0 Timeout / 0 RuntimeError / 0 CompileError; 501 tested, score 81.51%. Final baseline-only head rechecked on the PC; head and result recorded in PR #536."
+    },
+    "projections/react/ui/hlp.ui.avatar": {
+      "baseline": 87,
+      "break": 87,
+      "score": 87.06,
+      "tested": 81,
+      "observed": [
+        87.06
+      ],
+      "measured": "2026-12-02, winbox, the review-fix working tree on 7467168ae (committed in the review-fix commit of PR #615); StrykerJS 10.0.0 vitest-runner, node tooling/strykerjs.mjs run --all, every mutable file; 85 generated: 71 Killed / 7 Survived / 4 NoCoverage / 3 Timeout; 81 tested, score 87.06%."
+    },
+    "projections/react/ui/hlp.ui.tabs": {
+      "baseline": 87,
+      "break": 87,
+      "score": 87.59,
+      "tested": 136,
+      "observed": [
+        87.59
+      ],
+      "measured": "2026-12-02, winbox, the review-fix working tree on 7467168ae (committed in the review-fix commit of PR #615); StrykerJS 10.0.0 vitest-runner, node tooling/strykerjs.mjs run --all, every mutable file; 137 generated: 107 Killed / 16 Survived / 1 NoCoverage / 13 Timeout; 136 tested, score 87.59%."
     }
   }
 }
