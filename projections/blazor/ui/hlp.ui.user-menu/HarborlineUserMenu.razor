@@ -201,7 +201,9 @@
   [JSInvokable] public Task OnEscapeKey()=>RequestAsync(false,true);
   // Tab out from the page body (the focused item was already removed): close without taking focus back.
   [JSInvokable] public Task OnTabOut()=>RequestAsync(false,false);
-  private async Task ReleaseRegistrationsAsync()
+  private Task release = Task.CompletedTask;
+  private Task ReleaseRegistrationsAsync() => release = ReleaseCoreAsync();
+  private async Task ReleaseCoreAsync()
   {
     var imported=module;
     var outside=outsideId;outsideId=0;var keys=keysId;keysId=0;var placed=placedId;placedId=0;
@@ -215,6 +217,7 @@
   {
     disposed=true;
     if(registering)return;
+    await release;
     await ReleaseRegistrationsAsync();
     var imported=module;module=null;
     if(imported is not null){try{await imported.DisposeAsync();}catch(JSDisconnectedException){}catch(OperationCanceledException){}}

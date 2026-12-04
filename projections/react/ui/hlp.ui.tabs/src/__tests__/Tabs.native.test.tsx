@@ -11,6 +11,22 @@ import { qualityCases } from './fixtures'
 const items = [{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]
 
 describe('Tabs React projection', () => {
+  it('does not reveal the selected tab when a strip slot changes', async () => {
+    const { container } = render(<Tabs items={items} label="Open tabs" leading={<span>Leading</span>} trailing={<span>Trailing</span>} />)
+    const list = screen.getByRole('tablist')
+    const tab = screen.getByRole('tab', { name: 'Tasks' })
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ left: 0, right: 100, top: 0, bottom: 30, width: 100, height: 30 } as DOMRect)
+    vi.spyOn(tab, 'getBoundingClientRect').mockReturnValue({ left: -40, right: -10, top: 0, bottom: 30, width: 30, height: 30 } as DOMRect)
+    const scroll = vi.fn()
+    list.scrollTo = scroll
+    await act(async () => {
+      container.querySelector('.hl-tabs__leading')!.append(document.createElement('span'))
+      container.querySelector('.hl-tabs__trailing')!.append(document.createElement('span'))
+    })
+    expect(scroll).not.toHaveBeenCalled()
+    await act(async () => { tab.append(document.createElement('span')) })
+    expect(scroll).toHaveBeenCalledOnce()
+  })
   it('puts tabs directly in the tablist and uses one valid panel label reference', () => {
     render(<Tabs items={[{ id: 'a b', label: 'A' }, { id: 'a%20b', label: 'B' }]} label="Open tabs">Body</Tabs>)
     const tabs = screen.getAllByRole('tab')
