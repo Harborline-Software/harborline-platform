@@ -103,3 +103,5 @@ export * from '../../hlp.ui.layout-runtime/src/index'
 export * from '../../hlp.ui.document-authoring/src/index'
 
 export * from '../../hlp.ui.report-authoring/src/index'
+
+export * from '../../hlp.ui.scheduling-authoring/src/index'
