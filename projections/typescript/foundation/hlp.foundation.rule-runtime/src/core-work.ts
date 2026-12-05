@@ -8,6 +8,7 @@
 import { deriveCoreTypes } from './core-types.js'
 import type { RuleEngineLimits } from './limits.js'
 import { cell, type Json, type RuleDefinition } from './model.js'
+import { isIntegerToken } from './integer-token.js'
 
 const INPUT_BYTES = 262_144n
 const INPUT_NODES = 5_000n
@@ -37,14 +38,14 @@ interface NodeProof {
 const max = (...values: bigint[]): bigint => values.reduce((a, b) => a > b ? a : b, 0n)
 const sum = (values: readonly bigint[]): bigint => values.reduce((a, b) => a + b, 0n)
 const add = (...values: bigint[]): bigint => sum(values)
-const isObject = (value: Json): value is Record<string, Json> => value !== null && typeof value === 'object' && !Array.isArray(value)
+const isObject = (value: Json): value is Record<string, Json> => value !== null && typeof value === 'object' && !Array.isArray(value) && !isIntegerToken(value)
 
 // JSON text can escape each UTF-16 code unit as \uXXXX.  This deliberately
 // over-bounds UTF-8/escaping without allocating a second serialized expression.
 function literalBytes(value: Json): bigint {
   if (value === null) return 4n
   if (typeof value === 'boolean') return value ? 4n : 5n
-  if (typeof value === 'number') return NUMBER_BYTES
+  if (typeof value === 'number' || isIntegerToken(value)) return NUMBER_BYTES
   if (typeof value === 'string') return 2n + 6n * BigInt(value.length)
   if (Array.isArray(value)) return 2n + sum(value.map(literalBytes)) + BigInt(Math.max(0, value.length - 1))
   return 2n + sum(Object.entries(value).map(([key, child]) => 2n + 6n * BigInt(key.length) + 1n + literalBytes(child)))
