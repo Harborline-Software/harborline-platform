@@ -18,7 +18,7 @@ using Harborline.Kernel.Core;
 namespace Harborline.Foundation.Forms.Engine;
 
 /// <summary>Coordinates tenant-scoped form rendering, validation, submission, projection delivery, and recovery.</summary>
-public sealed class FormEngine : IFormEngine
+public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
 {
     private readonly IFormExecutionContextProvider _contexts;
     private readonly Harborline.Foundation.Forms.IFormDefinitionStore _definitions;
@@ -68,7 +68,7 @@ public sealed class FormEngine : IFormEngine
         IFormAcceptedCommandRevocations? revocations = null)
     {
         _recordBodies = recordBodies ?? projections as IFormAcceptedRecordBodies;
-        _revocations = revocations ?? projections as IFormAcceptedCommandRevocations;
+        _revocations = revocations ?? projections as IFormAcceptedCommandRevocations ?? submissions as IFormAcceptedCommandFenceStore;
         _submitGates = submitGates;
         _recordTypePolicies = recordTypePolicies;
         _recordCreations = Harborline.Foundation.Forms.RecordCreationDeclarations.Select(recordCreations, projections);
@@ -152,8 +152,32 @@ public sealed class FormEngine : IFormEngine
             return Invalid(new Contract.ValidationError { JsonPointer = "", Message = "The form was not found.", Kind = Contract.ValidationErrorKind.NotFound, Code = "form.engine.not-found" });
         }
 
-        using var evaluation = await EvaluateAsync(scope, definition, candidate, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var creationGate = _fieldBinding is not null && definition.RecordTypeId is { } target && _recordTypePolicies is not null
+            ? await ProviderAsync(() => _recordTypePolicies.GetCreationGateAsync(definition.Tenant, target, cancellationToken), cancellationToken).ConfigureAwait(false)
+            : null;
+        using var evaluation = await EvaluateAsync(scope, definition, candidate, _clock.GetUtcNow(), FormAcceptedCommandReadings.Qualifies(definition, creationGate), cancellationToken).ConfigureAwait(false);
         return new Contract.ValidationResult { IsValid = evaluation.Errors.Count == 0, Errors = evaluation.Errors };
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormCandidateAcceptance> AcceptAsync(
+        State.FormDefinitionId formId,
+        JsonDocument candidate,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        var scope = await RequiredScopeAsync(FormEngineAction.Validate, cancellationToken).ConfigureAwait(false);
+        State.FormDefinition definition;
+        try { definition = await LoadEffectiveAsync(scope, formId, cancellationToken).ConfigureAwait(false); }
+        catch (FormEngineNotFoundException)
+        {
+            return new(JsonDocument.Parse(candidate.RootElement.GetRawText()), Invalid(new Contract.ValidationError { JsonPointer = "", Message = "The form was not found.", Kind = Contract.ValidationErrorKind.NotFound, Code = "form.engine.not-found" }));
+        }
+
+        using var evaluation = await EvaluateAsync(scope, definition, candidate, _clock.GetUtcNow(), acceptsStagedAttachments: false, cancellationToken).ConfigureAwait(false);
+        return new(
+            JsonDocument.Parse(evaluation.AcceptedCandidate.RootElement.GetRawText()),
+            new Contract.ValidationResult { IsValid = evaluation.Errors.Count == 0, Errors = evaluation.Errors });
     }
 
     /// <inheritdoc />
@@ -202,7 +226,7 @@ public sealed class FormEngine : IFormEngine
                     }
                     var definition = effective ?? throw new InvalidOperationException("The effective definition was not resolved.");
                     var instant = _clock.GetUtcNow();
-                    using var evaluation = await EvaluateAsync(scope, definition, request.Candidate, instant, token).ConfigureAwait(false);
+                    using var evaluation = await EvaluateAsync(scope, definition, request.Candidate, instant, accepted, token).ConfigureAwait(false);
                     if (evaluation.Errors.Count > 0) throw new FormEngineValidationException(evaluation.Errors);
 
                     var instanceId = new Harborline.Foundation.Assets.Common.EntityId("harborline", "forms", Guid.NewGuid().ToString("N"));
@@ -609,12 +633,13 @@ public sealed class FormEngine : IFormEngine
     private static bool ContainsReference(IReadOnlyList<State.FormItem>? items) =>
         items?.Any(item => item.Kind == State.FormItemKind.Reference || ContainsReference(item.Items)) == true;
 
-    private async ValueTask<FormCandidateEvaluation> EvaluateAsync(FormExecutionScope scope, State.FormDefinition definition, JsonDocument candidate, DateTimeOffset instant, CancellationToken cancellationToken)
+    private async ValueTask<FormCandidateEvaluation> EvaluateAsync(FormExecutionScope scope, State.FormDefinition definition, JsonDocument candidate, DateTimeOffset instant, bool acceptsStagedAttachments, CancellationToken cancellationToken)
     {
         try
         {
             var bindings = _fieldBinding is null ? null : await _fieldBinding.ResolveAsync(scope, definition, cancellationToken);
-            var evaluation = await FormCandidateEvaluator.EvaluateAsync(scope, definition, candidate, _schemas, _options.MaximumCandidateBytes, instant, cancellationToken).ConfigureAwait(false);
+            var evaluation = await FormCandidateEvaluator.EvaluateAsync(scope, definition, candidate, _schemas, _options.MaximumCandidateBytes, instant, cancellationToken,
+                acceptsStagedAttachments ? bindings : null).ConfigureAwait(false);
             if (bindings is null || evaluation.AcceptedCandidate.RootElement.ValueKind != JsonValueKind.Object) return evaluation;
             var errors = evaluation.Errors.ToList();
             foreach (var (name, binding) in bindings)

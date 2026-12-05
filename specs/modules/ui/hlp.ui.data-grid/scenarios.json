@@ -416,6 +416,41 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "data-grid.column-alignment",
+      "name": "Column alignment",
+      "surface": "column-alignment",
+      "sourceCaseIds": [
+        "data-grid.projection-equivalence"
+      ],
+      "sourceQualityCaseIds": [
+        "data-grid.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Short and long values retain aligned columns.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "accessibleName": "Column alignment",
+          "columnCount": 5,
+          "rowCount": 2
+        },
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<DataGrid accessibleName=\"Column alignment\" columns={columns} getRowId={row => row.id} rows={rows} />",
+            "blazor": "<HarborlineDataGrid TRow=\"LargeRow\" AccessibleLabel=\"Column alignment\" Columns=\"@AlignmentColumns\" GetRowId=\"@(row => row.Id)\" Rows=\"@AlignmentRows\" />",
+            "rationale": "The grid requires caller-provided columns, rows, and stable identity."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }

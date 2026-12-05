@@ -7,7 +7,11 @@ overrides:
   "brace-expansion@>=4.0.0 <5.0.12": ">=5.0.12" # GHSA-6j4f-fj2g-mc7p, GHSA-qhr7-859c-m2p7, GHSA-q2hr-2g5m-vwhr
   "source-map-js@>=1.0.0 <1.2.2": ">=1.2.2" # GHSA-68fv-2mgg-jv7q
   "qs@>=6.11.1 <6.15.2": ">=6.15.2" # GHSA-q8mj-m7cp-5q26
-  "minimatch@>=10.0.0 <11.0.1": "11.0.1" # GHSA-g3hv-75wg-m249, major jump approved by the owner 2026-11-05
+  "minimatch@>=10.0.0 <11.0.8": "11.0.8" # GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, major jump approved by the owner 2026-11-05
+  "cross-spawn@>=7.0.0 <7.1.0": "7.1.2" # GHSA-ghv9-86vm-4v8m, transitive via Stryker and eslint; pinned inside 7.x, since >= would take 8.0.0
 # StrykerJS core still needs the static-mutant activation fix (stryker-js#6144, PR #6145).
 patchedDependencies:
   '@stryker-mutator/core@10.1.1': patches/@stryker-mutator__core@10.1.1.patch
+auditConfig:
+  ignoreGhsas:
+    - GHSA-fc5q-39xc-vjpf # picomatch ReDoS; no fixed release; dev tooling only; ADR-0086 exception; remove when picomatch ships the fix.

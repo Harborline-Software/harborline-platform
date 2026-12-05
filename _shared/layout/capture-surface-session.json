@@ -1,0 +1,7 @@
+{
+  "loaded": { "identity": "definition:resource/north-berth", "revision": "9007199254740993", "values": { "name": "North berth", "kept": { "bytes": ["same"] } } },
+  "localName": "North berth (edited)",
+  "incoming": { "identity": "definition:resource/north-berth", "revision": "9007199254740994", "values": { "name": "Renamed elsewhere", "kept": { "bytes": ["same"] } } },
+  "nonCanonicalRevisions": ["01", "-1", "1.0", " 1", "9223372036854775808", ""],
+  "refusal": { "jsonPointer": "/name", "message": "That name is already used.", "kind": "Schema", "code": "definition.name_taken" }
+}

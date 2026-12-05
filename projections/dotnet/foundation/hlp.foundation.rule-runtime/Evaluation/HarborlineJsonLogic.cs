@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -20,7 +22,8 @@ namespace Harborline.Foundation.RuleEngine.Evaluation;
 /// <c>==</c>/<c>!=</c>/<c>===</c>/<c>!==</c>/<c>!</c>/<c>!!</c>/<c>and</c>/<c>or</c>/<c>if</c>;
 /// compare <c>&gt;</c>/<c>&gt;=</c>/<c>&lt;</c>/<c>&lt;=</c>; arithmetic
 /// <c>+</c>/<c>-</c>/<c>*</c>/<c>/</c>/<c>%</c>/<c>min</c>/<c>max</c>; membership
-/// <c>in</c>/<c>cat</c>; earlier source <c>agg</c>/<c>money.add</c>/<c>money.sub</c>/<c>money.mul</c>/
+/// <c>in</c>/<c>cat</c>/<c>startsWith</c>/<c>endsWith</c>; collection predicates
+/// <c>some</c>/<c>all</c>/<c>none</c>; earlier source <c>agg</c>/<c>money.add</c>/<c>money.sub</c>/<c>money.mul</c>/
 /// <c>date.add</c>/<c>date.diff</c>/<c>date.today</c>/<c>coding.is</c>.</para>
 /// <para><b>Deliberately excluded (v1):</b> any regex/pattern operator (ReDoS
 /// structurally absent — Decision DG); <c>map</c>/<c>filter</c>/<c>reduce</c>/<c>merge</c>
@@ -72,7 +75,7 @@ internal static class HarborlineJsonLogic
     internal static JsonNode? EvalVar(List<JsonNode?> args, EvalContext ctx)
     {
         string path = AsString(args.Count > 0 ? Evaluate(args[0], ctx) : null) ?? "";
-        if (path.Length == 0) return null;
+        if (path.Length == 0 && ctx.Resolver is not ElementResolver) return null;
         var rv = ctx.Resolver.ResolveVar(path);
         return Unwrap(rv, args.Count > 1 ? Evaluate(args[1], ctx) : null);
     }
@@ -229,6 +232,37 @@ internal static class HarborlineJsonLogic
         return Bool(false);
     }
 
+    internal static JsonNode EvalStringTest(List<JsonNode?> args, EvalContext ctx, bool prefix)
+    {
+        var text = Eval(args, 0, ctx);
+        var part = Eval(args, 1, ctx);
+        if (text?.GetValueKind() != JsonValueKind.String || part?.GetValueKind() != JsonValueKind.String)
+            throw new RuleEvalException(RuleError.Of(RuleEngineCodes.TypeError, "op", prefix ? "startsWith" : "endsWith"));
+        var value = text!.GetValue<string>();
+        var pattern = part!.GetValue<string>();
+        ctx.Budget.ChargeSize((long)value.Length + pattern.Length + 1);
+        return Bool(prefix ? value.StartsWith(pattern, StringComparison.Ordinal) : value.EndsWith(pattern, StringComparison.Ordinal));
+    }
+
+    internal static JsonNode EvalQuantifier(List<JsonNode?> args, EvalContext ctx, string op)
+    {
+        var values = Eval(args, 0, ctx) as JsonArray;
+        if (values is null)
+            throw new RuleEvalException(RuleError.Of(RuleEngineCodes.TypeError, "op", op));
+        foreach (var element in values)
+        {
+            ctx.Charge();
+            var local = new EvalContext(new ElementResolver(element, ctx.Budget), ctx.Now, ctx.Budget, ctx.Coding);
+            bool matched = IsTruthy(Evaluate(args[1], local));
+            if (op == "all")
+            {
+                if (!matched) return Bool(false);
+            }
+            else if (matched) return Bool(op == "some");
+        }
+        return Bool(op != "some");
+    }
+
     internal static JsonNode EvalCat(List<JsonNode?> args, EvalContext ctx)
     {
         var sb = new StringBuilder();
@@ -284,8 +318,12 @@ internal static class HarborlineJsonLogic
             if (v.TryGetValue<long>(out var l)) return MoneyDecimal.FromInteger(l);
             if (v.TryGetValue<int>(out var iv)) return MoneyDecimal.FromInteger(iv);
             // Reject non-integer JSON numbers: float parsing cannot recover exact decimal cross-tier.
-            if (v.TryGetValue<double>(out var d) && d == Math.Floor(d) && Math.Abs(d) < 9.007e15)
-                return MoneyDecimal.FromInteger((long)d);
+            if (v.TryGetValue<double>(out var d) && double.IsFinite(d) && d == Math.Floor(d))
+            {
+                // The upper bound is exclusive: (double)long.MaxValue rounds up to 2^63.
+                if (d >= long.MinValue && d < 9223372036854775808d) return MoneyDecimal.FromInteger((long)d);
+                return MoneyDecimal.Parse(new BigInteger(d).ToString(CultureInfo.InvariantCulture));
+            }
         }
         throw new FormatException("money operand must be a decimal string or an integer");
     }
@@ -420,7 +458,7 @@ internal static class HarborlineJsonLogic
     internal static JsonNode NumNode(double d)
     {
         if (!double.IsFinite(d)) throw new RuleEvalException(RuleError.Of(RuleEngineCodes.TypeError, "reason", "non-finite"));
-        if (d == Math.Floor(d) && Math.Abs(d) < 9.007e15) return JsonValue.Create((long)d);
+        if (d == Math.Floor(d) && d >= long.MinValue && d < 9223372036854775808d) return JsonValue.Create((long)d);
         return JsonValue.Create(d);
     }
 

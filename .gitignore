@@ -4,6 +4,8 @@ coverage/
 .vite/
 test-results/
 playwright-report/
+# T-1317: written by tooling/component-blueprint.mjs when the galleries are prepared.
+gallery/blueprint/generated/
 debug-storybook.log
 bin/
 obj/

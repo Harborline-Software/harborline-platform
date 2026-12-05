@@ -1,0 +1,195 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@using Microsoft.AspNetCore.Components.Web
+
+@* The Blazor projection of hlp.ui.app-shell rev7, the same markup as the React AppShellRev7 and styled by the rev7
+   authority stylesheet (app-shell-rev7.css), which scopes itself to data-revision="7" while rev7 is staged beside rev5.
+   Pane order: Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel. *@
+<div @attributes="RootAttributes">
+    @if (Navigation is not null && RailMode != AppShellRev7RailMode.NoRail)
+    {
+        <div class="hl-app-shell__rail" data-pane="navigation">@Navigation</div>
+    }
+    @if (Navigation is not null && RailMode == AppShellRev7RailMode.Rail)
+    {
+        @Split(AppShellRev7ResizablePane.Rail, RailWidth)
+    }
+    <div class="hl-app-shell__main">
+        @if (Banner is not null)
+        {
+            <div class="hl-app-shell__banner" data-pane="banner">@Banner</div>
+        }
+        @Notice
+        @if (Infobar is not null)
+        {
+            <div class="hl-app-shell__infobar" data-pane="infobar">@Infobar</div>
+        }
+        <div class="hl-app-shell__work">
+            @if (Past)
+            {
+                <div class="hl-app-shell__ghost" style="--g: 3" aria-hidden="true"></div>
+                <div class="hl-app-shell__ghost" style="--g: 2" aria-hidden="true"></div>
+                <div class="hl-app-shell__ghost" style="--g: 1" aria-hidden="true"></div>
+            }
+            <div class="hl-app-shell__snap">
+                @if (StartSidebar is not null)
+                {
+                    <nav class="hl-app-shell__start-sidebar" aria-label="@StartSidebarLabel" data-pane="start-sidebar">@StartSidebar</nav>
+                    @Split(AppShellRev7ResizablePane.StartSidebar, NavWidth)
+                }
+                <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" id="@MainId" data-pane="main">@Main</main>
+                @if (EndSidebar is not null)
+                {
+                    <div class="hl-app-shell__end-sidebar" data-pane="end-sidebar">@EndSidebar</div>
+                }
+                @if (EndPanel is not null)
+                {
+                    @if (!EndPanelOverlay)
+                    {
+                        @Split(AppShellRev7ResizablePane.EndPanel, PanelWidth)
+                    }
+                    <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EndPanelOverlay ? "true" : null)">@EndPanel</div>
+                }
+            </div>
+        </div>
+        @if (BottomPanel is not null)
+        {
+            @Split(AppShellRev7ResizablePane.BottomPanel, BottomWidth)
+            <div class="hl-app-shell__bottom-panel" data-pane="bottom-panel">@BottomPanel</div>
+        }
+    </div>
+    @Overlays
+    @if (LiveAnnouncement is not null)
+    {
+        <div class="hl-app-shell__live" id="@LiveId" role="status" aria-live="polite">@LiveAnnouncement</div>
+    }
+</div>
+
+@code {
+    /// <summary>Required lowercase hyphenated identifier (app-shell-id-required).</summary>
+    [Parameter, EditorRequired] public string ShellId { get; set; } = "";
+    /// <summary>Extra classes on the shell root, after <c>hl-app-shell</c>.</summary>
+    [Parameter] public string? Class { get; set; }
+    /// <summary>Inline style, written after the width variables so it can override them.</summary>
+    [Parameter] public string? Style { get; set; }
+    /// <summary>What the Navigation pane holds: the rail, nothing, or the settings or Workshop sidebar.</summary>
+    [Parameter] public AppShellRev7RailMode RailMode { get; set; } = AppShellRev7RailMode.Rail;
+    /// <summary>Whether the rail shows labels (the expanded width) or icons only (the compact width).</summary>
+    [Parameter] public bool RailLabels { get; set; } = true;
+    /// <summary>Reading direction, <c>ltr</c> or <c>rtl</c>.</summary>
+    [Parameter] public string? Dir { get; set; }
+    /// <summary>A Time Machine past or comparison view: stacks ghost layers behind the work area.</summary>
+    [Parameter] public bool Past { get; set; }
+    /// <summary>The rail's labelled width (--hl-app-shell-rail-size-labeled).</summary>
+    [Parameter] public double? RailWidth { get; set; }
+    /// <summary>The Start sidebar's width (--hl-app-shell-sidebar-size).</summary>
+    [Parameter] public double? NavWidth { get; set; }
+    /// <summary>The End panel's width (--hl-app-shell-panel-size).</summary>
+    [Parameter] public double? PanelWidth { get; set; }
+    /// <summary>The Bottom panel's height (--hl-app-shell-bottom-size), written only when above zero.</summary>
+    [Parameter] public double? BottomWidth { get; set; }
+    /// <summary>Whether the End panel overlays Main instead of docking beside it (the geometry's PanelDocked, negated).</summary>
+    [Parameter] public bool EndPanelOverlay { get; set; }
+    /// <summary>Pane 1: the Navigation rail, or the settings or Workshop sidebar.</summary>
+    [Parameter] public RenderFragment? Navigation { get; set; }
+    /// <summary>Pane 2: the Banner.</summary>
+    [Parameter] public RenderFragment? Banner { get; set; }
+    /// <summary>A notice strip between the Banner and the Infobar.</summary>
+    [Parameter] public RenderFragment? Notice { get; set; }
+    /// <summary>Pane 3: the Infobar band (Time Machine and Compare).</summary>
+    [Parameter] public RenderFragment? Infobar { get; set; }
+    /// <summary>Pane 4: the Start sidebar, the navigator beside Main.</summary>
+    [Parameter] public RenderFragment? StartSidebar { get; set; }
+    /// <summary>The Start sidebar landmark's accessible name.</summary>
+    [Parameter] public string StartSidebarLabel { get; set; } = "Start sidebar";
+    /// <summary>Pane 5: Main.</summary>
+    [Parameter] public RenderFragment? Main { get; set; }
+    /// <summary>The id of the main scroll region.</summary>
+    [Parameter] public string MainId { get; set; } = "v7-body";
+    /// <summary>Pane 6: the End sidebar.</summary>
+    [Parameter] public RenderFragment? EndSidebar { get; set; }
+    /// <summary>Pane 7: the End panel.</summary>
+    [Parameter] public RenderFragment? EndPanel { get; set; }
+    /// <summary>Pane 8: the Bottom panel.</summary>
+    [Parameter] public RenderFragment? BottomPanel { get; set; }
+    /// <summary>Menus, previews, the palette and tooltips anchored to the shell root.</summary>
+    [Parameter] public RenderFragment? Overlays { get; set; }
+    /// <summary>Text for the shell's one polite live region; no region when null.</summary>
+    [Parameter] public string? LiveAnnouncement { get; set; }
+    /// <summary>The live region's id.</summary>
+    [Parameter] public string LiveId { get; set; } = "hl-shell-rev7-live";
+    /// <summary>Called when Escape reaches the shell. With no delegate, the root binds no key handler, as in React.</summary>
+    [Parameter] public EventCallback<KeyboardEventArgs> OnEscape { get; set; }
+    /// <summary>
+    /// Called when a pane's resize handle sets a new size (drag, arrows, Home, End, Enter or double-click). The frame
+    /// stays controlled: the host stores the size and passes it back as RailWidth, NavWidth, PanelWidth or BottomWidth.
+    /// Handles render only when this has a delegate, and only for present panes, on desktop and tablet widths.
+    /// </summary>
+    [Parameter] public EventCallback<AppShellRev7PaneResize> OnPaneResize { get; set; }
+    /// <summary>Called when the rail handle folds the rail to icons (false) or unfolds it (true); <c>@bind-RailLabels</c> wires it.</summary>
+    [Parameter] public EventCallback<bool> RailLabelsChanged { get; set; }
+    /// <summary>The component inspection marker.</summary>
+    [Parameter] public string DataHlUi { get; set; } = "app-shell-rev7";
+
+    /// <summary>The main region, for focus moves.</summary>
+    public ElementReference MainElement { get; private set; }
+
+    protected override void OnParametersSet() => AppShellRev7Layout.ValidateShellId(ShellId);
+
+    private Dictionary<string, object> RootAttributes
+    {
+        get
+        {
+            var attributes = new Dictionary<string, object>
+            {
+                ["class"] = string.IsNullOrEmpty(Class) ? "hl-app-shell" : "hl-app-shell " + Class,
+                ["data-shell-id"] = ShellId,
+                ["data-revision"] = "7",
+                ["data-hl-ui"] = DataHlUi,
+                ["data-rail-mode"] = RailModeName(RailMode),
+                ["data-rail-labels"] = RailLabels ? "true" : "false",
+                ["style"] = StyleText,
+            };
+            if (Past) attributes["data-past"] = "true";
+            if (!string.IsNullOrEmpty(Dir)) attributes["dir"] = Dir;
+            if (OnEscape.HasDelegate) attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown);
+            return attributes;
+        }
+    }
+
+    private string StyleText
+    {
+        get
+        {
+            var vars = AppShellRev7Layout.CssVars(RailWidth ?? 0, NavWidth ?? 0, PanelWidth ?? 0, BottomWidth ?? 0);
+            return string.Join("; ", vars.Select(v => v.Key + ": " + v.Value).Append(Style).Where(s => !string.IsNullOrEmpty(s)));
+        }
+    }
+
+    private static string RailModeName(AppShellRev7RailMode mode) => mode switch
+    {
+        AppShellRev7RailMode.Settings => "settings",
+        AppShellRev7RailMode.Workshop => "workshop",
+        AppShellRev7RailMode.NoRail => "no-rail",
+        _ => "rail",
+    };
+
+    // A zero or missing size falls back to the pane's default, as the width variables do.
+    private RenderFragment? Split(AppShellRev7ResizablePane pane, double? size) => !OnPaneResize.HasDelegate ? null : builder =>
+    {
+        builder.OpenComponent<AppShellRev7Split>(0);
+        builder.AddComponentParameter(1, nameof(AppShellRev7Split.Pane), pane);
+        builder.AddComponentParameter(2, nameof(AppShellRev7Split.Size), size ?? 0);
+        builder.AddComponentParameter(3, nameof(AppShellRev7Split.RailLabels), RailLabels);
+        builder.AddComponentParameter(4, nameof(AppShellRev7Split.Rtl), Dir == "rtl");
+        builder.AddComponentParameter(5, nameof(AppShellRev7Split.Changed), EventCallback.Factory.Create<AppShellRev7PaneSizeChange>(this, change => ApplyResize(pane, change)));
+        builder.CloseComponent();
+    };
+
+    private async Task ApplyResize(AppShellRev7ResizablePane pane, AppShellRev7PaneSizeChange change)
+    {
+        if (change.Size is { } size) await OnPaneResize.InvokeAsync(new AppShellRev7PaneResize(pane, size));
+        if (change.RailLabels is { } labels && labels != RailLabels) await RailLabelsChanged.InvokeAsync(labels);
+    }
+
+    private Task HandleKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnEscape.InvokeAsync(e) : Task.CompletedTask;
+}

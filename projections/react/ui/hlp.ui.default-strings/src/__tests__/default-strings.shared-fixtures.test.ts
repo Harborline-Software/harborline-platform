@@ -74,7 +74,11 @@ function revision2Keys(): Set<string> {
 // Every key added after revision 1 (revisions 2 and 3), read from the fixture; revision 1 is every other
 // entry, in catalog order.
 function laterKeys(): Set<string> {
-  return new Set([...revision2Keys(), ...fixtureEntries('default-strings.translator-notes').map(([key]) => key)])
+  return new Set([
+    ...revision2Keys(),
+    ...fixtureEntries('default-strings.translator-notes').map(([key]) => key),
+    ...fixtureEntries('default-strings.revision-4-additions').map(([key]) => key),
+  ])
 }
 
 function runCase(fixtureCase: FixtureCase): void {
@@ -130,7 +134,7 @@ function runCase(fixtureCase: FixtureCase): void {
       const families = input.families as string[]
       expect({
         allPresent: families.every(family => Object.keys(defaultStrings).some(key => key.startsWith(`${family}.`))),
-        exactValuesCoveredByDigest: digestCatalog() === '46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6',
+        exactValuesCoveredByDigest: digestCatalog() === 'cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f',
       }).toEqual(fixtureCase.expected)
       return
     }
@@ -171,11 +175,31 @@ function runCase(fixtureCase: FixtureCase): void {
       const dotnetEntries = Object.entries(readJson(dotnetCatalogUrl))
       expect({
         entries: entries.filter(([key]) => key.startsWith(prefix)),
-        revision2Sha256: digestEntries(entries.slice(0, entries.length - expected.entries.length)),
+        // Revision 2 ends where the revision-3 keys begin; later revisions append after them.
+        revision2Sha256: digestEntries(entries.slice(0, entries.findIndex(([key]) => key.startsWith(prefix)))),
         everyKeyNoted: expected.entries.every(([key]) => (notes[key] ?? '').trim().length > 0),
         noOrphanNotes: Object.keys(notes).every(key => key in defaultStrings),
         lanesEqual:
           JSON.stringify(dotnetEntries.filter(([key]) => key.startsWith(prefix))) === JSON.stringify(entries.filter(([key]) => key.startsWith(prefix))) &&
+          JSON.stringify(readJson(dotnetNotesUrl)) === JSON.stringify(notes),
+      }).toEqual(fixtureCase.expected)
+      return
+    }
+    case 'default-strings.revision-4-additions': {
+      // The revision-4 entries are the catalog's tail, so dropping them leaves revision 3 byte for byte; each
+      // has a non-empty note, no note names a missing key, and the .NET catalog and notes carry the same.
+      const expected = fixtureCase.expected as { entries: Array<[string, string]> }
+      const entries = Object.entries(defaultStrings)
+      const tail = entries.slice(entries.length - expected.entries.length)
+      const notes = readJson(notesUrl)
+      const dotnetEntries = Object.entries(readJson(dotnetCatalogUrl))
+      expect({
+        entries: tail,
+        revision3Sha256: digestEntries(entries.slice(0, entries.length - expected.entries.length)),
+        everyKeyNoted: expected.entries.every(([key]) => (notes[key] ?? '').trim().length > 0),
+        noOrphanNotes: Object.keys(notes).every(key => key in defaultStrings),
+        lanesEqual:
+          JSON.stringify(dotnetEntries.slice(dotnetEntries.length - expected.entries.length)) === JSON.stringify(tail) &&
           JSON.stringify(readJson(dotnetNotesUrl)) === JSON.stringify(notes),
       }).toEqual(fixtureCase.expected)
       return
@@ -185,9 +209,9 @@ function runCase(fixtureCase: FixtureCase): void {
   }
 }
 
-describe('hlp.ui.default-strings shared fixture revision 3', () => {
+describe('hlp.ui.default-strings shared fixture revision 4', () => {
   const fixture = readFixture(fixtureUrl)
-  expect(fixture.fixtureRevision).toBe(3)
+  expect(fixture.fixtureRevision).toBe(4)
 
   for (const fixtureCase of fixture.cases ?? []) {
     it(fixtureCase.id, () => runCase(fixtureCase))
@@ -201,7 +225,7 @@ describe('hlp.ui.default-strings shared quality fixtures', () => {
     const fixtureCase = qualityFixture.accessibilityCases?.find(value => value.id.endsWith('accessible-families'))
     const expected = fixtureCase?.expected as { families: string[]; exactValuesCoveredByDigest: boolean }
     expect(expected.families.every(family => Object.keys(defaultStrings).some(key => key.startsWith(`${family}.`)))).toBe(true)
-    expect(digestCatalog()).toBe('46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6')
+    expect(digestCatalog()).toBe('cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f')
   })
 
   it('keeps every English fallback nonempty', () => {
