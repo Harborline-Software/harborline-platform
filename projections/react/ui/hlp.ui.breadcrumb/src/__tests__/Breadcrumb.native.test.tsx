@@ -9,6 +9,15 @@ import { Breadcrumb } from '../Breadcrumb'
 import { qualityCases } from './fixtures'
 
 describe('Breadcrumb React projection', () => {
+  it.each(['javascript:void(0)', '//example.invalid/', 'data:text/html,x', 'vbscript:msgbox(1)', ' /safe', '/\\evil', '/bad\npath', 'https://'])('renders unsafe breadcrumb %s as text', href => {
+    const { container } = render(<Breadcrumb items={[{ label: 'Unsafe', href }, { label: 'Current' }]} />)
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.querySelector('.hl-breadcrumb__text')?.textContent).toBe('Unsafe')
+  })
+  it.each(['/path', './path', '../path', '?q=1', '#section', 'http://example.invalid/a', 'https://example.invalid/a'])('keeps allowed breadcrumb %s', href => {
+    const { container } = render(<Breadcrumb items={[{ label: 'Safe', href }, { label: 'Current' }]} />)
+    expect(container.querySelector('a')).toHaveAttribute('href', href)
+  })
   it('consumes every frozen quality case', () => {
     expect(qualityCases.map(value => value.id)).toEqual([
       'breadcrumb.quality.landmark',
@@ -53,5 +62,23 @@ describe('Breadcrumb React projection', () => {
     expect(css).toMatch(/:focus-visible\s*\{[\s\S]*outline: 2px/)
     expect(css).toContain("[data-theme='dark'] .hl-breadcrumb")
     expect(css).toContain('@media (forced-colors: active)')
+  })
+
+  it('lets a long leading slot shrink and wrap inside a narrow host', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const leading = css.match(/\n\.hl-breadcrumb__leading \{([^}]*)\}/)?.[1] ?? ''
+    expect(leading).toContain('flex: 0 1 auto;')
+    expect(leading).toContain('min-inline-size: 0;')
+    expect(leading).toContain('overflow-wrap: anywhere;')
+  })
+
+  it('renders no leading slot for a boolean or null leading, and no current-item data attribute', () => {
+    for (const leading of [false, true, null]) {
+      const { container, unmount } = render(<Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Item' }]} leading={leading} />)
+      expect(container.querySelectorAll('.hl-breadcrumb__leading')).toHaveLength(0)
+      expect(container.querySelector('nav')).not.toHaveClass('hl-breadcrumb--leading')
+      expect(container.querySelectorAll('[data-hl-current]')).toHaveLength(0)
+      unmount()
+    }
   })
 })

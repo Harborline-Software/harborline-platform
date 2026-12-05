@@ -479,7 +479,10 @@
       "surface": "inside-dialog",
       "sourceCaseIds": [
         "user-menu.dismissal-focus",
-        "user-menu.keyboard-menu"
+        "user-menu.keyboard-menu",
+        "user-menu.top-layer",
+        "user-menu.viewport-contained",
+        "user-menu.surface-theme"
       ],
       "sourceQualityCaseIds": [],
       "content": {
@@ -511,7 +514,10 @@
       "surface": "inside-sheet",
       "sourceCaseIds": [
         "user-menu.dismissal-focus",
-        "user-menu.keyboard-menu"
+        "user-menu.keyboard-menu",
+        "user-menu.top-layer",
+        "user-menu.viewport-contained",
+        "user-menu.surface-theme"
       ],
       "sourceQualityCaseIds": [],
       "content": {

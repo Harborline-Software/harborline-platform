@@ -1,0 +1,152 @@
+@* T-1317: every example composes the same Card parts with Badge, Chart, IconButton and Collapsible; CardExamples.tsx renders the same
+   markup from the same data. Pieces no platform component owns yet are plain markup marked "ponytail:" with their future owner. *@
+@switch (ScenarioId)
+{
+  case "card.area":
+    <div class="hl-gallery-card-grid">@foreach (var area in Areas)
+    {
+      <HarborlineCard>
+        <HarborlineCardHeader><HarborlineCardMedia>@if (area.Coverage is int coverage)
+          {<HarborlineChart Definition="@(new DonutChartDefinition([new("Assessed", coverage), new("Not assessed", 100 - coverage)]))" AccessibleName="@($"{area.Caption}: {coverage}%")" ShowLegend="false" ShowTooltip="false" />}
+          else
+          {<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">@for (var index = 0; index < GlyphBars.Length; index++) {<rect x="@(index * 4)" y="@(30 - GlyphBars[index])" width="3" height="@GlyphBars[index]" rx="1" fill="@(area.Kind == "sequence" && (index == 3 || index == 6) ? "#f87171" : "#a78bfa")" />}</svg>}</HarborlineCardMedia>
+          <HarborlineCardTitle Level="3">@area.Title</HarborlineCardTitle><HarborlineCardDescription>@area.Question</HarborlineCardDescription></HarborlineCardHeader>
+        @* ponytail: toned decision rows and the overflow line until a List component exists. *@
+        <HarborlineCardContent>@Figure(area.Figure, area.Caption, area.Tone)@if (area.Rows.Length > 0) {<ul class="hl-gallery-card-rows">@foreach (var (tone, text) in area.Rows) {<li data-tone="@tone">@text</li>}</ul>}@if (area.More is not null) {<p class="hl-gallery-card-muted">@area.More</p>}</HarborlineCardContent>
+      </HarborlineCard>
+    }</div>
+    break;
+  case "card.catalogue":
+    <div class="hl-gallery-card-grid">@foreach (var report in Reports)
+    {
+      <HarborlineCard Interactive>
+        <HarborlineCardHeader><HarborlineCardMedia><span class="hl-gallery-card-thumb" aria-hidden="true">@foreach (var (band, width) in report.Segments) {<span data-band="@band" style="@($"flex-grow: {width};")"></span>}</span></HarborlineCardMedia><HarborlineCardTitle Level="3" Href="@($"#report-{report.Slug}")">@report.Title</HarborlineCardTitle><HarborlineCardDescription Lines="2">@report.Description</HarborlineCardDescription>
+          <HarborlineCardActions><HarborlineIconButton AccessibleName="@($"Download {report.Title}")" Appearance="IconButtonAppearance.Outline" Size="IconButtonSize.Small"><Icon><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></Icon></HarborlineIconButton><HarborlineIconButton AccessibleName="@($"Pin {report.Title}")" Appearance="IconButtonAppearance.Outline" Size="IconButtonSize.Small"><Icon><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 2h5m-4 0v4.5L4 9.5h8L9.5 6.5V2M8 9.5V14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></Icon></HarborlineIconButton></HarborlineCardActions></HarborlineCardHeader>
+        <HarborlineCardContent><div class="hl-gallery-card-chips"><HarborlineBadge ThemeColor="BadgeThemeColor.Error" FillMode="BadgeFillMode.Flat" Rounded="BadgeRounded.Full"><b>@report.Count</b>@(" ")@report.Label</HarborlineBadge></div><p class="hl-gallery-card-muted">@report.Records</p></HarborlineCardContent>
+      </HarborlineCard>
+    }</div>
+    break;
+  case "card.metrics":
+    <div class="hl-gallery-card-grid">@foreach (var metric in Metrics)
+    {
+      <HarborlineCard><HarborlineCardContent>
+        @Figure(metric.Value, null, null)
+        <div class="hl-gallery-card-trend"><HarborlineChart Definition="@(new LineChartDefinition(Weeks, [new(metric.Term, metric.Values.Select(value => (double?)value).ToArray())]))" AccessibleName="@($"{metric.Term}, last 4 weeks")" ShowLegend="false" ShowTooltip="false" /><span>@metric.Trend</span></div>
+        <p class="hl-gallery-card-term"><dfn title="@metric.Definition">@metric.Term</dfn>@if (metric.Missing is not null) {<a href="#installed-missing">@metric.Missing</a>}</p>
+      </HarborlineCardContent></HarborlineCard>
+    }</div>
+    break;
+  case "card.distribution":
+    <div class="hl-gallery-card-stack">
+      @* ponytail: segmented bar and waffle until Chart has proportion kinds. *@
+      <HarborlineCard><HarborlineCardContent>@Figure("1,212", "records by condition band", null)@Legend(Distribution)<div class="hl-gallery-card-segments" role="img" aria-label="@Describe(Distribution)">@for (var index = 0; index < Bands.Length; index++) {<span data-band="@Bands[index].Band" style="@($"flex-grow: {Distribution[index]};")"></span>}</div></HarborlineCardContent></HarborlineCard>
+      <HarborlineCard><HarborlineCardContent>@Figure("200", "records by condition band", null)@Legend(Waffle)<div class="hl-gallery-card-waffle" role="img" aria-label="@Describe(Waffle)">@for (var index = 0; index < Bands.Length; index++) { for (var cell = 0; cell < Waffle[index]; cell++) {<span data-band="@Bands[index].Band"></span>} }</div></HarborlineCardContent></HarborlineCard>
+    </div>
+    break;
+  case "card.list":
+    <HarborlineCard><HarborlineCardHeader><HarborlineCardTitle Level="3">Look at these first</HarborlineCardTitle></HarborlineCardHeader>
+      @* ponytail: linked rows until a List component exists. *@
+      <HarborlineCardContent><ol class="hl-gallery-card-list">@foreach (var (recordCode, name, cost, place) in Spotlight)
+      {<li><a href="@($"#record-{recordCode.ToLowerInvariant()}")"><span class="hl-gallery-card-list-name"><code>@recordCode</code>@(" ")@name</span><span class="hl-gallery-card-list-meta"><HarborlineBadge ThemeColor="BadgeThemeColor.Error" FillMode="BadgeFillMode.Flat" Rounded="BadgeRounded.Full">Critical</HarborlineBadge><span>@cost</span></span><span class="hl-gallery-card-list-place">@place</span><span class="hl-gallery-card-list-arrow" aria-hidden="true">→</span></a></li>}</ol></HarborlineCardContent></HarborlineCard>
+    break;
+  case "card.bar-lists":
+    <div class="hl-gallery-card-stack">
+      @* ponytail: bar lists and small multiples until Chart has bar and column kinds. *@
+      <div class="hl-gallery-card-grid" data-columns="2">@foreach (var (title, rows) in BarLists)
+      {<HarborlineCard><HarborlineCardHeader><HarborlineCardTitle Level="3">@title</HarborlineCardTitle></HarborlineCardHeader><HarborlineCardContent><ol class="hl-gallery-card-bars">@foreach (var (label, count, share) in rows) {<li><span class="hl-gallery-card-bar" style="@($"inline-size: {share}%;")"></span><span>@label</span><b>@count</b></li>}</ol></HarborlineCardContent></HarborlineCard>}</div>
+      <HarborlineCard><HarborlineCardHeader><HarborlineCardTitle Level="3">Records by installed or last renewed, each campus on the same scale</HarborlineCardTitle></HarborlineCardHeader><HarborlineCardContent><div class="hl-gallery-card-multiples">@foreach (var (campus, years) in Multiples)
+      {<figure>
+        <figcaption><span>@campus</span><b>@years.Sum()</b></figcaption>
+        <div class="hl-gallery-card-columns" role="img" aria-label="@YearsLabel(campus, years)">@foreach (var value in years) {<span style="@($"block-size: {value * 25}%;")"></span>}</div>
+        <p class="hl-gallery-card-axis"><span>2026</span><span>2036</span></p>
+      </figure>}</div></HarborlineCardContent></HarborlineCard>
+    </div>
+    break;
+  case "card.people":
+    <div class="hl-gallery-card-grid">@foreach (var person in People)
+    {
+      <HarborlineCard Interactive Selected="person.Selected" Padding="CardPadding.Small">
+        <HarborlineCardHeader><HarborlineCardMedia><CardAvatar Face="person.Face" Initials="@person.Initials" /></HarborlineCardMedia><HarborlineCardTitle Level="3" Href="@($"#person-{person.Slug}")">@person.Name</HarborlineCardTitle><HarborlineCardDescription Lines="1">@person.Detail</HarborlineCardDescription>@if (person.Away is not null) {<HarborlineCardActions><HarborlineBadge ThemeColor="BadgeThemeColor.Warning" FillMode="BadgeFillMode.Flat" Rounded="BadgeRounded.Full">@person.Away</HarborlineBadge></HarborlineCardActions>}</HarborlineCardHeader>
+      </HarborlineCard>
+    }</div>
+    break;
+  case "card.teams":
+    <div class="hl-gallery-card-grid">@foreach (var team in Teams)
+    {
+      <HarborlineCard Tone="@ToTone(team.Tone)" Accent="CardAccent.Top" Interactive>
+        <HarborlineCardHeader><HarborlineCardMedia><CardAvatar Face="team.Face" Size="lg" Ring /></HarborlineCardMedia><HarborlineCardOverline>@team.Team</HarborlineCardOverline><HarborlineCardTitle Level="3" Href="@($"#team-{team.Slug}")">@team.Lead</HarborlineCardTitle><HarborlineCardDescription>@team.Role</HarborlineCardDescription></HarborlineCardHeader>
+        <HarborlineCardContent><p class="hl-gallery-avatar-stack">@foreach (var entry in team.Stack) { if (entry is int face) {<CardAvatar Face="face" Size="sm" />} else {<CardAvatar Initials="@((string)entry)" Size="sm" />} }<span>@team.More</span></p>
+          <div class="hl-gallery-card-chips"><HarborlineBadge FillMode="BadgeFillMode.Outline" Rounded="BadgeRounded.Full"><b>@team.People</b>@(" ")people</HarborlineBadge>@if (team.Open is not null) {<HarborlineBadge FillMode="BadgeFillMode.Outline" Rounded="BadgeRounded.Full" Dashed><b>@team.Open</b>@(" ")open role</HarborlineBadge>}@if (team.Dotted is not null) {<HarborlineBadge ThemeColor="BadgeThemeColor.Warning" FillMode="BadgeFillMode.Outline" Rounded="BadgeRounded.Full" Dashed><b>@team.Dotted</b>@(" ")dotted line</HarborlineBadge>}@if (team.Away is not null) {<HarborlineBadge ThemeColor="BadgeThemeColor.Warning" FillMode="BadgeFillMode.Outline" Rounded="BadgeRounded.Full"><b>@team.Away</b>@(" ")away</HarborlineBadge>}</div></HarborlineCardContent>
+        <HarborlineCardFooter><HarborlineCollapsible Title="Show the team"><ul class="hl-gallery-card-names">@foreach (var member in team.Members) {<li>@member</li>}</ul></HarborlineCollapsible></HarborlineCardFooter>
+      </HarborlineCard>
+    }</div>
+    break;
+}
+@code {
+  [Parameter, EditorRequired] public string ScenarioId { get; set; } = "card.area";
+
+  private sealed record Area(string Kind, string Title, string Question, string Figure, string Caption, string? Tone, (string Tone, string Text)[] Rows, string? More = null, int? Coverage = null);
+  private sealed record Report(string Slug, string Title, string Description, (string Band, int Width)[] Segments, string Count, string Label, string Records);
+  private sealed record Metric(string Value, string Trend, double[] Values, string Term, string Definition, string? Missing = null);
+  private sealed record Person(string Slug, string Name, string Detail, int? Face, string? Initials = null, string? Away = null, bool Selected = false);
+  private sealed record TeamCard(string Slug, string Team, string Tone, string Lead, string Role, int Face, object[] Stack, string More, string People, string? Open, string? Dotted, string? Away, string[] Members);
+
+  // ponytail: column glyph until Chart has a bar kind.
+  private static readonly int[] GlyphBars = [14, 20, 10, 24, 18, 12, 22, 16];
+  private static readonly string[] Weeks = ["4 weeks ago", "3 weeks ago", "2 weeks ago", "Last week", "This week"];
+  private static readonly (string Band, string Label)[] Bands = [("critical", "Critical"), ("poor", "Poor"), ("fair", "Fair"), ("none", "Not recorded"), ("good", "Good")];
+  private static readonly Area[] Areas = [
+    new("fund", "Fund", "What should we fund, and what does that leave open?", "3", "decisions waiting", "danger", [("warning", "Approve the current plan, or keep the reserve for the roof programme"), ("danger", "7 mandatory requirements have no work planned")], "and 1 more"),
+    new("sequence", "Sequence", "Can the funded work actually be done?", "2", "decisions waiting", "danger", [("danger", "14 funded renovation phases close the same building twice"), ("warning", "1 renewal waits for roofing in the same block")]),
+    new("explain", "Explain", "How sure are we, and why do the numbers say what they say?", "5%", "assessment coverage", null, [], Coverage: 5),
+  ];
+  private static readonly Report[] Reports = [
+    new("asset-inventory", "Asset inventory", "What the organization owns: campuses, buildings, systems and equipment, with their condition.", [("critical", 2), ("poor", 3), ("fair", 6), ("none", 3), ("good", 8)], "42", "critical", "1,212 records"),
+    new("assessment-coverage", "Assessment coverage and data quality", "Which buildings, equipment and systems have been inspected, and how complete the records are.", [("critical", 18), ("good", 4)], "987", "never inspected", "1,037 records"),
+    new("facility-condition", "Facility condition", "What is the observed condition, what is failing first, and what it costs to put right.", [("critical", 16), ("poor", 6)], "20", "critical", "27 records"),
+  ];
+  private static readonly Metric[] Metrics = [
+    new("25 and 175", "no change in 4 weeks", [175, 175, 175, 175, 175], "Buildings and component sections", "Each building counts once; component sections are the parts a building is assessed in."),
+    new("$416.4M", "no change in 4 weeks", [416.4, 416.4, 416.4, 416.4, 416.4], "Buildings replacement value", "What it would cost to rebuild every building to its current specification."),
+    new("$19.0M", "+$26k in 4 weeks", [18.974, 18.974, 18.974, 18.98, 19], "Equipment and infrastructure value", "Replacement value of plant, equipment and site infrastructure."),
+    new("200 of 1,212", "no change in 4 weeks", [200, 200, 200, 200, 200], "Installed date recorded", "Records with an installation or last-renewal year.", "show the missing"),
+  ];
+  private static readonly int[] Distribution = [42, 154, 323, 200, 493];
+  private static readonly int[] Waffle = [12, 40, 60, 30, 58];
+  private static readonly (string Code, string Name, string Cost, string Place)[] Spotlight = [
+    ("BLR-02", "Boiler 02, Main plant room", "$134k", "Riverside Residential Campus"),
+    ("RRC-RTU-01", "Rooftop unit 01, Roof", "$52k", "Riverside Residential Campus"),
+    ("ETC-PMP-01", "Pump 01, 2D05 Main mechanical room", "$21k", "Elmwood Training Campus"),
+    ("ETC-WH-02", "Water heater 02, 2D05 Main mechanical room", "$20k", "Elmwood Training Campus"),
+    ("KLC-VF-01", "Ventilation fan 01, Plant room", "$18k", "Kestrel Learning Campus"),
+  ];
+  private static readonly (string Title, (string Label, int Count, int Share)[] Rows)[] BarLists = [
+    ("Records by campus", [("Riverside Residential Campus", 309, 100), ("Elmwood Training Campus", 288, 93), ("Kestrel Learning Campus", 214, 69), ("Southgate Campus", 161, 52), ("Lakeside Campus", 121, 39), ("Northfield Campus", 103, 33)]),
+    ("Records by building, top 6", [("Estates Store", 117, 100), ("Energy Centre", 75, 64), ("Ashby Hall", 74, 63), ("Grounds Depot", 70, 60), ("Wren Hall", 66, 56), ("Linden Hall", 62, 53)]),
+  ];
+  private static readonly (string Campus, int[] Years)[] Multiples = [
+    ("Riverside Residential Campus", [4, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0]), ("Elmwood Training Campus", [1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0]),
+    ("Kestrel Learning Campus", [2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 2]), ("Southgate Campus", [4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    ("Lakeside Campus", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), ("Northfield Campus", [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]),
+  ];
+  private static readonly Person[] People = [
+    new("taylor-brennan", "Taylor Brennan", "Plant lead · Plant · Riverside Residential Campus", 0),
+    new("devon-achebe", "Devon Achebe", "Grounds lead · Grounds · Kestrel Learning Campus", 1),
+    new("avery-moreau", "Avery Moreau", "Custodial lead · Custodial · Elmwood Training Campus", 3),
+    new("ola-mensah", "Ola Mensah", "Custodian · Custodial · Lakeside Campus", 5, Selected: true),
+    new("sam-kato", "Sam Kato", "Facilities coordinator · Planning · Elmwood Training Campus", 6, Away: "Away until Nov 24"),
+    new("noa-fischer", "Noa Fischer", "Custodian · Custodial · Kestrel Learning Campus", null, "NF"),
+  ];
+  private static readonly TeamCard[] Teams = [
+    new("grounds", "Grounds", "success", "Devon Achebe", "Grounds lead", 1, ["BE", 2, 4, 6, 7, 0], "+18", "25", "1", null, "1", ["Blake Eriksen", "Rowan Ferreira", "Quinn Adeyemi"]),
+    new("plant", "Plant", "warning", "Taylor Brennan", "Plant lead", 0, ["AF", 3, 5, "DK", 2, 7], "+17", "24", null, "24", "4", ["Alex Fournier", "Dana Kowal", "Jules Okafor"]),
+    new("planning", "Planning", "info", "Lee Varga", "Planning lead", 3, [4, 6, "FX", 1, 5, 2], "+16", "23", null, null, "2", ["Frankie Xu", "Morgan Lindqvist", "Reese Kaur"]),
+  ];
+
+  private static CardTone? ToTone(string? tone) => tone is null ? null : Enum.Parse<CardTone>(tone, ignoreCase: true);
+  private static string YearsLabel(string campus, int[] years) => $"{campus}: {string.Join(", ", years.Select((value, index) => $"{2026 + index} {value}"))}";
+  private static string Describe(int[] counts) => string.Join(", ", Bands.Select((band, index) => $"{counts[index]} {band.Label}"));
+  // ponytail: headline figure until a Stat component exists.
+  private static RenderFragment Figure(string value, string? caption, string? tone) => @<p class="hl-gallery-card-figure"><span class="hl-gallery-card-big">@value</span>@if (caption is not null) {<span class="hl-gallery-card-caption" data-tone="@tone">@caption</span>}</p>;
+  private static RenderFragment Legend(int[] counts) => @<div class="hl-gallery-card-chips">@for (var index = 0; index < Bands.Length; index++) { var at = index; <HarborlineBadge FillMode="BadgeFillMode.Outline" Rounded="BadgeRounded.Full"><LeadingIcon><span class="hl-gallery-card-swatch" data-band="@Bands[at].Band"></span></LeadingIcon><ChildContent><b>@counts[at]</b>@(" ")@Bands[at].Label</ChildContent></HarborlineBadge> }</div>;
+}

@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -207,6 +210,18 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
     // Each row admits exactly one line that is not a literal call: the file, its exact trimmed text, and why no value leaves through it.
     private static readonly Dictionary<(string Path, string Line), string> Admitted = new()
     {
+        [("projections/blazor/ui/hlp.ui.avatar/HarborlineAvatar.razor", "<img class=\"hl-avatar__image\" src=\"@Src\" alt=\"\" @onerror=\"() => failedSrc = Src\" />")] = "avatar image URL the consumer supplies; the component adds no value of its own to it",
+        [("projections/react/ui/hlp.ui.avatar/src/Avatar.tsx", "? <img alt=\"\" className=\"hl-avatar__image\" onError={() => setImage({ src, failed: true })} src={src} />")] = "avatar image URL the consumer supplies; the component adds no value of its own to it",
+        [("projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor", "<HarborlineAvatar Class=\"hl-user-menu__avatar\" Decorative=\"true\" Name=\"@Identity.Name\" Src=\"@Identity.AvatarUri\" Presence=\"@Identity.Presence\" />")] = "passes the consumer-supplied avatar URL to Avatar; the component adds no value of its own to it",
+        [("projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx", "<Avatar className=\"hl-user-menu__avatar\" decorative name={identity.name} presence={identity.presence} src={identity.avatarUri}/>")] = "passes the consumer-supplied avatar URL to Avatar; the component adds no value of its own to it",
+        [("projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.css", "/* :not(#\\#) gives the menu's own buttons ID weight, so a container's rule for its buttons (the Dialog body's, for one) never restyles them. */")] = "a CSS identifier escape (#\\#) that gives the selector ID weight; the line loads nothing (no url, import, image-set or attr)",
+        [("projections/react/ui/hlp.ui.user-menu/src/style.css", "/* :not(#\\#) gives the menu's own buttons ID weight, so a container's rule for its buttons (the Dialog body's, for one) never restyles them. */")] = "a CSS identifier escape (#\\#) that gives the selector ID weight; the line loads nothing (no url, import, image-set or attr)",
+        [("projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.css", ".hl-user-menu:not(#\\#) .hl-user-menu__trigger{display:inline-flex;min-inline-size:0;max-inline-size:100%;min-block-size:2.5rem;align-items:center;justify-content:flex-start;gap:.625rem;padding:.25rem .625rem .25rem .25rem;border:1px solid transparent;border-radius:999px;background:transparent;box-shadow:none;appearance:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out}.hl-user-menu:not(#\\#) .hl-user-menu__trigger:hover,.hl-user-menu:not(#\\#) .hl-user-menu__trigger[aria-expanded=true]{border-color:var(--hl-border,#d0d5dd);background:var(--hl-muted,color-mix(in srgb,CanvasText 5%,Canvas))}.hl-user-menu:not(#\\#) .hl-user-menu__trigger[data-hl-touch=true]{min-inline-size:44px;min-block-size:44px}.hl-user-menu__trigger-name{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}")] = "a CSS identifier escape (#\\#) that gives the selector ID weight; the line loads nothing (no url, import, image-set or attr)",
+        [("projections/react/ui/hlp.ui.user-menu/src/style.css", ".hl-user-menu:not(#\\#) .hl-user-menu__trigger{display:inline-flex;min-inline-size:0;max-inline-size:100%;min-block-size:2.5rem;align-items:center;justify-content:flex-start;gap:.625rem;padding:.25rem .625rem .25rem .25rem;border:1px solid transparent;border-radius:999px;background:transparent;box-shadow:none;appearance:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;transition:background-color .15s ease-out,border-color .15s ease-out}.hl-user-menu:not(#\\#) .hl-user-menu__trigger:hover,.hl-user-menu:not(#\\#) .hl-user-menu__trigger[aria-expanded=true]{border-color:var(--hl-border,#d0d5dd);background:var(--hl-muted,color-mix(in srgb,CanvasText 5%,Canvas))}.hl-user-menu:not(#\\#) .hl-user-menu__trigger[data-hl-touch=true]{min-inline-size:44px;min-block-size:44px}.hl-user-menu__trigger-name{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}")] = "a CSS identifier escape (#\\#) that gives the selector ID weight; the line loads nothing (no url, import, image-set or attr)",
+        [("projections/blazor/ui/hlp.ui.user-menu/wwwroot/user-menu.css", ".hl-user-menu:not(#\\#) .hl-user-menu__item{display:flex;inline-size:100%;max-inline-size:none;min-block-size:2.5rem;align-items:center;justify-content:flex-start;gap:.625rem;padding:.5rem .75rem;border:0;border-radius:.5rem;background:transparent;box-shadow:none;appearance:none;color:inherit;font:inherit;font-size:.875rem;line-height:1.4;text-align:start;text-decoration:none;white-space:normal;cursor:pointer}.hl-user-menu__item>span:last-child{display:flex;min-inline-size:0;flex-direction:column}.hl-user-menu__item small{color:var(--hl-muted-foreground,color-mix(in srgb,CanvasText 73%,Canvas));font-size:.75rem}.hl-user-menu:not(#\\#) .hl-user-menu__item:hover:not([aria-disabled=true]):not(:disabled),.hl-user-menu:not(#\\#) .hl-user-menu__item:focus-visible{background:var(--hl-muted,color-mix(in srgb,CanvasText 5%,Canvas))}.hl-user-menu:not(#\\#) .hl-user-menu__item[aria-disabled=true],.hl-user-menu:not(#\\#) .hl-user-menu__item:disabled{color:var(--hl-muted-foreground,color-mix(in srgb,CanvasText 73%,Canvas));cursor:not-allowed;opacity:.55}.hl-user-menu:not(#\\#) .hl-user-menu__sign-out{color:var(--hl-danger,#b42318)}.hl-user-menu__custom{padding:.625rem .75rem}")] = "a CSS identifier escape (#\\#) that gives the selector ID weight; the line loads nothing (no url, import, image-set or attr)",
+        [("projections/react/ui/hlp.ui.user-menu/src/style.css", ".hl-user-menu:not(#\\#) .hl-user-menu__item{display:flex;inline-size:100%;max-inline-size:none;min-block-size:2.5rem;align-items:center;justify-content:flex-start;gap:.625rem;padding:.5rem .75rem;border:0;border-radius:.5rem;background:transparent;box-shadow:none;appearance:none;color:inherit;font:inherit;font-size:.875rem;line-height:1.4;text-align:start;text-decoration:none;white-space:normal;cursor:pointer}.hl-user-menu__item>span:last-child{display:flex;min-inline-size:0;flex-direction:column}.hl-user-menu__item small{color:var(--hl-muted-foreground,color-mix(in srgb,CanvasText 73%,Canvas));font-size:.75rem}.hl-user-menu:not(#\\#) .hl-user-menu__item:hover:not([aria-disabled=true]):not(:disabled),.hl-user-menu:not(#\\#) .hl-user-menu__item:focus-visible{background:var(--hl-muted,color-mix(in srgb,CanvasText 5%,Canvas))}.hl-user-menu:not(#\\#) .hl-user-menu__item[aria-disabled=true],.hl-user-menu:not(#\\#) .hl-user-menu__item:disabled{color:var(--hl-muted-foreground,color-mix(in srgb,CanvasText 73%,Canvas));cursor:not-allowed;opacity:.55}.hl-user-menu:not(#\\#) .hl-user-menu__sign-out{color:var(--hl-danger,#b42318)}.hl-user-menu__custom{padding:.625rem .75rem}")] = "a CSS identifier escape (#\\#) that gives the selector ID weight; the line loads nothing (no url, import, image-set or attr)",
+        [("projections/react/ui/hlp.ui.user-menu/src/test-setup.ts", "document.head.append(Object.assign(document.createElement('style'), { textContent: '[popover]{display:block!important}' }))")] = "test setup for the package's own vitest run; a style element with a literal rule, not shipped in the package",
+        [("projections/react/ui/hlp.ui.card/src/Card.tsx", "{href === undefined ? children : <a className=\"hl-card__link\" href={href} aria-current={selected ? 'true' : undefined}>{children}</a>}")] = "link destination from the consumer's card title; the browser requests it only when the user follows the link",
         [("Directory.Build.props", "<Import Project=\"$(MSBuildThisFileDirectory)artifacts/packages/nuget/packed-version.props\" Condition=\"Exists('$(MSBuildThisFileDirectory)artifacts/packages/nuget/packed-version.props')\" />")] = "imports packed-version.props, which tooling/package-version.mjs generates with one version PropertyGroup and no items",
         [("Directory.Build.props", "<BeforeMicrosoftNETSdkTargets>$(MSBuildThisFileDirectory)projections/dotnet/Harborline.PackageTargetFramework.props</BeforeMicrosoftNETSdkTargets>")] = "names Harborline.PackageTargetFramework.props, which the scan reads: a TargetFramework and package items, no Compile, Content or RazorComponent",
         [("projections/blazor/ui/hlp.ui.app-shell/HarborlineAppShell.razor", "<section class=\"hl-app-shell__zone\" data-shell-zone=\"workspaces\" data-zone-cap=\"@WorkspaceCap\" aria-label=\"@WorkspacesLabel\"><div class=\"hl-app-shell__zone-label\">@WorkspacesLabel</div>@foreach(var workspace in (showAllWorkspaces?Workspaces:Workspaces.Take(WorkspaceCap))){<div class=\"hl-app-shell__rail-row\" data-shell-row><a class=\"hl-app-shell__rail-link\" href=\"@ShellChromeContract.Address(\"workspaces\",workspace.Id)\" aria-current=\"@(workspace.Id==Workspace?.Id?\"page\":null)\" data-enhance-nav=\"false\" @onclick=\"()=>SetWorkspace(workspace.Id)\" @onclick:preventDefault=\"true\"><span class=\"hl-app-shell__rail-label\">@workspace.Label</span>@if(workspace.Count is not null){<span class=\"hl-app-shell__count\" data-shell-count>@workspace.Count</span>}</a></div>}@if(!showAllWorkspaces&&Workspaces.Count>WorkspaceCap){<button type=\"button\" class=\"hl-app-shell__show-more\" @onclick=\"()=>showAllWorkspaces=true\">Show @(Workspaces.Count-WorkspaceCap) more</button>}</section>")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
@@ -219,16 +234,15 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         [("projections/blazor/ui/hlp.ui.chat/HarborlineChat.razor", "<img class=\"hl-chat__avatar\" src=\"@message.Author.AvatarUrl\" alt=\"@message.Author.Name\" />")] = "avatar image URL the consumer supplies; the component adds no value of its own to it",
         [("projections/blazor/ui/hlp.ui.data-exchange/HarborlineDataExchangeAuthoringEditor.razor", "@if (AuthoringRefusals.Count > 0) { <fieldset><legend>Authoring refusals</legend><ul>@foreach (var refusal in AuthoringRefusals) { <li><span>@refusal.Stage</span>: <a href=\"@refusal.TargetHref\">@refusal.Code</a></li> }</ul></fieldset> }")] = "refusal target link from the authoring model; the browser requests it only when the user follows the link",
         [("projections/blazor/ui/hlp.ui.popover/wwwroot/popover.js", "// the content carries data-hl-popover-open (set last in connect(), removed first in dispose()).")] = "comment naming the data-hl-popover-open attribute",
-        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaCollection.razor", "<HarborlineSchemaItems Action=\"@Action\" ByField=\"@ByField\" Disabled=\"@Disabled\" FieldFocused=\"@FieldFocused\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
-        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaForm.razor", "<HarborlineSchemaSection @key=\"section.Id\" Action=\"@HandleAction\" ByField=\"@byField\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
+        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaCollection.razor", "<HarborlineSchemaItems Action=\"@Action\" Disabled=\"@Disabled\" FieldFocused=\"@FieldFocused\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
+        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaForm.razor", "<HarborlineSchemaSection @key=\"section.Id\" Action=\"@HandleAction\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
         [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaForm.razor", "@attributes=\"AdditionalAttributes\">")] = "the consumer's unmatched attributes on the form; @onsubmit:preventDefault stops native submission, so an action or formaction passed in is never requested",
-        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor", "<HarborlineSchemaItems Action=\"@Action\" ByField=\"@ByField\" Disabled=\"@Disabled\" FieldFocused=\"@FieldFocused\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
-        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor", "<HarborlineSchemaCollection @key=\"collection.Key\" Action=\"@Action\" ByField=\"@ByField\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
-        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaSection.razor", "<HarborlineSchemaItems Action=\"@Action\" ByField=\"@ByField\" Disabled=\"@Disabled\" FieldFocused=\"@FieldFocused\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
+        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor", "<HarborlineSchemaItems Action=\"@Action\" Disabled=\"@Disabled\" FieldFocused=\"@FieldFocused\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
+        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaItems.razor", "<HarborlineSchemaCollection @key=\"collection.Key\" Action=\"@Action\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
+        [("projections/blazor/ui/hlp.ui.schema-form/HarborlineSchemaSection.razor", "<HarborlineSchemaItems Action=\"@Action\" Disabled=\"@Disabled\" FieldFocused=\"@FieldFocused\"")] = "Action is an EventCallback<SchemaFormAction> component parameter, not an HTML action attribute",
         [("projections/blazor/ui/hlp.ui.side-nav/HarborlineSideNavItems.razor", "<a href=\"@item.Href\" class=\"@ControlClass(current)\" aria-current=\"@(current ? \"page\" : null)\" aria-disabled=\"@(item.Disabled ? \"true\" : null)\"")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
         [("projections/blazor/ui/hlp.ui.text-box/HarborlineTextBox.razor", "await InvokeModuleAsync(js => js.InvokeVoidAsync(call, ResolvedId));")] = "call is the literal focusInput or focusInputIfLost, set two lines up, on the text-box module",
-        [("projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor", "@if (!avatarFailed && !string.IsNullOrWhiteSpace(Identity.AvatarUri)) { <img src=\"@Identity.AvatarUri\" alt=\"\" @onerror=\"() => avatarFailed = true\" /> }")] = "avatar image URL the consumer supplies; the component adds no value of its own to it",
-        [("projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor", "<a role=\"@(HasCustom ? null : \"menuitem\")\" href=\"@(item.Disabled ? null : item.Destination)\" aria-disabled=\"@(item.Disabled ? \"true\" : null)\" tabindex=\"@(MenuTabIndex(pair.index,item))\"")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
+        [("projections/blazor/ui/hlp.ui.user-menu/HarborlineUserMenu.razor", "<a role=\"@(HasCustom ? null : \"menuitem\")\" href=\"@(Disabled(item) ? null : item.Destination)\" aria-disabled=\"@(Disabled(item) ? \"true\" : null)\" tabindex=\"@(MenuTabIndex(pair.index,item))\"")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
         [("projections/react/ui/hlp.ui.app-shell/src/AppShell.tsx", "<LimitedZone label={workspacesLabel} zone=\"workspaces\" cap={workspaceCap} items={workspaces} render={candidate => <a className=\"hl-app-shell__rail-link\" href={shellAddress('workspaces', candidate.id)} aria-current={candidate.id === workspace?.id ? 'page' : undefined} onClick={event => { event.preventDefault(); activateWorkspace(workspaces.indexOf(candidate)) }}>{candidate.icon}<span className=\"hl-app-shell__rail-label\">{candidate.label}</span>{candidate.count !== undefined ? <span className=\"hl-app-shell__count\" data-shell-count>{candidate.count}</span> : null}</a>} />")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
         [("projections/react/ui/hlp.ui.app-shell/src/AppShell.tsx", "{systemItems.map(item => <a key={item.id} className=\"hl-app-shell__rail-link\" href={shellAddress('system', item.id)} onClick={event => { if (item.invoke) { event.preventDefault(); item.invoke() } }}>{item.icon}<span className=\"hl-app-shell__rail-label\">{item.label}</span></a>)}")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
         [("projections/react/ui/hlp.ui.app-shell/src/AppShell.tsx", "function RailLink({ item, activeItemId, onNavigate }: { item: ShellNavItem; activeItemId?: string; onNavigate?: (item: ShellNavItem) => void }) { return <a className=\"hl-app-shell__rail-link\" href={shellAddress(item.kind ?? 'workspaces', item.id)} aria-current={item.id === activeItemId ? 'page' : undefined} onClick={event => { if (onNavigate) { event.preventDefault(); onNavigate(item) } }}>{item.icon}<span className=\"hl-app-shell__rail-label\">{item.label}</span>{item.count !== undefined ? <span className=\"hl-app-shell__count\" data-shell-count>{item.count}</span> : null}</a> }")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
@@ -246,8 +260,7 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         [("projections/react/ui/hlp.ui.data-exchange/src/DataExchangeAuthoringEditor.tsx", "{authoringRefusals.length > 0 && <Section name=\"Authoring refusals\"><ul>{authoringRefusals.map(refusal => <li key={`${refusal.stage}:${refusal.code}`}><span>{refusal.stage}</span>: <a href={refusal.targetHref}>{refusal.code}</a></li>)}</ul></Section>}")] = "refusal target link from the authoring model; the browser requests it only when the user follows the link",
         [("projections/react/ui/hlp.ui.detail-panel/src/index.ts", "// query identity import MASTER_DETAIL_RAIL_QUERY from hlp.ui.use-can-show-master-detail.")] = "comment: the word import in prose",
         [("projections/react/ui/hlp.ui.side-nav/src/SideNav.tsx", "href={disabled ? undefined : item.href}")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
-        [("projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx", "{identity.avatarUri && !avatarFailed ? <img src={identity.avatarUri} alt=\"\" onError={() => setAvatarFailed(true)}/> : userInitials(identity.name)}")] = "avatar image URL the consumer supplies; the component adds no value of its own to it",
-        [("projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx", "if (item.kind === 'link') return <a {...common} key={item.id} href={item.disabled ? undefined : item.destination} onClick={event => { if (item.disabled) event.preventDefault(); else closeAfterSelection(item.closeOnSelect) }}>{content}</a>")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
+        [("projections/react/ui/hlp.ui.user-menu/src/UserMenu.tsx", "if (item.kind === 'link') return <a {...common} key={item.id} href={disabled ? undefined : item.destination} onClick={event => { if (disabled) event.preventDefault(); else closeAfterSelection(item.closeOnSelect) }}>{content}</a>")] = "link destination from the consumer's nav model; the browser requests it only when the user follows the link",
         [("projections/typescript/contracts/hlp.contracts.forms/src/authorization.ts", "require(role: RoleReference): RoleDefinition {")] = "a registry method named require, not CommonJS require",
         [("projections/typescript/contracts/hlp.contracts.forms/src/authorization.ts", "require(capability: AuthorizationCapabilityReference): AuthorizationCapabilityDefinition {")] = "a registry method named require, not CommonJS require",
     };
@@ -258,14 +271,16 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         var root = RepositoryRoot();
         foreach (var lane in Roots) Assert.NotEmpty(Files(root, lane));
         Assert.All(AllowList.Values.Concat(Admitted.Values), reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
-        var errors = Violations(Scan(root), AllowList, Admitted);
+        var findings = Scan(root);
+        Assert.NotEmpty(findings);
+        var errors = Violations(findings, AllowList, Admitted);
         Assert.True(errors.Count == 0, "The component library emits no telemetry (telemetry-cc-16); a member's own emit path belongs in the member's engine.\n" + string.Join("\n", errors));
     }
 
     [Fact]
     public void Component_library_fence_reports_every_planted_emit_call()
     {
-        var root = Path.Combine(Path.GetTempPath(), "t502-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "harborline", "1243", Guid.NewGuid().ToString("N"));
         try
         {
             var dir = Path.Combine(root, "projections", "react");
@@ -421,6 +436,191 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
+    [Fact]
+    public void React_compiled_excluded_imports_are_scanned_but_unimported_tests_are_not()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "harborline", "1243", Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "projections", "react", "ui", "fixture");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(package, "src", "__tests__"));
+            File.WriteAllText(Path.Combine(package, "tsconfig.build.json"), """
+                { "compilerOptions": { "target": "ES2022", "module": "ESNext", "types": [], "skipLibCheck": true },
+                  "include": ["src/index.ts"], "exclude": ["src/**/*.test.ts", "src/**/*.spec.ts", "src/**/*.stories.ts", "src/__tests__"] }
+                """);
+            File.WriteAllText(Path.Combine(package, "src", "index.ts"), "import './ValueLeak.test';\nimport './ValueLeak.spec';\nimport './ValueLeak.stories';\nimport './__tests__/ValueLeak';\nexport function Component() { return null; }\n");
+            foreach (var name in new[] { "ValueLeak.test.ts", "ValueLeak.spec.ts", "ValueLeak.stories.ts", "__tests__/ValueLeak.ts", "Unimported.test.ts" })
+                File.WriteAllText(Path.Combine(package, "src", name), "export const leak = (value: string) => console.log(value);\n");
+            RunTypeScript(Path.Combine(package, "tsconfig.build.json"), "--declaration --emitDeclarationOnly --outDir dist");
+            Assert.True(File.Exists(Path.Combine(package, "dist", "ValueLeak.test.d.ts")));
+            Assert.False(File.Exists(Path.Combine(package, "dist", "Unimported.test.d.ts")));
+            var findings = Scan(root).Select(row => $"{row.Path}:{row.Line}").ToArray();
+            Assert.True(findings.Contains("projections/react/ui/fixture/src/ValueLeak.test.ts:1", StringComparer.Ordinal), "Missing projections/react/ui/fixture/src/ValueLeak.test.ts:1");
+            Assert.Equal(new[] {
+                "projections/react/ui/fixture/src/ValueLeak.spec.ts:1",
+                "projections/react/ui/fixture/src/ValueLeak.stories.ts:1",
+                "projections/react/ui/fixture/src/ValueLeak.test.ts:1",
+                "projections/react/ui/fixture/src/__tests__/ValueLeak.ts:1",
+            }, findings);
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void TypeScript_process_timeout_stops_the_tree_and_reports_the_config()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), $"telemetry-child-{Guid.NewGuid():N}");
+        var script = """const c=require('child_process').spawn(process.execPath,['-e',"require('fs').writeFileSync(process.argv[1]+'.tmp',String(process.pid));require('fs').renameSync(process.argv[1]+'.tmp',process.argv[1]);setTimeout(()=>process.exit(0),60000)",process.argv[1]],{stdio:'ignore'});setTimeout(()=>process.exit(0),60000)""";
+        using var process = StartCompilerFixture(script, marker);
+        int? childId = null;
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => File.Exists(marker), TimeSpan.FromSeconds(10)));
+            childId = int.Parse(File.ReadAllText(marker), CultureInfo.InvariantCulture);
+            var failure = Record.Exception(() => ReadCompilerResult(process, "projections/react/ui/timeout-fixture/tsconfig.build.json", TimeSpan.FromMilliseconds(200)));
+            Assert.NotNull(failure);
+            Assert.Contains("projections/react/ui/timeout-fixture/tsconfig.build.json: TypeScript timed out", failure.Message);
+            Assert.True(SpinWait.SpinUntil(() => process.HasExited && !ProcessRunning(childId.Value), TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            CleanUpCompilerTimeoutFixture(
+                () => process.Kill(entireProcessTree: true),
+                () =>
+                {
+                    if (childId is not int capturedId) return;
+                    using var child = Process.GetProcessById(capturedId);
+                    child.Kill(entireProcessTree: true);
+                },
+                marker);
+        }
+    }
+
+    [Fact]
+    public void TypeScript_fixture_cleanup_continues_after_tree_kill_failures()
+    {
+        var marker = Path.Combine(Path.GetTempPath(), $"telemetry-cleanup-{Guid.NewGuid():N}");
+        var childAttempted = false;
+        try
+        {
+            File.WriteAllText(marker, "1234");
+            File.WriteAllText(marker + ".tmp", "1234");
+            CleanUpCompilerTimeoutFixture(
+                () => throw new AggregateException("parent tree termination failed"),
+                () =>
+                {
+                    childAttempted = true;
+                    throw new AggregateException("child tree termination failed");
+                },
+                marker);
+            Assert.True(childAttempted);
+            Assert.False(File.Exists(marker));
+            Assert.False(File.Exists(marker + ".tmp"));
+        }
+        finally
+        {
+            File.Delete(marker);
+            File.Delete(marker + ".tmp");
+        }
+    }
+
+    private static void CleanUpCompilerTimeoutFixture(Action killParent, Action killChild, string marker)
+    {
+        try { killParent(); }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception or AggregateException) { }
+        try { killChild(); }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception or AggregateException) { }
+        DeleteMarker(marker);
+        DeleteMarker(marker + ".tmp");
+
+        // Marker cleanup is best effort and must not replace the fixture's original failure.
+        static void DeleteMarker(string path)
+        {
+            try { File.Delete(path); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    [Fact]
+    public void TypeScript_process_reports_success_and_failure_output()
+    {
+        using var success = StartCompilerFixture("process.stdout.write('compiler-ok')");
+        Assert.Equal("compiler-ok", ReadCompilerResult(success, "success.json", TimeSpan.FromSeconds(10)));
+        using var failure = StartCompilerFixture("process.stderr.write('planted compiler error');process.exitCode=3");
+        var exception = Record.Exception(() => ReadCompilerResult(failure, "failure-config.json", TimeSpan.FromSeconds(10)));
+        Assert.NotNull(exception);
+        Assert.Contains("failure-config.json: TypeScript failed", exception.Message);
+        Assert.Contains("planted compiler error", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("win32")]
+    [InlineData("aggregate")]
+    public void TypeScript_timeout_diagnostic_survives_kill_failures(string kind)
+    {
+        using var process = StartCompilerFixture("setTimeout(()=>process.exit(0),60000)");
+        try
+        {
+            var failure = Record.Exception(() => ReadCompilerResult(process, "fixture-config.json", TimeSpan.FromMilliseconds(200), _ =>
+                throw kind switch
+                {
+                    "invalid" => new InvalidOperationException(),
+                    "win32" => new Win32Exception(),
+                    _ => new AggregateException(),
+                }));
+            Assert.NotNull(failure);
+            Assert.Contains("fixture-config.json: TypeScript timed out", failure.Message, StringComparison.Ordinal);
+        }
+        finally { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } }
+    }
+
+    private static Process StartCompilerFixture(string script, string? argument = null)
+    {
+        var start = new ProcessStartInfo("node") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        start.ArgumentList.Add("-e");
+        start.ArgumentList.Add(script);
+        if (argument is not null) start.ArgumentList.Add(argument);
+        return Process.Start(start)!;
+    }
+
+    private static bool ProcessRunning(int id)
+    {
+        try { using var child = Process.GetProcessById(id); return !child.HasExited; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    private static string ReadCompilerResult(Process process, string config, TimeSpan timeout, Action<Process>? kill = null)
+    {
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(timeout))
+        {
+            try { if (kill is null) process.Kill(entireProcessTree: true); else kill(process); }
+            catch (Exception killError) when (killError is InvalidOperationException or Win32Exception or AggregateException) { /* Preserve the timeout diagnostic. */ }
+            Assert.Fail($"{config}: TypeScript timed out");
+        }
+        Assert.True(process.ExitCode == 0, $"{config}: TypeScript failed\n{output.Result}\n{error.Result}");
+        return output.Result;
+    }
+
+    private static string RunTypeScript(string config, string arguments)
+    {
+        var compiler = Path.Combine(RepositoryRoot(), "projections", "react", "ui", "hlp.ui.button", "node_modules", ".bin", OperatingSystem.IsWindows() ? "tsc.cmd" : "tsc");
+        var start = new ProcessStartInfo
+        {
+            FileName = OperatingSystem.IsWindows() ? "cmd.exe" : compiler,
+            Arguments = OperatingSystem.IsWindows() ? $"/d /s /c \"\"{compiler}\" -p \"{config}\" {arguments}\"" : $"-p \"{config}\" {arguments}",
+            WorkingDirectory = Path.GetDirectoryName(config)!,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        using var process = Process.Start(start)!;
+        return ReadCompilerResult(process, config, TimeSpan.FromMinutes(2));
+    }
+
     private sealed record Finding(string Path, int Line, string Text);
 
     private static List<string> Violations(Finding[] findings, Dictionary<(string Path, string Line), string> allowList, Dictionary<(string Path, string Line), string> admitted)
@@ -433,14 +633,33 @@ public sealed class ComponentLibraryTelemetryArchitectureTests
         return errors;
     }
 
-    // The walk skips test-like names, so every file a packable project compiles is added back from its own items and
-    // its Directory.Build chain, and every file a React package's bundle pulls in, from inside the lanes or out of them,
-    // is added from its build. An MSBuild import or an import specifier the scan cannot read is itself a finding.
+    // Ask the build compiler: exclude filters entry discovery, not files reached through imports.
+    private static IEnumerable<string> ReactCompilerInputs(string root)
+    {
+        var react = Path.Combine(root, "projections", "react");
+        if (!Directory.Exists(react)) yield break;
+        foreach (var config in Directory.EnumerateFiles(react, "tsconfig.build.json", new EnumerationOptions { RecurseSubdirectories = true })
+            .Where(path => !path.Replace('\\', '/').Split('/').Any(part => part is "node_modules" or "dist")))
+        {
+            var files = RunTypeScript(config, "--listFilesOnly --pretty false").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            Assert.NotEmpty(files);
+            foreach (var file in files)
+            {
+                Assert.True(Path.IsPathRooted(file) && File.Exists(file), $"{config}: unreadable compiler input: {file}");
+                if (!file.Replace('\\', '/').Split('/').Contains("node_modules") && !file.EndsWith(".d.ts", StringComparison.OrdinalIgnoreCase)
+                    && Extensions.Contains(Path.GetExtension(file))) yield return file;
+            }
+        }
+    }
+
+    // The walk skips test-like names. Packable projects add compiled files back through project items
+    // and the Directory.Build import chain; React builds add bundled files inside or outside the lanes.
+    // An unreadable MSBuild import or import specifier is itself a finding.
     private static Finding[] Scan(string root)
     {
         var findings = new List<Finding>();
         var files = Roots.SelectMany(lane => Files(root, lane).Concat(PackageInputs(root, Path.Combine(root, "projections", lane), findings))).ToList();
-        findings.AddRange(files.Concat(BundleInputs(root)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(file => ScanFile(root, file)));
+        findings.AddRange(files.Concat(ReactCompilerInputs(root)).Concat(BundleInputs(root)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).SelectMany(file => ScanFile(root, file)));
         return findings.Distinct().OrderBy(row => row.Path, StringComparer.Ordinal).ThenBy(row => row.Line).ToArray();
     }
 

@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.foundation.forms",
-  "interfaceRevision": 11,
+  "interfaceRevision": 12,
   "status": "frozen",
   "purpose": "Own complete caller-backed Dynamic Forms definition, immutable version, bounded reuse, authenticated draft, and pre-auth capture state without exposing persistence choreography or executable engine behavior.",
   "dependencies": [
-    {"moduleId": "hlp.contracts.forms", "minimumRevision": 3},
+    {"moduleId": "hlp.contracts.forms", "minimumRevision": 10},
     {"moduleId": "hlp.contracts.identities", "minimumRevision": 1},
     {"moduleId": "hlp.foundation.tenancy", "minimumRevision": 1},
     {"moduleId": "hlp.foundation.actor", "minimumRevision": 1}
@@ -17,6 +17,7 @@
     "preAuth": ["short-TTL capture", "promote after identification", "retain on failed identification", "discard", "sweep expired"]
   },
   "invariants": [
+    "Revision 12 (T-1317) admits the intent action kind: it names a non-blank host intent id (form.blocks.action_missing_intent otherwise) and carries no url or sectionId; any other kind carrying an intentId is refused as form.blocks.action_extraneous_target.",
     "Every definition and reusable unit is isolated by exact TenantId and immutable by (tenant,id,version).",
     "Lifecycle transitions are explicit and fail closed; ordinary withdrawn revisions cannot be republished.",
     "Revision 11 (T-1187): System-owned restore-as-draft and illegal lifecycle transitions throw FormDefinitionLifecycleException, an InvalidOperationException carrying definition id, version, original message and respectively form.lifecycle.system_owned or form.lifecycle.transition_illegal. RestorePackProjectionAsync retains its existing ownership refusal.",

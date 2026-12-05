@@ -1,4 +1,4 @@
-{"schemaVersion":1,"moduleId":"hlp.ui.breadcrumb","fixtureRevision":1,"cases":[
+{"schemaVersion":1,"moduleId":"hlp.ui.breadcrumb","fixtureRevision":2,"cases":[
   {"id":"breadcrumb.empty","input":{"items":[]},"expected":{"rendered":false,"landmark":0,"items":0,"separators":0}},
   {"id":"breadcrumb.infer-last-current","input":{"items":[{"id":"home","label":"Home","href":"/"},{"id":"item","label":"Item"}]},"expected":{"current":"item","links":["home"]}},
   {"id":"breadcrumb.explicit-current","input":{"items":[{"id":"one","label":"One","current":true},{"id":"two","label":"Two"}]},"expected":{"current":["one","two"]}},
@@ -7,5 +7,7 @@
   {"id":"breadcrumb.relationships","input":{"accessibleLabel":"Trail","current":"b"},"expected":{"landmark":"navigation","label":"Trail","ariaCurrent":"page","orderedList":true}},
   {"id":"breadcrumb.host-attributes","input":{"items":[{"id":"a","label":"A"}],"class":"consumer","id":"trail","lang":"ar","dir":"rtl","data-test":"x"},"expected":{"preserved":true}},
   {"id":"breadcrumb.current-class","input":{"items":[{"id":"home","label":"Home","href":"/"},{"id":"item","label":"Item","current":true},{"id":"plain","label":"Plain","current":false}]},"expected":{"currentClasses":["hl-breadcrumb__text","hl-breadcrumb__text--current"],"textClasses":["hl-breadcrumb__text"]}},
-  {"id":"breadcrumb.projection-equivalence","input":{"projections":["react","blazor"]},"expected":{"structureAndAccessibilityEqual":true}}
+  {"id":"breadcrumb.projection-equivalence","input":{"projections":["react","blazor"]},"expected":{"structureAndAccessibilityEqual":true}},
+  {"id":"breadcrumb.leading","input":{"items":[{"id":"home","label":"Home","href":"/"},{"id":"item","label":"Item"}],"leading":"Acme"},"expected":{"leadingClass":"hl-breadcrumb__leading","rootClass":"hl-breadcrumb--leading","leadingText":"Acme","leadingBeforeList":true,"listItems":2,"current":"Item"}},
+  {"id":"breadcrumb.leading-absent","input":{"items":[{"id":"home","label":"Home","href":"/"},{"id":"item","label":"Item"}]},"expected":{"leadingElements":0,"rootClass":"hl-breadcrumb--leading","rootHasLeadingClass":false}}
 ]}

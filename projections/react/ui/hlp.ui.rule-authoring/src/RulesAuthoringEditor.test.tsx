@@ -14,6 +14,46 @@ const contracts = [{ site: 'rule', returnContract: 'typed value', executionTimeC
 const props = (overrides: Partial<React.ComponentProps<typeof RulesAuthoringEditor>> = {}) => ({ value: emptyRulesDraft(), expressionContracts: contracts, previewKind: 'real' as const, onChange: vi.fn(), onOperation: vi.fn(), ...overrides })
 
 describe('Rules authoring React projection', () => {
+  it.each([['Number', 'NonNegative', 0], ['Text', 'NotBlank', 1], ['Boolean', 'MustBeTrue', 2]] as const)('rules-auth-17 applies %s preset as an editable catalogue rule', (kind, preset, index) => {
+    const expected = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.foundation.rule-authoring/field-presets.json'), 'utf8')).cases[index].source
+    const changed = vi.fn()
+    const onChange = vi.fn()
+    const view = render(<RulesAuthoringEditor {...props({ fieldBindings: [{ key: 'amount', label: 'Amount', kind }], catalogue: { rules: [] }, onCatalogueChange: changed, onChange })} />)
+    fireEvent.click(screen.getByRole('button', { name: `Apply ${preset} to Amount` }))
+    const catalogue = changed.mock.calls[0][0]
+    expect(catalogue.rules[0].draft).toEqual(expected.draft)
+    view.rerender(<RulesAuthoringEditor {...props({ fieldBindings: [{ key: 'amount', label: 'Amount', kind }], catalogue, onCatalogueChange: changed, onChange })} />)
+    fireEvent.click(screen.getByRole('button', { name: `Edit amount ${preset}` }))
+    expect(onChange.mock.calls.at(-1)?.[0].draft).toEqual(expected.draft)
+  })
+
+  it('rules-auth-17 guards a preset identity added after render', () => {
+    const rules: RulesDraft[] = []
+    const changed = vi.fn()
+    const fieldBindings = [{ key: 'amount', label: 'Amount', kind: 'Number' as const }]
+    const view = render(<RulesAuthoringEditor {...props({ fieldBindings, catalogue: { rules } })} />)
+    expect(screen.getByRole('button', { name: 'Apply NonNegative to Amount' })).toBeDisabled()
+    view.rerender(<RulesAuthoringEditor {...props({ fieldBindings, catalogue: { rules }, onCatalogueChange: changed })} />)
+    const trigger = screen.getByRole('button', { name: 'Apply NonNegative to Amount' })
+    rules.push({ ...emptyRulesDraft(), identity: 'field.amount.NonNegative' })
+    fireEvent.click(trigger)
+    expect(changed).not.toHaveBeenCalled()
+    view.rerender(<RulesAuthoringEditor {...props({ fieldBindings, catalogue: { rules }, onCatalogueChange: changed })} />)
+    expect(screen.getByRole('button', { name: 'Apply NonNegative to Amount' })).toBeDisabled()
+  })
+
+  it('rules-auth-17 uses the secondary small button for presets', () => {
+    const rule = { ...emptyRulesDraft(), identity: 'other', name: 'Other' }
+    const changed = vi.fn()
+    const view = render(<RulesAuthoringEditor {...props({ fieldBindings: [{ key: 'amount', label: 'Amount', kind: 'Number' }], catalogue: { rules: [rule] }, onCatalogueChange: vi.fn(), onChange: changed })} />)
+    expect(screen.getByRole('button', { name: 'Apply NonNegative to Amount' }).className).toBe(screen.getByRole('button', { name: 'Edit Other' }).className)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Other' }))
+    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ identity: 'other', name: 'Other' }))
+    view.rerender(<RulesAuthoringEditor {...props({ value: rule, fieldBindings: [{ key: 'amount', label: 'Amount', kind: 'Number' }], catalogue: { rules: [rule] }, onCatalogueChange: vi.fn(), onChange: changed })} />)
+    fireEvent.change(screen.getByLabelText('Rule name'), { target: { value: 'Updated' } })
+    expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ identity: 'other', name: 'Updated' }))
+  })
+
   it('rules-auth-18 refuses unsafe missing calls', () => {
     const rule = { ...emptyRulesDraft(), identity: 'check', name: 'Check', draft: { kind: 'Formula' as const, scope: 'Field' as const, scopeTarget: 'amount', outputType: 'Validate' as const, inputs: [{ id: 'self', ref: 'self', type: 'Number' as const }], expression: { kind: 'Call' as const, op: '!' as const, args: [{ kind: 'Call' as const, op: 'missing' as const, args: [{ kind: 'Literal' as const, value: 'self', valueType: 'Text' as const }] }] } } }
     const changed = vi.fn()

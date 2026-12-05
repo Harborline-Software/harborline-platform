@@ -15,6 +15,7 @@ using Harborline.Foundation.RuleEngine.Records;
 using Harborline.Foundation.RuleEngine.References;
 using Harborline.Kernel.Core;
 using Harborline.Kernel.SchemaValidation;
+using Harborline.Kernel.SchemaValidation.Records;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
@@ -75,7 +76,7 @@ public sealed record RecordWriteOperationKey(string Tenant, string CallerId, str
 /// <param name="Version">The published version the write was bound to.</param>
 /// <param name="DefinitionDigest">The catalogue digest of that published body.</param>
 /// <param name="Schema">The registered schema the body was validated against.</param>
-/// <param name="ActorId">The caller the gate decided for.</param>
+/// <param name="ActorId">The executor when present; otherwise the caller the gate decided for.</param>
 /// <param name="OperationId">The caller's stable operation id.</param>
 /// <param name="RequestedVersion">The explicit pin the caller sent, or null for an unpinned request.</param>
 /// <param name="IntentEncodingVersion">The <see cref="RecordWriteIntent.EncodingVersion"/> the intent digest was computed under.</param>
@@ -103,11 +104,14 @@ public sealed record RecordWriteRow(
     public string? PublicationVersionId { get; init; }
 
     /// <summary>
-    /// For a completed accepted command, the submitter the command was accepted for (provenance only, ADR-0110 decision 4);
-    /// <see cref="ActorId"/> is then the worker that executed it. Null for a direct create. The audit carries the same value
+    /// The submitter for a completed accepted command or its reaction (provenance only); <see cref="ActorId"/> is the
+    /// source worker. Null for a direct create or a reaction without a source executor. The audit carries the same value
     /// as <see cref="KernelAuditEvidence.OriginatorId"/>.
     /// </summary>
     public string? OriginatorId { get; init; }
+
+    /// <summary>The delegated workflow actor, recorded as provenance only.</summary>
+    public KernelDelegatedActor? DelegatedActor { get; init; }
 
     /// <summary>For a completed accepted command, the accepting store's command id the record was created from; else null.</summary>
     public string? AcceptedCommandId { get; init; }
@@ -200,6 +204,31 @@ public interface IRecordContentTransaction
 {
     /// <summary>The transaction's content bookkeeping participant; never an independently committed transaction.</summary>
     IContentBookkeepingSession ContentSession { get; }
+}
+
+/// <summary>A latest-knowledge effective piece of a committed ancestor, clipped to the requested interval.</summary>
+/// <param name="Row">The committed row, never a caller-supplied body.</param>
+/// <param name="From">Inclusive effective start.</param>
+/// <param name="To">Exclusive effective end; null means unbounded.</param>
+public sealed record RecordReferenceSegment(RecordWriteRow Row, DateTimeOffset From, DateTimeOffset? To);
+
+/// <summary>Unavailable history is distinct from a known empty interval (ADR-0162 decision 5).</summary>
+/// <param name="Available">False for switched-off, compacted or otherwise unavailable history.</param>
+/// <param name="RowsRead">Ancestor rows examined, including superseded overlapping rows; at most the requested budget.</param>
+/// <param name="Segments">Latest-knowledge pieces; gaps mean known absence only when Available is true.</param>
+public sealed record RecordReferenceHistory(bool Available, int RowsRead, IReadOnlyList<RecordReferenceSegment> Segments);
+
+/// <summary>
+/// Committed reference reads enlisted in the prepared write's single write lock through commit or rollback.
+/// Reads never re-enter that lock. Latest knowledge, not historical permission, governs (DES-0015).
+/// </summary>
+public interface IRecordReferenceTransaction
+{
+    /// <summary>Reads the logical identity's latest committed row in the exact tenant, regardless of effective coverage.</summary>
+    ValueTask<RecordWriteRow?> FindReferenceAsync(string tenant, string recordId, CancellationToken cancellationToken = default);
+    /// <summary>Splits the requested half-open period at effective boundaries using latest committed knowledge.</summary>
+    ValueTask<RecordReferenceHistory> ReadParentHistoryAsync(string tenant, string recordId, DateTimeOffset from,
+        DateTimeOffset? to, int rowBudget, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -865,7 +894,7 @@ public sealed class RecordWriteOperation
         {
             var transaction = await KernelTransactionBoundary.ExecutePreparedAsync(async token =>
             {
-                var lockedReferences = await ResolveAttachmentsAsync(definition, candidate, scope.Tenant, scope.ActorId, null, recordId, operationId,
+                var lockedReferences = await ResolveAttachmentsAsync(definition, candidate, scope.Tenant, scope.ActorId, null, null, recordId, operationId,
                     digest, instant, evidence, contentPort.Session, basis, token).ConfigureAwait(false);
                 if (Mutate(definition, candidate, instant, out var derived) is { } mutateRefusal)
                     throw new RefusedWriteException(mutateRefusal);
@@ -879,22 +908,11 @@ public sealed class RecordWriteOperation
                 if (!validation.IsValid) throw new RefusedWriteException(new(ValidateStage, BodyInvalid, Pointers(validation)));
                 using (var parsed = JsonDocument.Parse(submitted))
                 {
-                    var domainScope = new FieldDomainScope(Harborline.Foundation.Assets.Common.TenantId.FromString(scope.Tenant), scope.ActorId);
-                    foreach (var field in definition.Fields)
-                    {
-                        if (field.Binding is not { } binding) continue;
-                        var pointer = "/" + field.FieldKey.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
-                        parsed.RootElement.TryGetProperty(field.FieldKey, out var value);
-                        try
-                        {
-                            var boundKind = _fieldKinds.Bind(binding.Kind, pointer);
-                            var constraints = await _fieldDomains.IntersectAsync([binding.Constraints], domainScope, pointer, token).ConfigureAwait(false);
-                            if (_fieldDomains.Validate(constraints, boundKind, value, pointer).Count > 0)
-                                throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
-                        }
-                        catch (FieldAdmissionException) { throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer])); }
-                    }
+                    await ValidateBoundValuesAsync(definition, parsed.RootElement,
+                        new(Harborline.Foundation.Assets.Common.TenantId.FromString(scope.Tenant), scope.ActorId), token).ConfigureAwait(false);
                 }
+                await ValidateReferencesAsync(definition, candidate, scope.Tenant, recordId, from, to,
+                    contentPort.References, token).ConfigureAwait(false);
                 var row = new RecordWriteRow(scope.Tenant, recordId, type!, publication.Revision.Document.Version,
                     publication.Revision.Digest, publication.Schema.Id, scope.ActorId, operationId, version,
                     RecordTemporalJournalBinding.IntentEncodingVersion, digest, submitted, instant)
@@ -1019,12 +1037,12 @@ public sealed class RecordWriteOperation
     /// </summary>
     public ValueTask<RecordWriteOutcome> CreateAsync(RecordWriteScope scope, RecordCreateRequest request,
         CancellationToken cancellationToken = default)
-        => CreateKeyedAsync(scope, request, null, true, cancellationToken);
+        => CreateKeyedAsync(scope, request, null, true, null, null, cancellationToken);
 
     // A principal's direct create; a reaction's carries its reaction key as the operation key's origin, and is bound only when
     // it acts as its source event's principal and executor.
     private async ValueTask<RecordWriteOutcome> CreateKeyedAsync(RecordWriteScope scope, RecordCreateRequest request, string? origin,
-        bool bound, CancellationToken cancellationToken)
+        bool bound, string? executor, KernelDelegatedActor? delegatedActor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(request);
@@ -1049,8 +1067,8 @@ public sealed class RecordWriteOperation
         var evidence = access.Evidence ?? throw new InvalidOperationException("The gate allowed without its evidence.");
         if (!bound) return Refused(BindStage, BindingMismatch, []) with { Decision = evidence };
 
-        var plan = new WritePlan(scope.Tenant, scope.ActorId, null, null, null,
-            new RecordWriteOperationKey(scope.Tenant, scope.ActorId, request.OperationId) { Origin = origin }, request);
+        var plan = new WritePlan(scope.Tenant, executor ?? scope.ActorId, executor is null ? null : scope.ActorId, null, null,
+            new RecordWriteOperationKey(scope.Tenant, scope.ActorId, request.OperationId) { Origin = origin }, request) { DelegatedActor = delegatedActor };
         var (outcome, evidenceCommitted) = await WriteAsync(plan, bodySnapshot, recordId, instant, evidence, cancellationToken)
             .ConfigureAwait(false);
         // A Created commit already committed the evidence with its record, even when its receipt is unreadable; anything else
@@ -1149,7 +1167,7 @@ public sealed class RecordWriteOperation
     /// <summary>
     /// Creates a reaction's new record from a committed event (ADR-0038 React stage, ADR 0124 decision 3, records-run-3):
     /// after the source write committed and outside its transaction, so it never amends the source record. It is a
-    /// principal's direct create in every other respect: the gate decides <paramref name="scope"/>'s create of the requested
+    /// principal's create for authorization: the gate decides <paramref name="scope"/>'s create of the requested
     /// type first, and the bind, creation policy and validation are <see cref="CreateAsync"/>'s, so reaction provenance
     /// bypasses no gate. After the gate, <paramref name="scope"/> must be the source event's principal and
     /// <see cref="RecordReactionCreate.Executor"/> its executor (ADR-0154 decisions 1 and 3); otherwise
@@ -1185,7 +1203,7 @@ public sealed class RecordWriteOperation
         var bound = StringComparer.Ordinal.Equals(scope.ActorId, reaction.Source.Principal)
             && StringComparer.Ordinal.Equals(reaction.Executor, reaction.Source.Executor);
         return await CreateKeyedAsync(scope, new(reaction.RecordTypeId, reaction.Source.OperationId, reaction.Body, reaction.Version),
-            reaction.Origin, bound, cancellationToken).ConfigureAwait(false);
+            reaction.Origin, bound, reaction.Executor, new(reaction.Reaction.WorkflowKey, reaction.Reaction.WorkflowVersion), cancellationToken).ConfigureAwait(false);
     }
 
     // One write after the gate allowed it: a principal's direct create (no originator) or an accepted command's completion
@@ -1194,6 +1212,7 @@ public sealed class RecordWriteOperation
         string? AcceptanceAuditId, RecordWriteOperationKey Key, RecordCreateRequest Request)
     {
         public bool AcceptedCommand => AcceptedCommandId is not null;
+        public KernelDelegatedActor? DelegatedActor { get; init; }
     }
 
     private static JsonObject? SnapshotBody(JsonObject body)
@@ -1265,7 +1284,7 @@ public sealed class RecordWriteOperation
             transaction = await KernelTransactionBoundary.ExecutePreparedAsync(
                 async token =>
                 {
-                    var lockedReferences = await ResolveAttachmentsAsync(definition, candidate, plan.Tenant, plan.ExecutorId, plan.OriginatorId, recordId, request.OperationId,
+                    var lockedReferences = await ResolveAttachmentsAsync(definition, candidate, plan.Tenant, plan.ExecutorId, plan.OriginatorId, plan.DelegatedActor, recordId, request.OperationId,
                         intentDigest, instant, evidence, contentPort.Session, null, token).ConfigureAwait(false);
                     if (Mutate(definition, candidate, instant, out var derived) is { } mutateRefusal)
                         throw new RefusedWriteException(mutateRefusal);
@@ -1286,37 +1305,20 @@ public sealed class RecordWriteOperation
                         throw new RefusedWriteException(new(ValidateStage, BodyInvalid, Pointers(validation)));
 
                     // Validate the bound declarations against the submitted JSON, not the retry intent encoding.
-                    // A field key is one literal property; dots and slashes never introduce traversal.
                     using var instance = JsonDocument.Parse(body);
-                    var scope = new FieldDomainScope(Harborline.Foundation.Assets.Common.TenantId.FromString(plan.Tenant),
-                        plan.ExecutorId);
-                    foreach (var field in definition.Fields)
-                    {
-                        if (field.Binding is not { } binding) continue;
-                        var pointer = "/" + field.FieldKey.Replace("~", "~0", StringComparison.Ordinal)
-                            .Replace("/", "~1", StringComparison.Ordinal);
-                        instance.RootElement.TryGetProperty(field.FieldKey, out var value); // Undefined when absent.
-                        try
-                        {
-                            var kind = _fieldKinds.Bind(binding.Kind, pointer);
-                            var constraints = await _fieldDomains.IntersectAsync([binding.Constraints], scope, pointer, token)
-                                .ConfigureAwait(false);
-                            if (_fieldDomains.Validate(constraints, kind, value, pointer).Count > 0)
-                                throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
-                        }
-                        catch (FieldAdmissionException)
-                        {
-                            // Substrate diagnostics and authored definition coordinates are not public instance errors.
-                            throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
-                        }
-                    }
+                    await ValidateBoundValuesAsync(definition, instance.RootElement,
+                        new(Harborline.Foundation.Assets.Common.TenantId.FromString(plan.Tenant),
+                            plan.DelegatedActor is null ? plan.ExecutorId : plan.OriginatorId ?? plan.ExecutorId), token).ConfigureAwait(false);
 
+                    await ValidateReferencesAsync(definition, candidate, plan.Tenant, recordId, instant, null,
+                        contentPort.References, token).ConfigureAwait(false);
                     var row = new RecordWriteRow(plan.Tenant, recordId, request.RecordTypeId, publication.Revision.Document.Version,
                         publication.Revision.Digest, publication.Schema.Id, plan.ExecutorId, request.OperationId, request.Version,
                         RecordWriteIntent.EncodingVersion, intentDigest, body, instant)
                     {
                         PublicationVersionId = publication.Revision.Document.VersionId,
                         OriginatorId = plan.OriginatorId,
+                        DelegatedActor = plan.DelegatedActor,
                         AcceptedCommandId = plan.AcceptedCommandId,
                         AcceptanceAuditId = plan.AcceptanceAuditId,
                     };
@@ -1331,6 +1333,7 @@ public sealed class RecordWriteOperation
                         {
                             AuthoritySnapshot = AuthoritySnapshotOf(evidence),
                             OriginatorId = plan.OriginatorId,
+                            DelegatedActor = plan.DelegatedActor,
                         });
                 },
                 contentPort,
@@ -1461,7 +1464,7 @@ public sealed class RecordWriteOperation
     }
 
     private async ValueTask<HashSet<(string, long, string, string, string)>> ResolveAttachmentsAsync(RecordTypeDocument definition, JsonObject candidate,
-        string tenant, string actor, string? originator, string recordId, string operationId, string fingerprint, DateTimeOffset instant,
+        string tenant, string actor, string? originator, KernelDelegatedActor? delegatedActor, string recordId, string operationId, string fingerprint, DateTimeOffset instant,
         AuthorizationDecisionEvidence evidence, IContentBookkeepingSession? session, RecordTemporalBasis? priorBasis, CancellationToken cancellationToken)
     {
         var contentTenant = Harborline.Foundation.Assets.Common.TenantId.FromString(tenant);
@@ -1487,7 +1490,7 @@ public sealed class RecordWriteOperation
             // ADR-0110 d4 / ADR-0142 d3: the worker acts; the command's server-bound submitter is provenance only.
             ContentStoreWrite Write() => new(new(recordId, operationId, fingerprint),
                 new(Guid.NewGuid().ToString("N"), actor, instant, ReadOnlyMemory<byte>.Empty)
-                { AuthoritySnapshot = AuthoritySnapshotOf(evidence) }, session) { Originator = originator };
+                { AuthoritySnapshot = AuthoritySnapshotOf(evidence), DelegatedActor = delegatedActor }, session) { Originator = originator };
             // Read committed predecessor authority before taking content locks; commit still checks the basis atomically.
             JsonElement priorBody = default;
             if (priorBasis is not null && lists.Any(list => list.Entries.ValueKind == JsonValueKind.Array && list.Entries.EnumerateArray().Any(entry => entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("content_id", out _))))
@@ -1597,15 +1600,197 @@ public sealed class RecordWriteOperation
         return RecordWriteRules.Bind(recordTypeId, [rule]);
     }
 
+    // The schema has already admitted the body, so a Structured List value is an array of row objects. A field or
+    // part key is one literal property; dots and slashes never introduce traversal. T-1252 (ruling 2026-12-01):
+    // a row part's binding is checked as a field's is, at /{field}/{row}/{part}.
+    private async ValueTask ValidateBoundValuesAsync(RecordTypeDocument definition, JsonElement body, FieldDomainScope scope,
+        CancellationToken ct)
+    {
+        foreach (var field in definition.Fields)
+        {
+            var pointer = "/" + PointerToken(field.FieldKey);
+            body.TryGetProperty(field.FieldKey, out var value); // Undefined when absent.
+            if (field.Binding is { } binding)
+                await ValidateBoundValueAsync(binding, value, pointer, scope, ct).ConfigureAwait(false);
+            if (field.StructuredList is not { } list || value.ValueKind != JsonValueKind.Array) continue;
+            var index = 0;
+            foreach (var row in value.EnumerateArray())
+            {
+                var at = pointer + "/" + index++.ToString(CultureInfo.InvariantCulture);
+                foreach (var part in list.Parts)
+                {
+                    if (part.Binding is not { } partBinding) continue;
+                    row.TryGetProperty(part.FieldKey, out var partValue);
+                    await ValidateBoundValueAsync(partBinding, partValue, at + "/" + PointerToken(part.FieldKey), scope, ct)
+                        .ConfigureAwait(false);
+                }
+            }
+        }
+    }
+
+    private async ValueTask ValidateBoundValueAsync(FieldBindingDefinition binding, JsonElement value, string pointer,
+        FieldDomainScope scope, CancellationToken ct)
+    {
+        try
+        {
+            var kind = _fieldKinds.Bind(binding.Kind, pointer);
+            var constraints = await _fieldDomains.IntersectAsync([binding.Constraints], scope, pointer, ct).ConfigureAwait(false);
+            if (_fieldDomains.Validate(constraints, kind, value, pointer).Count > 0)
+                throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
+        }
+        catch (FieldAdmissionException)
+        {
+            // Substrate diagnostics and authored definition coordinates are not public instance errors.
+            throw new RefusedWriteException(new(ValidateStage, BodyInvalid, [pointer]));
+        }
+    }
+
+    // RFC 6901 section 3: "~" is written "~0" and "/" is written "~1".
+    private static string PointerToken(string key)
+        => key.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+
+    // T-1252 (ruling 2026-12-01): a row's reference part is checked as a field's reference is, at
+    // /{field}/{row}/{part}. Admission keeps a part reference single and never a parent, and the published schema
+    // requires it in every row.
+    private static IEnumerable<(RecordReferenceDefinition Reference, JsonNode Supplied, string Pointer)> ReferenceSites(
+        RecordTypeDocument definition, JsonObject body)
+    {
+        foreach (var field in definition.Fields)
+        {
+            if (body[field.FieldKey] is not { } supplied) continue;
+            var pointer = "/" + PointerToken(field.FieldKey);
+            if (field.Reference is { } reference) yield return (reference, supplied, pointer);
+            if (field.StructuredList is not { } list) continue;
+            var rows = (JsonArray)supplied;
+            for (var index = 0; index < rows.Count; index++)
+            {
+                foreach (var part in list.Parts)
+                {
+                    if (part.Reference is { } partReference)
+                        yield return (partReference, rows[index]![part.FieldKey]!,
+                            pointer + "/" + index.ToString(CultureInfo.InvariantCulture) + "/" + PointerToken(part.FieldKey));
+                }
+            }
+        }
+    }
+
+    // DES-0015 records-eng-16 / records-auth-34: authorization precedes these internal integrity reads;
+    // Historical meaning is not historical permission. Refusals name only the referring field (ADR-0176 D10).
+    private async ValueTask ValidateReferencesAsync(RecordTypeDocument definition, JsonObject body, string tenant,
+        string writtenId, DateTimeOffset from, DateTimeOffset? to, IRecordReferenceTransaction? reader, CancellationToken ct)
+    {
+        var rowsRead = 0;
+        var targetTypesById = new Dictionary<string, string>(StringComparer.Ordinal);
+        var types = new Dictionary<string, RecordTypeDocument?>(StringComparer.Ordinal);
+        var retainedTypes = new Dictionary<(string Type, string? Publication, string Version, SchemaId Schema), RecordTypeDocument?>();
+        async ValueTask<RecordTypeDocument?> TypeAsync(string type)
+        {
+            if (!types.TryGetValue(type, out var found))
+                types[type] = found = await ReferenceTypeAsync(tenant, type, ct).ConfigureAwait(false);
+            return found;
+        }
+        async ValueTask<RecordTypeDocument?> RetainedTypeAsync(RecordWriteRow row)
+        {
+            var key = (row.RecordTypeId, row.PublicationVersionId, row.Version, row.Schema);
+            if (retainedTypes.TryGetValue(key, out var found)) return found;
+            RecordTypePublication? publication;
+            try
+            {
+                publication = row.PublicationVersionId is { } pin
+                    ? await _recordTypes.ResolveBoundStoredPublishedSchemaAsync(tenant, row.RecordTypeId, pin, row.Version, row.Schema, ct).ConfigureAwait(false)
+                    : await _recordTypes.ResolveStoredPublishedSchemaAsync(tenant, row.RecordTypeId, row.Version, row.Schema, ct).ConfigureAwait(false);
+            }
+            catch (DefinitionRefusalException) { publication = null; }
+            return retainedTypes[key] = publication is null ? null
+                : RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
+        }
+        foreach (var (reference, supplied, pointer) in ReferenceSites(definition, body))
+        {
+            var values = reference.Cardinality == ReferenceCardinality.Many ? ((JsonArray)supplied).ToArray() : [supplied];
+            for (var i = 0; i < values.Length; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var at = reference.Cardinality == ReferenceCardinality.Many ? pointer + "/" + i.ToString(CultureInfo.InvariantCulture) : pointer;
+                if (reader is null) Reject("target_unresolved", at);
+                var value = values[i]!;
+                var id = value["id"]!.GetValue<string>();
+                var type = value["type"]!.GetValue<string>();
+                // The transaction gives this tenant one committed view. Check each submitted type
+                // and field declaration even when another value already resolved the same ID.
+                if (!targetTypesById.TryGetValue(id, out var storedType))
+                {
+                    var target = await reader!.FindReferenceAsync(tenant, id, ct).ConfigureAwait(false);
+                    if (target is null || !StringComparer.Ordinal.Equals(target.Tenant, tenant)) Reject("target_unresolved", at);
+                    targetTypesById[id] = storedType = target!.RecordTypeId;
+                }
+                if (!StringComparer.Ordinal.Equals(storedType, type)) Reject("target_unresolved", at);
+                var targetType = await TypeAsync(type).ConfigureAwait(false);
+                if (targetType is null) Reject("target_unresolved", at);
+                if (!RecordReferenceEligibility.Admits(reference, type, targetType!.ClassId, targetType.Traits))
+                    Reject(reference.TargetClassId is not null && !StringComparer.Ordinal.Equals(reference.TargetClassId, targetType.ClassId)
+                        ? "class_mismatch" : "trait_absent", at);
+                if (!reference.Parent) continue;
+
+                // ADR-0162 D1, records-ck-31 / records-eng-22, DES-0015 section 10; SQL:2011
+                // period-aware foreign keys (Kulkarni and Michels 2.2 via R-0095): check the whole period,
+                // not a sample at now or effective_from. Each branch carries its own half-open intersection.
+                var pending = new Stack<(string Id, string Type, DateTimeOffset From, DateTimeOffset? To, int Depth, string[] Path)>();
+                pending.Push((id, type, from, to, 1, [writtenId]));
+                while (pending.TryPop(out var ancestor))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (ancestor.Path.Contains(ancestor.Id, StringComparer.Ordinal)) Reject("parent_cycle", at);
+                    if (ancestor.Depth > 100 || rowsRead >= 1000) Reject("parent_depth_exceeded", at);
+                    var document = await TypeAsync(ancestor.Type).ConfigureAwait(false);
+                    if (document is null) Reject("target_unresolved", at);
+                    if (document!.HistoryPolicy != RecordHistoryPolicy.Enabled) Reject("parent_history_unavailable", at);
+                    var history = await reader!.ReadParentHistoryAsync(tenant, ancestor.Id, ancestor.From, ancestor.To,
+                        1000 - rowsRead, ct).ConfigureAwait(false);
+                    if (!history.Available) Reject("parent_history_unavailable", at); // ADR-0162 D5: never a root.
+                    rowsRead += history.RowsRead;
+                    if (rowsRead >= 1000) Reject("parent_depth_exceeded", at);
+                    foreach (var segment in history.Segments)
+                    {
+                        if (!StringComparer.Ordinal.Equals(segment.Row.RecordTypeId, ancestor.Type)) Reject("target_unresolved", at);
+                        // DES-0015 retained historical meaning: today's schema is not a substitute for this row's basis.
+                        var retained = await RetainedTypeAsync(segment.Row).ConfigureAwait(false);
+                        if (retained is null) Reject("parent_history_unavailable", at);
+                        var parent = retained!.Fields.SingleOrDefault(f => f.Reference?.Parent == true);
+                        if (parent is null) continue;
+                        using var parsed = JsonDocument.Parse(segment.Row.Body);
+                        if (!parsed.RootElement.TryGetProperty(parent.FieldKey, out var next) || next.ValueKind == JsonValueKind.Null) continue;
+                        pending.Push((next.GetProperty("id").GetString()!, next.GetProperty("type").GetString()!,
+                            segment.From, segment.To, ancestor.Depth + 1, [.. ancestor.Path, ancestor.Id]));
+                    }
+                }
+            }
+        }
+    }
+
+    private async ValueTask<RecordTypeDocument?> ReferenceTypeAsync(string tenant, string type, CancellationToken ct)
+    {
+        try
+        {
+            var publication = await _recordTypes.ResolvePublishedSchemaAsync(tenant, type, cancellationToken: ct).ConfigureAwait(false);
+            return publication is null ? null : RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
+        }
+        catch (DefinitionRefusalException) { return null; }
+    }
+
+    private static void Reject(string suffix, string pointer)
+        => throw new RefusedWriteException(new(ValidateStage, "records.reference." + suffix, [pointer]));
+
     // One wrapper per invocation, so simultaneous writes cannot share a session. The boundary still owns disposal/commit.
     private sealed class ContentPreparedPort<TRecord, TResult>(IKernelPreparedTransactionPort<TRecord, TResult> inner)
         : IKernelPreparedTransactionPort<TRecord, TResult>
     {
         public IContentBookkeepingSession? Session { get; private set; }
+        public IRecordReferenceTransaction? References { get; private set; }
         public async ValueTask<IKernelPreparedTransaction<TRecord, TResult>> BeginAsync(CancellationToken cancellationToken = default)
         {
             var transaction = await inner.BeginAsync(cancellationToken).ConfigureAwait(false);
             Session = (transaction as IRecordContentTransaction)?.ContentSession;
+            References = transaction as IRecordReferenceTransaction;
             return transaction;
         }
     }

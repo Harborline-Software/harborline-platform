@@ -320,6 +320,42 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "schema-form.capture-refusals",
+      "name": "Host refusals and intents",
+      "surface": "capture-refusals",
+      "sourceCaseIds": [
+        "schema-form.host-validation",
+        "schema-form.validation-prefix-placement",
+        "schema-form.validation-severity",
+        "schema-form.intent-action"
+      ],
+      "sourceQualityCaseIds": [
+        "schema-form.quality.field-labelling",
+        "schema-form.quality.error-association",
+        "schema-form.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "A berth booking draft carries refusals the host holds: a nested field, a collection row, a non-blocking warning, and intents in each host state.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<SchemaForm actionState={CAPTURE_ACTION_STATE} initialValues={CAPTURE_VALUES} onBlockAction={noAction} onSubmit={validSubmit} strings={ENGLISH_STRINGS} validation={CAPTURE_VALIDATION} view={CAPTURE_VIEW} />",
+            "blazor": "<HarborlineSchemaForm ActionState=\"CaptureActionState\" InitialValues=\"CaptureValues\" OnSubmit=\"ValidSubmit\" Strings=\"EnglishStrings\" Validation=\"CaptureValidation\" View=\"CaptureView\" />",
+            "rationale": "Both lanes receive the same host ValidationResult and action state; refusals place at the deepest rendered target and intents follow the host's enabled, disabled, busy and hidden states."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }

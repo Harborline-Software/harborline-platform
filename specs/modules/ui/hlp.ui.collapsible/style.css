@@ -49,6 +49,16 @@
   transition: background-color 150ms ease-out;
 }
 
+.hl-collapsible__heading {
+  display: flex;
+  flex: 1 1 16rem;
+  font: inherit;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.hl-collapsible__heading > .hl-collapsible__trigger { flex: 1 1 auto; }
+
 .hl-collapsible__trigger:hover:not(:disabled) { background: var(--hl-collapsible-hover); }
 
 .hl-collapsible__trigger:focus-visible {
