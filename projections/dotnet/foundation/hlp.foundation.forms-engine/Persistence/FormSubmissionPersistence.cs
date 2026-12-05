@@ -4,6 +4,20 @@ using Harborline.Kernel.Core;
 
 namespace Harborline.Foundation.Forms.Engine.Persistence;
 
+/// <summary>
+/// Command-specific revocation handoff for hosts that already identified an applicable revocation. Revocation and claim
+/// contend on the store's existing fence. A pending compromise or suspension becomes an audited terminal refusal;
+/// ordinary revocation and a revocation losing to a claim leave the decision unchanged. Times are audit data only.
+/// This is not a grant/roster database adapter: the API must enlist its check and claim in its own shared transaction.
+/// </summary>
+public interface IFormAcceptedCommandFenceStore : IFormAcceptedCommandRevocations
+{
+    /// <summary>Commits a command-specific revocation decision and its production-built audit atomically.</summary>
+    ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+        FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+        ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default);
+}
+
 /// <summary>Stores the protected, tenant-scoped record created by a form submission.</summary>
 /// <param name="InstanceId">The form instance.</param>
 /// <param name="Tenant">The submission tenant.</param>
@@ -127,7 +141,7 @@ public sealed record FormAcceptedRecordCommand(
     /// </summary>
     public int BindingFailures { get; init; }
 
-    /// <summary>The cancel decision's own authority snapshot, committed with the cancellation; otherwise empty.</summary>
+    /// <summary>The retained transition authority: acceptance evidence on claim, the refusal audit's authority on either fenced or worker refusal, or cancellation evidence.</summary>
     public ReadOnlyMemory<byte> StateSnapshot { get; init; }
 
     /// <summary>
@@ -155,6 +169,14 @@ public sealed record FormAcceptedRecordCommand(
     /// acceptance.
     /// </summary>
     public string? BodyDigest { get; init; }
+
+    // Detached reads and replay can hold equal evidence in different buffers.
+    internal bool MatchesRetainedClaim(FormAcceptedRecordCommand claimed) =>
+        State == FormAcceptedCommandState.Claimed
+        && !StateSnapshot.IsEmpty
+        && this == (claimed with { AcceptanceSnapshot = AcceptanceSnapshot, StateSnapshot = StateSnapshot })
+        && AcceptanceSnapshot.Span.SequenceEqual(claimed.AcceptanceSnapshot.Span)
+        && StateSnapshot.Span.SequenceEqual(claimed.StateSnapshot.Span);
 }
 
 /// <summary>Which pending rows a lease may take (review M2, I-1).</summary>
@@ -301,8 +323,16 @@ public interface IFormAcceptedCommandStore
 
     /// <summary>
     /// Claims a pending command for execution by <paramref name="workerId"/> at <paramref name="at"/>, durably, before any
-    /// effect. A command already claimed is returned unchanged (an interrupted execution is executed again); a completed,
-    /// refused or cancelled command is returned unchanged and must not be executed. Null when no such command exists.
+    /// effect. For the R-0229 host handoff, the revocation check and this claim commit are one fenced host write
+    /// transaction: a winning revocation returns an audited terminal refusal instead of claiming. A winning claim retains
+    /// its validity decision and evidence durably; neither audit timestamp establishes order. On recovery the host returns
+    /// that same decision, and its revocation port reads the retained decision, not current revocations. The built-in stores
+    /// supply lifecycle contract fixtures; they do not implement the API's grant database or its production fence.
+    /// Returns Claimed with Changed true when this call durably claims Pending, or Refused with Changed true when this
+    /// call atomically refuses Pending with its audit. An existing Claimed command returns unchanged with Changed false
+    /// and may be resumed. Existing Completed, Refused, Cancelled or Quarantined commands return unchanged with Changed
+    /// false and must not be executed. Null when no such command exists. Execution eligibility is determined by the
+    /// returned state, not Changed alone; Changed reports only whether this call made the durable transition.
     /// </summary>
     ValueTask<FormAcceptedCommandTransition?> ClaimAcceptedCommandAsync(string commandId, string workerId, DateTimeOffset at, CancellationToken cancellationToken = default);
 

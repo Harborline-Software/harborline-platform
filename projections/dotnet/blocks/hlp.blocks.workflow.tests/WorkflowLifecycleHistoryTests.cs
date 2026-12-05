@@ -18,7 +18,7 @@ public sealed class WorkflowLifecycleJournalReadbackTests
                 IWorkflowStore store = journal;
                 await store.CreateInstanceAsync(new WorkflowInstanceRecord
                 {
-                    Id = "run", TenantId = "tenant", DefinitionKey = "flow", DefinitionVersion = "1",
+                    Id = "run", TenantId = "tenant", DefinitionKey = "flow", DefinitionVersion = "1.0.0",
                     CurrentStep = "step", Status = WorkflowStatus.Running,
                 });
                 await store.AdvanceAsync(new WorkflowStepKey("run", 0, "step"), null, "{}", "Advanced", "{\"principal\":\"user\"}", "next", WorkflowStatus.Running);
@@ -27,9 +27,10 @@ public sealed class WorkflowLifecycleJournalReadbackTests
             using var reopenedJournal = new FileJournalWorkflowStore(options, TimeProvider.System);
             IWorkflowStore reopened = reopenedJournal;
             var events = await reopened.EventsAsync("run");
-            Assert.Equal(new long[] { 1, 2 }, events.Select(e => e.Seq));
-            Assert.Equal(new[] { "Advanced", "Parked" }, events.Select(e => e.EventType));
-            Assert.Equal("{\"principal\":\"user\"}", events[0].DataJson);
+            Assert.Equal(new long[] { 1, 2, 3 }, events.Select(e => e.Seq));
+            Assert.Equal(new[] { "WorkflowStarted", "TaskCompleted", "Parked" }, events.Select(e => e.EventType));
+            using var data = System.Text.Json.JsonDocument.Parse(events[1].DataJson);
+            Assert.Equal("user", data.RootElement.GetProperty("outcome").GetProperty("principal").GetString());
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

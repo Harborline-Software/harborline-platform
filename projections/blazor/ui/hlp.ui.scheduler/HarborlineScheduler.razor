@@ -2,6 +2,7 @@
 @inherits HarborlineComponentBase
 @implements IAsyncDisposable
 @using System.Globalization
+@using System.Text.RegularExpressions
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.AspNetCore.Components.Rendering
 @using Harborline.UIAdapters.Blazor.Browser
@@ -131,9 +132,9 @@
   private (DateTimeOffset Start, DateTimeOffset End) Range => ViewRange(ActiveView, CurrentDate);
   private string HeaderLabel => ActiveView switch
   {
-    SchedulerViewType.Day => FormatDate(CurrentDate, "dddd, MMMM d, yyyy"),
-    SchedulerViewType.Week => $"{FormatDate(WeekStart(CurrentDate), "MMM d")} – {FormatDate(WeekStart(CurrentDate).AddDays(6), "MMM d, yyyy")}",
-    _ => FormatDate(CurrentDate, "MMMM yyyy"),
+    SchedulerViewType.Day => FormatDate(CurrentDate, "D"),
+    SchedulerViewType.Week => T("scheduler.weekRange", "{start} – {end}", new Dictionary<string, object?> { ["start"] = FormatDate(WeekStart(CurrentDate), ShortMonthDay), ["end"] = FormatDate(WeekStart(CurrentDate).AddDays(6), MediumDate) }),
+    _ => FormatDate(CurrentDate, "Y"),
   };
 
   protected override void OnParametersSet()
@@ -279,7 +280,7 @@
     builder.AddAttribute(sequence++, "class", "hl-scheduler__time-view");
     builder.AddAttribute(sequence++, "style", $"--hl-scheduler-day-count:{days.Length}");
     builder.OpenElement(sequence++, "div"); builder.AddAttribute(sequence++, "class", "hl-scheduler__time-gutter-heading"); builder.AddAttribute(sequence++, "aria-hidden", "true"); builder.CloseElement();
-    foreach (var day in days) { builder.OpenElement(sequence++, "div"); builder.AddAttribute(sequence++, "class", "hl-scheduler__day-heading"); builder.AddContent(sequence++, FormatDate(day, "ddd, MMM d")); builder.CloseElement(); }
+    foreach (var day in days) { builder.OpenElement(sequence++, "div"); builder.AddAttribute(sequence++, "class", "hl-scheduler__day-heading"); builder.AddContent(sequence++, FormatDate(day, DayHeading)); builder.CloseElement(); }
     builder.OpenElement(sequence++, "div"); builder.AddAttribute(sequence++, "class", "hl-scheduler__all-day-label"); builder.AddContent(sequence++, T("scheduler.allDay", "All day")); builder.CloseElement();
     builder.OpenElement(sequence++, "div"); builder.AddAttribute(sequence++, "class", "hl-scheduler__all-day-band");
     foreach (var item in VisibleEvents.Where(item => item.AllDay && days.Any(day => SameDay(item.Start, day)))) RenderEventChip(builder, ref sequence, item, null);
@@ -349,7 +350,7 @@
     {
       var localItem = item;
       builder.OpenElement(sequence++, "li"); builder.AddAttribute(sequence++, "data-event-key", item.Id);
-      builder.OpenElement(sequence++, "time"); builder.AddAttribute(sequence++, "datetime", item.Start.ToString("O", CultureInfo.InvariantCulture)); builder.AddContent(sequence++, item.AllDay ? T("scheduler.allDay", "All day") : $"{FormatDate(item.Start, "MMM d")} · {FormatTime(item.Start)} – {FormatTime(item.End)}"); builder.CloseElement();
+      builder.OpenElement(sequence++, "time"); builder.AddAttribute(sequence++, "datetime", item.Start.ToString("O", CultureInfo.InvariantCulture)); builder.AddContent(sequence++, item.AllDay ? T("scheduler.allDay", "All day") : T("scheduler.agendaWhen", "{date} · {start} – {end}", new Dictionary<string, object?> { ["date"] = FormatDate(item.Start, ShortMonthDay), ["start"] = FormatTime(item.Start), ["end"] = FormatTime(item.End) })); builder.CloseElement();
       builder.OpenElement(sequence++, "div"); builder.OpenElement(sequence++, "strong"); builder.AddContent(sequence++, item.Title); builder.CloseElement(); if (!string.IsNullOrWhiteSpace(item.Description)) { builder.OpenElement(sequence++, "p"); builder.AddContent(sequence++, item.Description); builder.CloseElement(); } builder.CloseElement();
       if (!ReadOnly)
       {
@@ -440,20 +441,35 @@
   }
   private string EventLabel(SchedulerEvent item)
   {
-    var recurrence = item.OriginalStart.HasValue ? $", {T("scheduler.recurringEventModified", "Recurring event (modified)")}" : item.RecurrenceId is not null ? $", {T("scheduler.recurringEvent", "Recurring event")}" : string.Empty;
-    return $"{item.Title}: {FormatTime(item.Start)} to {FormatTime(item.End)}{recurrence}";
+    var values = new Dictionary<string, object?> { ["title"] = item.Title, ["start"] = FormatTime(item.Start), ["end"] = FormatTime(item.End) };
+    if (!item.OriginalStart.HasValue && item.RecurrenceId is null) return T("scheduler.eventLabel", "{title}: {start} – {end}", values);
+    values["note"] = item.OriginalStart.HasValue ? T("scheduler.recurringEventModified", "Recurring event (modified)") : T("scheduler.recurringEvent", "Recurring event");
+    return T("scheduler.eventLabelWithNote", "{title}: {start} – {end}, {note}", values);
   }
   private bool IsWorkDay(DateTimeOffset day) => WorkDays.Contains((SchedulerWorkDay)(int)day.DayOfWeek);
   private string ViewLabel(SchedulerViewType view) => view switch { SchedulerViewType.Day => T("scheduler.day", "Day"), SchedulerViewType.Week => T("scheduler.week", "Week"), SchedulerViewType.Month => T("scheduler.month", "Month"), _ => T("scheduler.agenda", "Agenda") };
-  private string T(string key, string fallback, IReadOnlyDictionary<string, object?>? values = null) => LocaleContext?.ResolveString(key, values, fallback) ?? (values?.Aggregate(fallback, (text, pair) => text.Replace($"{{{pair.Key}}}", pair.Value?.ToString(), StringComparison.Ordinal)) ?? fallback);
+  // The fallback is the English text for a host without a locale context; with one, the catalog decides.
+  private string T(string key, string fallback, IReadOnlyDictionary<string, object?>? values = null) => LocaleContext?.ResolveString(key, values) ?? (values?.Aggregate(fallback, (text, pair) => text.Replace($"{{{pair.Key}}}", pair.Value?.ToString(), StringComparison.Ordinal)) ?? fallback);
   private string FormatDate(DateTimeOffset value, string pattern) => Format(value, pattern);
   private string FormatTime(DateTimeOffset value) => Format(value, "t");
   private string FormatHour(DateTimeOffset value) => FormatTime(value).Replace(":00", string.Empty, StringComparison.Ordinal);
-  private string Format(DateTimeOffset value, string pattern)
+  private string Format(DateTimeOffset value, string pattern) => value.ToString(pattern, Culture);
+  private CultureInfo Culture
   {
-    try { return value.ToString(pattern, CultureInfo.GetCultureInfo(Locale == "en-XA" ? "en-US" : Locale)); }
-    catch (CultureNotFoundException) { return value.ToString(pattern, CultureInfo.InvariantCulture); }
+    get
+    {
+      try { return CultureInfo.GetCultureInfo(Locale == "en-XA" ? "en-US" : Locale); }
+      catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
+    }
   }
+  // A leading year goes with the separator after it (hu-HU "yyyy. MMMM d."); a trailing year goes with its quoted
+  // connector and suffix (es-ES "d 'de' MMMM 'de' yyyy", ru-RU "yyyy 'г'.").
+  // ponytail: short forms derived from the culture's own long-date and month-day patterns, so field order follows
+  // the culture; the pinned CLDR table (T-1319/calendar-grid) replaces these with real skeleton patterns.
+  private string ShortMonthDay => Abbreviated(Culture.DateTimeFormat.MonthDayPattern);
+  private string MediumDate => Abbreviated(Regex.Replace(Culture.DateTimeFormat.LongDatePattern, @"dddd[\s,،]*|[\s,،]*dddd", string.Empty)).Trim();
+  private string DayHeading => Abbreviated(Regex.Replace(Culture.DateTimeFormat.LongDatePattern.Replace("dddd", "ddd", StringComparison.Ordinal), @"^\s*y+年?[^\s'dMyHhmsfgtz]*\s*|[\s,،]*('[^']*'\s*)?y+年?(\s*('[^']*'|[^\s'dMyHhmsfgtz]+))*\s*$|[\s,،]*y+年?|\s*g+", string.Empty)).Trim();
+  private static string Abbreviated(string pattern) => pattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
   private static DateTimeOffset WeekStart(DateTimeOffset value) => new(value.Date.AddDays(-(int)value.DayOfWeek), value.Offset);
   private static bool SameDay(DateTimeOffset left, DateTimeOffset right) => left.Year == right.Year && left.Month == right.Month && left.Day == right.Day;
   private static (DateTimeOffset Start, DateTimeOffset End) ViewRange(SchedulerViewType view, DateTimeOffset date) => view switch
