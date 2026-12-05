@@ -1,0 +1,106 @@
+@* T-1317: the Scheduler Blueprint's live specimens, one plate per story (SchedulerBlueprint.stories.razor); the ids match
+   specs/modules/ui/hlp.ui.scheduler/blueprint.json. The events and catalogs are the Scheduler scenario stories' own,
+   restated so the scenario stories stay as they are. Each specimen is controlled, as in React: its view and date live
+   here and the change callbacks write them back, so the toolbar navigates. *@
+<HarborlineLocaleProvider Locale="en-US">
+  <Blueprint ModuleId="hlp.ui.scheduler" Plate="@Plate" Anatomy="@Live("anatomy", SchedulerViewType.Day)" States="@States" Variants="@Variants" Containers="@Containers" />
+</HarborlineLocaleProvider>
+
+@code {
+  [Parameter, EditorRequired] public string Plate { get; set; } = "A1";
+
+  private static readonly DateTimeOffset SelectedDate = new(2026, 8, 11, 12, 0, 0, TimeSpan.Zero);
+  private static readonly DateTimeOffset FrozenNow = new(2026, 8, 11, 10, 15, 0, TimeSpan.Zero);
+  private static DateTimeOffset At(int dayOffset, int hour, int minute = 0) => new(2026, 8, 11 + dayOffset, hour, minute, 0, TimeSpan.Zero);
+
+  private static readonly IReadOnlyList<SchedulerEvent> BaseEvents =
+  [
+    new("all-day", "Structure safety review", At(0, 0), At(1, 0), AllDay: true, Color: "#2563eb"),
+    new("capture", "Photo-with-pose capture", At(0, 9), At(0, 10, 30), Color: "#0f766e", Description: "Capture grid C-14 and record camera pose."),
+    new("blueprint", "Blueprint placement", At(0, 9, 30), At(0, 11), Color: "#7c3aed", Description: "Place the captured pose within the primary structure."),
+    new("handoff", "Inspection handoff", At(0, 13), At(0, 14), Color: "#b45309"),
+    new("field", "Field verification", At(1, 8, 30), At(1, 10), Color: "#be123c"),
+  ];
+  private static readonly IReadOnlyList<SchedulerEvent> MonthEvents =
+    [.. BaseEvents, .. Enumerable.Range(0, 4).Select(index => new SchedulerEvent($"month-{index}", $"Additional review {index + 1}", At(0, 14 + index), At(0, 15 + index)))];
+  private static readonly SchedulerEvent RecurringMaster = new("recurring-review", "Weekly spatial review", At(0, 15), At(0, 16),
+    Color: "#0f766e", Description: "Review capture placement with the structural team.", RecurrenceRule: "FREQ=WEEKLY;BYDAY=TU,TH;COUNT=8", RecurrenceExceptions: [At(7, 15)]);
+  private static readonly IReadOnlyList<SchedulerEvent> PseudoEvents =
+    [.. BaseEvents.Select(item => item with { Title = $"⟦ {item.Title} ······ ⟧", Description = item.Description is null ? null : $"⟦ {item.Description} ······ ⟧" })];
+  private static readonly string[] ArabicTitles = ["مراجعة سلامة الهيكل", "التقاط صورة مع الوضعية", "موضع المخطط", "تسليم الفحص", "التحقق الميداني"];
+  private static readonly IReadOnlyList<SchedulerEvent> ArabicEvents = [.. BaseEvents.Select((item, index) => item with { Title = ArabicTitles[index] })];
+  private static readonly IReadOnlyDictionary<string, string> PseudoCatalog = new Dictionary<string, string>
+  {
+    ["scheduler.day"] = "⟦ Đåÿ ··· ⟧", ["scheduler.week"] = "⟦ Ŵëëķ ··· ⟧", ["scheduler.month"] = "⟦ Møñţh ···· ⟧", ["scheduler.agenda"] = "⟦ Åĝëñđå ······ ⟧",
+    ["scheduler.today"] = "⟦ Ţøđåÿ ···· ⟧", ["scheduler.previous"] = "⟦ Þřëṽîøûš ······ ⟧", ["scheduler.next"] = "⟦ Ñëxţ ··· ⟧", ["scheduler.now"] = "⟦ Ñøŵ ··· ⟧",
+    ["scheduler.allDay"] = "⟦ Åļļ đåÿ ······ ⟧", ["scheduler.noUpcomingEvents"] = "⟦ Ñø ûþçømîñĝ šçhëđûļëđ ëṽëñţš ········ ⟧", ["scheduler.more"] = "⟦ +{count} møřë šçhëđûļëđ ëṽëñţš ······ ⟧",
+  };
+  private static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
+  {
+    ["scheduler.day"] = "اليوم", ["scheduler.week"] = "الأسبوع", ["scheduler.month"] = "الشهر", ["scheduler.agenda"] = "جدول الأعمال",
+    ["scheduler.today"] = "اليوم الحالي", ["scheduler.previous"] = "السابق", ["scheduler.next"] = "التالي", ["scheduler.now"] = "الآن",
+    ["scheduler.allDay"] = "طوال اليوم", ["scheduler.noUpcomingEvents"] = "لا توجد أحداث قادمة", ["scheduler.more"] = "+{count} إضافية",
+  };
+
+  // Per specimen: the view and date the toolbar last requested, and for editable specimens their events.
+  private readonly Dictionary<string, SchedulerViewType> views = [];
+  private readonly Dictionary<string, DateTimeOffset> dates = [];
+  private readonly Dictionary<string, List<SchedulerEvent>> edited = [];
+
+  private RenderFragment Live(string key, SchedulerViewType initialView, IReadOnlyList<SchedulerEvent>? data = null, SchedulerWorkingHours? workingHours = null,
+    IReadOnlyList<SchedulerView>? allowed = null) =>
+    @<HarborlineScheduler Data="@(data ?? BaseEvents)" Now="@FrozenNow" ReadOnly="true" WorkingHours="@workingHours" Views="@allowed"
+                          View="@(views.GetValueOrDefault(key, initialView))" ViewChanged="@(next => views[key] = next)"
+                          SelectedDate="@(dates.GetValueOrDefault(key, SelectedDate))" DateChanged="@(next => dates[key] = next)" />;
+
+  // Editable specimens keep their own events, so add, move, edit and delete requests show their result.
+  private RenderFragment Editable(string key, SchedulerViewType initialView, IReadOnlyList<SchedulerEvent> initialData)
+  {
+    var events = edited.TryGetValue(key, out var list) ? list : edited[key] = [.. initialData];
+    return @<HarborlineScheduler Data="@events.ToArray()" Now="@FrozenNow"
+                                 View="@(views.GetValueOrDefault(key, initialView))" ViewChanged="@(next => views[key] = next)"
+                                 SelectedDate="@(dates.GetValueOrDefault(key, SelectedDate))" DateChanged="@(next => dates[key] = next)"
+                                 EventAdded="@(item => events.Add(item))"
+                                 EventUpdated="@(item => Upsert(events, item))"
+                                 EventDeleted="@(item => events.RemoveAll(candidate => Equals(candidate.Id, item.Id) || Equals(candidate.RecurrenceId, item.Id)))" />;
+  }
+
+  // An occurrence edit arrives with the series id and an OriginalStart. Keep the master and store the edit as an
+  // exception with its own id, replacing any earlier exception for the same occurrence. Anything else replaces by id;
+  // a master update also drops stored exceptions for the occurrences it now excludes.
+  private static void Upsert(List<SchedulerEvent> events, SchedulerEvent item)
+  {
+    if (item.RecurrenceId is null || item.OriginalStart is not { } original)
+    {
+      var excluded = item.RecurrenceExceptions ?? [];
+      events.RemoveAll(candidate => Equals(candidate.RecurrenceId, item.Id) && candidate.OriginalStart is { } start && excluded.Contains(start));
+      events[events.FindIndex(candidate => Equals(candidate.Id, item.Id))] = item;
+      return;
+    }
+    events.RemoveAll(candidate => Equals(candidate.RecurrenceId, item.RecurrenceId) && candidate.OriginalStart == original);
+    events.Add(item with { Id = $"{item.RecurrenceId}@{original.UtcDateTime:O}" });
+  }
+
+  private IReadOnlyList<(string, RenderFragment)> States =>
+  [
+    ("default", Editable("states/default", SchedulerViewType.Day, BaseEvents)),
+    ("readonly", Live("states/readonly", SchedulerViewType.Day)),
+    ("empty", Live("states/empty", SchedulerViewType.Agenda, [])),
+    ("pseudo", @<HarborlineLocaleProvider Locale="en-XA" Catalog="@PseudoCatalog">@Live("states/pseudo", SchedulerViewType.Month, PseudoEvents)</HarborlineLocaleProvider>),
+    ("rtl", @<div dir="rtl"><HarborlineLocaleProvider Locale="ar-SA" Direction="rtl" Catalog="@ArabicCatalog">@Live("states/rtl", SchedulerViewType.Agenda, ArabicEvents)</HarborlineLocaleProvider></div>),
+    ("dark", @<div class="hl-gallery-scene bp-scene" data-theme="dark">@Live("states/dark", SchedulerViewType.Day)</div>),
+  ];
+
+  private IReadOnlyList<(string, RenderFragment)> Variants =>
+  [
+    ("day", Live("variants/day", SchedulerViewType.Day)),
+    ("week", Live("variants/week", SchedulerViewType.Week, workingHours: new(9, 17))),
+    ("month", Live("variants/month", SchedulerViewType.Month, MonthEvents)),
+    ("agenda", Live("variants/agenda", SchedulerViewType.Agenda)),
+    ("views-subset", Live("variants/views-subset", SchedulerViewType.Day, allowed: [new(SchedulerViewType.Day, "Day"), new(SchedulerViewType.Agenda, "Agenda")])),
+    ("recurring", Editable("variants/recurring", SchedulerViewType.Week, [.. BaseEvents, RecurringMaster])),
+  ];
+
+  private IReadOnlyList<(string, RenderFragment)> Containers =>
+    [("sm", Live("containers/sm", SchedulerViewType.Week)), ("md", Live("containers/md", SchedulerViewType.Week)), ("lg", Live("containers/lg", SchedulerViewType.Week))];
+}

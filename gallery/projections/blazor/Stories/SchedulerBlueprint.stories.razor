@@ -1,0 +1,13 @@
+@* T-1317: the Scheduler Blueprint, one story per plate, in a folder under Platform/Scheduler. *@
+@attribute [Stories("Platform/Scheduler/Blueprint")]
+<Stories TComponent="SchedulerBlueprint">
+  <Story Name="A1 Anatomy"><Arguments><Arg For="_ => _.Plate" Value='"A1"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="A2 API"><Arguments><Arg For="_ => _.Plate" Value='"A2"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="A3 States"><Arguments><Arg For="_ => _.Plate" Value='"A3"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="A4 Density and variants"><Arguments><Arg For="_ => _.Plate" Value='"A4"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="A5 Screen sizes"><Arguments><Arg For="_ => _.Plate" Value='"A5"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="B1 Usage"><Arguments><Arg For="_ => _.Plate" Value='"B1"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="B2 Contract"><Arguments><Arg For="_ => _.Plate" Value='"B2"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="B3 Behaviour"><Arguments><Arg For="_ => _.Plate" Value='"B3"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+  <Story Name="C1 Acceptance"><Arguments><Arg For="_ => _.Plate" Value='"C1"' /></Arguments><Template><SchedulerBlueprint @attributes="context.Args" /></Template></Story>
+</Stories>
