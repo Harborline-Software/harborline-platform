@@ -117,3 +117,27 @@ public interface IFormEngine
     /// <summary>Redelivers up to the given number of pending projections left by earlier submissions.</summary>
     ValueTask<FormProjectionRecoveryResult> RecoverProjectionsAsync(int maximumDeliveries, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// T-1317 G4: the engine's accepted candidate for a write that is not a submission (a definition draft). The engine
+/// applies write authorization, materializes computed values and prunes rule-hidden values exactly as a submission
+/// would, so a host never writes a value the form hides.
+/// </summary>
+public interface IFormCandidateAcceptance
+{
+    /// <summary>Evaluates the candidate against the effective form and returns the pruned candidate with its validation.</summary>
+    ValueTask<FormCandidateAcceptance> AcceptAsync(FormDefinitionId formId, JsonDocument candidate, CancellationToken cancellationToken = default);
+}
+
+/// <summary>The pruned candidate and its validation; the candidate is the input unchanged when the form was not found.</summary>
+public sealed class FormCandidateAcceptance(JsonDocument candidate, ValidationResult validation) : IDisposable
+{
+    /// <summary>The candidate with rule-hidden values removed and computed values materialized.</summary>
+    public JsonDocument Candidate { get; } = candidate ?? throw new ArgumentNullException(nameof(candidate));
+
+    /// <summary>Whether the candidate passed, and the located refusals when it did not.</summary>
+    public ValidationResult Validation { get; } = validation ?? throw new ArgumentNullException(nameof(validation));
+
+    /// <inheritdoc />
+    public void Dispose() => Candidate.Dispose();
+}

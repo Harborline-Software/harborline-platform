@@ -10,6 +10,8 @@ import type {
 } from '@harborline-platform/hlp.ui.form-view'
 
 export interface SchemaFormStrings {
+  recordCreate: string
+  recordCreatePrerequisite: string
   submit: string
   submitting: string
   errorSummaryTitle: string
@@ -43,6 +45,8 @@ export type ControlRenderer = (args: ControlArgs) => React.ReactElement
 export type ControlRegistry = Record<string, ControlRenderer> & { text: ControlRenderer }
 
 export interface SchemaFormProps {
+  recordCreateCapabilities?: Readonly<Record<string, RecordCreateCapability>>
+  onRecordCreate?: (request: RecordCreateRequest) => void
   view: FormView
   ruleGraph?: RuleGraphLike | null
   initialValues?: FormValues
@@ -58,4 +62,26 @@ export interface SchemaFormProps {
   readOnly?: boolean
   controls?: Record<string, ControlRenderer>
   onBlockAction?: (action: FormActionConfig) => void
+  /**
+   * Refusals the host holds outside a submit, from T-1317 G2, placed by the same rules as a submit
+   * result and merged with it (react-jsonschema-form `extraErrors` precedent).
+   */
+  validation?: ValidationResult | null
+  /**
+   * The host's state per intent id for `intent` action blocks (T-1317 G5); an intent it does not
+   * name is enabled.
+   */
+  actionState?: Readonly<Record<string, 'enabled' | 'disabled' | 'busy' | 'hidden'>>
 }
+
+/** What the host says an intent action may do now. */
+export type SchemaFormActionState = NonNullable<SchemaFormProps['actionState']>[string]
+
+export interface RecordCreateCapability {
+  targetKind: string
+  displayName: string
+  indefiniteName: string
+  canCreate: boolean
+}
+
+export interface RecordCreateRequest { fieldName: string; targetKind: string; text: string }

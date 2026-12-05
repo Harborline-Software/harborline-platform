@@ -16,6 +16,7 @@ export interface RadioGroupProps
   name: string
   value: string
   onChange: (value: string) => void
+  onReselect?: (value: string) => void
   options: readonly RadioOption[]
   orientation?: RadioGroupOrientation
   disabled?: boolean
@@ -37,6 +38,7 @@ export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(func
     name,
     value,
     onChange,
+    onReselect,
     options,
     orientation = 'vertical',
     disabled = false,
@@ -98,6 +100,9 @@ export const RadioGroup = React.forwardRef<HTMLDivElement, RadioGroupProps>(func
                 disabled={optionDisabled}
                 id={optionId}
                 name={name}
+                onClick={() => {
+                  if (!optionDisabled && value === option.value) onReselect?.(option.value)
+                }}
                 onChange={() => {
                   if (!optionDisabled) onChange(option.value)
                 }}

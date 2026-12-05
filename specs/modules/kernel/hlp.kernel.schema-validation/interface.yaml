@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.kernel.schema-validation",
-  "interfaceRevision": 4,
+  "interfaceRevision": 5,
   "status": "frozen",
   "purpose": "Register content-addressed JSON Schema draft 2020-12 documents and validate Dynamic Forms payloads with bounded, stable, field-addressable failures without importing schema migration, federation, blob, epoch, or compaction concerns.",
   "dependencies": ["hlp.contracts.fields", "hlp.contracts.identities"],
@@ -12,7 +12,9 @@
     "SchemaValidationError": ["JsonPointer", "Message", "Code", "Params"],
     "ISchemaRegistry": ["GetAsync", "RegisterAsync", "ValidateAsync", "ListAsync"],
     "IFieldKindRuntime": "optional injected shared-contract binding authority; required for executable field-kind schema metadata",
-    "FieldDefinition.RequiredCondition": "Optional JSON Rules expression under required_condition; absent, never false, by default."
+    "FieldDefinition.RequiredCondition": "Optional JSON Rules expression under required_condition; absent, never false, by default.",
+    "FieldDefinition.StructuredList": "Optional StructuredListDeclaration(Constraints, Parts) under structured_list; absent by default. An ordered collection of rows bounded by a required finite maximum_count; each stored row carries the reserved string member id and one member per declared part, a scalar binding or a single-valued typed reference, never a nested Structured List (DES-0030 section 2.1; T-1252).",
+    "x-harborline-row-identities": "Schema keyword the Records projection sets true on a Structured List's array schema; it runs row-identity uniqueness through the injected IStructuredListRuntime."
   },
   "selectedDesign": {
     "choice": "caller-backed validation registry",
@@ -32,7 +34,8 @@
     "A schema declaring an executable field-kind binding refuses registration without its shared runtime or when the binding is malformed or unresolved.",
     "Field-kind limits execute through the injected shared contract, never a kernel copy of the limits, and retain field.* refusals and RFC 6901 pointers.",
     "Field-kind evaluation preserves original submitted numeric spelling, including significant trailing decimal zeroes.",
-    "The reference adapter is single-process and makes no persistence claim.", "Records field identity carries an authored required_condition unchanged; non-object condition values refuse field.required_condition_invalid.", "The attachment read schema admits ordered arrays of references only, never staged entries, scalar references or a finite count cap."],
+    "The reference adapter is single-process and makes no persistence claim.", "Records field identity carries an authored required_condition unchanged; non-object condition values refuse field.required_condition_invalid.", "The attachment read schema admits ordered arrays of references only, never staged entries, scalar references or a finite count cap.",
+    "Revision 5 (additive): T-1252 adds an optional Structured List declaration and its opt-in schema keyword without changing existing field compilation; row identity is unique within its parent Structured List field: each repeat refuses field.value_duplicate at that row's id pointer through the injected IStructuredListRuntime, never a kernel copy, and a type declaring a Structured List refuses records.field.runtime_required without that runtime."],
   "notScope": ["schema migration", "lenses or upcasters", "epoch coordination", "compaction", "blob storage", "federation transport", "Forms authorization or persistence"],
   "projectionPolicy": {"dotnet": "canonical implementation and in-memory reference adapter", "react": "consumer through Forms API", "blazor": "consumer through Forms Engine"},
   "fixture": "conformance/hlp.kernel.schema-validation/fixtures.yaml"

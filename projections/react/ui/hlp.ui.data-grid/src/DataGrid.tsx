@@ -62,7 +62,8 @@ function defaultCell(value: unknown): React.ReactNode {
 }
 
 function gridColumns<TRow>(columns: readonly DataGridColumnDef<TRow>[]): React.CSSProperties {
-  return { '--hl-data-grid-columns': `repeat(${Math.max(columns.length, 1)}, minmax(10rem, 1fr))` } as React.CSSProperties
+  const count = Math.max(columns.length, 1)
+  return { '--hl-data-grid-columns': `repeat(${count}, minmax(10rem, 1fr))`, '--hl-data-grid-column-count': count } as React.CSSProperties
 }
 
 function isModifiedCornerKey(event: React.KeyboardEvent): boolean {

@@ -122,6 +122,7 @@ public static class FormEngineServiceCollectionExtensions
         services.TryAddSingleton(options);
         AddSinkRecordCreationDeclarations(services);
         services.TryAddScoped<IFormEngine, FormEngine>();
+        services.TryAddScoped<IFormCandidateAcceptance, FormEngine>();
         return services;
     }
 

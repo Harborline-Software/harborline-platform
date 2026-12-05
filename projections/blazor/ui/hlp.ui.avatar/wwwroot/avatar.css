@@ -1,0 +1,98 @@
+/* hlp.ui.avatar: a person as a photo or initials, with an optional presence dot. Colours, dot geometry and
+   the xl ring follow the DES-0008 Harness v7 prototype (.v7-pf-av, .v7-pf-dot, .v7-medot, .v7-hero-av). */
+.hl-avatar {
+  --hl-avatar-online: #2e9c63;
+  --hl-avatar-away: #c8871f;
+  --hl-avatar-busy: #c2413b;
+  --hl-avatar-offline: #7d8796;
+  --hl-avatar-surface: var(--hl-muted, #f3f3f3);
+  --hl-avatar-text: var(--hl-muted-foreground, #444);
+  --hl-avatar-ring: var(--hl-card, var(--hl-background, Canvas));
+  --hl-avatar-accent: var(--hl-primary, #5b6577);
+  --hl-avatar-size: 32px;
+  --hl-avatar-font: 12px;
+  --hl-avatar-dot: 10px;
+}
+
+.hl-avatar {
+  block-size: var(--hl-avatar-size);
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--hl-avatar-size);
+  isolation: isolate;
+  position: relative;
+}
+
+.hl-avatar[data-size='sm'] { --hl-avatar-size: 24px; --hl-avatar-font: 10px; --hl-avatar-dot: 8px; }
+.hl-avatar[data-size='md'] { --hl-avatar-size: 32px; --hl-avatar-font: 12px; --hl-avatar-dot: 10px; }
+.hl-avatar[data-size='lg'] { --hl-avatar-size: 40px; --hl-avatar-font: 14px; --hl-avatar-dot: 12px; }
+.hl-avatar[data-size='xl'] { --hl-avatar-size: 120px; --hl-avatar-font: 40px; --hl-avatar-dot: 22px; }
+
+.hl-avatar__image,
+.hl-avatar__initials {
+  block-size: 100%;
+  border-radius: 50%;
+  box-sizing: border-box;
+  inline-size: 100%;
+}
+
+.hl-avatar__image {
+  display: block;
+  object-fit: cover;
+}
+
+.hl-avatar__initials {
+  align-items: center;
+  background: var(--hl-avatar-surface);
+  color: var(--hl-avatar-text);
+  display: flex;
+  font-size: var(--hl-avatar-font);
+  font-weight: 650;
+  justify-content: center;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hl-avatar[data-presence='online'] { --hl-avatar-presence: var(--hl-avatar-online); }
+.hl-avatar[data-presence='away'] { --hl-avatar-presence: var(--hl-avatar-away); }
+.hl-avatar[data-presence='busy'] { --hl-avatar-presence: var(--hl-avatar-busy); }
+.hl-avatar[data-presence='offline'] { --hl-avatar-presence: var(--hl-avatar-offline); }
+
+.hl-avatar__presence {
+  background: var(--hl-avatar-presence);
+  block-size: var(--hl-avatar-dot);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--hl-avatar-ring);
+  inline-size: var(--hl-avatar-dot);
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  position: absolute;
+}
+
+/* xl: the prototype's identity hero. A surface gap, then a slowly turning ring from the accent to the presence colour. */
+.hl-avatar[data-size='xl'] > .hl-avatar__image,
+.hl-avatar[data-size='xl'] > .hl-avatar__initials { box-shadow: 0 0 0 4px var(--hl-avatar-ring); }
+.hl-avatar[data-size='xl'] > .hl-avatar__presence { box-shadow: 0 0 0 3px var(--hl-avatar-ring); inset-block-end: 6px; inset-inline-end: 6px; }
+.hl-avatar[data-size='xl']::before { animation: hl-avatar-halo 14s linear infinite; background: conic-gradient(from 210deg, var(--hl-avatar-accent), var(--hl-avatar-presence, var(--hl-avatar-accent)), color-mix(in srgb, var(--hl-avatar-accent) 30%, transparent), var(--hl-avatar-accent)); border-radius: 50%; content: ''; inset: -7px; position: absolute; z-index: -1; }
+
+@keyframes hl-avatar-halo {
+  to { transform: rotate(360deg); }
+}
+
+[data-theme='dark'] .hl-avatar,
+.hl-avatar[data-theme='dark'] {
+  --hl-avatar-surface: var(--hl-muted, #2a2f3a);
+  --hl-avatar-text: var(--hl-muted-foreground, #d5d9e0);
+  --hl-avatar-ring: var(--hl-card, var(--hl-background, #12161f));
+}
+
+@media (forced-colors: active) {
+  .hl-avatar__initials { border: 1px solid CanvasText; }
+  .hl-avatar__presence { forced-color-adjust: none; outline: 2px solid Canvas; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-avatar[data-size='xl']::before { animation: none; }
+}

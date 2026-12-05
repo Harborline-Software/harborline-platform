@@ -26,7 +26,7 @@ public sealed class InMemoryFormSubmissionState
 }
 
 /// <summary>Provides a process-local transactional submission store for non-production hosts.</summary>
-public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStore, IFormAcceptedCommandStore
+public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStore, IFormAcceptedCommandStore, IFormAcceptedCommandFenceStore
 {
     private readonly InMemoryFormSubmissionState _state;
     private readonly Func<FormSubmissionCommit, Exception?>? _commitFailure;
@@ -242,6 +242,9 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
         finally { _state.Gate.Release(); }
     }
 
+    // Test scheduling seam: invoked while the existing gate is held, before the state read.
+    internal Func<ValueTask>? AcceptedCommandFenceEntered { get; set; }
+
     /// <inheritdoc />
     public async ValueTask<FormAcceptedCommandTransition?> ClaimAcceptedCommandAsync(string commandId, string workerId, DateTimeOffset at, CancellationToken cancellationToken = default)
     {
@@ -250,12 +253,68 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
         await EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (AcceptedCommandFenceEntered is { } entered) await entered().ConfigureAwait(false);
             if (!_state.Commands.TryGetValue(commandId, out var entry)) return null;
             if (entry.Command.State != FormAcceptedCommandState.Pending) return new(FormSubmissionStoreModel.Clone(entry.Command), false);
             return new(Transition(entry, entry.Command with
             {
                 State = FormAcceptedCommandState.Claimed, StateActorId = workerId, StateChangedAt = at,
+                StateSnapshot = entry.Command.AcceptanceSnapshot.ToArray(),
             }, settle: false), true);
+        }
+        finally { _state.Gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+        FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+        ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(actorId);
+        if (!Enum.IsDefined(reason)) throw new ArgumentOutOfRangeException(nameof(reason));
+        if (authoritySnapshot.IsEmpty) throw new ArgumentException("Revocation requires authority evidence.", nameof(authoritySnapshot));
+        var snapshot = authoritySnapshot.ToArray();
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (AcceptedCommandFenceEntered is { } entered) await entered().ConfigureAwait(false);
+            if (!_state.Commands.TryGetValue(commandId, out var entry) || entry.Tenant != tenant) return null;
+            // Commit order under the existing gate decides; recordedAt is never an order witness.
+            if (entry.Command.State != FormAcceptedCommandState.Pending || reason == FormAcceptedCommandRevocationReason.Ordinary)
+                return new(FormSubmissionStoreModel.Clone(entry.Command), false);
+            var code = reason == FormAcceptedCommandRevocationReason.Compromise
+                ? FormAcceptedCommandAuthority.RevokedForCompromise : FormAcceptedCommandAuthority.RevokedForTenantSuspension;
+            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code)
+                with { AuthoritySnapshot = snapshot };
+            var envelope = AuditOf(commandId, tenant, audit, snapshotRequired: true);
+            var next = Transition(entry, entry.Command with
+            {
+                State = FormAcceptedCommandState.Refused, StateActorId = actorId, StateChangedAt = recordedAt,
+                RefusalCode = code, StateSnapshot = snapshot,
+            }, settle: true);
+            _state.Audits.Add(envelope.AuditId, envelope);
+            return new(next, true);
+        }
+        finally { _state.Gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var commandId = query.Command.CommandId;
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_state.Commands.TryGetValue(commandId, out var entry) || entry.Tenant != query.Tenant
+                || !entry.Command.MatchesRetainedClaim(query.Command))
+                throw new InvalidOperationException("Revocation lookup requires the exact retained claim.");
+            var submission = _state.Submissions[(entry.Tenant, _state.CommandInstances[commandId].ToString())];
+            if (!StringComparer.Ordinal.Equals(submission.ActorId, query.SubmitterId))
+                throw new InvalidOperationException("Revocation lookup requires the original submitter.");
+            return [];
         }
         finally { _state.Gate.Release(); }
     }
@@ -301,6 +360,7 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
             var next = Transition(entry, entry.Command with
             {
                 State = FormAcceptedCommandState.Refused, StateActorId = audit.ActorId, StateChangedAt = audit.RecordedAt, RefusalCode = refusalCode,
+                StateSnapshot = audit.AuthoritySnapshot.ToArray(),
             }, settle: true);
             _state.Audits.Add(envelope.AuditId, envelope);
             return new(next, true);

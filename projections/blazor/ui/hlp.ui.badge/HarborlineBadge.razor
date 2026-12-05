@@ -1,7 +1,7 @@
 @namespace Harborline.UIAdapters.Blazor.Components.DataDisplay
 @inherits Harborline.UIAdapters.Blazor.Base.HarborlineComponentBase
 @using Harborline.UIAdapters.Blazor.Localization
-<span dir="@Direction" class="@CombineClasses("hl-badge", $"hl-badge--{Slug(Size)}", $"hl-badge--{Slug(EffectiveFillMode)}", $"hl-badge--rounded-{Slug(EffectiveRounded)}", $"hl-badge--{Color}", OverlayClass, CutoutBorder ? "hl-badge--cutout" : null)" data-hl-fill="@Slug(EffectiveFillMode)" data-hl-position="@(Position is null ? null : Slug(Position.Value))" @attributes="AdditionalAttributes">@if(LeadingIcon is not null){<span class="hl-badge__icon" aria-hidden="true">@LeadingIcon</span>}@if(AnnounceChanges){<span aria-live="polite" aria-atomic="true">@ChildContent</span>}else{@ChildContent}@if(TrailingIcon is not null){<span class="hl-badge__icon" aria-hidden="true">@TrailingIcon</span>}</span>
+<span dir="@Direction" class="@CombineClasses("hl-badge", $"hl-badge--{Slug(Size)}", $"hl-badge--{Slug(EffectiveFillMode)}", $"hl-badge--rounded-{Slug(EffectiveRounded)}", $"hl-badge--{Color}", OverlayClass, CutoutBorder ? "hl-badge--cutout" : null, Dashed ? "hl-badge--dashed" : null)" data-hl-fill="@Slug(EffectiveFillMode)" data-hl-position="@(Position is null ? null : Slug(Position.Value))" @attributes="AdditionalAttributes">@if(LeadingIcon is not null){<span class="hl-badge__icon" aria-hidden="true">@LeadingIcon</span>}@if(AnnounceChanges){<span aria-live="polite" aria-atomic="true">@ChildContent</span>}else{@ChildContent}@if(TrailingIcon is not null){<span class="hl-badge__icon" aria-hidden="true">@TrailingIcon</span>}</span>
 @code {
     [CascadingParameter] private HarborlineLocaleContext? LocaleContext { get; set; }
     [Parameter] public BadgeVariant Variant { get; set; } = BadgeVariant.Default;
@@ -14,6 +14,7 @@
     [Parameter] public BadgeAlign? Align { get; set; }
     [Parameter] public BadgePosition? Position { get; set; }
     [Parameter] public bool CutoutBorder { get; set; }
+    [Parameter] public bool Dashed { get; set; }
     [Parameter] public bool AnnounceChanges { get; set; }
     [Parameter] public RenderFragment? LeadingIcon { get; set; }
     [Parameter] public RenderFragment? TrailingIcon { get; set; }

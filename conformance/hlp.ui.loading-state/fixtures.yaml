@@ -12,6 +12,7 @@
     {"id": "loading-state.locale-direction", "input": {"label": "جارٍ التحميل", "locale": "ar-SA", "direction": "rtl"}, "expected": {"lang": "ar-SA", "dir": "rtl"}},
     {"id": "loading-state.host-attributes", "input": {"attributes": {"class": "consumer", "data-case": "shared", "aria-atomic": "true"}}, "expected": {"attributesPreserved": true}},
     {"id": "loading-state.variant-classes", "input": {"label": "Loading inspections", "variants": ["page", "inline"]}, "expected": {"pageClasses": ["hl-loading-state", "hl-loading-state--page"], "inlineClasses": ["hl-loading-state", "hl-loading-state--inline"], "labelClasses": ["hl-loading-state__label"]}},
-    {"id": "loading-state.projection-equivalence", "input": {"projections": ["react", "blazor"], "variants": ["page", "inline"]}, "expected": {"semanticDomEquivalent": true, "visualStatesEquivalent": true}}
+    {"id": "loading-state.projection-equivalence", "input": {"projections": ["react", "blazor"], "variants": ["page", "inline"]}, "expected": {"semanticDomEquivalent": true, "visualStatesEquivalent": true}},
+    {"id": "loading-state.markup", "input": {"label": "Loading inspections", "variants": ["page", "inline"]}, "expected": {"page": "<div aria-label=\"Loading inspections\" aria-live=\"polite\" class=\"hl-loading-state hl-loading-state--page\" data-hl-tone=\"muted-foreground\" data-hl-variant=\"page\" role=\"status\"><span class=\"hl-loading-state__label\">Loading inspections</span></div>", "inline": "<p aria-label=\"Loading inspections\" aria-live=\"polite\" class=\"hl-loading-state hl-loading-state--inline\" data-hl-tone=\"muted-foreground\" data-hl-variant=\"inline\" role=\"status\"><span class=\"hl-loading-state__label\">Loading inspections</span></p>"}}
   ]
 }
