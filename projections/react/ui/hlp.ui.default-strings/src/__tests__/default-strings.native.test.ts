@@ -9,15 +9,27 @@ function digestCatalog(): string {
 }
 
 describe('default strings native behavior', () => {
-  it('preserves the canonical 737-key revision-3 catalog and insertion-order digest', () => {
-    expect(Object.keys(defaultStrings)).toHaveLength(737)
-    expect(digestCatalog()).toBe('46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6')
+  it('preserves the canonical 742-key revision-4 catalog and insertion-order digest', () => {
+    expect(Object.keys(defaultStrings)).toHaveLength(742)
+    expect(digestCatalog()).toBe('cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f')
+  })
+
+  it('keeps revision 3 exactly as the first 737 entries and appends the five Scheduler templates', () => {
+    const entries = Object.entries(defaultStrings)
+    expect(createHash('sha256').update(JSON.stringify(entries.slice(0, 737))).digest('hex')).toBe('46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6')
+    expect(entries.slice(737)).toEqual([
+      ['scheduler.agendaWhen', '{date} · {start} – {end}'],
+      ['scheduler.deleteEventNamed', 'Delete event: {title}'],
+      ['scheduler.eventLabel', '{title}: {start} – {end}'],
+      ['scheduler.eventLabelWithNote', '{title}: {start} – {end}, {note}'],
+      ['scheduler.weekRange', '{start} – {end}'],
+    ])
   })
 
   it('keeps revision 2 exactly as the first 733 entries and appends the four group keys', () => {
     const entries = Object.entries(defaultStrings)
     expect(createHash('sha256').update(JSON.stringify(entries.slice(0, 733))).digest('hex')).toBe('ca8ea96dbf3bf6ee98766ccbfd3352122cafbf9bb60cd52cf1a0f0612daa564a')
-    expect(entries.slice(733)).toEqual([
+    expect(entries.slice(733, 737)).toEqual([
       ['navigation.notifications.group.other', 'Other'],
       ['navigation.notifications.group.proposal', 'Proposals'],
       ['navigation.notifications.group.result', 'Results'],
