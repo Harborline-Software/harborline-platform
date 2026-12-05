@@ -2102,15 +2102,7 @@
         "+ - button \"Agenda\"",
         "+ - group \"Calendar grid, scrollable\":",
         "    - text: Tue, Aug 11 All day",
-        "-   - 'img \"Structure safety review: 12:00 AM – 12:00 AM\"': Structure safety review",
-        "+   - 'img \"Structure safety review: 12:00 AM to 12:00 AM\"': Structure safety review",
-        "    - text: Current time, 10:15 AM",
-        "-   - 'img \"Photo-with-pose capture: 9:00 AM – 10:30 AM\"': Photo-with-pose capture 9:00 AM–10:30 AM",
-        "-   - 'img \"Blueprint placement: 9:30 AM – 11:00 AM\"': Blueprint placement 9:30 AM–11:00 AM",
-        "-   - 'img \"Inspection handoff: 1:00 PM – 2:00 PM\"': Inspection handoff 1:00 PM–2:00 PM",
-        "+   - 'img \"Photo-with-pose capture: 9:00 AM to 10:30 AM\"': Photo-with-pose capture 9:00 AM–10:30 AM",
-        "+   - 'img \"Blueprint placement: 9:30 AM to 11:00 AM\"': Blueprint placement 9:30 AM–11:00 AM",
-        "+   - 'img \"Inspection handoff: 1:00 PM to 2:00 PM\"': Inspection handoff 1:00 PM–2:00 PM"
+        "    - 'img \"Structure safety review: 12:00 AM – 12:00 AM\"': Structure safety review"
       ]
     },
     {
