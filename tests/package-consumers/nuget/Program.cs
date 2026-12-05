@@ -110,6 +110,8 @@ if (typeof(HarborlineSheet).Assembly != typeof(HarborlineButton).Assembly
     throw new InvalidOperationException("App-essential wave-02-04 Blazor UI surfaces are not packaged with the aggregate projection.");
 if (typeof(HarborlineAlert).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineBadge).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineStat).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineStatCaption).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineDataExportButton).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineSpinner).Assembly != typeof(HarborlineButton).Assembly)
     throw new InvalidOperationException("App-essential wave-03-01 Blazor UI surfaces are not packaged with the aggregate projection.");
@@ -158,6 +160,21 @@ if (Enum.GetNames<SegmentedControlSize>() is not ["Sm", "Md", "Lg", "Touch"]
     || new SelectOption("active", "Active").Value != "active"
     || new UserIdentity("Ada Lovelace").Name != "Ada Lovelace")
     throw new InvalidOperationException("Packed wave-03-04 component vocabulary changed.");
+var packedAvatar = new Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar { Name = "Ada Lovelace", Presence = Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Away };
+var packedTabs = new HarborlineTabs { Label = "Open tabs", Items = [new HarborlineTabItem("tasks", "Tasks"), new HarborlineTabItem("pilot", "Pilot", Closable: true)] };
+if (typeof(Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineTabs).Assembly != typeof(HarborlineButton).Assembly
+    || packedAvatar.Size != Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarSize.Md
+    || Harborline.UIAdapters.Blazor.Components.DataDisplay.HarborlineAvatar.Initials(packedAvatar.Name) != "AL"
+    || Enum.GetNames<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence>() is not ["None", "Online", "Away", "Busy", "Offline"]
+    || Enum.GetNames<Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarSize>() is not ["Sm", "Md", "Lg", "Xl"]
+    || packedTabs.Activation != TabsActivation.Automatic
+    || packedTabs.Orientation != TabsOrientation.Horizontal
+    || packedTabs.Items.Count(item => item.Closable) != 1
+    || Enum.GetNames<TabsActivation>() is not ["Automatic", "Manual"]
+    || Enum.GetNames<TabsOrientation>() is not ["Horizontal", "Vertical"]
+    || new UserIdentity("Ada Lovelace") { Presence = Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Online }.Presence != Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence.Online)
+    throw new InvalidOperationException("Packed Avatar or Tabs surface changed.");
 if (typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.ValueChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<string>)
     || typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.Values))?.PropertyType != typeof(IReadOnlyList<string>)
     || typeof(HarborlineSelectField).GetProperty(nameof(HarborlineSelectField.ValuesChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<IReadOnlyList<string>>)
@@ -171,6 +188,16 @@ if (typeof(HarborlineChart).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineGantt).Assembly != typeof(HarborlineButton).Assembly
     || typeof(HarborlineNumericTextBox).Assembly != typeof(HarborlineButton).Assembly)
     throw new InvalidOperationException("App-essential wave-03-05 Blazor UI surfaces are not packaged with the aggregate projection.");
+var packedWaffle = WaffleChartLayout.ComputeWaffle([new WaffleSegment("no_work_order", "No work order", 137, WaffleTone.Danger, WafflePattern.Dotted), new WaffleSegment("open", "Open", 64, WaffleTone.Warning), new WaffleSegment("not_started", "Not started", 712, WaffleTone.Neutral), new WaffleSegment("in_progress", "In progress", 87, WaffleTone.Info, WafflePattern.Hatched)]);
+if (typeof(HarborlineWaffleChart).Assembly != typeof(HarborlineButton).Assembly
+    || typeof(HarborlineWaffleChartField).Assembly != typeof(HarborlineButton).Assembly
+    || Enum.GetNames<WaffleTone>() is not ["Danger", "Warning", "Neutral", "Info", "Success", "Accent"]
+    || Enum.GetNames<WafflePattern>() is not ["Solid", "Hatched", "Dotted"]
+    || packedWaffle.Unit != 5
+    || packedWaffle.TotalCells != 200
+    || packedWaffle.Counts["open"] != 13
+    || typeof(HarborlineWaffleChart).GetProperty(nameof(HarborlineWaffleChart.SelectedKeyChanged))?.PropertyType != typeof(Microsoft.AspNetCore.Components.EventCallback<string>))
+    throw new InvalidOperationException("Packed Waffle Chart surface changed.");
 if (Enum.GetNames<ChartMotion>() is not ["Host", "Disabled"]
     || Enum.GetNames<ChatMessageRole>() is not ["User", "Assistant", "System"]
     || Enum.GetNames<DataGridValueKind>() is not ["Text", "Number", "Date", "Boolean"]
@@ -207,6 +234,9 @@ if (!packedScroll.CanScroll || packedScroll.AnnouncementArguments["total"] != 12
 if (Enum.GetNames<AlertVariant>() is not ["Info", "Success", "Warning", "Error"]
     || Enum.GetNames<BadgeAppearance>() is not ["Solid", "Subtle", "Outline"]
     || Enum.GetNames<BadgeShape>() is not ["Rounded", "Pill", "Square"]
+    || Enum.GetNames<StatSize>() is not ["Md", "Lg"]
+    || Enum.GetNames<StatDirection>() is not ["None", "Up", "Down", "Flat"]
+    || Enum.GetNames<StatTone>() is not ["Neutral", "Success", "Warning", "Danger"]
     || Enum.GetNames<ExportFormat>() is not ["Csv", "Xlsx", "Pdf", "Json", "Md"]
     || Enum.GetNames<SpinnerType>() is not ["Ring", "Converging"])
     throw new InvalidOperationException("Packed wave-03-01 component vocabulary changed.");
@@ -297,7 +327,7 @@ if (selectedNodes.Single() != "amount"
 if (CssClassComposer.Combine("p-2", new object?[] { "text-sm", new KeyValuePair<string, bool>("active", true) }, "p-4", false)
         != "text-sm active p-4")
     throw new InvalidOperationException("Packed cn compatibility surface changed class composition behavior.");
-if (HarborlineDefaultStrings.Values.Count != 737
+if (HarborlineDefaultStrings.Values.Count != 742
     || HarborlineDefaultStrings.Get("common.loading") != "Loading"
     || HarborlineDefaultStrings.Interpolate(
         "Step {current} of {total}",
@@ -576,6 +606,14 @@ if (typeof(FormsState.IFormDefinitionStore).Assembly.GetName().Name != "Harborli
 var formsStateStore = new FormsState.InMemoryFormDefinitionStore(TimeProvider.System, roles: Harborline.Contracts.Authorization.RoleVocabulary.FromApi([new(Guid.Parse("4f0c2b8e-0000-4000-8000-000000000031"), Harborline.Contracts.Authorization.RoleReference.Domain("inspector"), "Inspector", new(Harborline.Contracts.Authorization.RoleOwnerKind.Package, "nuget-consumer"), IsSealed: false)]));
 var formsHostServices = new ServiceCollection();
 formsHostServices.AddSingleton<FormsState.IFormDefinitionStore>(formsStateStore);
+// The publisher requires the field-binding source, both field runtimes and an authenticated actor (T-1187).
+var formsHostFields = new ConsumerFormFields(new TenantId("tenant-consumer"), "sha256:consumer-inspection", "condition");
+formsHostServices.AddSingleton<IAuthenticatedActorContext>(actor);
+formsHostServices.AddSingleton<Harborline.Foundation.Forms.Engine.IFormFieldBindingSource>(formsHostFields);
+formsHostServices.AddSingleton<FieldContracts.IFieldKindRuntime>(new FieldRuntime.FieldKindRuntime(new FieldRuntime.FieldKindRegistry(
+    [new FieldContracts.AdmittedFieldKind("text", "1", null, FieldContracts.FieldScalarValueShape.Text)])));
+formsHostServices.AddSingleton<FieldContracts.IFieldDomainRuntime>(
+    new FieldRuntime.ValueDomainRuntime(formsHostFields, formsHostFields, TimeProvider.System));
 formsHostServices.AddHarborlineFormsAuthoringPublisher();
 await using var formsHostProvider = formsHostServices.BuildServiceProvider(
     new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
@@ -646,8 +684,11 @@ try
     await formsAuthoringPublisher.RegisterAndPublishAsync(rejectedDefinition);
     throw new InvalidOperationException("Packed Forms Engine authoring boundary persisted an uncompilable rule.");
 }
-catch (FormsState.Exceptions.FormDefinitionValidationException error)
-    when (error.Code == FormsState.FormDefinitionCodes.RulesUncompilable)
+catch (BuilderDefinitions.DefinitionRefusalException error)
+    when (error.Stage == BuilderDefinitions.DefinitionAdmissionPhase.Publish
+        && error.Refusals.Count == 1
+        && error.Refusals[0].Code == "form.rules.uncompilable"
+        && error.Refusals[0].Pointer == "/overlay/rules")
 {
 }
 try
@@ -835,6 +876,34 @@ sealed record ConsumerActorContext(
     TenantMetadata? Tenant,
     string UserId,
     IReadOnlyList<string> Roles) : IAuthenticatedActorContext;
+
+sealed class ConsumerFormFields(TenantId tenant, string schema, params string[] names)
+    : Harborline.Foundation.Forms.Engine.IFormFieldBindingSource, FieldRuntime.IFieldDomainSource,
+        FieldRuntime.IFieldDomainSnapshot, FieldRuntime.IFieldDomainReadAuthority
+{
+    public ValueTask<Harborline.Foundation.Forms.Engine.FormSchemaFieldBindings?> ResolveAsync(
+        TenantId requestedTenant, string schemaRef, CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(requestedTenant != tenant || schemaRef != schema ? null
+            : new Harborline.Foundation.Forms.Engine.FormSchemaFieldBindings(tenant, schema, names.ToDictionary(
+                name => name,
+                _ => new FieldContracts.FieldBindingDefinition(
+                    new("text", "1", new Dictionary<string, string>()),
+                    new(false, 0, 1, Array.Empty<string>(), null)),
+                StringComparer.Ordinal)));
+
+    public TenantId Tenant => tenant;
+    public string Revision => "consumer-fields-1";
+    public bool IsComplete => true;
+    public IReadOnlyList<FieldRuntime.FieldDomainMember>? GetTaxonomyScheme(FieldContracts.TaxonomySchemeReference scheme) => null;
+    public IReadOnlyList<FieldRuntime.FieldDomainMember>? GetRecords(string recordTypeId) => null;
+    public ValueTask<FieldRuntime.IFieldDomainSnapshot> OpenSnapshotAsync(TenantId requestedTenant, CancellationToken cancellationToken = default)
+        => requestedTenant == tenant
+            ? ValueTask.FromResult<FieldRuntime.IFieldDomainSnapshot>(this)
+            : throw new InvalidOperationException("Unexpected package-consumer tenant.");
+    public ValueTask<bool> CanReadAsync(FieldContracts.FieldDomainScope scope, FieldContracts.ValueDomainDefinition domain,
+        FieldRuntime.FieldDomainMember member, CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(scope.Tenant == tenant);
+}
 
 sealed class ConsumerRequester(Guid partyId) : IPartyContext
 {

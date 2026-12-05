@@ -1,289 +1,141 @@
 import * as React from 'react'
 
+import { Badge } from '@harborline-platform/hlp.ui.badge'
 import { cn } from '@harborline-platform/hlp.ui.cn'
+import { Collapsible } from '@harborline-platform/hlp.ui.collapsible'
 import { useHarborlineStrings } from '@harborline-platform/hlp.ui.locale-provider'
 
-export interface ConversationSummary {
-  readonly id: string
-  readonly title: string
-  readonly timestamp: string
-  readonly preview?: string
+/** Where a thread stands: open by default, waiting on the viewer, or settled. */
+export type ConversationState = 'open' | 'waiting' | 'settled'
+
+export interface ConversationListProps extends React.HTMLAttributes<HTMLDivElement> {
+  readonly children?: React.ReactNode
 }
 
-export interface ConversationListLabels {
-  readonly heading?: string
-  readonly newConversation?: string
-  readonly empty?: string
-  readonly rename?: string
-  readonly delete?: string
-  readonly confirmDelete?: string
-  readonly cancel?: string
-  readonly getRowMenuLabel?: (title: string) => string
+export interface ConversationListGroupProps {
+  /** The group heading, rendered as an h3 that names the group's list. Required. */
+  readonly heading: React.ReactNode
+  readonly children?: React.ReactNode
 }
 
-export interface ConversationListProps {
-  readonly conversations: readonly ConversationSummary[]
-  readonly activeId?: string | null
-  readonly onSelect: (id: string) => void
-  readonly onNew?: () => void
-  readonly onRename?: (id: string, title: string) => void
-  readonly onDelete?: (id: string) => void
-  readonly labels?: ConversationListLabels
-  readonly className?: string
-}
-
-type RowMode = 'view' | 'rename' | 'confirm-delete'
-type FocusDestination = 'select' | 'rename' | 'delete'
-type ResolvedLabels = Required<Omit<ConversationListLabels, 'getRowMenuLabel'>>
-
-interface ConversationRowProps {
-  readonly item: ConversationSummary
-  readonly active: boolean
-  readonly labels: ResolvedLabels
-  readonly getRowMenuLabel: (title: string) => string
-  readonly getRenameLabel: (title: string) => string
-  readonly getDeleteLabel: (title: string) => string
+export interface ConversationListItemProps {
   readonly onSelect: () => void
-  readonly onRename?: (title: string) => void
-  readonly onDelete?: () => void
+  /** The open thread: aria-current on the select button. */
+  readonly current?: boolean
+  readonly state?: ConversationState
+  /** Row commands (for example an IconButton that opens a menu), rendered beside the select button. */
+  readonly actions?: React.ReactNode
+  /** The parts shown inside the select button: Icon, Title, Time, Preview, Unread. */
+  readonly children?: React.ReactNode
 }
 
-function ConversationRow({
-  item,
-  active,
-  labels,
-  getRowMenuLabel,
-  getRenameLabel,
-  getDeleteLabel,
-  onSelect,
-  onRename,
-  onDelete,
-}: ConversationRowProps) {
-  const [mode, setMode] = React.useState<RowMode>('view')
-  const [draft, setDraft] = React.useState(item.title)
-  const pendingFocus = React.useRef<FocusDestination | null>(null)
-  const renameComplete = React.useRef(false)
-  const selectRef = React.useRef<HTMLButtonElement>(null)
-  const renameRef = React.useRef<HTMLButtonElement>(null)
-  const deleteRef = React.useRef<HTMLButtonElement>(null)
-  const inputRef = React.useRef<HTMLInputElement>(null)
-  const confirmRef = React.useRef<HTMLButtonElement>(null)
+export interface ConversationListPartProps {
+  readonly children?: React.ReactNode
+}
 
-  React.useLayoutEffect(() => {
-    if (mode === 'rename') {
-      inputRef.current?.focus()
-      inputRef.current?.select()
-    }
-    if (mode === 'confirm-delete') confirmRef.current?.focus()
-    if (mode !== 'view' || pendingFocus.current === null) return
-    const destination = pendingFocus.current
-    pendingFocus.current = null
-    const target = destination === 'rename'
-      ? renameRef.current ?? selectRef.current
-      : destination === 'delete'
-        ? deleteRef.current ?? selectRef.current
-        : selectRef.current
-    target?.focus()
-  }, [mode])
+export interface ConversationListUnreadProps {
+  /** Unread messages, a positive integer, shown in the Badge and hidden from assistive technology. */
+  readonly count: number
+  /** What assistive technology reads instead of the bare count, for example "2 unread". */
+  readonly children: React.ReactNode
+}
 
-  const leaveMode = (destination: FocusDestination) => {
-    pendingFocus.current = destination
-    setMode('view')
-  }
+export function ConversationList({ className, children, ...host }: ConversationListProps) {
+  const { direction } = useHarborlineStrings()
+  return <div {...host} className={cn('hl-conversation-list', className)} dir={direction}>{children}</div>
+}
 
-  const commitRename = () => {
-    if (renameComplete.current) return
-    renameComplete.current = true
-    const title = draft.trim()
-    if (title && title !== item.title) onRename?.(title)
-    leaveMode(onRename ? 'rename' : 'select')
-  }
-
-  if (mode === 'rename') {
-    return (
-      <li className="hl-conversation-list__item hl-conversation-list__item--editing">
-        <form
-          className="hl-conversation-list__rename-form"
-          onSubmit={event => {
-            event.preventDefault()
-            commitRename()
-          }}
-        >
-          <input
-            aria-label={labels.rename}
-            className="hl-conversation-list__rename-input"
-            onBlur={commitRename}
-            onChange={event => setDraft(event.currentTarget.value)}
-            onKeyDown={event => {
-              if (event.key !== 'Escape') return
-              event.preventDefault()
-              renameComplete.current = true
-              setDraft(item.title)
-              leaveMode(onRename ? 'rename' : 'select')
-            }}
-            ref={inputRef}
-            value={draft}
-          />
-        </form>
-      </li>
-    )
-  }
-
-  if (mode === 'confirm-delete') {
-    return (
-      <li
-        className="hl-conversation-list__item hl-conversation-list__item--confirm"
-        onKeyDown={event => {
-          if (event.key !== 'Escape') return
-          event.preventDefault()
-          leaveMode(onDelete ? 'delete' : 'select')
-        }}
-      >
-        <p className="hl-conversation-list__confirm-title">{item.title}</p>
-        <div className="hl-conversation-list__confirm-actions">
-          <button
-            className="hl-conversation-list__confirm"
-            onClick={() => {
-              onDelete?.()
-              leaveMode(onDelete ? 'delete' : 'select')
-            }}
-            ref={confirmRef}
-            type="button"
-          >
-            <span aria-hidden="true" className="hl-conversation-list__danger-mark"><svg fill="none" focusable="false" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2L8 2.5Z" /><path d="M8 6v3.25M8 11.25h.01" /></svg></span>
-            {labels.confirmDelete}
-          </button>
-          <button
-            className="hl-conversation-list__cancel"
-            onClick={() => leaveMode(onDelete ? 'delete' : 'select')}
-            type="button"
-          >
-            {labels.cancel}
-          </button>
-        </div>
-      </li>
-    )
-  }
-
+export function ConversationListGroup({ heading, children }: ConversationListGroupProps) {
+  const id = React.useId()
+  if (heading === null || heading === undefined || heading === false || heading === '') throw new Error('group-heading-required')
   return (
-    <li className={cn('hl-conversation-list__item', active && 'hl-conversation-list__item--active')}>
-      <button
-        aria-current={active ? 'true' : undefined}
-        className="hl-conversation-list__select"
-        onClick={onSelect}
-        ref={selectRef}
-        type="button"
-      >
-        <span className="hl-conversation-list__title">{item.title}</span>
-        {item.preview ? <span className="hl-conversation-list__preview">{item.preview}</span> : null}
-        <span className="hl-conversation-list__timestamp">{item.timestamp}</span>
+    <div className="hl-conversation-list__group">
+      <h3 className="hl-conversation-list__heading" id={id}>{heading}</h3>
+      <ul aria-labelledby={id} className="hl-conversation-list__list">{children}</ul>
+    </div>
+  )
+}
+
+export function ConversationListItem({ onSelect, current = false, state = 'open', actions, children }: ConversationListItemProps) {
+  return (
+    <li className={cn(
+      'hl-conversation-list__item',
+      state !== 'open' && `hl-conversation-list__item--${state}`,
+      current && 'hl-conversation-list__item--active',
+    )}>
+      <button aria-current={current ? 'true' : undefined} className="hl-conversation-list__select" onClick={onSelect} type="button">
+        {children}
       </button>
-      {onRename || onDelete ? (
-        <div className="hl-conversation-list__row-actions">
-          {onRename ? (
-            <button
-              aria-label={getRenameLabel(item.title)}
-              className="hl-conversation-list__row-action"
-              onClick={() => {
-                renameComplete.current = false
-                setDraft(item.title)
-                setMode('rename')
-              }}
-              ref={renameRef}
-              type="button"
-            >
-              <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 16 16"><path d="m3 11.75-.5 2 2-.5L12.75 5 11 3.25 3 11.75Z" /><path d="m9.75 4.5 1.75 1.75" /></svg>
-            </button>
-          ) : null}
-          {onDelete ? (
-            <button
-              aria-label={getDeleteLabel(item.title)}
-              className="hl-conversation-list__row-action hl-conversation-list__row-action--delete"
-              onClick={() => setMode('confirm-delete')}
-              ref={deleteRef}
-              type="button"
-            >
-              <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      <span className="hl-sr-only">{getRowMenuLabel(item.title)}</span>
+      {actions ? <div className="hl-conversation-list__actions">{actions}</div> : null}
     </li>
   )
 }
 
-export function ConversationList({
-  conversations,
-  activeId,
-  onSelect,
-  onNew,
-  onRename,
-  onDelete,
-  labels: labelOverrides,
-  className,
-}: ConversationListProps) {
-  const { direction, t } = useHarborlineStrings()
-  const labels: ResolvedLabels = {
-    heading: labelOverrides?.heading ?? t('ai.conversations.heading'),
-    newConversation: labelOverrides?.newConversation ?? t('ai.conversations.new'),
-    empty: labelOverrides?.empty ?? t('ai.conversations.empty'),
-    rename: labelOverrides?.rename ?? t('ai.conversations.rename'),
-    delete: labelOverrides?.delete ?? t('ai.conversations.delete'),
-    confirmDelete: labelOverrides?.confirmDelete ?? t('ai.conversations.delete'),
-    cancel: labelOverrides?.cancel ?? t('ai.conversations.cancel'),
-  }
-  const getRowMenuLabel = labelOverrides?.getRowMenuLabel
-    ?? ((title: string) => t('ai.conversations.actionsFor', { title }))
-  const getRenameLabel = labelOverrides?.rename === undefined
-    ? (title: string) => t('ai.conversations.renameTitle', { title })
-    : (title: string) => `${labels.rename}: ${title}`
-  const getDeleteLabel = labelOverrides?.delete === undefined
-    ? (title: string) => t('ai.conversations.deleteTitle', { title })
-    : (title: string) => `${labels.delete}: ${title}`
+export function ConversationListIcon({ children }: ConversationListPartProps) {
+  return <span aria-hidden="true" className="hl-conversation-list__icon">{children}</span>
+}
 
-  const seenIds = new Set<string>()
-  let duplicateId: string | undefined
-  for (const item of conversations) {
-    if (seenIds.has(item.id)) {
-      duplicateId = item.id
-      break
-    }
-    seenIds.add(item.id)
-  }
-  if (duplicateId) throw new Error(`duplicate-conversation-id: ${duplicateId}`)
-  if (!labels.heading.trim()) throw new Error('accessible-heading-required')
+export function ConversationListTitle({ children }: ConversationListPartProps) {
+  return <span className="hl-conversation-list__title">{children}</span>
+}
 
+export function ConversationListTime({ children }: ConversationListPartProps) {
+  return <span className="hl-conversation-list__time">{children}</span>
+}
+
+export function ConversationListPreview({ children }: ConversationListPartProps) {
+  return <span className="hl-conversation-list__preview">{children}</span>
+}
+
+/** A short state word at the start of the preview (Waiting on you, Settled), so state is never colour-only. */
+export function ConversationListStatus({ children }: ConversationListPartProps) {
+  return <span className="hl-conversation-list__status">{children}</span>
+}
+
+/** The unread count as a platform Badge; the caller omits it when nothing is unread. */
+export function ConversationListUnread({ count, children }: ConversationListUnreadProps) {
+  if (!Number.isInteger(count) || count < 1) throw new Error('unread-count-invalid')
   return (
-    <section className={cn('hl-conversation-list', className)} data-testid="conversation-list" dir={direction}>
-      <header className="hl-conversation-list__header">
-        <h2 className="hl-conversation-list__heading">{labels.heading}</h2>
-        {onNew ? (
-          <button className="hl-conversation-list__new" onClick={onNew} type="button">
-            {labels.newConversation}
-          </button>
-        ) : null}
-      </header>
-      {conversations.length === 0 ? (
-        <p className="hl-conversation-list__empty">{labels.empty}</p>
-      ) : (
-        <ul aria-label={labels.heading} className="hl-conversation-list__list">
-          {conversations.map(item => (
-            <ConversationRow
-              active={item.id === activeId}
-              getDeleteLabel={getDeleteLabel}
-              getRowMenuLabel={getRowMenuLabel}
-              getRenameLabel={getRenameLabel}
-              item={item}
-              key={item.id}
-              labels={labels}
-              onDelete={onDelete ? () => onDelete(item.id) : undefined}
-              onRename={onRename ? title => onRename(item.id, title) : undefined}
-              onSelect={() => onSelect(item.id)}
-            />
-          ))}
-        </ul>
-      )}
-    </section>
+    <span className="hl-conversation-list__unread">
+      <Badge fillMode="solid" rounded="full" size="sm">
+        <span aria-hidden="true">{count}</span>
+        <span className="hl-sr-only">{children}</span>
+      </Badge>
+    </span>
+  )
+}
+
+export interface ConversationListCollapsibleGroupProps extends ConversationListGroupProps {
+  /** Controlled open state; the group changes only when the caller changes it. */
+  readonly open?: boolean
+  /** Uncontrolled initial state. */
+  readonly defaultOpen?: boolean
+  readonly onOpenChange?: (open: boolean) => void
+}
+
+/** A group whose heading is a disclosure (the prototype's Settled group), composed from the platform Collapsible. A count is heading content, such as a Badge. */
+export function ConversationListCollapsibleGroup({ heading, open, defaultOpen = false, onOpenChange, children }: ConversationListCollapsibleGroupProps) {
+  if (heading === null || heading === undefined || heading === false || heading === '') throw new Error('group-heading-required')
+  return (
+    <Collapsible
+      className="hl-conversation-list__group hl-conversation-list__group--collapsible"
+      defaultOpen={defaultOpen}
+      headingLevel={3}
+      onOpenChange={onOpenChange}
+      open={open}
+      title={heading}
+    >
+      <ul className="hl-conversation-list__list">{children}</ul>
+    </Collapsible>
+  )
+}
+
+/** Marks a pinned thread: a pin icon and the caller's label (for example "Pinned") as hidden text. */
+export function ConversationListPinned({ children }: ConversationListPartProps) {
+  return (
+    <span className="hl-conversation-list__pinned">
+      <svg aria-hidden="true" className="hl-conversation-list__pin" focusable="false" viewBox="0 0 24 24"><path d="M12 17v5M5 17h14l-2-5V4H7v8z" /></svg>
+      <span className="hl-sr-only">{children}</span>
+    </span>
   )
 }

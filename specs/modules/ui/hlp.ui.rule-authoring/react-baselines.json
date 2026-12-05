@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "projection": "react",
+  "moduleId": "hlp.ui.rule-authoring",
+  "scenarios": [
+    {
+      "scenarioId": "rule-authoring.field-presets",
+      "sha256": "4c036d7dfd75aa7a70d30514f3e06d9c09aa9efb0fa21919fb03eeaea1409fbf",
+      "bytes": 43091,
+      "artifact": "../baselines/sha256/4c036d7dfd75aa7a70d30514f3e06d9c09aa9efb0fa21919fb03eeaea1409fbf.png"
+    }
+  ]
+}

@@ -1,32 +1,58 @@
+// T-1317, the owner's ruling of 2026-12-02: design review binds at release, not at merge. On a pull
+// request or merge group a design review that is not current is reported, naming the module and
+// the reason, and the step still passes. tooling/release-receipt.mjs is where it refuses.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {evaluateStepStdout} from '../gate-step-evidence.mjs'
 import {reviewVerdict} from '../gates/design-review.mjs'
 
-test('a planted EXPIRED review on a counted non-terminal module fails the phase-4 aggregation', () => {
-  const record = {schemaVersion: 1, reviewer: 'A Person', recordedAt: '2026-08-26',
-    verdict: 'approved', reference: {surface: {'Component.razor': 'before'}}}
-  const [status, note] = reviewVerdict({record, revision: 'revision', surface: {'Component.razor': 'after'}})
+const approved = {schemaVersion: 1, reviewer: 'A Person', recordedAt: '2026-08-26',
+  verdict: 'approved', reference: {pin: 'cc9eb48ed68c5033ec128cd53c40b1d2786bee66', surface: {'Component.razor': 'before'}}}
+
+function row(record, surface = {'Component.razor': 'before'}) {
+  const [status, note] = reviewVerdict({record, revision: 'revision', surface})
+  return {id: 'assertDesignReview', status, note}
+}
+const module = (moduleId, review) => ({moduleId, catalogStatus: 'extracted-candidate', terminal: false, gates: [review]})
+const evaluate = modules => evaluateStepStdout({stepId: 'ui-gate-model', json: true, status: 0,
+  stdout: JSON.stringify({modules})})
+
+test('a pull-request run with an expired and a never-reviewed module passes and reports both', () => {
+  const expired = row(approved, {'Component.razor': 'after'})
+  assert.equal(expired.status, 'FAIL')
+  assert.match(expired.note, /EXPIRED/)
+  // The approved commit and date are in the note, so the PR report says what was approved and when.
+  assert.match(expired.note, /approved by A Person on 2026-08-26 at cc9eb48ed68c5033ec128cd53c40b1d2786bee66/)
+  const result = evaluate([
+    module('hlp.ui.accordion', expired),
+    module('hlp.ui.badge', row(null)),
+    module('hlp.ui.button', row(approved)),
+    module('hlp.ui.cn', {id: 'assertDesignReview', status: 'NOT-APPLICABLE', note: 'renders nothing'}),
+  ])
+  assert.equal(result.status, 0, 'an expired or missing design review no longer fails a pull request')
+  assert.equal(result.failure, undefined)
+  assert.deepEqual(result.report.designReview.pending.map(({moduleId, reason}) => ({moduleId, reason})), [
+    {moduleId: 'hlp.ui.accordion', reason: 'expired'},
+    {moduleId: 'hlp.ui.badge', reason: 'missing'},
+  ])
+  assert.match(result.report.designReview.pending[0].note, /cc9eb48ed68c5033ec128cd53c40b1d2786bee66/)
+  assert.equal(result.report.designReview.pending[1].note, 'no design-review verdict recorded for this module')
+  assert.match(result.report.designReview.rule, /refuses the R1 release/)
+})
+
+test('a non-approved or unreadable verdict is reported with its own reason and does not fail either', () => {
+  const result = evaluate([
+    module('hlp.ui.alert', row({...approved, verdict: 'changes-requested'})),
+    module('hlp.ui.badge', row({...approved, reviewer: undefined})),
+  ])
+  assert.equal(result.status, 0)
+  assert.deepEqual(result.report.designReview.pending.map(entry => entry.reason), ['not-approved', 'invalid'])
+})
+
+test('a case-only path change still expires a verdict even when the digest is identical', () => {
+  const [status, note] = reviewVerdict({record: approved, revision: 'revision', surface: {'component.razor': 'before'}})
   assert.equal(status, 'FAIL')
-  assert.match(note, /EXPIRED/)
-  const modules = [{moduleId: 'hlp.ui.accordion', catalogStatus: 'extracted-candidate', terminal: false,
-    gates: [{id: 'assertDesignReview', status, note}]}]
-  const evaluate = report => evaluateStepStdout({stepId: 'ui-gate-model', json: true, status: 0,
-    stdout: JSON.stringify(report), designReviewOptions: {backlog: null}})
-  const result = evaluate({modules})
-  assert.equal(result.status, 1, 'an exit-zero static sweep must not hide a counted EXPIRED verdict')
-  assert.equal(result.report.status, 'FAIL')
-  assert.match(result.failure, /hlp.ui.accordion/)
-  assert.match(result.report.designReview.rule, /EXPIRED.*fails.*every host/)
-  const [caseStatus, caseNote] = reviewVerdict({record, revision: 'revision', surface: {'component.razor': 'before'}})
-  assert.equal(caseStatus, 'FAIL', 'a case-only path mismatch must expire even when the digest is identical')
-  assert.match(caseNote, /no longer has Component.razor; has gained component.razor/)
-  const caseModules = structuredClone(modules)
-  caseModules[0].gates[0] = {id: 'assertDesignReview', status: caseStatus, note: caseNote}
-  assert.equal(evaluate({modules: caseModules}).status, 1)
-  for (const status of ['PASS', 'UNBUILT', 'NOT-APPLICABLE']) {
-    const control = structuredClone(modules)
-    control[0].gates[0] = {id: 'assertDesignReview', status, note: 'control'}
-    assert.equal(evaluate({modules: control}).status, 0)
-  }
+  assert.match(note, /no longer has Component.razor; has gained component.razor/)
+  assert.equal(evaluate([module('hlp.ui.accordion', {id: 'assertDesignReview', status, note})])
+    .report.designReview.pending[0].reason, 'expired')
 })

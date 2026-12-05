@@ -299,7 +299,7 @@ function runDynamicFormsInstall(state, paths = state.paths) {
 }
 
 test('the Dynamic Forms external graph is the actual pnpm capture with seven literal pins', () => {
-  assert.equal(createHash('sha256').update(dynamicBaseline).digest('hex'), 'c132aa0c46dc309765c60c3e88fa98fa23a046aff3f494abd595d603489ba82d')
+  assert.equal(createHash('sha256').update(dynamicBaseline).digest('hex'), 'ec9e13e52c7956d52fb482ea4f75ef23102b281fd775e8f9ac249c0fdadd9728')
   assert.equal(dynamicManifest.packageManager, 'pnpm@11.1.3')
   assert.deepEqual(dynamicManifest.dependencies, {
     jsdom: '26.1.0', react: '19.2.8', 'react-dom': '19.2.8',
@@ -583,7 +583,7 @@ test('the actual Workflows renderer copies the admitted baseline and unchanged e
       for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
         assert.deepEqual(readFileSync(resolve(state.consumer, file)), readFileSync(resolve(contractsFixture, file)))
       }
-      assert.equal(createHash('sha256').update(readFileSync(resolve(state.consumer, 'exercise.mjs'))).digest('hex'), 'b568834ec0e73b22dd4ceb32c43dd588c65a3bd72fa3dd2d743d830c62ff7ef4')
+      assert.equal(createHash('sha256').update(readFileSync(resolve(state.consumer, 'exercise.mjs'))).digest('hex'), '766b3faee252de6023bb7aff76c31d765080f0816089dde0eac79fcb5018db60')
       assert.equal(createHash('sha256').update(readFileSync(resolve(state.consumer, 'admission-mirror-cases.json'))).digest('hex'), '48b33271390ad47ba3872a47fa4292a5e2fc4f0374d034e609d4bfca6b94c4d8')
     }
     return ordinaryRun(...args)

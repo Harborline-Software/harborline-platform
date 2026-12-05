@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.waffle-chart",
+  "interfaceRevision": 1,
+  "semantics": {
+    "operation": "show counts by category as a grid of cells, one cell per record or per unit of records, with a header count, a legend of toggle pills that select a segment, a unit note and an empty state",
+    "observableOutput": "Equivalent cell counts per segment from one pure layout function (computeWaffle), unit scaling, column choice, tone and pattern tokens, the figure's accessible name and data table, number formatting, legend selection and roving focus, cell selection, the empty state and host classes in React and Blazor.",
+    "priorArt": "The owner's WaffleChart handoff spec (2026-12-02). Behaviour references, learned clean-room: Observable Plot's waffle mark (unit = records per cell, default 1); PyWaffle (rows and columns from a total, largest-remainder rounding of values); MAIDR (a waffle is read as a stacked bar: segment, count, share); Intergalactic (Semrush) waffle (a hidden summary plus a plain data table); CDC COVE waffle guidance (counts out of a total in a square grid). Deviations: cells are CSS grid spans, not SVG, so each cell is a pointer target and hatching uses CSS gradients, never SVG pattern fills; the figure's grid is the role=img element rather than a hidden child of one, because the legend pills, which must stay operable, sit outside it."
+  },
+  "dependencies": ["hlp.ui.default-strings", "hlp.ui.locale-provider"],
+  "vocabulary": {
+    "tone": ["danger", "warning", "neutral", "info", "success", "accent"],
+    "pattern": ["solid", "hatched", "dotted"],
+    "unitSteps": [1, 2, 5, 10, 20, 50, 100]
+  },
+  "invariants": [
+    "The consumer supplies segments {key, label, value, tone, pattern?}; their order is the fill order and the legend order. Keys are unique; values are integers >= 0; unit is an integer >= 1 (default 1); columns is a positive integer or auto (default); maxCells defaults to 200 and bounds the scaling target, not the final cell count; total overrides only the headline count.",
+    "computeWaffle(segments, unit, columns, maxCells, containerWidth) is pure and is the only layout rule: if ceil(sum / unit) exceeds maxCells, unit rises to the smallest step at or above it in 1, 2, 5, 10, 20, 50, 100 and so on (each decade times 1, 2, 5) that brings the cells within maxCells.",
+    "Cells per segment are floor(value / unit) plus one for the segments with the largest remainders (earlier segment first on ties) until they sum to ceil(sum / unit). A segment with value > 0 never gets zero cells: it takes one from the segment with the most cells (fewest remainder, then latest, on ties); only if no segment has two cells does the cell total rise to the number of non-zero segments.",
+    "Columns auto are 10 when the chart is 360px wide or narrower and 20 above; above 360px, 10 is used instead when it divides the cell total and 20 does not. The renderer sets both counts and a container query picks one, so the chart never reads the viewport.",
+    "Cells fill in segment order from the inline start, row by row. Each cell is a pointer target carrying its segment's tone, pattern and a title with the label, count and share; cells are not focusable, and selecting one selects its segment.",
+    "The grid is an image named by the consumer's label followed by each non-zero segment's count and label ('30 records by work status: 8 No work order, 1 Open'); a visually hidden table captioned by the label lists each non-zero segment with its count and share.",
+    "The legend is a group named by the consumer with one item per segment: swatch, count, label. With a select handler each item is a toggle button with aria-pressed; one item is a tab stop (the pill last moved to or pressed, until the selection becomes other than that move or press requested; else the selected one, else the first) and the arrow keys, Home and End move between them, mirrored in right-to-left. Selecting the selected segment clears the selection. Without a handler the items are plain text.",
+    "With a selection, handler or not, unselected segments' decorative cells and legend swatches dim to 45% opacity. The chart, legend pill, label and count never dim; labels and counts retain the foreground and at least 4.5:1 contrast against the pill and card backgrounds in light, dark and high-contrast modes. The selected pill has a stronger border and, when operable, aria-pressed=true; unselected pills keep a quiet border. Clearing selection restores all cells and swatches.",
+    "Every number the chart renders (the headline count, legend counts, shares, the accessible name and the data table) is an integer formatted for the locale provider's locale (en without one) with Western digits and that locale's Western grouping separator, so both hosts render the same text for every locale.",
+    "When unit is above 1 the unit note part renders its content with the unit; otherwise it renders nothing. When the sum is zero the field renders nothing and the empty part renders its content; otherwise the empty part renders nothing.",
+    "Tones are the canonical list danger, warning, neutral, info, success, accent and map to the platform's existing tokens (--hl-danger, --hl-warning, --hl-muted-foreground, --hl-primary, --hl-success, --hl-chart-accent-3); colours appear in rules only as those tokens, with fallbacks inside var(). Patterns are CSS gradients: hatched diagonal lines, dotted dots.",
+    "The fill fades in under 300ms and stands still under reduced motion; forced colours keep cells and swatches visible.",
+    "Consumer class and host attributes are preserved on the root and on each part."
+  ],
+  "errors": [
+    { "code": "waffle-chart-label-required", "when": "The label is empty or white space." },
+    { "code": "waffle-chart-duplicate-segment", "when": "Two segments share a key." },
+    { "code": "waffle-chart-invalid-value", "when": "A value is negative or not an integer." },
+    { "code": "waffle-chart-invalid-unit", "when": "The unit, columns or maxCells is not a positive integer." }
+  ],
+  "performance": { "operation": "O(cells + segments log segments); the scale target is at most maxCells, and the final count is at most the greater of maxCells and the number of positive-value segments" },
+  "presentation": { "disposition": "required", "gallery": "gallery/scenarios/hlp.ui.waffle-chart.json" },
+  "cases": [
+    { "id": "waffle-chart.eleven" },
+    { "id": "waffle-chart.thirty" },
+    { "id": "waffle-chart.eighty-one" },
+    { "id": "waffle-chart.unit-scaling" },
+    { "id": "waffle-chart.largest-remainder" },
+    { "id": "waffle-chart.no-vanish" },
+    { "id": "waffle-chart.unit-steps" },
+    { "id": "waffle-chart.columns" },
+    { "id": "waffle-chart.property" },
+    { "id": "waffle-chart.empty" },
+    { "id": "waffle-chart.accessible-name" },
+    { "id": "waffle-chart.selection" },
+    { "id": "waffle-chart.keyboard" },
+    { "id": "waffle-chart.tones" },
+    { "id": "waffle-chart.unit-note" },
+    { "id": "waffle-chart.motion" },
+    { "id": "waffle-chart.number-format" },
+    { "id": "waffle-chart.invalid-input" },
+    { "id": "waffle-chart.projection-equivalence" }
+  ]
+}

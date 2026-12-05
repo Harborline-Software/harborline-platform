@@ -2,8 +2,12 @@ using Microsoft.AspNetCore.Components;
 
 namespace Harborline.UIAdapters.Blazor.Shell;
 
-/// <summary>The signed-in user shown in the user menu: name, email, role and avatar address.</summary>
-public sealed record UserIdentity(string Name, string? Email = null, string? Role = null, string? AvatarUri = null);
+/// <summary>The signed-in user shown in the user menu: name, email, role, avatar address and optional presence.</summary>
+public sealed record UserIdentity(string Name, string? Email = null, string? Role = null, string? AvatarUri = null)
+{
+    /// <summary>Drawn as the trigger avatar's presence dot; it never changes the trigger's accessible name.</summary>
+    public Harborline.UIAdapters.Blazor.Components.DataDisplay.AvatarPresence Presence { get; init; }
+}
 /// <summary>The kind of entry in a user menu: action, link, custom content, or separator.</summary>
 public enum UserMenuEntryKind
 {

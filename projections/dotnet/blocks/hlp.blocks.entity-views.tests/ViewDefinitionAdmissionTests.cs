@@ -184,6 +184,156 @@ public sealed class ViewDefinitionAdmissionTests
         Assert.Collection(offered, kind => Assert.Equal("layout.table", kind.Kind));
     }
 
+    [Fact(DisplayName = "views-bound-5: authoring and store refuse a missing host widget parameter")]
+    public async Task HelmHostRequiredParameterIsRefusedByAuthoringAndStore()
+    {
+        var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var host = new KnownInteractions();
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(registers, host), ViewsExpressionEnvironment.Admitted);
+        var catalogue = ViewStores.Create(registers).Catalogue;
+        var draft = new ViewDefinitionDraft(Definition(), new ViewBinding("layout.table",
+            new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+            Widget: new("helm.counter", new Dictionary<string, string>())));
+
+        var authoringError = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await admission.ValidateAsync(draft));
+        Assert.Equal(["view_definition.widget_parameter_missing:/binding/widget/parameters/measure"],
+            authoringError.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+        var storeError = await Assert.ThrowsAsync<Harborline.Blocks.BuilderDefinitions.DefinitionRefusalException>(async () =>
+        {
+            await catalogue.CreateDraftAsync(draft.Definition, draft.Binding);
+            await catalogue.PublishAsync("tenant-a", "work.queue", "1.0.0");
+        });
+        Assert.Equal(["view_definition.widget_parameter_missing:/binding/widget/parameters/measure"],
+            storeError.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+    }
+
+    [Theory(DisplayName = "views-bound-5: authoring and store admit described and fallback Helm widgets")]
+    [InlineData("helm.counter", true)]
+    [InlineData("helm.plain", false)]
+    public async Task HelmHostAndFallbackWidgetsAdmit(string widget, bool supplyParameter)
+    {
+        var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter"), new("helm.plain", "Plain")]);
+        var host = new DescribedCounter();
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, host);
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), new HelmViewInteractionRegistry(registers, host), ViewsExpressionEnvironment.Admitted);
+        var catalogue = ViewStores.Create(registers).Catalogue;
+        var parameters = supplyParameter ? new Dictionary<string, string> { ["measure"] = "work.count" } : new();
+        var draft = new ViewDefinitionDraft(Definition(), new ViewBinding("layout.table",
+            new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" }, Widget: new(widget, parameters)));
+        await admission.ValidateAsync(draft);
+        await catalogue.CreateDraftAsync(draft.Definition, draft.Binding);
+        var published = await catalogue.PublishAsync("tenant-a", "work.queue", "1.0.0");
+        Assert.Equal(ViewDefinitionStatus.Published, published.Status);
+    }
+
+    [Theory(DisplayName = "views-bound-5: the store keeps the host widget parameters it was composed with")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HostParameterListChangedAfterCompositionDoesNotChangeStoreAdmission(bool addToList)
+    {
+        var parameters = new List<string> { "measure" };
+        var helm = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var registers = await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(helm, new MutableCounter(parameters));
+        var refusing = ViewStores.Create(registers).Catalogue;
+        var admitting = ViewStores.Create(registers).Catalogue;
+        if (addToList)
+            parameters.Add("extra");
+        else
+            parameters.Clear();
+
+        var omitted = new ViewBinding("layout.table", new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+            Widget: new("helm.counter", new Dictionary<string, string>()));
+        var storeError = await Assert.ThrowsAsync<Harborline.Blocks.BuilderDefinitions.DefinitionRefusalException>(async () =>
+        {
+            await refusing.CreateDraftAsync(Definition(), omitted);
+            await refusing.PublishAsync("tenant-a", "work.queue", "1.0.0");
+        });
+        Assert.Equal(["view_definition.widget_parameter_missing:/binding/widget/parameters/measure"],
+            storeError.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+
+        var supplied = omitted with { Widget = new("helm.counter", new Dictionary<string, string> { ["measure"] = "work.count" }) };
+        await admitting.CreateDraftAsync(Definition(), supplied);
+        var published = await admitting.PublishAsync("tenant-a", "work.queue", "1.0.0");
+        Assert.Equal(ViewDefinitionStatus.Published, published.Status);
+    }
+
+    private sealed class MutableCounter(List<string> parameters) : IViewInteractionRegistry
+    {
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ViewWidgetDescriptor?>(widget == "helm.counter" ? new(widget, parameters) : null);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
+
+    private sealed class DescribedCounter : IViewInteractionRegistry
+    {
+        public ValueTask<ViewWidgetDescriptor?> ResolveWidgetAsync(string widget, CancellationToken cancellationToken = default) =>
+            ValueTask.FromResult<ViewWidgetDescriptor?>(widget == "helm.counter" ? new(widget, ["measure"]) : null);
+        public ValueTask<bool> HasRowActionAsync(string action, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+        public ValueTask<bool> HasWorkflowTransitionAsync(string transition, CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
+    }
+
+    [Fact(DisplayName = "views-bound-5: the Helm registry admits a known widget and refuses an unknown widget")]
+    public async Task ViewsBound5HelmRegistryControlsWidgetAdmission()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var interactions = new HelmViewInteractionRegistry(await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(registry, new KnownInteractions()), new KnownInteractions());
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
+        ViewDefinitionDraft Draft(string widget) => new(Definition(), new ViewBinding("layout.table",
+            new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+            RowBehavior: new("work.open", false), Widget: new(widget, new Dictionary<string, string> { ["measure"] = "work.open-count" }),
+            BoardMoveTransition: "work.advance"));
+
+        await admission.ValidateAsync(Draft("helm.counter"));
+        var error = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () => await admission.ValidateAsync(Draft("helm.missing")));
+        Assert.Equal(["view_definition.widget_unknown:/binding/widget/widget"], error.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+    }
+
+    [Fact(DisplayName = "views-bound-5: fallback widget and forwarded interactions are admitted or refused")]
+    public async Task ViewsBound5FallbackAndForwardedInteractions()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var interactions = new HelmViewInteractionRegistry(await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(registry, new Interactions()), new Interactions());
+        var admission = new ViewDefinitionAdmission(new Kinds(), new RecordTypes(), new Measures(),
+            new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
+        ViewDefinitionDraft Draft(Dictionary<string, string> parameters, bool actions = false) => new(Definition(),
+            new ViewBinding("layout.table", new Dictionary<ViewShapeRole, string> { [ViewShapeRole.Title] = "title" },
+                RowBehavior: actions ? new("work.open", false) : null, Widget: new("helm.counter", parameters),
+                BoardMoveTransition: actions ? "work.advance" : null));
+
+        Assert.Null(await interactions.ResolveWidgetAsync(" "));
+        Assert.Null(await interactions.ResolveWidgetAsync(null!));
+        await admission.ValidateAsync(Draft([]));
+        var error = await Assert.ThrowsAsync<ViewDefinitionAdmissionException>(async () =>
+            await admission.ValidateAsync(Draft(new() { ["extra"] = "value" }, true)));
+        Assert.Equal(["view_definition.widget_parameter_unknown:/binding/widget/parameters/extra",
+            "view_definition.row_action_unknown:/binding/rowBehavior/openAction",
+            "view_definition.workflow_transition_unknown:/binding/boardMoveTransition"],
+            error.Refusals.Select(r => $"{r.Code}:{r.Pointer}"));
+    }
+
+    [Fact(DisplayName = "views-bound-5: registry rejects null constructor arguments")]
+    public void ViewsBound5RegistryRejectsNullArguments()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        Assert.Equal("registers", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(null!, new Interactions())).ParamName);
+        Assert.Equal("interactions", Assert.Throws<ArgumentNullException>(() => new HelmViewInteractionRegistry(ViewStores.Registers(), null!)).ParamName);
+    }
+
+    [Fact(DisplayName = "views-bound-5: cancellation precedes unknown widget lookup")]
+    public async Task ViewsBound5CancellationPrecedesUnknownWidgetLookup()
+    {
+        var registry = new Harborline.Blocks.BuilderDefinitions.HelmWidgetRegistry([new("helm.counter", "Counter")]);
+        var interactions = new HelmViewInteractionRegistry(await (ViewStores.Registers() with { Widgets = [] }).WithHelmWidgetsAsync(registry, new Interactions()), new Interactions());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await interactions.ResolveWidgetAsync("helm.missing", cancellation.Token));
+    }
+
     [Fact(DisplayName = "unknown widget, row action, and Board transition bindings refuse together")]
     public async Task UnknownInteractionBindingsRefuseTogether()
     {
@@ -290,6 +440,9 @@ public sealed class ViewDefinitionAdmissionTests
             Assert.Equal("rule.environment.not_admitted", error.Code);
         }
     }
+
+    internal static ViewDefinitionAdmission AdmissionWith(IViewInteractionRegistry interactions) => new(
+        new Kinds(), new RecordTypes(), new Measures(), new ViewExpressionFunctionRegistry(), interactions, ViewsExpressionEnvironment.Admitted);
 
     private static ViewDefinitionAdmission Admission() => new(
         new Kinds(),

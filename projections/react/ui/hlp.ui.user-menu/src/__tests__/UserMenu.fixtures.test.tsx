@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { HarborlineLocaleProvider } from '@harborline-platform/hlp.ui.locale-provider'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { UserMenu, userInitials, type UserMenuItem } from '../UserMenu'
 import { sharedCases } from './fixtures'
 
@@ -55,6 +57,18 @@ const assertions: Record<string, (entry: Case) => void | Promise<void>> = {
     fireEvent.error(image!)
     expect(document.querySelector('.hl-user-menu__avatar img') === null && document.querySelector('.hl-user-menu__avatar')!.textContent === 'AL').toBe(expected.fallbackInitials)
     expect(trigger().getAttribute('aria-label') === name).toBe(expected.triggerNameStable)
+  },
+  'user-menu.presence': ({ input, expected }) => {
+    const { unmount } = render(<UserMenu identity={{ name: input.name, presence: input.presence }}/>)
+    const avatar = document.querySelector('.hl-user-menu__avatar')!
+    expect(avatar).toHaveClass(expected.avatarClass)
+    expect(avatar.getAttribute('data-presence')).toBe(expected.dataPresence)
+    expect(avatar.getAttribute('aria-hidden')).toBe(expected.ariaHidden)
+    expect(avatar.querySelectorAll('.hl-avatar__presence')).toHaveLength(expected.dots)
+    expect(trigger().getAttribute('aria-label')).toBe(expected.triggerName)
+    unmount()
+    render(<UserMenu identity={{ name: input.name }}/>)
+    expect(document.querySelectorAll('.hl-avatar__presence')).toHaveLength(expected.dotsWithoutPresence)
   },
   'user-menu.closed': ({ input, expected }) => {
     render(<UserMenu identity={ada} open={input.open} items={[action('profile', 'Profile')]}/>)
@@ -238,6 +252,50 @@ const assertions: Record<string, (entry: Case) => void | Promise<void>> = {
     // Host catalog text made only of U+FEFF is blank and falls back to the default catalog; only U+0085 is kept.
     render(<HarborlineLocaleProvider locale={input.hostCatalog.locale} catalog={input.hostCatalog.entries}><UserMenu identity={{ name: input.name }} onSignOut={vi.fn()}/></HarborlineLocaleProvider>)
     expect(menuNames()).toEqual(expected)
+  },
+  'user-menu.top-layer': ({ input, expected }) => {
+    // jsdom has no top layer: the surface carries popover and is shown with showPopover once per opening.
+    const shown: Element[] = []
+    const original = HTMLElement.prototype.showPopover
+    HTMLElement.prototype.showPopover = function (this: HTMLElement) { shown.push(this) }
+    try {
+      const view = render(<UserMenu identity={ada} defaultOpen={input.open} items={[action('profile', 'Profile')]}/>)
+      const surface = view.container.querySelector('.hl-user-menu__surface')!
+      expect(surface.getAttribute('popover')).toBe(expected.popover)
+      expect(shown.filter(element => element === surface).length).toBe(expected.showPopoverCalls)
+      expect(view.container.querySelector('.hl-user-menu')!.contains(surface)).toBe(expected.surfaceInsideRoot)
+    } finally { HTMLElement.prototype.showPopover = original }
+  },
+  'user-menu.viewport-contained': ({ input, expected }) => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    try {
+      const positions = input.situations.map((s: any) => {
+        Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: s.viewport.width })
+        Object.defineProperty(document.documentElement, 'clientHeight', { configurable: true, value: s.viewport.height })
+        rect.mockImplementation(function (this: HTMLElement) { return (this.classList.contains('hl-user-menu__surface') ? s.surface : s.trigger) as DOMRect })
+        const view = render(<UserMenu identity={ada} defaultOpen placement={s.placement} alignment={s.alignment} direction={s.direction} items={[action('profile', 'Profile')]}/>)
+        const surface = view.container.querySelector<HTMLElement>('.hl-user-menu__surface')!
+        const result = { left: parseFloat(surface.style.left), top: parseFloat(surface.style.top) }
+        view.unmount()
+        return result
+      })
+      expect(positions).toEqual(expected.positions)
+    } finally { rect.mockRestore() }
+  },
+  'user-menu.surface-theme': ({ input, expected }) => {
+    const css = readFileSync(resolve(import.meta.dirname, '../style.css'), 'utf8')
+    const surfaceRule = css.match(/\.hl-user-menu__surface\{([^}]*)\}/)![1]!.split(';')
+    expect(surfaceRule).toContain(`background:${expected.surface.background}`)
+    expect(surfaceRule).toContain(`color:${expected.surface.color}`)
+    // A container's own button rule (the Dialog body's, here) must not reach the menu's items.
+    const style = document.createElement('style')
+    style.textContent = input.hostRule + css
+    document.head.append(style)
+    try {
+      render(<div className="hl-dialog__body"><UserMenu identity={ada} defaultOpen items={[action('profile', 'Profile')]}/></div>)
+      const item = getComputedStyle(document.querySelector('.hl-user-menu__item')!)
+      expect({ backgroundColor: item.backgroundColor, borderStyle: item.borderStyle, justifyContent: item.justifyContent, textAlign: item.textAlign }).toEqual(expected.itemInsideHost)
+    } finally { style.remove() }
   },
   'user-menu.invalid-input': ({ input, expected }) => {
     const silence = vi.spyOn(console, 'error').mockImplementation(() => undefined)

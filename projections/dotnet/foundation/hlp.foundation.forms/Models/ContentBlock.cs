@@ -41,6 +41,8 @@ public static class ContentNodeKinds
 ///     fail-closed against <c>javascript:</c>/<c>data:</c>/relative payloads.</item>
 ///   <item><see cref="FormActionKinds.ScrollToSection"/> — the renderer scrolls to + focuses
 ///     the target section; admission requires a declared <paramref name="SectionId"/>.</item>
+///   <item><see cref="FormActionKinds.Intent"/> — the HOST runs the named intent (preview, dry
+///     run, commit, promote); admission requires a non-blank <paramref name="IntentId"/>.</item>
 /// </list>
 /// </summary>
 /// <param name="Kind">One of <see cref="FormActionKinds"/> (closed, admission-validated;
@@ -48,11 +50,13 @@ public static class ContentNodeKinds
 /// <param name="Label">Localized button label.</param>
 /// <param name="Url"><c>open-url</c> only — an absolute http(s) URL.</param>
 /// <param name="SectionId"><c>scroll-to-section</c> only — a declared section id.</param>
+/// <param name="IntentId"><c>intent</c> only — the host intent the action requests.</param>
 public sealed record FormActionConfig(
     string Kind,
     InternationalizedText Label,
     string? Url = null,
-    string? SectionId = null);
+    string? SectionId = null,
+    string? IntentId = null);
 
 /// <summary>The closed set of <see cref="FormActionConfig.Kind"/> tokens (F-23). Fail-closed:
 /// admission rejects anything else (<c>form.blocks.action_unknown_kind</c>) — the set stays
@@ -63,7 +67,9 @@ public static class FormActionKinds
     public const string OpenUrl = "open-url";
     /// <summary>The renderer scrolls to and focuses <see cref="FormActionConfig.SectionId"/>.</summary>
     public const string ScrollToSection = "scroll-to-section";
+    /// <summary>The host runs the intent <see cref="FormActionConfig.IntentId"/> names (forms contract revision 10).</summary>
+    public const string Intent = "intent";
 
     /// <summary>Is <paramref name="kind"/> a declared action kind?</summary>
-    public static bool IsKnown(string? kind) => kind is OpenUrl or ScrollToSection;
+    public static bool IsKnown(string? kind) => kind is OpenUrl or ScrollToSection or Intent;
 }

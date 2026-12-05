@@ -1,0 +1,11 @@
+@namespace Harborline.UIAdapters.Blazor.Components.Layout
+@* The heading element around a Collapsible trigger, h2 to h6. Internal to HarborlineCollapsible. *@
+@if (Level == 2) { <h2 class="hl-collapsible__heading">@ChildContent</h2> }
+else if (Level == 3) { <h3 class="hl-collapsible__heading">@ChildContent</h3> }
+else if (Level == 4) { <h4 class="hl-collapsible__heading">@ChildContent</h4> }
+else if (Level == 5) { <h5 class="hl-collapsible__heading">@ChildContent</h5> }
+else { <h6 class="hl-collapsible__heading">@ChildContent</h6> }
+@code {
+    [Parameter, EditorRequired] public int Level { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

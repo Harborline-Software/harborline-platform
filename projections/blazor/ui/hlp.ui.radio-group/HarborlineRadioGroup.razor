@@ -3,18 +3,20 @@
 
 <div role="radiogroup" class="@CombineClasses("hl-radio-group", $"hl-radio-group--{OrientationName}", Error ? "hl-radio-group--error" : null)" style="@CombineStyles()"
      aria-label="@AccessibleLabel" aria-labelledby="@(LabelledBy ?? FieldContext?.LabelId)"
-     aria-describedby="@(DescribedBy ?? FieldContext?.DescribedBy)"
+     aria-describedby="@CombinedDescription"
      aria-invalid="@(Error ? "true" : null)" aria-required="@(EffectiveRequired ? "true" : null)"
-     aria-orientation="@OrientationName" @attributes="AdditionalAttributes">
+     aria-disabled="@(EffectiveDisabled ? "true" : null)" data-hl-disabled="@(EffectiveDisabled ? "true" : null)"
+     data-hl-error="@(Error ? "true" : null)" data-hl-orientation="@OrientationName" data-hl-required="@(EffectiveRequired ? "true" : null)" @attributes="AdditionalAttributes">
     @for (var index = 0; index < Options.Count; index++)
     {
         var option = Options[index];
-        var descriptionId = string.IsNullOrEmpty(option.Description) ? null : $"{Name}-option-{index}-description";
+        var optionId = index == 0 && FieldContext?.Id is { } fieldId ? fieldId : $"hl-radio-{instanceId}-{index}";
+        var descriptionId = string.IsNullOrEmpty(option.Description) ? null : $"{optionId}-description";
         <div class="hl-radio-group__option" @key="option.Value">
-            <label class="@(EffectiveDisabled || option.Disabled ? "hl-radio-group__label hl-radio-group__label--disabled" : "hl-radio-group__label")">
+            <label for="@optionId" class="@(EffectiveDisabled || option.Disabled ? "hl-radio-group__label hl-radio-group__label--disabled" : "hl-radio-group__label")">
                 <input type="radio" class="hl-radio-group__control" name="@Name" value="@option.Value" checked="@(Value == option.Value)"
                        disabled="@(EffectiveDisabled || option.Disabled)" required="@EffectiveRequired"
-                       aria-describedby="@descriptionId" @onchange="() => SelectAsync(option)" />
+                       id="@optionId" aria-label="@option.Label" aria-describedby="@descriptionId" @onclick="() => ReselectAsync(option)" @onchange="() => SelectAsync(option)" />
                 <span class="hl-radio-group__label-text">@option.Label</span>
             </label>
             @if (descriptionId is not null) { <span id="@descriptionId" class="hl-radio-group__description">@option.Description</span> }
@@ -28,6 +30,7 @@
     [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
     [Parameter, EditorRequired] public IReadOnlyList<HarborlineRadioOption> Options { get; set; } = [];
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public EventCallback<string> OnReselect { get; set; }
     [Parameter] public RadioGroupOrientation Orientation { get; set; } = RadioGroupOrientation.Vertical;
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool Required { get; set; }
@@ -35,8 +38,12 @@
     [Parameter] public string? AccessibleLabel { get; set; }
     [Parameter] public string? LabelledBy { get; set; }
     [Parameter] public string? DescribedBy { get; set; }
+    private readonly string instanceId = Guid.NewGuid().ToString("N");
+    private string? CombinedDescription => string.Join(" ", new[] { FieldContext?.DescribedBy, DescribedBy }
+        .Where(value => !string.IsNullOrWhiteSpace(value)).SelectMany(value => value!.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Distinct()) is { Length: > 0 } ids ? ids : null;
     private bool EffectiveDisabled => Disabled || FieldContext?.Disabled == true;
     private bool EffectiveRequired => Required || FieldContext?.Required == true;
     private string OrientationName => Orientation == RadioGroupOrientation.Horizontal ? "horizontal" : "vertical";
+    private Task ReselectAsync(HarborlineRadioOption option) => !EffectiveDisabled && !option.Disabled && Value == option.Value ? OnReselect.InvokeAsync(option.Value) : Task.CompletedTask;
     private Task SelectAsync(HarborlineRadioOption option) => EffectiveDisabled || option.Disabled ? Task.CompletedTask : ValueChanged.InvokeAsync(option.Value);
 }

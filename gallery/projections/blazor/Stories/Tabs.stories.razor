@@ -1,0 +1,10 @@
+@attribute [Stories("Platform/Tabs")]
+<Stories TComponent="TabsScenario">
+  <Story Name="End panel strip"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.strip"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="Content resilience"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.content"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="RTL and theme"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.rtl-theme"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="Icons before and after"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.icons"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="Shrinking tabs"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.shrinking"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="Too many tabs"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.too-many"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+  <Story Name="Vertical tabs"><Arguments><Arg For="_ => _.ScenarioId" Value='"tabs.vertical-strip"' /></Arguments><Template><TabsScenario @attributes="context.Args" /></Template></Story>
+</Stories>

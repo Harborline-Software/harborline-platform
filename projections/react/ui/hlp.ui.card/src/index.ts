@@ -1,19 +1,27 @@
 export {
   Card,
+  CardActions,
   CardContent,
   CardDescription,
   CardFooter,
   CardHeader,
+  CardMedia,
+  CardOverline,
   CardTitle,
 } from './Card'
 export type {
+  CardAccent,
+  CardActionsProps,
   CardContentProps,
   CardDescriptionProps,
   CardFooterProps,
   CardHeaderProps,
+  CardMediaProps,
   CardOrientation,
+  CardOverlineProps,
   CardPadding,
   CardProps,
   CardTitleProps,
+  CardTone,
   CardVariant,
 } from './Card'

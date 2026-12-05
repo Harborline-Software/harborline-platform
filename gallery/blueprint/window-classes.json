@@ -1,0 +1,11 @@
+{
+  "source": "Material 3 window size classes, as DES-0008 section 10 adopts them",
+  "classes": [
+    {"id": "compact", "width": "below 600", "device": "Phone in portrait", "input": "Touch first: targets at least 44 px; nothing depends on hover."},
+    {"id": "medium", "width": "600 to 839", "device": "Phone in landscape or small tablet", "input": "Touch first: targets at least 44 px; nothing depends on hover."},
+    {"id": "expanded", "width": "840 to 1199", "device": "Tablet in landscape or small laptop", "input": "Pointer and keyboard; hover cues also show on focus; a coarse pointer still gets 44 px targets."},
+    {"id": "large", "width": "1200 to 1599", "device": "Laptop", "input": "Pointer and keyboard; hover cues also show on focus."},
+    {"id": "extra-large", "width": "1600 and up", "device": "Desktop or ultrawide", "input": "Pointer and keyboard; hover cues also show on focus."}
+  ],
+  "note": "A component answers to its container, never to the window: the window class only says which input to expect and how much room a pane usually gives."
+}

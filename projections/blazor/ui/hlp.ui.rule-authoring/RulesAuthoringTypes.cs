@@ -41,7 +41,13 @@ public sealed record RulesDraft(
 }
 
 /// <summary>A field the host exposes to Rules field-property controls.</summary>
-public sealed record RulesFieldBinding(string Key, string Label);
+public sealed record RulesFieldBinding(string Key, string Label)
+{
+    /// <summary>The field kind used to select available presets.</summary>
+    public ColumnValueType? Kind { get; init; }
+    /// <summary>Creates a binding with a field kind.</summary>
+    public RulesFieldBinding(string key, string label, ColumnValueType? kind) : this(key, label) => Kind = kind;
+}
 
 /// <summary>The shared catalogue of ordinary editable Rules drafts.</summary>
 public sealed record RulesRuleCatalogue(IReadOnlyList<RulesDraft> Rules);
