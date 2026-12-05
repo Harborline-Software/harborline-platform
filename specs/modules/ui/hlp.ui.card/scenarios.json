@@ -154,6 +154,261 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "card.area",
+      "name": "Area summaries",
+      "surface": "area-summaries",
+      "sourceCaseIds": [
+        "card.header-slots",
+        "card.frame-treatments",
+        "card.region-composition"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Media leads the header; the body holds a headline figure with a toned caption, toned rows and an overflow line.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.area\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.area\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.catalogue",
+      "name": "Report catalogue",
+      "surface": "report-catalogue",
+      "sourceCaseIds": [
+        "card.header-slots",
+        "card.frame-treatments"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "An interactive card stretches its title link across the frame; the thumbnail is media, the icon buttons are header actions, and the description clamps to two lines. Hover a card or tab to an action to see the states.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.catalogue\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.catalogue\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.metrics",
+      "name": "Metric tiles",
+      "surface": "metric-tiles",
+      "sourceCaseIds": [
+        "card.region-composition"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Plain cards hold a big value, a Chart sparkline with its change, and a definition term with an inline link.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.metrics\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.metrics\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.distribution",
+      "name": "Distribution",
+      "surface": "distribution",
+      "sourceCaseIds": [
+        "card.region-composition"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "A figure, Badge legend and segmented bar, and a second card with a waffle.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.distribution\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.distribution\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.list",
+      "name": "Ranked list",
+      "surface": "ranked-list",
+      "sourceCaseIds": [
+        "card.region-composition",
+        "card.heading-level"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "A titled card holding a list of linked rows; each row shows its hover state.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.list\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.list\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.bar-lists",
+      "name": "Bar lists and small multiples",
+      "surface": "bar-lists",
+      "sourceCaseIds": [
+        "card.region-composition",
+        "card.heading-level"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Bar lists side by side, and small multiples on one scale.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.bar-lists\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.bar-lists\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.people",
+      "name": "Person cards",
+      "surface": "person-cards",
+      "sourceCaseIds": [
+        "card.header-slots",
+        "card.frame-treatments"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Interactive cards with avatar media, a title link, a one-line clamped description, a status Badge in the actions, and one selected card.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.people\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.people\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "card.teams",
+      "name": "Team cards",
+      "surface": "team-cards",
+      "sourceCaseIds": [
+        "card.frame-treatments",
+        "card.header-slots"
+      ],
+      "sourceQualityCaseIds": [
+        "card.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Toned cards with a top accent, avatar media, an overline, a title link, an avatar stack, Badge facts and a Collapsible in the footer. Hover for the accent glow.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<CardExample scenarioId=\"card.teams\" />",
+            "blazor": "<CardExamples ScenarioId=\"card.teams\" />",
+            "rationale": "The example composes Card parts (media, header, overline, title link, description, actions, content, footer) with Badge, Chart, IconButton and Collapsible; the closed descriptor vocabulary has no card-part controls, so the markup lives in CardExamples.tsx and CardExamples.razor, which render the same DOM from the same data."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }

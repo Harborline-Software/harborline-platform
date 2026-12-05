@@ -64,7 +64,16 @@ public static class WorkflowLifecycleProjection
         };
         if (type is null) return [];
         JsonObject data;
-        try { data = JsonNode.Parse(entry.DataJson) as JsonObject ?? throw new WorkflowLifecycleMappingException("Lifecycle history data must be a JSON object."); }
+        try
+        {
+            // Task advances include opaque outcome JSON with the journal's byte bound,
+            // not the parser's default nesting bound. Do not traverse it when projecting.
+            var options = entry.EventType is "TaskCompleted" or "TaskFaulted"
+                ? new JsonDocumentOptions { MaxDepth = Math.Max(1, entry.DataJson.Length) }
+                : default;
+            data = JsonNode.Parse(entry.DataJson, documentOptions: options) as JsonObject
+                ?? throw new WorkflowLifecycleMappingException("Lifecycle history data must be a JSON object.");
+        }
         catch (System.Text.Json.JsonException) { throw new WorkflowLifecycleMappingException("Lifecycle history data is invalid JSON."); }
         var task = entry.EventType.StartsWith("Task", StringComparison.Ordinal);
         RequireString(data, task ? "workflow" : "name");
@@ -97,7 +106,7 @@ public static class WorkflowLifecycleProjection
             RequireString(definition, "name");
             RequireString(definition, "namespace");
             RequireString(definition, "version");
-            if (!Matches(definition["version"]!.GetValue<string>(), SemanticVersion))
+            if (!IsCanonicalDefinitionVersion(definition["version"]!.GetValue<string>()))
                 throw new WorkflowLifecycleMappingException("Workflow start history requires a semantic definition version.");
         }
         if (entry.EventType is "WorkflowFaulted" or "TaskFaulted")
@@ -121,14 +130,12 @@ public static class WorkflowLifecycleProjection
         var allowed = new JsonObject();
         var fields = new List<string> { task ? "workflow" : "name", time };
         if (task) fields.Add("task");
-        if (entry.EventType == "WorkflowStarted") fields.Add("definition");
-        if (entry.EventType is "WorkflowFaulted" or "TaskFaulted") fields.Add("error");
         if (entry.EventType == "WorkflowTerminated") { fields.Add("reason"); fields.Add("forced"); }
         foreach (var field in fields) allowed[field] = data[field]?.DeepClone();
-        if (allowed["definition"] is JsonObject definitionData)
-            foreach (var key in definitionData.Select(pair => pair.Key).Except(["name", "namespace", "version"]).ToArray()) definitionData.Remove(key);
-        if (allowed["error"] is JsonObject errorData)
-            foreach (var key in errorData.Select(pair => pair.Key).Except(["type", "title", "status", "detail", "instance"]).ToArray()) errorData.Remove(key);
+        if (entry.EventType == "WorkflowStarted")
+            allowed["definition"] = CopyFields((JsonObject)data["definition"]!, ["name", "namespace", "version"]);
+        if (entry.EventType is "WorkflowFaulted" or "TaskFaulted")
+            allowed["error"] = CopyFields((JsonObject)data["error"]!, ["type", "title", "status", "detail", "instance"]);
         var source = $"urn:harborline:workflow:{Uri.EscapeDataString(metadata.StoreNamespace)}:{Uri.EscapeDataString(metadata.TenantNamespace)}";
         var id = $"{Uri.EscapeDataString(entry.InstanceId)}/{entry.Seq.ToString(System.Globalization.CultureInfo.InvariantCulture)}/{Uri.EscapeDataString(type)}";
         var taskEvent = new WorkflowLifecycleEvent("1.0", id, source, type, JsonSerializer.SerializeToElement(allowed));
@@ -149,8 +156,19 @@ public static class WorkflowLifecycleProjection
         return [taskEvent, workflowEvent];
     }
 
+    private static JsonObject CopyFields(JsonObject source, string[] fields)
+    {
+        var copy = new JsonObject();
+        foreach (var field in fields)
+            if (source.TryGetPropertyValue(field, out var value)) copy[field] = value?.DeepClone();
+        return copy;
+    }
+
     // SemVer 2.0.0, as the CNCF Serverless Workflow v1.0.0 schema pins document.version; [0-9] and \z keep Unicode digits and a trailing newline out.
     private const string SemanticVersion = @"\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?\z";
+
+    internal static bool IsCanonicalDefinitionVersion(string? version)
+        => version is not null && Matches(version, SemanticVersion);
 
     // RFC 6901 section 3: each reference token is "/" then unescaped characters or "~0" / "~1".
     private const string JsonPointer = @"\A(?:/(?:[^~/]|~[01])*)*\z";

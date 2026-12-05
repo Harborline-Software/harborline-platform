@@ -39,7 +39,7 @@ function release(options = {}) {
     schemaVersion: 3,
     phase: 4,
     status: options.evidenceStatus ?? 'PASS',
-    ...('designReview' in options ? {designReview: options.designReview} : {designReview: {status: 'PASS', expired: [], failingExpired: []}}),
+    ...('designReview' in options ? {designReview: options.designReview} : {designReview: {pending: []}}),
     subject: {
       repository: 'harborline-platform',
       baseHead: options.recordedRun ?? recordedRun,
@@ -66,7 +66,7 @@ function ready(options) {
   const tree = git('rev-parse', 'HEAD^{tree}')
   const gate = {schemaVersion: 3, phase: 4, status: 'PASS',
     subject: {repository: 'harborline-platform', baseHead: commit, testedTree: tree, mode: 'exact-staged-tree'},
-    designReview: {expired: []}, requiredStepIds,
+    designReview: {pending: []}, requiredStepIds,
     results: requiredStepIds.map(id => ({id, passed: true}))}
   write(root, '.git/harborline-phase4-receipt.json', JSON.stringify({schemaVersion: 3,
     repository: 'harborline-platform', phase: 4, baseHead: commit, testedTree: tree,
@@ -102,7 +102,7 @@ test('missing payload, extra asset, altered checksums and missing bundle fail cl
   }
 })
 test('expired committed design reviews prevent staging', () => {
-  const f = ready({designReview: {expired: ['hlp.ui.button']}})
+  const f = ready({designReview: {pending: [{moduleId: 'hlp.ui.button', reason: 'expired', note: 'fixture'}]}})
   try { assert.throws(() => stage(f.root, f.directory, f.commit), /design-review-expired/) }
   finally { f.dispose() }
 })
@@ -178,8 +178,8 @@ test('library attestations are pinned and precede package push only on main publ
     assert.match(line, /uses: [a-zA-Z0-9_./-]+@[0-9a-f]{40} # v\d/)
 })
 
-test('a fresh current run with expired or absent reviews blocks even with clean committed evidence', () => {
-  for (const designReview of [{expired: ['hlp.ui.button']}, undefined]) {
+test('a fresh current run with pending or absent reviews blocks even with clean committed evidence', () => {
+  for (const designReview of [{pending: [{moduleId: 'hlp.ui.button', reason: 'missing', note: 'fixture'}]}, {expired: []}, undefined]) {
     const f = ready()
     try {
       f.gate.designReview = designReview
@@ -187,7 +187,7 @@ test('a fresh current run with expired or absent reviews blocks even with clean 
         repository: 'harborline-platform', phase: 4, baseHead: f.commit,
         testedTree: f.git('rev-parse', 'HEAD^{tree}'), gate: f.gate,
         reportSha256: sha256(JSON.stringify(f.gate))}))
-      assert.throws(() => stage(f.root, f.directory, f.commit), /current design reviews absent or expired/)
+      assert.throws(() => stage(f.root, f.directory, f.commit), /current design reviews not all approved: release-receipt-design-review-(missing|unrecorded)/)
     } finally { f.dispose() }
   }
 })

@@ -1398,6 +1398,12 @@ export const defaultStrings = {
   'navigation.notifications.group.result': 'Results',
   /** NotificationCenter: tab for system items. */
   'navigation.notifications.group.system': 'System',
+  // Revision 4 (T-1319): Scheduler label templates, so translators control word order.
+  'scheduler.agendaWhen': '{date} · {start} – {end}',
+  'scheduler.deleteEventNamed': 'Delete event: {title}',
+  'scheduler.eventLabel': '{title}: {start} – {end}',
+  'scheduler.eventLabelWithNote': '{title}: {start} – {end}, {note}',
+  'scheduler.weekRange': '{start} – {end}',
 } as const
 
 /**

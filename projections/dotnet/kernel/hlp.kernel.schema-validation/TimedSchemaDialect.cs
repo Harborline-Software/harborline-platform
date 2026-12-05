@@ -27,6 +27,7 @@ internal static class TimedSchemaDialect
             .Where(handler => handler.Name != "pattern")
             .Append((IKeywordHandler)new TimedPatternKeyword(timeout))
             .Append(new FieldKindBindingKeyword(fieldKindRuntime))
+            .Append(new StructuredListIdentityKeyword(fieldKindRuntime))
             .ToList();
 
         var dialect = new Dialect(standardKeywords) { Id = Draft202012Id };

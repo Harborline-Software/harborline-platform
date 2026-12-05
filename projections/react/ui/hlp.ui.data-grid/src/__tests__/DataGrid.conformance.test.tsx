@@ -76,6 +76,28 @@ describe('DataGrid revision-1 shared fixtures', () => {
     ])
   })
 
+  it('keeps the fixture column count and template in sync through resizing and empty columns', () => {
+    const alignment = fixture(sharedCases, 'data-grid.projection-equivalence').input.alignment as { columns: number }
+    const fiveColumns: readonly DataGridColumnDef<Row>[] = Array.from({ length: alignment.columns }, (_, index) => ({
+      id: `column-${index}`, field: 'a', header: `Column ${index}`, removalPriority: alignment.columns - index,
+    }))
+    const rows = [{ id: 'r1', a: 'value', b: '', c: '' }]
+    const rendered = render(<DataGrid accessibleName="Grid" columns={fiveColumns} getRowId={getRowId} rows={rows} />)
+    const grid = rendered.container.querySelector('.hl-data-grid') as HTMLElement
+    const check = (count: number) => {
+      for (const element of [grid, ...rendered.container.querySelectorAll<HTMLElement>('.hl-data-grid__row--leaf')]) {
+        expect(element.style.getPropertyValue('--hl-data-grid-column-count')).toBe(String(count))
+        expect(element.style.getPropertyValue('--hl-data-grid-columns')).toBe(`repeat(${count}, minmax(10rem, 1fr))`)
+      }
+    }
+    check(5)
+    Object.defineProperty(grid, 'clientWidth', { configurable: true, value: 320 })
+    fireEvent(window, new Event('resize'))
+    check(2)
+    rendered.rerender(<DataGrid accessibleName="Grid" columns={[]} getRowId={getRowId} rows={rows} />)
+    check(1)
+  })
+
   it('preserves column order and completely replaces stale headers and cells', () => {
     fixture(sharedCases, 'data-grid.column-order')
     fixture(sharedCases, 'data-grid.row-replacement')

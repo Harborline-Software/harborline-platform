@@ -3,7 +3,7 @@
   "module": {
     "interface": {
       "path": "specs/modules/ui/hlp.ui.conversation-list/interface.yaml",
-      "revision": 1
+      "revision": 2
     },
     "moduleKind": "interactive-component",
     "presentation": {
@@ -11,12 +11,13 @@
     },
     "qualityProfile": {
       "path": "specs/modules/ui/hlp.ui.conversation-list/quality.yaml",
-      "revision": 1
+      "revision": 2
     },
     "owner": "platform-ui",
     "dependencies": [
+      "hlp.ui.badge",
       "hlp.ui.cn",
-      "hlp.ui.default-strings",
+      "hlp.ui.collapsible",
       "hlp.ui.locale-provider"
     ],
     "status": "extracted-candidate",
@@ -24,8 +25,8 @@
       "disposition": "deep-module",
       "deletionTest": "PASS",
       "redistributedComplexity": [
-        "host-controlled history selection plus inline rename and confirmed-delete state machines repeated by assistant shells",
-        "plain-list semantics, focus choreography, localization, RTL, themes, and timestamp boundaries drifting across projections"
+        "grouped thread rows with current, waiting, settled and unread states repeated by every conversations navigator",
+        "plain-list semantics, sibling row actions, localized unread counts, RTL, themes, and identical markup drifting across projections"
       ]
     },
     "projections": {

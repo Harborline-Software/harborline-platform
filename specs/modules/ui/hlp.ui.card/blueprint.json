@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.card",
+  "name": "Card",
+  "anatomy": {"width": 300},
+  "parts": [
+    {"id": "root", "name": "Surface", "selector": ".hl-card", "react": "Card", "blazor": "HarborlineCard", "note": "The themed surface. Draws the appearance and passes padding and orientation to its regions; adds no landmark role."},
+    {"id": "header", "name": "Header region", "selector": ".hl-card__header", "react": "CardHeader", "blazor": "HarborlineCardHeader", "note": "Caller-composed region that holds the title; inherits the card's padding."},
+    {"id": "title", "name": "Title", "selector": ".hl-card__title", "react": "CardTitle", "blazor": "HarborlineCardTitle", "note": "Exactly one heading, h1 to h6, h3 by default."},
+    {"id": "content", "name": "Content region", "selector": ".hl-card__content", "react": "CardContent", "blazor": "HarborlineCardContent", "note": "Caller content; flexes along the inline axis when the card is horizontal."}
+  ],
+  "measure": [
+    {"id": "root-height", "label": "Card height", "part": "root", "property": "height"},
+    {"id": "root-radius", "label": "Corner radius", "part": "root", "property": "border-top-left-radius"},
+    {"id": "root-border", "label": "Border width", "part": "root", "property": "border-top-width"},
+    {"id": "header-padding-block", "label": "Header padding, block start", "part": "header", "property": "padding-block-start"},
+    {"id": "header-padding-inline", "label": "Header padding, inline start", "part": "header", "property": "padding-inline-start"},
+    {"id": "title-height", "label": "Title line box", "part": "title", "property": "height"},
+    {"id": "title-size", "label": "Title font size", "part": "title", "property": "font-size"},
+    {"id": "header-to-content", "label": "Header to content", "part": "header", "to": "content", "property": "distance-block"},
+    {"id": "content-padding-block-end", "label": "Content padding, block end", "part": "content", "property": "padding-block-end"}
+  ],
+  "specimens": {
+    "states": [
+      {"id": "default", "label": "Default", "scenario": "card.defaults"},
+      {"id": "long-content", "label": "Long content", "scenario": "card.content"},
+      {"id": "dark", "label": "Dark theme", "scenario": "card.themes"}
+    ],
+    "variants": [
+      {"id": "flat", "label": "Appearance flat"},
+      {"id": "raised", "label": "Appearance raised"},
+      {"id": "outlined", "label": "Appearance outlined"},
+      {"id": "elevated", "label": "Appearance elevated"},
+      {"id": "padding-none", "label": "Padding none"},
+      {"id": "padding-sm", "label": "Padding sm"},
+      {"id": "padding-lg", "label": "Padding lg"},
+      {"id": "horizontal", "label": "Horizontal with separators", "scenario": "card.horizontal"}
+    ],
+    "containers": [
+      {"id": "sm", "width": 280, "behaviour": "Regions stack; the title wraps rather than clipping."},
+      {"id": "md", "width": 480, "behaviour": "Unchanged: Card has no container breakpoints of its own."},
+      {"id": "lg", "width": 720, "behaviour": "The surface fills its container; extra width goes to the content region."}
+    ]
+  },
+  "screens": {
+    "input": "Card owns no interactive target, so it sets no touch-target size; controls placed inside it bring their own.",
+    "edges": [
+      {"case": "card.quality.reflow", "text": "200% zoom and large system fonts reflow inside the regions; nothing clips and no horizontal scroll appears at 320 px."},
+      {"case": "card.quality.rtl", "text": "Right-to-left mirrors padding and separators through logical properties; caller content order is unchanged."},
+      {"case": "card.quality.forced-colors", "text": "Forced colours give every appearance a CanvasText border and drop the shadow, so the surface boundary stays visible."},
+      {"text": "Print has no rule of its own: the card prints as on screen, and shadows print only where the browser prints backgrounds."}
+    ]
+  },
+  "keyboard": [],
+  "usage": "card.content"
+}

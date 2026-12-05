@@ -1,0 +1,11 @@
+[
+  {"url":"data:image/svg+xml,%3Csvg%3E", "allowed":false},
+  {"url":"data:image/png;base64,AA==", "allowed":true},
+  {"url":"data:image/jpeg;base64,AA==", "allowed":true},
+  {"url":"data:image/gif;base64,AA==", "allowed":true},
+  {"url":"data:image/webp;base64,AA==", "allowed":true},
+  {"url":"data:image/avif;base64,AA==", "allowed":true},
+  {"url":"data:image/bmp;base64,AA==", "allowed":false},
+  {"url":"/photo\ufeff.png", "allowed":false},
+  {"url":"/photo.png", "allowed":true}
+]
