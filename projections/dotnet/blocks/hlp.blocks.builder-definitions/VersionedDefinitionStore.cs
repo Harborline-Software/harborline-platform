@@ -37,7 +37,15 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     /// </summary>
     private static readonly DefinitionKind[] DerivationRequired = [DefinitionKind.Views];
 
+    /// <summary>
+    /// The kinds whose versions are admitted against their published predecessor, declared once. Admitting one through the
+    /// plain registry refuses construction, so its comparing rules hold on every entry path (ADR 0071 decisions 1 and 5).
+    /// Taxonomy refuses a dropped concept and a reactivated tombstone there (T-493, DES-0024 taxonomy-eng-18).
+    /// </summary>
+    private static readonly DefinitionKind[] PredecessorRequired = [DefinitionKind.Taxonomy];
+
     private readonly IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> _admissions;
+    private readonly IReadOnlyDictionary<DefinitionKind, DefinitionPredecessorAdmission> _predecessors;
     private readonly IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation> _derivations;
     private readonly Dictionary<(DefinitionKey Key, string VersionId), DefinitionRevision> _revisions = [];
     private readonly Dictionary<DefinitionKey, List<DefinitionRevision>> _history = [];
@@ -55,20 +63,42 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     /// Creates a store with explicitly admitted registry validators, copied from host configuration, and the dependency
     /// derivations of the registries that store Definition Dependencies. Each derivation's registry must also be admitted.
     /// </summary>
+    // Kept as its own overload, not folded into an optional parameter, so binaries compiled against it still bind.
     public InMemoryVersionedDefinitionStore(IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> admissions,
         IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation>? dependencies)
+        : this(admissions, dependencies, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a store with explicitly admitted registry validators, the dependency derivations of the registries that store
+    /// Definition Dependencies, and the registries admitted against their published predecessor. A registry is admitted
+    /// through exactly one of <paramref name="admissions"/> and <paramref name="predecessors"/>; each derivation's registry
+    /// must be admitted through either.
+    /// </summary>
+    public InMemoryVersionedDefinitionStore(IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> admissions,
+        IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation>? dependencies,
+        IReadOnlyDictionary<DefinitionKind, DefinitionPredecessorAdmission>? predecessors)
     {
         ArgumentNullException.ThrowIfNull(admissions);
         // Construction-time validation, before any operation exists to name a stage. Author is the
         // earliest lifecycle stage and matches host wiring, which always runs during authoring setup.
         if (admissions.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value is null))
             throw Refuse("definition.registry_unknown", "/registry", DefinitionAdmissionPhase.Author);
-        if (dependencies?.Any(pair => !admissions.ContainsKey(pair.Key) || pair.Value is null) == true)
+        if (predecessors?.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value is null || admissions.ContainsKey(pair.Key)) == true)
+            throw Refuse("definition.registry_unknown", "/predecessors", DefinitionAdmissionPhase.Author);
+        var admitted = admissions.Keys.Concat(predecessors?.Keys ?? []).ToArray();
+        if (dependencies?.Any(pair => !admitted.Contains(pair.Key) || pair.Value is null) == true)
             throw Refuse("definition.registry_unknown", "/dependencies", DefinitionAdmissionPhase.Author);
         // ADR 0071 decisions 1 and 4: a kind whose publish is checked by its derivation cannot be admitted without it.
-        if (admissions.Keys.Any(kind => DerivationRequired.Contains(kind) && dependencies?.ContainsKey(kind) != true))
+        if (admitted.Any(kind => DerivationRequired.Contains(kind) && dependencies?.ContainsKey(kind) != true))
             throw Refuse("definition.registry_unknown", "/dependencies", DefinitionAdmissionPhase.Author);
+        // ADR 0071 decisions 1 and 5: a kind whose versions compare with their predecessor cannot be admitted without it.
+        if (admissions.Keys.Any(PredecessorRequired.Contains))
+            throw Refuse("definition.registry_unknown", "/predecessors", DefinitionAdmissionPhase.Author);
         _admissions = new Dictionary<DefinitionKind, DefinitionAdmission>(admissions);
+        _predecessors = new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>(
+            predecessors ?? new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>());
         _derivations = new Dictionary<DefinitionKind, DefinitionDependencyDerivation>(
             dependencies ?? new Dictionary<DefinitionKind, DefinitionDependencyDerivation>());
     }
@@ -304,6 +334,11 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         }
     }
 
+    // The published revisions of a key with their parsed versions; the caller holds the gate.
+    private IEnumerable<(DefinitionSemanticVersion Version, DefinitionRevision Revision)> Published(DefinitionKey key)
+        => _revisions.Values.Where(revision => revision.Document.Key == key && revision.Status == DefinitionStatus.Published)
+            .Select(revision => (DefinitionSemanticVersion.Parse(revision.Document.Version), revision));
+
     // The highest published semantic version of a key; the caller holds the gate.
     private DefinitionRevision? Head(DefinitionKey key) => _revisions.Values
         .Where(revision => revision.Document.Key == key && revision.Status == DefinitionStatus.Published)
@@ -319,16 +354,37 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         Require(requestId, "definition.request_id_required", "/requestId", phase);
         if (expectedRevision < 0) throw Refuse("definition.revision_conflict", "/expectedRevision", phase);
         DefinitionRevision candidate;
+        DefinitionRevision? predecessor = null, successor = null;
         lock (_gate)
         {
             var replay = ReplayOrFence(key, expectedRevision, requestId, signature, phase);
             if (replay is not null) return ValueTask.FromResult(replay);
             candidate = prepare();
+            // An unparsable version has no neighbours; Validate refuses it before any member admission runs.
+            if (_predecessors.ContainsKey(key.Kind) && DefinitionSemanticVersion.TryParse(candidate.Document.Version, out var version))
+            {
+                predecessor = Published(key).Where(item => item.Version.CompareTo(version) < 0)
+                    .OrderByDescending(item => item.Version).Select(item => item.Revision).FirstOrDefault();
+                // An older arrival becomes the predecessor of the lowest published version above it, so that successor must
+                // still be admitted against it (DES-0024 taxonomy-eng-14). Only publication changes a predecessor.
+                if (phase == DefinitionAdmissionPhase.Publish)
+                    successor = Published(key).Where(item => item.Version.CompareTo(version) > 0)
+                        .OrderBy(item => item.Version).Select(item => item.Revision).FirstOrDefault();
+            }
         }
 
-        // Member code runs outside the store lock. The second fence protects this snapshot
-        // against concurrent edits and against a validator that re-enters a mutation method.
-        Validate(candidate.Document, phase);
+        // Member code runs outside the store lock. The second fence protects this snapshot (and the neighbours read
+        // with it) against concurrent edits and against a validator that re-enters a mutation method.
+        Validate(candidate.Document, phase, predecessor?.Document);
+        if (successor is not null)
+        {
+            // The successor's refusals point into its own body, so each names it by its immutable version id.
+            var refusals = _predecessors[key.Kind](successor.Document, phase, candidate.Document)
+                ?? throw Refuse("definition.admission_invalid", "/body", phase);
+            if (refusals.Count > 0)
+                throw new DefinitionRefusalException(phase,
+                    refusals.Select(refusal => refusal with { Target = successor.Document.VersionId }).ToArray());
+        }
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
@@ -387,7 +443,7 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         return null;
     }
 
-    private void Validate(DefinitionDocument document, DefinitionAdmissionPhase phase)
+    private void Validate(DefinitionDocument document, DefinitionAdmissionPhase phase, DefinitionDocument? predecessor)
     {
         ValidateKey(document.Key, phase);
         Require(document.VersionId, "definition.version_id_required", "/versionId", phase);
@@ -396,7 +452,9 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         try { using var parsed = JsonDocument.Parse(document.BodyJson); }
         catch (JsonException) { throw Refuse("definition.body_invalid", "/body", phase); }
         catch (ArgumentNullException) { throw Refuse("definition.body_invalid", "/body", phase); }
-        var refusals = _admissions[document.Key.Kind](document, phase);
+        var refusals = _predecessors.TryGetValue(document.Key.Kind, out var compare)
+            ? compare(document, phase, predecessor)
+            : _admissions[document.Key.Kind](document, phase);
         if (refusals is null) throw Refuse("definition.admission_invalid", "/body", phase);
         if (refusals.Count > 0) throw new DefinitionRefusalException(phase, refusals);
     }
@@ -410,7 +468,7 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
 
     private void ValidateNamespace(string tenant, DefinitionKind kind, DefinitionAdmissionPhase stage)
     {
-        if (!Enum.IsDefined(kind) || !_admissions.ContainsKey(kind))
+        if (!Enum.IsDefined(kind) || !(_admissions.ContainsKey(kind) || _predecessors.ContainsKey(kind)))
             throw Refuse("definition.registry_unknown", "/registry", stage);
         Require(tenant, "definition.tenant_required", "/tenant", stage);
     }
