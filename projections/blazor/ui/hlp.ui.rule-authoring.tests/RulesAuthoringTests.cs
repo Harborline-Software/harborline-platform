@@ -13,6 +13,76 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class RulesAuthoringTests : BunitContext
 {
+    [Theory(DisplayName = "rules-auth-17: preset writes an editable catalogue rule matching the shared fixture")]
+    [InlineData(ColumnValueType.Number, "NonNegative")]
+    [InlineData(ColumnValueType.Text, "NotBlank")]
+    [InlineData(ColumnValueType.Boolean, "MustBeTrue")]
+    public void PresetWritesCatalogue(ColumnValueType kind, string preset)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "repository.yaml"))) dir = dir.Parent;
+        var fixture = JsonNode.Parse(File.ReadAllText(Path.Combine(dir!.FullName, "conformance", "hlp.foundation.rule-authoring", "field-presets.json")))!;
+        var source = fixture["cases"]!.AsArray().Single(row => row!["kind"]!.GetValue<string>() == kind.ToString())!["source"]!;
+        var expected = RuleDefinitionCodec.Parse(source.ToJsonString(), RuleIntentPhase.Author).Document!;
+        RulesRuleCatalogue? changed = null;
+        RulesDraft? edited = null;
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", kind)]).Add(x => x.Catalogue, new RulesRuleCatalogue([])).Add(x => x.CatalogueChanged, value => changed = value).Add(x => x.ValueChanged, value => edited = value));
+        var trigger = cut.FindAll("button").Single(button => button.TextContent.Trim() == $"Apply {preset} to Amount");
+        Assert.Contains("hl-button", trigger.ClassList);
+        trigger.Click();
+        Assert.Equivalent(expected.Draft, Assert.Single(changed!.Rules).Draft, strict: true);
+        cut.Render(p => p.Add(x => x.Catalogue, changed));
+        cut.FindAll("button").Single(button => button.TextContent.Trim() == $"Edit amount {preset}").Click();
+        Assert.Equivalent(expected.Draft, edited!.Draft, strict: true);
+    }
+
+    [Fact]
+    public void FieldBindingRetainsTwoArgumentConstructor()
+    {
+        var constructor = typeof(RulesFieldBinding).GetConstructor([typeof(string), typeof(string)]);
+        Assert.NotNull(constructor);
+        var binding = Assert.IsType<RulesFieldBinding>(constructor.Invoke(["amount", "Amount"]));
+        Assert.Null(binding.Kind);
+    }
+
+    [Fact]
+    public void PresetUsesSecondarySmallButtonWithoutRedundantLabel()
+    {
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", ColumnValueType.Number)]).Add(x => x.Catalogue, new RulesRuleCatalogue([])).Add(x => x.CatalogueChanged, _ => { }));
+        var button = cut.FindAll("button").Single(x => x.TextContent.Trim() == "Apply NonNegative to Amount");
+        Assert.Contains("hl-button", button.ClassList);
+        Assert.Null(button.GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void PresetTriggerIsDisabledWithoutCatalogueCallback()
+    {
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", ColumnValueType.Number)]).Add(x => x.Catalogue, new RulesRuleCatalogue([])));
+        var trigger = cut.FindButton("Apply NonNegative to Amount");
+        Assert.Equal("button", trigger.GetAttribute("type"));
+        Assert.True(trigger.HasAttribute("disabled"));
+    }
+
+    [Theory]
+    [InlineData("field.amount.NonNegative", true)]
+    [InlineData("other", false)]
+    [InlineData("", false)]
+    public void PresetTriggerOnlyDisablesForItsOwnIdentity(string identity, bool disabled)
+    {
+        var existing = RulesDraft.Empty with { Identity = identity, Name = "Existing" };
+        RulesRuleCatalogue? changed = null;
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.FieldBindings, [new RulesFieldBinding("amount", "Amount", ColumnValueType.Number)]).Add(x => x.Catalogue, new RulesRuleCatalogue([existing])).Add(x => x.CatalogueChanged, value => changed = value));
+        var trigger = cut.FindButton("Apply NonNegative to Amount");
+        Assert.Equal(disabled, trigger.HasAttribute("disabled"));
+        if (!disabled)
+        {
+            trigger.Click();
+            Assert.Equal(2, changed!.Rules.Count);
+            Assert.Equal("field.amount.NonNegative", changed.Rules[1].Identity);
+            Assert.Equal("amount NonNegative", changed.Rules[1].Name);
+        }
+    }
+
     [Fact(DisplayName = "rules-auth-18: offers promotion only for the shared field-check cases")]
     public void FieldCheckEligibility()
     {
