@@ -63,6 +63,7 @@ public sealed class SchedulerCultureFixesTests : BunitContext
     [InlineData("es-ES", @"^\S+, 11 de \S+$")]
     [InlineData("pt-BR", @"^\S+, 11 de \S+$")]
     [InlineData("ru-RU", @"^\S+, 11 \S+$")]
+    [InlineData("hu-HU", @"^\p{L}\S* 11\.")]
     public void DayHeadingsDropTheYearWithItsConnector(string locale, string heading) =>
         Assert.Matches(new Regex(heading), RenderIn(locale, SchedulerViewType.Week).FindAll(".hl-scheduler__day-heading")[2].TextContent);
 

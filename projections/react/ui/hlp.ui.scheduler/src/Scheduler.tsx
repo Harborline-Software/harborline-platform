@@ -569,10 +569,12 @@ export function Scheduler({
   const onScrollKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!canScroll) return
     const host = event.currentTarget
+    // The region renders `dir ?? direction`, so keys follow that, not the provider alone.
+    const rtl = (dir ?? direction) === 'rtl'
     const amount = Math.max(40, host.clientWidth * 0.8)
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault()
-      const physical = (event.key === 'ArrowRight' ? 1 : -1) * (direction === 'rtl' ? -1 : 1)
+      const physical = (event.key === 'ArrowRight' ? 1 : -1) * (rtl ? -1 : 1)
       host.scrollLeft += amount * physical
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -580,7 +582,7 @@ export function Scheduler({
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault()
       // RTL scrollLeft runs from 0 at the inline start to a negative inline end (CSSOM View).
-      if (host.scrollWidth > host.clientWidth + 1) host.scrollLeft = event.key === 'Home' ? 0 : (host.scrollWidth - host.clientWidth) * (direction === 'rtl' ? -1 : 1)
+      if (host.scrollWidth > host.clientWidth + 1) host.scrollLeft = event.key === 'Home' ? 0 : (host.scrollWidth - host.clientWidth) * (rtl ? -1 : 1)
       else host.scrollTop = event.key === 'Home' ? 0 : host.scrollHeight
     } else return
     const atStart = Math.abs(host.scrollLeft) < 2

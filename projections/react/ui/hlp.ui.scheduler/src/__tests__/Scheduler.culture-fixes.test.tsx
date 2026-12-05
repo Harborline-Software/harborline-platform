@@ -57,6 +57,22 @@ describe('Scheduler culture defect fixes', () => {
     expect(host).toHaveAttribute('data-scroll-edge', 'end')
   })
 
+  it('scrolls by the rendered dir when it overrides the provider direction', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    const { container } = render(
+      <HarborlineLocaleProvider direction="rtl" locale="ar-SA">
+        <Scheduler data={[]} defaultDate={date} defaultView="week" dir="ltr" now={date} />
+      </HarborlineLocaleProvider>,
+    )
+    const host = container.querySelector<HTMLElement>('.hl-scheduler__scroll')!
+    Object.defineProperty(host, 'scrollLeft', { configurable: true, value: 0, writable: true })
+    fireEvent.keyDown(host, { key: 'ArrowRight' })
+    expect(host.scrollLeft).toBe(320)
+    fireEvent.keyDown(host, { key: 'End' })
+    expect(host.scrollLeft).toBe(600)
+  })
+
   it('scrolls vertically with End when only the block axis overflows', () => {
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(401)
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
