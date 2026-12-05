@@ -32,7 +32,7 @@ await store.CreateInstanceAsync(new WorkflowInstanceRecord
     Id = "restart-1",
     TenantId = "tenant:probe",
     DefinitionKey = "invoice-approval",
-    DefinitionVersion = "2026-06-23.1",
+    DefinitionVersion = "1.0.0",
     CurrentStep = "decide",
     Status = WorkflowStatus.Running,
     CreatedAt = startedAt,

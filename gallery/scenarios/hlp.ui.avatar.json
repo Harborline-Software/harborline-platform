@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.avatar",
+  "sourceFixture": "conformance/hlp.ui.avatar/fixtures.yaml",
+  "qualityFixture": "conformance/hlp.ui.avatar/quality-fixtures.yaml",
+  "galleryInterface": {
+    "probeAttribute": "data-gallery-probe",
+    "scenarioAttribute": "data-gallery-scenario",
+    "projectionTitles": {
+      "react": "Platform/Avatar",
+      "blazor": "Platform/Avatar"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "avatar.sizes",
+      "name": "Sizes and presence",
+      "surface": "defaults",
+      "sourceCaseIds": [
+        "avatar.initials",
+        "avatar.presence",
+        "avatar.sizes",
+        "avatar.accessible-name",
+        "avatar.xl-ring"
+      ],
+      "sourceQualityCaseIds": [
+        "avatar.quality.name",
+        "avatar.quality.tokens"
+      ],
+      "content": {
+        "blurb": "Four sizes, each with a presence dot at the lower inline-end corner; xl adds the coloured presence ring.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Avatar name=\"Ada Lovelace\" size=\"sm\" presence=\"online\" presenceLabel=\"Online\" /><Avatar name=\"Grace Hopper\" presence=\"away\" presenceLabel=\"Away\" /><Avatar name=\"Alan Turing\" size=\"lg\" presence=\"busy\" presenceLabel=\"Busy\" /><Avatar name=\"Katherine Johnson\" size=\"xl\" presence=\"offline\" presenceLabel=\"Offline\" />",
+            "blazor": "<HarborlineAvatar Name=\"Ada Lovelace\" Size=\"AvatarSize.Sm\" Presence=\"AvatarPresence.Online\" PresenceLabel=\"Online\" /><HarborlineAvatar Name=\"Grace Hopper\" Presence=\"AvatarPresence.Away\" PresenceLabel=\"Away\" /><HarborlineAvatar Name=\"Alan Turing\" Size=\"AvatarSize.Lg\" Presence=\"AvatarPresence.Busy\" PresenceLabel=\"Busy\" /><HarborlineAvatar Name=\"Katherine Johnson\" Size=\"AvatarSize.Xl\" Presence=\"AvatarPresence.Offline\" PresenceLabel=\"Offline\" />",
+            "rationale": "The closed control vocabulary has no avatar control; each scenario renders the four sizes and presences directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "avatar.content",
+      "name": "Content resilience",
+      "surface": "long-content",
+      "sourceCaseIds": [
+        "avatar.initials",
+        "avatar.image-error"
+      ],
+      "sourceQualityCaseIds": [
+        "avatar.quality.graphemes",
+        "avatar.quality.reflow"
+      ],
+      "content": {
+        "blurb": "A single name, padded white space, a combining mark and diacritics keep whole graphemes in the initials.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Avatar name=\"Ada\" /><Avatar name=\"  grace   hopper  \" /><Avatar name={'e\\u0301va Moss'} /><Avatar name=\"Niño Ångström\" size=\"lg\" /><Avatar name=\"Ada Lovelace\" presence=\"online\" size=\"xl\" />",
+            "blazor": "<HarborlineAvatar Name=\"Ada\" /><HarborlineAvatar Name=\"  grace   hopper  \" /><HarborlineAvatar Name=\"@(\"e\\u0301va Moss\")\" /><HarborlineAvatar Name=\"Niño Ångström\" Size=\"AvatarSize.Lg\" /><HarborlineAvatar Name=\"Ada Lovelace\" Presence=\"AvatarPresence.Online\" Size=\"AvatarSize.Xl\" />",
+            "rationale": "The closed control vocabulary has no avatar control; each scenario renders the four sizes and presences directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "avatar.rtl-theme",
+      "name": "RTL and theme",
+      "surface": "rtl-theme",
+      "sourceCaseIds": [
+        "avatar.presence",
+        "avatar.projection-equivalence"
+      ],
+      "sourceQualityCaseIds": [
+        "avatar.quality.rtl",
+        "avatar.quality.light-dark",
+        "avatar.quality.forced-colors",
+        "avatar.quality.reduced-motion",
+        "avatar.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "The presence dot sits at the inline end in RTL, ringed in the dark surface colour.",
+        "environment": {
+          "locale": "ar-SA",
+          "direction": "rtl",
+          "theme": "dark",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Avatar name=\"ليلى حسن\" presence=\"online\" presenceLabel=\"متصل\" /><Avatar name=\"عمر خالد\" size=\"lg\" presence=\"away\" presenceLabel=\"بعيد\" />",
+            "blazor": "<HarborlineAvatar Name=\"ليلى حسن\" Presence=\"AvatarPresence.Online\" PresenceLabel=\"متصل\" /><HarborlineAvatar Name=\"عمر خالد\" Size=\"AvatarSize.Lg\" Presence=\"AvatarPresence.Away\" PresenceLabel=\"بعيد\" />",
+            "rationale": "The closed control vocabulary has no avatar control; each scenario renders the four sizes and presences directly."
+          }
+        ],
+        "footer": []
+      }
+    },
+    {
+      "id": "avatar.photo",
+      "name": "Photo",
+      "surface": "photo",
+      "sourceCaseIds": [
+        "avatar.image",
+        "avatar.image-error"
+      ],
+      "sourceQualityCaseIds": [],
+      "content": {
+        "blurb": "A photo fills the avatar at every size and keeps the presence dot; a photo address that fails to load falls back to the initials.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {},
+        "state": {},
+        "body": [
+          {
+            "control": "raw",
+            "react": "<Avatar name=\"Morgan Ortiz\" size=\"sm\" src={PHOTO_A} presence=\"online\" presenceLabel=\"Online\" /><Avatar name=\"Priya Raman\" src={PHOTO_B} presence=\"away\" presenceLabel=\"Away\" /><Avatar name=\"Morgan Ortiz\" size=\"lg\" src={PHOTO_A} presence=\"busy\" presenceLabel=\"Busy\" /><Avatar name=\"Priya Raman\" size=\"xl\" src={PHOTO_B} presence=\"online\" presenceLabel=\"Online\" /><Avatar name=\"Sam Lee\" size=\"lg\" src=\"/gallery-missing-photo.png\" />",
+            "blazor": "<HarborlineAvatar Name=\"Morgan Ortiz\" Size=\"AvatarSize.Sm\" Src=\"@PhotoA\" Presence=\"AvatarPresence.Online\" PresenceLabel=\"Online\" /><HarborlineAvatar Name=\"Priya Raman\" Src=\"@PhotoB\" Presence=\"AvatarPresence.Away\" PresenceLabel=\"Away\" /><HarborlineAvatar Name=\"Morgan Ortiz\" Size=\"AvatarSize.Lg\" Src=\"@PhotoA\" Presence=\"AvatarPresence.Busy\" PresenceLabel=\"Busy\" /><HarborlineAvatar Name=\"Priya Raman\" Size=\"AvatarSize.Xl\" Src=\"@PhotoB\" Presence=\"AvatarPresence.Online\" PresenceLabel=\"Online\" /><HarborlineAvatar Name=\"Sam Lee\" Size=\"AvatarSize.Lg\" Src=\"/gallery-missing-photo.png\" />",
+            "rationale": "The closed control vocabulary has no avatar control; the scenario renders photo avatars directly, with PHOTO_A and PHOTO_B the gallery's illustrated SVG portraits."
+          }
+        ],
+        "footer": []
+      }
+    }
+  ]
+}

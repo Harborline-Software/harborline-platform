@@ -9,6 +9,13 @@ public interface IFieldKindRuntime
     ICompiledFieldKind Bind(FieldKindReference reference, string jsonPointer);
 }
 
+/// <summary>Validates identities scoped to one structured-list value.</summary>
+public interface IStructuredListRuntime
+{
+    /// <summary>Returns refusals for duplicate row identities.</summary>
+    IReadOnlyList<FieldRefusal> ValidateRowIdentities(JsonElement value, string jsonPointer);
+}
+
 /// <summary>A compiled field kind: schema with executable binding metadata and its runtime validator.</summary>
 public interface ICompiledFieldKind
 {

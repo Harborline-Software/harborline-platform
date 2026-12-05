@@ -23,7 +23,8 @@ const copy: Record<ScenarioId, [string, string]> = {
 
 function ContentSegmentFixture() {
   const [value, setValue] = useState('large-number')
-  return <SegmentedControl
+  return <div style={{ width: 180 }}><SegmentedControl
+    fullWidth
     accessibleName="Content cases"
     options={[
       { value: 'long-label', label: 'Awaiting third-party structural certification review' },
@@ -33,7 +34,7 @@ function ContentSegmentFixture() {
     ]}
     value={value}
     onValueChange={setValue}
-  />
+  /></div>
 }
 
 function SegmentFixture({ scenarioId, size = 'md', fullWidth = false }: { scenarioId: ScenarioId; size?: 'sm' | 'md' | 'lg' | 'touch'; fullWidth?: boolean }) {

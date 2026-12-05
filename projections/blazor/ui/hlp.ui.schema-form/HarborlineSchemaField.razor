@@ -27,21 +27,31 @@ else if (ReadOnly)
         {
             <output class="hl-schema-form__readonly" id="@Field.Name">@displayValue</output>
         }
+        @foreach (var note in ReadOnlyNotes)
+        {
+            <p class="hl-schema-form__note" data-severity="@(note.Severity ?? "error")">@note.Message</p>
+        }
     </HarborlineFormField>
 }
 else
 {
-    <HarborlineFormField Disabled="false" Error="@Error" Hint="@ResolvedHint"
+    <HarborlineFormField Disabled="false" Error="@EffectiveError" Hint="@ResolvedHint"
                        Label="@ResolvedLabel" Name="@Field.Name" Required="@Field.Required"
                        data-presentation-severity="@Field.Presentation?.Severity"
                        data-presentation-style-token="@Field.Presentation?.StyleToken"
                        data-read-only="@(Field.ReadOnly ? "true" : null)"
                        @onfocusin="@HandleFocus">
-        @ResolvedControl
+        <CascadingValue Value="@ControlContext">
+            @ResolvedControl
+        </CascadingValue>
         @if (Field.Presentation is { } presentation && Resolve(presentation.Badge) is { Length: > 0 } badge)
         {
             <span class="hl-schema-form__presentation" data-severity="@(presentation.Severity ?? "info")"
                   data-style-token="@presentation.StyleToken">@badge</span>
+        }
+        @foreach (var (note, index) in Notes.Select((note, index) => (note, index)))
+        {
+            <p class="hl-schema-form__note" data-severity="@(note.Severity ?? "error")" id="@NoteId(index)">@note.Message</p>
         }
     </HarborlineFormField>
 }
@@ -49,12 +59,14 @@ else
 @code {
     [CascadingParameter] private SchemaFormValueStore Store { get; set; } = default!;
     [CascadingParameter(Name = "SchemaFormReadOnly")] private bool ReadOnly { get; set; }
+    [CascadingParameter(Name = "SchemaFormPlacement")] private SchemaFormPlacement? Placement { get; set; }
     [Parameter, EditorRequired] public SchemaFormField Field { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<object> Path { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<string> LocaleChain { get; set; } = [];
     [Parameter, EditorRequired] public SchemaFormStrings Strings { get; set; } = new();
     [Parameter, EditorRequired] public SchemaFormControlRegistry Registry { get; set; } = default!;
     [Parameter, EditorRequired] public Func<IReadOnlyList<object>, object?, Task> SetValue { get; set; } = default!;
+    /// <summary>An error to show inline in place of the one the form places at this field's path.</summary>
     [Parameter] public string? Error { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public Action<string>? Focused { get; set; }
@@ -70,6 +82,7 @@ else
     private SchemaFormStrings? previousStrings;
     private SchemaFormControlRegistry? previousRegistry;
     private string? previousError;
+    private SchemaFormPlacement? previousPlacement;
     private bool previousDisabled;
     private bool previousReadOnly;
 
@@ -86,11 +99,21 @@ else
     private string ControlHint => (Field.ControlHint ?? "text").ToLowerInvariant();
     private bool IsHidden => ControlHint == "hidden";
     private bool EffectiveDisabled => Disabled || Field.ReadOnly;
+    private string? EffectiveError => Error ?? Placement?.ErrorAt(Path);
+    // A read-only field shows its placed error as a note: there is no control to mark invalid.
+    private IEnumerable<SchemaFormValidationError> ReadOnlyNotes => EffectiveError is { } error
+        ? (Placement?.NotesAt(Path) ?? []).Prepend(new(SchemaFormPlacement.PointerOf(Path), error))
+        : Placement?.NotesAt(Path) ?? [];
+    private IReadOnlyList<SchemaFormValidationError> Notes => Placement?.NotesAt(Path) ?? [];
+    private string NoteId(int index) => $"{Field.Name}-note-{index}";
+    // The form field's hint and error, then each note at the field, describe the control; a
+    // control that reads the form-field context gets the same ids as one handed DescribedBy.
     private string? DescribedBy => string.Join(" ", new[]
     {
         ResolvedHint is not null ? $"{Field.Name}-hint" : null,
-        !string.IsNullOrEmpty(Error) && !EffectiveDisabled ? $"{Field.Name}-error" : null,
-    }.Where(value => value is not null));
+        !string.IsNullOrEmpty(EffectiveError) ? $"{Field.Name}-error" : null,
+    }.Concat(Notes.Select((_, index) => NoteId(index))).Where(value => value is not null)) is { Length: > 0 } ids ? ids : null;
+    private FormFieldContextValue ControlContext => new(Field.Name, $"{Field.Name}-label", DescribedBy, Field.Required, false);
 
     private RenderFragment ResolvedControl => builder =>
     {
@@ -101,7 +124,7 @@ else
             builder.OpenComponent<HarborlineSchemaDomainControl>(0);
             builder.SetKey((hint, Field.PermittedValues is { Count: > 0 }));
             builder.AddAttribute(1, nameof(HarborlineSchemaDomainControl.Args), new SchemaFormControlArgs(
-                Field, LocaleChain, value, StringValue, !string.IsNullOrEmpty(Error), Field.Required,
+                Field, LocaleChain, value, StringValue, !string.IsNullOrEmpty(EffectiveError), Field.Required,
                 EffectiveDisabled, Strings, EventCallback.Factory.Create<object?>(this, HandleValueChangedAsync),
                 $"{Field.Name}-label", DescribedBy));
             builder.CloseComponent();
@@ -125,7 +148,7 @@ else
 
         var callback = EventCallback.Factory.Create<object?>(this, HandleValueChangedAsync);
         builder.AddContent(1, renderer(new(
-            Field, LocaleChain, value, StringValue, !string.IsNullOrEmpty(Error), Field.Required,
+            Field, LocaleChain, value, StringValue, !string.IsNullOrEmpty(EffectiveError), Field.Required,
             EffectiveDisabled, Strings, callback, $"{Field.Name}-label", DescribedBy)));
     };
 
@@ -149,6 +172,7 @@ else
             || !ReferenceEquals(Strings, previousStrings)
             || !ReferenceEquals(Registry, previousRegistry)
             || Error != previousError
+            || !ReferenceEquals(Placement, previousPlacement)
             || Disabled != previousDisabled || ReadOnly != previousReadOnly;
         previousField = Field;
         previousPath = Path.ToArray();
@@ -156,6 +180,7 @@ else
         previousStrings = Strings;
         previousRegistry = Registry;
         previousError = Error;
+        previousPlacement = Placement;
         previousDisabled = Disabled;
         previousReadOnly = ReadOnly;
 

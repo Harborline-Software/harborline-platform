@@ -1,0 +1,10 @@
+@namespace Harborline.UIAdapters.Blazor.Components.AI
+@using Harborline.UIAdapters.Blazor.Components.DataDisplay
+<span class="hl-conversation-list__unread"><HarborlineBadge Size="BadgeSize.Sm" FillMode="BadgeFillMode.Solid" Rounded="BadgeRounded.Full"><span aria-hidden="true">@Count</span><span class="hl-sr-only">@ChildContent</span></HarborlineBadge></span>
+@code {
+    /// <summary>Unread messages, a positive integer, shown in the Badge and hidden from assistive technology.</summary>
+    [Parameter, EditorRequired] public int Count { get; set; }
+    /// <summary>What assistive technology reads instead of the bare count, for example "2 unread".</summary>
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+    protected override void OnParametersSet() { if (Count < 1) throw new InvalidOperationException("unread-count-invalid"); }
+}

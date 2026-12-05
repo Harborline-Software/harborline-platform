@@ -51,6 +51,9 @@ describe('Button shared conformance', () => {
     expect(button).toHaveAttribute('aria-busy', 'true')
     expect(button).toHaveAttribute('aria-disabled', 'true')
     expect(button).toHaveTextContent('Saving')
+    const indicator = button.querySelector('[data-loader-variant="spinner"]')
+    expect(indicator).toHaveAttribute('aria-hidden', 'true')
+    expect(indicator?.querySelectorAll(':scope > span')).toHaveLength(1)
     expect(activation).not.toHaveBeenCalled()
   })
 

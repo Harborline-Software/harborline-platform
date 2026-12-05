@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.chart",
+  "name": "Chart",
+  "anatomy": {"width": 300},
+  "apiTypes": {"react": ["ChartDefinitionBase", "LineChartDefinition", "DonutChartDefinition", "BarChartDefinition", "SegmentedChartDefinition", "DonutChartSlice"]},
+  "parts": [
+    {"id": "root", "name": "Figure", "selector": ".hl-chart", "react": "Chart", "blazor": "HarborlineChart", "note": "A named figure; its accessible name is the explicit name, then the title, then the localized default."},
+    {"id": "title", "name": "Title", "selector": ".hl-chart__title", "react": "definition.title", "blazor": "Title", "note": "Optional caption; drawn only when a title is given."},
+    {"id": "visual", "name": "Plot area", "selector": ".hl-chart__visual", "react": "definition", "blazor": "Definition", "note": "Holds the graphic, or the declared empty text when nothing is plottable."},
+    {"id": "graphic", "name": "Graphic", "selector": ".hl-chart__graphic", "react": "definition.kind", "blazor": "Definition (type)", "note": "Hidden from assistive technology; the data table below carries the same data."},
+    {"id": "legend", "name": "Legend", "selector": ".hl-chart__legend", "react": "definition.legend", "blazor": "ShowLegend", "note": "One entry per series or slice, each with a patterned key so colour is never the only signal."},
+    {"id": "legend-key", "name": "Legend key", "selector": ".hl-chart__legend-key", "react": "definition.legend", "blazor": "ShowLegend", "note": "Solid, dashed or dotted by series index."},
+    {"id": "data", "name": "Data summary", "selector": ".hl-chart__data > summary", "react": "dataSummaryLabel", "blazor": "DataSummaryLabel", "note": "The keyboard path to the ordered data table; its label defaults to the name and the localized value label."}
+  ],
+  "measure": [
+    {"id": "root-radius", "label": "Corner radius", "part": "root", "property": "border-top-left-radius"},
+    {"id": "root-border", "label": "Border width", "part": "root", "property": "border-top-width"},
+    {"id": "title-padding-block", "label": "Title padding, block start", "part": "title", "property": "padding-block-start"},
+    {"id": "title-padding-inline", "label": "Title padding, inline start", "part": "title", "property": "padding-inline-start"},
+    {"id": "title-size", "label": "Title font size", "part": "title", "property": "font-size"},
+    {"id": "visual-padding", "label": "Plot area padding", "part": "visual", "property": "padding-block-start"},
+    {"id": "visual-height", "label": "Plot area height", "part": "visual", "property": "height"},
+    {"id": "legend-gap", "label": "Legend column gap", "part": "legend", "property": "column-gap"},
+    {"id": "legend-key-width", "label": "Legend key width", "part": "legend-key", "property": "width"},
+    {"id": "legend-key-height", "label": "Legend key height", "part": "legend-key", "property": "height"},
+    {"id": "summary-height", "label": "Data summary target height", "part": "data", "property": "height"}
+  ],
+  "specimens": {
+    "states": [
+      {"id": "default", "label": "Line, missing value", "scenario": "chart.line-series"},
+      {"id": "donut", "label": "Donut, missing slice", "scenario": "chart.donut-missing"},
+      {"id": "empty", "label": "Empty", "scenario": "chart.empty"},
+      {"id": "legend-hidden", "label": "Legend and tooltip off", "scenario": "chart.accessible-data"},
+      {"id": "rtl", "label": "Arabic, right to left", "scenario": "chart.locale-ar"},
+      {"id": "dark", "label": "Dark, motion disabled", "scenario": "chart.theme-dark"}
+    ],
+    "variants": [
+      {"id": "line", "label": "Kind line"},
+      {"id": "donut", "label": "Kind donut"},
+      {"id": "single-series", "label": "One series"},
+      {"id": "bar", "label": "Kind bar, horizontal", "scenario": "chart.bar-campus"},
+      {"id": "segmented", "label": "Kind segmented, toned parts", "scenario": "chart.segmented"},
+      {"id": "compact", "label": "Size compact, 72 by 24 sparkline", "scenario": "chart.compact"}
+    ],
+    "containers": [
+      {"id": "sm", "width": 280, "behaviour": "The graphic scales down with its viewBox; the legend wraps; the data table scrolls inside its own region."},
+      {"id": "md", "width": 480, "behaviour": "Same layout; the graphic keeps its 2:1 aspect."},
+      {"id": "lg", "width": 720, "behaviour": "The graphic grows to 24rem tall at most; the legend runs on one line."}
+    ]
+  },
+  "screens": {
+    "input": "The data summary is the only target and is at least 2.75rem (44 px) tall for coarse pointers.",
+    "edges": [
+      {"case": "chart.quality.reflow", "text": "200% zoom keeps the data reachable: the table scrolls inside its region and the page does not scroll sideways."},
+      {"case": "chart.quality.rtl", "text": "Right to left changes direction logically without reversing the caller's data order."},
+      {"case": "chart.quality.reduced-motion", "text": "Reduced motion, or motion disabled, removes line and slice transitions without changing data."},
+      {"text": "Forced colours draw axes, lines, slices and legend keys in CanvasText."},
+      {"text": "Print has no rule of its own: the chart prints as on screen with the data table closed."}
+    ]
+  },
+  "keyboard": [
+    {"keys": "Tab", "action": "Reaches the data summary; the graphic itself takes no focus."},
+    {"keys": "Enter or Space", "action": "Opens or closes the ordered data table."},
+    {"keys": "Shift+Tab", "action": "Leaves the chart backwards; there is no point-by-point navigation in revision 1."}
+  ],
+  "usage": "chart.line-series"
+}

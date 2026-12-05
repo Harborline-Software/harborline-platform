@@ -1,0 +1,16 @@
+@namespace Harborline.UIAdapters.Blazor.Components.AI
+@using Harborline.UIAdapters.Blazor.Components.Layout
+@* The prototype's Settled group, composed from the platform Collapsible: its markup is Collapsible's. *@
+<HarborlineCollapsible Class="hl-conversation-list__group hl-conversation-list__group--collapsible" TitleContent="Heading" HeadingLevel="3" Open="Open" DefaultOpen="DefaultOpen" OpenChanged="OpenChanged"><ul class="hl-conversation-list__list">@ChildContent</ul></HarborlineCollapsible>
+@code {
+    /// <summary>The group heading: Collapsible's title content, inside an h3. A count is heading content, such as a Badge. Required.</summary>
+    [Parameter, EditorRequired] public RenderFragment? Heading { get; set; }
+    /// <summary>The rows: <see cref="HarborlineConversationListItem"/> parts.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>Controlled open state; the group changes only when the caller changes it.</summary>
+    [Parameter] public bool? Open { get; set; }
+    /// <summary>Uncontrolled initial state.</summary>
+    [Parameter] public bool DefaultOpen { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    protected override void OnParametersSet() { if (Heading is null) throw new InvalidOperationException("group-heading-required"); }
+}

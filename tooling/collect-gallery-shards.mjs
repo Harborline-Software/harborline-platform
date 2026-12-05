@@ -46,7 +46,9 @@ if (import.meta.main) {
   process.stdout.write(merge.stdout)
   let gallery
   try { gallery = JSON.parse(merge.stdout) } catch { gallery = undefined }
-  const failures = collectorFailures(gallery, specScenarioCount())
+  const failures = gallery === undefined
+    ? [`run-gallery-gate.mjs --merge produced no valid report (exit ${merge.status ?? merge.error?.message ?? merge.signal})`]
+    : collectorFailures(gallery, specScenarioCount())
   if (merge.status !== 0 && failures.length === 0) failures.push(`run-gallery-gate.mjs --merge exited ${merge.status}`)
   for (const failure of failures) process.stderr.write(`gallery collector: ${failure}\n`)
   process.exitCode = failures.length === 0 ? 0 : 1

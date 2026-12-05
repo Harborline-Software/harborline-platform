@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.ui.scheduler",
+  "name": "Scheduler",
+  "anatomy": {"width": 480},
+  "apiTypes": {"react": ["SchedulerEvent", "SchedulerView", "SchedulerWorkingHours", "SchedulerModelFields"]},
+  "parts": [
+    {"id": "root", "name": "Schedule surface", "selector": ".hl-scheduler", "react": "Scheduler", "blazor": "HarborlineScheduler", "note": "The bordered schedule. It owns view and date unless the caller supplies view and selectedDate; then it only requests changes."},
+    {"id": "toolbar", "name": "Toolbar", "selector": ".hl-scheduler__toolbar", "react": "onDateChange · onViewChange", "blazor": "DateChanged · ViewChanged", "note": "Navigation, the visible range and the view selector; long labels reflow without overlapping the schedule."},
+    {"id": "nav", "name": "Navigation", "selector": ".hl-scheduler__nav", "react": "onDateChange", "blazor": "DateChanged", "note": "Previous, Today and next each request the resulting date exactly once; the chevrons mirror under right to left."},
+    {"id": "range", "name": "Visible range", "selector": ".hl-scheduler__range", "react": "selectedDate", "blazor": "SelectedDate", "note": "The date or range the active view shows, formatted in the active locale."},
+    {"id": "views", "name": "View selector", "selector": ".hl-scheduler__views", "react": "views · onViewChange", "blazor": "Views · ViewChanged", "note": "All four localized views by default; a caller-supplied ordered subset limits it without changing view identity."},
+    {"id": "scroll", "name": "Calendar region", "selector": ".hl-scheduler__scroll", "react": "view", "blazor": "View", "note": "Holds the active view. Only when it overflows does it scroll from the keyboard, show logical fades and announce a polite status."},
+    {"id": "all-day", "name": "All-day band", "selector": ".hl-scheduler__all-day-band", "react": "SchedulerEvent.allDay", "blazor": "SchedulerEvent.AllDay", "note": "Day and week only: all-day events sit above the twenty-four-hour grid."},
+    {"id": "gutter", "name": "Hour gutter", "selector": ".hl-scheduler__hour-labels", "react": "view (day, week)", "blazor": "View (Day, Week)", "note": "Hour labels for the twenty-four-hour grid; hidden from assistive technology."},
+    {"id": "off-hours", "name": "Off-hours row", "selector": ".hl-scheduler__hour--off", "react": "workDayStart · workDayEnd · workDays", "blazor": "WorkDayStart · WorkDayEnd · WorkDays", "note": "Hours outside the work day are shaded, and so is every hour of a non-work day. Legacy workingHours wins; defaults are 8 to 18, Monday to Friday."},
+    {"id": "event", "name": "Event chip", "selector": ".hl-scheduler__event", "react": "data", "blazor": "Data", "note": "One chip per rendered event or occurrence; its accessible label contains title, start, end and recurrence. Read-only chips offer no action."},
+    {"id": "now", "name": "Now line", "selector": ".hl-scheduler__now-line", "react": "now", "blazor": "Now", "note": "Drawn only when today is visible. A supplied now freezes it; otherwise it advances at most once a minute."}
+  ],
+  "measure": [
+    {"id": "root-radius", "label": "Corner radius", "part": "root", "property": "border-top-left-radius"},
+    {"id": "root-border", "label": "Border width", "part": "root", "property": "border-top-width"},
+    {"id": "toolbar-padding-block", "label": "Toolbar padding, block start", "part": "toolbar", "property": "padding-block-start"},
+    {"id": "toolbar-padding-inline", "label": "Toolbar padding, inline start", "part": "toolbar", "property": "padding-inline-start"},
+    {"id": "toolbar-gap", "label": "Toolbar gap", "part": "toolbar", "property": "column-gap"},
+    {"id": "nav-height", "label": "Navigation button height", "part": "nav", "property": "height"},
+    {"id": "gutter-width", "label": "Hour gutter width", "part": "gutter", "property": "width"},
+    {"id": "hour-height", "label": "Hour row height", "part": "off-hours", "property": "height"},
+    {"id": "event-radius", "label": "Event chip radius", "part": "event", "property": "border-top-left-radius"},
+    {"id": "event-border", "label": "Event chip border", "part": "event", "property": "border-top-width"},
+    {"id": "now-thickness", "label": "Now line thickness", "part": "now", "property": "border-top-width"}
+  ],
+  "specimens": {
+    "states": [
+      {"id": "default", "label": "Day, editable, frozen now", "scenario": "scheduler.views-state"},
+      {"id": "readonly", "label": "Read-only", "scenario": "scheduler.now-readonly"},
+      {"id": "empty", "label": "Agenda, no upcoming events", "scenario": "scheduler.month-agenda"},
+      {"id": "pseudo", "label": "Pseudo-localized month", "scenario": "scheduler.locale-pseudo"},
+      {"id": "rtl", "label": "Arabic, right to left", "scenario": "scheduler.locale-ar"},
+      {"id": "dark", "label": "Dark theme", "scenario": "scheduler.theme-dark"}
+    ],
+    "variants": [
+      {"id": "day", "label": "View day"},
+      {"id": "week", "label": "View week, legacy working hours 9 to 17", "scenario": "scheduler.navigation-layout"},
+      {"id": "month", "label": "View month, more action", "scenario": "scheduler.month-agenda"},
+      {"id": "agenda", "label": "View agenda"},
+      {"id": "views-subset", "label": "Views limited to day and agenda", "scenario": "scheduler.views-state"},
+      {"id": "recurring", "label": "Recurring series, editable", "scenario": "scheduler.editing-recurrence"}
+    ],
+    "containers": [
+      {"id": "sm", "width": 280, "behaviour": "The toolbar wraps onto several lines. The week grid keeps its legible minimum width, so the calendar region scrolls sideways with logical fades and a polite status."},
+      {"id": "md", "width": 480, "behaviour": "The toolbar wraps less; the week grid still overflows and scrolls sideways inside the calendar region, never the page."},
+      {"id": "lg", "width": 720, "behaviour": "Unchanged rules: the uncontrolled agenda default follows the viewport, not the container, so a wide container in a narrow window can still open on agenda."}
+    ]
+  },
+  "screens": {
+    "input": "Below a 48rem viewport, toolbar and agenda action buttons are at least 2.75rem (44 px) for coarse pointers; above it toolbar buttons are at least 2.25rem (36 px) tall.",
+    "edges": [
+      {"case": "scheduler.quality.targets-reflow", "text": "At 320 px and 200% zoom every view stays usable: day, week and month scroll inside the calendar region and the page does not scroll sideways."},
+      {"case": "scheduler.quality.rtl", "text": "Right to left mirrors chevrons, grid placement, borders, indent and overlays through logical properties."},
+      {"case": "scheduler.quality.forced-colors", "text": "Forced colours keep today, work hours, events, recurrence, the selected view and focus perceivable."},
+      {"case": "scheduler.quality.reduced-motion", "text": "Reduced motion makes the off-screen Now action jump instead of scroll; view and dialog state stay understandable."},
+      {"case": "scheduler.quality.pseudo", "text": "Expanded copy does not clip the toolbar, view labels, empty state, dialogs or the month more action."},
+      {"text": "Print has no rule of its own: the schedule prints as on screen."}
+    ]
+  },
+  "keyboard": [
+    {"keys": "Tab", "action": "Moves through previous, Today and next, the view buttons, the calendar region when it overflows, and each event's actions."},
+    {"keys": "Enter or Space", "action": "Activates the focused button: navigation requests one date change, a view button one view change, a month more action drills that day into day view."},
+    {"keys": "Arrow keys, Home, End", "action": "Scroll the calendar region when it overflows; the region takes no focus otherwise."},
+    {"keys": "Tab inside a dialog", "action": "Stays inside the open editor or occurrence-or-series dialog."},
+    {"keys": "Escape", "action": "Closes the editor or the occurrence-or-series dialog without a request, and focus returns to the control that opened it."}
+  ],
+  "usage": "scheduler.views-state"
+}

@@ -25,3 +25,14 @@ export function observeKeys(panel,menu,callback,trigger){const id=nextId++;const
 const claims=new WeakMap()
 export function disposeKeys(id){const entry=keys.get(id);if(entry){document.removeEventListener('keydown',entry.handler);entry.panel.removeEventListener('keydown',entry.mark)}keys.delete(id)}
 export function focus(element){element?.focus()}
+// The open surface sits in the top layer at fixed coordinates: the placement and alignment rules
+// against the trigger, then clamped 8px inside the viewport, as the Tooltip clamps its bubble.
+// Must match positionSurface in the React lane (fixture user-menu.viewport-contained).
+const margin=8
+function position(trigger,surface,viewport,placement,alignment,rtl){const left=alignment==='center'?trigger.left+(trigger.right-trigger.left-surface.width)/2:(alignment==='inline-start')!==rtl?trigger.left:trigger.right-surface.width;const top=placement==='top'?trigger.top-margin-surface.height:trigger.bottom+margin;const clamp=(start,size,limit)=>Math.max(margin,Math.min(start,limit-margin-size));return{left:clamp(left,surface.width,viewport.width),top:clamp(top,surface.height,viewport.height)}}
+// Shows the surface as a manual popover (no ancestor's overflow clips the top layer) and keeps it placed
+// while open: on scroll, resize, a change of the surface's size, and a change of its placement or alignment
+// (re-rendered as data attributes). The closing render removes the surface, which takes it out of the top layer.
+const placed=new Map()
+export function place(surface,trigger){const id=nextId++;surface.showPopover?.();const update=()=>{const{width,height}=surface.getBoundingClientRect();const root=document.documentElement;const p=position(trigger.getBoundingClientRect(),{width,height},{width:root.clientWidth,height:root.clientHeight},surface.dataset.placement,surface.dataset.alignment,getComputedStyle(trigger).direction==='rtl');surface.style.left=`${p.left}px`;surface.style.top=`${p.top}px`};update();window.addEventListener('scroll',update,true);window.addEventListener('resize',update);const sized=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(update);sized?.observe(surface);const rules=new MutationObserver(update);rules.observe(surface,{attributeFilter:['data-placement','data-alignment']});placed.set(id,{update,sized,rules});return id}
+export function unplace(id){const entry=placed.get(id);if(entry){window.removeEventListener('scroll',entry.update,true);window.removeEventListener('resize',entry.update);entry.sized?.disconnect();entry.rules.disconnect()}placed.delete(id)}
