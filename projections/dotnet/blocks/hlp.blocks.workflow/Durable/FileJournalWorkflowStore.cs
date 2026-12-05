@@ -1,6 +1,8 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -227,7 +229,6 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
                 ["task"] = "/" + step.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal),
                 [failed ? "faultedAt" : "completedAt"] = Format(now),
                 ["outcomeType"] = eventType,
-                ["outcome"] = JsonNode.Parse(eventDataJson),
             };
             if (nextStatus is WorkflowStatus.Completed or WorkflowStatus.Failed)
                 data["workflowStatus"] = failed ? "faulted" : "completed";
@@ -236,13 +237,42 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
             var dto = new AdvanceDto(
                 key.InstanceId, key.Iteration, key.Step, key.Value,
                 unitOfWork.Staged.ToArray(), resultJson,
-                new EventDto(key.InstanceId, seq, step, failed ? "TaskFaulted" : "TaskCompleted", data.ToJsonString(), Format(now)),
+                new EventDto(key.InstanceId, seq, step, failed ? "TaskFaulted" : "TaskCompleted", WriteAdvanceData(data, eventDataJson), Format(now)),
                 nextStep, (int)nextStatus, Format(now));
             await AppendAsync(JournalRecordType.Advanced, dto, ct).ConfigureAwait(false);
             ApplyAdvance(dto);
             return true;
         }
         finally { _gate.Release(); }
+    }
+
+    private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
+
+    private string WriteAdvanceData(JsonObject fields, string outcome)
+    {
+        // Previously the journal retained this JSON as an opaque string. Validate the raw
+        // value without introducing the default nesting limit or traversing a nested DOM.
+        if (StrictUtf8.GetByteCount(outcome) > _options.MaximumFrameBytes)
+            throw new InvalidOperationException("The workflow journal record exceeds its configured bound.");
+        var raw = StrictUtf8.GetBytes(outcome);
+        var reader = new Utf8JsonReader(raw, new JsonReaderOptions { MaxDepth = Math.Max(1, raw.Length) });
+        if (!reader.Read()) throw new JsonException("The workflow outcome must contain a JSON value.");
+        while (reader.Read()) { }
+
+        var buffer = new ArrayBufferWriter<byte>();
+        using var writer = new Utf8JsonWriter(buffer);
+        writer.WriteStartObject();
+        foreach (var field in fields)
+        {
+            writer.WritePropertyName(field.Key);
+            if (field.Value is null) writer.WriteNullValue();
+            else field.Value.WriteTo(writer);
+        }
+        writer.WritePropertyName("outcome");
+        writer.WriteRawValue(raw, skipInputValidation: true); // Validated by the bounded reader above.
+        writer.WriteEndObject();
+        writer.Flush();
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
     /// <inheritdoc />

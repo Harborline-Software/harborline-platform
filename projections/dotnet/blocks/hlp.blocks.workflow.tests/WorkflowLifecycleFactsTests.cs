@@ -157,6 +157,50 @@ public sealed class WorkflowLifecycleFactsTests
         Assert.NotEqual(events[0].Id, events[1].Id);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(64)]
+    [InlineData(65)]
+    public async Task Opaque_outcome_survives_reopen_without_entering_the_projection(int depth)
+    {
+        var outcome = new string('[', depth) + "0" + new string(']', depth);
+        using var fixture = new FileJournalWorkflowStoreTests.JournalFixture();
+        using (var store = fixture.Open(new FixedClock()))
+        {
+            await store.CreateInstanceAsync(Instance());
+            await store.AdvanceAsync(new("run", 0, "A"), null, "{}", "Outcome", outcome, "B", WorkflowStatus.Completed);
+        }
+
+        using var reopened = fixture.Open();
+        var fact = (await reopened.EventsAsync("run"))[1];
+        using var data = JsonDocument.Parse(fact.DataJson, new JsonDocumentOptions { MaxDepth = depth + 1 });
+        Assert.Equal(outcome, data.RootElement.GetProperty("outcome").GetRawText());
+        var events = WorkflowLifecycleProjection.Map(fact, new("journal", "tenant"));
+        Assert.Equal(2, events.Count);
+        Assert.All(events, e => Assert.False(e.Data.TryGetProperty("outcome", out _)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[true")]
+    [InlineData("true false")]
+    public async Task Malformed_outcome_leaves_no_advance_frame(string outcome)
+    {
+        using var fixture = new FileJournalWorkflowStoreTests.JournalFixture();
+        using (var store = fixture.Open(new FixedClock()))
+        {
+            await store.CreateInstanceAsync(Instance());
+            var key = new WorkflowStepKey("run", 0, "A");
+            await Assert.ThrowsAnyAsync<JsonException>(() =>
+                store.AdvanceAsync(key, null, "{}", "Outcome", outcome, "B", WorkflowStatus.Completed));
+
+            AssertStarted(Assert.Single(await store.EventsAsync("run")));
+            Assert.Null(await store.FindStepResultAsync(key));
+            Assert.Equal(WorkflowStatus.Running, (await store.LoadAsync("run"))!.Status);
+        }
+        Assert.Single(Frames(fixture.JournalPath));
+    }
+
     [Fact]
     public async Task Legacy_history_stays_missing_while_new_frames_use_version_two()
     {
