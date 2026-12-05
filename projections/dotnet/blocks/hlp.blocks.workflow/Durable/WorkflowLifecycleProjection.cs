@@ -97,7 +97,7 @@ public static class WorkflowLifecycleProjection
             RequireString(definition, "name");
             RequireString(definition, "namespace");
             RequireString(definition, "version");
-            if (!Matches(definition["version"]!.GetValue<string>(), SemanticVersion))
+            if (!IsCanonicalDefinitionVersion(definition["version"]!.GetValue<string>()))
                 throw new WorkflowLifecycleMappingException("Workflow start history requires a semantic definition version.");
         }
         if (entry.EventType is "WorkflowFaulted" or "TaskFaulted")
@@ -151,6 +151,9 @@ public static class WorkflowLifecycleProjection
 
     // SemVer 2.0.0, as the CNCF Serverless Workflow v1.0.0 schema pins document.version; [0-9] and \z keep Unicode digits and a trailing newline out.
     private const string SemanticVersion = @"\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?\z";
+
+    internal static bool IsCanonicalDefinitionVersion(string? version)
+        => version is not null && Matches(version, SemanticVersion);
 
     // RFC 6901 section 3: each reference token is "/" then unescaped characters or "~0" / "~1".
     private const string JsonPointer = @"\A(?:/(?:[^~/]|~[01])*)*\z";

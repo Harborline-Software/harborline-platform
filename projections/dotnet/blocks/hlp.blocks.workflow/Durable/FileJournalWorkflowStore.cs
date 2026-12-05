@@ -139,6 +139,8 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
         try
         {
             var created = Clone(instance);
+            if (!WorkflowLifecycleProjection.IsCanonicalDefinitionVersion(created.DefinitionVersion))
+                throw new ArgumentException("The workflow definition version must be canonical SemVer 2.0.0.", nameof(instance));
             if (_instances.ContainsKey(created.Id))
                 throw new InvalidOperationException($"A workflow instance '{created.Id}' already exists (instances are create-once).");
             var fact = new EventDto(created.Id, 1, created.CurrentStep, "WorkflowStarted",

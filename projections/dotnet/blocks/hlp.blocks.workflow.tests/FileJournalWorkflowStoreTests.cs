@@ -236,7 +236,7 @@ public sealed class FileJournalWorkflowStoreTests
         await RunProbeAsync(fixture.JournalPath, "write-crash");
 
         using var restarted = fixture.Open();
-        Assert.Equal("2026-06-23.1", (await restarted.LoadAsync("restart-1"))!.DefinitionVersion);
+        Assert.Equal("1.0.0", (await restarted.LoadAsync("restart-1"))!.DefinitionVersion);
         Assert.Equal("invoice-approval", (await restarted.LoadAsync("restart-1"))!.DefinitionKey);
     }
 
@@ -404,7 +404,7 @@ public sealed class FileJournalWorkflowStoreTests
             Id = id,
             TenantId = tenant,
             DefinitionKey = "invoice-approval",
-            DefinitionVersion = "2026-06-23.1",
+            DefinitionVersion = "1.0.0",
             CurrentStep = "decide",
             Status = WorkflowStatus.Running,
             CreatedAt = DateTimeOffset.UtcNow,

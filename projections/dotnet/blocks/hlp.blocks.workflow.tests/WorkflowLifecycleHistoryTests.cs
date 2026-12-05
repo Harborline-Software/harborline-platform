@@ -18,7 +18,7 @@ public sealed class WorkflowLifecycleJournalReadbackTests
                 IWorkflowStore store = journal;
                 await store.CreateInstanceAsync(new WorkflowInstanceRecord
                 {
-                    Id = "run", TenantId = "tenant", DefinitionKey = "flow", DefinitionVersion = "1",
+                    Id = "run", TenantId = "tenant", DefinitionKey = "flow", DefinitionVersion = "1.0.0",
                     CurrentStep = "step", Status = WorkflowStatus.Running,
                 });
                 await store.AdvanceAsync(new WorkflowStepKey("run", 0, "step"), null, "{}", "Advanced", "{\"principal\":\"user\"}", "next", WorkflowStatus.Running);

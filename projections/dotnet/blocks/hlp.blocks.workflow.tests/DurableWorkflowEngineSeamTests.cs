@@ -651,7 +651,7 @@ public sealed class DurableWorkflowEngineSeamTests
         Assert.Equal("Parked", park.EventType);
         using var basis = JsonDocument.Parse(park.DataJson);
         Assert.Equal("cp-approval-basis", basis.RootElement.GetProperty("kind").GetString());
-        Assert.Equal("2026-06-23.1", basis.RootElement.GetProperty("decision").GetProperty("version").GetString());
+        Assert.Equal("1.0.0", basis.RootElement.GetProperty("decision").GetProperty("version").GetString());
         Assert.Equal("over-5k", basis.RootElement.GetProperty("decision").GetProperty("row").GetString());
     }
 
@@ -671,8 +671,8 @@ public sealed class DurableWorkflowEngineSeamTests
         Assert.Equal(WorkflowDispatchResult.Parked, await dispatcher.DispatchAsync(
             WorkflowTrigger.For(WorkflowTriggerKind.Event, "inst-d7", "decide"), Authorized("inst-d7")));
         // And the exact boundary stays under the strictly-above gate on the pinned version.
-        Assert.Equal(ApprovalDecision.AutoApprove, table.EvaluatePinned("2026-06-23.1", 5000.00m).Decision);
-        Assert.Equal(ApprovalDecision.RequireApproval, table.EvaluatePinned("2026-06-23.1", 5000.01m).Decision);
+        Assert.Equal(ApprovalDecision.AutoApprove, table.EvaluatePinned("1.0.0", 5000.00m).Decision);
+        Assert.Equal(ApprovalDecision.RequireApproval, table.EvaluatePinned("1.0.0", 5000.01m).Decision);
     }
 
     [Fact]
@@ -935,7 +935,7 @@ public sealed class DurableWorkflowEngineSeamTests
 
     private static ThresholdDecisionTableVersion V1() => new()
     {
-        Version = "2026-06-23.1",
+        Version = "1.0.0",
         EffectiveFrom = new DateTimeOffset(2026, 6, 23, 0, 0, 0, TimeSpan.Zero),
         Rows = new[]
         {
@@ -946,7 +946,7 @@ public sealed class DurableWorkflowEngineSeamTests
 
     private static ThresholdDecisionTableVersion V2() => new()
     {
-        Version = "2026-09-01.1",
+        Version = "2.0.0",
         EffectiveFrom = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero),
         Rows = new[]
         {
@@ -965,7 +965,7 @@ public sealed class DurableWorkflowEngineSeamTests
             Id = id,
             TenantId = Tenant,
             DefinitionKey = key,
-            DefinitionVersion = "2026-06-23.1",
+            DefinitionVersion = "1.0.0",
             CurrentStep = step,
             Status = status,
             CreatedAt = DateTimeOffset.UtcNow,

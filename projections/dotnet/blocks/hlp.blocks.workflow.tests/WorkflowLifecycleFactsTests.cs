@@ -14,7 +14,44 @@ public sealed class WorkflowLifecycleFactsTests
     private static readonly DateTimeOffset StartedAt = DateTimeOffset.Parse("2001-02-03T04:05:06Z");
 
     [Fact]
-    public async Task Engine_start_and_each_advance_map_from_reopened_history_alone()
+    public async Task Noncanonical_version_cannot_write_definition()
+    {
+        const string version = "2026-06-23.1";
+        var definitions = new InMemoryWorkflowDefinitionStore();
+        var authored = JsonSerializer.SerializeToElement(new
+        {
+            initialState = "A",
+            states = new[] { new { id = "A", kind = "Terminal" } },
+        });
+        var admission = await Assert.ThrowsAsync<WorkflowAdmissionException>(() =>
+            definitions.RegisterAsync(WorkflowDefinitionWireMapper.ToModel(authored, "tenant", "flow", version), authored).AsTask());
+        Assert.Contains(admission.Result.Violations, v => v.Code == "workflow.admission.invalid_definition_version" && v.Locator == "/version");
+        await Assert.ThrowsAsync<WorkflowDefinitionNotFoundException>(() => definitions.PublishAsync("tenant", "flow", version).AsTask());
+    }
+
+    [Fact]
+    public async Task Noncanonical_version_cannot_write_start_frame()
+    {
+        const string version = "2026-06-23.1";
+        using var fixture = new FileJournalWorkflowStoreTests.JournalFixture();
+        using (var store = fixture.Open())
+        {
+            var instance = Instance();
+            instance.DefinitionVersion = version;
+            await Assert.ThrowsAsync<ArgumentException>(() => ((IWorkflowStore)store).CreateInstanceAsync(instance));
+            Assert.Null(await store.LoadAsync("run"));
+            Assert.Empty(await store.EventsAsync("run"));
+        }
+        Assert.Empty(File.ReadAllBytes(fixture.JournalPath));
+        using var reopened = fixture.Open();
+        Assert.Null(await reopened.LoadAsync("run"));
+        Assert.Empty(await reopened.EventsAsync("run"));
+    }
+
+    [Theory]
+    [InlineData("1.2.3")]
+    [InlineData("1.2.3-rc.1+001")]
+    public async Task Engine_start_and_each_advance_map_from_reopened_history_alone(string version)
     {
         using var fixture = new FileJournalWorkflowStoreTests.JournalFixture();
         using (var store = fixture.Open(new FixedClock()))
@@ -27,9 +64,11 @@ public sealed class WorkflowLifecycleFactsTests
                 triggers = new[] { new { id = "issued", kind = "Event", eventType = "Issued" } },
                 transitions = new[] { new { id = "ab", from = "A", @on = "issued", to = "B" }, new { id = "bc", from = "B", @on = "issued", to = "C" } },
             });
-            await definitions.RegisterAsync(WorkflowDefinitionWireMapper.ToModel(authored, "tenant", "flow", "1.2.3"), authored);
-            await definitions.PublishAsync("tenant", "flow", "1.2.3");
-            await new WorkflowInstanceCreator(definitions, store).CreateAsync(Instance());
+            await definitions.RegisterAsync(WorkflowDefinitionWireMapper.ToModel(authored, "tenant", "flow", version), authored);
+            await definitions.PublishAsync("tenant", "flow", version);
+            var instance = Instance();
+            instance.DefinitionVersion = version;
+            await new WorkflowInstanceCreator(definitions, store).CreateAsync(instance);
             var dispatcher = new WorkflowTriggerDispatcher(store, [new Handler()], definitionStore: definitions);
             var authority = new WorkflowDispatchAuthority("operator", "tenant", "records:write", "record", "run", true);
             Assert.Equal(WorkflowDispatchResult.Advanced, await dispatcher.DispatchAsync(WorkflowTrigger.For(WorkflowTriggerKind.Event, "run", "A"), authority));
@@ -47,6 +86,8 @@ public sealed class WorkflowLifecycleFactsTests
             "io.serverlessworkflow.workflow.started.v1", "io.serverlessworkflow.task.completed.v1",
             "io.serverlessworkflow.task.completed.v1", "io.serverlessworkflow.workflow.completed.v1",
         }, events.Select(e => e.Type));
+        Assert.Equal(version, events[0].Data.GetProperty("definition").GetProperty("version").GetString());
+        Assert.Equal(version, (await reopened.LoadAsync("run"))!.DefinitionVersion);
         Assert.Equal("/A", events[1].Data.GetProperty("task").GetString());
         Assert.Equal("2001-02-03T04:06:00.0000000+00:00", events[1].Data.GetProperty("completedAt").GetString());
         Assert.Equal("/B", events[2].Data.GetProperty("task").GetString());
