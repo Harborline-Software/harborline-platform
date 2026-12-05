@@ -735,5 +735,10 @@
   "navigation.notifications.group.other": "Other",
   "navigation.notifications.group.proposal": "Proposals",
   "navigation.notifications.group.result": "Results",
-  "navigation.notifications.group.system": "System"
+  "navigation.notifications.group.system": "System",
+  "scheduler.agendaWhen": "{date} · {start} – {end}",
+  "scheduler.deleteEventNamed": "Delete event: {title}",
+  "scheduler.eventLabel": "{title}: {start} – {end}",
+  "scheduler.eventLabelWithNote": "{title}: {start} – {end}, {note}",
+  "scheduler.weekRange": "{start} – {end}"
 }

@@ -171,7 +171,14 @@
       return Columns.Where(column => retained.Contains(column.Id)).ToArray();
     }
   }
-  private string ColumnStyle => $"--hl-data-grid-columns:repeat({Math.Max(VisibleColumns.Count, 1)}, minmax(10rem, 1fr))";
+  private string ColumnStyle
+  {
+    get
+    {
+      var count = Math.Max(VisibleColumns.Count, 1);
+      return $"--hl-data-grid-columns:repeat({count}, minmax(10rem, 1fr));--hl-data-grid-column-count:{count}";
+    }
+  }
   // Entries and VisibleEntries are read on the order of one thousand times per render at 10,000
   // rows (the render loop re-evaluates WindowEntries.Count per iteration, TabIndex reads
   // VisibleEntries per cell, CanvasHeight and BoundedStart read it again), so each one is built

@@ -31,6 +31,28 @@ const fixture = (id: string) => {
   return value
 }
 
+// The same canonical form the Blazor lane computes: attributes sorted by name, whitespace-only text dropped,
+// comments dropped, so both lanes compare one literal markup string from the shared fixture.
+function canonicalMarkup(root: Element): string {
+  const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      return text ? escape(text) : ''
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return ''
+    const element = node as Element
+    const tag = element.tagName.toLowerCase()
+    const attributes = [...element.attributes]
+      .map(attribute => [attribute.name, attribute.value] as const)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([name, value]) => ` ${name}="${escape(value)}"`)
+      .join('')
+    return `<${tag}${attributes}>${[...element.childNodes].map(walk).join('')}</${tag}>`
+  }
+  return walk(root)
+}
+
 describe('LoadingState shared fixtures', () => {
   it('loading-state.default', () => {
     const contract = fixture('loading-state.default')
@@ -135,6 +157,15 @@ describe('LoadingState shared fixtures', () => {
       expect(status).toHaveAttribute('data-hl-variant', variant)
       expect(status).toHaveAttribute('aria-live', 'polite')
       expect(status).toHaveTextContent('Loading')
+    }
+  })
+
+  it('loading-state.markup', () => {
+    const contract = fixture('loading-state.markup')
+    for (const variant of contract.input.variants as LoadingStateVariant[]) {
+      const { container, unmount } = render(<LoadingState label={contract.input.label as string} variant={variant} />)
+      expect(canonicalMarkup(container.firstElementChild!)).toBe(contract.expected[variant])
+      unmount()
     }
   })
 })

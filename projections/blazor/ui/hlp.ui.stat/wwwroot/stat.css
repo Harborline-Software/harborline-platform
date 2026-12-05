@@ -1,0 +1,89 @@
+/* hlp.ui.stat: one headline figure with its label, an optional toned caption or change, and an optional trend.
+   Type and spacing follow the DES-0008 Harness v7 prototype's KPI strip (.v7-rmet-v, .v7-kpi-t) and figures (.v7-units-n).
+   Layout comes from grid areas, so the DOM keeps the caller's reading order. */
+.hl-stat {
+  --hl-stat-value-size: 1.625rem;
+  --hl-stat-text-size: 0.8125rem;
+  --hl-stat-trend-size: 4rem;
+  align-items: baseline;
+  color: var(--hl-foreground, CanvasText);
+  column-gap: 0.5rem;
+  display: grid;
+  grid-template-areas: 'value caption' 'label label';
+  grid-template-columns: auto minmax(0, 1fr);
+  min-inline-size: 0;
+  row-gap: 0.25rem;
+}
+
+.hl-stat[data-size='md'] { --hl-stat-value-size: 1.625rem; --hl-stat-text-size: 0.8125rem; --hl-stat-trend-size: 4rem; }
+.hl-stat[data-size='lg'] { --hl-stat-value-size: 2.5rem; --hl-stat-text-size: 0.9375rem; --hl-stat-trend-size: 6rem; }
+
+.hl-stat:has(> .hl-stat__trend) {
+  align-items: center;
+  grid-template-areas: 'value value' 'trend caption' 'label label';
+}
+
+.hl-stat__value {
+  font-size: var(--hl-stat-value-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  grid-area: value;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-stat[data-size='lg'] .hl-stat__value { font-weight: 750; letter-spacing: -0.03em; line-height: 1.05; }
+
+.hl-stat__label {
+  color: var(--hl-muted-foreground, #444);
+  font-size: var(--hl-stat-text-size);
+  grid-area: label;
+  line-height: 1.35;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-stat__caption {
+  align-items: center;
+  color: var(--hl-stat-tone, var(--hl-muted-foreground, #444));
+  display: flex;
+  font-size: var(--hl-stat-text-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  gap: 0.25rem;
+  grid-area: caption;
+  line-height: 1.35;
+  min-inline-size: 0;
+}
+
+.hl-stat__caption[data-tone='success'] { --hl-stat-tone: var(--hl-success, #0a7c3a); }
+.hl-stat__caption[data-tone='warning'] { --hl-stat-tone: var(--hl-warning, #8a5a00); }
+.hl-stat__caption[data-tone='danger'] { --hl-stat-tone: var(--hl-danger, #b42318); }
+
+.hl-stat__icon {
+  block-size: 1em;
+  fill: none;
+  flex: none;
+  inline-size: 1em;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+.hl-stat__trend {
+  align-items: center;
+  display: flex;
+  grid-area: trend;
+  inline-size: var(--hl-stat-trend-size);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.hl-stat__trend > * { flex: 1 1 auto; min-inline-size: 0; }
+
+@media (forced-colors: active) {
+  .hl-stat__caption { color: CanvasText; }
+}

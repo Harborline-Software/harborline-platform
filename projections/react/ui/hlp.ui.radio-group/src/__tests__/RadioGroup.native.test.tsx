@@ -37,6 +37,42 @@ describe('RadioGroup React projection', () => {
     ])
   })
 
+  it('reports reselecting the current option separately from changing it', async () => {
+    const onChange = vi.fn()
+    const onReselect = vi.fn()
+    render(<RadioGroup aria-label="Billing" name="billing" onChange={onChange} onReselect={onReselect} options={options} value="monthly" />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('radio', { name: 'Monthly' }))
+    expect(onReselect).toHaveBeenCalledExactlyOnceWith('monthly')
+    expect(onChange).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('radio', { name: 'Quarterly' }))
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('quarterly')
+    expect(onReselect).toHaveBeenCalledTimes(1)
+    screen.getByRole('radio', { name: 'Monthly' }).focus()
+    await user.keyboard(' ')
+    expect(onReselect).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not report reselection of a disabled option', async () => {
+    const onReselect = vi.fn()
+    render(<RadioGroup aria-label="Billing" disabled name="billing" onChange={vi.fn()} onReselect={onReselect} options={options} value="monthly" />)
+    await userEvent.setup().click(screen.getByRole('radio', { name: 'Monthly' }))
+    expect(onReselect).not.toHaveBeenCalled()
+  })
+
+  it('associates labels and descriptions with unique option IDs', () => {
+    render(<><RadioGroup aria-label="First" name="billing" onChange={vi.fn()} options={options} value="" />
+      <RadioGroup aria-label="Second" name="billing" onChange={vi.fn()} options={options} value="" /></>)
+    const [first, second] = screen.getAllByRole('radio', { name: 'Annual' })
+    expect(first.id).not.toBe('')
+    expect(first.id).not.toBe(second.id)
+    expect(first.closest('label')).toHaveAttribute('for', first.id)
+    expect(first).toHaveAttribute('aria-label', 'Annual')
+    expect(first).toHaveAttribute('aria-describedby', `${first.id}-description`)
+    expect(document.getElementById(`${first.id}-description`)).toHaveTextContent('Billed once a year')
+    expect(screen.getAllByRole('radiogroup')[0]).not.toHaveAttribute('aria-orientation')
+  })
+
   it('uses native radio keyboard behavior through controlled state', async () => {
     function Harness() {
       const [value, setValue] = useState('monthly')

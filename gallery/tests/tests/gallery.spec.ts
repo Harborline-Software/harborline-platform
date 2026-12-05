@@ -593,8 +593,6 @@ const reflowKnownOverflow = new Map<string, number>([
   ['app-shell.actions-endpanel|blazor', 552],
   ['app-layout.dismissal-scroll|react', 454],
   ['app-layout.dismissal-scroll|blazor', 454],
-  ['user-menu.placement-dismissal|react', 37],
-  ['user-menu.placement-dismissal|blazor', 37],
 ])
 
 async function assertReflow(page: Page, scenario: Scenario, projection: string) {
@@ -3217,10 +3215,21 @@ for (const catalog of catalogs) for (const scenario of catalog.scenarios) {
     ])
     if (frozenClock) await pauseClocks([reactPage, blazorPage])
     await Promise.all([prepareScenario(reactPage, scenario), prepareScenario(blazorPage, scenario)])
+    if (scenario.id === 'tabs.rtl-theme') {
+      for (const page of [reactPage, blazorPage]) {
+        expect.soft(await page.getByRole('tab').evaluateAll(tabs => tabs.map(tab => (tab as HTMLElement).tabIndex))).toEqual([0, -1])
+      }
+    }
     if (frozenClock) {
       // Compared as prepared, on the paused clock (ariaFrozenClockScenes); the scans need running time.
       ariaDiffs.push(await assertAriaParity(reactPage, blazorPage, scenario.id))
       await Promise.all([reactPage.clock.resume(), blazorPage.clock.resume()])
+    }
+    if (scenario.id === 'page.with-card') {
+      for (const page of [reactPage, blazorPage]) {
+        await expect(page.locator('.hl-card__title')).toHaveJSProperty('tagName', 'H2')
+        await expect(page.getByRole('heading', { name: 'Inspection summary', level: 2 })).toBeVisible()
+      }
     }
     if (scenario.id === 'data-exchange.from-empty') {
       for (const page of [reactPage, blazorPage]) {
@@ -3318,6 +3327,23 @@ for (const catalog of catalogs) for (const scenario of catalog.scenarios) {
       await assertRuleAuthoringKeyboard(reactPage)
       await assertRuleAuthoringKeyboard(blazorPage)
     }
+    if (scenario.id === 'scheduling-authoring.from-empty') {
+      for (const page of [reactPage, blazorPage]) {
+        await page.getByLabel('Schedule name', {exact: true}).focus()
+        await page.keyboard.type('Inspection')
+        await expect(page.getByLabel('Schedule name', {exact: true})).toHaveValue('Inspection')
+        await page.keyboard.press('Tab')
+        await expect(page.getByLabel('Record type', {exact: true})).toBeFocused()
+        await expect(page.locator('[aria-live="polite"]')).toContainText('Refusal list')
+        await page.getByLabel('Basis', {exact: true}).selectOption('threshold')
+        const threshold = page.getByLabel('Threshold', {exact: true})
+        await threshold.fill('1.5'); await threshold.blur()
+        await threshold.fill('1.50'); await threshold.blur()
+        await expect(threshold).toHaveValue('1.5')
+        await threshold.fill('invalid'); await threshold.blur()
+        await expect(threshold).toHaveValue('invalid')
+      }
+    }
     if (scenario.id === 'select-field.multiple-search') {
       await assertSearchableMultipleScroll(reactPage, 'react')
       await assertSearchableMultipleScroll(blazorPage, 'blazor')
@@ -3357,6 +3383,16 @@ for (const catalog of catalogs) for (const scenario of catalog.scenarios) {
     }
     // Last: the walk changes state by its nature, so it judges the scene every check above left.
     await assertTabWalk(reactPage, blazorPage, scenario, testInfo, { testStarted, ariaDiffs })
+    if (scenario.id === 'tabs.strip') {
+      for (const [lane, page] of [['react', reactPage], ['blazor', blazorPage]] as const) {
+        await page.locator('[data-gallery-probe]').evaluate(element => { element.setAttribute('dir', 'rtl') })
+        await page.getByRole('tab', { name: 'Pilot' }).focus()
+        await page.keyboard.press('ArrowLeft')
+        await expect.soft(page.getByRole('tab', { name: 'Meeting notes' }), `${lane} RTL ArrowLeft`).toBeFocused()
+        await page.keyboard.press('ArrowRight')
+        await expect.soft(page.getByRole('tab', { name: 'Pilot' }), `${lane} RTL ArrowRight`).toBeFocused()
+      }
+    }
     await Promise.all([reactContext.close(), blazorContext.close()])
   })
 }
@@ -4199,5 +4235,17 @@ for (const projection of ['react', 'blazor'] as const) {
     expect(durationMs).toBeLessThanOrEqual(1)
     recordCheck('reducedMotionChecks')
     await context.close()
+  })
+}
+
+for (const projection of ['react', 'blazor'] as const) {
+  test(`${projection} avatar gallery photo portraits load`, async ({ page }) => {
+    const index = projection === 'react' ? await reactIndex(page) : await blazorIndex(page)
+    await openStory(page, projection === 'react' ? reactBase : blazorBase, storyId(index, 'Platform/Avatar', 'Photo'))
+    const portraits = page.locator('[data-gallery-probe] img')
+    await expect(portraits).toHaveCount(4)
+    for (const portrait of await portraits.all()) {
+      await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+    }
   })
 }

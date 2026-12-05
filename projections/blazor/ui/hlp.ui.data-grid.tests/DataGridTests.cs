@@ -106,6 +106,28 @@ public sealed partial class DataGridTests : BunitContext
             var fixtureId = fixture.RootElement.GetProperty("id").GetString();
             Assert.StartsWith("data-grid.", fixtureId);
             if (fixtureId == "data-grid.lazy-children") { await LazyFixtureReplaysEveryStateReplacementAndFocusEntryPoint(); LazyFixtureInterleavesRequestsAndNestedResponses(); StaticAncestorKeepsFirstLoadedRepresentative(); EveryStaticAncestorAggregateFollowsIndependentSourceTraversal(); return; }
+            if (fixtureId == "data-grid.projection-equivalence")
+            {
+                var count = fixture.RootElement.GetProperty("input").GetProperty("alignment").GetProperty("columns").GetInt32();
+                var columns = Enumerable.Range(0, count).Select(index => new DataGridColumn<Row>($"column-{index}", $"Column {index}", row => row.Property, RemovalPriority: count - index)).ToArray();
+                var rows = new[] { new Row("1", "value", "") };
+                var cut = Render<HarborlineDataGrid<Row>>(parameters => parameters
+                    .Add(component => component.Rows, rows).Add(component => component.GetRowId, row => row.Id).Add(component => component.Columns, columns));
+                void Check(int expected)
+                {
+                    foreach (var element in cut.FindAll(".hl-data-grid, .hl-data-grid__row--leaf"))
+                    {
+                        var style = element.GetAttribute("style")!;
+                        Assert.Contains($"--hl-data-grid-column-count:{expected}", style);
+                        Assert.Contains($"--hl-data-grid-columns:repeat({expected}, minmax(10rem, 1fr))", style);
+                    }
+                }
+                Check(5);
+                await cut.InvokeAsync(() => runtime.Module.Callback<HarborlineDataGrid<Row>>().OnResizedAsync(320));
+                Check(2);
+                cut.Render(parameters => parameters.Add(component => component.Columns, Array.Empty<DataGridColumn<Row>>()));
+                Check(1);
+            }
             if (fixtureId == "data-grid.removal-priority-required")
             {
                 var parameter = typeof(DataGridColumn<Row>).GetConstructors().Single().GetParameters()

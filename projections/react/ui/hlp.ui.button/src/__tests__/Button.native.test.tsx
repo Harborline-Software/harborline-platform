@@ -182,6 +182,16 @@ describe('Button', () => {
     expect(screen.getByRole('button')).toHaveClass('my-custom-class')
   })
 
+  it('keeps a consumer className on the button and off the spinner', () => {
+    const { container } = render(
+      <Button loading className="hl-schema-form__submit">
+        Save
+      </Button>,
+    )
+    expect(screen.getByRole('button')).toHaveClass('hl-schema-form__submit')
+    expect(container.querySelector('[data-loader-variant]')).not.toHaveClass('hl-schema-form__submit')
+  })
+
   it('passes through aria-label attribute', () => {
     render(
       <Button aria-label="Close dialog" size="icon">

@@ -1,0 +1,31 @@
+@* T-1317: the Card Blueprint's live specimens, one plate per story (CardBlueprint.stories.razor); the ids match specs/modules/ui/hlp.ui.card/blueprint.json. *@
+<Blueprint ModuleId="hlp.ui.card" Plate="@Plate" Anatomy="@Summary()" States="@States" Variants="@Variants" Containers="@Containers" />
+
+@code {
+  [Parameter, EditorRequired] public string Plate { get; set; } = "A1";
+
+  private static RenderFragment Summary(CardAppearance appearance = CardAppearance.Outlined, CardPadding padding = CardPadding.Medium,
+    CardOrientation orientation = CardOrientation.Vertical, bool separators = false) =>
+    @<HarborlineCard Appearance="appearance" Padding="padding" Orientation="orientation" Separators="separators"><HarborlineCardHeader><HarborlineCardTitle Level="3">Inspection summary</HarborlineCardTitle></HarborlineCardHeader><HarborlineCardContent>Three rooms remain ready for review.</HarborlineCardContent></HarborlineCard>;
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> States =
+  [
+    ("default", Summary()),
+    ("long-content", @<HarborlineCard><HarborlineCardHeader><HarborlineCardTitle Level="3">@("Awaiting third-party structural certification review")</HarborlineCardTitle></HarborlineCardHeader><HarborlineCardContent>@("1,284,905 · Bay 4 <grid C-7> & 8 · Ordnance Survey — Niño Ångström")</HarborlineCardContent></HarborlineCard>),
+    ("dark", @<div class="hl-gallery-scene bp-scene" data-theme="dark">@Summary()</div>),
+  ];
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> Variants =
+  [
+    ("flat", Summary(CardAppearance.Flat)),
+    ("raised", Summary(CardAppearance.Raised)),
+    ("outlined", Summary(CardAppearance.Outlined)),
+    ("elevated", Summary(CardAppearance.Elevated)),
+    ("padding-none", Summary(padding: CardPadding.None)),
+    ("padding-sm", Summary(padding: CardPadding.Small)),
+    ("padding-lg", Summary(padding: CardPadding.Large)),
+    ("horizontal", Summary(orientation: CardOrientation.Horizontal, separators: true)),
+  ];
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> Containers = [("sm", Summary()), ("md", Summary()), ("lg", Summary())];
+}

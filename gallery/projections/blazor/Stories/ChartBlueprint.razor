@@ -1,0 +1,64 @@
+@* T-1317: the Chart Blueprint's live specimens, one plate per story (ChartBlueprint.stories.razor); the ids match
+   specs/modules/ui/hlp.ui.chart/blueprint.json. The definitions are ChartScenario's own, restated so the scenario
+   stories stay as they are. *@
+<HarborlineLocaleProvider Locale="en-US">
+  <Blueprint ModuleId="hlp.ui.chart" Plate="@Plate" Anatomy="@Line()" States="@States" Variants="@Variants" Containers="@Containers" />
+</HarborlineLocaleProvider>
+
+@code {
+  [Parameter, EditorRequired] public string Plate { get; set; } = "A1";
+
+  private static readonly LineChartDefinition Occupancy = new(
+    ["January", "February", "March", "April", "May", "June"],
+    [new("North Pier", [91, 92, null, 94, 95, 96]), new("South Pier", [84, 86, 88, 87, 90, 92])]);
+  private static readonly LineChartDefinition EmptyOccupancy = new([], []);
+  private static readonly DonutChartDefinition DonutDefinition = new(
+    [new("Verified", 34), new("Needs review", 11), new("Awaiting measurement", null), new("Blocked", 4)]);
+  private static readonly IReadOnlyDictionary<string, string> ArabicCatalog = new Dictionary<string, string>
+  {
+    ["charts.chart"] = "مخطط", ["charts.value"] = "القيمة", ["charts.series"] = "السلسلة", ["charts.item"] = "العنصر",
+  };
+
+  private static readonly BarChartDefinition CampusBars = new(
+    ["Riverside Residential Campus", "Elmwood Training Campus", "Kestrel Learning Campus", "Southgate Campus", "Lakeside Campus", "Northfield Campus"],
+    [new("Records", [309, 288, 214, 161, 121, 103])]) { Orientation = ChartBarOrientation.Horizontal };
+  private static readonly SegmentedChartDefinition WorkStatus = new(
+  [
+    new("No work order", 8) { Tone = ChartTone.Danger, Pattern = ChartPattern.Hatched },
+    new("Open", 1) { Tone = ChartTone.Warning, Pattern = ChartPattern.Dotted },
+    new("Not started", 18) { Tone = ChartTone.Neutral },
+    new("In progress", 3) { Tone = ChartTone.Info },
+  ]);
+  private static readonly LineChartDefinition OpenWorkOrders = new(["4 weeks ago", "3 weeks ago", "2 weeks ago", "Last week", "This week"], [new("Open work orders", [61, 58, 64, 57, 52])]);
+
+  private static RenderFragment Line(ChartMotion motion = ChartMotion.Host) =>
+    @<HarborlineChart Definition="@Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Motion="@motion" />;
+
+  private static RenderFragment Donut() =>
+    @<HarborlineChart Definition="@DonutDefinition" AccessibleName="Inspection findings by status" Title="Findings by status" DataSummaryLabel="Ordered findings data" />;
+
+  private static readonly LineChartDefinition Arabic = new(["يناير", "فبراير", "مارس"], [new("مكتمل", [81.5, 88.25, 94.75])]);
+  private static readonly LineChartDefinition Completion = new(["January", "February", "March"], [new("Completed", [81.5, 88.25, 94.75])]);
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> States =
+  [
+    ("default", Line()),
+    ("donut", Donut()),
+    ("empty", @<HarborlineChart Definition="@EmptyOccupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" Empty="No occupancy has been recorded for this period yet." />),
+    ("legend-hidden", @<HarborlineChart Definition="@Occupancy" AccessibleName="Monthly occupancy trend" Title="Monthly occupancy" DataSummaryLabel="Ordered monthly occupancy data" ShowLegend="false" ShowTooltip="false" />),
+    ("rtl", @<div dir="rtl"><HarborlineLocaleProvider Locale="ar-SA" Catalog="@ArabicCatalog"><HarborlineChart Definition="@Arabic" AccessibleName="اتجاه اكتمال الفحص" Title="اكتمال الفحص الشهري" /></HarborlineLocaleProvider></div>),
+    ("dark", @<div class="hl-gallery-scene bp-scene" data-theme="dark">@Line(ChartMotion.Disabled)</div>),
+  ];
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> Variants =
+  [
+    ("line", Line()),
+    ("donut", Donut()),
+    ("single-series", @<HarborlineChart Definition="@Completion" AccessibleName="Inspection completion trend" Title="Inspection completion" />),
+    ("bar", @<HarborlineChart Definition="@CampusBars" AccessibleName="Records by campus" Title="Records by campus" ShowLegend="false" />),
+    ("segmented", @<HarborlineChart Definition="@WorkStatus" AccessibleName="30 records by work status" Title="30 records by work status" />),
+    ("compact", @<div style="block-size:24px;inline-size:72px"><HarborlineChart Definition="@OpenWorkOrders" AccessibleName="Open work orders, last 5 weeks" ShowLegend="false" ShowTooltip="false" Size="ChartSize.Compact" /></div>),
+  ];
+
+  private static readonly IReadOnlyList<(string, RenderFragment)> Containers = [("sm", Line()), ("md", Line()), ("lg", Line())];
+}

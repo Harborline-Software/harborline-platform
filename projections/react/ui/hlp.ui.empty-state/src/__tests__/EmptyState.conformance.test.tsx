@@ -36,6 +36,28 @@ const fixture = (id: string) => {
   return value
 }
 
+// The same canonical form the Blazor lane computes: attributes sorted by name, whitespace-only text dropped,
+// comments dropped, so both lanes compare one literal markup string from the shared fixture.
+function canonicalMarkup(root: Element): string {
+  const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim()
+      return text ? escape(text) : ''
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return ''
+    const element = node as Element
+    const tag = element.tagName.toLowerCase()
+    const attributes = [...element.attributes]
+      .map(attribute => [attribute.name, attribute.value] as const)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([name, value]) => ` ${name}="${escape(value)}"`)
+      .join('')
+    return `<${tag}${attributes}>${[...element.childNodes].map(walk).join('')}</${tag}>`
+  }
+  return walk(root)
+}
+
 describe('EmptyState shared fixtures', () => {
   it.each([
     ['empty-state.informational', 'informational'],
@@ -208,5 +230,18 @@ describe('EmptyState shared fixtures', () => {
       expect(root).not.toHaveAttribute('role')
       expect(root).not.toHaveAttribute('aria-live')
     }
+  })
+
+  it('empty-state.markup', () => {
+    const contract = fixture('empty-state.markup')
+    const { container } = render(
+      <EmptyState
+        variant={contract.input.variant as EmptyStateVariant}
+        title={contract.input.title as string}
+        description={contract.input.description as string}
+        action={{ label: contract.input.label as string, onClick: () => undefined }}
+      />,
+    )
+    expect(canonicalMarkup(container.firstElementChild!)).toBe(contract.expected.canonical)
   })
 })

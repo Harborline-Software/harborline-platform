@@ -44,6 +44,45 @@ public sealed class FormEngineItemTreeTests
     }
 
     [Fact]
+    public async Task RenderAsync_IntentAction_ReachesTheViewWithItsIntentId()
+    {
+        var harness = await BuildAsync((schema, tenant) => Form(schema, tenant, ["top"],
+            [State.FormItem.OfField("top"), State.FormItem.OfAction("preview", new("intent", Text("Preview"), IntentId: "preview"))]));
+
+        var items = Assert.Single((await harness.Engine.RenderAsync(harness.Definition.Id, null)).Sections).Items.Value!;
+
+        var action = Assert.IsType<Contract.ActionFormViewItem>(items[1]).Action;
+        Assert.Equal(Contract.FormActionKind.Intent, action.Kind);
+        Assert.Equal("preview", action.IntentId.Value);
+    }
+
+    // T-1317 G4: the write path takes the engine's accepted candidate, with rule-hidden values pruned.
+    [Fact]
+    public async Task AcceptAsync_PrunesRuleHiddenValues_AndKeepsTheRest()
+    {
+        var harness = await BuildAsync(RuleTreeForm);
+        using var candidate = JsonDocument.Parse("""{"flag":"no","detail":"x","extra":{"kept":true}}""");
+
+        using var accepted = await ((IFormCandidateAcceptance)harness.Engine).AcceptAsync(harness.Definition.Id, candidate);
+
+        Assert.True(accepted.Validation.IsValid);
+        Assert.Equal("""{"flag":"no","extra":{"kept":true}}""", accepted.Candidate.RootElement.GetRawText());
+    }
+
+    [Fact]
+    public async Task AcceptAsync_UnknownForm_RefusesAndReturnsTheCandidateUnchanged()
+    {
+        var harness = await BuildAsync(RuleTreeForm);
+        using var candidate = JsonDocument.Parse("""{"flag":"no"}""");
+
+        using var accepted = await ((IFormCandidateAcceptance)harness.Engine).AcceptAsync(new State.FormDefinitionId("no-such-form"), candidate);
+
+        Assert.False(accepted.Validation.IsValid);
+        Assert.Equal("form.engine.not-found", Assert.Single(accepted.Validation.Errors).Code.Value);
+        Assert.Equal("""{"flag":"no"}""", accepted.Candidate.RootElement.GetRawText());
+    }
+
+    [Fact]
     public async Task RenderAsync_FlatDefinition_LeavesItemsNull()
     {
         var harness = await BuildAsync((schema, tenant) => Form(schema, tenant, ["top"], null));

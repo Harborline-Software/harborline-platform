@@ -1,0 +1,20 @@
+@attribute [Stories("Platform/Waffle Chart")]
+<Stories TComponent="WaffleChartScenario">
+  @foreach (var scenario in Scenarios)
+  {
+    <Story Name="@scenario.Name"><Arguments><Arg For="_ => _.ScenarioId" Value="@scenario.Id" /></Arguments><Template><WaffleChartScenario @attributes="context.Args" /></Template></Story>
+  }
+</Stories>
+
+@code {
+  private static readonly (string Id, string Name)[] Scenarios =
+  [
+    ("waffle-chart.eleven", "11 records"),
+    ("waffle-chart.thirty", "30 records"),
+    ("waffle-chart.eighty-one", "81 records"),
+    ("waffle-chart.unit-scaling", "1,000 records, unit scaled"),
+    ("waffle-chart.card-distribution", "Card distribution counts"),
+    ("waffle-chart.empty", "Empty"),
+    ("waffle-chart.rtl-theme", "RTL and dark theme"),
+  ];
+}
