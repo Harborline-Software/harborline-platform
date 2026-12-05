@@ -63,6 +63,14 @@ public sealed class SchedulerLandmarkTests : BunitContext
         Assert.Equal(["(max-width: 48rem)"], media.Queries);
     }
 
+    // React Scheduler.tsx falls back to agenda only when the view set includes it. Oracle: literal view tokens.
+    [Fact]
+    public void NarrowFallsBackToAgendaOnlyWhenAgendaIsAView()
+    {
+        Assert.Equal("agenda", RenderScheduler(p => p.Add(x => x.Narrow, true)).Find(".hl-scheduler").GetAttribute("data-hl-view"));
+        Assert.Equal("week", RenderScheduler(p => p.Add(x => x.Narrow, true).Add(x => x.DefaultView, SchedulerViewType.Week).Add(x => x.Views, [new SchedulerView(SchedulerViewType.Week)])).Find(".hl-scheduler").GetAttribute("data-hl-view"));
+    }
+
     private sealed class RecordingMedia : IMediaQueryObserver
     {
         public List<string> Queries { get; } = [];

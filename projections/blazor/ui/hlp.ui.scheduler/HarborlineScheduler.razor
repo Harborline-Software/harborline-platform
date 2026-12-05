@@ -120,7 +120,7 @@
   private DateTimeOffset editorStart, editorEnd;
 
   private bool IsNarrow => Narrow ?? observedNarrow;
-  private SchedulerViewType ActiveView => View ?? (!userPickedView && IsNarrow ? SchedulerViewType.Agenda : localView);
+  private SchedulerViewType ActiveView => View ?? (!userPickedView && IsNarrow && EffectiveViews.Any(view => view.Type == SchedulerViewType.Agenda) ? SchedulerViewType.Agenda : localView);
   private DateTimeOffset CurrentDate => SelectedDate ?? localDate;
   private DateTimeOffset EffectiveNow => Now ?? liveNow;
   private SchedulerWorkingHours EffectiveWorkingHours => WorkingHours ?? new(WorkDayStart, WorkDayEnd);
