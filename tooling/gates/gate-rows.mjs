@@ -18,7 +18,7 @@ import {loadRecord, referenceRevision, referenceSurface, reviewVerdict, rollUp} 
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-export function createGateModel(platformRoot) {
+export function createGateModel(platformRoot, {compactRemovedFiles = false} = {}) {
   const read = path => JSON.parse(readFileSync(resolve(platformRoot, path), 'utf8'))
   const gate = existsSync(resolve(platformRoot, 'docs/evidence/phase-4/gate.json'))
     ? read('docs/evidence/phase-4/gate.json')
@@ -350,7 +350,9 @@ export function createGateModel(platformRoot) {
       // what does not exist is a HUMAN verdict, and the tooling will not write one on a human's behalf.
       // So real modules report UNBUILT with an accurate reason, and the veto's propagation is proven by
       // the canary against a synthetic record rather than by a fabricated approval.
-      verdict: ctx => reviewVerdict({record: ctx.designReview, revision: ctx.reviewRevision, surface: ctx.reviewSurface}),
+      verdict: ctx => reviewVerdict({
+        record: ctx.designReview, revision: ctx.reviewRevision, surface: ctx.reviewSurface, compactRemovedFiles,
+      }),
     },
     {
       id: 'assertDesignQuality',
