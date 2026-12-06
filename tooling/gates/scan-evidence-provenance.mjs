@@ -1134,7 +1134,7 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
         && git(sourceRoot, 'status', '--porcelain') === '', 'external verifier differs from current policy')
       if (mode === 'locate') {
         // Bound lookup work to five pages / 500 producer runs; every selected match is still verified.
-        let selected, complete = false, previousId = Infinity
+        let selected, totalCount, complete = false, previousId = Infinity
         const seen = new Set()
         for (let page = 1; page <= 5 && !selected; page++) {
           const runs = api(`repos/${RECEIPT_REPOSITORY}/actions/workflows/verify-gallery-receipt.yml/runs?event=workflow_run&head_sha=${loaded.policy.signerRevision}&per_page=100${page === 1 ? '' : `&page=${page}`}`)
@@ -1144,10 +1144,13 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
           releaseRequire(new Set(runs.workflow_runs.map(run => run?.id)).size === runs.workflow_runs.length
             && runs.workflow_runs.every(run => Number.isSafeInteger(run?.id) && run.id > 0
             && !seen.has(run.id) && run.id < previousId), 'producer pagination changed or repeated')
+          totalCount ??= runs.total_count
+          releaseRequire(runs.total_count === totalCount
+            && runs.workflow_runs.length === Math.min(100, Math.max(0, totalCount - (page - 1) * 100)),
+          'producer run page is incomplete or census changed')
           const ordered = [...runs.workflow_runs].sort((a, b) => b.id - a.id)
           for (const run of ordered) seen.add(run.id)
           complete = page * 100 >= runs.total_count
-          releaseRequire(complete || ordered.length === 100, 'producer run page is incomplete')
           if (ordered.length) previousId = ordered.at(-1).id
           for (const run of ordered) {
             if (run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== loaded.policy.signerRevision

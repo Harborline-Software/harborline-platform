@@ -465,6 +465,13 @@ for (const newerOther of [false, true]) test(newerOther
     const complete = run('locate')
     assert.equal(complete.status, 1)
     assert.equal(complete.stderr, 'release evidence refused: complete producer search found no retained release gate evidence\n')
+    f.routes[endpoint + '&page=2'] = {total_count: 101, workflow_runs: []}
+    writeFixture()
+    const truncated = run('locate')
+    assert.equal(truncated.status, 1)
+    assert.equal(truncated.stderr, 'release evidence refused: current policy, live invocation, signature or exact bytes could not be established\n',
+      'a missing final-page item is not a complete no-match search')
+
     for (let page = 1; page <= 5; page++) f.routes[endpoint + (page === 1 ? '' : `&page=${page}`)] = {
       total_count: 501, workflow_runs: Array.from({length: 100}, (_, i) =>
         ({...producer, id: 10000 - (page - 1) * 100 - i, status: 'in_progress'}))}
