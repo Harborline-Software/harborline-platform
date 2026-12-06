@@ -191,12 +191,19 @@ export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) 
     'tooling/content-kind-export.tests/ContentKindExport.Tests.csproj']
     .filter(path => controlledPaths.has(path))
     .map(path => ({directory: path.slice(0, path.lastIndexOf('/')), project: path.split('/').at(-1).slice(0, -7)}))
+  // Restore owns these inputs. Their authoritative seal lives in the controller, not the subject.
+  const restoreInputs = dotnetProjects.flatMap(({directory, project}) => [
+    'project.assets.json', 'project.nuget.cache', `${project}.csproj.nuget.dgspec.json`,
+    `${project}.csproj.nuget.g.props`, `${project}.csproj.nuget.g.targets`,
+  ].map(file => `${directory}/obj/${file}`))
+  let ownedOutputs = []
   const generatedDotnetOutput = name => !controlledPaths.has(name) && dotnetProjects.some(({directory, project}) => {
-    if (!name.startsWith(`${directory}/obj/`) && !name.startsWith(`${directory}/bin/`)) return false
+    if (restoreInputs.includes(name)) return true
+    const output = name.slice(directory.length + 1)
+    if (!name.startsWith(`${directory}/`) || !/^(?:obj|bin)\/(?:Debug|Release)\/net\d+\.\d+(?:-[\w.-]+)?\//.test(output)) return false
     const file = name.split('/').at(-1)
     return /\.(?:json|cache|txt|editorconfig|dll|pdb|exe|so|dylib|xml|resources)$/.test(file)
-      || [`${project}.csproj.nuget.g.props`, `${project}.csproj.nuget.g.targets`,
-        `${project}.AssemblyInfo.cs`, `${project}.GlobalUsings.g.cs`, `${project}.csproj.BuildWithSkipAnalyzers`,
+      || [`${project}.AssemblyInfo.cs`, `${project}.GlobalUsings.g.cs`, `${project}.csproj.BuildWithSkipAnalyzers`,
         `${project}.csproj.CopyComplete`, project, 'apphost'].includes(file)
       || (file.startsWith(`${project.slice(0, 8)}.`) && /^[^.]+\.[A-F0-9]{8}\.Up2Date$/.test(file))
       || /^\.NETCoreApp,Version=v\d+\.\d+\.AssemblyAttributes\.cs$/.test(file)
@@ -222,11 +229,22 @@ export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) 
       orchestrationAssert(orchestrationDigest(readFileSync(resolve(repositoryRoot, file.path))) === file.sha256,
         `runtime input changed: ${file.path}`)
     }
+    return names.filter(generatedDotnetOutput).sort().map(name =>
+      [name, orchestrationDigest(readFileSync(resolve(repositoryRoot, name)))])
   }
   return (...args) => {
-    check() // Immediately before each helper/config consumer executes, including restore.
+    const id = args[1]?.id
+    const before = check()
+    if (id) orchestrationAssert(JSON.stringify(before) === JSON.stringify(ownedOutputs), 'generated SDK outputs changed before consumption')
     const result = execute(...args)
-    check() // A mutating step cannot supply a PASS or hand off to the next helper.
+    const after = check()
+    if (id) {
+      const owns = ([name]) => id === 'dotnet-restore' ? restoreInputs.includes(name)
+        : id === 'build' && !restoreInputs.includes(name)
+      orchestrationAssert(JSON.stringify(after.filter(row => !owns(row))) === JSON.stringify(ownedOutputs.filter(row => !owns(row))),
+        'generated SDK outputs changed outside owning step')
+      ownedOutputs = after
+    }
     return result
   }
 }
@@ -265,7 +283,7 @@ export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = control
         })
         if (result.error) return {result}
         return {result, outcome: evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})}
-      }),
+      }, {id}),
     })
     reports.set(id, report)
     return report

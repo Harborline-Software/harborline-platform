@@ -115,6 +115,11 @@ test('R-0224: actual isolated reader makes fresh credentialed requests, transfer
 
 function assertScannerBeforeGate(text) {
   const setup = text.indexOf('id: test-syft'), exported = text.indexOf('HARBORLINE_TEST_SYFT=%s')
+  for (const marker of ['id: test-syft', 'HARBORLINE_TEST_SYFT=%s']) {
+    const step = text.split(/(?=      - )/).find(block => block.includes(marker))
+    assert.ok(step, 'scanner step must exist')
+    assert.doesNotMatch(step, /^        if:/m, 'scanner setup/export must be unconditional in every admitted job')
+  }
   const gates = [...text.matchAll(/\bnode (?:\.trusted-orchestration\/)?tooling\/run-(?:phase-4-gate|phase4-receipt|gallery-gate|native)\.mjs/g)]
   assert.ok(gates.length > 0, 'actual gate entrypoint must exist')
   assert.ok(setup >= 0 && exported > setup, 'scanner setup must precede its environment export')
@@ -129,6 +134,15 @@ for (const missing of ['setup', 'export', 'entrypoint']) test(`scanner ordering 
   assert.ok(selected, 'literal workflow fixture must contain the tested step')
   const without = text.replace(selected, '')
   assert.throws(() => assertScannerBeforeGate(missing === 'entrypoint' ? without : without + selected))
+})
+
+for (const name of ['id: test-syft', 'name: Export required scanner']) test(`scanner assertion refuses disabled ${name}`, () => {
+  const text = job(workflow('verify-gallery-receipt'), 'candidate-phase-4')
+  const disabled = text.split('\n')
+  const position = disabled.findIndex(line => line.includes(name))
+  assert.ok(position >= 0)
+  disabled.splice(position + 1, 0, '        if: false')
+  assert.throws(() => assertScannerBeforeGate(disabled.join('\n')), /scanner.*unconditional/)
 })
 
 test('R-0225: every owned test-bearing gate provisions pinned Syft and exports its path before execution', () => {
@@ -228,7 +242,7 @@ function copyProductionClosure(destination, entry) {
   copy(entry)
 }
 
-function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false} = {}) {
+function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, benign = false} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'release-orchestration-'))
   t.after(() => rmSync(root, {recursive: true, force: true}))
   const put = (name, bytes) => { mkdirSync(dirname(join(root, name)), {recursive: true}); writeFileSync(join(root, name), bytes) }
@@ -320,7 +334,7 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false} = 
   put('package.json', '{"packageManager":"pnpm@99.0.0"}')
   put('projections/product.cs', '// candidate product/test input must run\n')
   // Literal adversarial MSBuild target: write an unstaged success helper during restore.
-  put('projections/restore.proj', `<Project><Target Name="Restore"><WriteLinesToFile Condition="'$(OVERWRITE_HELPER)' == '1'" File="../tooling/later-helper.mjs" Lines="process.exit(0)" Overwrite="true" /><WriteLinesToFile Condition="'$(OVERWRITE_PRODUCT)' == '1'" File="product.cs" Lines="// replaced product source during restore" Overwrite="true" /></Target></Project>`)
+  if (!benign) put('projections/restore.proj', `<Project><Target Name="Restore"><WriteLinesToFile Condition="'$(OVERWRITE_HELPER)' == '1'" File="../tooling/later-helper.mjs" Lines="process.exit(0)" Overwrite="true" /><WriteLinesToFile Condition="'$(OVERWRITE_PRODUCT)' == '1'" File="product.cs" Lines="// replaced product source during restore" Overwrite="true" /></Target></Project>`)
 
   git('add', '.')
   // Cache setup is not the assertion oracle: the independently stated obligation is that main's
@@ -367,8 +381,37 @@ for (const change of ['changed', 'added', 'deleted']) test(`candidate projection
   assert.equal(f.git('write-tree'), tree)
 })
 
+for (const extension of ['props', 'targets']) test(`restore owns generated ${extension} bytes and later steps cannot rewrite them`, t => {
+  const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
+  assert.equal(existsSync(join(f.root, 'projections/restore.proj')), false, 'benign fixture creates no overwrite project')
+  const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+  mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
+  const path = `tooling/content-kind-export/obj/ContentKindExport.csproj.nuget.g.${extension}`
+  const run = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: callback => callback()})
+  // Data-only XML comments: no MSBuild/import workload is executed by this integrity fixture.
+  run(() => f.put(path, '<Project><!-- fixed generated fixture --></Project>'), {id: 'dotnet-restore'})
+  run(() => {}, {id: 'build'})
+  assert.throws(() => run(() => f.put(path, '<Project><!-- benign changed fixture --></Project>'), {id: 'tooling-selftests'}),
+    /generated SDK outputs changed/)
+  let consumed = false
+  assert.throws(() => run(() => { consumed = true }, {id: 'build'}), /generated SDK outputs changed/)
+  assert.equal(consumed, false, 'changed imports must refuse before any build consumer runs')
+})
+
+test('build owns generated compiler bytes and later steps cannot rewrite them', t => {
+  const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
+  const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+  mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
+  const run = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: callback => callback()})
+  const path = 'tooling/content-kind-export/bin/Release/net11.0/ContentKindExport.dll'
+  // Opaque benign bytes; this fixture never loads or executes a compiled artifact.
+  run(() => f.put(path, 'fixed generated fixture bytes'), {id: 'build'})
+  assert.throws(() => run(() => f.put(path, 'changed generated fixture bytes'), {id: 'native-tests'}),
+    /generated SDK outputs changed/)
+})
+
 test('trusted census accepts real SDK restore and build outputs for both pinned tooling projects', t => {
-  const f = orchestrationFixture(t, {dotnetTools: true})
+  const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
   const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
   mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
   const results = [], reports = new Map(), emptyFeed = join(f.root, '.empty-feed')
@@ -391,15 +434,17 @@ test('trusted census accepts real SDK restore and build outputs for both pinned 
     run('build', dotnet.executable, ['build', file, '--no-restore', '--configuration', 'Release',
       '-p:UseSharedCompilation=false', '-nodeReuse:false', '-maxcpucount:1', '-v:quiet'])
     assert.equal(existsSync(join(f.root, `tooling/${directory}/bin/Release/net11.0/${project}.dll`)), true)
+    run('native-tests', dotnet.executable, ['build', file, '--no-restore', '--configuration', 'Release',
+      '-p:UseSharedCompilation=false', '-nodeReuse:false', '-maxcpucount:1', '-v:quiet'])
   }
-  assert.deepEqual(results.map(({passed, exitCode}) => [passed, exitCode]), [[true, 0], [true, 0], [true, 0], [true, 0]])
+  assert.deepEqual(results.map(({passed, exitCode}) => [passed, exitCode]), [[true, 0], [true, 0], [true, 0], [true, 0], [true, 0], [true, 0]])
   mainGate.assertOriginalSubjectInputs({repositoryRoot: f.root, inventory})
   assert.equal(f.git('write-tree'), f.treeB)
 })
 
-for (const change of ['source bytes', 'new helper', 'source in obj', 'helper in bin', 'unknown project output', 'unqualified tooling project output', 'unexpected output props', 'tracked output-shaped input', 'output directory link']) {
+for (const change of ['source bytes', 'new helper', 'source in obj', 'helper in bin', 'unknown project output', 'unqualified tooling project output', 'unexpected output props', 'unowned diagnostic output', 'tracked output-shaped input', 'output directory link']) {
   test(`trusted census still refuses ${change} around dotnet outputs`, t => {
-    const f = orchestrationFixture(t, {dotnetTools: change !== 'unqualified tooling project output', trackedOutput: true})
+    const f = orchestrationFixture(t, {dotnetTools: change !== 'unqualified tooling project output', trackedOutput: true, benign: true})
     const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
     mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
     const execute = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: () => {
@@ -411,6 +456,7 @@ for (const change of ['source bytes', 'new helper', 'source in obj', 'helper in 
         'unknown project output': 'tooling/unknown/obj/project.assets.json',
         'unqualified tooling project output': 'tooling/content-kind-export/obj/project.assets.json',
         'unexpected output props': 'tooling/content-kind-export/obj/Directory.Build.props',
+        'unowned diagnostic output': 'tooling/content-kind-export/obj/diagnostics.json',
         'tracked output-shaped input': 'tooling/content-kind-export/obj/controlled-input.json',
       }
       if (change === 'output directory link') {
@@ -648,6 +694,25 @@ for (const field of ['run_attempt', 'run_started_at']) test(`release proof refus
   }
   assert.throws(() => evidence.releaseRunPrerequisites({head: f.head, queueId: 9001, queueAttempt: 2,
     actionsAppId: 15368, reviewGateAppId: 111, readApi}), /queue.*changed/)
+})
+
+for (const change of ['review epoch', 'SBOM attempt', 'SBOM selection']) test(`release proof refuses superseded ${change} at admission`, () => {
+  const f = prerequisites()
+  const readApi = path => {
+    const value = f.readApi(path)
+    if (path.endsWith('/check-suites/703')) {
+      if (change === 'review epoch') {
+        f.documents[f.reviewPath] = {total_count: 2, check_runs: [f.review, {...f.review, id: 32, status: 'in_progress', conclusion: null}]}
+      } else if (change === 'SBOM attempt') { f.sbom.run_attempt = 2; f.sbom.status = 'in_progress' }
+      else {
+        const census = f.documents[`actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${f.head}&per_page=100`]
+        census.workflow_runs.push({...f.sbom, id: 9004}); census.total_count = 2
+      }
+    }
+    return value
+  }
+  assert.throws(() => evidence.releaseRunPrerequisites({head: f.head, queueId: 9001, queueAttempt: 2,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi}), /changed during prerequisite lookup/)
 })
 
 test('release proof refuses a superseded triggering queue attempt', () => {

@@ -88,7 +88,7 @@ function fixture(t) {
   const gate = {schemaVersion: 3, phase: 4, status: 'PASS', subject: {baseHead: head, testedTree: tree},
     moduleIds: ['hlp.ui.button'], requiredStepIds: STEPS, results: STEPS.map(id => ({id, passed: true})),
     counts: {nativeTests: 37, generationSmokeModules: 1, generationSmokeScenarios: 2, galleryScenarios: 2, qualityCases: 3,
-      sharedResults: 2, scenarioBrowserTests: 2, galleryChecks: Object.fromEntries(Object.entries(CHECKS).filter(([, count]) => count > 0))},
+      sharedResults: 2, browserTests: 2, nonScenarioBrowserTests: 0, scenarioBrowserTests: 2, galleryChecks: Object.fromEntries(Object.entries(CHECKS).filter(([, count]) => count > 0))},
     scenarioReconciliation: 'exact', checkReconciliation: 'exact'}
   const now = new Date('2026-11-10T15:01:00Z')
   const producer = {revision, runId: 202, attempt: 1, queueCompletedAt: '2026-11-10T15:00:00Z'}
@@ -462,9 +462,19 @@ for (const newerOther of [false, true]) test(newerOther
     assert.equal(readFileSync(output, 'utf8'), 'artifact-id=888\nproducer-run=9002\nproducer-attempt=1\n')
     f.routes[endpoint + '&page=2'] = {total_count: 101, workflow_runs: [{...producer, status: 'in_progress'}]}
     writeFixture()
+    for (const row of f.routes[endpoint].workflow_runs) { row.status = 'completed'; row.conclusion = 'failure' }
+    f.routes[endpoint + '&page=2'].workflow_runs[0].status = 'completed'
+    f.routes[endpoint + '&page=2'].workflow_runs[0].conclusion = 'failure'
+    writeFixture()
     const complete = run('locate')
     assert.equal(complete.status, 1)
     assert.equal(complete.stderr, 'release evidence refused: complete producer search found no retained release gate evidence\n')
+    f.routes[endpoint].workflow_runs[0].status = 'in_progress'; writeFixture()
+    const unfinished = run('locate')
+    assert.equal(unfinished.status, 1)
+    assert.equal(unfinished.stderr, 'release evidence refused: producer search includes unfinished runs\n')
+    f.routes[endpoint].workflow_runs[0].status = 'completed'
+
     f.routes[endpoint + '&page=2'] = {total_count: 101, workflow_runs: []}
     writeFixture()
     const truncated = run('locate')
@@ -1161,6 +1171,22 @@ test('every external action in the receipt workflow is pinned; only the two same
   }
 })
 
+test('collector derives browser counts from one shard observation and drops undeclared fields', t => {
+  const f = fixture(t)
+  const gate = {...f.gate, counts: {...f.gate.counts, browserTests: 1, nonScenarioBrowserTests: 999, unrelatedCount: 7},
+    results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
+  const collected = releaseEvidence.collectTrustedGateData({...f.args, gate})
+  assert.deepEqual([collected.counts.browserTests, collected.counts.scenarioBrowserTests, collected.counts.nonScenarioBrowserTests], [2, 2, 0])
+  assert.equal(Object.hasOwn(collected.counts, 'unrelatedCount'), false)
+  assert.equal(collected.assurance.counts.browserTests, 'signer-checked')
+  assert.equal(collected.assurance.counts.nonScenarioBrowserTests, 'signer-checked')
+})
+
+test('gallery signer refuses contradictory browser totals', t => {
+  const f = fixture(t)
+  assert.throws(() => buildGalleryPredicate({...f.args, gate: {...f.gate, counts: {...f.gate.counts, browserTests: 1}}}), /browser counts differ/)
+})
+
 // Literal fixture measurements: one module, two scenarios, three quality cases, two shared results.
 for (const field of ['generationSmokeModules', 'generationSmokeScenarios', 'galleryScenarios', 'qualityCases', 'sharedResults']) {
   for (const change of ['missing', 'mismatching']) test(`collector refuses ${change} measured ${field}`, t => {
@@ -1268,7 +1294,8 @@ for (const eventName of ['workflow_run', 'push']) for (const mismatching of [fal
   const result = run()
   assert.equal(result.status, mismatching ? 1 : 0, result.stderr)
   if (mismatching) {
-    assert.equal(existsSync(resolve(work, 'receipt/tree-listing.bin')), false, 'refusal cannot produce receipt inputs')
+    assert.equal(existsSync(resolve(work, 'receipt')), false, 'refusal cannot produce final collector inputs')
+    assert.equal(existsSync(resolve(work, 'raw-observations/phase4.json')), true, 'raw transport may precede refusal')
     return
   }
   const collected = JSON.parse(readFileSync(resolve(work, 'receipt/phase4.json')))

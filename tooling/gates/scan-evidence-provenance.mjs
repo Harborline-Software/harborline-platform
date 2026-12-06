@@ -276,7 +276,10 @@ export function collectTrustedGateData({root, head, gate, shards, producer}) {
     designReview: gate.designReview,
     expectedCounts: {generationSmokeModules: scope.generationSmokeModules, generationSmokeScenarios: scope.scenarios.length,
       galleryScenarios: scope.scenarios.length, qualityCases: scope.qualityCases, sharedResults: scope.sharedResults},
-    counts: {...gate.counts,
+    counts: {nativeTests: gate.counts.nativeTests, generationSmokeModules: gate.counts.generationSmokeModules,
+      generationSmokeScenarios: gate.counts.generationSmokeScenarios, galleryScenarios: gate.counts.galleryScenarios,
+      qualityCases: gate.counts.qualityCases, sharedResults: gate.counts.sharedResults,
+      browserTests: reconciled.observation.browserTests, nonScenarioBrowserTests: reconciled.observation.nonScenarioBrowserTests,
       scenarioBrowserTests: reconciled.observation.scenarioBrowserTests, galleryChecks: reconciled.observation.checks},
     invariants: {expectedSharedResults: scope.sharedResults, expectedGenerationSmokeModules: scope.generationSmokeModules},
     scenarioReconciliation: 'exact', checkReconciliation: 'exact',
@@ -285,6 +288,7 @@ export function collectTrustedGateData({root, head, gate, shards, producer}) {
       expectedCounts: 'signer-checked',
       counts: {nativeTests: 'run-reported', generationSmokeModules: 'run-reported', generationSmokeScenarios: 'run-reported',
         galleryScenarios: 'run-reported', qualityCases: 'run-reported', sharedResults: 'run-reported',
+        browserTests: 'signer-checked', nonScenarioBrowserTests: 'signer-checked',
         scenarioBrowserTests: 'signer-checked', galleryChecks: 'signer-checked'},
       scenarioReconciliation: 'signer-checked', checkReconciliation: 'signer-checked'}}
 }
@@ -302,6 +306,8 @@ export function buildGalleryPredicate({root, head, queue, producer, gate, shards
   requireThat(shards.every(shard => shard.provenance?.sourceHead === head
     && String(shard.provenance.runId) === String(producer.runId)), 'shard invocation differs')
   const reconciled = reconcileReceiptShards(shards, scope.scenarios, GALLERY_STEPS, scope.allowedSkippedIds)
+  requireThat(['browserTests', 'scenarioBrowserTests', 'nonScenarioBrowserTests']
+    .every(field => gate.counts[field] === reconciled.observation[field]), 'shard and phase-4 browser counts differ')
   requireThat(reconcileChecks(reconciled.observation.checks, scope.expectedChecks) === 'exact'
     && isDeepStrictEqual(reconciled.observation.checks, gate.counts.galleryChecks), 'shard and phase-4 check counts differ')
   requireThat(OBJECT_ID.test(producer.revision) && Number.isSafeInteger(producer.runId)
@@ -400,20 +406,26 @@ export function releaseRunPrerequisites({head, queueId, queueAttempt, actionsApp
     'triggering queue attempt is not current')
   const queue = checkRun(queueRun, queueId, 'verify',
     ['phase-4-gate', ...[1, 2, 3, 4, 5, 6].map(i => `gallery-shard (${i})`), 'gallery-collect', 'verify'])
-  const listing = read(`actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${head}&per_page=100`)
-  require(Array.isArray(listing?.workflow_runs) && listing.total_count === listing.workflow_runs.length
-    && listing.total_count > 0 && listing.total_count <= 100, 'missing or incomplete SBOM run inventory')
-  require(listing.workflow_runs.every(run => Number.isSafeInteger(run.id) && run.id > 0), 'invalid SBOM run identity')
-  const sbomId = Math.max(...listing.workflow_runs.map(run => run.id))
-  const sbom = checkRun(read(`actions/runs/${sbomId}`), sbomId, 'license-sbom', ['sbom'])
-  const reviews = read(`commits/${head}/check-runs?check_name=review-gate&filter=all&per_page=100`)
-  require(Array.isArray(reviews?.check_runs) && reviews.total_count === reviews.check_runs.length
-    && reviews.total_count <= 100, 'incomplete review-gate inventory')
-  const candidates = reviews.check_runs.filter(check => check?.app?.id === reviewGateAppId)
-  require(candidates.length > 0 && candidates.every(check => Number.isSafeInteger(check.id) && check.id > 0)
-    && new Set(candidates.map(check => check.id)).size === candidates.length, 'missing or ambiguous review-gate proof')
-  // Include pending/failed checks: an older App PASS cannot survive a newer review epoch.
-  const selected = candidates.reduce((latest, check) => check.id > latest.id ? check : latest)
+  const selectSbom = () => {
+    const listing = read(`actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${head}&per_page=100`)
+    require(Array.isArray(listing?.workflow_runs) && listing.total_count === listing.workflow_runs.length
+      && listing.total_count > 0 && listing.total_count <= 100, 'missing or incomplete SBOM run inventory')
+    require(listing.workflow_runs.every(run => Number.isSafeInteger(run.id) && run.id > 0), 'invalid SBOM run identity')
+    return Math.max(...listing.workflow_runs.map(run => run.id))
+  }
+  const sbomId = selectSbom(), sbomRun = read(`actions/runs/${sbomId}`)
+  const sbom = checkRun(sbomRun, sbomId, 'license-sbom', ['sbom'])
+  const latestReview = () => {
+    const reviews = read(`commits/${head}/check-runs?check_name=review-gate&filter=all&per_page=100`)
+    require(Array.isArray(reviews?.check_runs) && reviews.total_count === reviews.check_runs.length
+      && reviews.total_count <= 100, 'incomplete review-gate inventory')
+    const candidates = reviews.check_runs.filter(check => check?.app?.id === reviewGateAppId)
+    require(candidates.length > 0 && candidates.every(check => Number.isSafeInteger(check.id) && check.id > 0)
+      && new Set(candidates.map(check => check.id)).size === candidates.length, 'missing or ambiguous review-gate proof')
+    // Pending and failed checks supersede an older PASS.
+    return candidates.reduce((latest, check) => check.id > latest.id ? check : latest)
+  }
+  const selected = latestReview()
   const review = read(`check-runs/${selected.id}`)
   require(['id', 'name', 'head_sha', 'status', 'conclusion', 'started_at', 'completed_at']
     .every(field => review?.[field] === selected[field])
@@ -434,6 +446,12 @@ export function releaseRunPrerequisites({head, queueId, queueAttempt, actionsApp
     .every(field => currentQueue?.[field] === queueRun[field])
     && currentQueue.repository?.full_name === RECEIPT_REPOSITORY
     && currentQueue.head_repository?.full_name === RECEIPT_REPOSITORY, 'queue changed during review lookup')
+  require(isDeepStrictEqual(latestReview(), selected), 'review epoch changed during prerequisite lookup')
+  const currentSbom = read(`actions/runs/${sbomId}`)
+  require(selectSbom() === sbomId && ['id', 'run_attempt', 'run_started_at', 'head_sha', 'check_suite_id', 'status', 'conclusion', 'path', 'event']
+    .every(field => currentSbom?.[field] === sbomRun[field])
+    && currentSbom.repository?.full_name === RECEIPT_REPOSITORY
+    && currentSbom.head_repository?.full_name === RECEIPT_REPOSITORY, 'SBOM changed during prerequisite lookup')
   return {queue, sbom, reviewGate: {id: review.id, appId: reviewGateAppId, repository: RECEIPT_REPOSITORY,
     head, checkSuiteId: suite.id, startedAt: review.started_at, completedAt: review.completed_at}}
 }
@@ -1134,7 +1152,7 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
         && git(sourceRoot, 'status', '--porcelain') === '', 'external verifier differs from current policy')
       if (mode === 'locate') {
         // Bound lookup work to five pages / 500 producer runs; every selected match is still verified.
-        let selected, totalCount, complete = false, previousId = Infinity
+        let selected, totalCount, complete = false, unfinished = false, previousId = Infinity
         const seen = new Set()
         for (let page = 1; page <= 5 && !selected; page++) {
           const runs = api(`repos/${RECEIPT_REPOSITORY}/actions/workflows/verify-gallery-receipt.yml/runs?event=workflow_run&head_sha=${loaded.policy.signerRevision}&per_page=100${page === 1 ? '' : `&page=${page}`}`)
@@ -1153,9 +1171,11 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
           complete = page * 100 >= runs.total_count
           if (ordered.length) previousId = ordered.at(-1).id
           for (const run of ordered) {
-            if (run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== loaded.policy.signerRevision
-              || run.event !== 'workflow_run' || run.path !== '.github/workflows/verify-gallery-receipt.yml'
+            if (run.head_sha !== loaded.policy.signerRevision || run.event !== 'workflow_run'
+              || run.path !== '.github/workflows/verify-gallery-receipt.yml'
               || run.repository?.full_name !== RECEIPT_REPOSITORY) continue
+            if (run.status !== 'completed') { unfinished = true; continue }
+            if (run.conclusion !== 'success') continue
             const artifacts = api(`repos/${RECEIPT_REPOSITORY}/actions/runs/${run.id}/artifacts?per_page=100`)
             releaseRequire(Array.isArray(artifacts.artifacts) && artifacts.total_count === artifacts.artifacts.length && artifacts.total_count <= 100,
               'producer artifact census unavailable or truncated')
@@ -1190,7 +1210,7 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
           if (complete) break
         }
         if (!selected) throw Object.assign(new Error('release evidence: no selected producer'), {
-          code: complete ? 'RELEASE_LOCATE_NO_MATCH' : 'RELEASE_LOCATE_SEARCH_BUDGET'})
+          code: !complete ? 'RELEASE_LOCATE_SEARCH_BUDGET' : unfinished ? 'RELEASE_LOCATE_UNFINISHED' : 'RELEASE_LOCATE_NO_MATCH'})
         releaseRequire(selected && Number.isSafeInteger(selected.artifact.id) && /^sha256:[a-f0-9]{64}$/.test(selected.artifact.digest ?? ''), 'no retained release gate evidence')
         output({'artifact-id': selected.artifact.id, 'producer-run': selected.run.id, 'producer-attempt': selected.run.run_attempt})
       } else if (mode === 'verify') {
@@ -1209,7 +1229,9 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
       } else throw new Error('unknown release evidence mode')
     }
   } catch (error) {
-    process.stderr.write(error.code === 'RELEASE_LOCATE_SEARCH_BUDGET'
+    process.stderr.write(error.code === 'RELEASE_LOCATE_UNFINISHED'
+      ? 'release evidence refused: producer search includes unfinished runs\n'
+      : error.code === 'RELEASE_LOCATE_SEARCH_BUDGET'
       ? 'release evidence refused: producer search budget exhausted (500 runs)\n'
       : error.code === 'RELEASE_LOCATE_NO_MATCH'
         ? 'release evidence refused: complete producer search found no retained release gate evidence\n'
