@@ -90,7 +90,7 @@ public sealed class BookableClaimTests
     public async Task An_availability_runtime_refusal_maps_to_window_invalid_without_mutation()
     {
         var probe = new RefusedAvailabilityProbe();
-        var claims = new BookableClaimService(probe, probe, new FixedRequester(Actor));
+        var claims = AllocationPipeline.Service(probe, probe, new FixedRequester(Actor));
 
         var outcome = await claims.Claim(Acme, SeatBooking, All, Utc(10), Utc(11));
 
@@ -142,7 +142,7 @@ public sealed class BookableClaimTests
         var start = new DateTimeOffset(2026, 3, 4, 23, 45, 0, TimeSpan.Zero);
         var end = new DateTimeOffset(2026, 3, 5, 0, 15, 0, TimeSpan.Zero);
         var runtime = new AvailableSeatRuntime(start, end);
-        var claims = new BookableClaimService(runtime, store, new FixedRequester(Actor));
+        var claims = AllocationPipeline.Service(runtime, store, new FixedRequester(Actor));
 
         var outcome = await claims.Claim(Acme, SeatBooking, All, start, end);
 
@@ -173,7 +173,7 @@ public sealed class BookableClaimTests
     {
         var capacity = new CapacityTrap();
         var requesterCalls = 0;
-        var claims = new BookableClaimService(capacity, capacity,
+        var claims = AllocationPipeline.Service(capacity, capacity,
             new FixedRequester(() => { requesterCalls++; return Actor; }));
 
         var outcome = await claims.Claim(Acme, Procedure, [Room], Utc(10), Utc(10, 45));
@@ -190,7 +190,7 @@ public sealed class BookableClaimTests
         foreach (var requester in new[] { FixedRequester.Unauthenticated, new FixedRequester(Guid.Empty) })
         {
             var capacity = new CapacityTrap();
-            var claims = new BookableClaimService(capacity, capacity, requester);
+            var claims = AllocationPipeline.Service(capacity, capacity, requester);
 
             var outcome = await claims.Claim(Acme, SeatBooking, All, Utc(10), Utc(10, 45));
 
@@ -424,11 +424,13 @@ public sealed class BookableClaimTests
         var store = new InMemoryCalendarEventStore();
         var runtime = await RuntimeAsync(store);
         var requester = new FixedRequester(Actor);
-        Assert.Throws<ArgumentNullException>(() => new BookableClaimService(null!, store, requester));
-        Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, null!, requester));
-        Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, null!));
+        var allocations = new BookingAllocationWrite(AllocationPipeline.Create().Records, store);
+        Assert.Equal("runtime", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(null!, store, requester, allocations)).ParamName);
+        Assert.Equal("events", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, null!, requester, allocations)).ParamName);
+        Assert.Equal("requester", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, null!, allocations)).ParamName);
+        Assert.Equal("allocations", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, requester, null!)).ParamName);
 
-        var claims = new BookableClaimService(runtime, store, requester);
+        var claims = new BookableClaimService(runtime, store, requester, allocations);
         await Assert.ThrowsAsync<ArgumentNullException>(() => claims.Claim(Acme, null!, All, Utc(10), Utc(11)));
         await Assert.ThrowsAsync<ArgumentNullException>(() => claims.Claim(Acme, Bookable("Nothing required"), null!, Utc(10), Utc(11)));
         await Assert.ThrowsAsync<ArgumentNullException>(() => store.SaveAllIfCapacityUnchangedAsync(
@@ -497,12 +499,12 @@ public sealed class BookableClaimTests
     public async Task A_claim_without_an_authenticated_requester_is_refused()
     {
         var store = new InMemoryCalendarEventStore();
-        var claims = new BookableClaimService(await RuntimeAsync(store), store, FixedRequester.Unauthenticated);
+        var claims = AllocationPipeline.Service(await RuntimeAsync(store), store, FixedRequester.Unauthenticated);
 
         Assert.Equal(BookableClaimCodes.NoRequester,
             (await claims.Claim(Acme, Procedure, All, Utc(10), Utc(11))).Refusal);
         Assert.Equal(BookableClaimCodes.NoRequester,
-            (await new BookableClaimService(await RuntimeAsync(store), store, new FixedRequester(Guid.Empty))
+            (await AllocationPipeline.Service(await RuntimeAsync(store), store, new FixedRequester(Guid.Empty))
                 .Claim(Acme, Procedure, All, Utc(10), Utc(11))).Refusal);
         Assert.Empty(await store.ListAsync(Acme));
     }
@@ -549,7 +551,7 @@ public sealed class BookableClaimTests
     {
         var capacity = new CapacityTrap();
         var requesterCalls = 0;
-        var claims = new BookableClaimService(capacity, capacity,
+        var claims = AllocationPipeline.Service(capacity, capacity,
             new FixedRequester(() => { requesterCalls++; return Actor; }));
 
         var outcome = await claims.Claim(Acme, SeatBooking with { DurationIntervalsMinutes = durations }, All, start, end);
@@ -660,7 +662,7 @@ public sealed class BookableClaimTests
     }
 
     private static async Task<BookableClaimService> SutAsync(ICalendarEventStore events)
-        => new(await RuntimeAsync(events), events, new FixedRequester(Actor));
+        => AllocationPipeline.Service(await RuntimeAsync(events), events, new FixedRequester(Actor));
 
     private static CalendarEvent Occupying(
         string title, ParticipantRef resource, DateTimeOffset startUtc, DateTimeOffset endUtc, TenantId? tenant = null)
@@ -677,7 +679,7 @@ public sealed class BookableClaimTests
     /// Holds every claim at its occupancy read until <c>parties</c> of them have read, so each derives
     /// capacity from the same pre-write occupancy. Bounded, so a missing party fails instead of hanging.
     /// </summary>
-    private sealed class RendezvousEventStore(int parties) : ICalendarEventStore
+    private sealed class RendezvousEventStore(int parties) : ICalendarEventStore, ICalendarOccupancyCommit
     {
         private static readonly TimeSpan Bound = TimeSpan.FromSeconds(30);
         private readonly TaskCompletionSource _allRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -706,6 +708,14 @@ public sealed class BookableClaimTests
             return Inner.SaveAllIfCapacityUnchangedAsync(tenantId, calendarEvents, expectedEpochs, ct);
         }
 
+        // The claim's commit goes through the occupancy it begins once capacity is read: that begin is its write.
+        public ICalendarOccupancyTransaction Begin(
+            TenantId tenantId, IReadOnlyList<CalendarEvent> events, IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
+        {
+            Interlocked.Increment(ref _writes);
+            return Inner.Begin(tenantId, events, expectedEpochs);
+        }
+
         public Task SaveAsync(CalendarEvent calendarEvent, CancellationToken ct = default) => Inner.SaveAsync(calendarEvent, ct);
         public Task<bool> SaveIfCapacityUnchangedAsync(
             CalendarEvent calendarEvent, ParticipantRef resource, long expectedEpoch, CancellationToken ct = default)
@@ -722,12 +732,19 @@ public sealed class BookableClaimTests
     /// Lands a competing write on the Nurses pool after each of the first <c>races</c> epoch reads of it,
     /// far from the claimed window, so every save conditional on that read loses only on the epoch.
     /// </summary>
-    private sealed class RacingEventStore(int races = int.MaxValue) : ICalendarEventStore
+    private sealed class RacingEventStore(int races = int.MaxValue) : ICalendarEventStore, ICalendarOccupancyCommit
     {
         private readonly InMemoryCalendarEventStore _inner = new();
+        private ObservedOccupancy? _occupancy;
         private int _nurseReads;
 
-        public int RefusedSaves { get; private set; }
+        /// <summary>Commits the store refused because an epoch moved, whichever path the claim committed through.</summary>
+        public int RefusedSaves => _refusedSaves + (_occupancy?.EpochMoves ?? 0);
+        private int _refusedSaves;
+
+        public ICalendarOccupancyTransaction Begin(
+            TenantId tenantId, IReadOnlyList<CalendarEvent> events, IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
+            => (_occupancy ??= new ObservedOccupancy(_inner)).Begin(tenantId, events, expectedEpochs);
 
         public async Task<long> GetCapacityEpochAsync(TenantId tenantId, ParticipantRef resource, CancellationToken ct = default)
         {
@@ -741,7 +758,7 @@ public sealed class BookableClaimTests
             IReadOnlyDictionary<ParticipantRef, long> expectedEpochs, CancellationToken ct = default)
         {
             var saved = await _inner.SaveAllIfCapacityUnchangedAsync(tenantId, calendarEvents, expectedEpochs, ct).ConfigureAwait(false);
-            if (!saved) RefusedSaves++;
+            if (!saved) _refusedSaves++;
             return saved;
         }
 

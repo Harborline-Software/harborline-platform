@@ -1,6 +1,7 @@
 using Harborline.Foundation.Scheduling.Models;
 using Harborline.Blocks.Calendar.Models;
 using Harborline.Foundation.Assets.Common;
+using Harborline.Kernel.Core;
 
 namespace Harborline.Blocks.Calendar.Services;
 
@@ -79,3 +80,54 @@ public interface ICalendarEventStore
         IReadOnlyDictionary<ParticipantRef, long> expectedEpochs,
         CancellationToken ct = default);
 }
+
+/// <summary>
+/// The occupancy half of a joined Booking claim (T-606; ADR-0195 decisions 1–3, DES-0025 <c>booking-eng-24</c>). A store
+/// that implements it lets a claim stage its events inside another store's kernel execution and publish them only with
+/// that store's one commit.
+/// </summary>
+public interface ICalendarOccupancyCommit
+{
+    /// <summary>
+    /// Opens one occupancy transaction for <paramref name="calendarEvents"/>, all of the claiming tenant, conditional on
+    /// every resource in <paramref name="expectedEpochs"/> still being at that epoch when it commits. Nothing is read or
+    /// written until <see cref="ICalendarOccupancyTransaction.CommitAsync{TResult}"/>.
+    /// </summary>
+    ICalendarOccupancyTransaction Begin(
+        TenantId tenantId,
+        IReadOnlyList<CalendarEvent> calendarEvents,
+        IReadOnlyDictionary<ParticipantRef, long> expectedEpochs);
+}
+
+/// <summary>
+/// One occupancy transaction: a kernel participant that stages the claim's events, operation and audit, then publishes
+/// them inside the enclosing store's commit.
+/// </summary>
+public interface ICalendarOccupancyTransaction : IKernelTransactionParticipant<IReadOnlyList<CalendarEvent>>
+{
+    /// <summary>
+    /// Compares every expected epoch, runs <paramref name="commit"/> (the enclosing store's one commit) exactly once, and
+    /// writes the staged events, moves their epochs and records the staged evidence only when
+    /// <paramref name="publish"/> accepts its result. The compare, the enclosing commit and the write hold the store's one
+    /// gate, so no other occupancy write interleaves. A moved epoch throws <see cref="CapacityEpochMovedException"/>
+    /// before <paramref name="commit"/> runs; an exception from <paramref name="commit"/> propagates and writes nothing.
+    /// </summary>
+    ValueTask<TResult> CommitAsync<TResult>(
+        Func<CancellationToken, ValueTask<TResult>> commit,
+        Func<TResult, bool> publish,
+        CancellationToken ct = default);
+}
+
+/// <summary>A resource's capacity epoch moved after the claim read it; nothing was written and the claim re-reads.</summary>
+public sealed class CapacityEpochMovedException : Exception
+{
+    /// <summary>Creates the refusal.</summary>
+    public CapacityEpochMovedException()
+        : base("A resource's capacity epoch moved after the claim read it; nothing was written.") { }
+}
+
+/// <summary>What an occupancy commit published with its events: the staged kernel operation and audit.</summary>
+/// <param name="Operation">The operation identity the claim staged.</param>
+/// <param name="Audit">The audit evidence the claim staged.</param>
+/// <param name="EventIds">The events it wrote, in claim order.</param>
+public sealed record CalendarOccupancyEvidence(KernelOperationIdentity Operation, KernelAuditEvidence Audit, IReadOnlyList<Guid> EventIds);

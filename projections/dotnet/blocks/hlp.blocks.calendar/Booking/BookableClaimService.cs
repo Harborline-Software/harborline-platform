@@ -4,6 +4,7 @@ using Harborline.Blocks.Calendar.Models;
 using Harborline.Blocks.Calendar.Services;
 using Harborline.Foundation.Assets.Common;
 using Harborline.Foundation.Authorization;
+using Harborline.Blocks.BuilderDefinitions;
 
 namespace Harborline.Blocks.Calendar.Booking;
 
@@ -28,11 +29,22 @@ public static class BookableClaimCodes
     public const string CapacityExhausted = "booking.claim.capacity_exhausted";
     /// <summary>Every attempt lost a capacity epoch to a concurrent write; nothing was written.</summary>
     public const string Contended = "booking.claim.contended";
+    /// <summary>The Records write refused the claim's Allocation; nothing was written. The refusal is on the outcome.</summary>
+    public const string AllocationRefused = "booking.claim.allocation_refused";
 }
 
-/// <summary>The events a claim committed, one per required Resource, or the refusal and nothing written.</summary>
+/// <summary>
+/// The events a claim committed, one per required Resource, and the Allocation that committed with them; or the refusal
+/// and nothing written. A replayed claim carries the first claim's Allocation and no events.
+/// </summary>
 public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, string? Refusal)
 {
+    /// <summary>The Allocation record the claim committed or replayed (DES-0025 <c>booking-ck-16</c>), when it was claimed.</summary>
+    public RecordWriteReceipt? Allocation { get; init; }
+    /// <summary>True when the operation id was already accepted and the first claim's Allocation was returned.</summary>
+    public bool Replayed { get; init; }
+    /// <summary>The Records refusal, when the refusal is <see cref="BookableClaimCodes.AllocationRefused"/>.</summary>
+    public RecordWriteRefusal? AllocationRefusal { get; init; }
     /// <summary>Candidate footprints for a valid window with resolved resources.</summary>
     public IReadOnlyList<BookableClaimCandidate> Candidates { get; init; } = [];
     /// <summary>The unresolved definition or supplier identity, if any.</summary>
@@ -45,7 +57,7 @@ public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, s
 
 /// <summary>
 /// Claims a Bookable across its required Resources (T-606; DES-0025 <c>booking-eng-1</c>, <c>-5</c>,
-/// <c>-6</c>, <c>-8</c>, <c>-21</c>). Capacity is read through the one composition,
+/// <c>-6</c>, <c>-8</c>, <c>-21</c>, <c>booking-ck-16</c>). Capacity is read through the one composition,
 /// <see cref="IAvailabilityRuntime"/>: exclusive refuses any overlap, a pool refuses where the overlap
 /// depth reaches its size, and the required set is a conjunction.
 /// </summary>
@@ -60,10 +72,15 @@ public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, s
 /// and <see cref="EventPadding"/> survives only on the legacy single-resource <c>Book</c> path until T-541.
 /// </para>
 /// <para>
-/// <b>Atomic across the conjunction.</b> Every Resource's capacity epoch is read before the capacity
-/// read, and the events commit through one
-/// <see cref="ICalendarEventStore.SaveAllIfCapacityUnchangedAsync"/>: if any epoch moved, nothing is
-/// written and the claim re-reads (<c>booking-eng-24</c>, ADR 0095 ruling 8).
+/// <b>Atomic across the conjunction and with its Allocation.</b> Each attempt is one Records create of the
+/// Allocation through <see cref="BookingAllocationWrite"/>, with the occupancy joined to its execution
+/// (ADR-0195). Inside it, every Resource's capacity epoch is read before the capacity read, and the events
+/// commit with the record only if no epoch moved: otherwise nothing is written and the claim re-reads
+/// (<c>booking-eng-24</c>, ADR 0095 ruling 8). A refused or replayed Allocation reads no capacity.
+/// </para>
+/// <para>
+/// <b>The revision is pinned.</b> The Allocation records the Bookable revision the caller read
+/// (<see cref="BookingClaimWrite.Bookable"/>; ADR-0196 decision 1); nothing here resolves the latest one.
 /// </para>
 /// </remarks>
 public sealed class BookableClaimService
@@ -77,31 +94,37 @@ public sealed class BookableClaimService
     private readonly IAvailabilityRuntime _runtime;
     private readonly ICalendarEventStore _events;
     private readonly IPartyContext _requester;
+    private readonly BookingAllocationWrite _allocations;
 
-    /// <summary>Creates the claim service from availability, event-store, and requester collaborators.</summary>
-    public BookableClaimService(IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester)
+    /// <summary>Creates the claim service from availability, event-store, requester and Allocation-write collaborators.</summary>
+    public BookableClaimService(
+        IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester, BookingAllocationWrite allocations)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(requester);
+        ArgumentNullException.ThrowIfNull(allocations);
         _runtime = runtime;
         _events = events;
         _requester = requester;
+        _allocations = allocations;
     }
 
     /// <summary>
     /// Claim <paramref name="bookable"/> over [<paramref name="startUtc"/>, <paramref name="endUtc"/>),
     /// resolving each Resource it requires by name from <paramref name="resources"/>. On success one
-    /// event per required Resource is committed; on refusal nothing is written.
+    /// event per required Resource and the claim's Allocation commit together; on refusal nothing is written.
     /// </summary>
     public async Task<BookableClaimOutcome> Claim(
         TenantId tenantId,
+        BookingClaimWrite claim,
         BookingBookableDefinition bookable,
         IReadOnlyList<BookableClaimResource> resources,
         DateTimeOffset startUtc,
         DateTimeOffset endUtc,
         CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(claim);
         ArgumentNullException.ThrowIfNull(bookable);
         ArgumentNullException.ThrowIfNull(resources);
 
@@ -138,26 +161,53 @@ public sealed class BookableClaimService
         if (!validWindow)
             return BookableClaimOutcome.Refused(BookableClaimCodes.WindowInvalid);
 
+        var allocation = new BookingAllocation(
+            claim.Bookable.Key.DefinitionId,
+            claim.Bookable.VersionId,
+            claim.SubjectId,
+            TimeInterval.Of(startUtc, endUtc),
+            BookingAllocationRecord.Confirmed,
+            [.. required.Select(resource => BookingAllocationRecord.HeldResource(resource.Resource))],
+            null);
+
         for (var attempt = 1; attempt <= MaxCapacityAttempts; attempt++)
         {
-            // Epochs first: the capacity read below is advisory until the conditional write accepts it.
-            var epochs = new Dictionary<ParticipantRef, long>(required.Count);
-            foreach (var resource in required)
-                epochs[resource.Resource] = await _events.GetCapacityEpochAsync(tenantId, resource.Resource, ct).ConfigureAwait(false);
+            var result = await _allocations.AttemptAsync(tenantId, claimedBy, claim.OperationId, allocation, async token =>
+            {
+                // Epochs first: the capacity read below is advisory until the joined commit accepts it.
+                var epochs = new Dictionary<ParticipantRef, long>(required.Count);
+                foreach (var resource in required)
+                    epochs[resource.Resource] = await _events.GetCapacityEpochAsync(tenantId, resource.Resource, token).ConfigureAwait(false);
 
-            var read = await _runtime.Read(tenantId, new AvailabilityRequest(startUtc, endUtc, capacities), ct).ConfigureAwait(false);
-            if (read.Refusal is not null)
-                return BookableClaimOutcome.Refused(BookableClaimCodes.WindowInvalid) with { Candidates = candidates };
-            if (read.Resources.Any(r => r.Unavailability == Unavailability.OutsideSupply))
-                return BookableClaimOutcome.Refused(BookableClaimCodes.OutsideSupply) with { Candidates = candidates };
-            if (!read.Available)
-                return BookableClaimOutcome.Refused(BookableClaimCodes.CapacityExhausted) with { Candidates = candidates };
+                var read = await _runtime.Read(tenantId, new AvailabilityRequest(startUtc, endUtc, capacities), token).ConfigureAwait(false);
+                if (read.Refusal is not null)
+                    throw new BookingClaimRefusedException(BookableClaimCodes.WindowInvalid);
+                if (read.Resources.Any(r => r.Unavailability == Unavailability.OutsideSupply))
+                    throw new BookingClaimRefusedException(BookableClaimCodes.OutsideSupply);
+                if (!read.Available)
+                    throw new BookingClaimRefusedException(BookableClaimCodes.CapacityExhausted);
 
-            var claimed = required
-                .Select((resource, i) => Occupying(tenantId, bookable.Name, resource.Resource, capacities[i].Buffer, startUtc, endUtc, claimedBy))
-                .ToArray();
-            if (await _events.SaveAllIfCapacityUnchangedAsync(tenantId, claimed, epochs, ct).ConfigureAwait(false))
-                return new BookableClaimOutcome(claimed, null) { Candidates = candidates };
+                var claimed = required
+                    .Select((resource, i) => Occupying(tenantId, bookable.Name, resource.Resource, capacities[i].Buffer, startUtc, endUtc, claimedBy))
+                    .ToArray();
+                return new BookingOccupancyPlan(claimed, epochs);
+            }, ct).ConfigureAwait(false);
+
+            switch (result.Kind)
+            {
+                case BookingAllocationAttemptKind.Committed:
+                    return new BookableClaimOutcome(result.Events!, null) { Candidates = candidates, Allocation = result.Receipt };
+                case BookingAllocationAttemptKind.Replayed:
+                    return new BookableClaimOutcome([], null) { Candidates = candidates, Allocation = result.Receipt, Replayed = true };
+                case BookingAllocationAttemptKind.Refused:
+                    return BookableClaimOutcome.Refused(result.Code!) with { Candidates = candidates };
+                case BookingAllocationAttemptKind.RecordsRefused:
+                    return BookableClaimOutcome.Refused(BookableClaimCodes.AllocationRefused) with
+                    {
+                        Candidates = candidates,
+                        AllocationRefusal = result.RecordsRefusal,
+                    };
+            }
             // An epoch moved: nothing was written. Re-read; a claim that lost the last place is refused
             // CapacityExhausted on the next pass.
         }
