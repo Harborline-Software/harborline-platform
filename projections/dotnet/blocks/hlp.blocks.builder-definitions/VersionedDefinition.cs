@@ -41,6 +41,15 @@ public delegate IReadOnlyList<DefinitionRefusal> DefinitionAdmission(
     DefinitionDocument document, DefinitionAdmissionPhase phase);
 
 /// <summary>
+/// Pure member admission for a registry whose versions are admitted against the version before them (T-493,
+/// DES-0024 taxonomy-eng-18). <paramref name="predecessor"/> is the stream's highest published version below
+/// <paramref name="document"/>'s semantic version, or null when none is published; a draft is never one. It
+/// returns refusals without changing source or performing persistence.
+/// </summary>
+public delegate IReadOnlyList<DefinitionRefusal> DefinitionPredecessorAdmission(
+    DefinitionDocument document, DefinitionAdmissionPhase phase, DefinitionDocument? predecessor);
+
+/// <summary>
 /// One registry-neutral revision store. Mutations require the expected per-definition stream
 /// revision (zero for creation) and a nonempty replay identity. Replays match the complete original
 /// operation, fence and payload. Durable implementations must commit history, head, replay result and

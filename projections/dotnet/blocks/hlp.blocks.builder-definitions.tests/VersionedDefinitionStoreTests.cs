@@ -509,10 +509,180 @@ public sealed class VersionedDefinitionStoreTests
         AssertRefusal(otherDerivationOnly, "definition.registry_unknown", "/dependencies");
     }
 
-    // Every kind but Views, whose publish needs its dependency derivation; these tests exercise the store, not Views.
+    [Fact(DisplayName = "taxonomy-eng-18: a predecessor admission is handed the highest published version below the candidate, never a draft or a higher one")]
+    [Trait("Holds", "taxonomy-eng-18")]
+    public async Task APredecessorAdmissionIsHandedTheHighestPublishedVersionBelowTheCandidate()
+    {
+        var calls = new List<string>();
+        var plain = new List<string>();
+        var store = new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission>
+            {
+                [DefinitionKind.Classes] = (document, phase) => { plain.Add($"{document.Version}/{phase}"); return []; },
+            },
+            null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>
+            {
+                [DefinitionKind.Rules] = (document, phase, predecessor) =>
+                {
+                    calls.Add($"{document.Version}/{phase}/{predecessor?.Version ?? "none"}");
+                    return [];
+                },
+            });
+        var key = Document().Key;
+        long revision = 0;
+        async Task Save(string version) => await store.SaveDraftAsync(Document() with { VersionId = $"v{version}", Version = version }, revision, $"save-{++revision}");
+        async Task Publish(string version) => await store.PublishAsync(key, $"v{version}", revision, $"publish-{++revision}");
+
+        await Save("1.0.0");
+        await Publish("1.0.0");
+        await Save("1.5.0");
+        await Save("1.6.0");
+        await Save("3.0.0");
+        await Publish("3.0.0");
+        await Save("2.0.0");
+        await Publish("2.0.0");
+        await Save("4.0.0");
+        await store.RestoreAsDraftAsync(key, "v1.0.0", "v2.5.0", "2.5.0", revision, $"restore-{++revision}");
+        // An equal-precedence version (build metadata only) is neither its predecessor nor its successor; the commit
+        // then refuses it as a version conflict.
+        await Save("2.0.0+b");
+        AssertRefusal(await Assert.ThrowsAsync<DefinitionRefusalException>(() => Publish("2.0.0+b")),
+            "definition.version_conflict", "/version");
+
+        Assert.Equal(
+        [
+            "1.0.0/Author/none", "1.0.0/Publish/none",
+            "1.5.0/Author/1.0.0", "1.6.0/Author/1.0.0",
+            "3.0.0/Author/1.0.0", "3.0.0/Publish/1.0.0",
+            "2.0.0/Author/1.0.0", "2.0.0/Publish/1.0.0", "3.0.0/Publish/2.0.0",
+            "4.0.0/Author/3.0.0", "2.5.0/Author/2.0.0",
+            "2.0.0+b/Author/1.0.0", "2.0.0+b/Publish/1.0.0", "3.0.0/Publish/2.0.0+b",
+        ], calls);
+
+        // Other kinds are passed exactly what they were before, with no predecessor lookup.
+        var classes = Document(DefinitionKind.Classes);
+        await store.SaveDraftAsync(classes, 0, "classes-draft");
+        await store.PublishAsync(classes.Key, classes.VersionId, 1, "classes-publish");
+        Assert.Equal(["1.0.0/Author", "1.0.0/Publish"], plain);
+        Assert.Equal(14, calls.Count);
+    }
+
+    [Fact(DisplayName = "taxonomy-eng-14: an older arrival's publish re-admits its immediate published successor and refuses with the successor named, writing nothing")]
+    [Trait("Holds", "taxonomy-eng-14")]
+    public async Task AnOlderArrivalIsRefusedWhenItsSuccessorWouldNotBeAdmittedAgainstIt()
+    {
+        var store = PredecessorStore((document, phase, predecessor) =>
+            document.Version == "3.0.0" && predecessor?.Version == "2.0.0"
+                ? [new("member.successor_refused", "/nodes/0")]
+                : []);
+        var key = Document().Key;
+        await store.SaveDraftAsync(Document() with { VersionId = "v1", Version = "1.0.0" }, 0, "d1");
+        await store.PublishAsync(key, "v1", 1, "p1");
+        await store.SaveDraftAsync(Document() with { VersionId = "v3", Version = "3.0.0" }, 2, "d3");
+        await store.PublishAsync(key, "v3", 3, "p3");
+        // v4 is admitted against v2 too, so only the immediate successor, v3, can refuse it.
+        await store.SaveDraftAsync(Document() with { VersionId = "v4", Version = "4.0.0" }, 4, "d4");
+        await store.PublishAsync(key, "v4", 5, "p4");
+        await store.SaveDraftAsync(Document() with { VersionId = "v2", Version = "2.0.0" }, 6, "d2");
+        var before = await store.ListHistoryAsync(key);
+
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.PublishAsync(key, "v2", 7, "p2"));
+
+        Assert.Equal(DefinitionAdmissionPhase.Publish, refused.Stage);
+        Assert.Equal([new DefinitionRefusal("member.successor_refused", "/nodes/0", "v3")], refused.Refusals);
+        Assert.Equal(before, await store.ListHistoryAsync(key));
+        Assert.Null(await store.ResolvePublishedAsync(new(key, "v2")));
+        Assert.Null(await store.GetPublicationReplayAsync(key, "v2", 7, "p2"));
+    }
+
+    [Fact(DisplayName = "taxonomy-eng-18: a predecessor admission that returns no list refuses admission_invalid, for the candidate and for its successor")]
+    [Trait("Holds", "taxonomy-eng-18")]
+    public async Task APredecessorAdmissionThatReturnsNoListRefuses()
+    {
+        var store = PredecessorStore((document, _, predecessor) => document.Version == "9.0.0" || predecessor?.Version == "2.0.0" ? null! : []);
+        var key = Document().Key;
+        await store.SaveDraftAsync(Document() with { VersionId = "v3", Version = "3.0.0" }, 0, "d3");
+        await store.PublishAsync(key, "v3", 1, "p3");
+        AssertRefusal(await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
+            await store.SaveDraftAsync(Document() with { VersionId = "v9", Version = "9.0.0" }, 2, "d9")), "definition.admission_invalid", "/body");
+        await store.SaveDraftAsync(Document() with { VersionId = "v2", Version = "2.0.0" }, 2, "d2");
+        AssertRefusal(await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
+            await store.PublishAsync(key, "v2", 3, "p2")), "definition.admission_invalid", "/body");
+        Assert.Equal(3, (await store.ListHistoryAsync(key)).Count);
+    }
+
+    [Fact(DisplayName = "taxonomy-eng-18: a version published while the candidate is admitted is caught by the stream fence, never missed as a predecessor")]
+    [Trait("Holds", "taxonomy-eng-18")]
+    public async Task AVersionPublishedDuringAdmissionIsCaughtByTheFence()
+    {
+        InMemoryVersionedDefinitionStore store = null!;
+        var key = Document().Key;
+        var interleaved = false;
+        store = PredecessorStore((document, phase, predecessor) =>
+        {
+            if (document.Version == "2.0.0" && phase == DefinitionAdmissionPhase.Publish && !interleaved)
+            {
+                interleaved = true;
+                store.PublishAsync(key, "v1", 2, "p1").AsTask().GetAwaiter().GetResult();
+            }
+            return [];
+        });
+        await store.SaveDraftAsync(Document() with { VersionId = "v1", Version = "1.0.0" }, 0, "d1");
+        await store.SaveDraftAsync(Document() with { VersionId = "v2", Version = "2.0.0" }, 1, "d2");
+
+        AssertRefusal(await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
+            await store.PublishAsync(key, "v2", 2, "p2")), "definition.revision_conflict", "/expectedRevision");
+        Assert.Equal("1.0.0", (await store.GetPublishedHeadAsync(key))!.Document.Version);
+        Assert.Null(await store.ResolvePublishedAsync(new(key, "v2")));
+    }
+
+    [Fact(DisplayName = "taxonomy-eng-18: the predecessor registry is checked at construction and joins the admitted registries")]
+    [Trait("Holds", "taxonomy-eng-18")]
+    public async Task ThePredecessorRegistryIsCheckedAtConstruction()
+    {
+        DefinitionPredecessorAdmission compare = (_, _, _) => [];
+        var plain = new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Rules] = (_, _) => [] };
+        foreach (var predecessors in new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>[]
+        {
+            new() { [DefinitionKind.Rules] = compare },
+            new() { [DefinitionKind.Classes] = null! },
+            new() { [(DefinitionKind)999] = compare },
+        })
+            AssertRefusal(Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(plain, null, predecessors)),
+                "definition.registry_unknown", "/predecessors");
+
+        // Views compared against its predecessor still needs its derivation; a derivation may name a compared kind.
+        AssertRefusal(Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(plain, null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Views] = compare })),
+            "definition.registry_unknown", "/dependencies");
+        var store = new InMemoryVersionedDefinitionStore(plain,
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.Classes] = ClassDefinitionStore.Dependencies },
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Classes] = compare });
+        Assert.Empty(await store.ListKeysAsync("tenant-a", DefinitionKind.Classes));
+        Assert.Empty(await store.ListKeysAsync("tenant-a", DefinitionKind.Rules));
+        AssertRefusal(await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
+            await store.ListKeysAsync("tenant-a", DefinitionKind.Records)), "definition.registry_unknown", "/registry");
+        Assert.Throws<ArgumentNullException>(() => new InMemoryVersionedDefinitionStore(null!, null, null));
+
+        // Empty registries add nothing, and a derivation must still name a kind admitted one way or the other.
+        Assert.Empty(await new InMemoryVersionedDefinitionStore(plain, new Dictionary<DefinitionKind, DefinitionDependencyDerivation>(),
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>()).ListKeysAsync("tenant-a", DefinitionKind.Rules));
+        AssertRefusal(Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(plain,
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.Records] = ClassDefinitionStore.Dependencies },
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Classes] = compare })),
+            "definition.registry_unknown", "/dependencies");
+    }
+
+    private static InMemoryVersionedDefinitionStore PredecessorStore(DefinitionPredecessorAdmission admission)
+        => new(new Dictionary<DefinitionKind, DefinitionAdmission>(), null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Rules] = admission });
+
+    // Every kind but Views, whose publish needs its dependency derivation, and Taxonomy, whose admission must be handed
+    // its published predecessor; these tests exercise the store, not those kinds.
     private static InMemoryVersionedDefinitionStore Store(DefinitionAdmission? admission = null)
-        => new(Enum.GetValues<DefinitionKind>().Where(kind => kind != DefinitionKind.Views).ToDictionary(kind => kind,
-            _ => admission ?? ((_, _) => Array.Empty<DefinitionRefusal>())));
+        => new(Enum.GetValues<DefinitionKind>().Where(kind => kind is not DefinitionKind.Views and not DefinitionKind.Taxonomy)
+            .ToDictionary(kind => kind, _ => admission ?? ((_, _) => Array.Empty<DefinitionRefusal>())));
 
     private static DefinitionDocument Document(DefinitionKind kind = DefinitionKind.Rules)
         => new(new("tenant-a", kind, "definition-a"), "version-a", "1.0.0", "{\"gap\":1}");
