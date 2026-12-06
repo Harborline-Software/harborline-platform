@@ -259,7 +259,7 @@ function orchestrationFixture(t) {
       if (process.env.MAIN_REPORT_MUTATION === 'reused') results[0].reusedFrom = {source: 'cached-pass'};
       console.log(JSON.stringify({schemaVersion: 3, phase: 4, status, requiredStepIds, results,
         subject: {repository: 'harborline-platform', baseHead: process.env.HARBORLINE_BASE_HEAD,
-          testedTree: process.env.HARBORLINE_TESTED_TREE, mode: 'exact-staged-tree'}, designReview: {expired: []}}));
+          testedTree: process.env.HARBORLINE_TESTED_TREE, mode: 'exact-staged-tree'}, designReview: {pending: []}}));
       process.exitCode = status === 'PASS' ? 0 : 1; process.disconnect();
     });
   `)
@@ -278,7 +278,7 @@ function orchestrationFixture(t) {
   const fakeReport = `({schemaVersion:3,phase:4,status:'PASS',requiredStepIds:${JSON.stringify(EXPECTED_RELEASE_STEPS)},
     results:${JSON.stringify(EXPECTED_RELEASE_STEPS)}.map(id=>({id,passed:true,exitCode:0,report:{tests:1,pass:1}})),
     subject:{repository:'harborline-platform',baseHead:process.env.HARBORLINE_BASE_HEAD,
-      testedTree:process.env.HARBORLINE_TESTED_TREE,mode:'exact-staged-tree'},designReview:{expired:[]}})`
+      testedTree:process.env.HARBORLINE_TESTED_TREE,mode:'exact-staged-tree'},designReview:{pending:[]}})`
   put('tooling/run-phase-4-gate.mjs', `import {appendFileSync} from 'node:fs'; process.once('message',()=>{
     appendFileSync(process.env.ORCHESTRATION_LOG,'candidate-gate\\n'); console.log(JSON.stringify(${fakeReport})); process.disconnect(); });`)
   put('tooling/gate-contract.mjs', 'export const requiredStepIds = [];\n')
@@ -298,7 +298,7 @@ function orchestrationFixture(t) {
   // failing native step executes once even when the existing reuse implementation finds a match.
   const inputHash = hashStepInputs({repositoryRoot: root, testedTree: git('write-tree'), stepId: 'native-tests'})
   put('docs/evidence/phase-4/gate.json', JSON.stringify({schemaVersion: 3, phase: 4, status: 'PASS',
-    subject: {baseHead: A, testedTree: treeA}, designReview: {expired: []},
+    subject: {baseHead: A, testedTree: treeA}, designReview: {pending: []},
     results: [{id: 'native-tests', passed: true, exitCode: 0, inputHash, report: {tests: 1, pass: 1}}]}))
   git('add', '.'); git('commit', '-m', 'candidate B')
   const B = git('rev-parse', 'HEAD'), treeB = git('rev-parse', 'HEAD^{tree}')
@@ -498,7 +498,8 @@ test('release.main-required-computations: actual fresh scanner refuses GPL despi
 function prerequisites(head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') {
   const repository = {full_name: 'Harborline-Software/harborline-platform'}
   const queue = {id: 9001, run_attempt: 2, event: 'merge_group', status: 'completed', conclusion: 'success',
-    head_sha: head, path: '.github/workflows/verify.yml', name: 'verify', repository, head_repository: repository, check_suite_id: 701}
+    head_sha: head, path: '.github/workflows/verify.yml', name: 'verify', repository, head_repository: repository, check_suite_id: 701,
+    run_started_at: '2026-11-21T15:00:00Z'}
   const sbom = {...queue, id: 9003, run_attempt: 1, check_suite_id: 702, name: 'license-sbom', path: '.github/workflows/license-sbom.yml'}
   const names = ['phase-4-gate', 'gallery-shard (1)', 'gallery-shard (2)', 'gallery-shard (3)',
     'gallery-shard (4)', 'gallery-shard (5)', 'gallery-shard (6)', 'gallery-collect', 'verify']
@@ -517,6 +518,14 @@ function prerequisites(head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') {
     'actions/runs/9003/attempts/1/jobs?per_page=100': {total_count: 1, jobs: sbomJobs},
     ...Object.fromEntries(Object.entries(checks).map(([id, check]) => [`check-runs/${id}`, check])),
   }
+  // T-1138's fixed dedicated-App proof, independent of the Actions job fixtures above.
+  const review = {id: 31, name: 'review-gate', app: {id: 111}, head_sha: head,
+    status: 'completed', conclusion: 'success', check_suite: {id: 703},
+    started_at: '2026-11-21T15:01:00Z', completed_at: '2026-11-21T15:02:00Z'}
+  const reviewPath = `commits/${head}/check-runs?check_name=review-gate&filter=all&per_page=100`
+  documents[reviewPath] = {total_count: 1, check_runs: [review]}
+  documents['check-runs/31'] = review
+  documents['check-suites/703'] = {id: 703, app: {id: 111}, head_sha: head, repository}
   const readApi = path => {
     const key = path.replace('repos/Harborline-Software/harborline-platform/', '')
     assert.ok(Object.hasOwn(documents, key), `unexpected API lookup ${key}`)
@@ -524,10 +533,48 @@ function prerequisites(head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') {
   }
   const verify = () => {
     assert.equal(typeof evidence.releaseRunPrerequisites, 'function', 'release run prerequisite verifier required')
-    return evidence.releaseRunPrerequisites({head, queueId: 9001, actionsAppId: 15368, readApi})
+    return evidence.releaseRunPrerequisites({head, queueId: 9001, actionsAppId: 15368, reviewGateAppId: 111, readApi})
   }
-  return {head, queue, sbom, jobs, sbomJobs, checks, documents, readApi, verify}
+  return {head, queue, sbom, jobs, sbomJobs, checks, documents, readApi, verify, review, reviewPath}
 }
+
+test('release.retention-and-eligibility: exact current native App proof is bound to the merge candidate', () => {
+  const f = prerequisites()
+  assert.deepEqual(f.verify().reviewGate, {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform',
+    head: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', checkSuiteId: 703,
+    startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'})
+})
+
+for (const [label, change] of [
+  ['absent proof', f => { f.documents[f.reviewPath] = {total_count: 0, check_runs: []} }],
+  ['unreadable proof', f => { delete f.documents[f.reviewPath] }],
+  ['incomplete inventory', f => { f.documents[f.reviewPath].total_count = 2 }],
+  ['malformed native entry', f => { f.documents[f.reviewPath].check_runs = [null] }],
+  ['Actions publisher', f => { f.review.app.id = 15368 }],
+  ['other App with same name', f => { f.review.app.id = 222 }],
+  ['wrong head', f => { f.review.head_sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
+  ['wrong name', f => { f.review.name = 'other' }],
+  ['wrong repository', f => { f.documents['check-suites/703'].repository = {full_name: 'other/repo'} }],
+  ['wrong suite App', f => { f.documents['check-suites/703'].app.id = 222 }],
+  ['wrong suite head', f => { f.documents['check-suites/703'].head_sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
+  ['unreadable native record', f => { delete f.documents['check-runs/31'] }],
+  ['changed native record', f => { f.documents['check-runs/31'] = {...f.review, conclusion: 'failure'} }],
+  ['pending result', f => { f.review.status = 'in_progress'; f.review.conclusion = null }],
+  ['failed result', f => { f.review.conclusion = 'failure' }],
+  ['stale attempt', f => { f.queue.run_started_at = '2026-11-21T16:00:00Z' }],
+  ['missing attempt clock', f => { delete f.queue.run_started_at }],
+  ['missing completion clock', f => { f.review.completed_at = null }],
+  ['inverted clocks', f => { f.review.completed_at = '2026-11-21T14:00:00Z' }],
+  ['newer pending result after old PASS', f => {
+    const newer = {...f.review, id: 32, status: 'in_progress', conclusion: null}
+    f.documents[f.reviewPath] = {total_count: 2, check_runs: [f.review, newer]}
+    f.documents['check-runs/32'] = newer
+  }],
+]) test(`release.retention-and-eligibility: ${label} cleanly refuses dedicated-App evidence`, () => {
+  const f = prerequisites()
+  change(f)
+  assert.throws(f.verify, /release prerequisites:/)
+})
 
 function invocation(t, {verifierFixture = false} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'release-invocation-'))
@@ -576,7 +623,9 @@ function invocation(t, {verifierFixture = false} = {}) {
     runInvocationURI: 'https://github.com/Harborline-Software/harborline-platform/actions/runs/9002/attempts/1',
   }
   const input = {root, approvedCommit: B, testedCommit: B, testedTree: git('rev-parse', `${B}^{tree}`),
-    acceptedSignerRevision: A, actionsAppId: 15368, queue: {id: 9001, attempt: 2},
+    acceptedSignerRevision: A, actionsAppId: 15368, reviewGateAppId: 111, queue: {id: 9001, attempt: 2},
+    reviewGate: {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform', head: B,
+      checkSuiteId: 703, startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'},
     sbom: {id: 9003, attempt: 1}, producer: {id: 9002, attempt: 1, revision: A}, certificate, readApi: f.readApi}
   const source = sha => {
     input.acceptedSignerRevision = sha; input.producer.revision = sha
@@ -715,7 +764,9 @@ test('release.verifier-policy-outside-release: a fresh policy read observes revo
 
 test('release.gate-evidence-exact-run: A -> B -> C admits source A, tested/released B, queue 9001/2 and producer 9002/1', t => {
   const f = invocation(t)
-  assert.deepEqual(f.verify(), {queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}, producer: {id: 9002, attempt: 1}})
+  assert.deepEqual(f.verify(), {queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}, producer: {id: 9002, attempt: 1},
+    reviewGate: {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform', head: f.B,
+      checkSuiteId: 703, startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}})
 })
 
 test('release.gate-evidence-exact-run: source equality, descendant, unrelated and absent Git history refuse', async t => {
@@ -762,7 +813,10 @@ for (const [label, mutate] of [
 
 test('release.gate-evidence-attested: successful exact-source queue and SBOM prerequisites are recorded separately', () => {
   const f = prerequisites()
-  assert.deepEqual(f.verify(), {queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}})
+  assert.deepEqual(f.verify(), {queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1},
+    reviewGate: {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform',
+      head: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', checkSuiteId: 703,
+      startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}})
 })
 
 test('release.gate-evidence-attested: pending SBOM is polled before prerequisite admission', async () => {
@@ -771,13 +825,16 @@ test('release.gate-evidence-attested: pending SBOM is polled before prerequisite
   assert.equal(typeof evidence.waitForReleaseRunPrerequisites, 'function')
   let clock = 0, waits = 0
   const result = await evidence.waitForReleaseRunPrerequisites({
-    head: f.head, queueId: 9001, actionsAppId: 15368,
+    head: f.head, queueId: 9001, actionsAppId: 15368, reviewGateAppId: 111,
     readApi: path => structuredClone(f.documents[path.replace('repos/Harborline-Software/harborline-platform/', '')]),
     now: () => clock, maxWaitMs: 200, pollMs: 100,
     wait: async ms => { waits++; clock += ms; f.sbom.status = 'completed' },
   })
   assert.equal(waits, 1)
-  assert.deepEqual(result, {queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}})
+  assert.deepEqual(result, {queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1},
+    reviewGate: {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform',
+      head: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', checkSuiteId: 703,
+      startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}})
 })
 
 test('release.gate-evidence-attested: unfinished prerequisites time out without an admission', async () => {
@@ -786,7 +843,7 @@ test('release.gate-evidence-attested: unfinished prerequisites time out without 
   assert.equal(typeof evidence.waitForReleaseRunPrerequisites, 'function')
   let clock = 0
   await assert.rejects(() => evidence.waitForReleaseRunPrerequisites({
-    head: f.head, queueId: 9001, actionsAppId: 15368,
+    head: f.head, queueId: 9001, actionsAppId: 15368, reviewGateAppId: 111,
     readApi: path => structuredClone(f.documents[path.replace('repos/Harborline-Software/harborline-platform/', '')]),
     now: () => clock, maxWaitMs: 200, pollMs: 100, wait: async ms => { clock += ms },
   }), /release prerequisites: timeout/)

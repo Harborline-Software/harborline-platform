@@ -348,7 +348,7 @@ export async function waitForReleaseRunPrerequisites({readApi = api, now = Date.
 
 // Run records are prerequisites only. The producer must still perform the trusted main-side
 // computations; a green candidate job never substitutes for the fresh receipt or SPDX scan.
-export function releaseRunPrerequisites({head, queueId, actionsAppId, readApi = api}) {
+export function releaseRunPrerequisites({head, queueId, actionsAppId, reviewGateAppId, readApi = api}) {
   const require = (condition, reason) => {
     if (!condition) throw new Error(`release prerequisites: ${reason}`)
   }
@@ -357,7 +357,9 @@ export function releaseRunPrerequisites({head, queueId, actionsAppId, readApi = 
     try { return readApi(prefix + suffix) } catch { throw new Error('release prerequisites: API unavailable') }
   }
   require(OBJECT_ID.test(head ?? '') && Number.isSafeInteger(queueId) && queueId > 0
-    && Number.isSafeInteger(actionsAppId) && actionsAppId > 0, 'invalid expected identity')
+    && Number.isSafeInteger(actionsAppId) && actionsAppId > 0
+    && Number.isSafeInteger(reviewGateAppId) && reviewGateAppId > 0 && reviewGateAppId !== actionsAppId,
+    'invalid expected identity')
   const checkRun = (run, id, workflow, names) => {
     require(run?.id === id && run.path === `.github/workflows/${workflow}.yml`
       && run.event === 'merge_group' && run.head_sha === head
@@ -367,7 +369,7 @@ export function releaseRunPrerequisites({head, queueId, actionsAppId, readApi = 
       && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
       && Number.isSafeInteger(run.check_suite_id) && run.check_suite_id > 0, 'run source or result differs')
     const attempt = read(`actions/runs/${id}/attempts/${run.run_attempt}`)
-    require(['id', 'path', 'event', 'head_sha', 'status', 'conclusion', 'run_attempt', 'check_suite_id']
+    require(['id', 'path', 'event', 'head_sha', 'status', 'conclusion', 'run_attempt', 'check_suite_id', 'run_started_at']
       .every(field => attempt?.[field] === run[field])
       && attempt.repository?.full_name === RECEIPT_REPOSITORY
       && attempt.head_repository?.full_name === RECEIPT_REPOSITORY, 'latest attempt differs')
@@ -390,7 +392,8 @@ export function releaseRunPrerequisites({head, queueId, actionsAppId, readApi = 
     }
     return {id, attempt: run.run_attempt}
   }
-  const queue = checkRun(read(`actions/runs/${queueId}`), queueId, 'verify',
+  const queueRun = read(`actions/runs/${queueId}`)
+  const queue = checkRun(queueRun, queueId, 'verify',
     ['phase-4-gate', ...[1, 2, 3, 4, 5, 6].map(i => `gallery-shard (${i})`), 'gallery-collect', 'verify'])
   const listing = read(`actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${head}&per_page=100`)
   require(Array.isArray(listing?.workflow_runs) && listing.total_count === listing.workflow_runs.length
@@ -398,13 +401,37 @@ export function releaseRunPrerequisites({head, queueId, actionsAppId, readApi = 
   require(listing.workflow_runs.every(run => Number.isSafeInteger(run.id) && run.id > 0), 'invalid SBOM run identity')
   const sbomId = Math.max(...listing.workflow_runs.map(run => run.id))
   const sbom = checkRun(read(`actions/runs/${sbomId}`), sbomId, 'license-sbom', ['sbom'])
-  return {queue, sbom}
+  const reviews = read(`commits/${head}/check-runs?check_name=review-gate&filter=all&per_page=100`)
+  require(Array.isArray(reviews?.check_runs) && reviews.total_count === reviews.check_runs.length
+    && reviews.total_count <= 100, 'incomplete review-gate inventory')
+  const candidates = reviews.check_runs.filter(check => check?.app?.id === reviewGateAppId)
+  require(candidates.length > 0 && candidates.every(check => Number.isSafeInteger(check.id) && check.id > 0)
+    && new Set(candidates.map(check => check.id)).size === candidates.length, 'missing or ambiguous review-gate proof')
+  // Include pending/failed checks: an older App PASS cannot survive a newer review epoch.
+  const selected = candidates.reduce((latest, check) => check.id > latest.id ? check : latest)
+  const review = read(`check-runs/${selected.id}`)
+  require(['id', 'name', 'head_sha', 'status', 'conclusion', 'started_at', 'completed_at']
+    .every(field => review?.[field] === selected[field])
+    && review.app?.id === reviewGateAppId && review.check_suite?.id === selected.check_suite?.id,
+    'review-gate changed during lookup')
+  require(review.name === 'review-gate' && review.head_sha === head
+    && review.status === 'completed' && review.conclusion === 'success'
+    && Number.isSafeInteger(review.check_suite?.id) && review.check_suite.id > 0, 'review-gate source or result differs')
+  const suite = read(`check-suites/${review.check_suite.id}`)
+  require(suite?.id === review.check_suite.id && suite.app?.id === reviewGateAppId
+    && suite.repository?.full_name === RECEIPT_REPOSITORY && suite.head_sha === head, 'review-gate repository or suite differs')
+  const started = Date.parse(review.started_at), completed = Date.parse(review.completed_at)
+  require([review.started_at, review.completed_at, queueRun.run_started_at].every(value => typeof value === 'string')
+    && started >= Date.parse(queueRun.run_started_at) && completed >= started && completed <= Date.now(),
+    'review-gate proof predates the current queue attempt or has invalid clocks')
+  return {queue, sbom, reviewGate: {id: review.id, appId: reviewGateAppId, repository: RECEIPT_REPOSITORY,
+    head, checkSuiteId: suite.id, startedAt: review.started_at, completedAt: review.completed_at}}
 }
 
 // Certificate fields here must come from gh's authenticated verification result, never the
 // predicate. The policy revision is supplied by the separately selected external verifier.
 export function verifyReleaseInvocation({root, approvedCommit, testedCommit, testedTree,
-  acceptedSignerRevision, actionsAppId, queue, sbom, producer, certificate, readApi = api, allowActiveProducer = false}) {
+  acceptedSignerRevision, actionsAppId, reviewGateAppId, queue, sbom, reviewGate, producer, certificate, readApi = api, allowActiveProducer = false}) {
   const require = (condition, reason) => {
     if (!condition) throw new Error(`release invocation: ${reason}`)
   }
@@ -430,10 +457,9 @@ export function verifyReleaseInvocation({root, approvedCommit, testedCommit, tes
   require(certificate.runInvocationURI === `https://github.com/${RECEIPT_REPOSITORY}/actions/runs/${producer.id}/attempts/${producer.attempt}`,
     'certificate invocation differs')
   let prerequisites
-  try { prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: queue?.id, actionsAppId, readApi}) }
-  catch { throw new Error('release invocation: live queue or SBOM prerequisites refused') }
-  require(isDeepStrictEqual(prerequisites.queue, queue) && isDeepStrictEqual(prerequisites.sbom, sbom),
-    'signed queue or SBOM attempt is not latest')
+  try { prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: queue?.id, actionsAppId, reviewGateAppId, readApi}) }
+  catch { throw new Error('release invocation: live queue, SBOM or review-gate prerequisites refused') }
+  require(isDeepStrictEqual(prerequisites, {queue, sbom, reviewGate}), 'signed prerequisites are not current')
   const read = suffix => {
     try { return readApi(`repos/${RECEIPT_REPOSITORY}/${suffix}`) }
     catch { throw new Error('release invocation: live producer API unavailable') }
@@ -636,11 +662,11 @@ function releaseFileInventory(directory) {
   return names.map(name => ({name, sha256: sha256(readFileSync(resolve(directory, name)))}))
 }
 
-export function sealReleaseGateEvidence({root, directory, head, policySha256, queue, sbom, producer,
+export function sealReleaseGateEvidence({root, directory, head, policySha256, queue, sbom, reviewGate, producer,
   queueCompletedAt, now = new Date()}) {
   const files = releaseFileInventory(directory)
   const manifest = {schemaVersion: 1, subject: {commit: head, tree: git(root, 'rev-parse', `${objectId(head)}^{tree}`)},
-    queue, sbom, producer, policySha256, queueCompletedAt, recordedAt: now.toISOString(), files}
+    queue, sbom, reviewGate, producer, policySha256, queueCompletedAt, recordedAt: now.toISOString(), files}
   const bytes = Buffer.from(JSON.stringify(manifest))
   writeFileSync(resolve(directory, 'release-inputs.json'), bytes)
   return {inventorySha256: sha256(bytes), receiptSha256: files.find(file => file.name === 'release-phase4-receipt.json').sha256,
@@ -658,7 +684,7 @@ export function buildReleaseGatePredicate({root, directory, policy, policySha256
   const companionBytes = readFileSync(resolve(directory, 'release-receipt.json'))
   releaseRequire(sha256(receiptBytes) === expected.receiptSha256 && sha256(companionBytes) === expected.companionSha256,
     'exact receipt or companion bytes differ from producer outputs')
-  const {subject, producer, queue, sbom} = manifest
+  const {subject, producer, queue, sbom, reviewGate} = manifest
   releaseRequire(subject?.commit === expected.head && producer?.id === expected.runId && producer?.attempt === expected.attempt,
     'producer invocation or tested commit differs')
   releaseRequire(OBJECT_ID.test(policy?.signerRevision ?? '') && producer.revision === policy.signerRevision
@@ -671,8 +697,9 @@ export function buildReleaseGatePredicate({root, directory, policy, policySha256
   releaseRequire(Number.isSafeInteger(artifact?.id) && artifact.id === expected.artifactId && !artifact.expired
     && artifact.workflow_run?.id === producer.id && /^sha256:[a-f0-9]{64}$/.test(artifact.digest ?? '')
     && artifact.name === `release-gate-inputs-${producer.id}-${producer.attempt}`, 'exact producer artifact differs')
-  const prerequisites = releaseRunPrerequisites({head: subject.commit, queueId: queue?.id, actionsAppId: policy.actionsAppId, readApi})
-  releaseRequire(isDeepStrictEqual(prerequisites, {queue, sbom}), 'latest prerequisite attempt differs')
+  const prerequisites = releaseRunPrerequisites({head: subject.commit, queueId: queue?.id,
+    actionsAppId: policy.actionsAppId, reviewGateAppId: policy.reviewGateAppId, readApi})
+  releaseRequire(isDeepStrictEqual(prerequisites, {queue, sbom, reviewGate}), 'latest prerequisite attempt or review-gate proof differs')
   const receipt = JSON.parse(receiptBytes), gate = receipt.gate, companion = JSON.parse(companionBytes)
   releaseRequire(receipt.schemaVersion === 3 && receipt.phase === 4 && receipt.repository === 'harborline-platform'
     && receipt.baseHead === subject.commit && receipt.testedTree === subject.tree
@@ -718,7 +745,7 @@ export function buildReleaseGatePredicate({root, directory, policy, policySha256
       attempt: producer.attempt, queueCompletedAt: manifest.queueCompletedAt}, gate, shards,
     artifacts: [{id: artifact.id, name: artifact.name, digest: artifact.digest}], artifactFiles: files,
     now: new Date(manifest.recordedAt)})
-  return {schemaVersion: 1, subject, producer, queue, sbom, policySha256, apiRevision: policy.apiRevision,
+  return {schemaVersion: 1, subject, producer, queue, sbom, reviewGate, policySha256, apiRevision: policy.apiRevision,
     freshSbom: {artifactId: freshSbomArtifact.id, artifactDigest: freshSbomArtifact.digest,
       reportSha256: expected.sbomSha256, policySha256: expected.sbomPolicySha256, testedTree: expected.sbomTestedTree},
     inventorySha256: expected.inventorySha256, receiptSha256: expected.receiptSha256, companionSha256: expected.companionSha256,
@@ -759,8 +786,8 @@ export function verifyReleaseGateEvidence({root, directory, approvedCommit, poli
       sbomPolicySha256: predicate.freshSbom?.policySha256, sbomTestedTree: predicate.freshSbom?.testedTree}})
   releaseRequire(isDeepStrictEqual(rebuilt, predicate), 'signed release claims differ from exact files')
   verifyReleaseInvocation({root, approvedCommit, testedCommit: predicate.subject.commit, testedTree: predicate.subject.tree,
-    acceptedSignerRevision: policy.signerRevision, actionsAppId: policy.actionsAppId,
-    queue: predicate.queue, sbom: predicate.sbom, producer: predicate.producer,
+    acceptedSignerRevision: policy.signerRevision, actionsAppId: policy.actionsAppId, reviewGateAppId: policy.reviewGateAppId,
+    queue: predicate.queue, sbom: predicate.sbom, reviewGate: predicate.reviewGate, producer: predicate.producer,
     certificate: result.signature?.certificate, readApi, allowActiveProducer})
   if (!allowActiveProducer) {
     const retained = readApi(`repos/${RECEIPT_REPOSITORY}/actions/runs/${predicate.producer.id}/artifacts?per_page=100`)
@@ -920,7 +947,8 @@ if (import.meta.main && process.argv.includes('--receipt')) {
           const {policy, sha256: policySha256} = loadReleaseGatePolicy({root, approvedCommit: expected.head})
           inputs = {apiRevision: policy.apiRevision, policySha256}
           requireThat(policy.signerRevision === revision, 'producer does not match current release signer policy')
-          await waitForReleaseRunPrerequisites({head: expected.head, queueId: expected.id, actionsAppId: policy.actionsAppId})
+          await waitForReleaseRunPrerequisites({head: expected.head, queueId: expected.id,
+            actionsAppId: policy.actionsAppId, reviewGateAppId: policy.reviewGateAppId})
         }
         writeFileSync(process.env.GITHUB_OUTPUT,
           `changed=${changed}\nhead=${expected.head}\nrevision=${revision}\nrelease-eligible=${releaseEligible}\napi-revision=${inputs.apiRevision}\npolicy-sha256=${inputs.policySha256}\n`, {flag: 'a'})
@@ -1067,7 +1095,8 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
       releaseRequire(context.expected.head === approvedCommit && loaded.policy.signerRevision === context.revision
         && process.env.RELEASE_APPROVED_COMMIT === approvedCommit, 'not the designated exact trusted producer')
       const producer = {id: Number(process.env.GITHUB_RUN_ID), attempt: Number(process.env.GITHUB_RUN_ATTEMPT), revision: context.revision}
-      const prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: context.expected.id, actionsAppId: loaded.policy.actionsAppId})
+      const prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: context.expected.id,
+        actionsAppId: loaded.policy.actionsAppId, reviewGateAppId: loaded.policy.reviewGateAppId})
       if (mode === 'seal') {
         const sealed = sealReleaseGateEvidence({root, directory, head: approvedCommit, policySha256: loaded.sha256,
           ...prerequisites, producer, queueCompletedAt: context.run.updated_at})

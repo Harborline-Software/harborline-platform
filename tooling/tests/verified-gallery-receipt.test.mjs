@@ -140,7 +140,7 @@ function releaseFixture(t) {
       copy(resolve(dirname(source), match[1]).slice(repository.length + 1))
   }
   copy('tooling/gates/scan-evidence-provenance.mjs')
-  put(root, 'docs/evidence/phase-4/gate.json', {...f.gate, designReview: {expired: []}})
+  put(root, 'docs/evidence/phase-4/gate.json', {...f.gate, designReview: {pending: []}})
   git(root, 'add', '.'); git(root, '-c', 'core.hooksPath=', 'commit', '-m', 'trusted source A')
   const A = git(root, 'rev-parse', 'HEAD')
   put(root, 'product.txt', 'tested product B')
@@ -149,7 +149,7 @@ function releaseFixture(t) {
   const B = git(root, 'rev-parse', 'HEAD'), tree = git(root, 'rev-parse', 'HEAD^{tree}')
   const directory = resolve(root, 'release-inputs')
   const gate = {...f.gate, subject: {baseHead: B, testedTree: tree, mode: 'exact-staged-tree'},
-    results: STEPS.map(id => ({id, passed: true, exitCode: 0})), designReview: {expired: []}}
+    results: STEPS.map(id => ({id, passed: true, exitCode: 0})), designReview: {pending: []}}
   const policy = {schemaVersion: 1, signerRevision: A, verifierRevision: A, apiRevision: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     revokedSignerRevisions: [], actionsAppId: 15368, galleryAppId: 333, reviewGateAppId: 111}
   const policySha256 = hash(JSON.stringify(policy))
@@ -176,14 +176,17 @@ function releaseFixture(t) {
     sbomRecord[key] = hash(readFileSync(resolve(directory, 'sbom', file)))
   put(root, 'release-inputs/sbom/sbom-evidence.json', sbomRecord)
   const producer = {id: 9002, attempt: 1, revision: A}, queue = {id: 9001, attempt: 2}, sbom = {id: 9003, attempt: 1}
-  const sealed = releaseEvidence.sealReleaseGateEvidence({root, directory, head: B, producer, queue, sbom, policySha256,
+  const reviewGate = {id: 31, appId: 111, repository: REPO, head: B, checkSuiteId: 703,
+    startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}
+  const sealed = releaseEvidence.sealReleaseGateEvidence({root, directory, head: B, producer, queue, sbom, reviewGate, policySha256,
     queueCompletedAt: '2026-11-21T16:00:00Z', now})
   const artifact = {id: 777, name: 'release-gate-inputs-9002-1', digest: `sha256:${'d'.repeat(64)}`, expired: false, workflow_run: {id: 9002}}
   const repo = {full_name: REPO}, routes = {}
   for (const [id, attempt, name, suite, names] of [[9001, 2, 'verify', 701,
     ['phase-4-gate', ...[1, 2, 3, 4, 5, 6].map(i => `gallery-shard (${i})`), 'gallery-collect', 'verify']], [9003, 1, 'license-sbom', 702, ['sbom']]]) {
     const run = {id, run_attempt: attempt, event: 'merge_group', status: 'completed', conclusion: 'success', head_sha: B,
-      path: `.github/workflows/${name}.yml`, name, repository: repo, head_repository: repo, check_suite_id: suite}
+      path: `.github/workflows/${name}.yml`, name, repository: repo, head_repository: repo, check_suite_id: suite,
+      run_started_at: '2026-11-21T15:00:00Z'}
     routes[`actions/runs/${id}`] = run; routes[`actions/runs/${id}/attempts/${attempt}`] = run
     const jobs = names.map((name, i) => {
       const jobId = id * 10 + i
@@ -193,6 +196,12 @@ function releaseFixture(t) {
     routes[`actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`] = {total_count: jobs.length, jobs}
   }
   routes[`actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${B}&per_page=100`] = {total_count: 1, workflow_runs: [routes['actions/runs/9003']]}
+  const review = {id: 31, name: 'review-gate', app: {id: 111}, head_sha: B,
+    status: 'completed', conclusion: 'success', check_suite: {id: 703},
+    started_at: '2026-11-21T15:01:00Z', completed_at: '2026-11-21T15:02:00Z'}
+  routes[`commits/${B}/check-runs?check_name=review-gate&filter=all&per_page=100`] = {total_count: 1, check_runs: [review]}
+  routes['check-runs/31'] = review
+  routes['check-suites/703'] = {id: 703, app: {id: 111}, head_sha: B, repository: repo}
   const producerRun = {id: 9002, run_attempt: 1, event: 'workflow_run', path: '.github/workflows/verify-gallery-receipt.yml', head_sha: A,
     repository: repo, status: 'completed', conclusion: 'success'}
   routes['actions/runs/9002'] = producerRun; routes['actions/runs/9002/attempts/1'] = producerRun
@@ -213,7 +222,7 @@ function releaseFixture(t) {
   const commands = []
   const verify = () => releaseEvidence.verifyReleaseGateEvidence({root, directory, approvedCommit: B, policy, policySha256, readApi, now,
     execute: (command, flags) => { commands.push([command, flags]); return JSON.stringify([result]) }})
-  return {root, directory, A, B, args, sealed, routes, artifact, result, predicate, verify, commands, hash, now, policy, policySha256}
+  return {root, directory, A, B, args, sealed, routes, artifact, result, predicate, verify, commands, hash, now, policy, policySha256, reviewGate}
 }
 
 // ADR-0198 d3-4: literals describe the protocol; variable hashes come only from fixture input bytes/Git.
@@ -223,6 +232,8 @@ function assertReleasePredicate(actual, f) {
   assert.deepEqual(binding, {schemaVersion: 1,
     subject: {commit: f.B, tree: git(f.root, 'rev-parse', `${f.B}^{tree}`)},
     producer: {id: 9002, attempt: 1, revision: f.A}, queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1},
+    reviewGate: {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform', head: f.B,
+      checkSuiteId: 703, startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'},
     policySha256: f.hash(JSON.stringify(f.policy)), apiRevision: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
     freshSbom: {artifactId: 779, artifactDigest: `sha256:${'f'.repeat(64)}`,
       reportSha256: digest('sbom/sbom.spdx.json'), policySha256: digest('sbom/license-policy.cjs'),
@@ -253,6 +264,49 @@ test('release attestation binds literal receipt bytes and companion inventory, a
   assert.equal(f.predicate.companionSha256, f.hash(readFileSync(resolve(f.directory, 'release-receipt.json'))))
 })
 
+test('release App proof is sealed and signed for the exact intended candidate', t => {
+  const f = releaseFixture(t)
+  const expected = {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform', head: f.B,
+    checkSuiteId: 703, startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}
+  assert.deepEqual(JSON.parse(readFileSync(resolve(f.directory, 'release-inputs.json'))).reviewGate, expected)
+  assert.deepEqual(f.predicate.reviewGate, expected)
+  assert.deepEqual(f.verify().reviewGate, expected)
+})
+
+for (const [label, change] of [
+  ['absent', f => { f.routes[`commits/${f.B}/check-runs?check_name=review-gate&filter=all&per_page=100`] = {total_count: 0, check_runs: []} }],
+  ['untrusted App', f => { f.routes['check-runs/31'].app.id = 222 }],
+  ['stale attempt', f => { f.routes['actions/runs/9001'].run_started_at = '2026-11-21T16:00:00Z' }],
+  ['replacement native proof', f => {
+    const replacement = {...f.routes['check-runs/31'], id: 32}
+    f.routes[`commits/${f.B}/check-runs?check_name=review-gate&filter=all&per_page=100`] = {total_count: 2, check_runs: [f.routes['check-runs/31'], replacement]}
+    f.routes['check-runs/32'] = replacement
+  }],
+]) test(`release App proof ${label} refuses both signer and independent verifier`, t => {
+  const f = releaseFixture(t)
+  change(f)
+  assert.throws(() => releaseEvidence.buildReleaseGatePredicate(f.args), /release (prerequisites|evidence):/)
+  assert.throws(f.verify, /release (prerequisites|evidence):/)
+})
+
+test('release App proof cannot be substituted in a signed predicate', t => {
+  const f = releaseFixture(t)
+  const claims = clone(f.predicate)
+  claims.reviewGate = {...claims.reviewGate, id: 32}
+  f.result.verificationResult.statement.predicate = claims
+  assert.throws(f.verify, /release evidence: signed release claims differ/)
+})
+
+test('release App proof leaves the existing pre-asset publication refusal in place', () => {
+  const release = readWorkflow('release-platform.yml')
+  const block = release.match(/      - name: Refuse assets without a proved isolated final live read\n        run: \|\n((?:          .*\n)+)/)
+  assert.ok(block)
+  assert.ok(block.index < release.indexOf('uses: actions/attest@'))
+  const result = spawnSync('bash', ['-e', '-c', block[1].split('\n').map(line => line.slice(10)).join('\n')], {encoding: 'utf8'})
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /release activation refused: unproved first-asset live-read boundary/)
+})
+
 test('release signer independently binds fresh read-only SBOM job outputs instead of trusting candidate copies', t => {
   const f = releaseFixture(t)
   for (const [field, value] of [['sbomSha256', '0'.repeat(64)], ['sbomPolicySha256', '0'.repeat(64)],
@@ -267,7 +321,7 @@ test('release signer refuses a changed scanner configuration even after candidat
   const record = JSON.parse(readFileSync(recordPath)); record.configSha256 = f.hash(readFileSync(config))
   writeFileSync(recordPath, JSON.stringify(record))
   const sealed = releaseEvidence.sealReleaseGateEvidence({root: f.root, directory: f.directory, head: f.B,
-    producer: f.predicate.producer, queue: f.predicate.queue, sbom: f.predicate.sbom, policySha256: f.policySha256,
+    producer: f.predicate.producer, queue: f.predicate.queue, sbom: f.predicate.sbom, reviewGate: f.reviewGate, policySha256: f.policySha256,
     queueCompletedAt: '2026-11-21T16:00:00Z', now: f.now})
   assert.throws(() => releaseEvidence.buildReleaseGatePredicate({...f.args, expected: {...f.args.expected, ...sealed}}), /trusted source/)
 })
@@ -1199,7 +1253,7 @@ test('trusted collector writes eligible receipt bytes consumed by the production
   for (const file of ['sbom.spdx.json', 'sbom-evidence.json', 'license-policy.cjs', 'syft.yaml'])
     put(directory, `sbom/${file}`, readFileSync(resolve(f.directory, 'sbom', file)).toString('utf8'))
   const sealed = releaseEvidence.sealReleaseGateEvidence({root, directory, head: f.B, producer: {id: 9002, attempt: 1, revision: f.A},
-    queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}, policySha256: f.policySha256,
+    queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}, reviewGate: f.reviewGate, policySha256: f.policySha256,
     queueCompletedAt: '2026-11-21T16:00:00Z', now: f.now})
   const predicate = releaseEvidence.buildReleaseGatePredicate({...f.args, root, directory, expected: {...f.args.expected, ...sealed}})
   assert.equal(predicate.receiptSha256, f.hash(readFileSync(resolve(directory, 'release-phase4-receipt.json'))))
