@@ -264,6 +264,7 @@ export function collectTrustedGateData({root, head, gate, shards, producer}) {
     gate.results[i]?.id === id && gate.results[i].passed === true && gate.results[i].exitCode === 0
       && !gate.results[i].reusedFrom), 'full fresh reported steps required')
   requireThat(Number.isInteger(gate.counts?.nativeTests) && gate.counts.nativeTests > 0, 'reported native test count absent')
+  requireThat(scopeMatchesGate(scope, gate), 'phase-4 measured scope differs')
   requireThat(shards.length > 0 && shards.every(shard => shard.provenance?.sourceHead === head
     && String(shard.provenance.runId) === String(producer.runId)), 'shard invocation differs')
   const reconciled = reconcileReceiptShards(shards, scope.scenarios, GALLERY_STEPS, scope.allowedSkippedIds)
@@ -273,15 +274,17 @@ export function collectTrustedGateData({root, head, gate, shards, producer}) {
     requiredStepIds: [...receiptStepIds], moduleIds: scope.moduleIds,
     results: gate.results.map(({id, passed, exitCode, report}) => ({id, passed, exitCode, ...(report ? {report} : {})})),
     designReview: gate.designReview,
-    counts: {nativeTests: gate.counts.nativeTests, generationSmokeModules: scope.generationSmokeModules, generationSmokeScenarios: scope.scenarios.length,
-      galleryScenarios: scope.scenarios.length, qualityCases: scope.qualityCases, sharedResults: scope.sharedResults,
+    expectedCounts: {generationSmokeModules: scope.generationSmokeModules, generationSmokeScenarios: scope.scenarios.length,
+      galleryScenarios: scope.scenarios.length, qualityCases: scope.qualityCases, sharedResults: scope.sharedResults},
+    counts: {...gate.counts,
       scenarioBrowserTests: reconciled.observation.scenarioBrowserTests, galleryChecks: reconciled.observation.checks},
     invariants: {expectedSharedResults: scope.sharedResults, expectedGenerationSmokeModules: scope.generationSmokeModules},
     scenarioReconciliation: 'exact', checkReconciliation: 'exact',
     assurance: {status: 'run-reported', results: 'run-reported', designReview: 'run-reported', requiredStepIds: 'signer-checked',
       subject: 'signer-checked', invariants: 'signer-checked',
-      counts: {nativeTests: 'run-reported', generationSmokeModules: 'signer-checked', generationSmokeScenarios: 'signer-checked',
-        galleryScenarios: 'signer-checked', qualityCases: 'signer-checked', sharedResults: 'signer-checked',
+      expectedCounts: 'signer-checked',
+      counts: {nativeTests: 'run-reported', generationSmokeModules: 'run-reported', generationSmokeScenarios: 'run-reported',
+        galleryScenarios: 'run-reported', qualityCases: 'run-reported', sharedResults: 'run-reported',
         scenarioBrowserTests: 'signer-checked', galleryChecks: 'signer-checked'},
       scenarioReconciliation: 'signer-checked', checkReconciliation: 'signer-checked'}}
 }
@@ -348,7 +351,7 @@ export async function waitForReleaseRunPrerequisites({readApi = api, now = Date.
 
 // Run records are prerequisites only. The producer must still perform the trusted main-side
 // computations; a green candidate job never substitutes for the fresh receipt or SPDX scan.
-export function releaseRunPrerequisites({head, queueId, actionsAppId, reviewGateAppId, readApi = api}) {
+export function releaseRunPrerequisites({head, queueId, queueAttempt, actionsAppId, reviewGateAppId, readApi = api}) {
   const require = (condition, reason) => {
     if (!condition) throw new Error(`release prerequisites: ${reason}`)
   }
@@ -393,6 +396,8 @@ export function releaseRunPrerequisites({head, queueId, actionsAppId, reviewGate
     return {id, attempt: run.run_attempt}
   }
   const queueRun = read(`actions/runs/${queueId}`)
+  require(Number.isSafeInteger(queueAttempt) && queueAttempt > 0 && queueRun?.run_attempt === queueAttempt,
+    'triggering queue attempt is not current')
   const queue = checkRun(queueRun, queueId, 'verify',
     ['phase-4-gate', ...[1, 2, 3, 4, 5, 6].map(i => `gallery-shard (${i})`), 'gallery-collect', 'verify'])
   const listing = read(`actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${head}&per_page=100`)
@@ -424,6 +429,11 @@ export function releaseRunPrerequisites({head, queueId, actionsAppId, reviewGate
   require([review.started_at, review.completed_at, queueRun.run_started_at].every(value => typeof value === 'string')
     && started >= Date.parse(queueRun.run_started_at) && completed >= started && completed <= Date.now(),
     'review-gate proof predates the current queue attempt or has invalid clocks')
+  const currentQueue = read(`actions/runs/${queueId}`)
+  require(['id', 'run_attempt', 'run_started_at', 'head_sha', 'check_suite_id', 'status', 'conclusion', 'path', 'event']
+    .every(field => currentQueue?.[field] === queueRun[field])
+    && currentQueue.repository?.full_name === RECEIPT_REPOSITORY
+    && currentQueue.head_repository?.full_name === RECEIPT_REPOSITORY, 'queue changed during review lookup')
   return {queue, sbom, reviewGate: {id: review.id, appId: reviewGateAppId, repository: RECEIPT_REPOSITORY,
     head, checkSuiteId: suite.id, startedAt: review.started_at, completedAt: review.completed_at}}
 }
@@ -457,7 +467,7 @@ export function verifyReleaseInvocation({root, approvedCommit, testedCommit, tes
   require(certificate.runInvocationURI === `https://github.com/${RECEIPT_REPOSITORY}/actions/runs/${producer.id}/attempts/${producer.attempt}`,
     'certificate invocation differs')
   let prerequisites
-  try { prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: queue?.id, actionsAppId, reviewGateAppId, readApi}) }
+  try { prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: queue?.id, queueAttempt: queue?.attempt, actionsAppId, reviewGateAppId, readApi}) }
   catch { throw new Error('release invocation: live queue, SBOM or review-gate prerequisites refused') }
   require(isDeepStrictEqual(prerequisites, {queue, sbom, reviewGate}), 'signed prerequisites are not current')
   const read = suffix => {
@@ -662,8 +672,11 @@ function releaseFileInventory(directory) {
   return names.map(name => ({name, sha256: sha256(readFileSync(resolve(directory, name)))}))
 }
 
-export function sealReleaseGateEvidence({root, directory, head, policySha256, queue, sbom, reviewGate, producer,
-  queueCompletedAt, now = new Date()}) {
+export function sealReleaseGateEvidence({root, directory, head, policySha256, actionsAppId, reviewGateAppId, queue, sbom, reviewGate, producer,
+  queueCompletedAt, readApi = api, now = new Date()}) {
+  const current = releaseRunPrerequisites({head, queueId: queue?.id, queueAttempt: queue?.attempt,
+    actionsAppId, reviewGateAppId, readApi})
+  releaseRequire(isDeepStrictEqual(current, {queue, sbom, reviewGate}), 'sealed prerequisites are not current')
   const files = releaseFileInventory(directory)
   const manifest = {schemaVersion: 1, subject: {commit: head, tree: git(root, 'rev-parse', `${objectId(head)}^{tree}`)},
     queue, sbom, reviewGate, producer, policySha256, queueCompletedAt, recordedAt: now.toISOString(), files}
@@ -697,7 +710,7 @@ export function buildReleaseGatePredicate({root, directory, policy, policySha256
   releaseRequire(Number.isSafeInteger(artifact?.id) && artifact.id === expected.artifactId && !artifact.expired
     && artifact.workflow_run?.id === producer.id && /^sha256:[a-f0-9]{64}$/.test(artifact.digest ?? '')
     && artifact.name === `release-gate-inputs-${producer.id}-${producer.attempt}`, 'exact producer artifact differs')
-  const prerequisites = releaseRunPrerequisites({head: subject.commit, queueId: queue?.id,
+  const prerequisites = releaseRunPrerequisites({head: subject.commit, queueId: queue?.id, queueAttempt: queue?.attempt,
     actionsAppId: policy.actionsAppId, reviewGateAppId: policy.reviewGateAppId, readApi})
   releaseRequire(isDeepStrictEqual(prerequisites, {queue, sbom, reviewGate}), 'latest prerequisite attempt or review-gate proof differs')
   const receipt = JSON.parse(receiptBytes), gate = receipt.gate, companion = JSON.parse(companionBytes)
@@ -947,7 +960,7 @@ if (import.meta.main && process.argv.includes('--receipt')) {
           const {policy, sha256: policySha256} = loadReleaseGatePolicy({root, approvedCommit: expected.head})
           inputs = {apiRevision: policy.apiRevision, policySha256}
           requireThat(policy.signerRevision === revision, 'producer does not match current release signer policy')
-          await waitForReleaseRunPrerequisites({head: expected.head, queueId: expected.id,
+          await waitForReleaseRunPrerequisites({head: expected.head, queueId: expected.id, queueAttempt: expected.attempt,
             actionsAppId: policy.actionsAppId, reviewGateAppId: policy.reviewGateAppId})
         }
         writeFileSync(process.env.GITHUB_OUTPUT,
@@ -1095,11 +1108,11 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
       releaseRequire(context.expected.head === approvedCommit && loaded.policy.signerRevision === context.revision
         && process.env.RELEASE_APPROVED_COMMIT === approvedCommit, 'not the designated exact trusted producer')
       const producer = {id: Number(process.env.GITHUB_RUN_ID), attempt: Number(process.env.GITHUB_RUN_ATTEMPT), revision: context.revision}
-      const prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: context.expected.id,
+      const prerequisites = releaseRunPrerequisites({head: approvedCommit, queueId: context.expected.id, queueAttempt: context.expected.attempt,
         actionsAppId: loaded.policy.actionsAppId, reviewGateAppId: loaded.policy.reviewGateAppId})
       if (mode === 'seal') {
         const sealed = sealReleaseGateEvidence({root, directory, head: approvedCommit, policySha256: loaded.sha256,
-          ...prerequisites, producer, queueCompletedAt: context.run.updated_at})
+          actionsAppId: loaded.policy.actionsAppId, reviewGateAppId: loaded.policy.reviewGateAppId, ...prerequisites, producer, queueCompletedAt: context.run.updated_at})
         output({'inventory-sha256': sealed.inventorySha256, 'receipt-sha256': sealed.receiptSha256, 'companion-sha256': sealed.companionSha256})
       } else if (mode === 'build') {
         const artifactId = Number(process.env.RELEASE_INPUT_ARTIFACT_ID)
@@ -1120,45 +1133,61 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
       releaseRequire(git(sourceRoot, 'rev-parse', 'HEAD') === loaded.policy.verifierRevision
         && git(sourceRoot, 'status', '--porcelain') === '', 'external verifier differs from current policy')
       if (mode === 'locate') {
-        const runs = api(`repos/${RECEIPT_REPOSITORY}/actions/workflows/verify-gallery-receipt.yml/runs?event=workflow_run&head_sha=${loaded.policy.signerRevision}&per_page=100`)
-        releaseRequire(Array.isArray(runs.workflow_runs) && runs.total_count === runs.workflow_runs.length && runs.total_count <= 100,
-          'producer run census unavailable or truncated')
-        let selected
-        for (const run of [...runs.workflow_runs].sort((a, b) => b.id - a.id)) {
-          if (run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== loaded.policy.signerRevision
-            || run.event !== 'workflow_run' || run.path !== '.github/workflows/verify-gallery-receipt.yml'
-            || run.repository?.full_name !== RECEIPT_REPOSITORY) continue
-          const artifacts = api(`repos/${RECEIPT_REPOSITORY}/actions/runs/${run.id}/artifacts?per_page=100`)
-          releaseRequire(Array.isArray(artifacts.artifacts) && artifacts.total_count === artifacts.artifacts.length && artifacts.total_count <= 100,
-            'producer artifact census unavailable or truncated')
-          const match = artifacts.artifacts.filter(item => item.name === `release-gate-receipt-${run.id}-${run.run_attempt}` && !item.expired)
-          releaseRequire(match.length <= 1, 'ambiguous signed release artifact')
-          if (!match.length) continue
-          const artifact = match[0]
-          releaseRequire(Number.isSafeInteger(artifact.id) && artifact.workflow_run?.id === run.id
-            && /^sha256:[a-f0-9]{64}$/.test(artifact.digest ?? ''), 'no retained release gate evidence')
-          const bytes = execFileSync('gh', ['api', `repos/${RECEIPT_REPOSITORY}/actions/artifacts/${artifact.id}/zip`],
-            {maxBuffer: 128 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']})
-          releaseRequire(`sha256:${sha256(bytes)}` === artifact.digest, 'producer artifact digest changed')
-          // Read only the two bounded attestation inputs; never extract archive paths or execute its files.
-          const files = JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c',
-            'import sys,io,zipfile,json,base64\nz=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\nnames=["release-phase4-receipt.json","release.sigstore.json"]\na=z.infolist()\nassert len(a)<=32\nassert all(sum(i.filename==n for i in a)==1 for n in names)\nfiles={}\nfor n in names:\n with z.open(n) as entry: data=entry.read(67108865)\n assert len(data)<=67108864\n files[n]=base64.b64encode(data).decode()\nprint(json.dumps(files))'],
-          {input: bytes, encoding: 'utf8', maxBuffer: 192 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe']}))
-          const temporary = mkdtempSync(resolve(process.env.RUNNER_TEMP ?? tmpdir(), 'release-locate-'))
-          try {
-            for (const [name, contents] of Object.entries(files)) writeFileSync(resolve(temporary, name), Buffer.from(contents, 'base64'))
-            const result = verifyReleaseStatement({directory: temporary, policy: loaded.policy})
-            const certificate = result.signature?.certificate
-            releaseRequire(certificate?.buildSignerURI === SIGNER_URI && certificate.buildSignerDigest === loaded.policy.signerRevision
-              && certificate.sourceRepositoryURI === `https://github.com/${RECEIPT_REPOSITORY}`
-              && certificate.sourceRepositoryRef === 'refs/heads/main' && certificate.sourceRepositoryDigest === loaded.policy.signerRevision
-              && certificate.buildTrigger === 'workflow_run' && certificate.runnerEnvironment === 'github-hosted'
-              && certificate.runInvocationURI === `https://github.com/${RECEIPT_REPOSITORY}/actions/runs/${run.id}/attempts/${run.run_attempt}`,
-            'certificate signer differs from current policy')
-            if (result.statement.predicate?.subject?.commit !== approvedCommit) continue
-            selected = {run, artifact}; break
-          } finally { rmSync(temporary, {recursive: true, force: true}) }
+        // Bound lookup work to five pages / 500 producer runs; every selected match is still verified.
+        let selected, complete = false, previousId = Infinity
+        const seen = new Set()
+        for (let page = 1; page <= 5 && !selected; page++) {
+          const runs = api(`repos/${RECEIPT_REPOSITORY}/actions/workflows/verify-gallery-receipt.yml/runs?event=workflow_run&head_sha=${loaded.policy.signerRevision}&per_page=100${page === 1 ? '' : `&page=${page}`}`)
+          releaseRequire(Array.isArray(runs.workflow_runs) && Number.isSafeInteger(runs.total_count)
+            && runs.total_count >= runs.workflow_runs.length && runs.workflow_runs.length <= 100,
+          'producer run page unavailable or malformed')
+          releaseRequire(new Set(runs.workflow_runs.map(run => run?.id)).size === runs.workflow_runs.length
+            && runs.workflow_runs.every(run => Number.isSafeInteger(run?.id) && run.id > 0
+            && !seen.has(run.id) && run.id < previousId), 'producer pagination changed or repeated')
+          const ordered = [...runs.workflow_runs].sort((a, b) => b.id - a.id)
+          for (const run of ordered) seen.add(run.id)
+          complete = page * 100 >= runs.total_count
+          releaseRequire(complete || ordered.length === 100, 'producer run page is incomplete')
+          if (ordered.length) previousId = ordered.at(-1).id
+          for (const run of ordered) {
+            if (run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== loaded.policy.signerRevision
+              || run.event !== 'workflow_run' || run.path !== '.github/workflows/verify-gallery-receipt.yml'
+              || run.repository?.full_name !== RECEIPT_REPOSITORY) continue
+            const artifacts = api(`repos/${RECEIPT_REPOSITORY}/actions/runs/${run.id}/artifacts?per_page=100`)
+            releaseRequire(Array.isArray(artifacts.artifacts) && artifacts.total_count === artifacts.artifacts.length && artifacts.total_count <= 100,
+              'producer artifact census unavailable or truncated')
+            const match = artifacts.artifacts.filter(item => item.name === `release-gate-receipt-${run.id}-${run.run_attempt}` && !item.expired)
+            releaseRequire(match.length <= 1, 'ambiguous signed release artifact')
+            if (!match.length) continue
+            const artifact = match[0]
+            releaseRequire(Number.isSafeInteger(artifact.id) && artifact.workflow_run?.id === run.id
+              && /^sha256:[a-f0-9]{64}$/.test(artifact.digest ?? ''), 'no retained release gate evidence')
+            const bytes = execFileSync('gh', ['api', `repos/${RECEIPT_REPOSITORY}/actions/artifacts/${artifact.id}/zip`],
+              {maxBuffer: 128 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']})
+            releaseRequire(`sha256:${sha256(bytes)}` === artifact.digest, 'producer artifact digest changed')
+            // Read only the two bounded attestation inputs; never extract archive paths or execute its files.
+            const files = JSON.parse(execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c',
+              'import sys,io,zipfile,json,base64\nz=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))\nnames=["release-phase4-receipt.json","release.sigstore.json"]\na=z.infolist()\nassert len(a)<=32\nassert all(sum(i.filename==n for i in a)==1 for n in names)\nfiles={}\nfor n in names:\n with z.open(n) as entry: data=entry.read(67108865)\n assert len(data)<=67108864\n files[n]=base64.b64encode(data).decode()\nprint(json.dumps(files))'],
+            {input: bytes, encoding: 'utf8', maxBuffer: 192 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe']}))
+            const temporary = mkdtempSync(resolve(process.env.RUNNER_TEMP ?? tmpdir(), 'release-locate-'))
+            try {
+              for (const [name, contents] of Object.entries(files)) writeFileSync(resolve(temporary, name), Buffer.from(contents, 'base64'))
+              const result = verifyReleaseStatement({directory: temporary, policy: loaded.policy})
+              const certificate = result.signature?.certificate
+              releaseRequire(certificate?.buildSignerURI === SIGNER_URI && certificate.buildSignerDigest === loaded.policy.signerRevision
+                && certificate.sourceRepositoryURI === `https://github.com/${RECEIPT_REPOSITORY}`
+                && certificate.sourceRepositoryRef === 'refs/heads/main' && certificate.sourceRepositoryDigest === loaded.policy.signerRevision
+                && certificate.buildTrigger === 'workflow_run' && certificate.runnerEnvironment === 'github-hosted'
+                && certificate.runInvocationURI === `https://github.com/${RECEIPT_REPOSITORY}/actions/runs/${run.id}/attempts/${run.run_attempt}`,
+              'certificate signer differs from current policy')
+              if (result.statement.predicate?.subject?.commit !== approvedCommit) continue
+              selected = {run, artifact}; break
+            } finally { rmSync(temporary, {recursive: true, force: true}) }
+          }
+          if (complete) break
         }
+        if (!selected) throw Object.assign(new Error('release evidence: no selected producer'), {
+          code: complete ? 'RELEASE_LOCATE_NO_MATCH' : 'RELEASE_LOCATE_SEARCH_BUDGET'})
         releaseRequire(selected && Number.isSafeInteger(selected.artifact.id) && /^sha256:[a-f0-9]{64}$/.test(selected.artifact.digest ?? ''), 'no retained release gate evidence')
         output({'artifact-id': selected.artifact.id, 'producer-run': selected.run.id, 'producer-attempt': selected.run.run_attempt})
       } else if (mode === 'verify') {
@@ -1176,8 +1205,12 @@ if (import.meta.main && process.argv.includes('--release-evidence')) {
         process.stdout.write(JSON.stringify({status: 'PASS', subject: verified.subject, producer: verified.producer}) + '\n')
       } else throw new Error('unknown release evidence mode')
     }
-  } catch {
-    process.stderr.write('release evidence refused: current policy, live invocation, signature or exact bytes could not be established\n')
+  } catch (error) {
+    process.stderr.write(error.code === 'RELEASE_LOCATE_SEARCH_BUDGET'
+      ? 'release evidence refused: producer search budget exhausted (500 runs)\n'
+      : error.code === 'RELEASE_LOCATE_NO_MATCH'
+        ? 'release evidence refused: complete producer search found no retained release gate evidence\n'
+        : 'release evidence refused: current policy, live invocation, signature or exact bytes could not be established\n')
     process.exitCode = 1
   }
 }

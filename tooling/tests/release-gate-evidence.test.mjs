@@ -112,6 +112,24 @@ test('R-0224: actual isolated reader makes fresh credentialed requests, transfer
   }
 })
 
+function assertScannerBeforeGate(text) {
+  const setup = text.indexOf('id: test-syft'), exported = text.indexOf('HARBORLINE_TEST_SYFT=%s')
+  const gates = [...text.matchAll(/\bnode (?:\.trusted-orchestration\/)?tooling\/run-(?:phase-4-gate|phase4-receipt|gallery-gate|native)\.mjs/g)]
+  assert.ok(gates.length > 0, 'actual gate entrypoint must exist')
+  assert.ok(setup >= 0 && exported > setup, 'scanner setup must precede its environment export')
+  for (const gate of gates) assert.ok(exported < gate.index, `scanner must precede ${gate[0]}`)
+}
+
+for (const missing of ['setup', 'export', 'entrypoint']) test(`scanner ordering refuses absent or late ${missing} in candidate job`, () => {
+  const text = job(workflow('verify-gallery-receipt'), 'candidate-phase-4')
+  const blocks = text.split(/(?=      - )/)
+  const selected = blocks.find(block => block.includes(missing === 'setup' ? 'id: test-syft' :
+    missing === 'export' ? 'name: Export required scanner' : 'node .trusted-orchestration/tooling/run-'))
+  assert.ok(selected, 'literal workflow fixture must contain the tested step')
+  const without = text.replace(selected, '')
+  assert.throws(() => assertScannerBeforeGate(missing === 'entrypoint' ? without : without + selected))
+})
+
 test('R-0225: every owned test-bearing gate provisions pinned Syft and exports its path before execution', () => {
   for (const [file, name] of [['verify', 'phase-4-gate'], ['verify-gallery-receipt', 'gallery-shard'],
     ['verify-gallery-receipt', 'candidate-phase-4']]) {
@@ -120,8 +138,7 @@ test('R-0225: every owned test-bearing gate provisions pinned Syft and exports i
     assert.match(text, /uses: anchore\/sbom-action\/download-syft@e22c389904149dbc22b58101806040fa8d37a610/)
     assert.match(text, /syft-version: v1\.57\.2/)
     assert.match(text, /SYFT_COMMAND: \$\{\{ steps.test-syft.outputs.cmd \}\}/)
-    assert.ok(text.indexOf('id: test-syft') < text.indexOf('node tooling/run-')
-      || text.indexOf('node tooling/run-') === -1)
+    assertScannerBeforeGate(text)
   }
 })
 
@@ -270,6 +287,7 @@ function orchestrationFixture(t) {
   put('gallery/tests/package.json', '{"name":"fixture-gallery","private":true}')
   put('tooling/tests/main-input.test.mjs', 'export const role = "main";\n')
   put('projections/product.cs', '// product A\n')
+  put('projections/react/ui/fixture/tsconfig.json', '{"compilerOptions":{"strict":true}}\n')
   const seed = JSON.stringify({schemaVersion: 1, packageKey: 'harborline.platform', revision: '1.0.0', items: [{id: 'fixture'}]})
   const seedDigest = createHash('sha256').update(`${seed}\n`).digest('hex')
   put('_shared/packs/platform/platform-pack.export.json', `${seed.slice(0, -1)},"digest":{"algorithm":"sha256","value":"${seedDigest}"}}\n`)
@@ -324,6 +342,18 @@ test('release.main-orchestration-inputs: complete footprint replaces all tooling
   assert.ok(inventory.subjectInputs.some(entry => entry.path === 'projections/product.cs' && entry.mode === '100644'))
   mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
   assert.equal(f.git('write-tree'), f.treeB, 'repeated application preserves the same subject')
+})
+
+for (const change of ['changed', 'added', 'deleted']) test(`candidate projection configuration ${change} refuses before overlay`, t => {
+  const f = orchestrationFixture(t)
+  const name = `projections/react/ui/fixture/${change === 'added' ? 'vitest.config.ts' : 'tsconfig.json'}`
+  if (change === 'deleted') f.git('rm', name)
+  else { f.put(name, 'literal candidate configuration\n'); f.git('add', name) }
+  const before = readFileSync(join(f.root, 'package.json'), 'utf8'), tree = f.git('write-tree')
+  assert.throws(() => mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A}),
+    /candidate projection configuration differs/)
+  assert.equal(readFileSync(join(f.root, 'package.json'), 'utf8'), before)
+  assert.equal(f.git('write-tree'), tree)
 })
 
 test('release.main-orchestration-inputs: a candidate tooling link is removed without following it', t => {
@@ -533,10 +563,29 @@ function prerequisites(head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') {
   }
   const verify = () => {
     assert.equal(typeof evidence.releaseRunPrerequisites, 'function', 'release run prerequisite verifier required')
-    return evidence.releaseRunPrerequisites({head, queueId: 9001, actionsAppId: 15368, reviewGateAppId: 111, readApi})
+    return evidence.releaseRunPrerequisites({head, queueId: 9001, queueAttempt: 2, actionsAppId: 15368, reviewGateAppId: 111, readApi})
   }
   return {head, queue, sbom, jobs, sbomJobs, checks, documents, readApi, verify, review, reviewPath}
 }
+
+for (const field of ['run_attempt', 'run_started_at']) test(`release proof refuses queue ${field} changing during review lookup`, () => {
+  const f = prerequisites()
+  const readApi = path => {
+    const answer = f.readApi(path)
+    if (path.endsWith('/check-suites/703')) {
+      f.queue[field] = field === 'run_attempt' ? 3 : '2026-11-21T15:00:30Z'
+    }
+    return answer
+  }
+  assert.throws(() => evidence.releaseRunPrerequisites({head: f.head, queueId: 9001, queueAttempt: 2,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi}), /queue.*changed/)
+})
+
+test('release proof refuses a superseded triggering queue attempt', () => {
+  const f = prerequisites()
+  assert.throws(() => evidence.releaseRunPrerequisites({head: f.head, queueId: 9001, queueAttempt: 1,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi: f.readApi}), /triggering queue attempt/)
+})
 
 test('release.retention-and-eligibility: exact current native App proof is bound to the merge candidate', () => {
   const f = prerequisites()
@@ -825,7 +874,7 @@ test('release.gate-evidence-attested: pending SBOM is polled before prerequisite
   assert.equal(typeof evidence.waitForReleaseRunPrerequisites, 'function')
   let clock = 0, waits = 0
   const result = await evidence.waitForReleaseRunPrerequisites({
-    head: f.head, queueId: 9001, actionsAppId: 15368, reviewGateAppId: 111,
+    head: f.head, queueId: 9001, queueAttempt: 2, actionsAppId: 15368, reviewGateAppId: 111,
     readApi: path => structuredClone(f.documents[path.replace('repos/Harborline-Software/harborline-platform/', '')]),
     now: () => clock, maxWaitMs: 200, pollMs: 100,
     wait: async ms => { waits++; clock += ms; f.sbom.status = 'completed' },
@@ -843,7 +892,7 @@ test('release.gate-evidence-attested: unfinished prerequisites time out without 
   assert.equal(typeof evidence.waitForReleaseRunPrerequisites, 'function')
   let clock = 0
   await assert.rejects(() => evidence.waitForReleaseRunPrerequisites({
-    head: f.head, queueId: 9001, actionsAppId: 15368, reviewGateAppId: 111,
+    head: f.head, queueId: 9001, queueAttempt: 2, actionsAppId: 15368, reviewGateAppId: 111,
     readApi: path => structuredClone(f.documents[path.replace('repos/Harborline-Software/harborline-platform/', '')]),
     now: () => clock, maxWaitMs: 200, pollMs: 100, wait: async ms => { clock += ms },
   }), /release prerequisites: timeout/)

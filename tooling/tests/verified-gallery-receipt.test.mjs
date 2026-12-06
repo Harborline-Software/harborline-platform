@@ -178,8 +178,6 @@ function releaseFixture(t) {
   const producer = {id: 9002, attempt: 1, revision: A}, queue = {id: 9001, attempt: 2}, sbom = {id: 9003, attempt: 1}
   const reviewGate = {id: 31, appId: 111, repository: REPO, head: B, checkSuiteId: 703,
     startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}
-  const sealed = releaseEvidence.sealReleaseGateEvidence({root, directory, head: B, producer, queue, sbom, reviewGate, policySha256,
-    queueCompletedAt: '2026-11-21T16:00:00Z', now})
   const artifact = {id: 777, name: 'release-gate-inputs-9002-1', digest: `sha256:${'d'.repeat(64)}`, expired: false, workflow_run: {id: 9002}}
   const repo = {full_name: REPO}, routes = {}
   for (const [id, attempt, name, suite, names] of [[9001, 2, 'verify', 701,
@@ -209,6 +207,8 @@ function releaseFixture(t) {
   routes['actions/artifacts/779'] = {id: 779, name: 'main-sbom-9002-1', digest: `sha256:${'f'.repeat(64)}`, expired: false, workflow_run: {id: 9002}}
   routes['actions/runs/9002/artifacts?per_page=100'] = {total_count: 2, artifacts: [artifact, {id: 888, name: 'release-gate-receipt-9002-1', expired: false}]}
   const readApi = path => { const route = routes[path.replace(`repos/${REPO}/`, '')]; assert.ok(route, path); return clone(route) }
+  const sealed = releaseEvidence.sealReleaseGateEvidence({root, directory, head: B, producer, queue, sbom, reviewGate, policySha256,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi, queueCompletedAt: '2026-11-21T16:00:00Z', now})
   const expected = {head: B, runId: 9002, attempt: 1, artifactId: 777, ...sealed,
     sbomArtifactId: 779, sbomSha256: sbomRecord.sbomSha256, sbomPolicySha256: sbomRecord.policySha256, sbomTestedTree: tree}
   const args = {root, directory, policy, policySha256, expected, artifact, readApi, now}
@@ -262,6 +262,15 @@ test('release attestation binds literal receipt bytes and companion inventory, a
   assert.ok(flags.includes('--deny-self-hosted-runners'))
   assert.equal(f.predicate.files.length, 13)
   assert.equal(f.predicate.companionSha256, f.hash(readFileSync(resolve(f.directory, 'release-receipt.json'))))
+})
+
+test('release sealing refuses a superseded recorded queue attempt without replacing the manifest', t => {
+  const f = releaseFixture(t), path = resolve(f.directory, 'release-inputs.json'), before = readFileSync(path)
+  f.routes['actions/runs/9001'].run_attempt = 3
+  assert.throws(() => releaseEvidence.sealReleaseGateEvidence({root: f.root, directory: f.directory, head: f.B,
+    ...f.predicate, actionsAppId: 15368, reviewGateAppId: 111, readApi: f.args.readApi, queueCompletedAt: '2026-11-21T16:00:00Z', now: f.now}),
+  /release (prerequisites|evidence):/)
+  assert.deepEqual(readFileSync(path), before)
 })
 
 test('release App proof is sealed and signed for the exact intended candidate', t => {
@@ -322,6 +331,7 @@ test('release signer refuses a changed scanner configuration even after candidat
   writeFileSync(recordPath, JSON.stringify(record))
   const sealed = releaseEvidence.sealReleaseGateEvidence({root: f.root, directory: f.directory, head: f.B,
     producer: f.predicate.producer, queue: f.predicate.queue, sbom: f.predicate.sbom, reviewGate: f.reviewGate, policySha256: f.policySha256,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi: f.args.readApi,
     queueCompletedAt: '2026-11-21T16:00:00Z', now: f.now})
   assert.throws(() => releaseEvidence.buildReleaseGatePredicate({...f.args, expected: {...f.args.expected, ...sealed}}), /trusted source/)
 })
@@ -388,7 +398,7 @@ for (const newerOther of [false, true]) test(newerOther
   writeFixture()
   put(f.root, 'producer-event.json', {workflow_run: {...f.routes['actions/runs/9001'], updated_at: '2026-11-21T16:00:00Z'}})
   const run = (mode, overrides = {}) => {
-    const producing = ['plan', 'build', 'verify-produced'].includes(mode)
+    const producing = ['plan', 'seal', 'build', 'verify-produced'].includes(mode)
     const runId = producing ? '9002' : '9004', revision = producing ? f.A : f.B
     const attempt = overrides.GITHUB_RUN_ATTEMPT ?? '1'
     const snapshot = {schemaVersion: 1, repository: REPO, runId, attempt, revision,
@@ -420,6 +430,15 @@ for (const newerOther of [false, true]) test(newerOther
   const built = run('build', buildEnv)
   assert.equal(built.status, 0, built.stderr)
   assertReleasePredicate(JSON.parse(readFileSync(resolve(f.directory, 'release-predicate.json'))), f)
+  const trigger = {...f.routes['actions/runs/9001'], run_attempt: 1, updated_at: '2026-11-21T14:00:00Z'}
+  f.routes['actions/runs/9001/attempts/1'] = trigger
+  put(f.root, 'producer-event.json', {workflow_run: trigger}); writeFixture()
+  const manifestBefore = readFileSync(resolve(f.directory, 'release-inputs.json'))
+  for (const mode of ['seal', 'build']) assert.equal(run(mode, buildEnv).status, 1,
+    `${mode} must refuse an old trigger despite a later successful queue attempt`)
+  assert.deepEqual(readFileSync(resolve(f.directory, 'release-inputs.json')), manifestBefore)
+  put(f.root, 'producer-event.json', {workflow_run: {...f.routes['actions/runs/9001'], updated_at: '2026-11-21T16:00:00Z'}})
+
   assert.notEqual(run('build', {...buildEnv, GITHUB_RUN_ATTEMPT: '2'}).status, 0, 'signer-only rerun cannot reuse earlier producer outputs')
   assert.notEqual(run('build', {...buildEnv, RELEASE_INPUT_COMPANION_SHA256: ''}).status, 0, 'missing named producer digest refuses')
   producer.status = 'in_progress'; producer.conclusion = null; writeFixture()
@@ -429,6 +448,35 @@ for (const newerOther of [false, true]) test(newerOther
   const located = run('locate')
   assert.equal(located.status, 0, located.stderr)
   assert.match(readFileSync(output, 'utf8'), /artifact-id=888\nproducer-run=9002\nproducer-attempt=1\n/)
+  if (!newerOther) {
+    const endpoint = `actions/workflows/verify-gallery-receipt.yml/runs?event=workflow_run&head_sha=${f.A}&per_page=100`
+    f.routes[endpoint] = {total_count: 101, workflow_runs: [producer,
+      ...Array.from({length: 99}, (_, i) => ({...producer, id: 8999 - i, status: 'in_progress'}))]}
+    writeFixture()
+    assert.equal(run('locate').status, 0, 'newest matching evidence survives a census larger than one page')
+    const newer = Array.from({length: 100}, (_, i) => ({...producer, id: 9200 - i, status: 'in_progress'}))
+    f.routes[endpoint] = {total_count: 101, workflow_runs: newer}
+    f.routes[endpoint + '&page=2'] = {total_count: 101, workflow_runs: [producer]}
+    writeFixture(); writeFileSync(output, '')
+    assert.equal(run('locate').status, 0, 'second-page exact signed subject must be found')
+    assert.equal(readFileSync(output, 'utf8'), 'artifact-id=888\nproducer-run=9002\nproducer-attempt=1\n')
+    f.routes[endpoint + '&page=2'] = {total_count: 101, workflow_runs: [{...producer, status: 'in_progress'}]}
+    writeFixture()
+    const complete = run('locate')
+    assert.equal(complete.status, 1)
+    assert.equal(complete.stderr, 'release evidence refused: complete producer search found no retained release gate evidence\n')
+    for (let page = 1; page <= 5; page++) f.routes[endpoint + (page === 1 ? '' : `&page=${page}`)] = {
+      total_count: 501, workflow_runs: Array.from({length: 100}, (_, i) =>
+        ({...producer, id: 10000 - (page - 1) * 100 - i, status: 'in_progress'}))}
+    writeFixture(); writeFileSync(log, '')
+    const exhausted = run('locate')
+    assert.equal(exhausted.status, 1)
+    assert.equal(exhausted.stderr, 'release evidence refused: producer search budget exhausted (500 runs)\n')
+    assert.equal(readFileSync(log, 'utf8').includes('&page=6'), false, 'explicit work budget must bound requests')
+    f.routes[endpoint] = {total_count: 1, workflow_runs: [producer]}
+    writeFixture()
+
+  }
   if (newerOther) {
     other.verificationResult.statement.predicate.subject.commit = f.B
     writeFixture(); writeFileSync(output, '')
@@ -440,7 +488,7 @@ for (const newerOther of [false, true]) test(newerOther
     const refusal = 'release evidence refused: current policy, live invocation, signature or exact bytes could not be established\n'
     writeFixture()
     const noSubject = run('locate')
-    assert.equal(noSubject.status, 1); assert.equal(noSubject.stderr, refusal)
+    assert.equal(noSubject.status, 1); assert.equal(noSubject.stderr, 'release evidence refused: complete producer search found no retained release gate evidence\n')
     f.result.verificationResult.statement.predicate.subject.commit = f.B
     other.verificationResult.signature.certificate.buildSignerDigest = f.B
     writeFixture()
@@ -1106,14 +1154,28 @@ test('every external action in the receipt workflow is pinned; only the two same
   }
 })
 
+// Literal fixture measurements: one module, two scenarios, three quality cases, two shared results.
+for (const field of ['generationSmokeModules', 'generationSmokeScenarios', 'galleryScenarios', 'qualityCases', 'sharedResults']) {
+  for (const change of ['missing', 'mismatching']) test(`collector refuses ${change} measured ${field}`, t => {
+    const f = fixture(t)
+    const gate = {...f.gate, counts: {...f.gate.counts}, results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
+    if (change === 'missing') delete gate.counts[field]
+    else gate.counts[field] = 999
+    assert.throws(() => releaseEvidence.collectTrustedGateData({...f.args, gate}), /measured scope/)
+  })
+}
+
 // ADR-0139 d1-2 / ADR-0198 d2,4,9: raw observations cannot author checked facts.
 test('trusted split derives inventory and reconciliation from Git data, not candidate tallies', t => {
   assert.equal(typeof releaseEvidence.collectTrustedGateData, 'function')
   const f = fixture(t)
-  const reported = {...f.gate, counts: {nativeTests: 37, galleryScenarios: 999}, requiredStepIds: ['forged'],
+  const reported = {...f.gate, counts: {...f.gate.counts}, requiredStepIds: ['forged'],
     results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
   const collected = releaseEvidence.collectTrustedGateData({...f.args, gate: reported})
   assert.equal(collected.counts.galleryScenarios, 2)
+  assert.deepEqual(collected.expectedCounts, {generationSmokeModules: 1, generationSmokeScenarios: 2,
+    galleryScenarios: 2, qualityCases: 3, sharedResults: 2})
+  assert.equal(collected.assurance.counts.galleryScenarios, 'run-reported')
   assert.equal(collected.counts.generationSmokeModules, 1)
   assert.equal(collected.invariants?.expectedSharedResults, 2)
   assert.equal(collected.invariants?.expectedGenerationSmokeModules, 1)
@@ -1160,14 +1222,15 @@ test('restore-time gallery runner overwrite supplies only untrusted observations
     /raw check reconciliation failed/)
 })
 
-for (const eventName of ['workflow_run', 'push']) test(`trusted collector CLI digests and reconciles raw archives on ${eventName}`, t => {
+for (const eventName of ['workflow_run', 'push']) for (const mismatching of [false, true]) test(`trusted collector CLI ${mismatching ? 'refuses mismatching measurements' : 'digests and reconciles raw archives'} on ${eventName}`, t => {
   const f = fixture(t), work = mkdtempSync(resolve(tmpdir(), 'collector-cli-'))
   t.after(() => rmSync(work, {recursive: true, force: true}))
   // Commit fixture setup so the real CLI enforces a clean main data checkout.
   git(f.root, 'add', '.'); git(f.root, '-c', 'core.hooksPath=', 'commit', '-m', 'trusted fixture data')
   const revision = git(f.root, 'rev-parse', 'HEAD'), head = eventName === 'push' ? revision : f.head
   const gate = {...f.gate, subject: {baseHead: head, testedTree: git(f.root, 'rev-parse', `${head}^{tree}`)},
-    counts: {nativeTests: 37, galleryScenarios: 999}, results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
+    counts: {...f.gate.counts}, results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
+  if (mismatching) gate.counts.galleryScenarios = 999
   const files = [{name: 'candidate-phase4-202-1', file: 'phase4.json', data: gate},
     ...[1, 2, 3, 4, 5, 6].map(id => ({name: `receipt-shard-202-1-${id}`, file: `gallery-shard-${id}.json`,
       data: {...f.shards[0], shard: id, shards: 6, provenance: {sourceHead: head, runId: '202'},
@@ -1196,9 +1259,16 @@ for (const eventName of ['workflow_run', 'push']) test(`trusted collector CLI di
       GITHUB_SHA: revision, GITHUB_RUN_ID: '202', GITHUB_RUN_ATTEMPT: '1', RUNNER_TEMP: work,
       RECEIPT_DIRECTORY: resolve(work, 'receipt'), RELEASE_APPROVED_COMMIT: ''}})
   const result = run()
-  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.status, mismatching ? 1 : 0, result.stderr)
+  if (mismatching) {
+    assert.equal(existsSync(resolve(work, 'receipt/tree-listing.bin')), false, 'refusal cannot produce receipt inputs')
+    return
+  }
   const collected = JSON.parse(readFileSync(resolve(work, 'receipt/phase4.json')))
   assert.equal(collected.counts.galleryScenarios, 2)
+  assert.deepEqual(collected.expectedCounts, {generationSmokeModules: 1, generationSmokeScenarios: 2,
+    galleryScenarios: 2, qualityCases: 3, sharedResults: 2})
+  assert.equal(collected.assurance.counts.galleryScenarios, 'run-reported')
   assert.equal(collected.subject.testedTree, git(f.root, 'rev-parse', `${head}^{tree}`))
   assert.equal(collected.assurance.results, 'run-reported')
   // A new invocation with altered archive metadata must fail before collection.
@@ -1268,6 +1338,7 @@ test('trusted collector writes eligible receipt bytes consumed by the production
     put(directory, `sbom/${file}`, readFileSync(resolve(f.directory, 'sbom', file)).toString('utf8'))
   const sealed = releaseEvidence.sealReleaseGateEvidence({root, directory, head: f.B, producer: {id: 9002, attempt: 1, revision: f.A},
     queue: {id: 9001, attempt: 2}, sbom: {id: 9003, attempt: 1}, reviewGate: f.reviewGate, policySha256: f.policySha256,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi: f.args.readApi,
     queueCompletedAt: '2026-11-21T16:00:00Z', now: f.now})
   const predicate = releaseEvidence.buildReleaseGatePredicate({...f.args, root, directory, expected: {...f.args.expected, ...sealed}})
   assert.equal(predicate.receiptSha256, f.hash(readFileSync(resolve(directory, 'release-phase4-receipt.json'))))
@@ -1277,7 +1348,7 @@ test('trusted collector writes eligible receipt bytes consumed by the production
 // ADR-0198 d1: a headless execution cannot authorize an incomplete full receipt.
 test('full receipt collector requires gallery in both full and headless environments', t => {
   const f = fixture(t)
-  const gate = {...f.gate, counts: {nativeTests: 37}, results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
+  const gate = {...f.gate, counts: {...f.gate.counts}, results: STEPS.map(id => ({id, passed: true, exitCode: 0}))}
   const input = {root: f.root, head: f.head, producer: f.args.producer, gate, shards: f.shards}
   const script = `import assert from 'node:assert/strict'; import {readFileSync} from 'node:fs';
     import {collectTrustedGateData} from ${JSON.stringify(new URL('../gates/scan-evidence-provenance.mjs', import.meta.url).href)};

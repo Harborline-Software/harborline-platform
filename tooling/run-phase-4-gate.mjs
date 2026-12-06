@@ -88,6 +88,11 @@ export function trustedOrchestrationInventory({repositoryRoot, sourceRoot = root
   const testedCommit = orchestrationGit(repositoryRoot, ['rev-parse', 'HEAD']).trim()
   const testedTree = orchestrationGit(repositoryRoot, ['write-tree']).trim()
   const source = orchestrationTree(sourceRoot, revision), candidate = orchestrationTree(repositoryRoot, testedTree)
+  // Replacing changed product configuration would test main while naming the candidate tree.
+  const projectionConfig = entry => entry.path.startsWith('projections/') && isOrchestrationPath(entry.path)
+  const sourceConfigs = source.filter(projectionConfig), candidateConfigs = candidate.filter(projectionConfig)
+  orchestrationAssert(JSON.stringify(sourceConfigs) === JSON.stringify(candidateConfigs),
+    'candidate projection configuration differs; evaluation under trusted orchestration is unavailable')
   const files = source.filter(entry => isOrchestrationPath(entry.path)).map(({path, mode, type, blob}) => {
     orchestrationAssert(type === 'blob' && ['100644', '100755'].includes(mode), 'main footprint requires regular files')
     return {path, mode, blob, sha256: orchestrationDigest(orchestrationGit(sourceRoot, ['cat-file', 'blob', blob], {encoding: 'buffer'}))}
