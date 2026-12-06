@@ -5,6 +5,7 @@
  * cross-tier comparison surface the conformance corpus asserts on.
  */
 import type { ComputedValue, Json, RuleError, RuleOutcome } from './model.js'
+import { isIntegerToken, nearestDouble } from './integer-token.js'
 
 export function serializeOutcome(outcome: RuleOutcome): string {
   const obj: Record<string, Json> = {
@@ -74,6 +75,8 @@ function serializeError(e: RuleError): Json {
 export function write(node: Json): string {
   if (node === null || node === undefined) return 'null'
   if (Array.isArray(node)) return '[' + node.map(write).join(',') + ']'
+  // An exact integer token (integer-token.ts) writes as the double JSON.parse gives, as it did before.
+  if (isIntegerToken(node)) return String(nearestDouble(node))
   if (typeof node === 'object') {
     const keys = Object.keys(node).sort()
     return '{' + keys.map((k) => writeString(k) + ':' + write(node[k])).join(',') + '}'
