@@ -17,8 +17,8 @@ public sealed class TaxonomyDefinitionStore
     private readonly IVersionedDefinitionStore _store;
 
     /// <summary>
-    /// Wraps a host's shared store. The host registers <see cref="Admission"/> for
-    /// <see cref="DefinitionKind.Taxonomy"/> when it builds that store; this type adds no second catalogue.
+    /// Wraps a host's shared store. The host registers <see cref="Admission"/> for <see cref="DefinitionKind.Taxonomy"/>
+    /// among the store's predecessor admissions when it builds that store; this type adds no second catalogue.
     /// </summary>
     public TaxonomyDefinitionStore(IVersionedDefinitionStore store)
     {
@@ -27,15 +27,18 @@ public sealed class TaxonomyDefinitionStore
     }
 
     /// <summary>
-    /// The store validator for <see cref="DefinitionKind.Taxonomy"/>. Author runs Author-phase
-    /// structural admission; Publish runs Publish-phase admission and requires the body to state the
-    /// catalogue's tenant, definition id and version (taxonomy-auth-11).
+    /// The store validator for <see cref="DefinitionKind.Taxonomy"/>, registered as a predecessor admission so that every
+    /// write through the shared store is compared with the stream's published predecessor (taxonomy-eng-18). Author runs
+    /// Author-phase structural admission; Publish runs Publish-phase admission and requires the body to state the
+    /// catalogue's tenant, definition id and version (taxonomy-auth-11). Against a predecessor, a dropped code refuses
+    /// <c>definition.concept_deleted</c> (taxonomy-auth-15) and a tombstone made Active again refuses
+    /// <c>definition.tombstone_reactivated</c> (taxonomy-auth-17), at the pointers admission gives.
     /// </summary>
     /// <param name="window">The host's application-contract window from the platform seed (T-572).</param>
-    public static DefinitionAdmission Admission(DefinitionContractWindow window)
+    public static DefinitionPredecessorAdmission Admission(DefinitionContractWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        return (document, phase) =>
+        return (document, phase, predecessor) =>
         {
             TaxonomyCatalogueCoordinates? catalogue = null;
             if (phase == DefinitionAdmissionPhase.Publish)
@@ -43,10 +46,13 @@ public sealed class TaxonomyDefinitionStore
                 try { catalogue = new(document.Key.Tenant, TaxonomyDefinitionId.Parse(document.Key.DefinitionId), document.Version); }
                 catch (FormatException) { return [new("definition.catalogue_mismatch", "/definition_id")]; }
             }
+            // A published predecessor was admitted when it was written; one that no longer parses is store corruption,
+            // surfaced as the JsonException rather than admitting the candidate without its comparison.
+            var previous = predecessor is null ? null : TaxonomyDefinitionJson.Deserialize(predecessor.BodyJson);
             return TaxonomyDefinitionAdmission
                 .AdmitJson(document.BodyJson,
                     phase == DefinitionAdmissionPhase.Publish ? TaxonomyAdmissionPhase.Publish : TaxonomyAdmissionPhase.Author,
-                    window, catalogue)
+                    window, catalogue, previous)
                 .Select(refusal => new DefinitionRefusal(refusal.Code, refusal.Pointer))
                 .ToArray();
         };
