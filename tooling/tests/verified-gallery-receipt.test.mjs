@@ -598,6 +598,17 @@ test('a retained local bundle cannot replace a deleted receipt artifact', t => {
     ? {artifacts: []} : f.api(path)}), /receipt artifact/)
 })
 
+test('copied fixture preparer isolates inherited outer orchestration overrides', t => {
+  const outer = fixture(t)
+  const env = {...process.env, HARBORLINE_ORCHESTRATION_REVISION: outer.head, HARBORLINE_GATE_ROOT: outer.root}
+  delete env.NODE_TEST_CONTEXT
+  const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap',
+    '--test-name-pattern=^candidate orchestration edits and additions are replaced by the complete main footprint$',
+    import.meta.filename], {cwd: outer.root, encoding: 'utf8', timeout: 20000, env})
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.match(result.stdout, /# pass 1\b/)
+})
+
 test('candidate orchestration edits and additions are replaced by the complete main footprint', t => {
   const f = fixture(t)
   const producer = readWorkflow('verify-gallery-receipt.yml')
@@ -632,7 +643,10 @@ test('candidate orchestration edits and additions are replaced by the complete m
   const previous = process.env.ORCHESTRATION_REVISION
   process.env.ORCHESTRATION_REVISION = main
   t.after(() => { if (previous === undefined) delete process.env.ORCHESTRATION_REVISION; else process.env.ORCHESTRATION_REVISION = previous })
-  execFileSync('python3', ['-c', script], {cwd: f.root})
+  const env = {...process.env}
+  delete env.HARBORLINE_ORCHESTRATION_REVISION
+  delete env.HARBORLINE_GATE_ROOT
+  execFileSync('python3', ['-c', script], {cwd: f.root, env})
   assert.equal(readFileSync(resolve(f.root, 'tooling/run-phase-4-gate.mjs'), 'utf8'), mainGate)
   assert.equal(readFileSync(resolve(f.root, 'tooling/tests/candidate.test.mjs'), 'utf8'), 'old test')
   assert.throws(() => readFileSync(resolve(f.root, 'tooling/rogue.sh')), /ENOENT/)
