@@ -153,8 +153,15 @@ same way.
 
 ## Taxonomy catalogue (T-493 S7, DES-0024)
 
-Register `DefinitionKind.Taxonomy` (14) with `TaxonomyDefinitionStore.Admission(window)` in the
-shared store, then `AddTaxonomyDefinitionStore()` registers one `TaxonomyDefinitionStore` over it.
+Register `DefinitionKind.Taxonomy` (14) with `TaxonomyDefinitionStore.Admission(window)` among the
+shared store's predecessor admissions (the three-argument constructor), then `AddTaxonomyDefinitionStore()`
+registers one `TaxonomyDefinitionStore` over it. A store that admits Taxonomy through its plain admissions
+refuses construction with `definition.registry_unknown` at `/predecessors`. Save and publish are available
+through the wrapper or the shared store. To restore as a draft, call the shared store's
+`RestoreAsDraftAsync` directly. Each operation admits the candidate against the highest published version
+below it, so a dropped code refuses `definition.concept_deleted` and a tombstone made Active again refuses
+`definition.tombstone_reactivated`. A publish below an already published version is refused too when that
+successor would not be admitted against it; the refusal's `Target` names the successor (T-493/store-write-admission).
 The key is the tenant plus the dotted `TaxonomyDefinitionId`; the version id is the definition's
 own three-part version. Author runs Author-phase Taxonomy admission, so an Authoritative scheme is
 never saved as a tenant draft; publish runs Publish-phase admission and refuses a body whose
