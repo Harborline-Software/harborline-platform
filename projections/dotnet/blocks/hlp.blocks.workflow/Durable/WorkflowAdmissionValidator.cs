@@ -37,6 +37,9 @@ namespace Harborline.Blocks.Workflow.Durable;
 /// <summary>Stable, locale-independent admission-violation codes (a client localizes off these).</summary>
 public static class WorkflowAdmissionCodes
 {
+    /// <summary>The definition version does not match canonical SemVer 2.0.0.</summary>
+    public const string InvalidDefinitionVersion = "workflow.admission.invalid_definition_version";
+
     /// <summary>An action declared no CP/AP classification (fail-closed refusal).</summary>
     public const string ActionUnclassified = "workflow.admission.action_unclassified";
 
@@ -237,6 +240,8 @@ public sealed class WorkflowAdmissionValidator : IWorkflowAdmissionValidator
         // workflows-ck-29: admission requires evidence of the declared expression environment.
         WorkflowsExpressionEnvironment.Require(_environment);
         var v = new List<WorkflowAdmissionViolation>();
+        if (!WorkflowLifecycleProjection.IsCanonicalDefinitionVersion(definition.Version))
+            v.Add(new(WorkflowAdmissionCodes.InvalidDefinitionVersion, "The workflow definition version must be canonical SemVer 2.0.0.", "/version"));
 
         // ── Indices + duplicate-id detection ─────────────────────────────────
         var stateIds = BuildIdSet(definition.States.Select(s => s.Id), "state", v);

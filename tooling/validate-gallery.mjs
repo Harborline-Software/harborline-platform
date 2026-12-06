@@ -114,6 +114,13 @@ function hunkErrors(hunks, label, { lineShape, noun }) {
 
 const ariaRegisterPath = 'gallery/aria-parity-known-divergences.json'
 const ariaWaiverKeys = ['scenarioId', 'state', 'ticket', 'reason', 'hunks']
+// Gallery HTML is repository-authored; ignore comments and require both attributes on one link.
+export function hasSchedulingStylesheet(source) {
+  return [...source.matchAll(/<!--[\s\S]*?(?:-->|$)|(<link\b[^>]*>)/gi)].some(([, tag]) => tag &&
+    /\brel\s*=\s*(["'])stylesheet\1/i.test(tag) &&
+    /\bhref\s*=\s*(["'])_content\/Harborline\.UIAdapters\.Blazor\/scheduling-authoring\.css\1/i.test(tag))
+}
+
 export function ariaParityRegisterErrors(register, scenarioIds) {
   return laneRegisterErrors(register, scenarioIds, {
     path: ariaRegisterPath,
@@ -321,6 +328,9 @@ for (const path of ['gallery/projections/blazor/wwwroot/index.html', 'gallery/pr
   }
   if (!source.includes('_content/Harborline.UIAdapters.Blazor/rule-authoring.css')) {
     errors.push(`${path}: Rule Authoring does not load CSS from the packed aggregate artifact`)
+  }
+  if (!hasSchedulingStylesheet(source)) {
+    errors.push(`${path}: Scheduling Authoring does not load CSS from the packed aggregate artifact`)
   }
 }
 if (exists('catalog/ui-theme-registry.json') && exists('gallery/styles/canvas.css')) {
