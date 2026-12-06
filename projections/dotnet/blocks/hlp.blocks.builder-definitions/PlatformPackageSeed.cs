@@ -11,7 +11,7 @@ public static class PlatformPackageSeed
     // SemVer 2.0.0 item 8: 2.0.0 removes the published authoring, dataExchangeAuthoring and schedulingAuthoring members
     // (owner ruling 2026-11-04). It writes the ck-14 creationGate form_only (K6); 1.0.0 survives only as a test fixture.
     private const string PackageKey = "harborline.platform";
-    private const string PackageRevision = "2.0.0";
+    private const string PackageRevision = "2.1.0";
     private const string Workshop = "platform.workspace.workshop";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -367,18 +367,21 @@ public static class PlatformPackageSeed
                 new("platform.editor.data-exchange", "Data exchange editor"),
                 new("platform.editor.scheduling", "Scheduling editor"),
                 new("platform.editor.rules", "Rules editor"),
+                new("platform.editor.reports", "Reports editor"),
             ]),
             [
                 new("platform.navigation.views.author", "Create view", "views", "platform.editor.views"),
                 new("platform.navigation.data-exchanges.author", "Create data exchange", "data-exchanges", "platform.editor.data-exchange"),
                 new("platform.navigation.schedules.author", "Create schedule", "schedules", "platform.editor.scheduling"),
                 new("platform.navigation.standards.author", "Create rule", "standards", "platform.editor.rules"),
+                new("platform.navigation.reports.author", "Create report", "reports", "platform.editor.reports"),
             ],
             [
                 new("platform.editor.views", "platform.editor.views", ["ViewDefinition"], lanes),
                 new("platform.editor.data-exchange", "platform.editor.data-exchange", ["DataExchangeDefinition"], lanes),
                 new("platform.editor.scheduling", "platform.editor.scheduling", ["ScheduleDefinition", "Protocol", "Constraint"], lanes),
                 new("platform.editor.rules", "platform.editor.rules", [nameof(DefinitionKind.Rules)], lanes),
+                new("platform.editor.reports", "platform.editor.reports", ["ReportDefinition"], lanes),
             ]);
     }
 
