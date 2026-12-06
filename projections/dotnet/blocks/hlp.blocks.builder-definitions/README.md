@@ -6,7 +6,7 @@ Local-shadow .NET package for the shared definition catalogue substrate. It prov
 
 `PlatformPackageSeed` is the ADR-0097 fixture for `platform-package-ck-1` through `-ck-14`, plus the released navigation item below. Its checked-in `_shared/packs/platform/platform-pack.export.json` is embedded in and packed with the assembly; `VerifyCheckedInExport` proves it is byte-identical to the provider-neutral closure, manifest, and SHA-256 digest document produced by the exporter. The fixture does not choose the still-open first-authority source or preloaded Access-pack provenance kind.
 
-The seed is revision `2.0.0` (owner ruling 2026-11-04). It is a major revision under SemVer 2.0.0 item 8 because it removes the published ck-7 `authoring`, `dataExchangeAuthoring` and `schedulingAuthoring` members; the revision is a content number with no pre-release suffix, while the packages that carry it stay pre-release. The released revision 1.0.0 is kept byte for byte only as a test fixture, `hlp.blocks.builder-definitions.tests/Fixtures/platform-seed-1.0.0/platform-pack.export.json`, pinned by its file SHA-256 and embedded digest; `_shared/packs` holds exactly one export.
+The seed is revision `2.1.0`; revision `2.0.0` (owner ruling 2026-11-04) is a major revision under SemVer 2.0.0 item 8 because it removes the published ck-7 `authoring`, `dataExchangeAuthoring` and `schedulingAuthoring` members; the revision is a content number with no pre-release suffix, while the packages that carry it stay pre-release. The released revision 1.0.0 is kept byte for byte only as a test fixture, `hlp.blocks.builder-definitions.tests/Fixtures/platform-seed-1.0.0/platform-pack.export.json`, pinned by its file SHA-256 and embedded digest; `_shared/packs` holds exactly one export.
 
 The ck-14 governance default `creationGate` is read only through `PlatformCreationGateCompatibility` (decision K6). Revision 1.0.0 spells the default `"form-only"`, and that exact spelling is read as `RecordCreationGate.FormOnly` for 1.0.0 only. The seed writes `SeedSpelling(revision)`: the released spelling for 1.0.0 and `form_only` for every new revision, so 2.0.0 writes `form_only`. A new revision reads exactly `form_only`, `role` or `engine`. Any other value, a value spelled for another revision, a non-string, an absent member, or a `ck-1` version that disagrees with the export's `revision` refuses `platform-package-creation-gate-malformed`; no published revision defines a default for an absent value. `PlatformPackageSeed.CreationGate` reads the checked-in export this way.
 
@@ -540,6 +540,22 @@ idempotency key, the consumer's dedupe key), `EventType` (`records.record.create
 delivery. A refused, faulted or rolled-back write publishes nothing, and a replay publishes nothing again. `Principal` is
 an accepted command's submitter, with its worker as `Executor`; for a direct write it is the caller, with a null
 `Executor`.
+
+**Joined participants.** `RecordWriteOperation.CreateJoinedAsync(scope, request, IRecordWriteParticipant)` is
+`CreateAsync` with a second store joined to the same kernel execution (T-606; ADR-0195). It runs the direct create's gate,
+creation gate, bind and validate path unchanged. After the row is bound to its publication, the participant's
+`StageAsync(row)` runs inside the open execution, before the record's own operation, record and audit are staged; it joins
+with `KernelTransactionBoundary.JoinAsync`. The participant's `CommitAsync` wraps the host's one commit and publishes its own
+state only when that commit created the record. An exception from either call rolls everything back and propagates, so a
+failed participant leaves no record, operation or audit, and the operation id stays first-seen. A replay settles from the
+stored operation and never reaches the participant. `CreateAsync`, accepted-command and reaction keys are unchanged.
+
+**The sealed Allocation.** The seed's ck-2 member `platform.definition-type.allocation` declares its Records type,
+`recordTypeId` `platform.allocation`, and its seven `booking-ck-16` members in DES order (ADR-0196 decision 1):
+`bookable_id`, `bookable_version_id`, `subject_id`, `window`, `state`, `held_resources` (the one list, at least one) and
+`swapped_from_id` (the one optional member), each `text`. `PlatformPackageSeed.AllocationRecordType(...)` builds the
+transactional, role-gated Records type from the same declaration, so the type a claim writes and the type the package
+seeds cannot drift. The other 33 sealed types are unchanged.
 
 **Reactions.** `RecordWriteOperation.CreateReactionAsync(scope, RecordReactionCreate)` is the React stage's only write. It
 creates a new record from a committed event and never amends the event's source record. It runs the direct create's

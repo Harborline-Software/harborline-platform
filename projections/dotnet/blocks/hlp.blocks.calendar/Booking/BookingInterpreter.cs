@@ -8,17 +8,29 @@ namespace Harborline.Blocks.Calendar.Booking;
 /// <summary>Entry seam for a Booking claim, before definition or supply resolution.</summary>
 public interface IBookingInterpreter
 {
-    /// <summary>Claims the named Bookable using caller-supplied Resource suppliers.</summary>
-    Task<BookableClaimOutcome> Claim(TenantId tenant, string bookableId,
+    /// <summary>
+    /// Claims the named Bookable at its published head for <paramref name="subjectId"/>, using caller-supplied Resource
+    /// suppliers. The claim's Allocation pins the head revision it read; <paramref name="operationId"/> makes a retry replay.
+    /// </summary>
+    Task<BookableClaimOutcome> Claim(TenantId tenant, string operationId, string bookableId, string subjectId,
         IReadOnlyDictionary<string, ParticipantRef> suppliers, DateTimeOffset startUtc, DateTimeOffset endUtc,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// The exact published Bookable revision <paramref name="allocation"/> pins (ADR-0196 decisions 2–4), or null when the
+    /// pin is missing or names no published revision in <paramref name="tenant"/>. It never falls back to the head.
+    /// </summary>
+    Task<DefinitionRevision?> ResolveAllocationAsync(TenantId tenant, BookingAllocation allocation, CancellationToken ct = default);
 }
 
-/// <summary>Resolves Booking definitions at their published heads before claiming capacity.</summary>
+/// <summary>
+/// Resolves Booking definitions at their published heads before claiming capacity, and pins the Bookable head it read on
+/// the claim's Allocation (ADR-0196 decision 1). An existing Allocation resolves its pin, never the head.
+/// </summary>
 public sealed class BookingInterpreter(IVersionedDefinitionStore definitions, BookableClaimService claims) : IBookingInterpreter
 {
-    /// <summary>Claims the named Bookable using caller-supplied Resource suppliers.</summary>
-    public async Task<BookableClaimOutcome> Claim(TenantId tenant, string bookableId,
+    /// <inheritdoc />
+    public async Task<BookableClaimOutcome> Claim(TenantId tenant, string operationId, string bookableId, string subjectId,
         IReadOnlyDictionary<string, ParticipantRef> suppliers, DateTimeOffset startUtc, DateTimeOffset endUtc,
         CancellationToken ct = default)
     {
@@ -35,6 +47,17 @@ public sealed class BookingInterpreter(IVersionedDefinitionStore definitions, Bo
                 return BookableClaimOutcome.Refused(BookableClaimCodes.RequirementUnresolved) with { UnresolvedName = id };
             resources.Add(new(supplier, BookingResourceDefinition.Parse(resource.Document.BodyJson), id));
         }
-        return await claims.Claim(tenant, bookable, resources, startUtc, endUtc, ct).ConfigureAwait(false);
+        var claim = new BookingClaimWrite(operationId, new DefinitionBinding(head.Document.Key, head.Document.VersionId), subjectId);
+        return await claims.Claim(tenant, claim, bookable, resources, startUtc, endUtc, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<DefinitionRevision?> ResolveAllocationAsync(TenantId tenant, BookingAllocation allocation, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(allocation);
+        if (string.IsNullOrWhiteSpace(allocation.BookableVersionId))
+            return null;
+        var pin = new DefinitionBinding(new(tenant.Value, DefinitionKind.Bookables, allocation.BookableId), allocation.BookableVersionId);
+        return await definitions.ResolvePublishedAsync(pin, ct).ConfigureAwait(false);
     }
 }
