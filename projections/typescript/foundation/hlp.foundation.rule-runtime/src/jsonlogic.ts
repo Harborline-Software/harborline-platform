@@ -428,13 +428,18 @@ function numResult(d: number): Json {
   return d
 }
 
+// Generic operators consume numeric values, not the decimal text reserved for money.
+function genericJsonText(value: Json): string {
+  return JSON.stringify(value, (_key, item: unknown) => isIntegerToken(item) ? nearestDouble(item) : item)
+}
+
 export function asString(n: Json): string | null {
   if (n === null || n === undefined) return null
   if (typeof n === 'string') return n
   if (typeof n === 'boolean') return n ? 'true' : 'false'
   if (typeof n === 'number') return Number.isInteger(n) ? String(n) : String(n)
   if (isIntegerToken(n)) return String(nearestDouble(n))
-  return JSON.stringify(n)
+  return genericJsonText(n)
 }
 
 function coerceNumber(n: Json): [boolean, number] {
@@ -463,7 +468,7 @@ function strictEquals(a: Json, b: Json): boolean {
   if (ab && bb) return a === b
   if (ab !== bb) return false
   if (typeof a === 'string' && typeof b === 'string') return a === b
-  return JSON.stringify(a) === JSON.stringify(b)
+  return genericJsonText(a) === genericJsonText(b)
 }
 
 function looseEquals(a: Json, b: Json): boolean {
@@ -476,5 +481,5 @@ function looseEquals(a: Json, b: Json): boolean {
     if (ac && bc) return an === bn
     return asString(a) === asString(b)
   }
-  return JSON.stringify(a) === JSON.stringify(b)
+  return genericJsonText(a) === genericJsonText(b)
 }

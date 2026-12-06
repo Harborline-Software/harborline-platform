@@ -62,6 +62,16 @@ public sealed class IntegerTokenParityTests
         return value.Value!.GetValue<string>();
     }
 
+    [Fact]
+    public void Report_label_formats_nested_numeric_values_without_changing_stored_money_operands()
+    {
+        const string input = """{"summary":{"amounts":[9007199254740997],"amount":9007199254740997,"label":"Total"},"amount":9007199254740997}""";
+        Assert.Equal("""{"amounts":[9007199254740996],"amount":9007199254740996,"label":"Total"}""",
+            Resolved(FromContext(input, """{"cat":[{"var":"summary"}]}""")));
+        Assert.Equal("9007199254740998",
+            Resolved(FromContext(input, """{"money.add":[{"var":"amount"},"1"]}""")));
+    }
+
     [Theory]
     [MemberData(nameof(Tokens))]
     public void Context_input_reads_the_token_exactly_and_a_generic_result_as_its_double(string token, string exact, string nearest)

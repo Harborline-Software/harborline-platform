@@ -45,7 +45,9 @@ const isObject = (value: Json): value is Record<string, Json> => value !== null 
 function literalBytes(value: Json): bigint {
   if (value === null) return 4n
   if (typeof value === 'boolean') return value ? 4n : 5n
-  if (typeof value === 'number' || isIntegerToken(value)) return NUMBER_BYTES
+  // Exact token copies and conversions must account for the original digits.
+  if (isIntegerToken(value)) return max(NUMBER_BYTES, BigInt(value.rawJSON.length))
+  if (typeof value === 'number') return NUMBER_BYTES
   if (typeof value === 'string') return 2n + 6n * BigInt(value.length)
   if (Array.isArray(value)) return 2n + sum(value.map(literalBytes)) + BigInt(Math.max(0, value.length - 1))
   return 2n + sum(Object.entries(value).map(([key, child]) => 2n + 6n * BigInt(key.length) + 1n + literalBytes(child)))

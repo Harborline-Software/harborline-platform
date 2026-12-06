@@ -110,6 +110,12 @@ describe('T-588 integer-token representation parity', () => {
     expect(fromContext('{"n":9007199254740993}', { '==': ['9007199254740992', { var: 'n' }] })).toEqual({ state: 'Resolved', value: true })
   })
 
+  it('formats numeric values nested in report labels without changing stored money operands', () => {
+    const input = '{"summary":{"amounts":[9007199254740997],"amount":9007199254740997,"label":"Total"},"amount":9007199254740997}'
+    expect(fromContext(input, { cat: [{ var: 'summary' }] })).toEqual(resolved('{"amounts":[9007199254740996],"amount":9007199254740996,"label":"Total"}'))
+    expect(fromContext(input, { 'money.add': [{ var: 'amount' }, '1'] })).toEqual(resolved('9007199254740998'))
+  })
+
   it('writes a token canonically as its nearest double', () => {
     expect(serializeComputedValue(fromContext('{"n":9007199254740993}', { var: 'n' }))).toBe('{"state":"Resolved","value":9007199254740992}')
   })
