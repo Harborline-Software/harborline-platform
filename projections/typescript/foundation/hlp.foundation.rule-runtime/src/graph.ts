@@ -15,7 +15,7 @@ import { DEFAULT_LIMITS, type RuleEngineLimits } from './limits.js'
 import { ownedCompiledRulesOf, staticWorkRefusal, type CompiledGraph, type CompiledRule } from './compiler.js'
 import { deriveGraphWork, type WorkProof } from './core-work.js'
 import type { RuleRef } from './grammar.js'
-import { detachJson, ownedInstanceDataOf, ownedRowOf, ownedValueOf, RuleInstance, type RuleRow } from './instance.js'
+import { detachGraphValue, detachJson, ownedInstanceDataOf, ownedRowOf, ownedValueOf, RuleInstance, type RuleRow } from './instance.js'
 import { assertBoundedMemberName, INPUT_MAX_DEPTH, INPUT_MAX_NODES, INPUT_MAX_UTF8_BYTES, JsonStringifyByteCounter } from './input-envelope.js'
 import {
   EvalBudget, RuleBudget, RuleEvalError, RulePending,
@@ -841,7 +841,7 @@ function detachComputedValue(value: ComputedValue): ComputedValue {
   const cached = computedExports.get(value)
   if (cached) return cached
   const detached = value.state === 'Resolved'
-    ? Object.freeze({ ...value, value: detachJson(value.value ?? null) })
+    ? Object.freeze({ ...value, value: detachGraphValue(value.value ?? null) })
     : Object.freeze({ ...value, error: value.error ? Object.freeze({ ...value.error, params: Object.freeze({ ...value.error.params }) }) : undefined })
   computedExports.set(value, detached)
   return detached

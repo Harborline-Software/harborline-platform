@@ -9,8 +9,8 @@
  * JSON.stringify as its exact digits, as the .NET `ToJsonString` writes the token.
  *
  * Every reader other than money treats that object as the double JSON.parse would have given
- * (`nearestDouble`), so nothing but money sees a difference. Truthiness needs no case: such a
- * token is never zero, and a one-key object is truthy too.
+ * (`nearestDouble`). The parser does not wrap zero, but a caller can supply a branded zero
+ * directly, so truthiness must still read the numeric value.
  */
 
 /** RFC 8259 section 6: an integer token is `[ minus ] int`, with no fraction or exponent. */

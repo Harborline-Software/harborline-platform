@@ -1,7 +1,7 @@
 import type { Json } from './model.js'
 import { Codes } from './codes.js'
 import { parseBoundedJsonText } from './input-envelope.js'
-import { isIntegerToken } from './integer-token.js'
+import { isIntegerToken, nearestDouble } from './integer-token.js'
 
 const instanceBrand = new WeakSet<object>()
 const valueBrand = new WeakSet<object>()
@@ -118,16 +118,21 @@ export function detachJson(value: Json): Json {
   return freezeJson(cloneJson(value))
 }
 
-function cloneJson(value: Json): Json {
-  if (Array.isArray(value)) return value.map(cloneJson)
-  // An exact integer token (integer-token.ts) is a frozen scalar, kept as itself.
-  if (value !== null && typeof value === 'object' && !isIntegerToken(value)) return cloneRecord(value as Record<string, Json>)
+/** Graph consumers receive ordinary numbers; only evaluator-owned state keeps exact tokens. */
+export function detachGraphValue(value: Json): Json {
+  return freezeJson(cloneJson(value, true))
+}
+
+function cloneJson(value: Json, projectNumbers = false): Json {
+  if (Array.isArray(value)) return value.map(item => cloneJson(item, projectNumbers))
+  if (isIntegerToken(value)) return projectNumbers ? nearestDouble(value) : value
+  if (value !== null && typeof value === 'object') return cloneRecord(value as Record<string, Json>, projectNumbers)
   return value
 }
 
-function cloneRecord(source: Record<string, Json>): Record<string, Json> {
+function cloneRecord(source: Record<string, Json>, projectNumbers = false): Record<string, Json> {
   const target = emptyRecord<Json>()
-  for (const [key, value] of Object.entries(source)) target[key] = cloneJson(value)
+  for (const [key, value] of Object.entries(source)) target[key] = cloneJson(value, projectNumbers)
   return target
 }
 

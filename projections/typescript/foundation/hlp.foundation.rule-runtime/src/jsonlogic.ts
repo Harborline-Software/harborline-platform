@@ -401,6 +401,7 @@ function evalCodingIs(value: Json, system: string, code: string, ctx: EvalContex
 export function isTruthy(n: Json): boolean {
   if (n === null || n === undefined) return false
   if (Array.isArray(n)) return n.length > 0
+  if (isIntegerToken(n)) return nearestDouble(n) !== 0
   if (typeof n === 'object') return Object.keys(n).length > 0
   if (typeof n === 'boolean') return n
   if (typeof n === 'string') return n.length > 0

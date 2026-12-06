@@ -116,6 +116,25 @@ describe('T-588 integer-token representation parity', () => {
     expect(fromContext(input, { 'money.add': [{ var: 'amount' }, '1'] })).toEqual(resolved('9007199254740998'))
   })
 
+  it('treats caller-provided raw integer zero as numeric zero in a condition', () => {
+    expect(fromContext('{}', { '!': [JSON.rawJSON('0')] })).toEqual({ state: 'Resolved', value: true })
+    expect(fromContext('{}', { '!': [JSON.rawJSON('5')] })).toEqual({ state: 'Resolved', value: false })
+  })
+
+  it('exports form-ready computed numbers without rounding an internal money dependency', () => {
+    const g = graph(
+      compute('9007199254740993', 'display'),
+      compute('[9007199254740993,1]', 'list'),
+      compute({ 'money.add': [{ var: 'display' }, '1'] }, 'money'),
+    )
+    const result = g.evaluateInstance(RuleInstance.fromJsonText('{}'))
+    const number = { state: 'Resolved', value: 9007199254740992 }
+    expect(result.values.get('field:display')).toEqual(number)
+    expect([...result.byRule.values()].find(outcome => outcome.ruleId === 'int.display')?.value).toEqual(number)
+    expect(result.values.get('field:list')).toEqual({ state: 'Resolved', value: [9007199254740992, 1] })
+    expect(result.values.get('field:money')).toEqual(resolved('9007199254740994'))
+  })
+
   it('writes a token canonically as its nearest double', () => {
     expect(serializeComputedValue(fromContext('{"n":9007199254740993}', { var: 'n' }))).toBe('{"state":"Resolved","value":9007199254740992}')
   })
