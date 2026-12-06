@@ -24,6 +24,14 @@ public sealed class StaticWorkCeilingTests
 
     private static readonly RuleDefinition[] Literal = [Compute("literal", "x", "1")];
 
+    [Fact]
+    public void WorkProofCountsTheOriginalIntegerText()
+    {
+        // 40 digits, two copies for Compute, with evaluation and result copy per execution.
+        var rule = Compute("long-token", "x", "1234567890123456789012345678901234567890");
+        Assert.Equal(new BigInteger(162), RuleCompiler.Compile([rule]).WorkProof.MaximumEvaluationWork);
+    }
+
     private static RuleDefinition[] Rows(int count) => [.. Enumerable.Range(0, count)
         .Select(i => Compute($"row{i}", $"items/c{i}", "{\"missing\":[{\"var\":\"rowKeys\"}]}", RuleScope.Row))];
 

@@ -11,6 +11,7 @@ import { CompileError, extractRefs, lower, measure, outputTypeFor, type LowerCon
 import { declaredCoreType, deriveCoreTypes } from './core-types.js'
 import { deriveGraphWork, type WorkProof } from './core-work.js'
 import { admitsArity, registeredBuiltIn } from './jsonlogic.js'
+import { isIntegerToken } from './integer-token.js'
 
 export interface CompiledRule {
   source: RuleDefinition
@@ -46,8 +47,8 @@ export function ownedCompiledRulesOf(value: unknown): readonly CompiledRule[] | 
 const actions = new Set(['Compute', 'Validate', 'Presentation', 'Options', 'Visibility', 'Required', 'ReadOnly'])
 
 function validateOperators(node: Json, ruleId: string): void {
-  // Match the evaluator boundary: arrays and multi-property objects are literal data.
-  if (node === null || typeof node !== 'object' || Array.isArray(node)) return
+  // Match the evaluator boundary: arrays, multi-property objects and exact integer tokens are literal data.
+  if (node === null || typeof node !== 'object' || Array.isArray(node) || isIntegerToken(node)) return
   const entries = Object.entries(node)
   if (entries.length !== 1) return
   const [operator, argument] = entries[0]
@@ -170,6 +171,9 @@ function cloneDefinition(rule: RuleDefinition): RuleDefinition {
 
 function cloneJson(value: Json): Json {
   if (Array.isArray(value)) return value.map(cloneJson)
+  // An integer token's carrier is frozen and has no identity to protect; it stays itself, so
+  // a lowered literal keeps its exact digits for money (T-588).
+  if (isIntegerToken(value)) return value
   if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, cloneJson(child)]))
   return value
 }
