@@ -185,6 +185,22 @@ export function assertOriginalSubjectInputs({repositoryRoot, inventory}) {
 export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) {
   const files = inventory.files.map(file => ({...file}))
   const deletedPaths = [...inventory.deletedPaths]
+  const controlledPaths = new Set(files.map(file => file.path))
+  // SDK 11 default outputs for the two main-pinned solution tools; never exempt tracked inputs.
+  const dotnetProjects = ['tooling/content-kind-export/ContentKindExport.csproj',
+    'tooling/content-kind-export.tests/ContentKindExport.Tests.csproj']
+    .filter(path => controlledPaths.has(path))
+    .map(path => ({directory: path.slice(0, path.lastIndexOf('/')), project: path.split('/').at(-1).slice(0, -7)}))
+  const generatedDotnetOutput = name => !controlledPaths.has(name) && dotnetProjects.some(({directory, project}) => {
+    if (!name.startsWith(`${directory}/obj/`) && !name.startsWith(`${directory}/bin/`)) return false
+    const file = name.split('/').at(-1)
+    return /\.(?:json|cache|txt|editorconfig|dll|pdb|exe|so|dylib|xml|resources)$/.test(file)
+      || [`${project}.csproj.nuget.g.props`, `${project}.csproj.nuget.g.targets`,
+        `${project}.AssemblyInfo.cs`, `${project}.GlobalUsings.g.cs`, `${project}.csproj.BuildWithSkipAnalyzers`,
+        `${project}.csproj.CopyComplete`, project, 'apphost'].includes(file)
+      || (file.startsWith(`${project.slice(0, 8)}.`) && /^[^.]+\.[A-F0-9]{8}\.Up2Date$/.test(file))
+      || /^\.NETCoreApp,Version=v\d+\.\d+\.AssemblyAttributes\.cs$/.test(file)
+  })
   const check = () => {
     const names = []
     const walk = name => {
@@ -194,7 +210,7 @@ export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) 
       else { orchestrationAssert(stat.isFile(), `runtime non-file: ${name}`); names.push(name) }
     }
     for (const directory of orchestrationRoots) if (existsSync(resolve(repositoryRoot, directory))) walk(directory)
-    orchestrationAssert(JSON.stringify(names.sort()) === JSON.stringify(files.map(file => file.path)
+    orchestrationAssert(JSON.stringify(names.filter(name => !generatedDotnetOutput(name)).sort()) === JSON.stringify(files.map(file => file.path)
       .filter(name => orchestrationRoots.some(directory => name.startsWith(`${directory}/`))).sort()), 'runtime closure paths changed')
     for (const name of deletedPaths) orchestrationAssert(!existsSync(resolve(repositoryRoot, name)), `runtime deleted input returned: ${name}`)
     for (const file of files) {

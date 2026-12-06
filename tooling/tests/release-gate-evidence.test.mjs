@@ -1,6 +1,6 @@
 // Oracles: T-1138 release.shared-signer-policy; ADR-0198 decision 5.
 import assert from 'node:assert/strict'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -9,6 +9,7 @@ import {createHash} from 'node:crypto'
 import test from 'node:test'
 import * as evidence from '../gates/scan-evidence-provenance.mjs'
 import * as mainGate from '../run-phase-4-gate.mjs'
+import {resolvePinnedDotnet} from '../resolve-dotnet.mjs'
 import {hashStepInputs} from '../gate-step-evidence.mjs'
 
 // ADR-0198 required-check trust inventory requires the complete phase-4 contract.
@@ -227,7 +228,7 @@ function copyProductionClosure(destination, entry) {
   copy(entry)
 }
 
-function orchestrationFixture(t) {
+function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false} = {}) {
   const root = mkdtempSync(join(tmpdir(), 'release-orchestration-'))
   t.after(() => rmSync(root, {recursive: true, force: true}))
   const put = (name, bytes) => { mkdirSync(dirname(join(root, name)), {recursive: true}); writeFileSync(join(root, name), bytes) }
@@ -287,6 +288,16 @@ function orchestrationFixture(t) {
   put('gallery/tests/package.json', '{"name":"fixture-gallery","private":true}')
   put('tooling/tests/main-input.test.mjs', 'export const role = "main";\n')
   put('projections/product.cs', '// product A\n')
+  if (dotnetTools) {
+    for (const [directory, project, executable] of [
+      ['content-kind-export', 'ContentKindExport', true], ['content-kind-export.tests', 'ContentKindExport.Tests', false],
+    ]) {
+      put(`tooling/${directory}/${project}.csproj`, `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>${executable ? '<OutputType>Exe</OutputType>' : ''}</PropertyGroup></Project>`)
+      put(`tooling/${directory}/Program.cs`, 'public static class Program { public static void Main() {} }\n')
+    }
+    if (trackedOutput) put('tooling/content-kind-export/obj/controlled-input.json', '{"role":"tracked source"}\n')
+  }
+
   put('projections/react/ui/fixture/tsconfig.json', '{"compilerOptions":{"strict":true}}\n')
   const seed = JSON.stringify({schemaVersion: 1, packageKey: 'harborline.platform', revision: '1.0.0', items: [{id: 'fixture'}]})
   const seedDigest = createHash('sha256').update(`${seed}\n`).digest('hex')
@@ -355,6 +366,64 @@ for (const change of ['changed', 'added', 'deleted']) test(`candidate projection
   assert.equal(readFileSync(join(f.root, 'package.json'), 'utf8'), before)
   assert.equal(f.git('write-tree'), tree)
 })
+
+test('trusted census accepts real SDK restore and build outputs for both pinned tooling projects', t => {
+  const f = orchestrationFixture(t, {dotnetTools: true})
+  const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+  mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
+  const results = [], reports = new Map(), emptyFeed = join(f.root, '.empty-feed')
+  mkdirSync(emptyFeed)
+  const dotnet = resolvePinnedDotnet(f.root)
+  assert.equal(dotnet.version, '11.0.100')
+  const dispatch = mainGate.createPhase4StepDispatcher({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A,
+    results, reports, env: {...process.env, DOTNET_CLI_USE_MSBUILD_SERVER: '0', MSBUILDDISABLENODEREUSE: '1'}})
+  const run = (...args) => {
+    try { return dispatch(...args) } catch (error) {
+      t.diagnostic(JSON.stringify(readdirSync(join(f.root, 'tooling'), {recursive: true})))
+      throw error
+    }
+  }
+  for (const [directory, project] of [['content-kind-export', 'ContentKindExport'], ['content-kind-export.tests', 'ContentKindExport.Tests']]) {
+    const file = `tooling/${directory}/${project}.csproj`
+    run('dotnet-restore', dotnet.executable, ['restore', file, '--source', emptyFeed, '-p:NuGetAudit=false', '-v:quiet'])
+    assert.equal(existsSync(join(f.root, `tooling/${directory}/obj/project.assets.json`)), true)
+    assert.equal(existsSync(join(f.root, `tooling/${directory}/obj/${project}.csproj.nuget.g.props`)), true)
+    run('build', dotnet.executable, ['build', file, '--no-restore', '--configuration', 'Release',
+      '-p:UseSharedCompilation=false', '-nodeReuse:false', '-maxcpucount:1', '-v:quiet'])
+    assert.equal(existsSync(join(f.root, `tooling/${directory}/bin/Release/net11.0/${project}.dll`)), true)
+  }
+  assert.deepEqual(results.map(({passed, exitCode}) => [passed, exitCode]), [[true, 0], [true, 0], [true, 0], [true, 0]])
+  mainGate.assertOriginalSubjectInputs({repositoryRoot: f.root, inventory})
+  assert.equal(f.git('write-tree'), f.treeB)
+})
+
+for (const change of ['source bytes', 'new helper', 'source in obj', 'helper in bin', 'unknown project output', 'unqualified tooling project output', 'unexpected output props', 'tracked output-shaped input', 'output directory link']) {
+  test(`trusted census still refuses ${change} around dotnet outputs`, t => {
+    const f = orchestrationFixture(t, {dotnetTools: change !== 'unqualified tooling project output', trackedOutput: true})
+    const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+    mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
+    const execute = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: () => {
+      const paths = {
+        'source bytes': 'tooling/content-kind-export/Program.cs',
+        'new helper': 'tooling/unexpected.mjs',
+        'source in obj': 'tooling/content-kind-export/obj/UnexpectedSource.cs',
+        'helper in bin': 'tooling/content-kind-export/bin/unexpected.mjs',
+        'unknown project output': 'tooling/unknown/obj/project.assets.json',
+        'unqualified tooling project output': 'tooling/content-kind-export/obj/project.assets.json',
+        'unexpected output props': 'tooling/content-kind-export/obj/Directory.Build.props',
+        'tracked output-shaped input': 'tooling/content-kind-export/obj/controlled-input.json',
+      }
+      if (change === 'output directory link') {
+        const outside = join(f.root, '.outside-output')
+        mkdirSync(outside); writeFileSync(join(outside, 'sentinel'), 'untouched')
+        symlinkSync(outside, join(f.root, 'tooling/content-kind-export/obj/Release'), process.platform === 'win32' ? 'junction' : 'dir')
+      } else f.put(paths[change], 'changed fixture source\n')
+    }})
+    assert.throws(execute, /trusted orchestration: runtime (?:input changed|closure paths changed|link)/)
+    if (change === 'output directory link') assert.equal(readFileSync(join(f.root, '.outside-output/sentinel'), 'utf8'), 'untouched')
+    assert.equal(f.git('write-tree'), f.treeB)
+  })
+}
 
 test('release.main-orchestration-inputs: a candidate tooling link is removed without following it', t => {
   const f = orchestrationFixture(t), outside = join(f.root, 'outside')
