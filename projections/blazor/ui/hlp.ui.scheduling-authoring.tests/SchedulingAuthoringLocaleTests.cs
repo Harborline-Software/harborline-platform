@@ -157,4 +157,44 @@ public sealed partial class SchedulingAuthoringLocaleTests : BunitContext
             .AddChildContent<HarborlineSchedulingAuthoringEditor>(c => c.Add(x => x.Value, new JsonObject()).Add(x => x.Catalogue, catalogue)));
         Assert.Equal("Q — schedulingAuthoring.option.quantum scope", provided.Find("[data-scope='quantum'] label").TextContent);
     }
+
+    // Oracle: literal German overrides and literal en-US default strings written here (Gemini F3 on #647). An alert
+    // already on screen re-resolves in the current locale; it does not keep the words it was raised in.
+    [Fact]
+    public void StandingValidationAlertsReResolveWhenTheLocaleChanges()
+    {
+        var german = new Dictionary<string, string>
+        {
+            ["schedulingAuthoring.threshold"] = "Schwelle",
+            ["schedulingAuthoring.workBudget"] = "Arbeitsbudget",
+            ["schedulingAuthoring.backendParameters"] = "Backend-Parameter",
+            ["schedulingAuthoring.moduleParameters"] = "{label}-Parameter",
+            ["schedulingAuthoring.decimalInvalid"] = "{label} muss eine Dezimalzahl sein.",
+            ["schedulingAuthoring.integerInvalid"] = "{label} muss eine ganze Zahl sein.",
+            ["schedulingAuthoring.jsonObjectInvalid"] = "{label} muss ein JSON-Objekt sein.",
+        };
+        var value = JsonNode.Parse("""{"basis":{"kind":"threshold","value":1},"solver":{"parameters":{}},"modules":[{"module":"m","parameters":{}}]}""")!.AsObject();
+        var catalogue = new ScheduleCatalogue { Modules = [new("m", "M", "resource")] };
+        var cut = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "de-DE").Add(x => x.Catalog, german)
+            .AddChildContent<HarborlineSchedulingAuthoringEditor>(c => c.Add(x => x.Value, value).Add(x => x.Catalogue, catalogue)));
+        cut.Find("[aria-label='Schwelle']").Change("x");
+        cut.Find("[aria-label='Arbeitsbudget']").Change("x");
+        cut.Find("[aria-label='Backend-Parameter']").Change("[");
+        cut.Find("[aria-label='M-Parameter']").Change("[");
+        Assert.Equal(
+        [
+            "Schwelle muss eine Dezimalzahl sein.",
+            "Arbeitsbudget muss eine ganze Zahl sein.",
+            "Backend-Parameter muss ein JSON-Objekt sein.",
+            "M-Parameter muss ein JSON-Objekt sein.",
+        ], cut.FindAll("[role='alert']").Select(alert => alert.TextContent).ToArray());
+        cut.Render(p => p.Add(x => x.Locale, "en-US").Add(x => x.Catalog, new Dictionary<string, string>()));
+        Assert.Equal(
+        [
+            "Threshold must be an exact decimal with at most 15 significant digits and scale 28.",
+            "Work budget must be a 32-bit integer in plain decimal notation.",
+            "Backend parameters must be a JSON object.",
+            "M parameters must be a JSON object.",
+        ], cut.FindAll("[role='alert']").Select(alert => alert.TextContent).ToArray());
+    }
 }

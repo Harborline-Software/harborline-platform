@@ -138,6 +138,8 @@ const parseNumber = (value: string, integer: boolean): number | undefined => {
   return parsed === 0 ? 0 : parsed
 }
 
+type Message = (localize: (key: string, vars?: Record<string, string | number>) => string) => string
+
 /** Controlled Schedule body editor. The host supplies authoritative refusals for this value before publishing. */
 export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}, refusals = [], readOnly, onChange, onCreate }: SchedulingAuthoringEditorProps) {
   const value = typeof suppliedValue === 'string' ? parseBody(suppliedValue) : suppliedValue
@@ -149,8 +151,9 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
   const errorId = (key: string) => `${id}-error-${encodeURIComponent(key)}`
   const latest = useRef(value)
   useLayoutEffect(() => { latest.current = value })
-  const [errors, setErrors] = useState<Readonly<Record<string, { message: string, canonical: string | undefined }>>>({})
-  const setError = (controlKey: string, message: string, canonical?: string) => setErrors(previous => ({ ...previous, [controlKey]: { message, canonical } }))
+  // An error keeps how to say it, not the words: it re-resolves through the current locale on every render.
+  const [errors, setErrors] = useState<Readonly<Record<string, { message: Message | undefined, canonical: string | undefined }>>>({})
+  const setError = (controlKey: string, message?: Message, canonical?: string) => setErrors(previous => ({ ...previous, [controlKey]: { message, canonical } }))
   const change = (member: string, next: ScheduleJson | undefined) => {
     const body = { ...latest.current }
     if (next === undefined) delete body[member]
@@ -172,11 +175,11 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
   const numberInput = (key: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => { const label = L(key); return <label htmlFor={fieldId(key)}>{label}<input id={fieldId(key)} key={`${key === 'workBudget' && Object.hasOwn(value, 'solver')}:${numberText(current)}`} aria-label={label} aria-invalid={errors[key]?.message ? true : undefined} aria-describedby={errors[key]?.message ? errorId(key) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
     const raw = event.currentTarget.value
     const trimmed = raw.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '')
-    if (trimmed === numberText(current)) { setError(key, ''); return }
+    if (trimmed === numberText(current)) { setError(key); return }
     const parsed = trimmed === '' ? null : parseNumber(trimmed, integer)
-    if (parsed === undefined) { setError(key, L(integer ? 'integerInvalid' : 'decimalInvalid', { label }), errorValues[key]); return }
+    if (parsed === undefined) { setError(key, l => l(integer ? 'integerInvalid' : 'decimalInvalid', { label: l(key) }), errorValues[key]); return }
     event.currentTarget.value = numberText(parsed)
-    setError(key, ''); update(parsed)
+    setError(key); update(parsed)
   }} /></label> }
   const pick = (key: string, current: string, options: readonly ScheduleOption[], update: (next: string) => void) => { const label = L(key); return <label htmlFor={fieldId(key)}>{label}<select id={fieldId(key)} aria-label={label} value={current} onChange={event => update(event.currentTarget.value)}><option value="">{L('choose')}</option>{current && !options.some(option => option.id === current) && <option value={current}>{L('notOffered', { value: current })}</option>}{options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label> }
   // Producer vocabulary: the stored value stays the wire id; only the displayed word is localized.
@@ -203,13 +206,13 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     else updated[key] = next
     return updated
   }))
-  const parameters = (label: string, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey: string) => <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey]?.message ? true : undefined} aria-describedby={errors[controlKey]?.message ? errorId(controlKey) : undefined} key={`${controlKey === 'backendParameters' && Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(current)}`} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
-    if (event.currentTarget.value === event.currentTarget.defaultValue) { setError(controlKey, ''); return }
+  const parameters = (labelled: Message, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey: string) => { const label = labelled(L); return <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey]?.message ? true : undefined} aria-describedby={errors[controlKey]?.message ? errorId(controlKey) : undefined} key={`${controlKey === 'backendParameters' && Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(current)}`} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
+    if (event.currentTarget.value === event.currentTarget.defaultValue) { setError(controlKey); return }
     let parsed: ScheduleBody
     try { parsed = parseBody(event.currentTarget.value) }
-    catch { setError(controlKey, L('jsonObjectInvalid', { label }), errorValues[controlKey]); return }
-    setError(controlKey, ''); update(parsed)
-  }} /></label>
+    catch { setError(controlKey, l => l('jsonObjectInvalid', { label: labelled(l) }), errorValues[controlKey]); return }
+    setError(controlKey); update(parsed)
+  }} /></label> }
   const refusalAt = (refusal: ScheduleRefusal) => L('refusalAt').split(/\{(\w+)\}/).map((part, index) => index % 2 === 0 ? part
     : part === 'code' ? <code key={index}>{refusal.code}</code> : part === 'pointer' ? <code key={index}>{refusal.pointer}</code> : `{${part}}`)
   return <form className="hl-scheduling-authoring" aria-label={L('editor')} onSubmit={event => event.preventDefault()}>
@@ -256,18 +259,18 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
         {pick('backend', text(solver.backend_id), catalogue.backends ?? [], next => nested('solver', 'backend_id', next))}
         {pick('guarantee', text(solver.guarantee), hostWords(catalogue.backends?.find(backend => backend.id === solver.backend_id)?.guarantees ?? []), next => nested('solver', 'guarantee', next))}
         {numberInput('workBudget', solver.work_budget, next => nested('solver', 'work_budget', next), true)}
-        {parameters(L('backendParameters'), solver.parameters, next => nested('solver', 'parameters', next), 'backendParameters')}
+        {parameters(l => l('backendParameters'), solver.parameters, next => nested('solver', 'parameters', next), 'backendParameters')}
       </fieldset>
       <fieldset><legend>{L('admittedModules')}</legend><p>{L('modulesNotice')}</p>
         {(catalogue.modules ?? []).map(module => { const entry = modules.find(candidate => object(candidate).module === module.id); return <div key={module.id} data-scope={module.scope}>
           <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => object(candidate).module !== module.id))} />{L(module.scope === 'chain' ? 'moduleOptionOptIn' : 'moduleOption', { label: module.label, scope: L(`option.${module.scope}`) })}</label>
-          {entry && parameters(L('moduleParameters', { label: module.label }), object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
+          {entry && parameters(l => l('moduleParameters', { label: module.label }), object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
         </div> })}
         {modules.map((entry, index) => { const moduleId = text(object(entry).module); return catalogue.modules?.some(module => object(entry).module === module.id) ? null : <div key={`${moduleId}-${index}`}><span>{L('unavailableModule', { module: moduleId })}</span> <button type="button" aria-label={L('removeUnavailableModule', { module: moduleId })} onClick={() => change('modules', modules.filter((_, position) => position !== index))}>{t('common.remove')}</button></div> })}
       </fieldset>
     </fieldset>
     <p>{L('availabilityNotice')}</p>
-    {Object.entries(errors).map(([key, error]) => errorControls.has(key) && error.message && <p key={key} id={errorId(key)} role="alert">{error.message}</p>)}
+    {Object.entries(errors).map(([key, error]) => errorControls.has(key) && error.message && <p key={key} id={errorId(key)} role="alert">{error.message(L)}</p>)}
     <section aria-labelledby={`${id}-refusals`} aria-live="polite" aria-atomic="true"><h2 id={`${id}-refusals`}>{L('refusalList')}</h2>
       {refusals.length === 0 ? <p>{L('refusalsEmpty')}</p> : <ul>{refusals.map((refusal, index) => <li key={index}>{refusalAt(refusal)}{refusal.target && <span> {refusal.target}</span>}{refusal.detail != null && <pre>{stringifyScheduleBody(refusal.detail, 2)}</pre>}</li>)}</ul>}
     </section>

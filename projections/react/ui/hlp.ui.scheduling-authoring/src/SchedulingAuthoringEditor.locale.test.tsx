@@ -120,4 +120,36 @@ describe('Schedule editor locale (T-1321)', () => {
     expect(refusal.textContent).toBe('E1 bei /name ({extra})')
     expect([...refusal.querySelectorAll('code')].map(code => code.textContent)).toEqual(['E1', '/name'])
   })
+
+  // Oracle: literal German overrides and literal en-US default strings written here (Gemini F3 on #647). An alert
+  // already on screen re-resolves in the current locale; it does not keep the words it was raised in.
+  it('re-resolves standing validation alerts when the locale changes', () => {
+    const editor = <SchedulingAuthoringEditor value={{ basis: { kind: 'threshold', value: 1 }, solver: { parameters: {} }, modules: [{ module: 'm', parameters: {} }] }} catalogue={{ modules: [{ id: 'm', label: 'M', scope: 'resource' }] }} onChange={() => undefined} />
+    const { rerender } = render(<HarborlineLocaleProvider locale="de-DE" catalog={{
+      'schedulingAuthoring.threshold': 'Schwelle',
+      'schedulingAuthoring.workBudget': 'Arbeitsbudget',
+      'schedulingAuthoring.backendParameters': 'Backend-Parameter',
+      'schedulingAuthoring.moduleParameters': '{label}-Parameter',
+      'schedulingAuthoring.decimalInvalid': '{label} muss eine Dezimalzahl sein.',
+      'schedulingAuthoring.integerInvalid': '{label} muss eine ganze Zahl sein.',
+      'schedulingAuthoring.jsonObjectInvalid': '{label} muss ein JSON-Objekt sein.',
+    }}>{editor}</HarborlineLocaleProvider>)
+    fireEvent.blur(screen.getByLabelText('Schwelle'), { target: { value: 'x' } })
+    fireEvent.blur(screen.getByLabelText('Arbeitsbudget'), { target: { value: 'x' } })
+    fireEvent.blur(screen.getByLabelText('Backend-Parameter'), { target: { value: '[' } })
+    fireEvent.blur(screen.getByLabelText('M-Parameter'), { target: { value: '[' } })
+    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual([
+      'Schwelle muss eine Dezimalzahl sein.',
+      'Arbeitsbudget muss eine ganze Zahl sein.',
+      'Backend-Parameter muss ein JSON-Objekt sein.',
+      'M-Parameter muss ein JSON-Objekt sein.',
+    ])
+    rerender(<HarborlineLocaleProvider locale="en-US" catalog={{}}>{editor}</HarborlineLocaleProvider>)
+    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual([
+      'Threshold must be an exact decimal with at most 15 significant digits and scale 28.',
+      'Work budget must be a 32-bit integer in plain decimal notation.',
+      'Backend parameters must be a JSON object.',
+      'M parameters must be a JSON object.',
+    ])
+  })
 })
