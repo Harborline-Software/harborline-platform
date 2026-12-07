@@ -69,7 +69,7 @@ public sealed class TraitDefinitionStore
                 else if (slot.Constraints is null) refusals.Add(new("records.document_invalid", pointer + "/constraints"));
                 else if (slot.Constraints.ReadRoleIds is null) refusals.Add(new("records.document_invalid", pointer + "/constraints/read_role_ids"));
                 else if (string.IsNullOrWhiteSpace(slot.SlotKey)) refusals.Add(new("records.trait.slot_key_required", pointer + "/slot_key"));
-                else if (!keys.Add(slot.SlotKey)) refusals.Add(new("records.trait.slot_duplicate", pointer + "/slot_key"));
+                else if (!keys.Add(slot.SlotKey)) refusals.Add(new("records.trait.duplicate_slot_key", pointer + "/slot_key"));
             }
             return refusals;
         };
@@ -161,6 +161,7 @@ public sealed class StoredTraitSource : IRecordTraitSource
             try { revision = await store.ResolvePublishedAsync(binding, cancellationToken).ConfigureAwait(false); }
             catch (DefinitionRefusalException refused) when (refused.Refusals is [{ Code: "definition.registry_unknown" }])
             {
+                // IVersionedDefinitionStore has no cheaper registry check, so the store records this one refusal.
                 break;
             }
             if (revision is not null)
