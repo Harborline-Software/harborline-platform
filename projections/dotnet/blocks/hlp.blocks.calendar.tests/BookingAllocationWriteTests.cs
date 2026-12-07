@@ -192,16 +192,17 @@ public sealed class BookingAllocationWriteTests
 
     [Theory]
     [Trait("Holds", "ADR-0195")]
-    [InlineData("stage")]
-    [InlineData("records-commit")]
-    public async Task A_joined_participant_or_commit_failure_publishes_nothing(string failAt)
+    [InlineData("stage", typeof(OccupancyFault))]
+    [InlineData("records-commit", typeof(UnauthorizedAccessException))]
+    public async Task A_joined_participant_or_commit_failure_publishes_nothing(string failAt, Type failure)
     {
         var events = new InMemoryCalendarEventStore();
         var pipeline = AllocationPipeline.Create();
-        var observed = new ObservedOccupancy(events) { FailAt = failAt };
+        var observed = new ObservedOccupancy(events) { FailAt = failAt, Journal = pipeline.Journal };
         var claims = pipeline.Claims(await RuntimeAsync(events), events, new FixedRequester(Actor), observed);
 
-        await Assert.ThrowsAsync<OccupancyFault>(() => claims.Claim(Acme, Write("claim-fails"), Induction, All, Utc(10), Utc(11)));
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => claims.Claim(Acme, Write("claim-fails"), Induction, All, Utc(10), Utc(11)));
+        Assert.IsType(failure, error);
 
         await AssertNothingPublishedAsync(pipeline, events, "claim-fails", expectedEvents: []);
         Assert.Equal(0, await events.GetCapacityEpochAsync(Acme, RoomRef));
@@ -211,6 +212,45 @@ public sealed class BookingAllocationWriteTests
             .Claim(Acme, Write("claim-fails"), Induction, All, Utc(10), Utc(11));
         Assert.True(retry.Claimed);
         Assert.False(retry.Replayed);
+    }
+
+    // The question Records puts to the host gate (RecordCreationAuthorization): the create act on the sealed Allocation type,
+    // in the claim's tenant, for the principal BookingAllocationWrite names, which today is the requester's Party id.
+    [Fact]
+    [Trait("Holds", "ADR-0052")]
+    [Trait("Holds", "records-eng-28")]
+    public async Task The_records_gate_is_asked_about_the_claimant_in_the_claim_tenant_for_the_allocation_type()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new FixedRequester(Actor));
+
+        var outcome = await claims.Claim(Globex, Write("claim-asked", Globex), Induction, All, Utc(10), Utc(11));
+
+        Assert.True(outcome.Claimed);
+        var asked = Assert.Single(pipeline.Asked);
+        Assert.Equal(("records:write", ActorId, "globex"), (asked.Operation, asked.Principal, asked.Tenant));
+        Assert.Equal(("globex", "record", "platform.allocation"), (asked.Record.Tenant, asked.Record.Kind, asked.Record.RecordTypeId));
+        Assert.Equal(outcome.Allocation!.RecordId, asked.Record.Id);
+    }
+
+    // Lock order (BookingAllocationWrite remarks): the occupancy commit takes the event store's gate, then the Records commit
+    // takes the journal's lock. A reference field would make Records read references through the journal, holding its lock,
+    // before the participant stages and waits on the gate: the inverse order. The bound Allocation type must carry none.
+    [Fact]
+    public async Task The_bound_allocation_type_has_no_reference_fields_so_the_gate_is_always_taken_before_the_journal_lock()
+    {
+        var pipeline = AllocationPipeline.Create();
+
+        var bound = await pipeline.Types.GetPublishedHeadAsync("acme", BookingAllocationRecord.RecordTypeId);
+
+        Assert.NotNull(bound);
+        Assert.Equal(7, bound.Fields.Count);
+        Assert.All(bound.Fields, field =>
+        {
+            Assert.Null(field.Reference);
+            Assert.All(field.StructuredList?.Parts ?? [], part => Assert.Null(part.Reference));
+        });
     }
 
     [Fact]
@@ -384,8 +424,13 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
     public Func<int, Task>? BeforeCommit { get; init; }
     /// <summary>Runs after the record's commit returned and before the occupancy publishes: between the two publication points.</summary>
     public Func<Task>? AfterRecordsCommit { get; init; }
-    /// <summary>"stage" fails the occupancy's staging; "records-commit" fails the record's commit inside the occupancy's.</summary>
+    /// <summary>
+    /// "stage" fails the occupancy's staging; "records-commit" makes the real journal commit inside the occupancy's fail, by
+    /// standing a directory where <see cref="Journal"/>'s file would be for the length of that commit.
+    /// </summary>
     public string? FailAt { get; init; }
+    /// <summary>The Records journal path, for <see cref="FailAt"/> "records-commit". It must not exist yet.</summary>
+    public string? Journal { get; init; }
     /// <summary>When positive, the first stagings wait until this many have arrived.</summary>
     public int Rendezvous { get; init; }
     public int Begins => Volatile.Read(ref _begins);
@@ -421,7 +466,7 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
             if (owner.BeforeCommit is { } before) await before(attempt);
             try
             {
-                return await inner.CommitAsync(owner.FailAt == "records-commit" ? _ => throw new OccupancyFault() : Observed, publish, cancellationToken);
+                return await inner.CommitAsync(owner.FailAt == "records-commit" ? Unwritable : Observed, publish, cancellationToken);
             }
             catch (CapacityEpochMovedException)
             {
@@ -434,6 +479,15 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
                 var result = await commit(ct);
                 if (owner.AfterRecordsCommit is { } after) await after();
                 return result;
+            }
+
+            async ValueTask<TResult> Unwritable(CancellationToken ct)
+            {
+                var journal = owner.Journal ?? throw new InvalidOperationException("A records-commit failure needs the journal path.");
+                if (File.Exists(journal)) throw new InvalidOperationException("The journal already exists; this fault would destroy it.");
+                Directory.CreateDirectory(journal);
+                try { return await commit(ct); }
+                finally { Directory.Delete(journal); }
             }
         }
     }
@@ -453,14 +507,21 @@ internal sealed class AllocationPipeline
     private static readonly DefinitionContractVersion Contract = new(1, 0);
     private static readonly string Directory = CreateDirectory();
 
-    private AllocationPipeline(string journal, RecordWriteOperation records)
+    private AllocationPipeline(string journal, RecordWriteOperation records, RecordTypeDefinitionStore types,
+        System.Collections.Concurrent.ConcurrentQueue<AccessRequest> asked)
     {
         Journal = journal;
         Records = records;
+        Types = types;
+        Asked = asked;
     }
 
     public string Journal { get; }
     public RecordWriteOperation Records { get; }
+    /// <summary>The Record Type catalogue the pipeline binds through.</summary>
+    public RecordTypeDefinitionStore Types { get; }
+    /// <summary>Every request the access gate was asked to decide, in order.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<AccessRequest> Asked { get; }
 
     /// <summary>A fresh reader over the same journal: what a restarted host would read.</summary>
     public FileJournalRecordWriteStore Reopen() => new(Journal);
@@ -504,9 +565,10 @@ internal sealed class AllocationPipeline
         var journal = Path.Combine(Directory, $"allocation-{Guid.NewGuid():N}.journal");
         var store = new FileJournalRecordWriteStore(journal);
         var clock = new FixedClock(new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero));
-        var records = new RecordWriteOperation(new AccessProvider(new Gate(allow)), types, registry, store, store, clock, kinds,
+        var asked = new System.Collections.Concurrent.ConcurrentQueue<AccessRequest>();
+        var records = new RecordWriteOperation(new AccessProvider(new Gate(allow, asked)), types, registry, store, store, clock, kinds,
             new ValueDomainRuntime(new NoDomains(), new NoDomainReads(), clock));
-        return new(journal, records);
+        return new(journal, records, types, asked);
     }
 
     private static string CreateDirectory()
@@ -555,11 +617,14 @@ internal sealed class AllocationPipeline
             CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
     }
 
-    private sealed class Gate(bool allow) : IAuthorizationDecider
+    private sealed class Gate(bool allow, System.Collections.Concurrent.ConcurrentQueue<AccessRequest> asked) : IAuthorizationDecider
     {
         public ValueTask<AuthorizationDecisionEvidence> DecideAsync(AccessRequest request, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(new AuthorizationDecisionEvidence(request, allow, "None",
+        {
+            asked.Enqueue(request);
+            return ValueTask.FromResult(new AuthorizationDecisionEvidence(request, allow, "None",
                 allow ? "grant:booking-claimant" : "deny:booking-claimant", [], []));
+        }
     }
 
     private sealed class FixedClock(DateTimeOffset at) : TimeProvider
