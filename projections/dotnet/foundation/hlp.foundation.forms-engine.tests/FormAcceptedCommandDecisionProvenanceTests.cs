@@ -272,6 +272,56 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
         Assert.Equal(2, (await stores.AuditsAsync(store)).Count);
     }
 
+    // Acceptance 2 with R2-L4 and M2: a failed attempt goes to the back of the lease queue, so a command whose fence lookup
+    // keeps failing never starves a later row. The order survives a restart.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedFenceLookupSendsTheRowToTheBackOfTheQueue(bool journal)
+    {
+        using var stores = new Stores(journal);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "queue-first-op"));
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "queue-second-op"));
+        var commands = (IFormAcceptedCommandStore)store;
+        var first = Assert.Single(await store.LeasePendingAsync(1)).AcceptedCommand!;
+        Assert.True((await commands.ClaimAcceptedCommandAsync(first.CommandId, Worker, Now))!.Changed);
+
+        Assert.True((await commands.RecordFenceLookupFailureAsync(first.CommandId,
+            "form.engine.accepted-command.fence-lookup-failed", FormAcceptedCommandAudit.FenceLookupFailed(first, Worker, Now)))!.Changed);
+
+        stores.Restart();
+        store = stores.Open();
+        var leased = await store.LeasePendingAsync(10);
+        Assert.Equal(2, leased.Count);
+        Assert.NotEqual(first.CommandId, leased[0].OutboxId);
+        Assert.Equal(first.CommandId, leased[1].OutboxId);
+    }
+
+    // Acceptance 2: the retry count never wraps. An exhausted count refuses the failure and writes nothing.
+    [Fact]
+    public async Task FenceLookupFailureRefusesAnExhaustedRetryCount()
+    {
+        var state = new InMemoryFormSubmissionState();
+        var store = new InMemoryFormSubmissionStore(state);
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "exhausted-op"));
+        var commands = (IFormAcceptedCommandStore)store;
+        var row = Assert.Single(await store.LeasePendingAsync(1));
+        var command = row.AcceptedCommand!;
+        Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        state.Pending[command.CommandId] = state.Pending[command.CommandId] with { Attempts = int.MaxValue };
+
+        await Assert.ThrowsAnyAsync<ArithmeticException>(async () => await commands.RecordFenceLookupFailureAsync(command.CommandId,
+            "form.engine.accepted-command.fence-lookup-failed", FormAcceptedCommandAudit.FenceLookupFailed(command, Worker, Now)));
+
+        Assert.Equal(int.MaxValue, state.Pending[command.CommandId].Attempts);
+        Assert.Single(state.Audits);
+    }
+
     private static async Task AssertJoinedAsync(IFormSubmissionTransactionStore store, Stores stores, FormProjectionEnvelope row,
         EntityId instanceId, string decisionId, string code, bool afterClaim)
     {
