@@ -144,4 +144,17 @@ public sealed partial class SchedulingAuthoringLocaleTests : BunitContext
         Assert.Equal("E1 bei /name ({extra})", refusal.TextContent);
         Assert.Equal(["E1", "/name"], refusal.QuerySelectorAll("code").Select(code => code.TextContent).ToArray());
     }
+
+    // Oracle: literal key string. A host scope with no catalog entry shows its key visibly, with or without a cascading
+    // provider, as HarborlineLocaleScope.Resolve and React's useHarborlineStrings().t do; it never throws.
+    [Fact]
+    public void AnUnknownModuleScopeRendersItsKeyWithOrWithoutAProvider()
+    {
+        var catalogue = new ScheduleCatalogue { Modules = [new("q", "Q", "quantum")] };
+        var bare = Render<HarborlineSchedulingAuthoringEditor>(c => c.Add(x => x.Value, new JsonObject()).Add(x => x.Catalogue, catalogue));
+        Assert.Equal("Q — schedulingAuthoring.option.quantum scope", bare.Find("[data-scope='quantum'] label").TextContent);
+        var provided = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "en-US").Add(x => x.Catalog, new Dictionary<string, string>())
+            .AddChildContent<HarborlineSchedulingAuthoringEditor>(c => c.Add(x => x.Value, new JsonObject()).Add(x => x.Catalogue, catalogue)));
+        Assert.Equal("Q — schedulingAuthoring.option.quantum scope", provided.Find("[data-scope='quantum'] label").TextContent);
+    }
 }

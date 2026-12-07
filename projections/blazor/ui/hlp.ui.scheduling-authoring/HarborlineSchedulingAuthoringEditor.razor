@@ -105,8 +105,9 @@
     [CascadingParameter] private HarborlineLocaleContext? LocaleContext { get; set; }
     // Every label, message and action resolves through the locale provider; option words are keyed by their wire id.
     // Controls are identified by their catalog key (plus the node index), never by their translated label.
+    // Without a provider a key the catalog lacks (an unknown host module scope) shows visibly, as HarborlineLocaleScope.Resolve does.
     private string T(string key, IReadOnlyDictionary<string, object?>? variables = null) => LocaleContext?.ResolveString(key, variables)
-        ?? Harborline.Foundation.Localization.HarborlineDefaultStrings.Interpolate(Harborline.Foundation.Localization.HarborlineDefaultStrings.Get(key), variables);
+        ?? Harborline.Foundation.Localization.HarborlineDefaultStrings.Interpolate(Harborline.Foundation.Localization.HarborlineDefaultStrings.Values.GetValueOrDefault(key, key), variables);
     private string L(string key, IReadOnlyDictionary<string, object?>? variables = null) => T("schedulingAuthoring." + key, variables);
     private static Dictionary<string, object?> Vars(string name, object? value) => new(StringComparer.Ordinal) { [name] = value };
     private readonly string _id = "schedule-" + Guid.NewGuid().ToString("N");
