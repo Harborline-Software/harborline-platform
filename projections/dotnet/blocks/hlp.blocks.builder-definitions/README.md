@@ -858,6 +858,8 @@ Explicit temporal reads distinguish `NoEffectiveRevision` and `UnsupportedLegacy
 current read retains its public miss semantics. Direct untimed journal `FindAsync` on a temporal
 identity requires an explicit authority clock; effective/history reads need no implicit clock.
 
+Every one of those reads redacts a reference value whose target the reader may not read now (records-eng-35, ADR-0207 decisions 7 and 8). Each distinct target is looked up once, at the revision the same read selects (current effective for `ReadAsync` and `ReadHistoryAsync`, `AsOf` for `ReadAtAsync`), and asked about once through `records:read` at the read's current instant: `AsOf` picks the revision, never the grants. A hidden cardinality-one value is omitted, a many value keeps only readable targets in stored order, and a Structured List row whose reference part is hidden is dropped whole. A missing target, one the read cannot serve, a type mismatch and any target-side fault redact the same way, so hidden and absent are byte-identical; none throws or refuses the read. Where the published schema requires a value, an empty result still shows that some target is hidden, never which. The returned `Decision`, refusal, miss and `schema_unknown` stay the referring record's. A reader who may read every target gets the stored bytes; otherwise the redacted body is re-serialized in stored member order. An editor must not send a redacted body back as a whole-record amend.
+
 All current/effective/history/target, constructor, receipt and commit routes validate the whole
 local journal before returning data. Missing owned members, malformed unrelated entries and broken
 receipt/binding/chain evidence refuse as existing journal corruption; dependency, I/O and
