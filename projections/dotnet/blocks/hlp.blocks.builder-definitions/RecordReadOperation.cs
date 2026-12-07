@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Harborline.Foundation.Authorization;
 using Harborline.Kernel.SchemaValidation;
+using Harborline.Kernel.SchemaValidation.Records;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
@@ -21,7 +23,10 @@ public sealed record RecordReadRequest(string RecordId);
 /// <param name="Version">The exact published Record Type version pinned by the row.</param>
 /// <param name="DefinitionDigest">The verified digest of that published definition.</param>
 /// <param name="Schema">The verified registered schema identity pinned by the row.</param>
-/// <param name="Body">The row's exact bytes, detached from the store for this result.</param>
+/// <param name="Body">
+/// The row's exact bytes, detached from the store for this result, unless a reference value names a target this reader
+/// may not read now (records-eng-35, ADR-0207 decision 8): then that value is redacted and the rest is re-serialized.
+/// </param>
 /// <param name="RecordedAt">The row's original gate-act instant, not an effective date or an authority-at-commit timestamp.</param>
 public sealed record RecordReadResult(string RecordId, string RecordTypeId, string Version, string DefinitionDigest,
     SchemaId Schema, ReadOnlyMemory<byte> Body, DateTimeOffset RecordedAt);
@@ -90,6 +95,7 @@ public sealed record RecordTemporalHistoryOutcome(RecordTemporalReadStatus Statu
 /// Current admission can refuse an old published body as schema_unknown. Body-only definition digests and schema
 /// identities cannot distinguish identical authored bodies at different published versions on legacy rows. Bound rows
 /// select the recorded immutable PublicationVersionId and verify its tenant/type, label, exact body digest and schema.
+/// Every read redacts each reference value whose target the reader may not read now; see RedactHiddenTargetsAsync.
 /// </remarks>
 public sealed class RecordReadOperation
 {
@@ -136,9 +142,19 @@ public sealed class RecordReadOperation
         var version = FreezeVersion(lookup.Temporal!, scope.Tenant, request.RecordId);
         var access = await AuthorizeTemporalAsync(scope, version.Row, instant, cancellationToken).ConfigureAwait(false);
         if (access.Refusal is not null) return new(RecordTemporalReadStatus.Refused, null, access.Refusal, access.Decision);
-        var record = await BindTemporalRowAsync(scope.Tenant, version.Row, access.Body, cancellationToken).ConfigureAwait(false);
-        return record is null ? new(RecordTemporalReadStatus.Refused, null, SchemaUnknown, access.Decision)
-            : new(RecordTemporalReadStatus.Found, new(record, version.Temporal, version.BindingHash), null, access.Decision);
+        var bound = await BindTemporalRowAsync(scope.Tenant, version.Row, access.Body, cancellationToken).ConfigureAwait(false);
+        if (bound is not { } found) return new(RecordTemporalReadStatus.Refused, null, SchemaUnknown, access.Decision);
+        var (record, publication) = found;
+        // ADR-0207 decision 7: AsOf selects each target's revision too; the grants stay those of now.
+        async ValueTask<RecordWriteRow?> TargetAt(string id)
+        {
+            var found = await temporal.FindAtAsync(scope.Tenant, id, request.AsOf, cancellationToken).ConfigureAwait(false);
+            ValidateLookup(found);
+            return found.Kind == RecordTemporalLookupKind.Temporal ? FreezeVersion(found.Temporal!, scope.Tenant, id).Row : null;
+        }
+        record = await RedactHiddenTargetsAsync(record, publication,
+            ReadableTargets(scope, instant, TargetAt, cancellationToken)).ConfigureAwait(false);
+        return new(RecordTemporalReadStatus.Found, new(record, version.Temporal, version.BindingHash), null, access.Decision);
     }
 
     /// <summary>Returns complete causal history only after every current gate and immutable binding succeeds.</summary>
@@ -176,10 +192,14 @@ public sealed class RecordReadOperation
             bodies.Add(access.Body);
         }
         var records = new List<RecordTemporalReadResult>();
+        // One lookup and one gate question per distinct target across the whole history, each at its current revision.
+        var targets = ReadableTargets(scope, instant, id => FindCurrentAsync(scope.Tenant, id, instant, cancellationToken), cancellationToken);
         for (var i = 0; i < versions.Length; i++)
         {
-            var record = await BindTemporalRowAsync(scope.Tenant, versions[i].Row, bodies[i], cancellationToken).ConfigureAwait(false);
-            if (record is null) return EmptyHistory(RecordTemporalReadStatus.Refused, SchemaUnknown, decisions[i]);
+            var bound = await BindTemporalRowAsync(scope.Tenant, versions[i].Row, bodies[i], cancellationToken).ConfigureAwait(false);
+            if (bound is not { } found) return EmptyHistory(RecordTemporalReadStatus.Refused, SchemaUnknown, decisions[i]);
+            var (record, publication) = found;
+            record = await RedactHiddenTargetsAsync(record, publication, targets).ConfigureAwait(false);
             records.Add(new(record, versions[i].Temporal, versions[i].BindingHash));
         }
         return new(RecordTemporalReadStatus.Found, Array.AsReadOnly(records.ToArray()), null, Array.AsReadOnly(decisions.ToArray()));
@@ -272,7 +292,8 @@ public sealed class RecordReadOperation
         return (body, access.Evidence ?? throw new InvalidOperationException("The gate allowed without its evidence."), null);
     }
 
-    private async ValueTask<RecordReadResult?> BindTemporalRowAsync(string tenant, RecordWriteRow row, byte[] body, CancellationToken ct)
+    private async ValueTask<(RecordReadResult Record, RecordTypePublication Publication)?> BindTemporalRowAsync(string tenant,
+        RecordWriteRow row, byte[] body, CancellationToken ct)
     {
         if (row.Version is null) throw new InvalidDataException("The committed record has no pinned definition version.");
         try { _ = RecordWriteJournalBinding.Encode(row); }
@@ -292,7 +313,7 @@ public sealed class RecordReadOperation
             throw new InvalidDataException("The record's definition digest does not match its published version.");
         if (publication.Schema.Id != row.Schema)
             throw new InvalidDataException("The record's schema identity does not match its published version.");
-        return new(row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest, row.Schema, body, row.RecordedAt);
+        return (new(row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest, row.Schema, body, row.RecordedAt), publication);
     }
 
     /// <summary>Returns a detached authorized current row, a distinct miss, or a refusal carrying the enforcing evidence.</summary>
@@ -310,10 +331,7 @@ public sealed class RecordReadOperation
         cancellationToken.ThrowIfCancellationRequested();
 
         var instant = _clock.GetUtcNow();
-        var row = _records is IRecordTemporalReadStore temporal
-            ? CurrentSelection(await temporal.FindAtAsync(scope.Tenant, request.RecordId, instant, cancellationToken).ConfigureAwait(false),
-                scope.Tenant, request.RecordId)
-            : await _records.FindAsync(scope.Tenant, request.RecordId, cancellationToken).ConfigureAwait(false);
+        var row = await FindCurrentAsync(scope.Tenant, request.RecordId, instant, cancellationToken).ConfigureAwait(false);
         if (row is null) return new(null, NotFound);
         if (!string.Equals(row.Tenant, scope.Tenant, StringComparison.Ordinal)
             || !string.Equals(row.RecordId, request.RecordId, StringComparison.Ordinal))
@@ -375,7 +393,85 @@ public sealed class RecordReadOperation
         if (publication.Schema.Id != row.Schema)
             throw new InvalidDataException("The record's schema identity does not match its published version.");
 
-        return new(new(row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest, row.Schema, body, row.RecordedAt),
-            null, evidence);
+        var record = new RecordReadResult(row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest, row.Schema, body, row.RecordedAt);
+        record = await RedactHiddenTargetsAsync(record, publication, ReadableTargets(scope, instant,
+            id => FindCurrentAsync(scope.Tenant, id, instant, cancellationToken), cancellationToken)).ConfigureAwait(false);
+        return new(record, null, evidence);
+    }
+
+    private async ValueTask<RecordWriteRow?> FindCurrentAsync(string tenant, string recordId, DateTimeOffset instant, CancellationToken ct)
+        => _records is IRecordTemporalReadStore temporal
+            ? CurrentSelection(await temporal.FindAtAsync(tenant, recordId, instant, ct).ConfigureAwait(false), tenant, recordId)
+            : await _records.FindAsync(tenant, recordId, ct).ConfigureAwait(false);
+
+    // records-eng-35; ADR-0207 decisions 7 and 8; DES-0015 "Historical meaning is not historical permission". A target is
+    // readable only when the selected read finds it in this tenant under this id and the records:read gate allows this
+    // reader on it now, whatever revision the read selected. Its stored type id is returned so a value naming another type
+    // also redacts. A miss, a revision the read cannot serve, a denial and any target-side fault all answer null, so a
+    // hidden target and an absent one redact identically; the target's decision is never returned. Memoized per read:
+    // one store lookup and one gate question per distinct target id.
+    private Func<string, ValueTask<string?>> ReadableTargets(RecordReadScope scope, DateTimeOffset instant,
+        Func<string, ValueTask<RecordWriteRow?>> select, CancellationToken ct)
+    {
+        var known = new Dictionary<string, string?>(StringComparer.Ordinal);
+        return async id =>
+        {
+            if (known.TryGetValue(id, out var type)) return type;
+            try
+            {
+                var row = await select(id).ConfigureAwait(false);
+                if (row is not null && string.Equals(row.Tenant, scope.Tenant, StringComparison.Ordinal)
+                    && string.Equals(row.RecordId, id, StringComparison.Ordinal)
+                    && (await AuthorizeTemporalAsync(scope, row, instant, ct).ConfigureAwait(false)).Refusal is null)
+                    type = row.RecordTypeId;
+            }
+            catch (Exception) when (!ct.IsCancellationRequested) { type = null; } // Fail closed: a fault redacts, never refuses.
+            return known[id] = type;
+        };
+    }
+
+    // The redaction shape (ADR-0207 decision 8, shared by every read that returns a body): a hidden cardinality-one value is
+    // omitted as an unset field is; a many value keeps only readable targets in stored order with no count of the rest; a
+    // Structured List row whose reference part is hidden is dropped whole, since the schema requires the part in every row.
+    // A reader who may read every target gets the stored bytes unchanged.
+    private static async ValueTask<RecordReadResult> RedactHiddenTargetsAsync(RecordReadResult record,
+        RecordTypePublication publication, Func<string, ValueTask<string?>> readableType)
+    {
+        var body = (JsonObject)JsonNode.Parse(record.Body.Span)!;
+        var definition = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
+        var redacted = false;
+        List<(RecordReferenceDefinition Reference, JsonNode Supplied, string Pointer)> sites;
+        try { sites = RecordWriteOperation.ReferenceSites(definition, body).ToList(); }
+        catch (Exception error) when (error is InvalidCastException or InvalidOperationException or NullReferenceException)
+        {
+            // A body whose shape disagrees with its published schema: withhold every field that can carry a reference.
+            foreach (var field in definition.Fields)
+                if (field.Reference is not null || field.StructuredList?.Parts.Any(part => part.Reference is not null) == true)
+                    redacted |= body.Remove(field.FieldKey);
+            sites = [];
+        }
+        async ValueTask<bool> Readable(JsonNode? value)
+            => value is JsonObject reference && reference["id"] is JsonValue id && id.TryGetValue<string>(out var targetId)
+                && reference["type"] is JsonValue type && type.TryGetValue<string>(out var typeId)
+                && string.Equals(await readableType(targetId).ConfigureAwait(false), typeId, StringComparison.Ordinal);
+        foreach (var (reference, supplied, _) in sites)
+        {
+            if (supplied is null) continue; // A missing part names nothing.
+            if (reference.Cardinality == ReferenceCardinality.Many && supplied is JsonArray values)
+            {
+                var stored = values.ToArray();
+                values.Clear();
+                foreach (var value in stored)
+                    if (await Readable(value).ConfigureAwait(false)) values.Add(value);
+                    else redacted = true;
+            }
+            else if (!await Readable(supplied).ConfigureAwait(false))
+            {
+                redacted = true;
+                if (ReferenceEquals(supplied.Parent, body)) body.Remove(supplied.GetPropertyName());
+                else if (supplied.Parent is { Parent: JsonArray rows } row) rows.Remove(row);
+            }
+        }
+        return redacted ? record with { Body = Encoding.UTF8.GetBytes(body.ToJsonString()) } : record;
     }
 }

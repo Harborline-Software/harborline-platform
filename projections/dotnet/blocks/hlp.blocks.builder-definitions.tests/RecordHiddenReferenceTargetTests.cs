@@ -1,0 +1,358 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Harborline.Foundation.Authorization;
+using Harborline.Kernel.SchemaValidation.Records;
+using Xunit;
+using static Harborline.Blocks.BuilderDefinitions.Tests.RecordTypeDefinitionStoreTests;
+
+namespace Harborline.Blocks.BuilderDefinitions.Tests;
+
+/// <summary>
+/// records-eng-35 (DES-0015; ADR-0207 decisions 7 and 8; T-617/hidden-reference-target) through real Records writes and
+/// the real file journal: a by-id, as_of or history read never reveals a reference target the reader may not read now.
+/// Only the authorization verdict and the clock are host fixtures. Oracles: the work order's redaction shape (one omitted,
+/// many filtered in stored order, a Structured List row with a hidden part dropped whole), "hidden and absent are
+/// byte-identical", "as_of picks the revision, never the grants", and "a reader who may read every target sees the
+/// stored bytes".
+/// </summary>
+public sealed class RecordHiddenReferenceTargetTests
+{
+    private const string Party = "eam.party";
+    private const string Ticket = "eam.ticket";
+    private const string Equipment = "eam.equipment";
+    private static readonly DateTimeOffset T0 = new(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset T1 = T0.AddDays(1);
+    private static readonly DateTimeOffset T2 = T0.AddDays(2);
+
+    [Fact]
+    public async Task records_eng_35_current_read_redacts_hidden_type_and_class_targets_in_one_many_and_list_rows()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+
+        var read = await f.Reader().ReadAsync(f.Scope, new(f.TicketId));
+
+        Assert.True(read.Found, read.Refusal);
+        Assert.Equal(f.TicketId, read.Decision!.RecordId);
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), read.Record!.Body);
+        Assert.DoesNotContain(f.B, Encoding.UTF8.GetString(read.Record.Body.Span), StringComparison.Ordinal);
+        // One gate question for the record and one per distinct target, each at the read's single instant.
+        Assert.Equal(new[] { f.TicketId, f.A, f.B, f.C }.Order(StringComparer.Ordinal),
+            f.Gate.Requests.Select(r => r.Record.Id).Order(StringComparer.Ordinal));
+        Assert.All(f.Gate.Requests, r => Assert.Equal(T2, r.At));
+    }
+
+    [Fact]
+    public async Task records_eng_35_as_of_read_redacts_hidden_targets_and_targets_with_no_revision_at_as_of()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+
+        var read = await f.Reader().ReadAtAsync(f.Scope, new(f.TicketId, T0));
+
+        Assert.Equal(RecordTemporalReadStatus.Found, read.Status);
+        Assert.Equal(f.TicketId, read.Decision!.RecordId);
+        // C is readable but has no revision at T0, so that read cannot serve it.
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A], fleet: [f.A]), read.Record!.Record.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_history_read_redacts_every_revision_with_one_question_per_target()
+    {
+        using var f = await Fixture.Create();
+        await f.AmendTicket(owner: f.A);
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        var lookups = new CountingStore(f.Store);
+
+        var history = await f.Reader(lookups).ReadHistoryAsync(f.Scope, f.TicketId);
+
+        Assert.Equal(RecordTemporalReadStatus.Found, history.Status);
+        Assert.Equal(2, history.Records.Count);
+        Assert.All(history.Decisions, d => Assert.Equal(f.TicketId, d.RecordId));
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), history.Records[0].Record.Body);
+        Same(f.Expected(owner: f.A, holder: null, watchers: [f.A, f.C], fleet: [f.A]), history.Records[1].Record.Body);
+        foreach (var target in new[] { f.A, f.B, f.C })
+        {
+            Assert.Equal(1, lookups.Finds[target]);
+            Assert.Single(f.Gate.Requests, r => r.Record.Id == target);
+        }
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_hidden_target_and_an_absent_target_redact_byte_for_byte_alike_in_every_read()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var onlyOwner = await f.WriteTicket("only-owner", new JsonObject { ["owner"] = Ref(Party, f.B) });
+        var neverSet = await f.WriteTicket("never-set", []);
+
+        f.Hide(f.B);
+        var hidden = await Reads(f.Reader(), f, f.TicketId);
+        var hiddenOwner = (await f.Reader().ReadAsync(f.Scope, new(onlyOwner))).Record!.Body.ToArray();
+        f.Hide();
+        var absentReader = f.Reader(new AbsentStore(f.Store, f.B));
+        var absent = await Reads(absentReader, f, f.TicketId);
+        var absentOwner = (await absentReader.ReadAsync(f.Scope, new(onlyOwner))).Record!.Body.ToArray();
+        var unset = (await f.Reader().ReadAsync(f.Scope, new(neverSet))).Record!.Body.ToArray();
+
+        Assert.Equal(hidden.Length, absent.Length);
+        for (var i = 0; i < hidden.Length; i++) Assert.Equal(hidden[i], absent[i]);
+        Assert.Equal(hiddenOwner, absentOwner);
+        Assert.Equal(unset, hiddenOwner); // For a field that may be empty, hidden, absent and never set are one shape.
+        Assert.Equal("{}", Encoding.UTF8.GetString(hiddenOwner));
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_grant_held_at_as_of_and_since_lost_reveals_nothing()
+    {
+        using var f = await Fixture.Create();
+        // The reader could read B before T1 and cannot now.
+        f.Gate.Predicate = r => r.Operation != "records:read" || r.Record.Id != f.B || r.At < T1;
+        f.Clock.Now = T0;
+        var then = await f.Reader().ReadAtAsync(f.Scope, new(f.TicketId, T0));
+        Same(f.Expected(owner: f.B, holder: f.B, watchers: [f.A, f.B], fleet: [f.B, f.A], partyB: true, assetB: true),
+            then.Record!.Record.Body);
+        f.Gate.Requests.Clear();
+        f.Clock.Now = T2;
+
+        var now = await f.Reader().ReadAtAsync(f.Scope, new(f.TicketId, T0));
+        var history = await f.Reader().ReadHistoryAsync(f.Scope, f.TicketId);
+
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A], fleet: [f.A]), now.Record!.Record.Body);
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), Assert.Single(history.Records).Record.Body);
+        Assert.All(f.Gate.Requests, r => Assert.Equal(T2, r.At));
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_reader_who_may_read_every_target_gets_the_stored_bytes_in_every_read()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var stored = (await f.Store.FindAsync(Fixture.TenantId, f.TicketId))!.Body.ToArray();
+
+        var reads = await Reads(f.Reader(), f, f.TicketId, asOf: T2);
+
+        Assert.All(reads, body => Assert.Equal(stored, body));
+        Same(f.Expected(owner: f.B, holder: f.B, watchers: [f.A, f.B, f.C], fleet: [f.B, f.A], partyB: true, assetB: true), stored);
+    }
+
+    [Fact]
+    public async Task records_eng_35_target_faults_redact_and_never_throw_or_refuse_the_read()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        f.Gate.Predicate = r => r.Record.Id == f.B ? throw new InvalidOperationException("target gate fault") : true;
+        var expected = f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]);
+
+        Same(expected, (await f.Reader().ReadAsync(f.Scope, new(f.TicketId))).Record!.Body);
+
+        f.Gate.Predicate = null;
+        // The store answers B's id with another record's row: an identity mismatch from the store.
+        var swapped = f.Reader(new SwappedStore(f.Store, f.B, f.A));
+        Same(expected, (await swapped.ReadAsync(f.Scope, new(f.TicketId))).Record!.Body);
+        Same(expected, Assert.Single((await swapped.ReadHistoryAsync(f.Scope, f.TicketId)).Records).Record.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_the_referring_records_refusal_and_miss_are_unchanged_and_ask_nothing_about_targets()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        f.Gate.Predicate = r => r.Record.Id != f.TicketId;
+
+        var denied = await f.Reader().ReadAsync(f.Scope, new(f.TicketId));
+        var deniedAt = await f.Reader().ReadAtAsync(f.Scope, new(f.TicketId, T0));
+        var deniedHistory = await f.Reader().ReadHistoryAsync(f.Scope, f.TicketId);
+        var miss = await f.Reader().ReadAsync(f.Scope, new("no-such-ticket"));
+
+        Assert.Null(denied.Record);
+        Assert.Equal("TemporalDenied", denied.Refusal);
+        Assert.Equal(f.TicketId, denied.Decision!.RecordId);
+        Assert.Equal(RecordTemporalReadStatus.Refused, deniedAt.Status);
+        Assert.Equal(RecordTemporalReadStatus.Refused, deniedHistory.Status);
+        Assert.Empty(deniedHistory.Records);
+        Assert.Equal("records.read.not_found", miss.Refusal);
+        Assert.All(f.Gate.Requests, r => Assert.Equal(f.TicketId, r.Record.Id));
+    }
+
+    private static async Task<byte[][]> Reads(RecordReadOperation reader, Fixture f, string id, DateTimeOffset? asOf = null)
+    {
+        var current = await reader.ReadAsync(f.Scope, new(id));
+        var at = await reader.ReadAtAsync(f.Scope, new(id, asOf ?? T0));
+        var history = await reader.ReadHistoryAsync(f.Scope, id);
+        Assert.True(current.Found, current.Refusal);
+        Assert.Equal(RecordTemporalReadStatus.Found, at.Status);
+        Assert.Equal(RecordTemporalReadStatus.Found, history.Status);
+        return [current.Record!.Body.ToArray(), at.Record!.Record.Body.ToArray(), .. history.Records.Select(r => r.Record.Body.ToArray())];
+    }
+
+    private static JsonObject Ref(string type, string id) => new() { ["type"] = type, ["id"] = id };
+
+    private static void Same(JsonNode expected, ReadOnlyMemory<byte> actual)
+    {
+        var parsed = JsonNode.Parse(actual.Span);
+        Assert.True(JsonNode.DeepEquals(expected, parsed), $"Expected {expected.ToJsonString()} but found {parsed!.ToJsonString()}");
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        internal const string TenantId = Tenant;
+        private readonly string _directory = Path.Combine(Path.GetTempPath(), "t617h-" + Guid.NewGuid().ToString("N"));
+        internal RecordTemporalWriteOperationTests.Clock Clock { get; } = new(T0);
+        internal RecordTemporalWriteOperationTests.Gate Gate { get; } = new();
+        internal RecordReadScope Scope { get; } = new(Tenant, "reader-1");
+        internal FileJournalRecordWriteStore Store { get; private set; } = null!;
+        internal RecordWriteOperation Writer { get; private set; } = null!;
+        internal RecordTypeDefinitionStore Records { get; private set; } = null!;
+        internal string A { get; private set; } = null!;
+        internal string B { get; private set; } = null!;
+        internal string C { get; private set; } = null!;
+        internal string TicketId { get; private set; } = null!;
+        private RecordTemporalReceipt _ticket = null!;
+
+        internal static async Task<Fixture> Create()
+        {
+            var host = Host();
+            await Publish(host, "Party", []);
+            await Publish(host, "Ticket",
+            [
+                new("owner", "Owner", Reference: new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                new("holder", "Holder", Reference: new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                new("watchers", "Watchers", Reference: new(Party, null, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block)),
+                new("fleet", "Fleet", Reference: new(null, Equipment, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block)),
+                List("parties", "party", new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                List("assets", "asset", new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+            ]);
+            var f = new Fixture { Records = host.Records };
+            Directory.CreateDirectory(f._directory);
+            f.Store = new FileJournalRecordWriteStore(Path.Combine(f._directory, "records.json"), f.Clock);
+            f.Writer = new(new AccessProvider(f.Gate), host.Records, host.Registry, f.Store, f.Store, f.Clock,
+                RecordWriteFieldRuntimeTests.FixtureKinds(), RecordWriteFieldRuntimeTests.FixtureDomains(f.Clock), f.Store, f.Store, f.Store);
+            f.A = await f.Seed("party-a", T0);
+            f.B = await f.Seed("party-b", T0);
+            f.C = await f.Seed("party-c", T1); // No revision before T1.
+            var created = await f.Writer.CreateEffectiveAsync(new(Tenant, "writer"), new(Ticket, "ticket", f.Expected(
+                owner: f.B, holder: f.B, watchers: [f.A, f.B, f.C], fleet: [f.B, f.A], partyB: true, assetB: true), T0, null));
+            Assert.True(created.Committed, created.Refusal?.Code);
+            f._ticket = created.Receipt!;
+            f.TicketId = f._ticket.Receipt.RecordId;
+            f.Gate.Requests.Clear();
+            return f;
+        }
+
+        // The ticket body with the given values; a list row naming B is included only when asked.
+        internal JsonObject Expected(string? owner, string? holder, string[] watchers, string[] fleet, bool partyB = false, bool assetB = false)
+        {
+            var body = new JsonObject();
+            if (owner is not null) body["owner"] = Ref(Party, owner);
+            if (holder is not null) body["holder"] = Ref(Party, holder);
+            body["watchers"] = new JsonArray([.. watchers.Select(id => (JsonNode)Ref(Party, id))]);
+            body["fleet"] = new JsonArray([.. fleet.Select(id => (JsonNode)Ref(Party, id))]);
+            body["parties"] = Rows("party", [("r1", A), .. partyB ? new[] { ("r2", B) } : []]);
+            body["assets"] = Rows("asset", [.. assetB ? new[] { ("s1", B) } : [], ("s2", A)]);
+            return body;
+        }
+
+        internal void Hide(params string[] ids)
+            => Gate.Predicate = r => r.Operation != "records:read" || !ids.Contains(r.Record.Id, StringComparer.Ordinal);
+
+        internal RecordReadOperation Reader(IRecordReadStore? store = null)
+            => new(store ?? Store, new AccessProvider(Gate), Records, Clock);
+
+        internal async Task<string> WriteTicket(string operation, JsonObject body)
+        {
+            var hiddenBefore = Gate.Predicate;
+            Gate.Predicate = null;
+            var written = await Writer.CreateEffectiveAsync(new(Tenant, "writer"), new(Ticket, operation, body, T0, null));
+            Gate.Predicate = hiddenBefore;
+            Assert.True(written.Committed, written.Refusal?.Code);
+            return written.Receipt!.Receipt.RecordId;
+        }
+
+        internal async Task AmendTicket(string owner)
+        {
+            var body = Expected(owner, holder: B, watchers: [A, B, C], fleet: [B, A], partyB: true, assetB: true);
+            var amended = await Writer.AmendAsync(new(Tenant, "writer"), new(TicketId, "ticket-amend",
+                new(_ticket.Temporal.Revision, _ticket.BindingHash), body, T1, null, "owner changed"));
+            Assert.True(amended.Committed, amended.Refusal?.Code);
+            Gate.Requests.Clear();
+        }
+
+        private static JsonArray Rows(string part, (string Id, string Target)[] rows)
+            => new([.. rows.Select(row => (JsonNode)new JsonObject { ["id"] = row.Id, ["role"] = "assignee", [part] = Ref(Party, row.Target) })]);
+
+        private async Task<string> Seed(string operation, DateTimeOffset from)
+        {
+            var seeded = await Writer.CreateEffectiveAsync(new(Tenant, "writer"), new(Party, operation, [], from, null));
+            Assert.True(seeded.Committed, seeded.Refusal?.Code);
+            return seeded.Receipt!.Receipt.RecordId;
+        }
+
+        private static FieldDefinition List(string key, string part, RecordReferenceDefinition reference) => new(key, key)
+        {
+            StructuredList = new(new(false, 0, 2, [], null),
+            [
+                new("role", "Role", new(new("text", "1.0.0", new Dictionary<string, string>()), new(true, 1, 1, [], null))),
+                new(part, part, Reference: reference),
+            ]),
+        };
+
+        private static async Task Publish(TestHost host, string name, IReadOnlyList<FieldDefinition> fields)
+        {
+            var draft = await host.Records.CreateDraftAsync(new(Tenant, "eam", name, "1.0.0", fields, new(1, 0),
+                ClassId: Equipment, RecordClass: RecordClass.Master, PackageId: "eam-core", CreationGate: RecordCreationGate.Role,
+                CreationRoleId: "asset-author")
+                { AmendmentPolicy = new(true) { Mode = RecordAmendmentMode.Supersession }, HistoryPolicy = RecordHistoryPolicy.Enabled },
+                "draft-" + name);
+            await host.Records.PublishAsync(Tenant, draft.RecordTypeId, "1.0.0", 1, "publish-" + name);
+        }
+
+        public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
+    }
+
+    // The journal with one identity removed: the target is not in the store at all.
+    private sealed class AbsentStore(IRecordTemporalReadStore inner, string absent) : IRecordTemporalReadStore
+    {
+        public ValueTask<RecordWriteRow?> FindAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => recordId == absent ? ValueTask.FromResult<RecordWriteRow?>(null) : inner.FindAsync(tenant, recordId, cancellationToken);
+        public ValueTask<RecordTemporalLookup> FindAtAsync(string tenant, string recordId, DateTimeOffset effectiveAt,
+            CancellationToken cancellationToken = default) => recordId == absent
+            ? ValueTask.FromResult(new RecordTemporalLookup(RecordTemporalLookupKind.NotFound, null, null))
+            : inner.FindAtAsync(tenant, recordId, effectiveAt, cancellationToken);
+        public ValueTask<RecordTemporalHistory> HistoryAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.HistoryAsync(tenant, recordId, cancellationToken);
+        public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
+    }
+
+    // A store fault: asked for one id, it answers with another record's revision.
+    private sealed class SwappedStore(IRecordTemporalReadStore inner, string asked, string answered) : IRecordTemporalReadStore
+    {
+        public ValueTask<RecordWriteRow?> FindAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindAsync(tenant, recordId == asked ? answered : recordId, cancellationToken);
+        public ValueTask<RecordTemporalLookup> FindAtAsync(string tenant, string recordId, DateTimeOffset effectiveAt,
+            CancellationToken cancellationToken = default) => inner.FindAtAsync(tenant, recordId == asked ? answered : recordId, effectiveAt, cancellationToken);
+        public ValueTask<RecordTemporalHistory> HistoryAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.HistoryAsync(tenant, recordId, cancellationToken);
+        public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
+    }
+
+    private sealed class CountingStore(IRecordTemporalReadStore inner) : IRecordTemporalReadStore
+    {
+        public Dictionary<string, int> Finds { get; } = [];
+        public ValueTask<RecordWriteRow?> FindAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+        { Count(recordId); return inner.FindAsync(tenant, recordId, cancellationToken); }
+        public ValueTask<RecordTemporalLookup> FindAtAsync(string tenant, string recordId, DateTimeOffset effectiveAt,
+            CancellationToken cancellationToken = default)
+        { Count(recordId); return inner.FindAtAsync(tenant, recordId, effectiveAt, cancellationToken); }
+        public ValueTask<RecordTemporalHistory> HistoryAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.HistoryAsync(tenant, recordId, cancellationToken);
+        public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
+        private void Count(string id) => Finds[id] = Finds.GetValueOrDefault(id) + 1;
+    }
+}

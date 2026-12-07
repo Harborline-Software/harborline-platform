@@ -1691,8 +1691,8 @@ public sealed class RecordWriteOperation
 
     // T-1252 (ruling 2026-12-01): a row's reference part is checked as a field's reference is, at
     // /{field}/{row}/{part}. Admission keeps a part reference single and never a parent, and the published schema
-    // requires it in every row.
-    private static IEnumerable<(RecordReferenceDefinition Reference, JsonNode Supplied, string Pointer)> ReferenceSites(
+    // requires it in every row. The by-id read walks the same sites to redact hidden targets (records-eng-35).
+    internal static IEnumerable<(RecordReferenceDefinition Reference, JsonNode Supplied, string Pointer)> ReferenceSites(
         RecordTypeDocument definition, JsonObject body)
     {
         foreach (var field in definition.Fields)
