@@ -88,7 +88,7 @@
   ],
   "conformance": {
     "nativeTests": {
-      "dotnet": 328
+      "dotnet": 331
     },
     "nativeTestNote": "the full pinned blocks-calendar suite, 159 declarations expanding to 163 (two 3-row theories), byte-identical case names"
   },
