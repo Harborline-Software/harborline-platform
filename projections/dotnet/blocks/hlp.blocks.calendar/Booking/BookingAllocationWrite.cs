@@ -14,7 +14,9 @@ namespace Harborline.Blocks.Calendar.Booking;
 /// What a claim writes besides its occupancy: the caller's operation id (the Records idempotency key), the Bookable revision
 /// the claim read (ADR-0196 decision 1) and the subject the Allocation is for.
 /// </summary>
-/// <param name="OperationId">The caller's operation id. A repeat with the same id replays the first claim's Allocation.</param>
+/// <param name="OperationId">The caller's operation id. A repeat with the same id and the same Allocation body, pin included,
+/// replays the first claim's Allocation; a repeat whose body differs (for example a pin to a newer Bookable publication) is
+/// refused <c>booking.claim.allocation_refused</c> with Records' <c>records.write.replay_conflict</c>, and nothing is written.</param>
 /// <param name="Bookable">The exact published Bookable revision the claim read; never resolved again to the head.</param>
 /// <param name="SubjectId">Who or what the Allocation is for.</param>
 public sealed record BookingClaimWrite(string OperationId, DefinitionBinding Bookable, string SubjectId);

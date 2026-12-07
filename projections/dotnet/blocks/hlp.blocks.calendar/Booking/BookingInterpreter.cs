@@ -10,7 +10,10 @@ public interface IBookingInterpreter
 {
     /// <summary>
     /// Claims the named Bookable at its published head for <paramref name="subjectId"/>, using caller-supplied Resource
-    /// suppliers. The claim's Allocation pins the head revision it read; <paramref name="operationId"/> makes a retry replay.
+    /// suppliers. The claim's Allocation pins the head revision it read. A retry with the same <paramref name="operationId"/>
+    /// replays the first Allocation only when its Allocation body is the same, pin included: after a new Bookable
+    /// publication the retry pins the new head, so Records refuses it <c>records.write.replay_conflict</c> and the claim is
+    /// refused <c>booking.claim.allocation_refused</c> with nothing written.
     /// </summary>
     Task<BookableClaimOutcome> Claim(TenantId tenant, string operationId, string bookableId, string subjectId,
         IReadOnlyDictionary<string, ParticipantRef> suppliers, DateTimeOffset startUtc, DateTimeOffset endUtc,

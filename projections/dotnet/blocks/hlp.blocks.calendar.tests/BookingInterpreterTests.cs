@@ -133,6 +133,13 @@ public sealed class BookingInterpreterTests
         Assert.Equal(("class", "class@1.0.0"), (booked.BookableId, booked.BookableVersionId));
         Assert.Equal(("class", "class@2.0.0"), (rebooked.BookableId, rebooked.BookableVersionId));
 
+        // A retry of the v1 operation after v2 published pins v2, so its intent is not the first claim's: Records refuses it
+        // rather than replaying, and nothing new is written.
+        var retry = await interpreter.Claim(Tenant, "claim-v1", "class", "learner.7", suppliers, Start, End);
+        Assert.Equal(BookableClaimCodes.AllocationRefused, retry.Refusal);
+        Assert.Equal("records.write.replay_conflict", retry.AllocationRefusal!.Code);
+        Assert.Equal(2, (await pipeline.Reopen().ReadCommittedAsync(Fixtures.Tenant, 0)).Count);
+
         // The head is now v2; the v1 Allocation still resolves v1, by its pin alone.
         var pinned = await interpreter.ResolveAllocationAsync(Tenant, booked);
         Assert.Equal("class@1.0.0", pinned!.Document.VersionId);
