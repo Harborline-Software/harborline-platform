@@ -87,6 +87,7 @@ describe('Schedule editor locale (T-1321)', () => {
       'schedulingAuthoring.integerInvalid': '{label} muss eine ganze Zahl in Dezimalschreibweise sein.',
       'schedulingAuthoring.removeNode': 'Knoten {index} entfernen',
       'schedulingAuthoring.refusalAt': '{pointer}: {code}',
+      'schedulingAuthoring.node': 'Knoten {index}',
     }}>
       <SchedulingAuthoringEditor value={{ basis: { kind: 'event_anchored_chain', nodes: [{ node_id: 'n1' }] }, solver: {} }} refusals={[{ code: 'E1', pointer: '/name' }]} onChange={() => undefined} />
     </HarborlineLocaleProvider>)
@@ -94,8 +95,29 @@ describe('Schedule editor locale (T-1321)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Arbeitsbudget muss eine ganze Zahl in Dezimalschreibweise sein.')
     expect(screen.getByLabelText('Arbeitsbudget')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: 'Knoten 1 entfernen' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Knoten 1' })).toBeInTheDocument()
     const refusal = within(screen.getByRole('list')).getByRole('listitem')
     expect(refusal.textContent).toBe('/name: E1')
     expect([...refusal.querySelectorAll('code')].map(code => code.textContent)).toEqual(['/name', 'E1'])
+  })
+
+  // Oracle: literal translated strings written here. An unknown placeholder stays visible (default-strings invariant).
+  it('localizes module scope words and the Remove action, and keeps an unknown refusal placeholder visible', () => {
+    render(<HarborlineLocaleProvider locale="de-DE" catalog={{
+      'common.remove': 'Entfernen',
+      'schedulingAuthoring.moduleOption': '{label} — Bereich {scope}',
+      'schedulingAuthoring.moduleOptionOptIn': '{label} — Bereich {scope} (ausdrücklich)',
+      'schedulingAuthoring.option.chain': 'Kette',
+      'schedulingAuthoring.option.resource': 'Ressource',
+      'schedulingAuthoring.refusalAt': '{code} bei {pointer} ({extra})',
+    }}>
+      <SchedulingAuthoringEditor value={{ modules: [{ module: 'gone', parameters: {} }] }} catalogue={{ modules: [{ id: 'c', label: 'C', scope: 'chain' }, { id: 'r', label: 'R', scope: 'resource' }] }} refusals={[{ code: 'E1', pointer: '/name' }]} onChange={() => undefined} />
+    </HarborlineLocaleProvider>)
+    expect(screen.getByRole('checkbox', { name: 'C — Bereich Kette (ausdrücklich)' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'R — Bereich Ressource' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove unavailable module gone' })).toHaveTextContent(/^Entfernen$/)
+    const refusal = within(screen.getByRole('list')).getByRole('listitem')
+    expect(refusal.textContent).toBe('E1 bei /name ({extra})')
+    expect([...refusal.querySelectorAll('code')].map(code => code.textContent)).toEqual(['E1', '/name'])
   })
 })

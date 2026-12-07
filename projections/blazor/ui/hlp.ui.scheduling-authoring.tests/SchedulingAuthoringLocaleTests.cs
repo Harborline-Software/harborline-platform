@@ -106,6 +106,7 @@ public sealed partial class SchedulingAuthoringLocaleTests : BunitContext
             ["schedulingAuthoring.integerInvalid"] = "{label} muss eine ganze Zahl in Dezimalschreibweise sein.",
             ["schedulingAuthoring.removeNode"] = "Knoten {index} entfernen",
             ["schedulingAuthoring.refusalAt"] = "{pointer}: {code}",
+            ["schedulingAuthoring.node"] = "Knoten {index}",
         };
         var cut = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "de-DE").Add(x => x.Catalog, catalog)
             .AddChildContent<HarborlineSchedulingAuthoringEditor>(c => c.Add(x => x.Value, JsonNode.Parse("""{"basis":{"kind":"event_anchored_chain","nodes":[{"node_id":"n1"}]},"solver":{}}""")!.AsObject())
@@ -114,8 +115,33 @@ public sealed partial class SchedulingAuthoringLocaleTests : BunitContext
         Assert.Equal("Arbeitsbudget muss eine ganze Zahl in Dezimalschreibweise sein.", cut.Find("[role='alert']").TextContent);
         Assert.Equal("true", cut.Find("[aria-label='Arbeitsbudget']").GetAttribute("aria-invalid"));
         Assert.Single(cut.FindAll("button"), button => button.TextContent == "Knoten 1 entfernen");
+        Assert.Contains(cut.FindAll("legend"), legend => legend.TextContent == "Knoten 1");
         var refusal = cut.Find("section li");
         Assert.Equal("/name: E1", refusal.TextContent);
         Assert.Equal(["/name", "E1"], refusal.QuerySelectorAll("code").Select(code => code.TextContent).ToArray());
+    }
+
+    // Oracle: literal translated strings written here. An unknown placeholder stays visible (default-strings invariant).
+    [Fact]
+    public void ModuleScopeWordsAndRemoveActionAreLocalizedAndAnUnknownRefusalPlaceholderStaysVisible()
+    {
+        var catalog = new Dictionary<string, string>
+        {
+            ["common.remove"] = "Entfernen",
+            ["schedulingAuthoring.moduleOption"] = "{label} — Bereich {scope}",
+            ["schedulingAuthoring.moduleOptionOptIn"] = "{label} — Bereich {scope} (ausdrücklich)",
+            ["schedulingAuthoring.option.chain"] = "Kette",
+            ["schedulingAuthoring.option.resource"] = "Ressource",
+            ["schedulingAuthoring.refusalAt"] = "{code} bei {pointer} ({extra})",
+        };
+        var cut = Render<HarborlineLocaleProvider>(p => p.Add(x => x.Locale, "de-DE").Add(x => x.Catalog, catalog)
+            .AddChildContent<HarborlineSchedulingAuthoringEditor>(c => c.Add(x => x.Value, JsonNode.Parse("""{"modules":[{"module":"gone","parameters":{}}]}""")!.AsObject())
+                .Add(x => x.Catalogue, new ScheduleCatalogue { Modules = [new("c", "C", "chain"), new("r", "R", "resource")] })
+                .Add(x => x.Refusals, [new ScheduleRefusal("E1", "/name")])));
+        Assert.Equal(["C — Bereich Kette (ausdrücklich)", "R — Bereich Ressource"], cut.FindAll("label").Where(label => label.QuerySelector("input[type='checkbox']") is not null).Select(label => label.TextContent).ToArray());
+        Assert.Equal("Entfernen", cut.Find("button[aria-label='Remove unavailable module gone']").TextContent);
+        var refusal = cut.Find("section li");
+        Assert.Equal("E1 bei /name ({extra})", refusal.TextContent);
+        Assert.Equal(["E1", "/name"], refusal.QuerySelectorAll("code").Select(code => code.TextContent).ToArray());
     }
 }
