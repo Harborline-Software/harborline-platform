@@ -678,10 +678,12 @@ public sealed class VersionedDefinitionStoreTests
         => new(new Dictionary<DefinitionKind, DefinitionAdmission>(), null,
             new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Rules] = admission });
 
-    // Every kind but Views, whose publish needs its dependency derivation, and Taxonomy, whose admission must be handed
-    // its published predecessor; these tests exercise the store, not those kinds.
+    // Every kind but Views, whose publish needs its dependency derivation, Taxonomy, whose admission must be handed its
+    // published predecessor, and Traits, beside which Records needs its catalogue admission; these tests exercise the
+    // store, not those kinds.
     private static InMemoryVersionedDefinitionStore Store(DefinitionAdmission? admission = null)
-        => new(Enum.GetValues<DefinitionKind>().Where(kind => kind is not DefinitionKind.Views and not DefinitionKind.Taxonomy)
+        => new(Enum.GetValues<DefinitionKind>().Where(kind => kind is not DefinitionKind.Views and not DefinitionKind.Taxonomy
+                and not DefinitionKind.Traits)
             .ToDictionary(kind => kind, _ => admission ?? ((_, _) => Array.Empty<DefinitionRefusal>())));
 
     private static DefinitionDocument Document(DefinitionKind kind = DefinitionKind.Rules)
