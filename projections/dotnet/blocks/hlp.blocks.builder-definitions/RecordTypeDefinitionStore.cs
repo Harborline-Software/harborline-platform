@@ -768,7 +768,7 @@ public sealed class RecordTypeDefinitionStore
         cancellationToken.ThrowIfCancellationRequested();
         if (current.Id == storedSchema) return new(revision, current);
         var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(revision.Document.BodyJson));
-        var predecessor = await _compiler.CompilePreT616ScalarForStoredReadAsync(document.ToDefinition(), null,
+        var predecessor = await admitted.Compiler.CompilePreT616ScalarForStoredReadAsync(document.ToDefinition(), null,
             _fieldDomainScope, cancellationToken).ConfigureAwait(false);
         if (predecessor.JsonSchemaText is null)
             throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish,
@@ -860,8 +860,10 @@ public sealed class RecordTypeDefinitionStore
         }
     }
 
-    private async ValueTask<(DefinitionDocument Document, string JsonSchemaText)> AdmitAsync(DefinitionDocument document,
-        DefinitionAdmissionPhase phase, CancellationToken cancellationToken)
+    // Returns the compiler it admitted with, which holds this call's stored Traits, so a later compile of the same body
+    // resolves them too.
+    private async ValueTask<(DefinitionDocument Document, string JsonSchemaText, RecordTypeSchemaCompiler Compiler)> AdmitAsync(
+        DefinitionDocument document, DefinitionAdmissionPhase phase, CancellationToken cancellationToken)
     {
         // Installation is checked against what the pack ships, never the node's live catalogue, so it reads no stored Trait.
         var (compiler, traits) = phase == DefinitionAdmissionPhase.Install
@@ -874,7 +876,7 @@ public sealed class RecordTypeDefinitionStore
             _fieldDomainScope, cancellationToken).ConfigureAwait(false);
         if (draft.JsonSchemaText is null)
             throw new DefinitionRefusalException(phase, draft.Refusals.Select(refusal => new DefinitionRefusal(refusal.Code, refusal.JsonPointer)));
-        return (document, draft.JsonSchemaText);
+        return (document, draft.JsonSchemaText, compiler);
     }
 
     // T-615/trait-definition-store: the compiler for one call, resolving each declared Trait from this tenant's published
