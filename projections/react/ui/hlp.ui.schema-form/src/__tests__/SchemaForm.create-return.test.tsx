@@ -127,3 +127,42 @@ it('CR-5 a second create request while one is outstanding raises nothing to the 
   expect(request).toHaveBeenCalledTimes(2)
   expect(request).toHaveBeenLastCalledWith({ fieldName: 'primaryAsset', targetKind: 'facility.asset', text: 'Pump 8' })
 })
+
+it('CR-3 the unsaved note follows the created selection and stays gone once the record saves', async () => {
+  const invalid = { isValid: false, errors: [{ jsonPointer: '/title', message: 'Title is taken', kind: 'Schema' }] }
+  const results: unknown[] = [invalid, invalid, undefined, invalid]
+  const { pending, changed, picker } = setUp(() => results.shift())
+  const note = "Created asset 'Pump 7 (north)'. This record is not saved yet."
+  chooseCreate(picker, 'Pump 7')
+  await act(async () => { pending.resolve(created) })
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(screen.getByText(note)).toBeTruthy()
+  fireEvent.change(picker, { target: { value: 'Al' } })
+  fireEvent.click(screen.getByRole('option', { name: 'Alpha' }))
+  expect(changed).toHaveBeenLastCalledWith({ title: 'Pump overheats', primaryAsset: 'Alpha', notes: 'Check bearings' })
+  expect(screen.queryByText(note)).toBeNull()
+  fireEvent.change(picker, { target: { value: 'Pump' } })
+  fireEvent.click(screen.getByRole('option', { name: 'Pump 7 (north)' }))
+  expect(changed).toHaveBeenLastCalledWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(screen.getByText(note)).toBeTruthy()
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(screen.queryByText(note)).toBeNull()
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(picker.value).toBe('Pump 7 (north)')
+  expect(screen.queryByText(note)).toBeNull()
+})
+
+it('CR-5 a handler that returns nothing raises each request and leaves nothing outstanding', () => {
+  const request = vi.fn()
+  render(<SchemaForm view={view()} initialValues={initial} recordCreateCapabilities={{ primaryAsset: capability }}
+    onRecordCreate={request} onSubmit={() => undefined} />)
+  const picker = screen.getByRole('combobox', { name: 'Asset' })
+  chooseCreate(picker, 'Pump 7')
+  chooseCreate(picker, 'Pump 8')
+  expect(request.mock.calls).toEqual([
+    [{ fieldName: 'primaryAsset', targetKind: 'facility.asset', text: 'Pump 7' }],
+    [{ fieldName: 'primaryAsset', targetKind: 'facility.asset', text: 'Pump 8' }],
+  ])
+  expect(screen.queryByRole('status')).toBeNull()
+})

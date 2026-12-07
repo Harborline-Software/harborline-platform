@@ -169,4 +169,32 @@ public sealed class CreateReturnTests : BunitContext
         ChooseCreate(host, "Pump 8");
         Assert.Equal([new RecordCreateRequest("primaryAsset", "facility.asset", "Pump 7"), new RecordCreateRequest("primaryAsset", "facility.asset", "Pump 8")], host.Requests);
     }
+
+    [Fact]
+    public async Task CR3_The_unsaved_note_follows_the_created_selection_and_stays_gone_once_the_record_saves()
+    {
+        var invalid = new SchemaFormValidationResult(false, [new SchemaFormValidationError("/title", "Title is taken")]);
+        var results = new Queue<SchemaFormValidationResult?>([invalid, invalid, null, invalid]);
+        var host = SetUp(results.Dequeue);
+        const string note = "Created asset 'Pump 7 (north)'. This record is not saved yet.";
+        ChooseCreate(host, "Pump 7");
+        await CompleteAsync(host, RecordCreateOutcome.Created("asset-7", "Pump 7 (north)"));
+        host.Form.WaitForAssertion(() => Assert.Equal("Pump 7 (north)", host.Picker.GetAttribute("value")));
+        host.Form.Find("form").Submit();
+        Assert.Contains(note, host.Statuses);
+        host.Picker.Input("Al");
+        Assert.Single(host.Form.FindAll("[role=option]"), option => option.TextContent.Trim() == "Alpha").Click();
+        Assert.Equal(["notes=Check bearings", "primaryAsset=Alpha", "title=Pump overheats"], host.Changes[^1]);
+        Assert.DoesNotContain(note, host.Statuses);
+        host.Picker.Input("Pump");
+        Assert.Single(host.Form.FindAll("[role=option]"), option => option.TextContent.Trim() == "Pump 7 (north)").Click();
+        Assert.Equal(EditedWithCreated, host.Changes[^1]);
+        host.Form.Find("form").Submit();
+        Assert.Contains(note, host.Statuses);
+        host.Form.Find("form").Submit();
+        Assert.DoesNotContain(note, host.Statuses);
+        host.Form.Find("form").Submit();
+        Assert.Equal("Pump 7 (north)", host.Picker.GetAttribute("value"));
+        Assert.DoesNotContain(note, host.Statuses);
+    }
 }
