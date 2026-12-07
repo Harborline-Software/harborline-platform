@@ -42,6 +42,11 @@ public sealed class TelemetryKeepingOptionsTests
         var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions()));
         Assert.Contains("Retention", error.Message, StringComparison.Ordinal);
         Assert.Contains("StorageBudgetBytes", error.Message, StringComparison.Ordinal);
+
+        // Each problem is its own clause of a semicolon-separated list, the form Microsoft.Extensions.Options gives
+        // OptionsValidationException.Message ("a semicolon-separated list of the Failures").
+        Assert.DoesNotContain(error.Message.Split(';'), clause =>
+            clause.Contains("Retention", StringComparison.Ordinal) && clause.Contains("StorageBudgetBytes", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -58,11 +63,11 @@ public sealed class TelemetryKeepingOptionsTests
     }
 
     [Fact]
-    public void The_smallest_positive_values_are_accepted()
+    public async Task The_smallest_positive_values_are_accepted()
     {
         var options = new TelemetryKeepingOptions { Retention = TimeSpan.FromTicks(1), StorageBudgetBytes = 1, HandOffCapacity = 1 };
         options.Validate();
-        var keeper = new TelemetryKeeper(Store, options);
+        await using var keeper = new TelemetryKeeper(Store, options);
         Assert.Equal(0, keeper.DroppedSamples);
     }
 

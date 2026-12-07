@@ -214,9 +214,9 @@ public sealed class TelemetryKeeperTests
     }
 
     [Fact]
-    public void A_null_sample_is_refused()
+    public async Task A_null_sample_is_refused()
     {
-        var keeper = new TelemetryKeeper(new InMemoryTelemetryStore(Options()), Options());
+        await using var keeper = new TelemetryKeeper(new InMemoryTelemetryStore(Options()), Options());
         Assert.Throws<ArgumentNullException>(() => keeper.Keep(null!));
         Assert.Equal(0, keeper.DroppedSamples);
     }
