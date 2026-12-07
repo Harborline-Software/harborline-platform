@@ -70,13 +70,13 @@ public sealed class CanonicalPlatformPackageSeedTests
     }
 
     [Fact]
-    public void The_seed_is_revision_2_0_0_in_its_export_its_package_record_and_its_navigation_definition()
+    public void The_seed_is_revision_2_1_0_in_its_export_its_package_record_and_its_navigation_definition()
     {
         using var export = JsonDocument.Parse(PlatformPackageSeed.Export());
 
-        Assert.Equal("2.0.0", export.RootElement.GetProperty("revision").GetString());
-        Assert.Equal("2.0.0", Payload("platform-package-ck-1").GetProperty("version").GetString());
-        Assert.Equal("2.0.0", PlatformPackageSeed.ReleasedNavigation.Version);
+        Assert.Equal("2.1.0", export.RootElement.GetProperty("revision").GetString());
+        Assert.Equal("2.1.0", Payload("platform-package-ck-1").GetProperty("version").GetString());
+        Assert.Equal("2.1.0", PlatformPackageSeed.ReleasedNavigation.Version);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class CanonicalPlatformPackageSeedTests
     }
 
     [Fact]
-    public void The_export_carries_exactly_one_admitted_released_navigation_definition_naming_the_four_editors()
+    public void The_export_carries_exactly_one_admitted_released_navigation_definition_naming_the_five_editors()
     {
         var export = PlatformPackageSeed.Export();
         using var document = JsonDocument.Parse(export);
@@ -132,19 +132,21 @@ public sealed class CanonicalPlatformPackageSeedTests
         var definition = Assert.Single(definitions);
         ReleasedNavigationDefinitionAdmission.Validate(definition, DefinitionAdmissionPhase.Install);
         var entry = Assert.Single(ReleasedNavigationDefinitionPackageExporter.Read(export, "platform.navigation.workshop"));
-        Assert.Equal(("platform.navigation.workshop", "2.0.0"), (entry.DefinitionId, entry.Version));
-        Assert.Equal(("platform.navigation.workshop", "2.0.0", "platform.workspace.workshop"), (definition.Identity, definition.Version, definition.Workspace));
+        Assert.Equal(("platform.navigation.workshop", "2.1.0"), (entry.DefinitionId, entry.Version));
+        Assert.Equal(("platform.navigation.workshop", "2.1.0", "platform.workspace.workshop"), (definition.Identity, definition.Version, definition.Workspace));
         Assert.Equal(
             [("platform.navigation.views.author", "Create view", "views", "platform.editor.views"),
              ("platform.navigation.data-exchanges.author", "Create data exchange", "data-exchanges", "platform.editor.data-exchange"),
              ("platform.navigation.schedules.author", "Create schedule", "schedules", "platform.editor.scheduling"),
-             ("platform.navigation.standards.author", "Create rule", "standards", "platform.editor.rules")],
+             ("platform.navigation.standards.author", "Create rule", "standards", "platform.editor.rules"),
+             ("platform.navigation.reports.author", "Create report", "reports", "platform.editor.reports")],
             definition.NavigationEntries.Select(value => (value.Id, value.Label, value.Pillar, value.EditorDestinationId)));
         Assert.Equal(
             [("platform.editor.views", "platform.editor.views", "ViewDefinition"),
              ("platform.editor.data-exchange", "platform.editor.data-exchange", "DataExchangeDefinition"),
              ("platform.editor.scheduling", "platform.editor.scheduling", "ScheduleDefinition,Protocol,Constraint"),
-             ("platform.editor.rules", "platform.editor.rules", "Rules")],
+             ("platform.editor.rules", "platform.editor.rules", "Rules"),
+             ("platform.editor.reports", "platform.editor.reports", "ReportDefinition")],
             definition.EditorDestinations.Select(value => (value.Id, value.SurfaceId, string.Join(',', value.DefinitionKinds))));
         Assert.All(definition.EditorDestinations, value => Assert.Equal(["react", "blazor"], value.Projections));
     }
@@ -162,6 +164,38 @@ public sealed class CanonicalPlatformPackageSeedTests
         var resolved = lookup.Resolve(entry, AllowsAll);
 
         Assert.Equal((entry, destination, surface), (resolved.Entry.Id, resolved.Destination.Id, resolved.Surface.Id));
+    }
+
+    [Fact]
+    public void Reports_eng_18_resolves_the_report_editor_and_catalogue_views_from_the_Workshop_package()
+    {
+        // Oracle: T-489/workshop-destination and DES-0020 reports-eng-18; ids follow the released Workshop grammar.
+        foreach (var export in new[] { PlatformPackageSeed.Export(), PlatformPackageSeed.LoadCheckedInExport() })
+        {
+            var lookup = ReleasedNavigationLookup.Install(
+                ReleasedNavigationDefinitionPackageExporter.Read(export, "platform.navigation.workshop"));
+
+            var resolved = lookup.Resolve("platform.navigation.reports.author", AllowsAll);
+
+            Assert.Equal(("platform.navigation.workshop", "2.1.0", "platform.workspace.workshop"),
+                (resolved.Definition.Identity, resolved.Definition.Version, resolved.Definition.Workspace));
+            Assert.Equal(("Create report", "reports", "platform.editor.reports"),
+                (resolved.Entry.Label, resolved.Entry.Pillar, resolved.Entry.EditorDestinationId));
+            Assert.Equal(("platform.editor.reports", "platform.editor.reports"),
+                (resolved.Destination.Id, resolved.Destination.SurfaceId));
+            Assert.Equal(["ReportDefinition"], resolved.Destination.DefinitionKinds);
+            Assert.Equal(["react", "blazor"], resolved.Destination.Projections);
+            Assert.Equal(("platform.editor.reports", "Reports editor"), (resolved.Surface.Id, resolved.Surface.Label));
+            using var document = JsonDocument.Parse(export);
+            foreach (var id in new[] { "platform.list.reports", "platform.health.reports", "platform.browse.reports" })
+            {
+                var view = Assert.Single(document.RootElement.GetProperty("items").EnumerateArray(), item => item.GetProperty("id").GetString() == id)
+                    .GetProperty("content").GetProperty("payload");
+                Assert.Equal("ViewDefinition", view.GetProperty("contentKind").GetString());
+                Assert.Equal(id, view.GetProperty("definitionKey").GetString());
+                Assert.Equal("ReportDefinition", view.GetProperty("body").GetProperty("parameters").GetProperty("entityType").GetString());
+            }
+        }
     }
 
     [Fact]
@@ -185,7 +219,7 @@ public sealed class CanonicalPlatformPackageSeedTests
             ReleasedNavigationLookup.Install(ReleasedNavigationDefinitionPackageExporter.Read(export, "platform.navigation.workshop")));
 
         Assert.Equal(DefinitionAdmissionPhase.Install, refused.Stage);
-        Assert.Equal([new DefinitionRefusal("released-navigation.definition.invalid", "/", "platform.navigation.workshop@2.0.0")], refused.Refusals);
+        Assert.Equal([new DefinitionRefusal("released-navigation.definition.invalid", "/", "platform.navigation.workshop@2.1.0")], refused.Refusals);
     }
 
     [Fact]
@@ -225,9 +259,9 @@ public sealed class CanonicalPlatformPackageSeedTests
             Replacing(ReleasedNavigationDefinitionPackageExporter.Export(relabelled).Content)));
 
         Assert.Equal(first, second);
-        Assert.Equal("2.0.0", first.Version);
+        Assert.Equal("2.1.0", first.Version);
         Assert.Matches("^[0-9a-f]{64}$", first.Digest);
-        Assert.Equal("2.0.0", changed.Version);
+        Assert.Equal("2.1.0", changed.Version);
         Assert.NotEqual(first.Digest, changed.Digest);
     }
 

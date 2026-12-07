@@ -18,6 +18,7 @@ import {
 } from './eval-support.js'
 import { evaluate, isTruthy } from './jsonlogic.js'
 import { parseBoundedJsonText } from './input-envelope.js'
+import { isIntegerToken } from './integer-token.js'
 import { detachJson } from './instance.js'
 
 const isPendingSentinel = (n: Json): boolean =>
@@ -63,7 +64,7 @@ export class RuleContextSnapshot {
 
   static fromJsonText(jsonText: string): RuleContextSnapshot {
     const parsed: unknown = parseBoundedJsonText(jsonText, 'rule context')
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new TypeError('rule context must be a JSON object')
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || isIntegerToken(parsed)) throw new TypeError('rule context must be a JSON object')
     const snapshot = new RuleContextSnapshot()
     snapshotBrand.add(snapshot)
     snapshotData.set(snapshot, parsed as Record<string, Json>)
