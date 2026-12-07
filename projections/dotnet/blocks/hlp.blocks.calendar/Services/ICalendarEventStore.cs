@@ -84,7 +84,8 @@ public interface ICalendarEventStore
 /// <summary>
 /// The occupancy half of a joined Booking claim (T-606; ADR-0195 decisions 1–3, DES-0025 <c>booking-eng-24</c>). A store
 /// that implements it lets a claim stage its events inside another store's kernel execution and publish them only with
-/// that store's one commit.
+/// that store's one commit. Every implementation keeps the three obligations stated on
+/// <see cref="ICalendarOccupancyTransaction.CommitAsync{TResult}"/>.
 /// </summary>
 public interface ICalendarOccupancyCommit
 {
@@ -112,6 +113,19 @@ public interface ICalendarOccupancyTransaction : IKernelTransactionParticipant<I
     /// gate, so no other occupancy write interleaves. A moved epoch throws <see cref="CapacityEpochMovedException"/>
     /// before <paramref name="commit"/> runs; an exception from <paramref name="commit"/> propagates and writes nothing.
     /// </summary>
+    /// <remarks>
+    /// Three obligations hold the record and its occupancy to one publication boundary (ADR-0195 decisions 1–3):
+    /// <list type="number">
+    /// <item><description><b>Reads see the occupancy.</b> A read of this event store begun after <paramref name="commit"/>
+    /// published must observe the occupancy; no reader may see the record without it.</description></item>
+    /// <item><description><b><paramref name="commit"/> does not read the event store.</b> It runs while this transaction
+    /// holds the store's gate, which is not reentrant, so a read or write of the same store from inside it
+    /// deadlocks.</description></item>
+    /// <item><description><b>Nothing fails after <paramref name="commit"/> returns.</b> Everything that can throw runs
+    /// before it; once its result is accepted by <paramref name="publish"/>, publishing cannot fail, so the record is
+    /// never durable without its occupancy.</description></item>
+    /// </list>
+    /// </remarks>
     ValueTask<TResult> CommitAsync<TResult>(
         Func<CancellationToken, ValueTask<TResult>> commit,
         Func<TResult, bool> publish,

@@ -42,7 +42,7 @@
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/IBookingService.cs": "d551538f87adaab152343445296c7288598f6033f2ed02f78c66fc04ad48192d",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarContextQuery.cs": "d93cb620aeb6426bd90abd4f4529f5393247992ac4d66ae40659325d8d19a61b",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarEventExpansionService.cs": "7f246487375e916c59789f4f83d79c5c04a571817e862def67cbb3cf0cf89cfe",
-    "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarEventStore.cs": "79078d4ceca9859875bbe9e19854f0a14da2e4edba5d7d3113ea391a65a9e644",
+    "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarEventStore.cs": "6be0509d0901fe4e0cb700db297da4834d21c0d9b92aecc2814c21a385c931cc",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarParticipantCalendarQuery.cs": "97923cbe45ed76a0634f2e82c3cd62c1400d9d884a2b6179931a3f2468d44afb",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarStore.cs": "d376849eb2ca31c1c8400fcba9bd778e2e559ddab80483aee8ca0132375a04d2",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ICalendarSubscriptionStore.cs": "19ac099386e32303041bcb32a889f15616fad07fc8bd9c8803d745c9525a16be",
