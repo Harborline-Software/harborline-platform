@@ -309,13 +309,12 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
         var submitter = await AcceptingAsync(storeDecorator: _ => store);
         using var body = JsonDocument.Parse("""{"name":"Ada"}""");
         await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "exhausted-op"));
-        var commands = (IFormAcceptedCommandStore)store;
         var row = Assert.Single(await store.LeasePendingAsync(1));
         var command = row.AcceptedCommand!;
-        Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        Assert.True((await store.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
         state.Pending[command.CommandId] = state.Pending[command.CommandId] with { Attempts = int.MaxValue };
 
-        await Assert.ThrowsAnyAsync<ArithmeticException>(async () => await commands.RecordFenceLookupFailureAsync(command.CommandId,
+        await Assert.ThrowsAnyAsync<ArithmeticException>(async () => await store.RecordFenceLookupFailureAsync(command.CommandId,
             "form.engine.accepted-command.fence-lookup-failed", FormAcceptedCommandAudit.FenceLookupFailed(command, Worker, Now)));
 
         Assert.Equal(int.MaxValue, state.Pending[command.CommandId].Attempts);
