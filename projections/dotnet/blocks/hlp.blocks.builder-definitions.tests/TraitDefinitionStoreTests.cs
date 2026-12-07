@@ -178,6 +178,15 @@ public sealed class TraitDefinitionStoreTests
         Assert.Null(loaded.Resolve(" ", "1.0.0"));
         Assert.Null(new StoredTraitSource(Tenant, _ => published).Resolve("", "1.0.0"));
         Assert.Null(malformed.Resolve("eam.locatable", "1.0.0"));
+        foreach (var body in new TraitDocument[]
+        {
+            new(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.placeable", [Site]),
+            new(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.locatable", null!),
+        })
+        {
+            var answered = published with { Document = published.Document with { BodyJson = Encoding.UTF8.GetString(RecordsJson.SerializeCanonical(body)) } };
+            Assert.Null(new StoredTraitSource(Tenant, _ => answered).Resolve("eam.locatable", "1.0.0"));
+        }
     }
 
     [Fact]
@@ -513,6 +522,69 @@ public sealed class TraitDefinitionStoreTests
         // A pinned join is a Declared edge at the pinned version, as a pinned cross-package reference is.
         var edge = Assert.Single((await host.Catalogue.ReadDependenciesAsync(Tenant, CatalogueDefinitionType.Trait, "eam.locatable")).Dependents);
         Assert.Equal((DefinitionDependencyKind.Declared, "1.0.0", "traits"), (edge.Kind, edge.ToDefinitionId.Version, edge.EdgeReason));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_the_raw_store_refuses_a_join_pin_of_another_digest_version_or_interface_and_registers_nothing()
+    {
+        var host = await HostAsync();
+        var pin = PinOf(CatalogueFieldSource.DigestOf(await PublishForeignAsync(host, implementable: true)));
+        var key = RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class");
+        var refused = new List<(string Code, string Pointer)[]>();
+        var expected = 0L;
+        foreach (var stale in new[] { pin with { Digest = "sha256:" + new string('0', 64) }, pin with { Version = "1.1.0" }, pin with { InterfaceVersion = 2 } })
+        {
+            await host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.0",
+                Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(JoinerDocument(stale)))), expected, "raw-" + expected);
+            expected++;
+            refused.Add(Pairs(await Assert.ThrowsAsync<DefinitionRefusalException>(
+                () => host.Catalogue.PublishAsync(key, "1.0.0", expected, "raw-publish-" + expected).AsTask())));
+        }
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", expected, "wrapper-publish").AsTask());
+
+        Assert.All(refused, pairs => Assert.Equal([("records.reference.pin_stale", "/traits/0")], pairs));
+        Assert.Equal([("records.reference.pin_stale", "/traits/0")], Pairs(wrapper));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+        Assert.Empty(await Registered(host.Registry));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_install_matches_a_join_pin_against_any_requires_entry_and_refuses_none()
+    {
+        var host = await HostAsync(LocatableSource);
+        var document = JoinerDocument(PinOf(ForeignDigest));
+        var closure = Closure(Exposure(ForeignDigest, implementable: true));
+
+        var undeclared = await host.Records.AdmitInstallAsync(Tenant,
+            Entry(document with { Envelope = document.Envelope with { Requires = null } }), closure);
+        var among = await host.Records.AdmitInstallAsync(Tenant,
+            Entry(document with { Envelope = document.Envelope with { Requires = [new("geo-other@1"), new("geo-core@2"), new("geo-core@1")] } }), closure);
+
+        Assert.Equal([("records.reference.dependency_undeclared", "/traits/0")], Pairs(undeclared));
+        Assert.Empty(among.Refusals);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_join_pin_missing_a_member_is_refused_at_that_member()
+    {
+        var host = await HostAsync();
+        var pin = PinOf(ForeignDigest);
+
+        foreach (var (partial, member) in new[]
+        {
+            (pin with { PackageId = null! }, "package_id"), (pin with { DefinitionId = null! }, "definition_id"),
+            (pin with { Version = null! }, "version"), (pin with { Digest = null! }, "digest"),
+        })
+        {
+            var preflight = await host.Records.PreflightAsync(Tenant, JoinerDocument(partial));
+            Assert.Equal([("records.document_invalid", "/traits/0/pin/" + member)], preflight.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        }
     }
 
     [Fact]
