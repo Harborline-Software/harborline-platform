@@ -257,17 +257,18 @@ public sealed class RecordTypeDefinitionStore
     }
 
     // T-1252: a Structured List row part's reference is an edge of the type as a field's own is. Each is reported at its
-    // own declaration, in declaration order; a part of a part is not read, because admission refuses a nested list.
+    // own declaration, in declaration order; a part of a part is not read, because admission refuses a nested list. It
+    // tolerates a null field, part or part list, since the install refusal path reads a body admission has just refused.
     private static IEnumerable<(RecordReferenceDefinition Reference, string Pointer)> ReferenceSites(RecordTypeDocument document)
     {
         foreach (var (field, index) in (document.Fields ?? []).Select((field, index) => (field, index)))
         {
-            if (field.Reference is { } reference)
+            if (field?.Reference is { } reference)
                 yield return (reference, $"/fields/{index}/reference");
-            if (field.StructuredList is not { } list)
+            if (field?.StructuredList is not { } list)
                 continue;
-            foreach (var (part, partIndex) in list.Parts.Select((part, partIndex) => (part, partIndex)))
-                if (part.Reference is { } partReference)
+            foreach (var (part, partIndex) in (list.Parts ?? []).Select((part, partIndex) => (part, partIndex)))
+                if (part?.Reference is { } partReference)
                     yield return (partReference, $"/fields/{index}/structured_list/parts/{partIndex}/reference");
         }
     }
@@ -286,7 +287,7 @@ public sealed class RecordTypeDefinitionStore
     // beneath it is built; nothing can publish a definition that reaches it.
     private static IEnumerable<DefinitionRefusal> TraitTargetRefusals(RecordTypeDocument? document)
         => document is null ? [] : ReferenceSites(document)
-            .Where(site => !string.IsNullOrWhiteSpace(site.Reference.TargetTraitId))
+            .Where(site => site.Reference.TargetTraitId is not null)
             .Select(site => new DefinitionRefusal("records.reference.trait_target_unavailable", site.Pointer + "/target_trait_id"));
 
     // The store's registered admission: Structural, plus the Trait-target refusal at every phase but authoring, so a raw store
@@ -429,6 +430,7 @@ public sealed class RecordTypeDefinitionStore
     {
         ArgumentNullException.ThrowIfNull(document);
         var refusals = await ResolveCatalogueEdgesAsync(tenant, document, cancellationToken).ConfigureAwait(false);
+        refusals.AddRange(TraitTargetRefusals(document));
         if (document.Traits is { Count: > 0 } declared && !string.IsNullOrWhiteSpace(tenant))
             refusals.AddRange(CrossPackageTraits(document,
                 await StoredTraitSource.LoadAsync(_store, tenant, declared, cancellationToken).ConfigureAwait(false), pins: true));
@@ -578,7 +580,7 @@ public sealed class RecordTypeDefinitionStore
         refusals.AddRange(RoleRefusals(document, publishing));
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            if (publishing && !string.IsNullOrWhiteSpace(reference.TargetTraitId))
+            if (publishing && reference.TargetTraitId is not null)
                 refusals.Add(new("records.reference.trait_target_unavailable", pointer + "/target_trait_id"));
             var target = await TargetAsync(tenant, document, reference, cancellationToken).ConfigureAwait(false);
             if (target is null)

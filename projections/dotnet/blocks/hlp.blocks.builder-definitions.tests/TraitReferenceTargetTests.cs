@@ -181,12 +181,168 @@ public sealed class TraitReferenceTargetTests
             new(CatalogueDefinitionType.Trait, "eam.locatable", null), DefinitionDependencyKind.Derived, "reference_target_trait_id"), edges);
     }
 
+    [Theory]
+    [Trait("Holds", "records-ck-46")]
+    [InlineData("eam.node", null)]
+    [InlineData(null, "eam.equipment")]
+    public async Task records_ck_46_a_blank_trait_target_beside_a_type_or_class_target_is_still_fenced(string? type, string? @class)
+    {
+        var host = await HostAsync(fenced: true);
+        await host.Records.CreateDraftAsync(Node(new(type, @class, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block,
+            TargetTraitId: " ")), "node");
+        var key = RecordTypeDefinitionStore.KeyOf(Tenant, "eam.node");
+
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.node", "1.0.0", 1, "publish").AsTask());
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Catalogue.PublishAsync(key, "1.0.0", 1, "raw-publish").AsTask());
+
+        Assert.Equal([(Fence, Link)], Pairs(wrapper.Refusals));
+        Assert.Equal([(Fence, Link)], Pairs(raw.Refusals));
+        Assert.Null(await host.Catalogue.GetPublishedHeadAsync(key));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_the_authoring_diagnostics_report_the_fence()
+    {
+        var host = await HostAsync(fenced: true);
+        await host.Records.CreateDraftAsync(Node(), "node");
+
+        var report = await host.Records.DiagnoseAsync(Tenant, await DraftAsync(host));
+
+        Assert.Equal(DefinitionAdmissionPhase.Author, report.Stage);
+        Assert.Equal([(Fence, Link)], Pairs(report.Refusals));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public void records_ck_46_the_plain_admission_fences_a_trait_target_past_authoring()
+    {
+        var body = Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(Document()));
+        var admission = RecordTypeDefinitionStore.Admission(Window, new RecordsIntentValidator());
+        DefinitionDocument At(string tenant) => new(RecordTypeDefinitionStore.KeyOf(tenant, "eam.node"), "1.0.0", "1.0.0", body);
+
+        Assert.Empty(admission(At(Tenant), DefinitionAdmissionPhase.Author));
+        Assert.Equal([(Fence, Link)], Pairs(admission(At(Tenant), DefinitionAdmissionPhase.Publish)));
+        Assert.Equal([(Fence, Link)], Pairs(admission(At(""), DefinitionAdmissionPhase.Install)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_a_trait_target_in_a_structured_list_part_is_fenced_at_publication_and_installation()
+    {
+        var host = await HostAsync(fenced: true);
+        var role = new FieldDefinition("role", "Role", new(new("text", "1.0.0", new Dictionary<string, string>()), new(true, 1, 1, [], null)));
+        var link = new FieldDefinition("link", "Link",
+            Reference: new(null, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block, TargetTraitId: "eam.locatable"));
+        var rows = new FieldDefinition("rows", "Rows") { StructuredList = new(new(false, 0, 2, [], null), [role, link]) };
+        await host.Records.CreateDraftAsync(Node() with { Fields = [rows] }, "node");
+        const string part = "/fields/0/structured_list/parts/1/reference/target_trait_id";
+
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Catalogue.PublishAsync(RecordTypeDefinitionStore.KeyOf(Tenant, "eam.node"), "1.0.0", 1, "raw-publish").AsTask());
+        var install = await host.Records.AdmitInstallAsync(Tenant, Entry(await DraftAsync(host)),
+            new([new(DefinitionKind.Records, "eam.node"), new(DefinitionKind.Traits, "eam.locatable")], []));
+
+        Assert.Equal([(Fence, part)], Pairs(raw.Refusals));
+        Assert.Equal([(Fence, part)], Pairs(install.Refusals));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_an_install_entry_admission_refuses_still_reports_the_fence()
+    {
+        var host = await HostAsync(fenced: true);
+
+        var report = await host.Records.AdmitInstallAsync(Tenant, Entry(Document() with { ClassId = null }),
+            new([new(DefinitionKind.Records, "eam.node"), new(DefinitionKind.Traits, "eam.locatable")], []));
+
+        Assert.Equal(DefinitionAdmissionPhase.Install, report.Stage);
+        Assert.Equal([("records.class.required", "/class_id"), (Fence, Link)], Pairs(report.Refusals));
+    }
+
+    // A body admission refuses is still read for the fence; a null field, part or part list is the document's own refusal.
+    [Theory]
+    [Trait("Holds", "records-ck-46")]
+    [InlineData("""[null]""")]
+    [InlineData("""[{"field_key":"rows","display_name":"Rows","structured_list":{"constraints":{"required":false,"min_rows":0,"max_rows":2,"unique_by":[]}}}]""")]
+    [InlineData("""[{"field_key":"rows","display_name":"Rows","structured_list":{"constraints":{"required":false,"min_rows":0,"max_rows":2,"unique_by":[]},"parts":[null]}}]""")]
+    public async Task records_ck_46_an_install_entry_with_a_null_field_or_part_returns_the_refusal_report(string fields)
+    {
+        var host = await HostAsync(fenced: true);
+        var body = JsonNode.Parse(RecordTypeDefinitionJson.SerializeCanonical(Document()))!.AsObject();
+        body["fields"] = JsonNode.Parse(fields);
+
+        var report = await host.Records.AdmitInstallAsync(Tenant, new("eam.node", "1.0.0",
+            PlatformPackageContent.PresentJson(Encoding.UTF8.GetBytes(body.ToJsonString()))),
+            new([new(DefinitionKind.Records, "eam.node")], []));
+
+        Assert.Equal(DefinitionAdmissionPhase.Install, report.Stage);
+        Assert.Contains(report.Refusals, refusal => refusal.Code == "records.document_invalid");
+        Assert.DoesNotContain(report.Refusals, refusal => refusal.Code == Fence);
+    }
+
+    // ADR-0207 decision 5: a Trait target of another package carries the ck-41 pin, and the fence still refuses it beneath.
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_46_adr_0207_d5_a_cross_package_trait_target_is_pinned_and_still_fenced()
+    {
+        var host = await HostAsync(fenced: true);
+        await host.Traits.CreateDraftAsync(new(Tenant, "geo", "Locatable", "1.0.0", Contract, [], "geo-core", Exposes: new(1)), "geo");
+        await host.Traits.PublishAsync(Tenant, "geo.locatable", "1.0.0", 1, "geo-publish");
+        var reference = TraitTarget with { TargetTraitId = "geo.locatable" };
+        await host.Records.CreateDraftAsync(Node(reference) with { Requires = [new("geo-core@1")] }, "node");
+        var draft = await DraftAsync(host);
+        var head = (await host.Catalogue.GetPublishedHeadAsync(TraitDefinitionStore.KeyOf(Tenant, "geo.locatable")))!;
+        var expected = new RecordReferencePin("geo-core", "geo.locatable", "1.0.0", CatalogueFieldSource.DigestOf(head), 1);
+
+        var unpinned = await host.Records.PreflightAsync(Tenant, draft);
+        var pinned = await host.Records.PinReferencesAsync(Tenant, draft);
+        var sealedPreview = await host.Records.PreflightAsync(Tenant, pinned);
+        var exposure = new PinnedExposure("geo-core", DefinitionKind.Traits, "geo.locatable", "1.0.0", expected.Digest, 1);
+        var installed = await host.Records.AdmitInstallAsync(Tenant, Entry(pinned), new([new(DefinitionKind.Records, "eam.node")], [exposure]));
+        var undeclared = await host.Records.AdmitInstallAsync(Tenant, Entry(pinned), new([new(DefinitionKind.Records, "eam.node")], []));
+        await host.Traits.SaveDraftAsync("geo.locatable", new(new(Tenant, "geo", Contract, "geo-core", Exposes: new(1)), "Locatable",
+            "geo.locatable", []), "2.0.0", 2, "geo-2");
+        await host.Traits.PublishAsync(Tenant, "geo.locatable", "2.0.0", 3, "geo-publish-2");
+        var stale = await host.Records.PreflightAsync(Tenant, pinned);
+
+        Assert.Equal(expected, pinned.Fields[0].Reference!.Pin);
+        Assert.Equal([(Fence, Link), ("records.reference.pin_required", "/fields/0/reference/pin")], Pairs(unpinned.Refusals));
+        Assert.Equal([(Fence, Link)], Pairs(sealedPreview.Refusals));
+        Assert.Equal([(Fence, Link)], Pairs(installed.Refusals));
+        Assert.Equal([("records.reference.closure_missing", "/fields/0/reference/pin"), (Fence, Link)], Pairs(undeclared.Refusals));
+        Assert.Equal([(Fence, Link), ("records.reference.pin_stale", "/fields/0/reference")], Pairs(stale.Refusals));
+    }
+
+    // records-eng-16: a Trait target carrying a blank class id is still a Trait target, so a non-member is trait_absent.
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_a_blank_class_id_beside_a_trait_target_reports_a_non_member_as_trait_absent()
+    {
+        using var f = await BeneathAsync(reference: TraitTarget with { TargetClassId = "" });
+        await PublishMemberAsync(f.Host, "eam.pump", member: false);
+        var pump = (await f.CreateAsync("eam.pump", "pump", [])).Receipt!.RecordId;
+
+        var result = await f.LinkAsync("eam.pump", pump, "link");
+
+        Assert.Equal("records.reference.trait_absent", result.Refusal!.Code);
+    }
+
     private static readonly RecordReferenceDefinition TraitTarget =
         new(null, null, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block, TargetTraitId: "eam.locatable");
 
     private static NewRecordType Node(RecordReferenceDefinition? reference = null) => new(Tenant, "eam", "Node", "1.0.0",
         [new("link", "Link", Reference: reference ?? TraitTarget)], Contract, ClassId: "eam.equipment", RecordClass: RecordClass.Master,
         PackageId: "eam-core", CreationGate: RecordCreationGate.Role, CreationRoleId: "asset-author");
+
+    private static RecordTypeDocument Document() => new(new(Tenant, "eam", Contract, "eam-core"), "Node", "eam.node",
+        [new("link", "Link", Reference: TraitTarget)], ClassId: "eam.equipment", RecordClass: RecordClass.Master);
+
+    private static RecordTypeDefinitionPackageEntry Entry(RecordTypeDocument document)
+        => new("eam.node", "1.0.0", PlatformPackageContent.PresentJson(RecordTypeDefinitionJson.SerializeCanonical(document)));
 
     private static async Task<RecordTypeDocument> DraftAsync(TargetHost host)
         => RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(
@@ -255,12 +411,12 @@ public sealed class TraitReferenceTargetTests
         return host;
     }
 
-    private static async Task<Beneath> BeneathAsync(bool publishTrait = true)
+    private static async Task<Beneath> BeneathAsync(bool publishTrait = true, RecordReferenceDefinition? reference = null)
     {
         var host = await HostAsync(fenced: false, publishTrait);
         if (publishTrait)
         {
-            await host.Records.CreateDraftAsync(Node(), "node");
+            await host.Records.CreateDraftAsync(Node(reference), "node");
             await host.Catalogue.PublishAsync(RecordTypeDefinitionStore.KeyOf(Tenant, "eam.node"), "1.0.0", 1, "node-publish");
         }
         return new(host);
