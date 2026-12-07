@@ -197,4 +197,99 @@ public sealed class CreateReturnTests : BunitContext
         Assert.Equal("Pump 7 (north)", host.Picker.GetAttribute("value"));
         Assert.DoesNotContain(note, host.Statuses);
     }
+
+    // Unblock items for platform #649. Oracles: ADR-0176 decision 9 and the slice's scope line 6, with literal values.
+    private IRenderedComponent<HarborlineSchemaForm> RenderTwoPickers(Func<RecordCreateRequest, Task<RecordCreateOutcome>> create,
+        Func<SchemaFormValidationResult?> submit)
+        => Render<HarborlineSchemaForm>(p => p
+            .Add(c => c.View, new SchemaFormView { FormId = "two-pickers", Version = "1", Sections = [
+                new() { Id = "main", Title = SchemaFormText.From("Main"), Fields = [
+                    new() { Name = "primaryAsset", Label = SchemaFormText.From("Asset"), ControlHint = "RecordPicker", PermittedValues = ["Alpha", "Beta"] },
+                    new() { Name = "backupAsset", Label = SchemaFormText.From("Backup asset"), ControlHint = "RecordPicker", PermittedValues = ["Alpha", "Beta"] }] }] })
+            .Add(c => c.InitialValues, new Dictionary<string, object?> { ["primaryAsset"] = "Beta", ["backupAsset"] = "Alpha" })
+            .Add(c => c.RecordCreateCapabilities, new Dictionary<string, RecordCreateCapability> { ["primaryAsset"] = Granted, ["backupAsset"] = Granted })
+            .Add(c => c.OnRecordCreate, create)
+            .Add(c => c.OnSubmit, _ => ValueTask.FromResult(submit())));
+
+    private static void ChooseCreateAt(IRenderedComponent<HarborlineSchemaForm> form, int picker, string text)
+    {
+        form.FindAll("[role=combobox]")[picker].Input(text);
+        form.Find("[data-hl-action]").Click();
+    }
+
+    [Fact]
+    public void CR5_The_pending_note_shows_on_the_field_that_raised_the_request_and_on_no_other()
+    {
+        var form = RenderTwoPickers(_ => new TaskCompletionSource<RecordCreateOutcome>().Task, () => null);
+        ChooseCreateAt(form, 0, "Pump 7");
+        Assert.Equal(["Creating asset 'Pump 7'…"], form.FindAll("[role=status]").Select(e => e.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task CR3_Once_the_record_saves_no_created_target_waits_on_it_even_when_an_earlier_one_had_already_been_saved()
+    {
+        var outcomes = new Queue<TaskCompletionSource<RecordCreateOutcome>>([new(), new()]);
+        var pending = new Queue<TaskCompletionSource<RecordCreateOutcome>>(outcomes);
+        var results = new Queue<SchemaFormValidationResult?>([null, null,
+            new SchemaFormValidationResult(false, [new SchemaFormValidationError("/primaryAsset", "Asset is retired")])]);
+        var form = RenderTwoPickers(_ => pending.Dequeue().Task, results.Dequeue);
+        ChooseCreateAt(form, 0, "Pump 7");
+        await form.InvokeAsync(() => outcomes.Dequeue().SetResult(RecordCreateOutcome.Created("asset-7", "Pump 7 (north)")));
+        form.WaitForAssertion(() => Assert.Equal("Pump 7 (north)", form.FindAll("[role=combobox]")[0].GetAttribute("value")));
+        form.Find("form").Submit();
+        ChooseCreateAt(form, 1, "Pump 8");
+        await form.InvokeAsync(() => outcomes.Dequeue().SetResult(RecordCreateOutcome.Created("asset-8", "Pump 8 (south)")));
+        form.WaitForAssertion(() => Assert.Equal("Pump 8 (south)", form.FindAll("[role=combobox]")[1].GetAttribute("value")));
+        form.Find("form").Submit();
+        form.Find("form").Submit();
+        Assert.Equal("Pump 7 (north)", form.FindAll("[role=combobox]")[0].GetAttribute("value"));
+        Assert.DoesNotContain(form.FindAll("[role=status]"), e => e.TextContent.Trim().EndsWith("This record is not saved yet.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void CR5_A_create_request_goes_to_the_handler_the_form_holds_now_not_the_one_it_was_first_given()
+    {
+        var second = new List<RecordCreateRequest>();
+        var host = SetUp();
+        host.Form.Render(p => p.Add(c => c.OnRecordCreate, request =>
+        {
+            second.Add(request);
+            return Task.FromResult(RecordCreateOutcome.Cancelled);
+        }));
+        ChooseCreate(host, "Pump 7");
+        Assert.Empty(host.Requests);
+        Assert.Equal([new RecordCreateRequest("primaryAsset", "facility.asset", "Pump 7")], second);
+    }
+
+    [Fact]
+    public void CR2_A_handler_that_throws_before_returning_is_a_failed_request_nothing_is_selected_and_the_next_request_is_raised()
+    {
+        var host = SetUp();
+        var calls = 0;
+        host.Form.Render(p => p.Add(c => c.OnRecordCreate, _ =>
+        {
+            calls++;
+            throw new InvalidOperationException("target form unavailable");
+        }));
+        ChooseCreate(host, "Pump 7");
+        ChooseCreate(host, "Pump 8");
+        Assert.Equal(2, calls);
+        Assert.Equal(Edited, host.Changes[^1]);
+        Assert.Equal("Beta", host.Picker.GetAttribute("value"));
+        Assert.Empty(host.Statuses);
+    }
+
+    [Fact]
+    public async Task CR1_A_request_that_settles_after_the_form_is_disposed_reports_no_change_to_the_host()
+    {
+        var host = SetUp();
+        ChooseCreate(host, "Pump 7");
+        var outcome = host.Outcomes.Dequeue();
+        var before = host.Changes.Count;
+        await DisposeComponentsAsync();
+        outcome.SetResult(RecordCreateOutcome.Created("asset-7", "Pump 7 (north)"));
+        await Task.Yield();
+        Assert.Equal(before, host.Changes.Count);
+        Assert.DoesNotContain(EditedWithCreated, host.Changes);
+    }
 }

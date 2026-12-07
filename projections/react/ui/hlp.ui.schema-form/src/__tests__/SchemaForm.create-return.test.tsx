@@ -166,3 +166,108 @@ it('CR-5 a handler that returns nothing raises each request and leaves nothing o
   ])
   expect(screen.queryByRole('status')).toBeNull()
 })
+
+// Unblock items for platform #649. Oracles: ADR-0176 decision 9 (a failed save keeps the selection and says the target
+// was created; nothing waits once the record saves) and the slice's scope line 6 (one pending target per field), with
+// literal ids, display text and messages below.
+function twoPickerView() {
+  return FormView.normalize(form([section('main', [
+    field('primaryAsset', 'Asset', { controlHint: 'RecordPicker', permittedValues: ['Alpha', 'Beta'] }),
+    field('backupAsset', 'Backup asset', { controlHint: 'RecordPicker', permittedValues: ['Alpha', 'Beta'] }),
+  ])]))
+}
+
+it('CR-3 a submit that throws is a failed save: the selection stays and the note says the target was created', async () => {
+  const thrown = new Error('save refused by the host')
+  const { pending, submit, picker } = setUp(() => { throw thrown })
+  const rejections: unknown[] = []
+  const vitestListeners = process.listeners('unhandledRejection')
+  process.removeAllListeners('unhandledRejection')
+  process.on('unhandledRejection', reason => { rejections.push(reason) })
+  try {
+    chooseCreate(picker, 'Pump 7')
+    await act(async () => { pending.resolve(created) })
+    await act(async () => { fireEvent.submit(formElement()) })
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+  } finally {
+    process.removeAllListeners('unhandledRejection')
+    for (const listener of vitestListeners) process.on('unhandledRejection', listener)
+  }
+  // The form rethrows a host's thrown save (unchanged behaviour); this test expects exactly that one rejection.
+  expect(rejections).toEqual([thrown])
+  expect(submit).toHaveBeenCalledExactlyOnceWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
+  expect(picker.value).toBe('Pump 7 (north)')
+  expect(screen.getByRole('status').textContent).toBe("Created asset 'Pump 7 (north)'. This record is not saved yet.")
+})
+
+it('CR-5 a create request goes to the handler the form holds now, not the one it was first given', () => {
+  const first = vi.fn()
+  const second = vi.fn()
+  const { rerender } = render(<SchemaForm view={view()} initialValues={initial} recordCreateCapabilities={{ primaryAsset: capability }}
+    onRecordCreate={first} onSubmit={() => undefined} />)
+  rerender(<SchemaForm view={view()} initialValues={initial} recordCreateCapabilities={{ primaryAsset: capability }}
+    onRecordCreate={second} onSubmit={() => undefined} />)
+  chooseCreate(screen.getByRole('combobox', { name: 'Asset' }), 'Pump 7')
+  expect(first).not.toHaveBeenCalled()
+  expect(second).toHaveBeenCalledExactlyOnceWith({ fieldName: 'primaryAsset', targetKind: 'facility.asset', text: 'Pump 7' })
+})
+
+it('CR-5 the pending note shows on the field that raised the request and on no other', () => {
+  render(<SchemaForm view={twoPickerView()} initialValues={{ primaryAsset: 'Beta', backupAsset: 'Alpha' }}
+    recordCreateCapabilities={{ primaryAsset: capability, backupAsset: capability }}
+    onRecordCreate={() => deferred().promise} onSubmit={() => undefined} />)
+  chooseCreate(screen.getByRole('combobox', { name: 'Asset' }), 'Pump 7')
+  expect(screen.getAllByRole('status').map(status => status.textContent)).toEqual(["Creating asset 'Pump 7'…"])
+})
+
+it('CR-3 once the record saves, no created target waits on it, even when an earlier one had already been saved', async () => {
+  const invalid = { isValid: false, errors: [{ jsonPointer: '/primaryAsset', message: 'Asset is retired', kind: 'Schema' }] }
+  const results: unknown[] = [undefined, undefined, invalid]
+  const outcomes = [deferred(), deferred()]
+  const requests = [...outcomes]
+  render(<SchemaForm view={twoPickerView()} initialValues={{ primaryAsset: 'Beta', backupAsset: 'Alpha' }}
+    recordCreateCapabilities={{ primaryAsset: capability, backupAsset: capability }}
+    onRecordCreate={() => requests.shift()!.promise} onSubmit={(() => results.shift()) as never} />)
+  chooseCreate(screen.getByRole('combobox', { name: 'Asset' }), 'Pump 7')
+  await act(async () => { outcomes[0]!.resolve(created) })
+  await act(async () => { fireEvent.submit(formElement()) })
+  chooseCreate(screen.getByRole('combobox', { name: 'Backup asset' }), 'Pump 8')
+  await act(async () => { outcomes[1]!.resolve({ status: 'created', id: 'asset-8', displayText: 'Pump 8 (south)' }) })
+  await act(async () => { fireEvent.submit(formElement()) })
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect((screen.getByRole('combobox', { name: 'Asset' }) as HTMLInputElement).value).toBe('Pump 7 (north)')
+  expect((screen.getByRole('combobox', { name: 'Backup asset' }) as HTMLInputElement).value).toBe('Pump 8 (south)')
+  expect(screen.queryByText(/This record is not saved yet/)).toBeNull()
+})
+
+it('CR-2 a handler that throws before returning is a failed request: nothing is selected and the next request is raised', () => {
+  const request = vi.fn(() => { throw new Error('target form unavailable') })
+  const changed = vi.fn()
+  render(<SchemaForm view={view()} initialValues={initial} recordCreateCapabilities={{ primaryAsset: capability }}
+    onRecordCreate={request} onChange={changed} onSubmit={() => undefined} />)
+  const picker = screen.getByRole('combobox', { name: 'Asset' }) as HTMLInputElement
+  const reported: unknown[] = []
+  const report = (event: ErrorEvent) => { reported.push(event.error); event.preventDefault() }
+  window.addEventListener('error', report)
+  try {
+    chooseCreate(picker, 'Pump 7')
+    chooseCreate(picker, 'Pump 8')
+  } finally {
+    window.removeEventListener('error', report)
+  }
+  expect(reported).toEqual([])
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(changed).not.toHaveBeenCalled()
+  expect(picker.value).toBe('Beta')
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+it('CR-1 a request that settles after the form unmounts reports no change to the host', async () => {
+  const { pending, changed, picker } = setUp()
+  chooseCreate(picker, 'Pump 7')
+  const before = changed.mock.calls.length
+  cleanup()
+  await act(async () => { pending.resolve(created) })
+  expect(changed).toHaveBeenCalledTimes(before)
+  expect(changed).not.toHaveBeenCalledWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
+})

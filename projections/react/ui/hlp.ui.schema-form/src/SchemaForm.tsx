@@ -715,14 +715,23 @@ export function SchemaForm({
   const pendingCreateRef = React.useRef(false)
   const [createdTargets, setCreatedTargets] = React.useState<Readonly<Record<string, CreatedTarget>>>({})
   const [submitFailed, setSubmitFailed] = React.useState(false)
+  // A request settling after the form unmounts reports nothing: the host's onChange never hears from a closed form.
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
   const requestRecordCreate = React.useCallback((request: RecordCreateRequest, kindName: string, select: (id: string) => void) => {
     if (pendingCreateRef.current || !onRecordCreate) return
-    const result = onRecordCreate(request)
+    let result: ReturnType<typeof onRecordCreate>
+    // A handler that throws before returning has failed, as a rejected one has (and as Blazor maps it): nothing is selected.
+    try { result = onRecordCreate(request) } catch { return }
     if (!result || typeof result.then !== 'function') return
     pendingCreateRef.current = true
     setPendingCreate(request)
     const settle = (outcome: RecordCreateOutcome | undefined) => {
       pendingCreateRef.current = false
+      if (!mountedRef.current) return
       setPendingCreate(null)
       if (outcome?.status !== 'created') return
       setCreatedTargets(previous => ({ ...previous, [request.fieldName]: { id: outcome.id, displayText: outcome.displayText, kindName, awaitingSave: true } }))

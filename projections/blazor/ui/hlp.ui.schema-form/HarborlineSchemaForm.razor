@@ -290,6 +290,8 @@
     private readonly Dictionary<string, CreatedRecordTarget> createdTargets = new(StringComparer.Ordinal);
     internal RecordCreateRequest? PendingRecordCreate { get; private set; }
     internal bool SubmitFailed { get; private set; }
+    // A request settling after the form is disposed reports nothing: the host never hears from a closed form.
+    private bool disposed;
     internal CreatedRecordTarget? CreatedTargetFor(string fieldName) => createdTargets.GetValueOrDefault(fieldName);
 
     internal Task RequestRecordCreateAsync(RecordCreateRequest request, string kindName, Func<string, Task> select)
@@ -313,6 +315,7 @@
             outcome = RecordCreateOutcome.Failed;
         }
         PendingRecordCreate = null;
+        if (disposed) return;
         if (outcome is { Status: RecordCreateStatus.Created, Id: { } id })
         {
             createdTargets[request.FieldName] = new CreatedRecordTarget(id, outcome.DisplayText ?? id, kindName, true);
@@ -404,6 +407,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        disposed = true;
         if (module is not null)
         {
             try { await module.DisposeAsync(); }
