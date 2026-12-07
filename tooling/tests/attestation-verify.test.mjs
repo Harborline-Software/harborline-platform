@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -19,9 +19,14 @@ const REPO = 'Harborline-Software/harborline-platform'
 const SHA = 'a'.repeat(40)
 const SIGNER = `${REPO}/.github/workflows/validate.yml`
 // The Windows PATH can resolve bare bash to WSL, which cannot see these Windows paths.
-const bash = process.platform === 'win32'
-  ? path.resolve(path.dirname(execFileSync('where.exe', ['git.exe'], { encoding: 'utf8' }).split(/\r?\n/)[0]), '../bin/bash.exe')
-  : 'bash'
+function resolveBash() {
+  if (process.platform !== 'win32') return 'bash'
+  const execPath = execFileSync('git', ['--exec-path'], { encoding: 'utf8' }).trim()
+  const candidate = path.resolve(execPath, '../../../bin/bash.exe')
+  if (!existsSync(candidate)) throw new Error(`Git for Windows Bash not found at ${candidate} (git --exec-path: ${execPath})`)
+  return candidate
+}
+const bash = resolveBash()
 
 const STAND_IN = `#!/usr/bin/env node
 const fs = require('fs'), crypto = require('crypto')
