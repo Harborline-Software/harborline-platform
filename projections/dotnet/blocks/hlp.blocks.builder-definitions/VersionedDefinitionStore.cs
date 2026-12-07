@@ -90,7 +90,8 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     /// revisions of the same tenant (T-615/trait-definition-store). A registry is admitted through exactly one of
     /// <paramref name="admissions"/>, <paramref name="predecessors"/> and <paramref name="catalogueAdmissions"/>; a repeat
     /// or a null one refuses <c>definition.registry_unknown</c> at <c>/catalogueAdmissions</c>, as does a store that admits
-    /// <see cref="DefinitionKind.Traits"/> while <see cref="DefinitionKind.Records"/> sits in <paramref name="admissions"/>.
+    /// <see cref="DefinitionKind.Traits"/> while <see cref="DefinitionKind.Records"/> sits in <paramref name="admissions"/> or
+    /// <paramref name="predecessors"/>.
     /// </summary>
     public InMemoryVersionedDefinitionStore(IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> admissions,
         IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation>? dependencies,
@@ -118,8 +119,9 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         if (admissions.Keys.Concat(catalogueAdmissions?.Keys ?? []).Any(PredecessorRequired.Contains))
             throw Refuse("definition.registry_unknown", "/predecessors", DefinitionAdmissionPhase.Author);
         // records-ck-45 (ADR-0207 decision 6): once the store holds Traits, Records is admitted only through its catalogue
-        // admission, whose publish refuses a cross-package join; a plain Records admission would skip that fence.
-        if (admitted.Contains(DefinitionKind.Traits) && admissions.ContainsKey(DefinitionKind.Records))
+        // admission, whose publish refuses a cross-package join; a plain or predecessor Records admission would skip that fence.
+        if (admitted.Contains(DefinitionKind.Traits) && admitted.Contains(DefinitionKind.Records)
+            && catalogueAdmissions?.ContainsKey(DefinitionKind.Records) != true)
             throw Refuse("definition.registry_unknown", "/catalogueAdmissions", DefinitionAdmissionPhase.Author);
         _admissions = new Dictionary<DefinitionKind, DefinitionAdmission>(admissions);
         _predecessors = new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>(
