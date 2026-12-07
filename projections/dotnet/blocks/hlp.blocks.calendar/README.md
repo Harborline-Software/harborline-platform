@@ -288,6 +288,9 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
     Records commit inside it. A moved epoch throws `CapacityEpochMovedException`, nothing publishes, and
     the claim re-reads (three passes, then `booking.claim.contended`). A Records refusal is
     `booking.claim.allocation_refused` with the Records refusal on the outcome.
+  - **One publication boundary.** The in-memory store's event reads (`GetAsync`, `ListAsync`) take the same
+    gate the occupancy commit holds from before the Records commit until its events are written, so a
+    calendar read that starts after the Allocation row is visible waits for its occupancy.
   - **The Bookable pin.** The Allocation's seventh member, `bookable_version_id`, is the
     `DefinitionDocument.VersionId` of the published Bookable revision the claim read
     (`BookingClaimWrite.Bookable`, a `DefinitionBinding`). `IBookingInterpreter.ResolveAllocationAsync`

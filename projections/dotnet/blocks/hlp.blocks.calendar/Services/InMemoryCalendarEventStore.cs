@@ -224,29 +224,35 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
 
     private static string EpochKey(ParticipantRef resource) => $"{resource.Kind}:{resource.Value}";
 
+    // Reads take the gate too. An occupancy commit holds it from before the joined store's commit until its own events
+    // are written, so a read that starts after the joined record published waits for the occupancy: both views share
+    // the one publication boundary (ADR-0195), and no reader sees the record without its occupancy.
+
     /// <inheritdoc />
-    public Task<CalendarEvent?> GetAsync(TenantId tenantId, CalendarEventId id, CancellationToken ct = default)
+    public async Task<CalendarEvent?> GetAsync(TenantId tenantId, CalendarEventId id, CancellationToken ct = default)
     {
-        if (_store.TryGetValue((tenantId.Value, id.Value), out var json))
-        {
-            var snapshot = JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)
-                ?? throw new InvalidOperationException($"Corrupt snapshot for calendar event {id}.");
-            return Task.FromResult<CalendarEvent?>(snapshot.ToEntity());
-        }
-        return Task.FromResult<CalendarEvent?>(null);
+        string? json;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try { _store.TryGetValue((tenantId.Value, id.Value), out json); }
+        finally { _gate.Release(); }
+        if (json is null) return null;
+        var snapshot = JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)
+            ?? throw new InvalidOperationException($"Corrupt snapshot for calendar event {id}.");
+        return snapshot.ToEntity();
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<CalendarEvent>> ListAsync(TenantId tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CalendarEvent>> ListAsync(TenantId tenantId, CancellationToken ct = default)
     {
         var tenant = tenantId.Value;
-        var events = _store
-            .Where(kvp => kvp.Key.Tenant == tenant)
-            .Select(kvp => JsonSerializer.Deserialize<CalendarEventSnapshot>(kvp.Value, JsonOptions)!.ToEntity())
+        List<string> rows;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try { rows = [.. _store.Where(kvp => kvp.Key.Tenant == tenant).Select(kvp => kvp.Value)]; }
+        finally { _gate.Release(); }
+        return [.. rows
+            .Select(json => JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)!.ToEntity())
             .OrderBy(e => e.Start)
-            .ThenBy(e => e.Id.Value)
-            .ToList();
-        return Task.FromResult<IReadOnlyList<CalendarEvent>>(events);
+            .ThenBy(e => e.Id.Value)];
     }
 
     /// <inheritdoc />

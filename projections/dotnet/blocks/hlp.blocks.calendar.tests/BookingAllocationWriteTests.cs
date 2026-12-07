@@ -112,6 +112,35 @@ public sealed class BookingAllocationWriteTests
     }
 
     [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task A_calendar_read_between_the_records_commit_and_the_occupancy_publish_waits_for_the_occupancy()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var recordsBetween = -1;
+        Task<IReadOnlyList<CalendarEvent>>? calendarBetween = null;
+        var observed = new ObservedOccupancy(events)
+        {
+            AfterRecordsCommit = async () =>
+            {
+                // The record has published to the journal; the occupancy has not yet. A calendar read started here must not
+                // answer from the gap: it is held until the occupancy publishes, so it can never miss what the row claims.
+                recordsBetween = (await pipeline.Reopen().ReadCommittedAsync("acme", 0)).Count;
+                calendarBetween = events.ListAsync(Acme);
+                Assert.False(calendarBetween.IsCompleted, "A calendar read answered between the record and its occupancy.");
+            },
+        };
+        var claims = pipeline.Claims(await RuntimeAsync(events), events, new FixedRequester(Actor), observed);
+
+        var outcome = await claims.Claim(Acme, Write("claim-between"), Induction, All, Utc(10), Utc(11));
+
+        Assert.True(outcome.Claimed);
+        Assert.Equal(1, recordsBetween);
+        Assert.Equal(2, (await calendarBetween!).Count);
+        Assert.Equal(outcome.Events.Select(e => e.Id.Value).Order(), (await calendarBetween!).Select(e => e.Id.Value).Order());
+    }
+
+    [Fact]
     [Trait("Holds", "booking-eng-24")]
     [Trait("Holds", "ADR-0195")]
     public async Task A_capacity_epoch_moved_at_commit_publishes_nothing_and_the_recheck_refuses_the_taken_room()
@@ -353,6 +382,8 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
 
     /// <summary>Runs before each attempt's commit; the argument is the 1-based attempt number.</summary>
     public Func<int, Task>? BeforeCommit { get; init; }
+    /// <summary>Runs after the record's commit returned and before the occupancy publishes: between the two publication points.</summary>
+    public Func<Task>? AfterRecordsCommit { get; init; }
     /// <summary>"stage" fails the occupancy's staging; "records-commit" fails the record's commit inside the occupancy's.</summary>
     public string? FailAt { get; init; }
     /// <summary>When positive, the first stagings wait until this many have arrived.</summary>
@@ -390,12 +421,19 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
             if (owner.BeforeCommit is { } before) await before(attempt);
             try
             {
-                return await inner.CommitAsync(owner.FailAt == "records-commit" ? _ => throw new OccupancyFault() : commit, publish, cancellationToken);
+                return await inner.CommitAsync(owner.FailAt == "records-commit" ? _ => throw new OccupancyFault() : Observed, publish, cancellationToken);
             }
             catch (CapacityEpochMovedException)
             {
                 Interlocked.Increment(ref owner._epochMoves);
                 throw;
+            }
+
+            async ValueTask<TResult> Observed(CancellationToken ct)
+            {
+                var result = await commit(ct);
+                if (owner.AfterRecordsCommit is { } after) await after();
+                return result;
             }
         }
     }
