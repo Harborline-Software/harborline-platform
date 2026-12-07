@@ -52,7 +52,7 @@
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/IResourceAvailabilityStore.cs": "1122db760b47c27ee40b162a2e394c618f15809fe9f108a0427a893af3c3a62e",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ISharedCalendarResolver.cs": "fd152cdfeaa1c1a246fc6afa39e2b9cf50141bb52dceaec62d651bf0fff29086",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/ISharedCalendarStore.cs": "c4861184c9962f5fc65d6139ba314b6f66923d832a6693e1e63fc3d6f4178dc7",
-    "projections/dotnet/blocks/hlp.blocks.calendar/Services/InMemoryCalendarEventStore.cs": "7a8c242b8ac36fd119e465e4a159de1ac0f9d29eeac588cad382247d2bf0b8f3",
+    "projections/dotnet/blocks/hlp.blocks.calendar/Services/InMemoryCalendarEventStore.cs": "3dad50ae69b8cf631e6fc221b7a3fc8e742b33100f07f6cf7a8087a11edb3a97",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/InMemoryCalendarStore.cs": "dd706c5f059ade537391c0007177ae76bbb9b7565de5f0c32e81f4a12462c211",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/InMemoryCalendarSubscriptionStore.cs": "d9211ffffbe5bff3aa91a198bced9a18faa8d3e57008bd3675d2928d24408664",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/InMemoryResourceAvailabilityStore.cs": "bca0def4876429eb00fc983ebc7061dcc5c5069ceb6a1ddb0c244fb5590319b2",

@@ -280,10 +280,10 @@ public sealed class InMemoryCalendarEventStoreTests
         Assert.Equal(7, result);
         Assert.NotNull(await store.GetAsync(Tenant, ev.Id));
         Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
-        var evidence = Assert.Single(store.OccupancyEvidence(Tenant));
+        var evidence = Assert.Single(await store.OccupancyEvidenceAsync(Tenant));
         Assert.Equal(("booking-occupancy:rec-1", "audit-1"), (evidence.Operation.CommandId, evidence.Audit.AuditId));
         Assert.Equal([ev.Id.Value], evidence.EventIds);
-        Assert.Empty(store.OccupancyEvidence(OtherTenant));
+        Assert.Empty(await store.OccupancyEvidenceAsync(OtherTenant));
     }
 
     [Fact]
@@ -299,7 +299,7 @@ public sealed class InMemoryCalendarEventStoreTests
         Assert.Equal(0, result);
         Assert.Null(await store.GetAsync(Tenant, ev.Id));
         Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
-        Assert.Empty(store.OccupancyEvidence(Tenant));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class InMemoryCalendarEventStoreTests
         Assert.False(ran);
         Assert.Null(await store.GetAsync(Tenant, ev.Id));
         Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
-        Assert.Empty(store.OccupancyEvidence(Tenant));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
     }
 
     [Fact]
@@ -334,7 +334,43 @@ public sealed class InMemoryCalendarEventStoreTests
 
         Assert.Null(await store.GetAsync(Tenant, ev.Id));
         Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
-        Assert.Empty(store.OccupancyEvidence(Tenant));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task Writes_and_epoch_reads_behind_an_open_occupancy_commit_await_the_gate_and_honour_their_token()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+        var tx = await StagedAsync(store, [ev], 0);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var commit = tx.CommitAsync(async _ => { entered.SetResult(); await release.Task; return 7; }, c => c == 7).AsTask();
+        await entered.Task;
+
+        // The occupancy commit holds the gate across its awaited joined commit. A caller waiting behind it must get a pending
+        // task it can cancel, not a blocked thread.
+        using var cancel = new CancellationTokenSource();
+        var other = Occupying(Tenant, ParticipantRef.Asset("room-2"));
+        var epochs = new Dictionary<ParticipantRef, long> { [Room] = 0 };
+        Task[] waiting =
+        [
+            Task.Run(() => store.SaveAsync(other, cancel.Token)),
+            Task.Run(() => store.GetCapacityEpochAsync(Tenant, Room, cancel.Token)),
+            Task.Run(() => store.SaveIfCapacityUnchangedAsync(other, Room, 0, cancel.Token)),
+            Task.Run(() => store.SaveAllIfCapacityUnchangedAsync(Tenant, [other], epochs, cancel.Token)),
+            Task.Run(() => store.RemoveAsync(Tenant, ev.Id, cancel.Token)),
+        ];
+        await cancel.CancelAsync();
+        foreach (var call in waiting)
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        release.SetResult();
+        Assert.Equal(7, await commit);
+        Assert.Null(await store.GetAsync(Tenant, other.Id));
+        Assert.NotNull(await store.GetAsync(Tenant, ev.Id));
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
     }
 
     [Fact]
@@ -351,7 +387,7 @@ public sealed class InMemoryCalendarEventStoreTests
         var tx = await StagedAsync(store, [ev], 0);
         await tx.CommitAsync(_ => ValueTask.FromResult(7), _ => true);
         await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(_ => ValueTask.FromResult(7), _ => true).AsTask());
-        Assert.Single(store.OccupancyEvidence(Tenant));
+        Assert.Single(await store.OccupancyEvidenceAsync(Tenant));
     }
 
     [Fact]

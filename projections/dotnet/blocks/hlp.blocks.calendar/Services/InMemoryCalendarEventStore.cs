@@ -37,9 +37,10 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     // Tenant → what each occupancy commit published with its events, in commit order. Written under _gate.
     private readonly Dictionary<string, List<CalendarOccupancyEvidence>> _evidence = new();
 
-    private T Locked<T>(Func<T> body)
+    // The gate can be held across an occupancy commit's awaited joined commit, so every waiter awaits it and honours its token.
+    private async Task<T> LockedAsync<T>(Func<T> body, CancellationToken ct)
     {
-        _gate.Wait();
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
         try { return body(); }
         finally { _gate.Release(); }
     }
@@ -48,15 +49,15 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     public Task SaveAsync(CalendarEvent calendarEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
-        Locked(() => { Write(calendarEvent); return true; });
-        return Task.CompletedTask;
+        var json = Serialize(calendarEvent);
+        return LockedAsync(() => { Put(calendarEvent, json); return true; }, ct);
     }
 
     /// <inheritdoc />
     public Task<long> GetCapacityEpochAsync(TenantId tenantId, ParticipantRef resource, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(resource);
-        return Task.FromResult(Locked(() => _epochs.GetValueOrDefault((tenantId.Value, EpochKey(resource)))));
+        return LockedAsync(() => _epochs.GetValueOrDefault((tenantId.Value, EpochKey(resource))), ct);
     }
 
     /// <inheritdoc />
@@ -65,14 +66,15 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
         ArgumentNullException.ThrowIfNull(resource);
-        return Task.FromResult(Locked(() =>
+        var json = Serialize(calendarEvent);
+        return LockedAsync(() =>
         {
             var key = (calendarEvent.TenantId.Value, EpochKey(resource));
             if (_epochs.GetValueOrDefault(key) != expectedEpoch)
                 return false;
-            Write(calendarEvent);
+            Put(calendarEvent, json);
             return true;
-        }));
+        }, ct);
     }
 
     /// <inheritdoc />
@@ -86,15 +88,16 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         ArgumentNullException.ThrowIfNull(expectedEpochs);
         if (calendarEvents.Any(e => e.TenantId != tenantId))
             throw new ArgumentException("Every event must belong to the claiming tenant.", nameof(calendarEvents));
-        return Task.FromResult(Locked(() =>
+        var rows = Serialized(calendarEvents);
+        return LockedAsync(() =>
         {
             // Every epoch is compared before anything is written, under the one gate: the set commits
             // whole or not at all.
             if (EpochMoved(tenantId, expectedEpochs))
                 return false;
-            foreach (var calendarEvent in calendarEvents) Write(calendarEvent);
+            foreach (var (calendarEvent, json) in rows) Put(calendarEvent, json);
             return true;
-        }));
+        }, ct);
     }
 
     /// <inheritdoc />
@@ -112,9 +115,9 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     }
 
     /// <summary>What each occupancy commit published for <paramref name="tenantId"/>, in commit order.</summary>
-    public IReadOnlyList<CalendarOccupancyEvidence> OccupancyEvidence(TenantId tenantId)
-        => Locked<IReadOnlyList<CalendarOccupancyEvidence>>(() =>
-            _evidence.TryGetValue(tenantId.Value, out var list) ? [.. list] : []);
+    public Task<IReadOnlyList<CalendarOccupancyEvidence>> OccupancyEvidenceAsync(TenantId tenantId, CancellationToken ct = default)
+        => LockedAsync<IReadOnlyList<CalendarOccupancyEvidence>>(() =>
+            _evidence.TryGetValue(tenantId.Value, out var list) ? [.. list] : [], ct);
 
     /// <summary>True when any expected epoch no longer matches. Call under <c>_gate</c>.</summary>
     private bool EpochMoved(TenantId tenantId, IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
@@ -171,6 +174,10 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
             if (Interlocked.Exchange(ref _committed, 1) != 0)
                 throw new InvalidOperationException("An occupancy transaction commits once.");
 
+            // Everything that can fail runs before the enclosing commit: once it returns Created, publishing is only
+            // dictionary assignments, so the record can never be durable without its occupancy (ADR-0195 decision 3).
+            var rows = Serialized(events);
+            var evidence = new CalendarOccupancyEvidence(operation, audit, [.. events.Select(e => e.Id.Value)]);
             await store._gate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -179,10 +186,10 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
                 var result = await commit(ct).ConfigureAwait(false);
                 if (!publish(result))
                     return result;
-                foreach (var calendarEvent in events) store.Write(calendarEvent);
+                foreach (var (calendarEvent, json) in rows) store.Put(calendarEvent, json);
                 if (!store._evidence.TryGetValue(tenantId.Value, out var list))
                     store._evidence[tenantId.Value] = list = [];
-                list.Add(new(operation, audit, [.. events.Select(e => e.Id.Value)]));
+                list.Add(evidence);
                 return result;
             }
             finally
@@ -192,10 +199,15 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         }
     }
 
-    /// <summary>Serialize into the store and move the epoch of every resource the event occupies. Call under <c>_gate</c>.</summary>
-    private void Write(CalendarEvent calendarEvent)
+    private static string Serialize(CalendarEvent calendarEvent)
+        => JsonSerializer.Serialize(CalendarEventSnapshot.FromEntity(calendarEvent), JsonOptions);
+
+    private static (CalendarEvent Event, string Json)[] Serialized(IEnumerable<CalendarEvent> calendarEvents)
+        => [.. calendarEvents.Select(e => (e, Serialize(e)))];
+
+    /// <summary>Store an already serialized event and move the epoch of every resource it occupies. Call under <c>_gate</c>.</summary>
+    private void Put(CalendarEvent calendarEvent, string json)
     {
-        var json = JsonSerializer.Serialize(CalendarEventSnapshot.FromEntity(calendarEvent), JsonOptions);
         _store[(calendarEvent.TenantId.Value, calendarEvent.Id.Value)] = json;
         BumpEpochs(calendarEvent);
     }
@@ -258,7 +270,7 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     /// <inheritdoc />
     public Task<bool> RemoveAsync(TenantId tenantId, CalendarEventId id, CancellationToken ct = default)
     {
-        return Task.FromResult(Locked(() =>
+        return LockedAsync(() =>
         {
             if (!_store.TryRemove((tenantId.Value, id.Value), out var json))
                 return false;
@@ -266,6 +278,6 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
             // the release must re-read rather than commit against the stale count.
             BumpEpochs(JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)!.ToEntity());
             return true;
-        }));
+        }, ct);
     }
 }

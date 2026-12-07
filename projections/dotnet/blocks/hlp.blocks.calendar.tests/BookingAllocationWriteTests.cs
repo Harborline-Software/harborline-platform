@@ -75,7 +75,7 @@ public sealed class BookingAllocationWriteTests
         Assert.All(await events.ListAsync(Acme), e => Assert.Equal(Actor, e.CreatedBy));
 
         // The occupancy joined the record's execution: its evidence names the record and the record's operation.
-        var evidence = Assert.Single(events.OccupancyEvidence(Acme));
+        var evidence = Assert.Single(await events.OccupancyEvidenceAsync(Acme));
         Assert.Equal($"booking-occupancy:{outcome.Allocation.RecordId}", evidence.Operation.CommandId);
         Assert.Equal($"booking-occupancy:acme:{ActorId}:claim-1", evidence.Operation.IdempotencyKey);
         Assert.Equal(ActorId, evidence.Audit.ActorId);
@@ -245,7 +245,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Equal(code, outcome.AllocationRefusal!.Code);
         Assert.Empty(await pipeline.Reopen().ReadCommittedAsync(tenant, 0));
         Assert.Empty(await events.ListAsync(tenantId));
-        Assert.Empty(events.OccupancyEvidence(tenantId));
+        Assert.Empty(await events.OccupancyEvidenceAsync(tenantId));
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Equal(BookableClaimCodes.CapacityExhausted, Assert.Single(outcomes, o => !o.Claimed).Refusal);
         Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
         Assert.Equal(2, (await events.ListAsync(Acme)).Count);
-        Assert.Single(events.OccupancyEvidence(Acme));
+        Assert.Single(await events.OccupancyEvidenceAsync(Acme));
     }
 
     [Fact]
@@ -288,7 +288,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Equal(first.Allocation!.RecordId, replay.Allocation!.RecordId);
         Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
         Assert.Equal(2, (await events.ListAsync(Acme)).Count);
-        Assert.Single(events.OccupancyEvidence(Acme));
+        Assert.Single(await events.OccupancyEvidenceAsync(Acme));
         Assert.Equal(1, await events.GetCapacityEpochAsync(Acme, RoomRef));
     }
 
@@ -308,7 +308,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Empty(await reopened.ReadCommittedAsync("acme", 0));
         Assert.Null(await reopened.FindAsync("acme", outcome.Allocation!.RecordId));
         Assert.Empty(await events.ListAsync(Acme));
-        Assert.Empty(events.OccupancyEvidence(Acme));
+        Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Empty(await reopened.ReadCommittedAsync("acme", 0));
         Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId)));
         Assert.Equal(expectedEvents.Order(), (await events.ListAsync(Acme)).Select(e => e.Id.Value).Order());
-        Assert.Empty(events.OccupancyEvidence(Acme));
+        Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
     }
 
     private static async Task<IAvailabilityRuntime> RuntimeAsync(ICalendarEventStore events, TenantId? tenant = null)
