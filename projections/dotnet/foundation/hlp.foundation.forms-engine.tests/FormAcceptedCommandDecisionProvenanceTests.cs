@@ -554,6 +554,43 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
             "form.engine.accepted-command.fence-lookup-failed", audit))!.Changed);
     }
 
+    // Re-review L1: a missing audit is refused eagerly, whatever the command's state and before the store gate, so an
+    // unknown command, an unclaimed pending command and a cancelled call all report the missing argument rather than a
+    // null answer, an unchanged transition or a cancellation.
+    [Theory]
+    [InlineData(false, "unknown")]
+    [InlineData(true, "unknown")]
+    [InlineData(false, "unclaimed")]
+    [InlineData(true, "unclaimed")]
+    [InlineData(false, "cancelled")]
+    [InlineData(true, "cancelled")]
+    public async Task FenceLookupFailureRefusesAMissingAuditWhateverTheCommandState(bool journal, string target)
+    {
+        using var stores = new Stores(journal);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "missing-audit-op"));
+        var commands = (IFormAcceptedCommandStore)store;
+        var command = Assert.Single(await store.LeasePendingAsync(1)).AcceptedCommand!;
+        if (target == "cancelled")
+            Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        using var cancelled = new CancellationTokenSource();
+        if (target == "cancelled") await cancelled.CancelAsync();
+
+        var refused = await Assert.ThrowsAsync<ArgumentNullException>(async () => await commands.RecordFenceLookupFailureAsync(
+            target == "unknown" ? "no-such-command" : command.CommandId, "form.engine.accepted-command.fence-lookup-failed", null!,
+            cancelled.Token));
+
+        Assert.Equal("audit", refused.ParamName);
+        Assert.Single(await stores.AuditsAsync(store));
+        await store.ReleaseProjectionLeaseAsync(command.CommandId);
+        stores.Restart();
+        store = stores.Open();
+        var pending = Assert.Single(await store.LeasePendingAsync(10));
+        Assert.Equal((0, (string?)null), (pending.Attempts, pending.LastErrorCode));
+    }
+
     // Review answer 3: an audit that names a revocation decision names a real one. A blank identifier is refused rather
     // than written as a seventh member that names nothing; an absent one keeps the six-member shape.
     [Theory]
