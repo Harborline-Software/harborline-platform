@@ -166,7 +166,7 @@ public sealed class RecordTypeDefinitionStore
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(validator);
-        return (document, phase) => Structural(document, phase, window, validator).Refusals;
+        return (document, phase) => Fenced(Structural(document, phase, window, validator), phase);
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ public sealed class RecordTypeDefinitionStore
         return (document, phase, resolvePublished) =>
         {
             var traits = new StoredTraitSource(document.Key.Tenant, resolvePublished);
-            return Structural(document, phase, window, new RecordsIntentValidator(traits), traits).Refusals;
+            return Fenced(Structural(document, phase, window, new RecordsIntentValidator(traits), traits), phase);
         };
     }
 
@@ -223,22 +223,21 @@ public sealed class RecordTypeDefinitionStore
         // already refused a body without fields (records.document_invalid at /fields).
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
-            var targetId = classTarget ? reference.TargetClassId! : reference.TargetTypeId!;
-            var self = !classTarget && StringComparer.Ordinal.Equals(targetId, document.RecordTypeId);
-            var head = publishedHead(classTarget ? ClassDefinitionStore.KeyOf(tenant, targetId) : KeyOf(tenant, targetId));
+            var target = TargetOf(reference);
+            var typeTarget = target.Kind == DefinitionKind.Records;
+            var self = typeTarget && StringComparer.Ordinal.Equals(target.Id, document.RecordTypeId);
+            var head = publishedHead(new(tenant, target.Kind, target.Id));
             if (!self && head is null)
             {
-                refusals.Add(new("records.reference.target_unresolved", pointer + (classTarget ? "/target_class_id" : "/target_type_id")));
+                refusals.Add(new("records.reference.target_unresolved", pointer + "/" + target.Member));
                 continue;
             }
-            Edge(classTarget ? CatalogueDefinitionType.Class : CatalogueDefinitionType.RecordType, targetId, reference.Pin?.Version,
-                reference.Pin is null ? DefinitionDependencyKind.Derived : DefinitionDependencyKind.Declared,
-                classTarget ? "reference_target_class_id" : "reference_target_type_id");
+            Edge(target.CatalogueType, target.Id, reference.Pin?.Version,
+                reference.Pin is null ? DefinitionDependencyKind.Derived : DefinitionDependencyKind.Declared, "reference_" + target.Member);
             var required = reference.RequiredTraitId;
             if (required is null)
                 continue;
-            if (classTarget)
+            if (!typeTarget)
             {
                 Edge(CatalogueDefinitionType.Trait, required, null, DefinitionDependencyKind.Derived, "reference_trait_id");
                 continue;
@@ -270,6 +269,29 @@ public sealed class RecordTypeDefinitionStore
                     yield return (partReference, $"/fields/{index}/structured_list/parts/{partIndex}/reference");
         }
     }
+
+    // records-ck-10, records-ck-46: a reference's one target, as its member name, catalogue type and definition kind. A
+    // reference naming no target or several (target_ambiguous) reads as its type target; admission has refused it.
+    private static (string Id, string Member, string CatalogueType, DefinitionKind Kind) TargetOf(RecordReferenceDefinition reference)
+        => !string.IsNullOrWhiteSpace(reference.TargetClassId)
+            ? (reference.TargetClassId!, "target_class_id", CatalogueDefinitionType.Class, DefinitionKind.Classes)
+            : !string.IsNullOrWhiteSpace(reference.TargetTraitId)
+                ? (reference.TargetTraitId!, "target_trait_id", CatalogueDefinitionType.Trait, DefinitionKind.Traits)
+                : (reference.TargetTypeId ?? "", "target_type_id", CatalogueDefinitionType.RecordType, DefinitionKind.Records);
+
+    // records-ck-46; ADR-0207 decisions 4 and 9: a Trait target is grammar a draft may hold, but publication and installation
+    // refuse it until T-615/trait-target-resolution-and-history lifts this, after every decision 9 proof passes. The write check
+    // beneath it is built; nothing can publish a definition that reaches it.
+    private static IEnumerable<DefinitionRefusal> TraitTargetRefusals(RecordTypeDocument? document)
+        => document is null ? [] : ReferenceSites(document)
+            .Where(site => !string.IsNullOrWhiteSpace(site.Reference.TargetTraitId))
+            .Select(site => new DefinitionRefusal("records.reference.trait_target_unavailable", site.Pointer + "/target_trait_id"));
+
+    // The store's registered admission: Structural, plus the Trait-target refusal at every phase but authoring, so a raw store
+    // publish or install is refused as the wrapper's is.
+    private static IReadOnlyList<DefinitionRefusal> Fenced((RecordTypeDocument? Parsed, IReadOnlyList<DefinitionRefusal> Refusals) structural,
+        DefinitionAdmissionPhase phase)
+        => phase == DefinitionAdmissionPhase.Author ? structural.Refusals : [.. structural.Refusals, .. TraitTargetRefusals(structural.Parsed)];
 
     /// <summary>The shared-store key for one tenant's Record Type.</summary>
     public static DefinitionKey KeyOf(string tenant, string recordTypeId) => new(tenant, DefinitionKind.Records, recordTypeId);
@@ -470,7 +492,7 @@ public sealed class RecordTypeDefinitionStore
     };
 
     private static FieldDefinition LookupReference(FieldDefinition field) => field.Reference is not { } reference ? field
-        : string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId)
+        : RecordReferenceEligibility.TargetKinds(reference) != 1
             ? field with { Reference = null }
             : reference.RequiredTraitId is { } trait && string.IsNullOrWhiteSpace(trait)
                 ? field with { Reference = reference with { RequiredTraitId = null } }
@@ -550,19 +572,20 @@ public sealed class RecordTypeDefinitionStore
         refusals.AddRange(RoleRefusals(document, publishing));
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
+            if (publishing && !string.IsNullOrWhiteSpace(reference.TargetTraitId))
+                refusals.Add(new("records.reference.trait_target_unavailable", pointer + "/target_trait_id"));
             var target = await TargetAsync(tenant, document, reference, cancellationToken).ConfigureAwait(false);
             if (target is null)
             {
-                refusals.Add(new("records.reference.target_unresolved",
-                    pointer + (string.IsNullOrWhiteSpace(reference.TargetClassId) ? "/target_type_id" : "/target_class_id")));
+                refusals.Add(new("records.reference.target_unresolved", pointer + "/" + TargetOf(reference).Member));
                 continue;
             }
 
             if (target.Revision is { } observed)
                 conditions?.Add(new(observed.Document.Key, observed.Revision, pointer));
 
-            // A required trait is checked against a target type; Class membership is derived (ADR-0054), so a Class
-            // target's trait is checked per record at write time.
+            // A required trait is checked against a target type; Class and Trait membership is derived (ADR-0054;
+            // records-ck-46), so a Class or Trait target's trait is checked per record at write time.
             if (reference.RequiredTraitId is { } trait && target.Traits is { } traits
                 && !traits.Any(declared => StringComparer.Ordinal.Equals(declared.TraitId, trait)))
                 refusals.Add(new("records.reference.trait_absent", pointer + "/required_trait_id"));
@@ -630,6 +653,12 @@ public sealed class RecordTypeDefinitionStore
             var head = await _store.GetPublishedHeadAsync(ClassDefinitionStore.KeyOf(tenant, reference.TargetClassId), cancellationToken).ConfigureAwait(false);
             return head is null ? null
                 : new(head, RecordsJson.Deserialize<ClassDocument>(Encoding.UTF8.GetBytes(head.Document.BodyJson)).Envelope, null);
+        }
+        if (!string.IsNullOrWhiteSpace(reference.TargetTraitId))
+        {
+            var head = await _store.GetPublishedHeadAsync(TraitDefinitionStore.KeyOf(tenant, reference.TargetTraitId), cancellationToken).ConfigureAwait(false);
+            return head is null ? null
+                : new(head, RecordsJson.Deserialize<TraitDocument>(Encoding.UTF8.GetBytes(head.Document.BodyJson)).Envelope, null);
         }
         if (string.IsNullOrWhiteSpace(reference.TargetTypeId))
         {
@@ -823,13 +852,14 @@ public sealed class RecordTypeDefinitionStore
         }
         catch (DefinitionRefusalException refused)
         {
-            return new(refused.Stage, refused.Refusals.Concat(InstallTraits(document.BodyJson, closure)).ToArray());
+            return new(refused.Stage, refused.Refusals.Concat(InstallTraits(document.BodyJson, closure))
+                .Concat(TraitTargetRefusals(ParsedOrNull(document.BodyJson))).ToArray());
         }
         var parsed = RecordTypeDefinitionJson.Deserialize(entry.Content.Payload.Span);
         // F5: a pack cannot install a role-gated type whose creation role this host's vocabulary does not define: a gate
         // nothing can satisfy is worse than an open one (ADR 0043). Each field's write role resolves the same way.
         return new(DefinitionAdmissionPhase.Install, RoleRefusals(parsed, required: true).Concat(InstallEdges(parsed, closure))
-            .Concat(InstallTraits(document.BodyJson, closure)).ToArray())
+            .Concat(InstallTraits(document.BodyJson, closure)).Concat(TraitTargetRefusals(parsed)).ToArray())
         { Warnings = AttachmentWarnings(parsed) };
     }
 
@@ -837,15 +867,13 @@ public sealed class RecordTypeDefinitionStore
     {
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
-            var targetKind = classTarget ? DefinitionKind.Classes : DefinitionKind.Records;
-            var targetId = classTarget ? reference.TargetClassId! : reference.TargetTypeId!;
+            var (targetId, member, _, targetKind) = TargetOf(reference);
             if (reference.Pin is not { } pin)
             {
                 // An edge inside the pack: its target ships beside it, or is this type itself.
                 if (!(targetKind == DefinitionKind.Records && StringComparer.Ordinal.Equals(targetId, document.RecordTypeId))
                     && !closure.PackDefinitions.Contains(new InstallDefinitionTarget(targetKind, targetId)))
-                    yield return new("records.reference.target_unresolved", pointer + (classTarget ? "/target_class_id" : "/target_type_id"));
+                    yield return new("records.reference.target_unresolved", pointer + "/" + member);
                 continue;
             }
 

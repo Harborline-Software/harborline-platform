@@ -88,8 +88,8 @@ DES-0004 §1 member that carries the reference:
 |---|---|---|
 | Its Class | `class_id` | none |
 | Each declared Trait revision | `traits` | the declared revision |
-| Each reference target | `reference_target_type_id` or `reference_target_class_id` | the pin's version, if any |
-| A reference's required Trait | `reference_trait_id` | the revision a target type declares; none on a Class target |
+| Each reference target | `reference_target_type_id`, `reference_target_class_id` or `reference_target_trait_id` | the pin's version, if any |
+| A reference's required Trait | `reference_trait_id` | the revision a target type declares; none on a Class or Trait target |
 
 A self-reference is an edge to the type itself, and it takes the type's own Trait revision. A
 pinned cross-package reference is `Declared`, because slice 9's publication gate already admits it
@@ -100,7 +100,7 @@ grain.
 An end with no published head refuses at the commit with the same code and pointer the Records
 boundary uses, even for a caller that publishes through the store directly:
 `records.class.unresolved` at `/class_id`, or `records.reference.target_unresolved` at
-`/fields/{i}/reference/target_type_id` or `…/target_class_id`. A target type that does not declare
+`/fields/{i}/reference/target_type_id`, `…/target_class_id` or `…/target_trait_id`. A target type that does not declare
 a required Trait refuses `records.reference.trait_absent` at `…/required_trait_id`. A declared
 Trait revision was already resolved by admission. A Class depends on nothing.
 
@@ -122,6 +122,14 @@ Until a Trait's package can allow outside implementation (`records-ck-45`, ADR-0
 Revision 43 replaces the blanket cross-package refusal above (`records-ck-45`; ADR-0207 decisions 5 and 6). A Trait allows other packages' Record Types to join it only by its own declaration, `exposes.implementable: true` (`RecordsExposure.Implementable`, written only when true); exposure alone permits a reference, never a join. A join of such a Trait carries the `records-ck-41` pin on its trait entry (`TraitReference.Pin`, a `RecordReferencePin` of the Trait's package, id, exact declared version, body digest and exposed interface version), written by `PinReferencesAsync` from the exact declared revision in the caller's tenant and checked at publication exactly as a cross-package reference's pin is (`records.reference.pin_required`, `dependency_undeclared`, `not_exposed`, `pin_stale`, `interface_incompatible`). A Trait without the declaration still refuses `records.trait.cross_package_join` at `/traits/{i}`, whatever pin the join carries: a signed pin proves what was joined and is not permission to implement. A same-package join needs no pin and refuses one (`records.reference.pin_unexpected`).
 
 `AdmitInstallAsync` re-resolves a pinned join from the pack's pinned dependency closure only, through the same check as a pinned reference: `PinnedExposure.Implementable` carries the pinned revision's declaration, a missing exposure refuses `records.reference.closure_missing`, a different version, digest or interface version (or a target declared twice) `closure_changed`, a pin of another revision than the one joined `pin_stale`, and an exposure that is not implementable `records.trait.cross_package_join`. An unpinned Trait must ship in the pack. Every refusal comes back together and nothing is written. Building the closure's declaration from the producer's signed pack, and the Trait source an installing host composes, are the api's (T-615/trait-pack-transport).
+
+### Trait reference target (T-615/trait-reference-target, interface revision 44)
+
+A reference may name a Trait as its one target, `target_trait_id`, beside `target_type_id` and `target_class_id` (DES-0015 `records-ck-46`; ADR-0207 decision 4). Naming none or more than one refuses `records.reference.target_ambiguous`. Type and Class targets and `required_trait_id` are unchanged, and a concrete type target stays itself (ADR-0207 decisions 2 and 3).
+
+The capability is fenced. A draft may hold a Trait target, but publication through the store, `PreflightAsync`, the raw store's registered admission and `AdmitInstallAsync` refuse it with `records.reference.trait_target_unavailable` at `…/target_trait_id`. T-615/trait-target-resolution-and-history removes that refusal, and only once every ADR-0207 decision 9 proof passes in one gate run.
+
+Beneath the refusal the definition and write sides mirror a Class target. Publication resolves the Trait's published head, a Trait of another package takes the `records-ck-41` pin, the dependency derivation adds a `reference_target_trait_id` edge, and installation finds an unpinned Trait target in the pack. A write admits a target only when its type's current published head declares the Trait, through `RecordReferenceEligibility.Admits`, the predicate a picker uses (`records-eng-16`), and otherwise refuses `records.reference.trait_absent` at the field's pointer. A type a pack drops from the Trait is refused for every new write; a stored link to it is left as it is (ADR-0207 decision 7). `TraitReferenceTargetTests` proves the write side on a host whose registered Records admission drops only the fence code. Which Trait revision a target names, and catalogue snapshots for reads, are open in ADR-0207 and not built: membership compares Trait ids only.
 
 ## Layout producer (T-580)
 
