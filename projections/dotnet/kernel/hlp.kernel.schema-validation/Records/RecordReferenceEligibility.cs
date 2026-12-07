@@ -3,17 +3,30 @@ namespace Harborline.Kernel.SchemaValidation.Records;
 /// <summary>The shared write/picker target predicate (DES-0015 records-eng-16, records-auth-34; ADR-0054).</summary>
 public static class RecordReferenceEligibility
 {
-    /// <summary>Admits exactly the declared type or Class, and its required trait, using ordinal identities.</summary>
+    /// <summary>
+    /// Admits exactly the declared type, Class or Trait, and its required trait, using ordinal identities. A Trait target
+    /// admits a type that declares that Trait (records-ck-46; ADR-0207 decision 7): the caller passes the target type's
+    /// current published declarations. No trait version is compared (ADR-0207 leaves revision matching open).
+    /// </summary>
     public static bool Admits(RecordReferenceDefinition reference, string targetRecordTypeId,
         string? targetClassId, IReadOnlyList<TraitReference>? targetTraits)
     {
         ArgumentNullException.ThrowIfNull(reference);
-        var typeTarget = !string.IsNullOrWhiteSpace(reference.TargetTypeId);
-        var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
-        if (typeTarget == classTarget || string.IsNullOrWhiteSpace(targetRecordTypeId)) return false;
-        if (typeTarget ? !StringComparer.Ordinal.Equals(reference.TargetTypeId, targetRecordTypeId)
-            : !StringComparer.Ordinal.Equals(reference.TargetClassId, targetClassId)) return false;
-        return reference.RequiredTraitId is null
-            || targetTraits?.Any(trait => StringComparer.Ordinal.Equals(trait.TraitId, reference.RequiredTraitId)) == true;
+        if (TargetKinds(reference) != 1 || string.IsNullOrWhiteSpace(targetRecordTypeId)) return false;
+        if (!string.IsNullOrWhiteSpace(reference.TargetTypeId) ? !StringComparer.Ordinal.Equals(reference.TargetTypeId, targetRecordTypeId)
+            : !string.IsNullOrWhiteSpace(reference.TargetClassId) ? !StringComparer.Ordinal.Equals(reference.TargetClassId, targetClassId)
+            : !Declares(targetTraits, reference.TargetTraitId!)) return false;
+        return reference.RequiredTraitId is null || Declares(targetTraits, reference.RequiredTraitId);
     }
+
+    /// <summary>How many of the type, Class and Trait targets a reference names; exactly one is admitted (records-ck-46).</summary>
+    public static int TargetKinds(RecordReferenceDefinition reference)
+    {
+        ArgumentNullException.ThrowIfNull(reference);
+        return (string.IsNullOrWhiteSpace(reference.TargetTypeId) ? 0 : 1) + (string.IsNullOrWhiteSpace(reference.TargetClassId) ? 0 : 1)
+            + (string.IsNullOrWhiteSpace(reference.TargetTraitId) ? 0 : 1);
+    }
+
+    private static bool Declares(IReadOnlyList<TraitReference>? traits, string traitId)
+        => traits?.Any(trait => StringComparer.Ordinal.Equals(trait.TraitId, traitId)) == true;
 }
