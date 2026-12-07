@@ -213,6 +213,8 @@ public sealed class RecordHiddenReferenceTargetTests
         f.Hide(f.B);
         var stored = f.Expected(owner: f.B, holder: f.B, watchers: [f.A, f.B, f.C], fleet: [f.B, f.A], partyB: true, assetB: true);
         stored["note"] = "kept"; // Not in the schema and not reference-capable: the withholding leaves it.
+        // A list whose every part is a reference is reference-capable too.
+        stored["pairs"] = new JsonArray(new JsonObject { ["id"] = "p1", ["from"] = Ref(Party, f.B), ["to"] = Ref(Party, f.A) });
         var body = shape switch
         {
             "object" => Set(stored, "parties", new JsonObject { ["id"] = "r1", ["role"] = "assignee", ["party"] = Ref(Party, f.B) }),
@@ -312,6 +314,61 @@ public sealed class RecordHiddenReferenceTargetTests
         Assert.Equal((await f.Store.FindAsync(Fixture.TenantId, without))!.Body.ToArray(), read.Record!.Body.ToArray());
     }
 
+    [Theory]
+    [InlineData("indented")]
+    [InlineData("row-without-its-part")]
+    public async Task records_eng_35_a_reader_who_may_read_every_target_gets_stored_bytes_a_reserialisation_would_change(string shape)
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var stored = (JsonObject)JsonNode.Parse((await f.Store.FindAsync(Fixture.TenantId, f.TicketId))!.Body.Span)!;
+        // Indented: any re-serialisation changes the bytes. A row without its reference part names nothing and stays.
+        var indented = shape == "indented";
+        if (!indented) stored["parties"]!.AsArray().Add(new JsonObject { ["id"] = "r9", ["role"] = "assignee" });
+        var body = Encoding.UTF8.GetBytes(stored.ToJsonString(new() { WriteIndented = indented }));
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.TicketId ? row with { Body = body } : row));
+
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
+
+        Assert.All(reads, read => Assert.Equal(body, read));
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_list_row_with_two_hidden_parts_is_dropped_once_and_the_rest_is_kept()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var ticket = await f.WriteTicket("pairs", new JsonObject
+        {
+            ["owner"] = Ref(Party, f.A),
+            ["pairs"] = new JsonArray(
+                new JsonObject { ["id"] = "p1", ["from"] = Ref(Party, f.B), ["to"] = Ref(Party, f.B) },
+                new JsonObject { ["id"] = "p2", ["from"] = Ref(Party, f.A), ["to"] = Ref(Party, f.A) }),
+        });
+        f.Hide(f.B);
+
+        var read = await f.Reader().ReadAsync(f.Scope, new(ticket));
+
+        Same(new JsonObject
+        {
+            ["owner"] = Ref(Party, f.A),
+            ["pairs"] = new JsonArray(new JsonObject { ["id"] = "p2", ["from"] = Ref(Party, f.A), ["to"] = Ref(Party, f.A) }),
+        }, read.Record!.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_as_of_read_redacts_a_target_whose_lookup_is_inconsistent()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        // B's lookup claims a temporal revision and an ordinary row at once: a target-side fault, so B redacts.
+        var reader = f.Reader(new LookupStore(f.Store, f.B, found => found with { NonTemporal = found.Temporal!.Row }));
+
+        var read = await reader.ReadAtAsync(f.Scope, new(f.TicketId, T0));
+
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A], fleet: [f.A]), read.Record!.Record.Body);
+    }
+
     private static byte[] Set(JsonObject body, string key, JsonNode value)
     {
         var copy = body.DeepClone().AsObject();
@@ -366,6 +423,14 @@ public sealed class RecordHiddenReferenceTargetTests
                 new("fleet", "Fleet", Reference: new(null, Equipment, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block)),
                 List("parties", "party", new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
                 List("assets", "asset", new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                new("pairs", "pairs")
+                {
+                    StructuredList = new(new(false, 0, 2, [], null),
+                    [
+                        new("from", "from", Reference: new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                        new("to", "to", Reference: new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                    ]),
+                },
             ]);
             var f = new Fixture { Records = host.Records };
             Directory.CreateDirectory(f._directory);
@@ -509,6 +574,24 @@ public sealed class RecordHiddenReferenceTargetTests
         public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
             => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
         private RecordTemporalVersion? Map(RecordTemporalVersion? version) => version is null ? null : version with { Row = map(version.Row) };
+    }
+
+    // A store whose as_of lookup of one id passes through map: a lookup state the read must validate.
+    private sealed class LookupStore(IRecordTemporalReadStore inner, string id, Func<RecordTemporalLookup, RecordTemporalLookup> map)
+        : IRecordTemporalReadStore
+    {
+        public ValueTask<RecordWriteRow?> FindAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindAsync(tenant, recordId, cancellationToken);
+        public async ValueTask<RecordTemporalLookup> FindAtAsync(string tenant, string recordId, DateTimeOffset effectiveAt,
+            CancellationToken cancellationToken = default)
+        {
+            var found = await inner.FindAtAsync(tenant, recordId, effectiveAt, cancellationToken);
+            return recordId == id ? map(found) : found;
+        }
+        public ValueTask<RecordTemporalHistory> HistoryAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.HistoryAsync(tenant, recordId, cancellationToken);
+        public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
     }
 
     // A host decider that denies some requests without a refusal reason.
