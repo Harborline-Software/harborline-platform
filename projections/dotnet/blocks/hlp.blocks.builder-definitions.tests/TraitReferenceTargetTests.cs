@@ -181,6 +181,25 @@ public sealed class TraitReferenceTargetTests
             new(CatalogueDefinitionType.Trait, "eam.locatable", null), DefinitionDependencyKind.Derived, "reference_target_trait_id"), edges);
     }
 
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_a_trait_target_with_no_published_trait_is_unresolved_in_diagnostics_preview_and_publication()
+    {
+        var host = await HostAsync(fenced: true, publishTrait: false);
+        await host.Records.CreateDraftAsync(Node(), "node");
+        var draft = await DraftAsync(host);
+
+        var diagnosed = await host.Records.DiagnoseAsync(Tenant, draft);
+        var preview = await host.Records.PreflightAsync(Tenant, draft);
+        var published = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.node", "1.0.0", 1, "publish").AsTask());
+
+        Assert.Contains(("records.reference.target_unresolved", Link), Pairs(diagnosed.Refusals));
+        Assert.Contains(("records.reference.target_unresolved", Link), Pairs(preview.Refusals));
+        Assert.Contains(("records.reference.target_unresolved", Link), Pairs(published.Refusals));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.node"));
+    }
+
     [Theory]
     [Trait("Holds", "records-ck-46")]
     [InlineData("eam.node", null)]
