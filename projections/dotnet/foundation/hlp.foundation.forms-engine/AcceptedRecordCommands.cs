@@ -197,6 +197,8 @@ internal static class FormAcceptedCommandAudit
     private static byte[] Payload(string operation, string commandId, string operationId, string recordTypeId, string code, bool afterClaim,
         string? revocationDecisionId = null)
     {
+        // An audit that names a revocation decision names a real one: a blank identifier is refused, never written.
+        if (revocationDecisionId is not null) ArgumentException.ThrowIfNullOrWhiteSpace(revocationDecisionId);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
@@ -818,7 +820,7 @@ internal sealed class FormAcceptedCommandExecution(
     }
 
     // T-1307: one failed fence lookup of a claimed command; the retry and its audit commit together. A store that cannot
-    // record both leaves the row for the lease to expire rather than retrying it unaudited.
+    // record both releases the lease without counting an attempt, rather than retrying the row unaudited.
     private async ValueTask<FormAcceptedCommandRun> FenceLookupFailureAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
         FormAcceptedRecordCommand command, string workerId)
     {

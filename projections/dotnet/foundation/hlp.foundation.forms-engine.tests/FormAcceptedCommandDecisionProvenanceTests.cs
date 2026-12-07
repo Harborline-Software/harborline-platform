@@ -1,4 +1,8 @@
+using System.Buffers.Binary;
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Harborline.Foundation.Assets.Common;
 using Harborline.Foundation.Forms.Engine.Persistence;
 using Harborline.Kernel.Core;
@@ -121,14 +125,16 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
     [Theory]
     [InlineData(false, "")]
     [InlineData(true, " ")]
-    public async Task HostFenceWinnerWithoutDecisionIdIsAFailedLookup(bool journal, string decisionId)
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    public async Task HostFenceWinnerWithoutDecisionIdIsAFailedLookup(bool journal, string? decisionId)
     {
         using var stores = new Stores(journal);
         var store = stores.Open();
         var submitter = await AcceptingAsync(storeDecorator: _ => store);
         using var body = JsonDocument.Parse("""{"name":"Ada"}""");
         await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "blank-decision-op"));
-        var lookup = new ScriptedLookup { Winners = [new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1), decisionId)] };
+        var lookup = new ScriptedLookup { Winners = [new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1), decisionId!)] };
         var sink = new RecordsSink();
         var worker = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery",
             storeDecorator: _ => new ObservedFenceStore(store, lookup));
@@ -321,6 +327,294 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
         Assert.Single(state.Audits);
     }
 
+    // Review answer 1: the store cannot record a failed lookup with its audit (an outage, an unchanged answer or no such
+    // command). The consumer executes nothing and never falls back to an unaudited projection retry: it releases the lease,
+    // so the row is leasable at once with no attempt counted and no code, the command stays claimed and no audit is written.
+    [Theory]
+    [InlineData(false, "outage")]
+    [InlineData(true, "outage")]
+    [InlineData(false, "unchanged")]
+    [InlineData(true, "unchanged")]
+    [InlineData(false, "missing")]
+    [InlineData(true, "missing")]
+    public async Task UnrecordedFenceLookupFailureReleasesTheLeaseWithoutAnUnauditedRetry(bool journal, string answer)
+    {
+        using var stores = new Stores(journal);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "unrecorded-op"));
+        var sink = new RecordsSink();
+        var unrecorded = new UnrecordedFenceLookupStore(store, new ScriptedLookup { Fail = true }, answer);
+        var worker = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery", storeDecorator: _ => unrecorded);
+
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), await worker.Engine.RecoverProjectionsAsync(10));
+
+        Assert.Equal(1, unrecorded.RecordCalls);
+        Assert.Empty(sink.Executions);
+        Assert.Empty(sink.Records);
+        var pending = Assert.Single(await store.LeasePendingAsync(10));
+        Assert.Equal((0, (string?)null), (pending.Attempts, pending.LastErrorCode));
+        await store.ReleaseProjectionLeaseAsync(pending.OutboxId);
+        stores.Restart();
+        store = stores.Open();
+        var claimed = (await ((IFormAcceptedCommandStore)store).GetAcceptedCommandAsync(Tenant, pending.OutboxId))!;
+        Assert.Equal(FormAcceptedCommandState.Claimed, claimed.State);
+        Assert.Null(claimed.RefusalCode);
+        Assert.Single(await stores.AuditsAsync(store));
+        Assert.Equal((0, (string?)null), (Assert.Single(await store.LeasePendingAsync(10)) is var row ? (row.Attempts, row.LastErrorCode) : default));
+    }
+
+    // Review answer 1, through the consumer over both built-in stores: an exhausted retry count refuses the failure record,
+    // so nothing executes, no attempt or audit is written and the lease is released.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExhaustedRetryCountLeavesTheFailedLookupUnrecordedAndReleased(bool journal)
+    {
+        using var stores = new Stores(journal);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "exhausted-consumer-op"));
+        var commandId = Assert.Single(await store.LeasePendingAsync(1)).OutboxId;
+        await store.ReleaseProjectionLeaseAsync(commandId);
+        stores.ExhaustAttempts(store, commandId);
+        var sink = new RecordsSink();
+        var worker = await AcceptingAsync(worker: Worker, sink: sink, actorId: "sys.forms-recovery",
+            storeDecorator: _ => new ObservedFenceStore(store, new ScriptedLookup { Fail = true }));
+
+        Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), await worker.Engine.RecoverProjectionsAsync(10));
+
+        Assert.Empty(sink.Executions);
+        var pending = Assert.Single(await store.LeasePendingAsync(10));
+        Assert.Equal((int.MaxValue, (string?)null), (pending.Attempts, pending.LastErrorCode));
+        Assert.Equal(FormAcceptedCommandState.Claimed, pending.AcceptedCommand!.State);
+        Assert.Single(await stores.AuditsAsync(store));
+        await store.ReleaseProjectionLeaseAsync(commandId);
+        stores.Restart();
+        if (journal) Assert.Equal([(3, 1), (3, 11)], Frames(await File.ReadAllBytesAsync(stores.JournalPath)).Select(f => (f.Version, f.Type)));
+    }
+
+    // Review answer 2: the file journal refuses an exhausted retry count before it appends, so no frame is written.
+    [Fact]
+    public async Task JournalFenceLookupFailureRefusesAnExhaustedRetryCountBeforeWriting()
+    {
+        using var stores = new Stores(journal: true);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "journal-exhausted-op"));
+        var commands = (IFormAcceptedCommandStore)store;
+        var command = Assert.Single(await store.LeasePendingAsync(1)).AcceptedCommand!;
+        Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        stores.ExhaustAttempts(store, command.CommandId);
+
+        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(async () => await commands.RecordFenceLookupFailureAsync(
+            command.CommandId, "form.engine.accepted-command.fence-lookup-failed", FormAcceptedCommandAudit.FenceLookupFailed(command, Worker, Now)));
+
+        Assert.Equal("The Forms projection retry count is exhausted.", refusal.Message);
+        Assert.Single(await stores.AuditsAsync(store));
+        stores.Restart();
+        Assert.Equal([(3, 1), (3, 11)], Frames(await File.ReadAllBytesAsync(stores.JournalPath)).Select(f => (f.Version, f.Type)));
+    }
+
+    // Review answer 2, wire format: a fence refusal is a format-3 type-6 frame naming its decision; a worker refusal's frame
+    // omits the member, so its bytes are those of revision 23; a failed lookup is a format-3 type-12 frame of three members.
+    [Fact]
+    public async Task JournalFramesCarryTheDecisionOnlyOnAFenceRefusalAndTheLookupFailureAsTypeTwelve()
+    {
+        using var stores = new Stores(journal: true);
+        var journal = await JournalScenarioAsync(stores);
+
+        var frames = Frames(journal.Bytes);
+
+        Assert.Equal([(3, 1), (3, 1), (3, 1), (3, 1), (3, 6), (3, 11), (3, 6), (3, 11), (3, 12)], frames.Select(f => (f.Version, f.Type)));
+        Assert.Equal(journal.DecisionId, frames[4].Payload["RevocationDecisionId"]!.GetValue<string>());
+        Assert.Equal(journal.FenceRefused, frames[4].Payload["CommandId"]!.GetValue<string>());
+        Assert.Equal(journal.WorkerRefused, frames[6].Payload["CommandId"]!.GetValue<string>());
+        Assert.Equal(["CommandId", "ExpectedState", "RefusalCode", "Audit"], frames[6].Payload.Select(p => p.Key));
+        Assert.Equal(["CommandId", "Code", "Audit"], frames[8].Payload.Select(p => p.Key));
+        Assert.Equal(journal.LookupFailed, frames[8].Payload["CommandId"]!.GetValue<string>());
+        Assert.Equal("form.engine.accepted-command.fence-lookup-failed", frames[8].Payload["Code"]!.GetValue<string>());
+    }
+
+    // Review answer 2, replay: each guard of the refusal and fence-lookup-failure records refuses a re-sealed frame that
+    // breaks it, so only replay's own validation decides. An unedited re-seal reopens, proving the helper itself is sound.
+    [Theory]
+    [InlineData("none", null)]
+    [InlineData("lookup-format-2", "The Forms submission journal record type is unsupported.")]
+    [InlineData("fence-decision-blank", "Refusal record carries an invalid revocation decision.")]
+    [InlineData("fence-decision-empty", "Refusal record carries an invalid revocation decision.")]
+    [InlineData("worker-decision", "Refusal record carries an invalid revocation decision.")]
+    [InlineData("lookup-code-blank", "Fence-lookup-failure record names no pending claimed accepted command.")]
+    [InlineData("lookup-unknown-command", "Fence-lookup-failure record names no pending claimed accepted command.")]
+    [InlineData("lookup-unclaimed-command", "Fence-lookup-failure record names no pending claimed accepted command.")]
+    [InlineData("lookup-reused-audit", "Fence-lookup-failure record reuses an audit identity.")]
+    public async Task JournalReplayRefusesABrokenRefusalOrFenceLookupFailureRecord(string breakage, string? message)
+    {
+        using var stores = new Stores(journal: true);
+        var journal = await JournalScenarioAsync(stores);
+        var resealed = breakage switch
+        {
+            "none" => Reseal(journal.Bytes, 8),
+            "lookup-format-2" => Reseal(journal.Bytes, 8, version: 2),
+            "fence-decision-blank" => Reseal(journal.Bytes, 4, edit: p => p["RevocationDecisionId"] = " "),
+            "fence-decision-empty" => Reseal(journal.Bytes, 4, edit: p => p["RevocationDecisionId"] = ""),
+            "worker-decision" => Reseal(journal.Bytes, 6, edit: p => p["RevocationDecisionId"] = "host-decision-9"),
+            "lookup-code-blank" => Reseal(journal.Bytes, 8, edit: p => p["Code"] = " "),
+            "lookup-unknown-command" => Reseal(journal.Bytes, 8, edit: p => p["CommandId"] = "no-such-command"),
+            "lookup-unclaimed-command" => Reseal(journal.Bytes, 8, edit: p => p["CommandId"] = journal.Unclaimed),
+            "lookup-reused-audit" => Reseal(journal.Bytes, 8, edit: p => p["Audit"]!["AuditId"] = journal.LookupAcceptanceAuditId),
+            _ => throw new ArgumentOutOfRangeException(nameof(breakage)),
+        };
+        await File.WriteAllBytesAsync(stores.JournalPath, resealed);
+
+        if (message is null)
+        {
+            var store = stores.Open();
+            var pending = await store.LeasePendingAsync(10);
+            Assert.Equal((1, "form.engine.accepted-command.fence-lookup-failed"),
+                Assert.Single(pending, p => p.OutboxId == journal.LookupFailed) is var failed ? (failed.Attempts, failed.LastErrorCode) : default);
+            return;
+        }
+        var refusal = Assert.Throws<InvalidDataException>(() => stores.Open());
+        Assert.Equal(message, refusal.Message);
+    }
+
+    // Review answer 2: a torn fence-lookup-failure frame is truncated on reopen. The command stays claimed with no attempt
+    // and no audit, and the next failure appends cleanly after the truncation.
+    [Fact]
+    public async Task TornFenceLookupFailureFrameIsTruncated()
+    {
+        using var stores = new Stores(journal: true);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "torn-lookup-op"));
+        var commands = (IFormAcceptedCommandStore)store;
+        var command = Assert.Single(await store.LeasePendingAsync(1)).AcceptedCommand!;
+        Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        Assert.True((await commands.RecordFenceLookupFailureAsync(command.CommandId, "form.engine.accepted-command.fence-lookup-failed",
+            FormAcceptedCommandAudit.FenceLookupFailed(command, Worker, Now)))!.Changed);
+        stores.Restart();
+        var bytes = await File.ReadAllBytesAsync(stores.JournalPath);
+        await File.WriteAllBytesAsync(stores.JournalPath, bytes[..^5]);
+
+        store = stores.Open();
+        commands = (IFormAcceptedCommandStore)store;
+        Assert.Equal(FormAcceptedCommandState.Claimed, (await commands.GetAcceptedCommandAsync(Tenant, command.CommandId))!.State);
+        Assert.Single(await stores.AuditsAsync(store));
+        var pending = Assert.Single(await store.LeasePendingAsync(10));
+        Assert.Equal((0, (string?)null), (pending.Attempts, pending.LastErrorCode));
+        Assert.True((await commands.RecordFenceLookupFailureAsync(command.CommandId, "form.engine.accepted-command.fence-lookup-failed",
+            FormAcceptedCommandAudit.FenceLookupFailed(command, Worker, Now)))!.Changed);
+        stores.Restart();
+        Assert.Equal([(3, 1), (3, 11), (3, 12)], Frames(await File.ReadAllBytesAsync(stores.JournalPath)).Select(f => (f.Version, f.Type)));
+        store = stores.Open();
+        Assert.Equal(2, (await stores.AuditsAsync(store)).Count);
+    }
+
+    // Review answer 3: an audit that names a revocation decision names a real one. A blank identifier is refused rather
+    // than written as a seventh member that names nothing; an absent one keeps the six-member shape.
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void RevocationAuditRefusesABlankDecisionId(string decisionId)
+    {
+        var command = new FormAcceptedRecordCommand("outbox-blank", "harborline:forms/blank", "notes.entry", "fingerprint-blank", Now, "{}"u8.ToArray());
+
+        Assert.ThrowsAny<ArgumentException>(() => FormAcceptedCommandAudit.Refused(command, FormAcceptedCommandState.Claimed, Worker, Now,
+            "records.command.revoked_compromise", decisionId));
+        Assert.ThrowsAny<ArgumentException>(() => FormAcceptedCommandAudit.Quarantined(command, Worker, Now,
+            "records.command.revoked_compromise", decisionId));
+        using var plainDocument = JsonDocument.Parse(FormAcceptedCommandAudit.Refused(command, FormAcceptedCommandState.Claimed, Worker, Now,
+            "records.command.binding_mismatch").Payload);
+        var plain = plainDocument.RootElement;
+        Assert.Equal(6, plain.EnumerateObject().Count());
+        Assert.False(plain.TryGetProperty("revocation_decision_id", out _));
+    }
+
+    // Commits four commands, then: a fence refusal of the first (frame 4), a claim and worker refusal of the second (frames
+    // 5 and 6), and a claim and failed fence lookup of the third (frames 7 and 8). The fourth stays pending and unclaimed.
+    private static async Task<JournalScenario> JournalScenarioAsync(Stores stores)
+    {
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        foreach (var operation in new[] { "fence-refused-op", "worker-refused-op", "lookup-failed-op", "unclaimed-op" })
+        {
+            using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+            await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, operation));
+        }
+        var rows = await store.LeasePendingAsync(4);
+        foreach (var row in rows) await store.ReleaseProjectionLeaseAsync(row.OutboxId);
+        Assert.Equal(4, rows.Count);
+        var commands = (IFormAcceptedCommandStore)store;
+        var (fenceRefused, workerRefused, lookupFailed, unclaimed) =
+            (rows[0].AcceptedCommand!, rows[1].AcceptedCommand!, rows[2].AcceptedCommand!, rows[3].AcceptedCommand!);
+
+        var decided = (await ((IFormAcceptedCommandFenceStore)store).RevokeAcceptedCommandAsync(Tenant, fenceRefused.CommandId,
+            FormAcceptedCommandRevocationReason.Compromise, Worker, Now, "host-fence-refusal"u8.ToArray()))!;
+        Assert.True((await commands.ClaimAcceptedCommandAsync(workerRefused.CommandId, Worker, Now))!.Changed);
+        Assert.True((await commands.RefuseAcceptedCommandAsync(workerRefused.CommandId, FormAcceptedCommandState.Claimed,
+            "records.command.binding_mismatch", FormAcceptedCommandAudit.Refused(workerRefused, FormAcceptedCommandState.Claimed, Worker, Now,
+                "records.command.binding_mismatch")))!.Changed);
+        Assert.True((await commands.ClaimAcceptedCommandAsync(lookupFailed.CommandId, Worker, Now))!.Changed);
+        Assert.True((await commands.RecordFenceLookupFailureAsync(lookupFailed.CommandId, "form.engine.accepted-command.fence-lookup-failed",
+            FormAcceptedCommandAudit.FenceLookupFailed(lookupFailed, Worker, Now)))!.Changed);
+        stores.Restart();
+        return new(await File.ReadAllBytesAsync(stores.JournalPath), decided.Command.RevocationDecisionId!, fenceRefused.CommandId,
+            workerRefused.CommandId, lookupFailed.CommandId, lookupFailed.AcceptanceAuditId!, unclaimed.CommandId);
+    }
+
+    private sealed record JournalScenario(byte[] Bytes, string DecisionId, string FenceRefused, string WorkerRefused, string LookupFailed,
+        string LookupAcceptanceAuditId, string Unclaimed);
+
+    // Each frame's (format version, record type) from its 12-byte header and its JSON payload, walking header, header
+    // checksum, payload and frame checksum.
+    private static List<(int Version, int Type, JsonObject Payload)> Frames(byte[] journal)
+    {
+        var frames = new List<(int, int, JsonObject)>();
+        for (var at = 0; at < journal.Length;)
+        {
+            var length = BinaryPrimitives.ReadInt32LittleEndian(journal.AsSpan(at + 8, 4));
+            frames.Add((journal[at + 4], journal[at + 5], JsonNode.Parse(journal.AsSpan(at + 44, length))!.AsObject()));
+            at += 12 + 32 + length + 32;
+        }
+        return frames;
+    }
+
+    // Rewrites one frame's format version or JSON payload and re-seals its length and both checksums, so only replay's own
+    // validation can refuse it.
+    private static byte[] Reseal(byte[] journal, int index, byte? version = null, Action<JsonObject>? edit = null)
+    {
+        var output = new List<byte>();
+        var frame = 0;
+        for (var at = 0; at < journal.Length; frame++)
+        {
+            var length = BinaryPrimitives.ReadInt32LittleEndian(journal.AsSpan(at + 8, 4));
+            var header = journal[at..(at + 12)];
+            var payload = journal[(at + 44)..(at + 44 + length)];
+            at += 12 + 32 + length + 32;
+            if (frame == index)
+            {
+                if (version is { } format) header[4] = format;
+                if (edit is not null)
+                {
+                    var node = JsonNode.Parse(payload)!.AsObject();
+                    edit(node);
+                    payload = JsonSerializer.SerializeToUtf8Bytes(node);
+                    BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8, 4), payload.Length);
+                }
+            }
+            output.AddRange(header);
+            output.AddRange(SHA256.HashData(header));
+            output.AddRange(payload);
+            output.AddRange(SHA256.HashData([.. header, .. payload]));
+        }
+        return [.. output];
+    }
+
     private static async Task AssertJoinedAsync(IFormSubmissionTransactionStore store, Stores stores, FormProjectionEnvelope row,
         EntityId instanceId, string decisionId, string code, bool afterClaim)
     {
@@ -361,6 +655,34 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
             : ValueTask.FromResult(Winners);
     }
 
+    // The built-in store, except that recording a failed fence lookup fails (an outage), changes nothing (an unchanged
+    // answer) or finds no command (a missing one). Each call is counted; every other member forwards.
+    private sealed class UnrecordedFenceLookupStore(IFormSubmissionTransactionStore inner, IFormAcceptedCommandRevocations lookup, string answer)
+        : ObservedStore(inner, []), IFormAcceptedCommandStore, IFormAcceptedCommandFenceStore
+    {
+        internal int RecordCalls { get; private set; }
+
+        async ValueTask<FormAcceptedCommandTransition?> IFormAcceptedCommandStore.RecordFenceLookupFailureAsync(string commandId, string code,
+            KernelAuditEvidence audit, CancellationToken cancellationToken)
+        {
+            RecordCalls++;
+            return answer switch
+            {
+                "outage" => throw new IOException("store unavailable"),
+                "unchanged" => new((await ((IFormAcceptedCommandStore)this).GetAcceptedCommandAsync(Tenant, commandId, cancellationToken))!, false),
+                _ => null,
+            };
+        }
+
+        public ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
+            CancellationToken cancellationToken = default) => lookup.FindAsync(query, cancellationToken);
+
+        public ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
+            FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
+            ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+
     // One built-in store over durable state: a journal file, or a shared in-memory state. A restart reopens it.
     private sealed class Stores(bool journal) : IDisposable
     {
@@ -368,9 +690,24 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
         private readonly InMemoryFormSubmissionState _state = new();
         private IFormSubmissionTransactionStore? _open;
 
+        internal string JournalPath => Path.Combine(_directory, "submission.hlfj");
+
         internal IFormSubmissionTransactionStore Open() => _open ??= journal
-            ? new FileJournalFormSubmissionStore(new() { JournalPath = Path.Combine(_directory, "submission.hlfj") })
+            ? new FileJournalFormSubmissionStore(new() { JournalPath = JournalPath })
             : new InMemoryFormSubmissionStore(_state);
+
+        // An exhausted retry count cannot be reached through the store's members (2^31 failures), and a commit must begin at
+        // zero attempts, so the open store's own pending row is set directly. The journal's count is in memory only.
+        internal void ExhaustAttempts(IFormSubmissionTransactionStore store, string outboxId)
+        {
+            if (store is FileJournalFormSubmissionStore)
+            {
+                var pending = (Dictionary<string, FormProjectionEnvelope>)typeof(FileJournalFormSubmissionStore)
+                    .GetField("_pending", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(store)!;
+                pending[outboxId] = pending[outboxId] with { Attempts = int.MaxValue };
+            }
+            else _state.Pending[outboxId] = _state.Pending[outboxId] with { Attempts = int.MaxValue };
+        }
 
         internal void Restart()
         {

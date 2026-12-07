@@ -56,13 +56,13 @@
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormSubmissionBindingPersistenceTests.cs": "531c99734667be0500c238d817a4a06c8959d920a2f7a85b581e18a5c5d1efd8",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormRecordCreationSubmitTests.cs": "376192533f28749bedc37c5b382bb7f2da8cd661d86ddd88b4605007d12d77e0",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormRecordCreationCompositionTests.cs": "1c683bac93ce655c64f9082558c388c3fa65eb95f5a225d8ab60fed062e14b1c",
-    "projections/dotnet/foundation/hlp.foundation.forms-engine/AcceptedRecordCommands.cs": "6fc6188df2e387148fefe1509469566d8d0eb603dea399d3f2cfe55b5bd54669",
+    "projections/dotnet/foundation/hlp.foundation.forms-engine/AcceptedRecordCommands.cs": "5c0d1d48dca254d9ddef09dee283d1258f5b2aaa968e2b3000e03f4b0e812fd9",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedRecordCommandTests.cs": "c987fe837ffdfa66a0eba5c105e6ebba43df0fcb5bbeb5ce04f0fdbae8171001",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandCancellationTests.cs": "c971656be250cdbd432eecf5c9d86a86d8b0dbbb4fcf7d66e650aec2045e0c65",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandRestartTests.cs": "35a69f8f1efb7cbcbefdd94828d94b36dc44be97024f8f7e5f55fd3792c60fe8",
     "projections/dotnet/foundation/hlp.foundation.forms-engine/Persistence/FormStoreReentrancy.cs": "4e5de9722c7c0904a9dd2ce923671afb6483ba26f990974e9c7a2bd546692dfc",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandGuardTests.cs": "388db64811253ab045fb4c5092a675a03d59ec8733db8b0ae48a6a135da2021e",
-    "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandDecisionProvenanceTests.cs": "90fc1e19085c448c764c532a8117c19166f05af37f0af11103e6ccb88fb85245",
+    "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandDecisionProvenanceTests.cs": "d84b6eab73a81d1fa3ca37f1e7187745fc886b884c5089d79cb6e3e35dc1b19e",
     "projections/dotnet/foundation/hlp.foundation.forms-engine.tests/FormAcceptedCommandFenceHandoffTests.cs": "33483d26a09c94647a85f2f31c75046605f89af1c6e684afecae008ece737356"
   },
   "nextGate": "Prove the first authenticated inspection vertical: active-tenant list/detail, tenant-authored form, idempotent submit and calculation, durable inspection-review work item, approve/rework transition, and indistinguishable unknown/cross-tenant failures."
