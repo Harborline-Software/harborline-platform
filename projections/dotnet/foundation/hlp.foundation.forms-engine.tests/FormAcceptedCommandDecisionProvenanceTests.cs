@@ -515,6 +515,45 @@ public sealed class FormAcceptedCommandDecisionProvenanceTests
         Assert.Equal(2, (await stores.AuditsAsync(store)).Count);
     }
 
+    // Stryker at 0498ad399: recording a failed lookup refuses a blank command id or code and a missing audit before it
+    // touches the store (the .NET argument-validation convention), so a claimed command keeps its row, attempt count and
+    // audits and the command can still record a real failure afterwards.
+    [Theory]
+    [InlineData(false, "command")]
+    [InlineData(true, "command")]
+    [InlineData(false, "code")]
+    [InlineData(true, "code")]
+    [InlineData(false, "audit")]
+    [InlineData(true, "audit")]
+    public async Task FenceLookupFailureRefusesABlankArgumentBeforeWriting(bool journal, string blank)
+    {
+        using var stores = new Stores(journal);
+        var store = stores.Open();
+        var submitter = await AcceptingAsync(storeDecorator: _ => store);
+        using var body = JsonDocument.Parse("""{"name":"Ada"}""");
+        await submitter.Engine.SubmitAsync(new(submitter.Definition.Id, body, "blank-argument-op"));
+        var commands = (IFormAcceptedCommandStore)store;
+        var command = Assert.Single(await store.LeasePendingAsync(1)).AcceptedCommand!;
+        Assert.True((await commands.ClaimAcceptedCommandAsync(command.CommandId, Worker, Now))!.Changed);
+        var audit = FormAcceptedCommandAudit.FenceLookupFailed(command, Worker, Now);
+
+        if (blank == "audit")
+            await Assert.ThrowsAsync<ArgumentNullException>(async () =>
+                await commands.RecordFenceLookupFailureAsync(command.CommandId, "form.engine.accepted-command.fence-lookup-failed", null!));
+        else
+            await Assert.ThrowsAsync<ArgumentException>(async () => await commands.RecordFenceLookupFailureAsync(
+                blank == "command" ? " " : command.CommandId, blank == "code" ? " " : "form.engine.accepted-command.fence-lookup-failed", audit));
+
+        Assert.Single(await stores.AuditsAsync(store));
+        await store.ReleaseProjectionLeaseAsync(command.CommandId);
+        stores.Restart();
+        store = stores.Open();
+        var pending = Assert.Single(await store.LeasePendingAsync(10));
+        Assert.Equal((0, (string?)null), (pending.Attempts, pending.LastErrorCode));
+        Assert.True((await ((IFormAcceptedCommandStore)store).RecordFenceLookupFailureAsync(command.CommandId,
+            "form.engine.accepted-command.fence-lookup-failed", audit))!.Changed);
+    }
+
     // Review answer 3: an audit that names a revocation decision names a real one. A blank identifier is refused rather
     // than written as a seventh member that names nothing; an absent one keeps the six-member shape.
     [Theory]
