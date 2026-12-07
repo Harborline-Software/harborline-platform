@@ -75,6 +75,18 @@ public sealed class BookingInterpreterTests
     }
 
     [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public void A_registered_event_store_that_cannot_commit_occupancy_is_refused_rather_than_replaced()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<ICalendarEventStore>(new AvailabilityRuntimeTests.CountingEventStore());
+        services.AddBlocksCalendar();
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Throws<InvalidOperationException>(() => provider.GetRequiredService<ICalendarOccupancyCommit>());
+    }
+
+    [Fact]
     [Trait("Holds", "booking-eng-1")]
     public async Task Missing_and_draft_only_heads_and_missing_suppliers_refuse_by_identity_without_mutation()
     {

@@ -400,6 +400,24 @@ public sealed class InMemoryCalendarEventStoreTests
     }
 
     [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task Staging_events_other_than_the_ones_the_transaction_opened_with_is_refused_and_publishes_nothing()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var tx = store.Begin(Tenant, [Occupying(Tenant, Room)], new Dictionary<ParticipantRef, long> { [Room] = 0 });
+        await tx.StageOperationAsync(Operation);
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => tx.StageRecordAsync([Occupying(Tenant, Room)]).AsTask());
+        Assert.Equal("record", refused.ParamName);
+        await tx.StageAuditAsync(Audit);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(_ => ValueTask.FromResult(7), _ => true).AsTask());
+
+        Assert.Empty(await store.ListAsync(Tenant));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
     public async Task List_orders_events_that_start_together_by_id()
     {
         var store = new InMemoryCalendarEventStore();

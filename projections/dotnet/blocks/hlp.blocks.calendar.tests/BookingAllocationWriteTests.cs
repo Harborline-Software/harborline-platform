@@ -355,6 +355,15 @@ public sealed class BookingAllocationWriteTests
         Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
     }
 
+    [Theory]
+    [Trait("Holds", "booking-ck-16")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed"}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[null]}""")]
+    [InlineData("""{"bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    public void A_malformed_allocation_body_is_refused_as_a_format_error(string body)
+        => Assert.Throws<FormatException>(() => BookingAllocationRecord.FromBody(JsonNode.Parse(body)!.AsObject()));
+
     [Fact]
     [Trait("Holds", "booking-ck-16")]
     public void An_allocation_body_reads_back_its_swap_source_and_refuses_a_null_allocation_body_or_resource()
