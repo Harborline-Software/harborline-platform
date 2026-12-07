@@ -1,0 +1,16 @@
+{
+  "moduleId": "hlp.foundation.telemetry",
+  "phase4Evidence": "specs/modules/foundation/hlp.foundation.telemetry/interface.yaml",
+  "sourceExtracted": true,
+  "sourceState": "Revision 1 implements the telemetry store port, the non-blocking keeper with its drop counter and retention clamp, and an in-memory reference store that passes the published adapter contract suite. Retention and budget defaults and a durable adapter remain outside the module.",
+  "contentHashes": {
+    "projections/dotnet/foundation/hlp.foundation.telemetry/TelemetrySample.cs": "e2bb34869ecc9eaaf75fc07a1c7e9d0e6795803fd6e0c1a3b22ba7ddafc1ba28",
+    "projections/dotnet/foundation/hlp.foundation.telemetry/ITelemetryStore.cs": "c40bff67efb2ad74284af3592ea454fc9e089a788f55a04ea80b1d1a52eee433",
+    "projections/dotnet/foundation/hlp.foundation.telemetry/TelemetryKeepingOptions.cs": "4690c9586cc9bf519b27bfd8e107e3ccfa6fc2baa01a28b8d8d64422ae8659be",
+    "projections/dotnet/foundation/hlp.foundation.telemetry/InMemoryTelemetryStore.cs": "83450c166c0046120073177a8626179cb0fd56d7a047850284b1ed82b66fb66c",
+    "projections/dotnet/foundation/hlp.foundation.telemetry/TelemetryKeeper.cs": "c63e0b67001f9b36e50afbb38db0b15b24f5213e9dc5bf0102dd418f28acb4c8",
+    "projections/dotnet/foundation/hlp.foundation.telemetry.tests/TelemetryStoreContractTests.cs": "7341ecbc15fc15453293a0e4dfcddc6cc87aa56298ffe153dacf99c9d9733cd3",
+    "specs/modules/foundation/hlp.foundation.telemetry/interface.yaml": "5e504adb00b15ca944c40d867d458800a441361a81da564ca8895cce6080e412"
+  },
+  "nextGate": "T-1255 binds a durable adapter in the api host and runs TelemetryStoreContractTests against it."
+}
