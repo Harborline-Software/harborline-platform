@@ -59,6 +59,9 @@ public sealed class TraitDefinitionStoreTests
     [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":" ","constraints":{"required":true,"minimum_count":1,"read_role_ids":[]}}]}""", "records.trait.slot_key_required", "/slots/0/slot_key")]
     [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":"site"}]}""", "records.document_invalid", "/slots/0/constraints")]
     [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"","slots":[]}""", "records.identity.trait_id_required", "/trait_id")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.placeable","slots":[]}""", "records.identity.trait_id_immutable", "/trait_id")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[null]}""", "records.document_invalid", "/slots/0")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":"site","constraints":{"required":true,"minimum_count":1,"read_role_ids":null}}]}""", "records.document_invalid", "")]
     [InlineData("""{"name":"Locatable","trait_id":"eam.locatable","slots":[]}""", "records.envelope_required", "/envelope")]
     [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[],"tag":"x"}""", "records.document_invalid", "")]
     public async Task records_ck_43_the_registered_validator_refuses_a_malformed_trait_body(string body, string code, string pointer)
@@ -160,6 +163,25 @@ public sealed class TraitDefinitionStoreTests
 
     [Fact]
     [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_the_loaded_source_resolves_the_published_trait_and_nothing_for_a_blank_id_or_a_malformed_body()
+    {
+        var host = await HostAsync();
+        await PublishLocatableAsync(host);
+        var published = (await host.Catalogue.ResolvePublishedAsync(new(TraitDefinitionStore.KeyOf(Tenant, "eam.locatable"), "1.0.0")))!;
+
+        var loaded = await StoredTraitSource.LoadAsync(host.Catalogue, Tenant, [new("eam.locatable", "1.0.0", [])]);
+        var malformed = new StoredTraitSource(Tenant, _ => published with { Document = published.Document with { BodyJson = """{"tag":1}""" } });
+
+        var resolved = loaded.Resolve("eam.locatable", "1.0.0");
+        Assert.Equal(("eam.locatable", "1.0.0"), (resolved!.TraitId, resolved.Version));
+        Assert.Equal(["site"], resolved.Slots.Select(slot => slot.SlotKey));
+        Assert.Null(loaded.Resolve(" ", "1.0.0"));
+        Assert.Null(new StoredTraitSource(Tenant, _ => published).Resolve("", "1.0.0"));
+        Assert.Null(malformed.Resolve("eam.locatable", "1.0.0"));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
     public async Task records_ck_43_the_store_read_answers_only_the_admitted_documents_tenant_and_never_a_draft()
     {
         var reads = new List<DefinitionRevision?>();
@@ -246,6 +268,19 @@ public sealed class TraitDefinitionStoreTests
 
         Assert.Equal(DefinitionAdmissionPhase.Install, report.Stage);
         Assert.Equal([("records.trait.cross_package_join", "/traits/0")], report.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_an_install_entry_whose_body_is_not_a_record_type_is_refused_as_invalid_not_thrown()
+    {
+        var host = await HostAsync();
+        var entry = new RecordTypeDefinitionPackageEntry("eam.asset-class", "1.0.0", PlatformPackageContent.PresentJson("""{"traits":7}"""u8));
+
+        var report = await host.Records.AdmitInstallAsync(Tenant, entry, NoDependencies);
+
+        Assert.Equal(DefinitionAdmissionPhase.Install, report.Stage);
+        Assert.Equal([("records.document_invalid", "")], report.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
     }
 
     [Theory]
@@ -758,7 +793,7 @@ public sealed class TraitDefinitionStoreTests
 
     [Fact]
     [Trait("Holds", "records-ck-45")]
-    public async Task the_store_refuses_taxonomy_as_a_catalogue_admission_and_plain_records_beside_traits()
+    public async Task the_store_refuses_taxonomy_as_a_catalogue_admission_and_records_beside_traits_outside_its_catalogue_admission()
     {
         DefinitionAdmission plain = (_, _) => [];
         DefinitionCatalogueAdmission reading = (_, _, _) => [];
@@ -771,10 +806,14 @@ public sealed class TraitDefinitionStoreTests
         var besideReadingTraits = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
             new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = plain }, null, null,
             new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Traits] = reading }));
+        var comparedBesideTraits = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = plain }, null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Records] = (_, _, _) => [] }));
 
         Assert.Equal([("definition.registry_unknown", "/predecessors")], Pairs(taxonomy));
         Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(besidePlainTraits));
         Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(besideReadingTraits));
+        Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(comparedBesideTraits));
         // Without Traits, Records may stay a plain admission.
         Assert.Empty(await new InMemoryVersionedDefinitionStore(
             new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = plain }).ListKeysAsync(Tenant, DefinitionKind.Records));
