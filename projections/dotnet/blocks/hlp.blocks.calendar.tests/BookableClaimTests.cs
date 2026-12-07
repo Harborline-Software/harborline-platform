@@ -432,6 +432,8 @@ public sealed class BookableClaimTests
 
         var claims = new BookableClaimService(runtime, store, requester, allocations);
         await Assert.ThrowsAsync<ArgumentNullException>(() => claims.Claim(Acme, null!, All, Utc(10), Utc(11)));
+        Assert.Equal("claim", (await Assert.ThrowsAsync<ArgumentNullException>(
+            () => claims.Claim(Acme, (BookingClaimWrite)null!, Procedure, All, Utc(10), Utc(11)))).ParamName);
         await Assert.ThrowsAsync<ArgumentNullException>(() => claims.Claim(Acme, Bookable("Nothing required"), null!, Utc(10), Utc(11)));
         await Assert.ThrowsAsync<ArgumentNullException>(() => store.SaveAllIfCapacityUnchangedAsync(
             Acme, null!, new Dictionary<ParticipantRef, long>()));

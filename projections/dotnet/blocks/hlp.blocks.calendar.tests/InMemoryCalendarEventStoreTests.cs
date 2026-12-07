@@ -391,6 +391,45 @@ public sealed class InMemoryCalendarEventStoreTests
     }
 
     [Fact]
+    public async Task An_occupancy_transaction_refuses_a_null_operation_event_list_or_audit()
+    {
+        var tx = new InMemoryCalendarEventStore().Begin(Tenant, [], new Dictionary<ParticipantRef, long>());
+        Assert.Equal("operation", (await Assert.ThrowsAsync<ArgumentNullException>(() => tx.StageOperationAsync(null!).AsTask())).ParamName);
+        Assert.Equal("record", (await Assert.ThrowsAsync<ArgumentNullException>(() => tx.StageRecordAsync(null!).AsTask())).ParamName);
+        Assert.Equal("audit", (await Assert.ThrowsAsync<ArgumentNullException>(() => tx.StageAuditAsync(null!).AsTask())).ParamName);
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task Staging_events_other_than_the_ones_the_transaction_opened_with_is_refused_and_publishes_nothing()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var tx = store.Begin(Tenant, [Occupying(Tenant, Room)], new Dictionary<ParticipantRef, long> { [Room] = 0 });
+        await tx.StageOperationAsync(Operation);
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => tx.StageRecordAsync([Occupying(Tenant, Room)]).AsTask());
+        Assert.Equal("record", refused.ParamName);
+        await tx.StageAuditAsync(Audit);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(_ => ValueTask.FromResult(7), _ => true).AsTask());
+
+        Assert.Empty(await store.ListAsync(Tenant));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task List_orders_events_that_start_together_by_id()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var day = new DateOnly(2026, 3, 4);
+        var events = Enumerable.Range(0, 4).Select(i => CalendarEvent.Create(Tenant, $"Event {i}", day, day, Actor)).ToArray();
+        foreach (var ev in events)
+            await store.SaveAsync(ev);
+
+        Assert.Equal(events.Select(e => e.Id.Value).Order(), (await store.ListAsync(Tenant)).Select(e => e.Id.Value));
+    }
+
+    [Fact]
     public void Begin_refuses_another_tenants_events_and_null_arguments()
     {
         var store = new InMemoryCalendarEventStore();
@@ -398,6 +437,7 @@ public sealed class InMemoryCalendarEventStoreTests
 
         var foreign = Assert.Throws<ArgumentException>(() => store.Begin(Tenant, [Occupying(OtherTenant, Room)], epochs));
         Assert.Equal("calendarEvents", foreign.ParamName);
+        Assert.Throws<ArgumentException>(() => store.Begin(Tenant, [Occupying(Tenant, Room), Occupying(OtherTenant, Room)], epochs));
         Assert.Equal("calendarEvents", Assert.Throws<ArgumentNullException>(() => store.Begin(Tenant, null!, epochs)).ParamName);
         Assert.Equal("expectedEpochs", Assert.Throws<ArgumentNullException>(() => store.Begin(Tenant, [], null!)).ParamName);
     }

@@ -80,6 +80,10 @@ public sealed class BookingAllocationWriteTests
         Assert.Equal($"booking-occupancy:acme:{ActorId}:claim-1", evidence.Operation.IdempotencyKey);
         Assert.Equal(ActorId, evidence.Audit.ActorId);
         Assert.Equal(outcome.Events.Select(e => e.Id.Value).Order(), evidence.EventIds.Order());
+        var payload = JsonNode.Parse(evidence.Audit.Payload.Span)!.AsObject();
+        Assert.Equal(["allocation_record_id", "event_ids"], payload.Select(member => member.Key));
+        Assert.Equal(outcome.Allocation.RecordId, payload["allocation_record_id"]!.GetValue<string>());
+        Assert.Equal(outcome.Events.Select(e => e.Id.Value.ToString("D")), payload["event_ids"]!.AsArray().Select(id => id!.GetValue<string>()));
     }
 
     [Fact]
@@ -349,6 +353,27 @@ public sealed class BookingAllocationWriteTests
         Assert.Null(await reopened.FindAsync("acme", outcome.Allocation!.RecordId));
         Assert.Empty(await events.ListAsync(Acme));
         Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
+    }
+
+    [Theory]
+    [Trait("Holds", "booking-ck-16")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed"}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[null]}""")]
+    [InlineData("""{"bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    public void A_malformed_allocation_body_is_refused_as_a_format_error(string body)
+        => Assert.Throws<FormatException>(() => BookingAllocationRecord.FromBody(JsonNode.Parse(body)!.AsObject()));
+
+    [Fact]
+    [Trait("Holds", "booking-ck-16")]
+    public void An_allocation_body_reads_back_its_swap_source_and_refuses_a_null_allocation_body_or_resource()
+    {
+        var swapped = new BookingAllocation("induction", "induction@1.0.0", "learner.7", TimeInterval.Of(Utc(10), Utc(11)),
+            BookingAllocationRecord.Confirmed, ["asset:asset-room"], "allocation-0");
+        Assert.Equal("allocation-0", BookingAllocationRecord.FromBody(BookingAllocationRecord.ToBody(swapped)).SwappedFromId);
+        Assert.Equal("allocation", Assert.Throws<ArgumentNullException>(() => BookingAllocationRecord.ToBody(null!)).ParamName);
+        Assert.Equal("body", Assert.Throws<ArgumentNullException>(() => BookingAllocationRecord.FromBody(null!)).ParamName);
+        Assert.Equal("resource", Assert.Throws<ArgumentNullException>(() => BookingAllocationRecord.HeldResource(null!)).ParamName);
     }
 
     [Fact]
