@@ -6,7 +6,7 @@
 // Sigstore certificate issued to a GitHub-hosted run's OIDC token), so the stand-in isolates each way verification must
 // fail. The workflow cases pin who may sign, when, and that publish-libraries verifies before pushing.
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,8 +18,10 @@ const script = path.join(root, 'tooling/verify-attestations.sh')
 const REPO = 'Harborline-Software/harborline-platform'
 const SHA = 'a'.repeat(40)
 const SIGNER = `${REPO}/.github/workflows/validate.yml`
-// On Windows a bare `bash` may resolve to the WSL launcher, which cannot see these paths. CI runs on Linux.
-const skip = process.platform === 'win32' ? 'runs on Linux, where bash is the checked-out shell' : false
+// The Windows PATH can resolve bare bash to WSL, which cannot see these Windows paths.
+const bash = process.platform === 'win32'
+  ? path.resolve(path.dirname(execFileSync('where.exe', ['git.exe'], { encoding: 'utf8' }).split(/\r?\n/)[0]), '../bin/bash.exe')
+  : 'bash'
 
 const STAND_IN = `#!/usr/bin/env node
 const fs = require('fs'), crypto = require('crypto')
@@ -56,14 +58,14 @@ function setup(t, { attestations, write = files }) {
   const log = path.join(dir, 'gh.log')
   return () => {
     writeFileSync(log, '')
-    const result = spawnSync('bash', [script, packages], { encoding: 'utf8', env: { ...process.env,
+    const result = spawnSync(bash, [script, packages], { encoding: 'utf8', env: { ...process.env,
       PATH: `${bin}${path.delimiter}${process.env.PATH}`, GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA,
       FAKE_ATTESTATIONS: path.join(dir, 'attestations.json'), FAKE_LOG: log } })
     return { ...result, calls: readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) }
   }
 }
 
-test('every library, the manifest and the consumer proof verify with the exact signer, commit and hosted-runner checks', { skip }, t => {
+test('every library, the manifest and the consumer proof verify with the exact signer, commit and hosted-runner checks', t => {
   const result = setup(t, { attestations: all() })()
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.calls.length, 4, 'one verification per file')
@@ -73,34 +75,34 @@ test('every library, the manifest and the consumer proof verify with the exact s
   assert.deepEqual(result.calls.map(call => path.basename(call[2])).sort(), Object.keys(files).sort())
 })
 
-test('a file with no attestation stops publication', { skip }, t => {
+test('a file with no attestation stops publication', t => {
   const missing = 'Harborline.Kernel.Core.0.1.0-preview.7.nupkg'
   const result = setup(t, { attestations: all().filter(a => a.digest !== sha256(files[missing])) })()
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /Harborline\.Kernel\.Core\.0\.1\.0-preview\.7\.nupkg has no attestation/)
 })
 
-test('an attestation signed by another workflow stops publication', { skip }, t => {
+test('an attestation signed by another workflow stops publication', t => {
   const result = setup(t, { attestations: Object.keys(files).map(name => attestation(name,
     name === 'manifest.json' ? { signer: `${REPO}/.github/workflows/release-platform.yml` } : {})) })()
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /manifest\.json has no attestation/)
 })
 
-test('changed bytes match no attestation and stop publication', { skip }, t => {
+test('changed bytes match no attestation and stop publication', t => {
   const result = setup(t, { attestations: all(), write: { ...files, 'consumer-proof.json': '{"tampered":true}\n' } })()
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /consumer-proof\.json has no attestation/)
 })
 
-test('an attestation for another commit or from a self-hosted runner stops publication', { skip }, t => {
+test('an attestation for another commit or from a self-hosted runner stops publication', t => {
   for (const overrides of [{ source: 'b'.repeat(40) }, { hosted: false }]) {
     const run = setup(t, { attestations: Object.keys(files).map(name => attestation(name, name.endsWith('.nupkg') ? overrides : {})) })
     assert.notEqual(run().status, 0, JSON.stringify(overrides))
   }
 })
 
-test('nothing to verify, or a missing kind of file, stops publication instead of passing', { skip }, t => {
+test('nothing to verify, or a missing kind of file, stops publication instead of passing', t => {
   const without = name => Object.fromEntries(Object.entries(files).filter(([n]) => n !== name))
   for (const write of [{}, without('manifest.json'), without('consumer-proof.json'),
     { 'manifest.json': files['manifest.json'], 'consumer-proof.json': files['consumer-proof.json'] }]) {
