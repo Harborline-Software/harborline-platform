@@ -104,7 +104,8 @@
     [Parameter] public IReadOnlyDictionary<string, SchemaFormControlRenderer>? Controls { get; set; }
     [Parameter] public EventCallback<SchemaFormAction> OnBlockAction { get; set; }
     [Parameter] public IReadOnlyDictionary<string, RecordCreateCapability> RecordCreateCapabilities { get; set; } = new Dictionary<string, RecordCreateCapability>(StringComparer.Ordinal);
-    [Parameter] public EventCallback<RecordCreateRequest> OnRecordCreate { get; set; }
+    /// <summary>Opens the target kind's form for a RecordPicker create entry and completes with how it ended; a faulted task counts as failed.</summary>
+    [Parameter] public Func<RecordCreateRequest, Task<RecordCreateOutcome>>? OnRecordCreate { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
     /// <summary>Refusals the host holds outside a submit, from T-1317 G2, placed like a submit result and merged with it.</summary>
@@ -285,6 +286,42 @@
         PlaceErrors();
     }
 
+    // ADR-0176 decisions 6 to 9: one outstanding request; a created target is selected and kept until the record saves.
+    private readonly Dictionary<string, CreatedRecordTarget> createdTargets = new(StringComparer.Ordinal);
+    internal RecordCreateRequest? PendingRecordCreate { get; private set; }
+    internal bool SubmitFailed { get; private set; }
+    internal CreatedRecordTarget? CreatedTargetFor(string fieldName) => createdTargets.GetValueOrDefault(fieldName);
+
+    internal Task RequestRecordCreateAsync(RecordCreateRequest request, string kindName, Func<string, Task> select)
+    {
+        if (PendingRecordCreate is not null || OnRecordCreate is null) return Task.CompletedTask;
+        PendingRecordCreate = request;
+        _ = AwaitRecordCreateAsync(request, kindName, select);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task AwaitRecordCreateAsync(RecordCreateRequest request, string kindName, Func<string, Task> select)
+    {
+        RecordCreateOutcome outcome;
+        try
+        {
+            outcome = await OnRecordCreate!(request);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            outcome = RecordCreateOutcome.Failed;
+        }
+        PendingRecordCreate = null;
+        if (outcome is { Status: RecordCreateStatus.Created, Id: { } id })
+        {
+            createdTargets[request.FieldName] = new CreatedRecordTarget(id, outcome.DisplayText ?? id, kindName, true);
+            SubmitFailed = false;
+            await select(id);
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
     private async Task HandleSubmitAsync()
     {
         if (Disabled || ReadOnly || submitting) return;
@@ -297,15 +334,21 @@
 
         blockedAttempt = false;
         submitting = true;
+        var failed = true;
         try
         {
             validation = await OnSubmit(store!.Values);
             PlaceErrors();
-            if (Shown is { IsValid: false }) focusSummary = true;
+            failed = Shown is { IsValid: false };
+            if (failed) focusSummary = true;
         }
         finally
         {
             submitting = false;
+            SubmitFailed = failed;
+            // A saved record no longer waits on its created targets (ADR-0176 decision 9).
+            if (!failed)
+                foreach (var (name, target) in createdTargets.ToArray()) createdTargets[name] = target with { AwaitingSave = false };
         }
     }
 

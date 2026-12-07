@@ -22,16 +22,20 @@ import { controlAcceptsValue, DEFAULT_CONTROLS } from './controls'
 import type {
   ControlArgs,
   ControlRegistry,
+  RecordCreateOutcome,
+  RecordCreateRequest,
   SchemaFormActionState,
   SchemaFormProps,
   SchemaFormStrings,
 } from './SchemaForm.types'
 import { useFormRuleGraph } from './useFormRuleGraph'
-import { RecordCreateContext } from './RecordCreateContext'
+import { RecordCreateContext, type CreatedTarget } from './RecordCreateContext'
 
 const DEFAULT_STRINGS: SchemaFormStrings = {
   recordCreate: "Create {kind} '{text}'",
   recordCreatePrerequisite: "No {kind} you can see matches '{text}'. Creating {indefiniteKind} needs permission you don't have.",
+  recordCreatePending: "Creating {kind} '{text}'…",
+  recordCreateUnsaved: "Created {kind} '{text}'. This record is not saved yet.",
   submit: 'Submit',
   submitting: 'Submitting…',
   errorSummaryTitle: 'Please fix the following errors',
@@ -706,7 +710,30 @@ export function SchemaForm({
   onRecordCreate,
 }: SchemaFormProps) {
   const copy = React.useMemo(() => ({ ...DEFAULT_STRINGS, ...strings }), [strings])
-  const recordCreate = React.useMemo(() => ({ recordCreateCapabilities, onRecordCreate }), [recordCreateCapabilities, onRecordCreate])
+  // ADR-0176 decisions 6 to 9: one outstanding request; a created target is selected and kept until the record saves.
+  const [pendingCreate, setPendingCreate] = React.useState<RecordCreateRequest | null>(null)
+  const pendingCreateRef = React.useRef(false)
+  const [createdTargets, setCreatedTargets] = React.useState<Readonly<Record<string, CreatedTarget>>>({})
+  const [submitFailed, setSubmitFailed] = React.useState(false)
+  const requestRecordCreate = React.useCallback((request: RecordCreateRequest, kindName: string, select: (id: string) => void) => {
+    if (pendingCreateRef.current || !onRecordCreate) return
+    const result = onRecordCreate(request)
+    if (!result || typeof result.then !== 'function') return
+    pendingCreateRef.current = true
+    setPendingCreate(request)
+    const settle = (outcome: RecordCreateOutcome | undefined) => {
+      pendingCreateRef.current = false
+      setPendingCreate(null)
+      if (outcome?.status !== 'created') return
+      setCreatedTargets(previous => ({ ...previous, [request.fieldName]: { id: outcome.id, displayText: outcome.displayText, kindName, awaitingSave: true } }))
+      setSubmitFailed(false)
+      select(outcome.id)
+    }
+    result.then(settle, () => settle({ status: 'failed' }))
+  }, [onRecordCreate])
+  const recordCreate = React.useMemo(() => ({
+    recordCreateCapabilities, requestRecordCreate, pending: pendingCreate, created: createdTargets, submitFailed,
+  }), [recordCreateCapabilities, requestRecordCreate, pendingCreate, createdTargets, submitFailed])
   const registry = React.useMemo<ControlRegistry>(() => ({
     ...DEFAULT_CONTROLS,
     ...controls,
@@ -808,13 +835,20 @@ export function SchemaForm({
     }
     setBlockedAttempt(false)
     setSubmitting(true)
+    let failed = true
     try {
       const result = await onSubmit(valuesRef.current)
       const next = result && typeof result === 'object' ? result : null
       setValidation(next)
-      if (next?.isValid === false || hostValidationRef.current?.isValid === false) setSummaryFocus(count => count + 1)
+      failed = next?.isValid === false || hostValidationRef.current?.isValid === false
+      if (failed) setSummaryFocus(count => count + 1)
     } finally {
       setSubmitting(false)
+      setSubmitFailed(failed)
+      // A saved record no longer waits on its created targets (ADR-0176 decision 9).
+      if (!failed) setCreatedTargets(previous => Object.values(previous).some(target => target.awaitingSave)
+        ? Object.fromEntries(Object.entries(previous).map(([name, target]) => [name, { ...target, awaitingSave: false }]))
+        : previous)
     }
   }, [disabled, readOnly, onSubmit, saveBlocked, submitting])
 
