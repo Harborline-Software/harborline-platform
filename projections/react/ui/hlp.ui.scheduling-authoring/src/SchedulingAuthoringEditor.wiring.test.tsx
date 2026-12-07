@@ -25,10 +25,11 @@ describe('Schedule editor wiring (T-1321)', () => {
     expect(options('Record type')).toEqual(['Choose…', 'A'])
   })
 
-  it('offers only Choose… where the catalogue lists no types, legality or guarantees', () => {
+  it('offers only Choose… where the catalogue lists no types, legality, backends or guarantees', () => {
     render(<SchedulingAuthoringEditor value={{}} onChange={() => undefined} />)
     expect(options('Record type')).toEqual(['Choose…'])
     expect(options('Legality citation')).toEqual(['Choose…'])
+    expect(options('Backend')).toEqual(['Choose…'])
     expect(options('Guarantee')).toEqual(['Choose…'])
   })
 
@@ -50,6 +51,34 @@ describe('Schedule editor wiring (T-1321)', () => {
     render(<SchedulingAuthoringEditor value={{}} onChange={onChange} />)
     fireEvent.change(screen.getByLabelText('Starts target'), { target: { value: 'f' } })
     expect(onChange).toHaveBeenLastCalledWith({ starts: { target_id: 'f' } })
+  })
+
+  it('writes the starts target chosen from the catalogue', () => {
+    const onChange = vi.fn()
+    render(<SchedulingAuthoringEditor value={{}} catalogue={{ starts: [{ id: 'f1', label: 'Form 1' }] }} onChange={onChange} />)
+    fireEvent.change(screen.getByLabelText('Starts target'), { target: { value: 'f1' } })
+    expect(onChange).toHaveBeenLastCalledWith({ starts: { target_id: 'f1' } })
+  })
+
+  // Oracle: an alert speaks about the text in its control; a valid entry that keeps the stored value leaves none.
+  it('clears a number alert when a valid entry keeps the stored value', () => {
+    const onChange = vi.fn()
+    render(<SchedulingAuthoringEditor value={{ basis: { kind: 'threshold', value: 5 } }} onChange={onChange} />)
+    fireEvent.blur(screen.getByLabelText('Threshold'), { target: { value: 'x' } })
+    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual(['Threshold must be an exact decimal with at most 15 significant digits and scale 28.'])
+    fireEvent.blur(screen.getByLabelText('Threshold'), { target: { value: '5.0' } })
+    expect(onChange).toHaveBeenLastCalledWith({ basis: { kind: 'threshold', value: 5 } })
+    expect(screen.queryAllByRole('alert')).toEqual([])
+  })
+
+  it('clears a parameters alert when a valid entry keeps the stored value', () => {
+    const onChange = vi.fn()
+    render(<SchedulingAuthoringEditor value={{ solver: { parameters: { a: 1 } } }} onChange={onChange} />)
+    fireEvent.blur(screen.getByLabelText('Backend parameters'), { target: { value: '[' } })
+    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual(['Backend parameters must be a JSON object.'])
+    fireEvent.blur(screen.getByLabelText('Backend parameters'), { target: { value: '{"a":1}' } })
+    expect(onChange).toHaveBeenLastCalledWith({ solver: { parameters: { a: 1 } } })
+    expect(screen.queryAllByRole('alert')).toEqual([])
   })
 
   it.each([
