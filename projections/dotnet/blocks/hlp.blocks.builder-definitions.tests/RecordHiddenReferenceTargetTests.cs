@@ -178,6 +178,147 @@ public sealed class RecordHiddenReferenceTargetTests
         Assert.All(f.Gate.Requests, r => Assert.Equal(f.TicketId, r.Record.Id));
     }
 
+    [Fact]
+    public async Task records_eng_35_a_gate_denying_a_target_with_no_reason_redacts_it_in_every_read()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var reader = f.Reader(gate: new NoReasonGate(f.Gate, r => r.Record.Id == f.B));
+
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
+
+        Assert.All(reads, body => Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), body));
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_gate_denying_the_referring_revision_with_no_reason_never_admits_it()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var reader = f.Reader(gate: new NoReasonGate(f.Gate, r => r.Record.Id == f.TicketId));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadAtAsync(f.Scope, new(f.TicketId, T2)).AsTask());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadHistoryAsync(f.Scope, f.TicketId).AsTask());
+        Assert.Null((await reader.ReadAsync(f.Scope, new(f.TicketId))).Record);
+    }
+
+    [Theory]
+    [InlineData("object")]
+    [InlineData("string-row")]
+    [InlineData("duplicate-member")]
+    public async Task records_eng_35_a_body_that_disagrees_with_its_schema_withholds_every_reference_field_and_never_throws(string shape)
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        var stored = f.Expected(owner: f.B, holder: f.B, watchers: [f.A, f.B, f.C], fleet: [f.B, f.A], partyB: true, assetB: true);
+        stored["note"] = "kept"; // Not in the schema and not reference-capable: the withholding leaves it.
+        var body = shape switch
+        {
+            "object" => Set(stored, "parties", new JsonObject { ["id"] = "r1", ["role"] = "assignee", ["party"] = Ref(Party, f.B) }),
+            "string-row" => Set(stored, "parties", new JsonArray("row")),
+            _ => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Set(stored, "owner", "DUPLICATE")).Replace("\"DUPLICATE\"",
+                $"{{\"type\":\"{Party}\",\"id\":\"{f.A}\",\"id\":\"{f.B}\"}}", StringComparison.Ordinal)),
+        };
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.TicketId ? row with { Body = body } : row));
+
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
+
+        Assert.All(reads, read => Same(new JsonObject { ["note"] = "kept" }, read));
+    }
+
+    [Fact]
+    public async Task records_eng_35_as_of_read_redacts_a_target_written_without_temporal_provenance()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var ordinary = await f.SeedOrdinary("party-ordinary");
+        var ticket = await f.WriteTicket("ordinary-owner", new JsonObject { ["owner"] = Ref(Party, ordinary) });
+
+        var current = await f.Reader().ReadAsync(f.Scope, new(ticket));
+        var at = await f.Reader().ReadAtAsync(f.Scope, new(ticket, T2));
+
+        Same(new JsonObject { ["owner"] = Ref(Party, ordinary) }, current.Record!.Body);
+        Same(new JsonObject(), at.Record!.Record.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_target_row_from_another_tenant_or_identity_redacts_instead_of_borrowing_its_verdict()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var ordinary = await f.SeedOrdinary("party-ordinary");
+        var named = await f.WriteTicket("named-b", new JsonObject { ["owner"] = Ref(Party, f.B) });
+        var foreign = await f.WriteTicket("named-ordinary", new JsonObject { ["owner"] = Ref(Party, ordinary) });
+
+        // Ordinary rows skip the temporal identity check, so only the target check stands between them and the body.
+        var swapped = await f.Reader(new SwappedStore(f.Store, f.B, ordinary)).ReadAsync(f.Scope, new(named));
+        var moved = await f.Reader(new MapStore(f.Store, row => row.RecordId == ordinary ? row with { Tenant = "another-tenant" } : row))
+            .ReadAsync(f.Scope, new(foreign));
+
+        Same(new JsonObject(), swapped.Record!.Body);
+        Same(new JsonObject(), moved.Record!.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_target_stored_under_another_type_than_the_value_names_redacts()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.B ? row with { RecordTypeId = "eam.other" } : row));
+
+        var read = await reader.ReadAsync(f.Scope, new(f.TicketId));
+
+        Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), read.Record!.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_cancellation_during_a_target_question_cancels_the_read_instead_of_redacting()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        using var cancel = new CancellationTokenSource();
+        f.Gate.Predicate = r =>
+        {
+            if (r.Record.Id != f.B) return true;
+            cancel.Cancel();
+            throw new OperationCanceledException(cancel.Token);
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => f.Reader().ReadAsync(f.Scope, new(f.TicketId), cancel.Token).AsTask());
+    }
+
+    [Fact]
+    public async Task records_eng_35_a_redacted_body_keeps_the_stored_escaping_of_the_members_it_keeps()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        JsonObject Body(bool owner)
+        {
+            var body = new JsonObject
+            {
+                ["parties"] = new JsonArray(new JsonObject { ["id"] = "r1", ["role"] = "café+<", ["party"] = Ref(Party, f.A) }),
+            };
+            if (owner) body["owner"] = Ref(Party, f.B);
+            return body;
+        }
+        var withOwner = await f.WriteTicket("escaped-owner", Body(owner: true));
+        var without = await f.WriteTicket("escaped-none", Body(owner: false));
+        f.Hide(f.B);
+
+        var read = await f.Reader().ReadAsync(f.Scope, new(withOwner));
+
+        Assert.Equal((await f.Store.FindAsync(Fixture.TenantId, without))!.Body.ToArray(), read.Record!.Body.ToArray());
+    }
+
+    private static byte[] Set(JsonObject body, string key, JsonNode value)
+    {
+        var copy = body.DeepClone().AsObject();
+        copy[key] = value;
+        return Encoding.UTF8.GetBytes(copy.ToJsonString());
+    }
+
     private static async Task<byte[][]> Reads(RecordReadOperation reader, Fixture f, string id, DateTimeOffset? asOf = null)
     {
         var current = await reader.ReadAsync(f.Scope, new(id));
@@ -259,8 +400,16 @@ public sealed class RecordHiddenReferenceTargetTests
         internal void Hide(params string[] ids)
             => Gate.Predicate = r => r.Operation != "records:read" || !ids.Contains(r.Record.Id, StringComparer.Ordinal);
 
-        internal RecordReadOperation Reader(IRecordReadStore? store = null)
-            => new(store ?? Store, new AccessProvider(Gate), Records, Clock);
+        internal RecordReadOperation Reader(IRecordReadStore? store = null, IAuthorizationDecider? gate = null)
+            => new(store ?? Store, new AccessProvider(gate ?? Gate), Records, Clock);
+
+        // An ordinary (non-effective) write: the journal holds it with no temporal provenance.
+        internal async Task<string> SeedOrdinary(string operation)
+        {
+            var seeded = await Writer.CreateAsync(new(Tenant, "writer"), new(Party, operation, []));
+            Assert.True(seeded.Committed, seeded.Refusal?.Code);
+            return seeded.Receipt!.RecordId;
+        }
 
         internal async Task<string> WriteTicket(string operation, JsonObject body)
         {
@@ -339,6 +488,34 @@ public sealed class RecordHiddenReferenceTargetTests
             => inner.HistoryAsync(tenant, recordId, cancellationToken);
         public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
             => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
+    }
+
+    // A store whose every returned row passes through map: a stored body or identity the read must not trust.
+    private sealed class MapStore(IRecordTemporalReadStore inner, Func<RecordWriteRow, RecordWriteRow> map) : IRecordTemporalReadStore
+    {
+        public async ValueTask<RecordWriteRow?> FindAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => await inner.FindAsync(tenant, recordId, cancellationToken) is { } row ? map(row) : null;
+        public async ValueTask<RecordTemporalLookup> FindAtAsync(string tenant, string recordId, DateTimeOffset effectiveAt,
+            CancellationToken cancellationToken = default)
+        {
+            var found = await inner.FindAtAsync(tenant, recordId, effectiveAt, cancellationToken);
+            return found with { NonTemporal = found.NonTemporal is { } row ? map(row) : null, Temporal = Map(found.Temporal) };
+        }
+        public async ValueTask<RecordTemporalHistory> HistoryAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+        {
+            var history = await inner.HistoryAsync(tenant, recordId, cancellationToken);
+            return history with { Versions = [.. history.Versions.Select(version => Map(version)!)] };
+        }
+        public ValueTask<RecordTemporalTarget?> FindTemporalTargetAsync(string tenant, string recordId, CancellationToken cancellationToken = default)
+            => inner.FindTemporalTargetAsync(tenant, recordId, cancellationToken);
+        private RecordTemporalVersion? Map(RecordTemporalVersion? version) => version is null ? null : version with { Row = map(version.Row) };
+    }
+
+    // A host decider that denies some requests without a refusal reason.
+    private sealed class NoReasonGate(IAuthorizationDecider inner, Func<AccessRequest, bool> deny) : IAuthorizationDecider
+    {
+        public async ValueTask<AuthorizationDecisionEvidence> DecideAsync(AccessRequest request, CancellationToken cancellationToken = default)
+            => deny(request) ? new(request, false, null!, "no-reason-fixture", [], []) : await inner.DecideAsync(request, cancellationToken);
     }
 
     private sealed class CountingStore(IRecordTemporalReadStore inner) : IRecordTemporalReadStore
