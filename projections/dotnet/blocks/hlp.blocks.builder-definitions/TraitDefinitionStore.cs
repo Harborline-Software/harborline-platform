@@ -184,8 +184,10 @@ public sealed class StoredTraitSource : IRecordTraitSource
             return null;
         var key = TraitDefinitionStore.KeyOf(_tenant, traitId);
         // Only a published revision under exactly this tenant, kind, id and version resolves, whatever the read answered.
+        // Its label must equal its version id too, since a join's pin names the label (records-ck-45).
         if (_resolvePublished(new(key, version)) is not { Status: DefinitionStatus.Published } revision
-            || revision.Document.Key != key || !StringComparer.Ordinal.Equals(revision.Document.VersionId, version))
+            || revision.Document.Key != key || !StringComparer.Ordinal.Equals(revision.Document.VersionId, version)
+            || !StringComparer.Ordinal.Equals(revision.Document.Version, version))
             return null;
         try
         {
