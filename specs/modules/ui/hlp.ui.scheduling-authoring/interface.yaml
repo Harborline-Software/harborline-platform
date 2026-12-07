@@ -10,10 +10,13 @@
     "jsonTransport": "React hosts pass producer JSON text before numeric conversion and serialize emitted bodies with stringifyScheduleBody. Exact host and parameter number tokens survive untouched fields and unrelated edits, including on runtimes without JSON.rawJSON or JSON.parse source-text access. These native features are optional optimizations, not a runtime prerequisite. The fallback delegates JSON syntax validation to JSON.parse, preserves number lexemes and refuses unsafe ordinary JSON.stringify of fallback tokens rather than rounding. Blazor uses JsonObject/JsonNode for the same exact-token behavior."
   },
   "dependencies": [
-    "hlp.ui.button"
+    "hlp.ui.button",
+    "hlp.ui.default-strings",
+    "hlp.ui.locale-provider"
   ],
   "invariants": [
     "No local admission or solver implementation.",
+    "Every label, validation message, action name and Refusal-list phrase resolves through hlp.ui.locale-provider from the schedulingAuthoring.* keys of hlp.ui.default-strings revision 5, in both lanes; messages that carry a value use catalog templates, never concatenation, so a catalog decides word order (T-1321, ADR-0088). Option words display schedulingAuthoring.option.<id> while the stored value stays the wire id. Host catalogue labels, backend guarantees, and refusal codes, pointers, targets and detail are data and display as supplied. Controls are identified by catalog key, so focus, errors and drafts survive a locale change.",
     "No automatic backend, module or chain-scope selection.",
     "Host-owned and unknown body members survive field edits.",
     "Clearing both escalation fields removes the escalation group only when it holds no other member; otherwise the group and its host members stay in the draft and server admission reports why it cannot save. Remove escalation, shown while the group exists, deletes the whole group."
