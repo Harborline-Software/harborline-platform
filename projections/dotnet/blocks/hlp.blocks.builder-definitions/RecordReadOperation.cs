@@ -288,7 +288,9 @@ public sealed class RecordReadOperation
         var access = await _access.CheckWithEvidenceAsync(new AccessRequest(ReadAct, scope.ActorId, scope.Tenant,
             new AccessRecord(scope.Tenant, RecordCreationAuthorization.RecordKind, row.RecordId,
                 new ReadOnlyDictionary<string, JsonNode?>(fields)) { RecordTypeId = row.RecordTypeId }, instant), ct).ConfigureAwait(false);
-        if (!access.Check.Allowed) return (body, access.Evidence, access.Check.Reason);
+        // The verdict decides: a denial with no reason fails loudly on the referring side and redacts on the target side.
+        if (!access.Check.Allowed)
+            return (body, access.Evidence, access.Check.Reason ?? throw new InvalidOperationException("The gate denied without a reason."));
         return (body, access.Evidence ?? throw new InvalidOperationException("The gate allowed without its evidence."), null);
     }
 
@@ -440,37 +442,42 @@ public sealed class RecordReadOperation
         var body = (JsonObject)JsonNode.Parse(record.Body.Span)!;
         var definition = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
         var redacted = false;
-        List<(RecordReferenceDefinition Reference, JsonNode Supplied, string Pointer)> sites;
-        try { sites = RecordWriteOperation.ReferenceSites(definition, body).ToList(); }
-        catch (Exception error) when (error is InvalidCastException or InvalidOperationException or NullReferenceException)
-        {
-            // A body whose shape disagrees with its published schema: withhold every field that can carry a reference.
-            foreach (var field in definition.Fields)
-                if (field.Reference is not null || field.StructuredList?.Parts.Any(part => part.Reference is not null) == true)
-                    redacted |= body.Remove(field.FieldKey);
-            sites = [];
-        }
         async ValueTask<bool> Readable(JsonNode? value)
             => value is JsonObject reference && reference["id"] is JsonValue id && id.TryGetValue<string>(out var targetId)
                 && reference["type"] is JsonValue type && type.TryGetValue<string>(out var typeId)
                 && string.Equals(await readableType(targetId).ConfigureAwait(false), typeId, StringComparison.Ordinal);
-        foreach (var (reference, supplied, _) in sites)
+        try
         {
-            if (supplied is null) continue; // A missing part names nothing.
-            if (reference.Cardinality == ReferenceCardinality.Many && supplied is JsonArray values)
+            foreach (var (reference, supplied, _) in RecordWriteOperation.ReferenceSites(definition, body).ToList())
             {
-                var stored = values.ToArray();
-                values.Clear();
-                foreach (var value in stored)
-                    if (await Readable(value).ConfigureAwait(false)) values.Add(value);
-                    else redacted = true;
+                if (supplied is null) continue; // A missing part names nothing.
+                if (reference.Cardinality == ReferenceCardinality.Many && supplied is JsonArray values)
+                {
+                    var stored = values.ToArray();
+                    values.Clear();
+                    foreach (var value in stored)
+                        if (await Readable(value).ConfigureAwait(false)) values.Add(value);
+                        else redacted = true;
+                }
+                else if (!await Readable(supplied).ConfigureAwait(false))
+                {
+                    redacted = true;
+                    if (ReferenceEquals(supplied.Parent, body)) body.Remove(supplied.GetPropertyName());
+                    else if (supplied.Parent is { Parent: JsonArray rows } row) rows.Remove(row);
+                    // Else only a row another hidden part already dropped is left; anything else must never be serialised,
+                    // so it falls to the withholding below.
+                    else if (supplied.Parent is not { Parent: null })
+                        throw new InvalidOperationException("A hidden reference value is neither a field nor a list row part.");
+                }
             }
-            else if (!await Readable(supplied).ConfigureAwait(false))
-            {
-                redacted = true;
-                if (ReferenceEquals(supplied.Parent, body)) body.Remove(supplied.GetPropertyName());
-                else if (supplied.Parent is { Parent: JsonArray rows } row) rows.Remove(row);
-            }
+        }
+        catch (Exception error) when (error is InvalidCastException or InvalidOperationException or NullReferenceException or ArgumentException)
+        {
+            // A body whose shape disagrees with its published schema (including a duplicate member): withhold every field
+            // that can carry a reference.
+            foreach (var field in definition.Fields)
+                if (field.Reference is not null || field.StructuredList?.Parts.Any(part => part.Reference is not null) == true)
+                    redacted |= body.Remove(field.FieldKey);
         }
         return redacted ? record with { Body = Encoding.UTF8.GetBytes(body.ToJsonString()) } : record;
     }
