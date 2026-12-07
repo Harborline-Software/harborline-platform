@@ -174,7 +174,10 @@ public sealed class StoredTraitSource : IRecordTraitSource
         => Document(traitId, version) is { } document ? new(document.TraitId, version, document.Slots) : null;
 
     /// <summary>The published Trait at exactly <paramref name="version"/> in this source's tenant, or null.</summary>
-    public TraitDocument? Document(string traitId, string version)
+    public TraitDocument? Document(string traitId, string version) => Published(traitId, version)?.Document;
+
+    // The exact published revision with its parsed body, so a join's records-ck-41 pin can be checked against its digest.
+    internal (DefinitionRevision Revision, TraitDocument Document)? Published(string traitId, string version)
     {
         if (string.IsNullOrWhiteSpace(traitId) || string.IsNullOrWhiteSpace(version))
             return null;
@@ -186,7 +189,7 @@ public sealed class StoredTraitSource : IRecordTraitSource
         try
         {
             var document = TraitDefinitionStore.Parse(revision.Document.BodyJson);
-            return StringComparer.Ordinal.Equals(document.TraitId, traitId) && document.Slots is not null ? document : null;
+            return StringComparer.Ordinal.Equals(document.TraitId, traitId) && document.Slots is not null ? (revision, document) : null;
         }
         catch (JsonException)
         {
