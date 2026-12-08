@@ -1,8 +1,9 @@
 using Harborline.Contracts.Authorization;
 using Harborline.Foundation.Assets.Common;
+using Harborline.Foundation.Forms;
 using Harborline.Foundation.Forms.Models;
 
-namespace Harborline.Foundation.Forms;
+namespace Harborline.Foundation.Forms.Engine.Authoring;
 
 /// <summary>
 /// Reports the immutable Published revisions created by <see cref="SubmitGateSeedMigration"/>,
@@ -21,12 +22,21 @@ public sealed record SubmitGateSeedMigrationResult(
 /// Each replacement gate is supplied by the caller because this package has no generic Forms
 /// write capability from which a safe default could be derived.
 /// </summary>
-public sealed class SubmitGateSeedMigration(IFormDefinitionStore definitions)
+/// <remarks>
+/// The migration reads the definition store and writes only through the authoring publisher
+/// (ADR-0071 decisions 3 and 5, T-1187), so each gated revision passes the same validate step as an
+/// authored one. A revision the publisher refuses surfaces as its
+/// <see cref="Harborline.Blocks.BuilderDefinitions.DefinitionRefusalException"/> with phase
+/// <c>publish</c>, and nothing is stored for it; revisions published earlier in the same run stay
+/// published, and a rerun after the repair skips them.
+/// </remarks>
+public sealed class SubmitGateSeedMigration(IFormDefinitionStore definitions, IFormDefinitionAuthoringPublisher publisher)
 {
     private readonly IFormDefinitionStore _definitions = definitions ?? throw new ArgumentNullException(nameof(definitions));
+    private readonly IFormDefinitionAuthoringPublisher _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
 
     /// <summary>
-    /// Registers and publishes a patch-bumped revision for each current Published form without a
+    /// Publishes, through the authoring publisher, a patch-bumped revision for each current Published form without a
     /// submit gate that has a caller-supplied replacement. Forms without a supplied replacement
     /// are returned as skipped. A later invocation observes the gated replacement as current and
     /// therefore does not publish another revision.
@@ -74,7 +84,7 @@ public sealed class SubmitGateSeedMigration(IFormDefinitionStore definitions)
                 Status = FormDefinitionStatus.Draft,
                 SubmitGate = replacementGate,
             };
-            published.Add(await _definitions.RegisterAndPublishAsync(revision, ct).ConfigureAwait(false));
+            published.Add(await _publisher.RegisterAndPublishAsync(revision, ct).ConfigureAwait(false));
         }
 
         // Legacy System-owned Withdrawn revisions with no gate cannot be restored to Published

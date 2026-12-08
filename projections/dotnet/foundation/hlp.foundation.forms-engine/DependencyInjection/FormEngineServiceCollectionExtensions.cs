@@ -44,9 +44,14 @@ public static class FormEngineServiceCollectionExtensions
     ];
 
     /// <summary>
-    /// Registers the fail-closed authoring-host publication boundary. Hosts should depend on
-    /// <see cref="IFormDefinitionAuthoringPublisher"/> instead of calling the definition store's
-    /// register and publish methods directly.
+    /// Registers the fail-closed authoring-host publication boundary,
+    /// <see cref="IFormDefinitionAuthoringPublisher"/>: the only production caller of the definition
+    /// store's content-writing members (<c>RegisterAsync</c>, <c>RegisterAndPublishAsync</c>,
+    /// <c>CreateAsync</c>, <c>PublishAsync</c>, <c>SaveNextAsync</c>, <c>RestoreAsDraftAsync</c>,
+    /// <c>RestorePackProjectionAsync</c>). The architecture test
+    /// <c>FormDefinitionStoreCallerArchitectureTests</c> fails, naming the caller, when any other
+    /// production type calls one (ADR-0071 decision 3, T-1187). A new writer, such as a pack install,
+    /// adds its entry on the publisher.
     /// </summary>
     public static IServiceCollection AddHarborlineFormsAuthoringPublisher(this IServiceCollection services)
     {
