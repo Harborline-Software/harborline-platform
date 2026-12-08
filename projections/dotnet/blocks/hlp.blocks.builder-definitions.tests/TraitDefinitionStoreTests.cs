@@ -715,7 +715,7 @@ public sealed class TraitDefinitionStoreTests
     [Trait("Holds", "records-ck-41")]
     public async Task records_ck_45_later_withdrawal_does_not_revoke_a_join_pinned_to_the_earlier_allowing_revision()
     {
-        var host = await HostAsync();
+        var host = await HostAsync(LocatableSource);
         var allowing = await PublishForeignAsync(host, implementable: true);
         var pin = PinOf(CatalogueFieldSource.DigestOf(allowing));
         await host.Traits.SaveDraftAsync("eam.locatable", new(new(Tenant, "eam", Contract, "geo-core") { Exposes = new(1) },
