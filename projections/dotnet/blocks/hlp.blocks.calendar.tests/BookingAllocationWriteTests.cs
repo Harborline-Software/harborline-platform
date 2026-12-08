@@ -317,6 +317,71 @@ public sealed class BookingAllocationWriteTests
     }
 
     [Fact]
+    [Trait("Holds", "records-run-3")]
+    public async Task Overlapping_duplicate_replays_after_the_original_fills_capacity()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedAvailability(runtime);
+        var duplicate = pipeline.Claims(delayed, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("overlap"), Induction, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var first = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("overlap"), Induction, All, Utc(10), Utc(11));
+        Assert.True(first.Claimed);
+        delayed.Release.TrySetResult();
+        var replay = await duplicate.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(replay.Claimed, $"Expected replay, got {replay.Refusal}");
+        Assert.True(replay.Replayed);
+        Assert.Equal(first.Allocation!.RecordId, replay.Allocation!.RecordId);
+        Assert.Empty(replay.Events);
+        Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
+        Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+        Assert.Single(await events.OccupancyEvidenceAsync(Acme));
+    }
+
+    [Fact]
+    public async Task A_different_intent_cannot_replay_after_capacity_is_filled()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedAvailability(runtime);
+        var losing = pipeline.Claims(delayed, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("intent-scope") with { SubjectId = "different-subject" }, Induction, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var winner = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("intent-scope"), Induction, All, Utc(10), Utc(11));
+        Assert.True(winner.Claimed);
+        delayed.Release.TrySetResult();
+        var refusal = await losing.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(refusal.Claimed);
+        Assert.Null(refusal.Allocation);
+        Assert.Equal("records.write.replay_conflict", refusal.AllocationRefusal!.Code);
+    }
+
+    [Fact]
+    public async Task A_different_actor_cannot_replay_a_committed_operation_after_capacity_is_filled()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedAvailability(runtime);
+        var losing = pipeline.Claims(delayed, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("actor-scope"), Induction, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var winner = await pipeline.Claims(runtime, events, new FixedRequester(Guid.NewGuid()))
+            .Claim(Acme, Write("actor-scope"), Induction, All, Utc(10), Utc(11));
+        Assert.True(winner.Claimed);
+        delayed.Release.TrySetResult();
+        var refusal = await losing.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(refusal.Claimed);
+        Assert.Null(refusal.Allocation);
+        Assert.Equal("booking.claim.capacity_exhausted", refusal.Refusal);
+    }
+
+    [Fact]
     [Trait("Holds", "records-eng-28")]
     public async Task A_replayed_claim_adds_no_allocation_and_no_occupancy()
     {
@@ -429,6 +494,19 @@ public sealed class BookingAllocationWriteTests
             occupancy: Occupancy.Bookable, padding: EventPadding.None);
         ev.SetResource(resource, Guid.Parse("00000000-0000-4000-8000-0000000000c0"), ParticipationStatus.Confirmed);
         return ev;
+    }
+}
+
+internal sealed class DelayedAvailability(IAvailabilityRuntime inner) : IAvailabilityRuntime
+{
+    public TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public async Task<AvailabilityAnswer> Read(TenantId tenantId, AvailabilityRequest request, CancellationToken ct = default)
+    {
+        Arrived.TrySetResult();
+        await Release.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        return await inner.Read(tenantId, request, ct);
     }
 }
 

@@ -88,7 +88,7 @@ public static class BookingAllocationRecord
 internal sealed record BookingOccupancyPlan(IReadOnlyList<CalendarEvent> Events, IReadOnlyDictionary<ParticipantRef, long> ExpectedEpochs);
 
 /// <summary>A claim attempt refused while it planned its occupancy; nothing was staged or written.</summary>
-internal sealed class BookingClaimRefusedException(string code) : Exception(code)
+internal sealed class BookingClaimRefusedException(string code) : RecordWriteParticipantRefusalException(code)
 {
     public string Code { get; } = code;
 }

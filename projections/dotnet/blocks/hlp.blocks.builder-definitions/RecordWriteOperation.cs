@@ -19,6 +19,10 @@ using Harborline.Kernel.SchemaValidation.Records;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
+/// <summary>A transaction participant declined a write while preparing its contribution.</summary>
+/// <remarks>Records rechecks the scoped operation receipt after rollback before propagating this refusal.</remarks>
+public class RecordWriteParticipantRefusalException(string message) : Exception(message);
+
 /// <summary>The ambient scope a host supplies for one write (DES-0015 records-eng-28): never read from the body.</summary>
 /// <param name="Tenant">The host's tenant binding.</param>
 /// <param name="ActorId">The authenticated caller; the gate decides for it, the audit carries it, and it scopes the operation id.</param>
@@ -1382,6 +1386,14 @@ public sealed class RecordWriteOperation
         catch (RefusedWriteException refused)
         {
             return (new RecordWriteOutcome(null, false, refused.Refusal), false);
+        }
+        catch (RecordWriteParticipantRefusalException)
+        {
+            // The participant can observe a concurrent winner after the initial receipt lookup.
+            // Settle only the same scoped operation and intent, after the transaction rolls back.
+            var raced = await _receipts.FindAsync(key, cancellationToken).ConfigureAwait(false);
+            if (raced is not null) return (Settle(raced, key, request.RecordTypeId, intentDigest), false);
+            throw;
         }
         catch (ContentRefusedException refused)
         {
