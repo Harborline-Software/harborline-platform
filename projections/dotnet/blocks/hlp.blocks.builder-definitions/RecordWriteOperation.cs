@@ -146,7 +146,7 @@ public sealed record RecordWriteCommittedOperation(string IntentEncodingVersion,
 /// <summary>
 /// A second store joined to one Records create (T-606; ADR-0195): it stages inside the same kernel execution and wraps the
 /// one commit, so its state and the record publish together or not at all. See
-/// <see cref="RecordWriteOperation.CreateJoinedAsync"/>.
+/// <see cref="RecordWriteOperation.CreateJoinedAsync(RecordWriteScope, RecordCreateRequest, IRecordWriteParticipant, CancellationToken)"/>.
 /// </summary>
 public interface IRecordWriteParticipant
 {
