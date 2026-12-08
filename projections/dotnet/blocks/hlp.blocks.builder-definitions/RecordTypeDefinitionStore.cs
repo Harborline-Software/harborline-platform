@@ -170,6 +170,24 @@ public sealed class RecordTypeDefinitionStore
     }
 
     /// <summary>
+    /// The store validator for <see cref="DefinitionKind.Records"/> over stored Traits (T-615/trait-definition-store; ADR-0207
+    /// decision 1), which a host registers among the store's catalogue admissions in place of <see cref="Admission"/>. It
+    /// applies the same rules, resolving each declared Trait through a <see cref="StoredTraitSource"/> over the store's own read of
+    /// the document's tenant, so a Trait not published at exactly the declared version refuses
+    /// <c>records.trait.version_unresolved</c>. At publication a Trait of another package refuses
+    /// <c>records.trait.cross_package_join</c> (records-ck-45): every entry path, wrapper or raw store, is refused.
+    /// </summary>
+    public static DefinitionCatalogueAdmission CatalogueAdmission(DefinitionContractWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        return (document, phase, resolvePublished) =>
+        {
+            var traits = new StoredTraitSource(document.Key.Tenant, resolvePublished);
+            return Structural(document, phase, window, new RecordsIntentValidator(traits), traits).Refusals;
+        };
+    }
+
+    /// <summary>
     /// The store's dependency derivation for <see cref="DefinitionKind.Records"/> (DES-0004 §2; L769), which the host
     /// registers beside <see cref="Admission"/>. A published Record Type depends on its Class (<c>class_id</c>), on each
     /// Trait revision it declares (<c>traits</c>), on each reference's one target (<c>reference_target_type_id</c> or
@@ -423,10 +441,11 @@ public sealed class RecordTypeDefinitionStore
         // Only its key and body are read; this candidate is never returned, stored, registered or used as an identity.
         var candidate = new DefinitionDocument(KeyOf(tenant, materialized.RecordTypeId ?? ""), "", "",
             Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(materialized)));
-        var structural = Structural(candidate, DefinitionAdmissionPhase.Publish, _window, _compiler.IntentValidator);
+        var (compiler, traits) = await WithStoredTraitsAsync(tenant, materialized.Traits?.ToArray(), cancellationToken).ConfigureAwait(false);
+        var structural = Structural(candidate, DefinitionAdmissionPhase.Publish, _window, compiler.IntentValidator, traits);
         if (structural.Parsed is not { } parsed)
             return new(materialized, Distinct(structural.Refusals), null, []);
-        var draft = await _compiler.CompileAsync(parsed.ToDefinition(), previousVersion: null, _fieldDomainScope,
+        var draft = await compiler.CompileAsync(parsed.ToDefinition(), previousVersion: null, _fieldDomainScope,
             cancellationToken).ConfigureAwait(false);
         var edges = await ResolveCatalogueEdgesAsync(tenant, EdgeLookup(parsed), cancellationToken, publishing: true)
             .ConfigureAwait(false);
@@ -749,7 +768,7 @@ public sealed class RecordTypeDefinitionStore
         cancellationToken.ThrowIfCancellationRequested();
         if (current.Id == storedSchema) return new(revision, current);
         var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(revision.Document.BodyJson));
-        var predecessor = await _compiler.CompilePreT616ScalarForStoredReadAsync(document.ToDefinition(), null,
+        var predecessor = await admitted.Compiler.CompilePreT616ScalarForStoredReadAsync(document.ToDefinition(), null,
             _fieldDomainScope, cancellationToken).ConfigureAwait(false);
         if (predecessor.JsonSchemaText is null)
             throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish,
@@ -768,7 +787,8 @@ public sealed class RecordTypeDefinitionStore
     /// every reference checked against what the installing host was
     /// handed, never its live catalogue. An unpinned
     /// reference must target a definition the same pack ships; a pinned one needs this definition's <c>requires</c> entry
-    /// at the pin's interface version and must equal the exposure its pinned dependency closure declares. Every refusal
+    /// at the pin's interface version and must equal the exposure its pinned dependency closure declares. A declared Trait the
+    /// pack does not ship is another package's and refuses <c>records.trait.cross_package_join</c> (records-ck-45). Every refusal
     /// comes back together and nothing is written, so a host installs the edge set whole or not at all.
     /// </summary>
     public async ValueTask<RecordTypeInstallReport> AdmitInstallAsync(string tenant, RecordTypeDefinitionPackageEntry entry,
@@ -784,12 +804,13 @@ public sealed class RecordTypeDefinitionStore
         }
         catch (DefinitionRefusalException refused)
         {
-            return new(refused.Stage, refused.Refusals);
+            return new(refused.Stage, refused.Refusals.Concat(InstallTraits(document.BodyJson, closure)).ToArray());
         }
         var parsed = RecordTypeDefinitionJson.Deserialize(entry.Content.Payload.Span);
         // F5: a pack cannot install a role-gated type whose creation role this host's vocabulary does not define: a gate
         // nothing can satisfy is worse than an open one (ADR 0043). Each field's write role resolves the same way.
-        return new(DefinitionAdmissionPhase.Install, RoleRefusals(parsed, required: true).Concat(InstallEdges(parsed, closure)).ToArray())
+        return new(DefinitionAdmissionPhase.Install, RoleRefusals(parsed, required: true).Concat(InstallEdges(parsed, closure))
+            .Concat(InstallTraits(document.BodyJson, closure)).ToArray())
         { Warnings = AttachmentWarnings(parsed) };
     }
 
@@ -839,22 +860,72 @@ public sealed class RecordTypeDefinitionStore
         }
     }
 
-    private async ValueTask<(DefinitionDocument Document, string JsonSchemaText)> AdmitAsync(DefinitionDocument document,
-        DefinitionAdmissionPhase phase, CancellationToken cancellationToken)
+    // Returns the compiler it admitted with, which holds this call's stored Traits, so a later compile of the same body
+    // resolves them too.
+    private async ValueTask<(DefinitionDocument Document, string JsonSchemaText, RecordTypeSchemaCompiler Compiler)> AdmitAsync(
+        DefinitionDocument document, DefinitionAdmissionPhase phase, CancellationToken cancellationToken)
     {
-        var structural = Structural(document, phase, _window, _compiler.IntentValidator);
+        // Installation is checked against what the pack ships, never the node's live catalogue, so it reads no stored Trait.
+        var (compiler, traits) = phase == DefinitionAdmissionPhase.Install
+            ? (_compiler, null)
+            : await WithStoredTraitsAsync(document.Key.Tenant, DeclaredTraits(document.BodyJson), cancellationToken).ConfigureAwait(false);
+        var structural = Structural(document, phase, _window, compiler.IntentValidator, traits);
         if (structural.Refusals.Count > 0)
             throw new DefinitionRefusalException(phase, structural.Refusals);
-        var draft = await _compiler.CompileAsync(structural.Parsed!.ToDefinition(), previousVersion: null,
+        var draft = await compiler.CompileAsync(structural.Parsed!.ToDefinition(), previousVersion: null,
             _fieldDomainScope, cancellationToken).ConfigureAwait(false);
         if (draft.JsonSchemaText is null)
             throw new DefinitionRefusalException(phase, draft.Refusals.Select(refusal => new DefinitionRefusal(refusal.Code, refusal.JsonPointer)));
-        return (document, draft.JsonSchemaText);
+        return (document, draft.JsonSchemaText, compiler);
+    }
+
+    // T-615/trait-definition-store: the compiler for one call, resolving each declared Trait from this tenant's published
+    // revisions in the shared store first and from the compiler's own composed source second. Every stored Trait is read
+    // here, asynchronously, before admission runs, so the synchronous Trait source never waits on the store.
+    private async ValueTask<(RecordTypeSchemaCompiler Compiler, StoredTraitSource? Traits)> WithStoredTraitsAsync(string tenant,
+        IReadOnlyList<TraitReference?>? declared, CancellationToken cancellationToken)
+    {
+        if (declared is not { Count: > 0 } || string.IsNullOrWhiteSpace(tenant))
+            return (_compiler, null);
+        var traits = await StoredTraitSource.LoadAsync(_store, tenant, declared, cancellationToken).ConfigureAwait(false);
+        return (_compiler.WithIntentValidator(new RecordsIntentValidator(new StoredFirst(traits, _compiler.IntentValidator))), traits);
+    }
+
+    private static TraitReference[]? DeclaredTraits(string? bodyJson)
+    {
+        try { return RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(bodyJson ?? "")).Traits?.ToArray(); }
+        catch (JsonException) { return null; } // Structural refuses the body itself.
+    }
+
+    private sealed class StoredFirst(StoredTraitSource stored, RecordsIntentValidator composed) : IRecordTraitSource
+    {
+        public TraitDefinition? Resolve(string traitId, string version)
+            => stored.Resolve(traitId, version) ?? composed.ResolveTrait(traitId, version);
+    }
+
+    // records-ck-45 (ADR-0207 decision 6): until a Trait's package can allow outside implementation, a published Record Type
+    // joins only Traits of its own package. Only a stored Trait names its package.
+    private static IEnumerable<DefinitionRefusal> CrossPackageTraits(RecordTypeDocument document, StoredTraitSource traits)
+    {
+        var own = document.Envelope?.PackageId ?? "";
+        foreach (var (trait, index) in (document.Traits ?? []).Select((trait, index) => (trait, index)))
+            if (traits.Document(trait.TraitId, trait.Version) is { } stored
+                && !StringComparer.Ordinal.Equals(stored.Envelope?.PackageId ?? "", own))
+                yield return new("records.trait.cross_package_join", $"/traits/{index}");
+    }
+
+    // records-ck-45 at installation: a pack carries the Traits of its own package, so a declared Trait the pack does not
+    // ship belongs to another package and is refused, whatever else admission found.
+    private static IEnumerable<DefinitionRefusal> InstallTraits(string bodyJson, RecordsInstallClosure closure)
+    {
+        foreach (var (trait, index) in (DeclaredTraits(bodyJson) ?? []).Select((trait, index) => (trait, index)))
+            if (trait?.TraitId is { } traitId && !closure.PackDefinitions.Contains(new InstallDefinitionTarget(DefinitionKind.Traits, traitId)))
+                yield return new("records.trait.cross_package_join", $"/traits/{index}");
     }
 
     private static (RecordTypeDocument? Parsed, IReadOnlyList<DefinitionRefusal> Refusals) Structural(
         DefinitionDocument document, DefinitionAdmissionPhase phase, DefinitionContractWindow window,
-        RecordsIntentValidator validator)
+        RecordsIntentValidator validator, StoredTraitSource? traits = null)
     {
         RecordTypeDocument parsed;
         try { parsed = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(document.BodyJson ?? "")); }
@@ -885,6 +956,8 @@ public sealed class RecordTypeDefinitionStore
             else if (creation.Gate != RecordCreationGate.Role && creation.RoleId is not null)
                 refusals.Add(new("records.creation_role.unexpected", "/creation_role_id"));
         }
+        if (phase == DefinitionAdmissionPhase.Publish && traits is not null)
+            refusals.AddRange(CrossPackageTraits(parsed, traits));
         return (parsed, refusals);
     }
 

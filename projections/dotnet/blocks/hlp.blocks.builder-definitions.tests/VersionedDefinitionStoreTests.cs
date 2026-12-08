@@ -674,14 +674,39 @@ public sealed class VersionedDefinitionStoreTests
             "definition.registry_unknown", "/dependencies");
     }
 
+    [Fact(DisplayName = "records-ck-45: a catalogue admission takes a kind no other registry admits and is never null")]
+    [Trait("Holds", "records-ck-45")]
+    public async Task TheCatalogueRegistryAdmitsEachKindOnceAndRefusesANullAdmission()
+    {
+        DefinitionPredecessorAdmission compare = (_, _, _) => [];
+        DefinitionCatalogueAdmission reading = (_, _, _) => [];
+        var none = new Dictionary<DefinitionKind, DefinitionAdmission>();
+
+        var besideTaxonomy = new InMemoryVersionedDefinitionStore(none, null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Taxonomy] = compare },
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Records] = reading });
+        Assert.Empty(await besideTaxonomy.ListKeysAsync("tenant-a", DefinitionKind.Records));
+        Assert.Empty(await besideTaxonomy.ListKeysAsync("tenant-a", DefinitionKind.Taxonomy));
+
+        AssertRefusal(Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(none, null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Records] = compare },
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Records] = reading })),
+            "definition.registry_unknown", "/catalogueAdmissions");
+        AssertRefusal(Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(none, null, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Records] = reading, [DefinitionKind.Classes] = null! })),
+            "definition.registry_unknown", "/catalogueAdmissions");
+    }
+
     private static InMemoryVersionedDefinitionStore PredecessorStore(DefinitionPredecessorAdmission admission)
         => new(new Dictionary<DefinitionKind, DefinitionAdmission>(), null,
             new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Rules] = admission });
 
-    // Every kind but Views, whose publish needs its dependency derivation, and Taxonomy, whose admission must be handed
-    // its published predecessor; these tests exercise the store, not those kinds.
+    // Every kind but Views, whose publish needs its dependency derivation, Taxonomy, whose admission must be handed its
+    // published predecessor, and Traits, beside which Records needs its catalogue admission; these tests exercise the
+    // store, not those kinds.
     private static InMemoryVersionedDefinitionStore Store(DefinitionAdmission? admission = null)
-        => new(Enum.GetValues<DefinitionKind>().Where(kind => kind is not DefinitionKind.Views and not DefinitionKind.Taxonomy)
+        => new(Enum.GetValues<DefinitionKind>().Where(kind => kind is not DefinitionKind.Views and not DefinitionKind.Taxonomy
+                and not DefinitionKind.Traits)
             .ToDictionary(kind => kind, _ => admission ?? ((_, _) => Array.Empty<DefinitionRefusal>())));
 
     private static DefinitionDocument Document(DefinitionKind kind = DefinitionKind.Rules)
