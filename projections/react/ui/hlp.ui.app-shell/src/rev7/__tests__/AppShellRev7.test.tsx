@@ -1,9 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AppShellRev7 } from '../AppShellRev7'
+import fixture from '../../../../../../../conformance/hlp.ui.app-shell/rev7/geometry-cases.json'
 import { REV7_PANE_ORDER, REV7_SHELL_BUDGETS, resolveRev7ShellGeometry, validateRev7ShellId } from '../shell-layout-state'
 
 describe('hlp.ui.app-shell rev7', () => {
+  it('owns the only main landmark with and without page content', () => {
+    const { container, rerender } = render(<AppShellRev7 shellId="s" main={<div dangerouslySetInnerHTML={{ __html: fixture.mainContent }} />} />)
+    const mains = () => container.querySelectorAll('main:not([role]), [role~=main]')
+    expect(mains()).toHaveLength(1)
+    expect(mains()[0].querySelector('article h1')?.textContent).toBe('Work orders')
+    rerender(<AppShellRev7 shellId="s" />)
+    expect(mains()).toHaveLength(1)
+  })
+
   it('enforces app-shell-id-required for invalid shellId values', () => {
     expect(() => validateRev7ShellId('harness-v7')).not.toThrow()
     expect(() => validateRev7ShellId('')).toThrow('app-shell-id-required')

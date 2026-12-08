@@ -101,7 +101,7 @@
     [Parameter] public RenderFragment? StartSidebar { get; set; }
     /// <summary>The Start sidebar landmark's accessible name.</summary>
     [Parameter] public string StartSidebarLabel { get; set; } = "Start sidebar";
-    /// <summary>Pane 5: Main.</summary>
+    /// <summary>Pane 5 content. The frame owns the main landmark; do not include another main landmark.</summary>
     [Parameter] public RenderFragment? Main { get; set; }
     /// <summary>The id of the main scroll region.</summary>
     [Parameter] public string MainId { get; set; } = "v7-body";

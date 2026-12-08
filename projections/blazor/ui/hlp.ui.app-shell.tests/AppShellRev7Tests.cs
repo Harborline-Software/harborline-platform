@@ -22,6 +22,21 @@ public sealed class AppShellRev7Tests : BunitContext
 
     private static RenderFragment Text(string text) => builder => builder.AddContent(0, text);
 
+    [Fact]
+    public void The_frame_owns_the_only_main_landmark_with_and_without_page_content()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app-shell-rev7-geometry-cases.json")!;
+        using var doc = JsonDocument.Parse(stream);
+        var content = doc.RootElement.GetProperty("mainContent").GetString()!;
+        RenderFragment page = builder => builder.AddMarkupContent(0, content);
+        var cut = Render<HarborlineAppShellRev7>(p => p.Add(x => x.ShellId, "s").Add(x => x.Main, page));
+        var mains = cut.FindAll("main:not([role]), [role~=main]");
+        Assert.Single(mains);
+        Assert.Equal("Work orders", mains[0].QuerySelector("article h1")!.TextContent);
+        cut.Render(p => p.Add(x => x.ShellId, "s").Add(x => x.Main, (RenderFragment?)null));
+        Assert.Single(cut.FindAll("main:not([role]), [role~=main]"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("Invalid_Id")]

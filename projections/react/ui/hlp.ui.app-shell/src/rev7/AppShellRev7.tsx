@@ -49,7 +49,7 @@ export interface AppShellRev7Props {
   startSidebar?: ReactNode
   /** Accessible label for the Start sidebar landmark. */
   startSidebarLabel?: string
-  /** Pane 5: Main workspace body. */
+  /** Pane 5 content. The frame owns the main landmark; do not include another main landmark. */
   main?: ReactNode
   /** DOM id of the main scroll region (defaults to `v7-body`). */
   mainId?: string

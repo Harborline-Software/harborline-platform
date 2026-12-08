@@ -3,6 +3,7 @@
   "moduleId": "hlp.ui.app-shell",
   "interfaceRevision": 7,
   "oracle": "Expected values are worked by hand from the rev7 budgets in specs/modules/ui/hlp.ui.app-shell/rev7/interface.yaml (expanded rail 236, compact rail 64, dock when host minus rail is at least 944, docked panel 480, phone at 640 or less) and the details lane (280 + 12 + 24 + 520). Both projections' geometry must return them.",
+  "mainContent": "<article><h1>Work orders</h1><p>Open work</p></article>",
   "cases": [
     { "id": "desktop-panel-open", "input": { "hostWidth": 1440, "panelOpen": true },
       "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 724, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
