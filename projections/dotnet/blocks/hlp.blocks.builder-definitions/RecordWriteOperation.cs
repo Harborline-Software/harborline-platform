@@ -664,7 +664,7 @@ public static class RecordCreationAuthorization
 /// is the outbox Records publishes <see cref="RecordCommittedEvent"/> from, and a reaction's work is a new record through
 /// <see cref="CreateReactionAsync"/>, never a change to the record it reacts to.</para>
 /// </remarks>
-public sealed class RecordWriteOperation
+public sealed partial class RecordWriteOperation
 {
     private const string WriteAct = RecordCreationAuthorization.Act;
     private const string RecordKind = RecordCreationAuthorization.RecordKind;
@@ -1847,22 +1847,6 @@ public sealed class RecordWriteOperation
             References = transaction as IRecordReferenceTransaction;
             return wrap is null ? transaction : wrap(transaction);
         }
-    }
-
-    // The host transaction with a participant wrapped around its one commit; everything else is the host's own.
-    private sealed class JoinedCommit(IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit> inner, IRecordWriteParticipant participant)
-        : IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit>
-    {
-        public ValueTask StageOperationAsync(KernelOperationIdentity operation, CancellationToken cancellationToken = default)
-            => inner.StageOperationAsync(operation, cancellationToken);
-        public ValueTask StageRecordAsync(RecordWriteRow record, CancellationToken cancellationToken = default)
-            => inner.StageRecordAsync(record, cancellationToken);
-        public ValueTask StageAuditAsync(KernelAuditEvidence audit, CancellationToken cancellationToken = default)
-            => inner.StageAuditAsync(audit, cancellationToken);
-        public ValueTask<RecordWriteCommit> CommitAsync(CancellationToken cancellationToken = default)
-            => participant.CommitAsync(inner.CommitAsync, cancellationToken);
-        public ValueTask RollbackAsync(CancellationToken cancellationToken = default) => inner.RollbackAsync(cancellationToken);
-        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
     private static RecordWriteOutcome Refused(string stage, string code, IReadOnlyList<string> pointers)

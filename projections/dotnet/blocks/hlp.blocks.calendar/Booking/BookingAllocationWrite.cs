@@ -133,7 +133,7 @@ internal sealed record BookingAllocationAttempt(
 /// acknowledgement between them, so that case is the durable host's to prove.
 /// </para>
 /// </remarks>
-public sealed class BookingAllocationWrite
+public sealed partial class BookingAllocationWrite
 {
     private readonly RecordWriteOperation _records;
     private readonly ICalendarOccupancyCommit _occupancy;
@@ -187,44 +187,4 @@ public sealed class BookingAllocationWrite
         return new(BookingAllocationAttemptKind.Committed, receipt, events);
     }
 
-    /// <summary>The occupancy, joined to the Allocation's Records execution.</summary>
-    private sealed class Participant(
-        TenantId tenantId,
-        ICalendarOccupancyCommit occupancy,
-        Func<CancellationToken, Task<BookingOccupancyPlan>> plan) : IRecordWriteParticipant
-    {
-        private ICalendarOccupancyTransaction? _transaction;
-
-        /// <summary>The staged events, once the stage succeeded.</summary>
-        public IReadOnlyList<CalendarEvent>? Events { get; private set; }
-
-        public async ValueTask StageAsync(RecordWriteRow row, CancellationToken cancellationToken)
-        {
-            var planned = await plan(cancellationToken).ConfigureAwait(false);
-            var transaction = occupancy.Begin(tenantId, planned.Events, planned.ExpectedEpochs);
-            // The occupancy's own operation is derived from the record's: one per Allocation, keyed like it, and carrying the
-            // record's intent digest, so a replayed record can never publish a second occupancy.
-            var operation = new KernelOperationIdentity(
-                $"booking-occupancy:{row.RecordId}",
-                $"booking-occupancy:{row.Tenant}:{row.ActorId}:{row.OperationId}",
-                row.IntentDigest);
-            var payload = JsonSerializer.SerializeToUtf8Bytes(new JsonObject
-            {
-                ["allocation_record_id"] = row.RecordId,
-                ["event_ids"] = new JsonArray([.. planned.Events.Select(e => JsonValue.Create(e.Id.Value.ToString("D")))]),
-            });
-            var audit = new KernelAuditEvidence(Guid.NewGuid().ToString("N"), row.ActorId, row.RecordedAt, payload);
-            await KernelTransactionBoundary.JoinAsync(
-                new KernelCommand<IReadOnlyList<CalendarEvent>>(operation, planned.Events, audit), transaction, cancellationToken)
-                .ConfigureAwait(false);
-            _transaction = transaction;
-            Events = planned.Events;
-        }
-
-        public ValueTask<RecordWriteCommit> CommitAsync(
-            Func<CancellationToken, ValueTask<RecordWriteCommit>> commit, CancellationToken cancellationToken)
-            => _transaction is { } transaction
-                ? transaction.CommitAsync(commit, committed => committed.Disposition == RecordWriteCommitDisposition.Created, cancellationToken)
-                : throw new InvalidOperationException("The occupancy commits only after it staged.");
-    }
 }

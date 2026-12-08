@@ -272,6 +272,20 @@ public sealed class BookingAllocationWriteTests
         await AssertNothingPublishedAsync(pipeline, events, "claim-denied", expectedEvents: []);
     }
 
+    [Fact]
+    public async Task A_denied_claim_does_not_read_a_full_window()
+    {
+        var events = new InMemoryCalendarEventStore();
+        await events.SaveAsync(Occupying(RoomRef, Utc(10), Utc(11)));
+        var runtime = new CountingAvailability(await RuntimeAsync(events));
+        var pipeline = AllocationPipeline.Create(allow: false);
+        var outcome = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("denied-full"), Induction, All, Utc(10), Utc(11));
+        Assert.Equal(BookableClaimCodes.AllocationRefused, outcome.Refusal);
+        Assert.Equal("authorize", outcome.AllocationRefusal!.Stage);
+        Assert.Equal(0, runtime.Reads);
+    }
+
     [Theory]
     [Trait("Holds", "records-eng-28")]
     [InlineData("", "acme", "records.write.operation_id_invalid")]
@@ -338,6 +352,28 @@ public sealed class BookingAllocationWriteTests
         Assert.Empty(replay.Events);
         Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
         Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+        Assert.Single(await events.OccupancyEvidenceAsync(Acme));
+    }
+
+    [Fact]
+    public async Task A_duplicate_that_reaches_commit_does_not_publish_a_second_occupancy()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedEpochStore(events);
+        var duplicate = pipeline.Claims(runtime, delayed, new FixedRequester(Actor), events)
+            .Claim(Acme, Write("pool-replay", bookable: "seat"), SeatOnly, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var first = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("pool-replay", bookable: "seat"), SeatOnly, All, Utc(10), Utc(11));
+        Assert.True(first.Claimed);
+        delayed.Release.TrySetResult();
+        var replay = await duplicate.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(replay.Claimed);
+        Assert.True(replay.Replayed);
+        Assert.Equal(first.Allocation!.RecordId, replay.Allocation!.RecordId);
+        Assert.Single(await events.ListAsync(Acme));
         Assert.Single(await events.OccupancyEvidenceAsync(Acme));
     }
 
@@ -495,6 +531,36 @@ public sealed class BookingAllocationWriteTests
         ev.SetResource(resource, Guid.Parse("00000000-0000-4000-8000-0000000000c0"), ParticipationStatus.Confirmed);
         return ev;
     }
+}
+
+internal sealed class CountingAvailability(IAvailabilityRuntime inner) : IAvailabilityRuntime
+{
+    public int Reads { get; private set; }
+    public Task<AvailabilityAnswer> Read(TenantId tenantId, AvailabilityRequest request, CancellationToken ct = default)
+    {
+        Reads++;
+        return inner.Read(tenantId, request, ct);
+    }
+}
+
+internal sealed class DelayedEpochStore(ICalendarEventStore inner) : ICalendarEventStore
+{
+    public TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public async Task<long> GetCapacityEpochAsync(TenantId tenant, ParticipantRef resource, CancellationToken ct = default)
+    {
+        Arrived.TrySetResult();
+        await Release.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        return await inner.GetCapacityEpochAsync(tenant, resource, ct);
+    }
+    public Task SaveAsync(CalendarEvent e, CancellationToken ct = default) => inner.SaveAsync(e, ct);
+    public Task<CalendarEvent?> GetAsync(TenantId tenant, CalendarEventId id, CancellationToken ct = default) => inner.GetAsync(tenant, id, ct);
+    public Task<IReadOnlyList<CalendarEvent>> ListAsync(TenantId tenant, CancellationToken ct = default) => inner.ListAsync(tenant, ct);
+    public Task<bool> RemoveAsync(TenantId tenant, CalendarEventId id, CancellationToken ct = default) => inner.RemoveAsync(tenant, id, ct);
+    public Task<bool> SaveIfCapacityUnchangedAsync(CalendarEvent e, ParticipantRef resource, long epoch, CancellationToken ct = default)
+        => inner.SaveIfCapacityUnchangedAsync(e, resource, epoch, ct);
+    public Task<bool> SaveAllIfCapacityUnchangedAsync(TenantId tenant, IReadOnlyList<CalendarEvent> events, IReadOnlyDictionary<ParticipantRef, long> epochs, CancellationToken ct = default)
+        => inner.SaveAllIfCapacityUnchangedAsync(tenant, events, epochs, ct);
 }
 
 internal sealed class DelayedAvailability(IAvailabilityRuntime inner) : IAvailabilityRuntime
