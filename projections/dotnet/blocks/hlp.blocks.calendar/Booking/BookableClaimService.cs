@@ -29,13 +29,13 @@ public static class BookableClaimCodes
     public const string CapacityExhausted = "booking.claim.capacity_exhausted";
     /// <summary>Every attempt lost a capacity epoch to a concurrent write; nothing was written.</summary>
     public const string Contended = "booking.claim.contended";
-    /// <summary>The Records write refused the claim's Allocation; nothing was written. The refusal is on the outcome.</summary>
+    /// <summary>The Records write refused the claim's Allocation. An unreadable receipt may follow a committed write; retry the same operation id. The refusal is on the outcome.</summary>
     public const string AllocationRefused = "booking.claim.allocation_refused";
 }
 
 /// <summary>
 /// The events a claim committed, one per required Resource, and the Allocation that committed with them; or the refusal
-/// and nothing written. A replayed claim carries the first claim's Allocation and no events.
+/// and, except for an unreadable receipt after commit, nothing written. A replayed claim carries the first claim's Allocation and no events.
 /// </summary>
 public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, string? Refusal)
 {
