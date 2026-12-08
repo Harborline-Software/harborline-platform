@@ -6,10 +6,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import { formulaCallOps, generatePalette, serializeRuleDefinition, validateRuleDefinitionJson, type RecordFieldSet, type RuleDefinitionExpression } from '@harborline-software/rule-authoring'
 import type { RuleScope } from '@harborline-software/rule-engine'
-import { GuidedExpressionEditor, RulesAuthoringEditor, emptyRulesDraft, type RulesDraft, type RulesEditorAuthority, type RulesMaterialization, type RulesOperationRequest, type RulesRefusal } from './RulesAuthoringEditor'
+import { GuidedExpressionEditor, RulesAuthoringEditor, emptyRulesDraft, type RulesDraft, type RulesEditorAuthority, type RulesMaterialization, type RulesOperationRequest, type RulesRefusal, type RulesRefusalEnvelope } from './RulesAuthoringEditor'
 
 const fixture = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.blocks.builder-definitions/rules-editor-contract-fixtures.json'), 'utf8')) as { lifecycle: { responses: readonly { materialization?: RulesMaterialization }[] }; preview: { clockUtc: string; label: string; outcomeKinds: readonly string[]; cases: readonly { expected: { kind: string; value?: string; validity?: string; visibility?: string; presentation?: string; code?: string; ruleName: string; memberName: string } }[] }; referenceForms: { palette: readonly { id: string; label: string; valueType: 'Number' | 'Text' | 'Boolean' }[]; cases: readonly { id: string; ref: string; action: string; scope: string; scopeTarget: string; lowered: unknown }[] } }
 const authorityFixture = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.blocks.builder-definitions/rules-editor-authority-fixtures.json'), 'utf8')) as { denyAll: { authority: RulesEditorAuthority }; threeRefusals: { authority: RulesEditorAuthority; operation: RulesOperationRequest['operation']; refusals: readonly RulesRefusal[] }; grantCases: readonly { granted: readonly string[]; enabled: readonly string[] }[] }
+type SliceRule = { identity: string; expectedRevision: string; name: string }
+const sliceFixture = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.ui.rule-authoring/authority-and-refusal.json'), 'utf8')) as { publishOnce: { granted: readonly string[]; enabled: readonly string[]; operation: RulesOperationRequest['operation'] }; stageBearing: { granted: readonly string[]; operation: RulesOperationRequest['operation']; refusal: RulesRefusalEnvelope; expected: readonly { stage: string; code: string; pointer: string; text: string; definitionTarget: string | null }[] }; adversarial: { granted: readonly string[]; field: { key: string; label: string }; loaded: SliceRule & { scopeTarget: string; outputType: 'Validate'; inputRef: string }; catalogue: readonly SliceRule[] } }
+const adversarialRule = (): RulesDraft => { const rule = sliceFixture.adversarial.loaded; return { ...emptyRulesDraft(), identity: rule.identity, expectedRevision: rule.expectedRevision, name: rule.name, draft: { kind: 'Formula', scope: 'Field', scopeTarget: rule.scopeTarget, outputType: rule.outputType, inputs: [{ id: rule.inputRef, ref: rule.inputRef, type: 'Number' }], expression: { kind: 'Ref', name: rule.inputRef } } } }
+const adversarialCatalogue = () => ({ rules: sliceFixture.adversarial.catalogue.map(rule => rule.identity === sliceFixture.adversarial.loaded.identity ? adversarialRule() : { ...emptyRulesDraft(), ...rule }) })
 const contracts = [{ site: 'rule', returnContract: 'typed value', executionTimeContract: 'preview', palette: [{ id: 'amount', label: 'Amount', valueType: 'Number' }] }] as const
 const props = (overrides: Partial<React.ComponentProps<typeof RulesAuthoringEditor>> = {}) => ({ value: emptyRulesDraft(), expressionContracts: contracts, previewKind: 'real' as const, onChange: vi.fn(), onOperation: vi.fn(), ...overrides })
 
@@ -390,18 +394,18 @@ describe('Rules authoring React projection', () => {
     expect(screen.queryByRole('list', { name: 'Refusals' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
     expect(request.operation).toBe(item.operation)
-    view.rerender(<RulesAuthoringEditor {...props({ value, authority: item.authority, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, refusals: item.refusals } })} />)
+    view.rerender(<RulesAuthoringEditor {...props({ value, authority: item.authority, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, refusal: { stage: 'author', refusals: item.refusals } } })} />)
     await Promise.resolve()
     const rendered = Array.from(screen.getByRole('list', { name: 'Refusals' }).querySelectorAll('li'))
     expect(item.refusals).toHaveLength(3)
-    expect(rendered.map(entry => [entry.getAttribute('data-code'), entry.getAttribute('data-pointer'), entry.textContent])).toEqual(item.refusals.map(refusal => [refusal.code, refusal.pointer, `${refusal.code} at ${refusal.pointer}`]))
+    expect(rendered.map(entry => [entry.getAttribute('data-code'), entry.getAttribute('data-pointer'), entry.textContent])).toEqual(item.refusals.map(refusal => [refusal.code, refusal.pointer, `author: ${refusal.code} at ${refusal.pointer}`]))
   })
   it('host_echo_of_an_accepted_revision_keeps_the_response_refusals_and_outcome', async () => {
     const item = authorityFixture.threeRefusals; let request!: RulesOperationRequest; const changed = vi.fn()
     const value = { ...emptyRulesDraft(), identity: 'amount-rule', expectedRevision: '1' }
     const view = render(<RulesAuthoringEditor {...props({ value, authority: item.authority, onChange: changed, onOperation: next => { request = next } })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
-    view.rerender(<RulesAuthoringEditor {...props({ value, authority: item.authority, onChange: changed, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, authoritative: { identity: 'amount-rule', revision: '2', status: 'Draft' }, outcome: { kind: 'Value', value: 'kept', inputLabel: 'sample', clockUtc: fixture.preview.clockUtc }, refusals: item.refusals } })} />)
+    view.rerender(<RulesAuthoringEditor {...props({ value, authority: item.authority, onChange: changed, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, authoritative: { identity: 'amount-rule', revision: '2', status: 'Draft' }, outcome: { kind: 'Value', value: 'kept', inputLabel: 'sample', clockUtc: fixture.preview.clockUtc }, refusal: { stage: 'author', refusals: item.refusals } } })} />)
     await Promise.resolve()
     // The host binds value to what onChange reported.
     view.rerender(<RulesAuthoringEditor {...props({ value: changed.mock.lastCall![0], authority: item.authority, onChange: changed, onOperation: vi.fn() })} />)
@@ -414,6 +418,61 @@ describe('Rules authoring React projection', () => {
       const { unmount } = render(<RulesAuthoringEditor {...props({ authority: { granted: item.granted } })} />)
       const enabled = Array.from(screen.getByRole('group', { name: 'Rule lifecycle' }).querySelectorAll('button')).filter(button => !button.disabled).map(button => button.textContent)
       expect(enabled, item.granted.join(',')).toEqual(item.enabled)
+      unmount()
+    }
+  })
+  // T-740 authority-and-refusal-completion: T-591's moved publish-once line and DES-0018 §9 A5, A6 and A9, from the fixture shared with the Blazor lane.
+  it('one_admitted_publish_control_publishes_exactly_once', () => {
+    const item = sliceFixture.publishOnce; const requests: RulesOperationRequest[] = []
+    render(<RulesAuthoringEditor {...props({ value: { ...emptyRulesDraft(), identity: 'amount-rule', expectedRevision: '1' }, authority: { granted: item.granted }, onOperation: request => { requests.push(request) } })} />)
+    const live = Array.from(screen.getByRole('group', { name: 'Rule lifecycle' }).querySelectorAll('button')).filter(button => !button.disabled)
+    expect(live.map(button => button.textContent)).toEqual(item.enabled)
+    fireEvent.click(live[0])
+    expect(requests.map(request => request.operation)).toEqual([item.operation])
+    // Repeating the act on the same snapshot re-sends the same intent, so the producer publishes once.
+    fireEvent.click(live[0])
+    expect(requests.map(request => [request.operation, request.requestId])).toEqual([[item.operation, requests[0].requestId], [item.operation, requests[0].requestId]])
+  })
+  it('a5_stage_bearing_refusal_renders_its_stage_and_definition_link', async () => {
+    const item = sliceFixture.stageBearing; let request!: RulesOperationRequest
+    const definitionLink = vi.fn((target: string) => <a href="#definition">{target}</a>)
+    const value = { ...emptyRulesDraft(), identity: 'amount-rule', expectedRevision: '1' }
+    const view = render(<RulesAuthoringEditor {...props({ value, authority: { granted: item.granted }, renderDefinitionLink: definitionLink, onOperation: next => { request = next } })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(request.operation).toBe(item.operation)
+    view.rerender(<RulesAuthoringEditor {...props({ value, authority: { granted: item.granted }, renderDefinitionLink: definitionLink, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, refusal: item.refusal } })} />)
+    await Promise.resolve()
+    const list = screen.getByRole('list', { name: 'Refusals' })
+    expect(list).toHaveAttribute('data-stage', item.refusal.stage)
+    const rendered = Array.from(list.querySelectorAll('li')).map(entry => [entry.getAttribute('data-code'), entry.getAttribute('data-pointer'), entry.getAttribute('data-target'), entry.textContent, entry.querySelector('a')?.textContent ?? null])
+    expect(rendered).toEqual(item.expected.map(expected => [expected.code, expected.pointer, expected.definitionTarget, expected.definitionTarget === null ? expected.text : `${expected.text} ${expected.definitionTarget}`, expected.definitionTarget]))
+    // An omitted target asks the host for no definition, so nothing hidden is fetched (DES-0014 C3).
+    expect([...new Set(definitionLink.mock.calls.map(([target]) => target))]).toEqual(item.expected.flatMap(expected => expected.definitionTarget === null ? [] : [expected.definitionTarget]))
+  })
+  it('a6_deny_all_authority_with_full_rule_data_renders_read_only_with_no_live_control', () => {
+    const item = sliceFixture.adversarial; const requested = vi.fn(); const changed = vi.fn()
+    const { container } = render(<RulesAuthoringEditor {...props({ value: adversarialRule(), authority: { granted: item.granted }, catalogue: adversarialCatalogue(), fieldBindings: [item.field], onCatalogueChange: changed, onOperation: requested })} />)
+    expect(container.querySelector('form')).toHaveAttribute('data-read-only')
+    // The full rule data still renders.
+    expect(screen.getByLabelText('Rule name')).toHaveValue(item.loaded.name)
+    expect(screen.getByLabelText('Target')).toHaveValue(item.loaded.scopeTarget)
+    expect(screen.getByLabelText('Rule action')).toHaveValue(item.loaded.outputType)
+    expect(screen.getByLabelText('Rule identity')).toHaveTextContent(item.loaded.identity)
+    expect(screen.getByLabelText('Expected revision')).toHaveTextContent(item.loaded.expectedRevision)
+    expect(screen.getByRole('button', { name: `Edit ${item.catalogue[2].name}` })).toBeInTheDocument()
+    const controls = Array.from(container.querySelectorAll('input, select, textarea, button'))
+    expect(controls.length).toBeGreaterThan(item.catalogue.length + 4)
+    for (const control of controls) expect(control, control.getAttribute('aria-label') ?? control.textContent ?? '').toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    expect(requested).not.toHaveBeenCalled()
+    expect(changed).not.toHaveBeenCalled()
+  })
+  it('a9_returned_catalogue_renders_every_rule_without_client_filtering', () => {
+    const item = sliceFixture.adversarial
+    for (const granted of [item.granted, sliceFixture.stageBearing.granted]) {
+      const { unmount } = render(<RulesAuthoringEditor {...props({ value: adversarialRule(), authority: { granted }, catalogue: adversarialCatalogue(), fieldBindings: [item.field], onCatalogueChange: vi.fn() })} />)
+      const listed = Array.from(screen.getByRole('list', { name: 'Rule catalogue' }).querySelectorAll('li')).map(entry => [entry.getAttribute('data-rule-id'), entry.childNodes[0].textContent])
+      expect(listed, granted.join(',')).toEqual(item.catalogue.map(rule => [rule.identity, rule.name]))
       unmount()
     }
   })
@@ -460,11 +519,12 @@ describe('Rules authoring React projection', () => {
     expect(screen.getByLabelText('Rule name')).toHaveValue('Rule B')
   })
   it('rules-auth-16: discarding a previewed draft for a catalogue rule leaves no stale preview or refusals', async () => {
-    const onOperation = async (request: RulesOperationRequest) => ({ requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, outcome: { kind: 'Value' as const, inputLabel: 'sample', clockUtc: '2026-06-30T00:00:00.0000000Z', value: 'stale' }, refusals: [{ code: 'rules.stale', pointer: '/draft' }] })
+    const onOperation = async (request: RulesOperationRequest) => ({ requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, outcome: { kind: 'Value' as const, inputLabel: 'sample', clockUtc: '2026-06-30T00:00:00.0000000Z', value: 'stale' }, refusal: { stage: 'author' as const, refusals: [{ code: 'rules.stale', pointer: '/draft' }] } })
     render(<RulesAuthoringEditor {...props({ value: { ...emptyRulesDraft(), identity: 'rule-a', expectedRevision: '1' }, onOperation, fieldBindings: [{ key: 'amount', label: 'Amount' }], catalogue: { rules: [{ ...emptyRulesDraft(), identity: 'rule-b', expectedRevision: '1', name: 'Rule B' }] }, onCatalogueChange: vi.fn() })} />)
     fireEvent.change(screen.getByLabelText('Rule name'), { target: { value: 'local' } })
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }))
     expect(await screen.findByText(/Value: stale/)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Refusals' })).toHaveAttribute('data-stage', 'author')
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Rule B' }))
     fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }))

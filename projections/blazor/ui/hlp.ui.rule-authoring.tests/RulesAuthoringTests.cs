@@ -690,12 +690,12 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.FindButton("Save draft").Click();
         var request = Assert.Single(requests);
         Assert.Equal(item.GetProperty("operation").GetString(), request.Operation);
-        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusals: refusals)));
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusal: new RulesRefusalEnvelope("author", refusals))));
 
         Assert.Equal(3, refusals.Length);
         var rendered = cut.FindAll("ul[aria-label='Refusals'] li");
         Assert.Equal(
-            refusals.Select(refusal => ((string?)refusal.Code, (string?)refusal.Pointer, $"{refusal.Code} at {refusal.Pointer}")).ToArray(),
+            refusals.Select(refusal => ((string?)refusal.Code, (string?)refusal.Pointer, $"author: {refusal.Code} at {refusal.Pointer}")).ToArray(),
             rendered.Select(entry => (entry.GetAttribute("data-code"), entry.GetAttribute("data-pointer"), entry.TextContent)).ToArray());
     }
 
@@ -714,7 +714,7 @@ public sealed class RulesAuthoringTests : BunitContext
             .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
         cut.FindButton("Save draft").Click();
         var request = Assert.Single(requests);
-        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, new("amount-rule", "2", "Draft"), new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "kept"), Refusals: refusals)));
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, new("amount-rule", "2", "Draft"), new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "kept"), Refusal: new RulesRefusalEnvelope("author", refusals))));
 
         // The host binds Value to what ValueChanged reported, as @bind-Value does.
         cut.Render(parameters => parameters.Add(component => component.Value, changes[^1]));
@@ -737,6 +737,109 @@ public sealed class RulesAuthoringTests : BunitContext
                 .Add(component => component.Authority, new RulesEditorAuthority(granted)));
             var enabled = cut.FindAll("[aria-label='Rule lifecycle'] button").Where(button => !button.HasAttribute("disabled")).Select(button => button.TextContent).ToArray();
             Assert.True(item.GetProperty("enabled").EnumerateArray().Select(name => name.GetString()!).SequenceEqual(enabled), $"{string.Join(",", granted)}: {string.Join(",", enabled)}");
+        }
+    }
+
+    // T-740 authority-and-refusal completion: DES-0014 C3, A5, A6 and A9, from the fixture shared with the React lane.
+    [Fact]
+    public void one_admitted_publish_control_publishes_exactly_once()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("publishOnce");
+        var requests = new List<RulesOperationRequest>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, RulesDraft.Empty with { Identity = "amount-rule", ExpectedRevision = "1" })
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.Authority, Granted(item))
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+        var live = cut.FindAll("[aria-label='Rule lifecycle'] button").Where(button => !button.HasAttribute("disabled")).Select(button => button.TextContent).ToArray();
+        Assert.Equal(Strings(item, "enabled"), live);
+
+        cut.FindButton(live[0]).Click();
+        Assert.Equal([item.GetProperty("operation").GetString()!], requests.Select(request => request.Operation).ToArray());
+        // Repeating the act on the same snapshot re-sends the same intent, so the producer publishes once.
+        cut.FindButton(live[0]).Click();
+        Assert.Equal([(item.GetProperty("operation").GetString(), requests[0].RequestId), (item.GetProperty("operation").GetString(), requests[0].RequestId)], requests.Select(request => ((string?)request.Operation, request.RequestId)).ToArray());
+    }
+
+    [Fact]
+    public void a5_stage_bearing_refusal_renders_its_stage_and_definition_link()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("stageBearing");
+        var envelope = item.GetProperty("refusal");
+        var refusal = new RulesRefusalEnvelope(envelope.GetProperty("stage").GetString()!, [.. envelope.GetProperty("refusals").EnumerateArray().Select(entry => new RulesRefusal(entry.GetProperty("code").GetString()!, entry.GetProperty("pointer").GetString()!, Read(entry, "target")))]);
+        var linked = new List<string>();
+        RenderFragment<string> definitionLink = target => builder => { linked.Add(target); builder.OpenElement(0, "a"); builder.AddAttribute(1, "href", "#definition"); builder.AddContent(2, target); builder.CloseElement(); };
+        var requests = new List<RulesOperationRequest>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, RulesDraft.Empty with { Identity = "amount-rule", ExpectedRevision = "1" })
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.Authority, Granted(item))
+            .Add(component => component.DefinitionLink, definitionLink)
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+        cut.FindButton("Publish").Click();
+        var request = Assert.Single(requests);
+        Assert.Equal(item.GetProperty("operation").GetString(), request.Operation);
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusal: refusal)));
+
+        var list = cut.Find("ul[aria-label='Refusals']");
+        Assert.Equal(envelope.GetProperty("stage").GetString(), list.GetAttribute("data-stage"));
+        var expected = item.GetProperty("expected").EnumerateArray().Select(entry => { var target = Read(entry, "definitionTarget"); var text = entry.GetProperty("text").GetString()!; return (code: Read(entry, "code"), pointer: Read(entry, "pointer"), target, text: target is null ? text : $"{text} {target}", link: target); }).ToArray();
+        Assert.Equal(expected, list.QuerySelectorAll("li").Select(entry => (entry.GetAttribute("data-code"), entry.GetAttribute("data-pointer"), entry.GetAttribute("data-target"), entry.TextContent, entry.QuerySelector("a")?.TextContent)).ToArray());
+        // An omitted target asks the host for no definition, so nothing hidden is fetched (DES-0014 C3).
+        Assert.Equal(expected.Where(entry => entry.target is not null).Select(entry => entry.target!).ToArray(), linked.Distinct().ToArray());
+    }
+
+    [Fact]
+    public void a6_deny_all_authority_with_full_rule_data_renders_read_only_with_no_live_control()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("adversarial");
+        var loaded = item.GetProperty("loaded");
+        var requests = new List<RulesOperationRequest>(); var catalogues = new List<RulesRuleCatalogue>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, AdversarialRule(item))
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.Authority, Granted(item))
+            .Add(component => component.FieldBindings, [AdversarialField(item)])
+            .Add(component => component.Catalogue, AdversarialCatalogue(item))
+            .Add(component => component.CatalogueChanged, EventCallback.Factory.Create<RulesRuleCatalogue>(this, catalogues.Add))
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+
+        Assert.True(cut.Find("form").HasAttribute("data-read-only"));
+        // The full rule data still renders.
+        Assert.Equal(Read(loaded, "name"), cut.Find("input[aria-label='Rule name']").GetAttribute("value"));
+        Assert.Equal(Read(loaded, "scopeTarget"), cut.Find("input[aria-label='Target']").GetAttribute("value"));
+        Assert.Equal(Read(loaded, "outputType"), cut.Find("select[aria-label='Rule action']").GetAttribute("value"));
+        Assert.Equal(Read(loaded, "identity"), cut.Find("output[aria-label='Rule identity']").TextContent);
+        Assert.Equal(Read(loaded, "expectedRevision"), cut.Find("output[aria-label='Expected revision']").TextContent);
+        cut.FindButton($"Edit {Read(item.GetProperty("catalogue")[2], "name")}");
+        var controls = cut.FindAll("input, select, textarea, button");
+        Assert.True(controls.Count > item.GetProperty("catalogue").GetArrayLength() + 4, controls.Count.ToString());
+        Assert.All(controls, control => Assert.True(control.HasAttribute("disabled") || control.Closest("fieldset[disabled]") is not null, control.OuterHtml));
+        cut.FindButton("Publish").Click();
+        Assert.Empty(requests);
+        Assert.Empty(catalogues);
+    }
+
+    [Fact]
+    public void a9_returned_catalogue_renders_every_rule_without_client_filtering()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("adversarial");
+        var expected = item.GetProperty("catalogue").EnumerateArray().Select(rule => (Read(rule, "identity"), Read(rule, "name"))).ToArray();
+        foreach (var granted in new[] { Granted(item), Granted(fixture.RootElement.GetProperty("stageBearing")) })
+        {
+            var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+                .Add(component => component.Value, AdversarialRule(item))
+                .Add(component => component.ExpressionContracts, Contracts)
+                .Add(component => component.Authority, granted)
+                .Add(component => component.FieldBindings, [AdversarialField(item)])
+                .Add(component => component.Catalogue, AdversarialCatalogue(item))
+                .Add(component => component.CatalogueChanged, EventCallback.Factory.Create<RulesRuleCatalogue>(this, _ => { })));
+            var listed = cut.Find("ul[aria-label='Rule catalogue']").QuerySelectorAll("li").Select(entry => (entry.GetAttribute("data-rule-id"), (string?)entry.ChildNodes[0].TextContent)).ToArray();
+            Assert.True(expected.SequenceEqual(listed), $"{string.Join(",", granted.Granted)}: {string.Join(",", listed)}");
         }
     }
 
@@ -822,8 +925,9 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.FindButton("Preview").Click();
         var request = requests[^1];
         cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation,
-            Outcome: new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "stale"), Refusals: [new RulesRefusal("rules.stale", "/draft")])));
+            Outcome: new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "stale"), Refusal: new RulesRefusalEnvelope("author", [new RulesRefusal("rules.stale", "/draft")]))));
         Assert.Contains("Value: stale", cut.Markup);
+        Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
 
         cut.FindButton("Edit Rule B").Click();
         cut.FindButton("Discard edits").Click();
@@ -855,6 +959,16 @@ public sealed class RulesAuthoringTests : BunitContext
         Assert.Equal("amount", cut.Find("input[aria-label='Target']").GetAttribute("value"));
     }
 
+    private static JsonDocument SliceFixture() => JsonDocument.Parse(File.ReadAllText(FindFixture("authority-and-refusal.json", "hlp.ui.rule-authoring")));
+    private static RulesEditorAuthority Granted(JsonElement item) => new(Strings(item, "granted"));
+    private static string[] Strings(JsonElement item, string name) => [.. item.GetProperty(name).EnumerateArray().Select(value => value.GetString()!)];
+    private static RulesFieldBinding AdversarialField(JsonElement item) => new(Read(item.GetProperty("field"), "key")!, Read(item.GetProperty("field"), "label")!);
+    private static RulesDraft AdversarialRule(JsonElement item)
+    {
+        var loaded = item.GetProperty("loaded"); var input = Read(loaded, "inputRef")!;
+        return RulesDraft.Empty with { Identity = Read(loaded, "identity")!, ExpectedRevision = Read(loaded, "expectedRevision")!, Name = Read(loaded, "name")!, Draft = new FormulaDraft { Scope = RuleScope.Field, ScopeTarget = Read(loaded, "scopeTarget")!, OutputType = Enum.Parse<RuleActionKind>(Read(loaded, "outputType")!), Inputs = [new(input, input, ColumnValueType.Number)], Expression = new FormulaExpr.Ref(input) } };
+    }
+    private static RulesRuleCatalogue AdversarialCatalogue(JsonElement item) => new([.. item.GetProperty("catalogue").EnumerateArray().Select(rule => Read(rule, "identity") == Read(item.GetProperty("loaded"), "identity") ? AdversarialRule(item) : RulesDraft.Empty with { Identity = Read(rule, "identity")!, ExpectedRevision = Read(rule, "expectedRevision")!, Name = Read(rule, "name")! })]);
     private static RulesEditorAuthority ReadAuthority(JsonElement item) => new([.. item.GetProperty("authority").GetProperty("granted").EnumerateArray().Select(permission => permission.GetString()!)]);
 
     private static readonly RulesExpressionContract[] Contracts = [new("rule", "typed value", "preview", [new("amount", "Amount", ColumnValueType.Number)])];

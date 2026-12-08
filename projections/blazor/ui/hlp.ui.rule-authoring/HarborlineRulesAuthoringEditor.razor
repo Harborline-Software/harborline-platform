@@ -50,7 +50,7 @@
 <form class="hl-rules-authoring" data-read-only="@(ReadOnly ? "" : null)" @onsubmit:preventDefault="true">
     @if (ReadOnly) { <fieldset class="hl-rules-authoring__read-only" disabled>@body</fieldset> } else { @body }
     <div role="group" aria-label="Rule lifecycle" class="hl-rules-authoring__actions"><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("save-draft")" OnClick="Save">Save draft</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("preview")" OnClick="Preview">Preview</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("publish")" OnClick="Publish">Publish</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("archive")" OnClick="Archive">Archive</HarborlineButton></div>
-    @if (_refusals.Count > 0) { <ul class="hl-rules-authoring__refusals" aria-label="Refusals">@foreach (var refusal in _refusals) { <li data-code="@refusal.Code" data-pointer="@refusal.Pointer">@refusal.Code at @refusal.Pointer</li> }</ul> }
+    @if (_refusal is { Refusals.Count: > 0 } envelope) { <ul class="hl-rules-authoring__refusals" aria-label="Refusals" data-stage="@envelope.Stage">@foreach (var refusal in envelope.Refusals) { <li data-code="@refusal.Code" data-pointer="@refusal.Pointer" data-target="@refusal.Target">@($"{envelope.Stage}: {refusal.Code} at {refusal.Pointer}")@if (refusal.Target is { } target && DefinitionLink is not null) { @(" ")@DefinitionLink(target) }</li> }</ul> }
     @if (_incoming is not null) { <aside role="alert">@_incomingReason<HarborlineButton ButtonType="ButtonType.Button" OnClick="Keep">Keep edits</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" OnClick="Discard">Discard edits</HarborlineButton></aside> }
     <aside class="hl-rules-authoring__preview" aria-live="polite"><h2>Preview (@(_outcome?.InputLabel ?? PreviewKind) input)</h2><p>@OutcomeText</p></aside>
 </form>
@@ -64,6 +64,8 @@
     [Parameter] public EventCallback<RulesDraft> ValueChanged { get; set; }
     [Parameter] public EventCallback<RulesOperationRequest> OperationRequested { get; set; }
     [Parameter] public RulesEditorAuthority? Authority { get; set; }
+    /// <summary>Renders the definition link for a refusal's target; the host derives the link (DES-0014 C3). Called only when a refusal carries a target.</summary>
+    [Parameter] public RenderFragment<string>? DefinitionLink { get; set; }
     /// <summary>Fields whose ordinary Rules can be authored through property checkboxes.</summary>
     [Parameter] public IReadOnlyList<RulesFieldBinding> FieldBindings { get; set; } = [];
     /// <summary>The host-supplied producer lineage result.</summary>
@@ -73,7 +75,7 @@
     /// <summary>Receives the replacement shared catalogue after a field-property control changes it.</summary>
     [Parameter] public EventCallback<RulesRuleCatalogue> CatalogueChanged { get; set; }
 
-    private RulesDraft Current = RulesDraft.Empty; private RulesDraft? _incoming; private string _incomingReason = ""; private IReadOnlyList<RulesRefusal> _refusals = []; private RulesOutcome? _outcome; private RulesOutcome? _lastOutcome; private string _revision = ""; private bool _dirty; private int _generation; private static int _intent;
+    private RulesDraft Current = RulesDraft.Empty; private RulesDraft? _incoming; private string _incomingReason = ""; private RulesRefusalEnvelope? _refusal; private RulesOutcome? _outcome; private RulesOutcome? _lastOutcome; private string _revision = ""; private bool _dirty; private int _generation; private static int _intent;
     private readonly Dictionary<string, string> _intentIds = new(StringComparer.Ordinal); private readonly HashSet<string> _outstanding = new(StringComparer.Ordinal);
     private FormulaDraft? Formula => Current.Draft as FormulaDraft; private DecisionTableDraft? Table => Current.Draft as DecisionTableDraft; private RulesExpressionContract? RuleContract => ExpressionContracts.FirstOrDefault(item => item.Site == "rule");
     private static readonly string[] CompareOperators = ["==", "!=", ">", ">=", "<", "<="];
@@ -83,9 +85,9 @@
     protected override async Task OnParametersSetAsync()
     {
         var key = RevisionKey(Value);
-        if (_revision != key) { if (_dirty) { _incoming = Value; _incomingReason = "Revision changed."; } else { Current = Value; _generation++; _outcome = null; _refusals = []; _outstanding.Clear(); _intentIds.Clear(); } _revision = key; }
+        if (_revision != key) { if (_dirty) { _incoming = Value; _incomingReason = "Revision changed."; } else { Current = Value; _generation++; _outcome = null; _refusal = null; _outstanding.Clear(); _intentIds.Clear(); } _revision = key; }
         if (Outcome is not null && !ReferenceEquals(Outcome, _lastOutcome)) { _lastOutcome = Outcome; if (Outcome.RequestId is null && _outstanding.Count == 0) _outcome = Outcome; else if (Matches(Outcome.RequestId, Outcome.Identity, Outcome.ExpectedRevision, Outcome.Generation)) { _outstanding.Remove(Outcome.RequestId!); foreach (var item in _intentIds.Where(item => item.Value == Outcome.RequestId).ToArray()) _intentIds.Remove(item.Key); _outcome = Outcome; } }
-        if (Response is not null && Matches(Response.RequestId, Response.Identity, Response.ExpectedRevision, Response.Generation)) { _outstanding.Remove(Response.RequestId); foreach (var item in _intentIds.Where(item => item.Value == Response.RequestId).ToArray()) _intentIds.Remove(item.Key); if (Response.Outcome is not null) _outcome = Response.Outcome; _refusals = Response.Refusals ?? []; if (Response.Authoritative is not null || Response.Materialization is not null) { var identity = Response.Authoritative?.Identity ?? Current.Identity; var binding = Response.Materialization?.Bindings.FirstOrDefault(item => item.DefinitionId == identity) ?? Response.Materialization?.Bindings.FirstOrDefault(); Current = Current with { Identity = identity, ExpectedRevision = Response.Authoritative?.Revision ?? Current.ExpectedRevision, Materialization = Response.Materialization ?? Current.Materialization, VersionSelection = binding is null ? Current.VersionSelection : "Pinned", PinnedVersionId = binding?.VersionId ?? Current.PinnedVersionId }; _dirty = false; _revision = RevisionKey(Current); await ValueChanged.InvokeAsync(Current); } }
+        if (Response is not null && Matches(Response.RequestId, Response.Identity, Response.ExpectedRevision, Response.Generation)) { _outstanding.Remove(Response.RequestId); foreach (var item in _intentIds.Where(item => item.Value == Response.RequestId).ToArray()) _intentIds.Remove(item.Key); if (Response.Outcome is not null) _outcome = Response.Outcome; _refusal = Response.Refusal; if (Response.Authoritative is not null || Response.Materialization is not null) { var identity = Response.Authoritative?.Identity ?? Current.Identity; var binding = Response.Materialization?.Bindings.FirstOrDefault(item => item.DefinitionId == identity) ?? Response.Materialization?.Bindings.FirstOrDefault(); Current = Current with { Identity = identity, ExpectedRevision = Response.Authoritative?.Revision ?? Current.ExpectedRevision, Materialization = Response.Materialization ?? Current.Materialization, VersionSelection = binding is null ? Current.VersionSelection : "Pinned", PinnedVersionId = binding?.VersionId ?? Current.PinnedVersionId }; _dirty = false; _revision = RevisionKey(Current); await ValueChanged.InvokeAsync(Current); } }
     }
 
     private static FormulaExpr.Literal EmptyLiteral() => new("", ColumnValueType.Text);
@@ -94,7 +96,7 @@
     private string OutcomeText { get { if (_outcome is null) return "No preview has run."; var subject = string.Join(" / ", new[] { _outcome.RuleName, _outcome.MemberName }.Where(value => !string.IsNullOrWhiteSpace(value))); var result = _outcome.Kind switch { "Value" => $"Value: {_outcome.Value}", "Validity" => $"Validity: {_outcome.Validity}", "Visibility" => $"Visibility: {_outcome.Visibility}", "Presentation" => $"Presentation: {_outcome.Presentation}", "Pending" => "Preview pending.", "Uncomputable" => $"Uncomputable: {_outcome.Code}", _ => $"Refused: {_outcome.Code}" }; return $"{(subject == "" ? "" : subject + ": ")}{result} ({_outcome.InputLabel} @ {_outcome.ClockUtc})"; } }
     // A dirty draft is never replaced silently: the catalogue rule waits behind the same Keep/Discard choice as a changed revision.
     private Task Edit(RulesDraft rule) { if (!_dirty) return Load(rule); _incoming = rule; _incomingReason = $"Editing {rule.Name} replaces unsaved edits."; return Task.CompletedTask; }
-    private async Task Change(RulesDraft value) { Current = value; _dirty = true; _generation++; _outcome = null; _refusals = []; await ValueChanged.InvokeAsync(value); }
+    private async Task Change(RulesDraft value) { Current = value; _dirty = true; _generation++; _outcome = null; _refusal = null; await ValueChanged.InvokeAsync(value); }
     private Task ChangeDraft(RuleDraft draft) => Change(Current with { Draft = draft });
     private Task ChangeName(ChangeEventArgs eventArgs) => Change(Current with { Name = eventArgs.Value?.ToString() ?? "" });
     private Task ChangeTarget(ChangeEventArgs eventArgs) => ChangeDraft(Current.Draft with { ScopeTarget = eventArgs.Value?.ToString() ?? "" });
@@ -165,10 +167,10 @@
     private async Task Promote(RulesDraft rule)
     {
         var loaded = rule.Identity == Current.Identity;
-        if (loaded && _dirty) { _refusals = [new("rule.promote.unsaved_edits", "/draft")]; return; }
+        if (loaded && _dirty) { _refusal = new("author", [new("rule.promote.unsaved_edits", "/draft")]); return; }
         var source = loaded ? Current : rule;
-        if (!IsFieldCheck(source.Draft)) { _refusals = [new("rule.promote.ineligible", "/draft")]; return; }
-        if (source.Draft is FormulaDraft formula && HasMissingCall(formula.Expression)) { _refusals = [new("rule.promote.missing_call", "/draft")]; return; }
+        if (!IsFieldCheck(source.Draft)) { _refusal = new("author", [new("rule.promote.ineligible", "/draft")]); return; }
+        if (source.Draft is FormulaDraft formula && HasMissingCall(formula.Expression)) { _refusal = new("author", [new("rule.promote.missing_call", "/draft")]); return; }
         var envelope = new RuleDefinitionEnvelope(rule.Identity, "", "", "", new System.Text.Json.Nodes.JsonObject(), [], null);
         var promoted = FieldRuleBindings.Promote(new RuleDefinitionDocument(envelope, source.Name, RuleDefinitionTier.JsonLogic, source.Draft));
         var next = source with { Draft = promoted.Draft };
@@ -187,6 +189,6 @@
     // Loading replaces the controls the author used to get here (T-730 Terra finding 5), so focus moves to the loaded rule's name.
     private ElementReference _nameInput; private bool _focusName;
     protected override async Task OnAfterRenderAsync(bool firstRender) { if (_focusName) { _focusName = false; await _nameInput.FocusAsync(); } }
-    private Task Load(RulesDraft value) { _focusName = true; Current = value; _incoming = null; _dirty = false; _generation++; _outcome = null; _refusals = []; _outstanding.Clear(); _intentIds.Clear(); _revision = RevisionKey(value); return ValueChanged.InvokeAsync(value); }
+    private Task Load(RulesDraft value) { _focusName = true; Current = value; _incoming = null; _dirty = false; _generation++; _outcome = null; _refusal = null; _outstanding.Clear(); _intentIds.Clear(); _revision = RevisionKey(value); return ValueChanged.InvokeAsync(value); }
     private sealed record FieldCheckbox(string Id, string Label, RuleActionKind Action, string Value);
 }
