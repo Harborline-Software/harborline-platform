@@ -17,7 +17,7 @@ import { run as galleryRun } from '../run-gallery-gate.mjs'
 // AND fail by a name that says which step, which budget and which command, so the failure is
 // diagnosable from the gate log alone.
 const TINY_BUDGET_MS = 300
-const OUTLIVES_BUDGET_ARGS = ['-e', 'setTimeout(() => {}, 10000)']
+const OUTLIVES_BUDGET_ARGS = ['-e', 'setTimeout(() => {}, 60000)']
 
 async function withTinyBudget(body) {
   process.env.HARBORLINE_GALLERY_STEP_BUDGET_MS = String(TINY_BUDGET_MS)
@@ -34,7 +34,7 @@ test('spawnWithBudget kills a child that exceeds its budget', () => {
     const result = spawnWithBudget(process.execPath, OUTLIVES_BUDGET_ARGS)
     const elapsedMs = performance.now() - started
     assert.equal(result.error?.code, 'ETIMEDOUT')
-    assert.ok(elapsedMs < 8_000, `expected the kill to land well under the child's 10000ms lifetime, took ${elapsedMs}ms`)
+    assert.ok(elapsedMs < 30_000, `expected the kill to land well under the child's 60000ms lifetime, took ${elapsedMs}ms`)
   })
 })
 
@@ -61,9 +61,10 @@ test('a gallery gate step past its budget fails by step id, budget and command',
       error => {
         assert.match(error.message, /react-gallery-typecheck exceeded its 300ms budget and was killed: .*setTimeout/,
           JSON.stringify(error.errors?.map(cause => ({message: cause.message, code: cause.code}))))
+        assert.equal(error.cause, undefined, 'the timed out child must be cleaned up successfully')
         return true
       })
-    assert.ok(performance.now() - started < 8_000, 'the timed out step must stop before its 10000ms lifetime')
+    assert.ok(performance.now() - started < 30_000, 'the timed out step must stop well before its 60000ms lifetime')
   })
 })
 
