@@ -1,17 +1,34 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AppShellRev7 } from '../AppShellRev7'
 import fixture from '../../../../../../../conformance/hlp.ui.app-shell/rev7/geometry-cases.json'
 import { REV7_PANE_ORDER, REV7_SHELL_BUDGETS, resolveRev7ShellGeometry, validateRev7ShellId } from '../shell-layout-state'
 
+function semanticMains(container: Element) {
+  return Array.from(container.querySelectorAll('main, [role]')).filter(element => {
+    const role = element.getAttribute('role')?.trim().split(/\s+/)[0]
+    return role ? role === 'main' : element.tagName === 'MAIN'
+  })
+}
+
 describe('hlp.ui.app-shell rev7', () => {
   it('owns the only main landmark with and without page content', () => {
-    const { container, rerender } = render(<AppShellRev7 shellId="s" main={<div dangerouslySetInnerHTML={{ __html: fixture.mainContent }} />} />)
-    const mains = () => container.querySelectorAll('main:not([role]), [role~=main]')
+    const panes = { navigation: <span>Navigation</span>, banner: <span>Banner</span>, infobar: <span>Infobar</span>,
+      startSidebar: <span>Start</span>, endSidebar: <span>End sidebar</span>, endPanel: <span>End panel</span>, bottomPanel: <span>Bottom</span> }
+    const { container, rerender } = render(<AppShellRev7 shellId="s" {...panes} main={<div dangerouslySetInnerHTML={{ __html: fixture.mainContent }} />} />)
+    const mains = () => semanticMains(container)
     expect(mains()).toHaveLength(1)
+    expect(within(container).queryAllByRole('main')).toHaveLength(1)
     expect(mains()[0].querySelector('article h1')?.textContent).toBe('Work orders')
-    rerender(<AppShellRev7 shellId="s" />)
+    rerender(<AppShellRev7 shellId="s" {...panes} />)
     expect(mains()).toHaveLength(1)
+    expect(within(container).queryAllByRole('main')).toHaveLength(1)
+    expect(container.querySelector('article')).toBeNull()
+  })
+
+  it('counts an empty role on main and only the first role token', () => {
+    const { container } = render(<div><main role="" /><div role="region main" /><div role="main region" /></div>)
+    expect(semanticMains(container)).toHaveLength(2)
   })
 
   it('enforces app-shell-id-required for invalid shellId values', () => {
