@@ -27,7 +27,7 @@
     "projections/dotnet/blocks/hlp.blocks.calendar/Models/SharedCalendar.cs": "6c527dd41f00795d9345db169b6f3bfb7cf3889247809fb91a4d03261577b518",
     "projections/dotnet/blocks/hlp.blocks.calendar/Models/SharedCalendarId.cs": "5194f8bd917c0f0563f1d7acccc1da6994c7c2e097b49c1ad9f32010a59332b4",
     "projections/dotnet/blocks/hlp.blocks.calendar/Models/ViewerFreeBusyResult.cs": "f1ec71c08abeb80f45f227ecb65ea7ae963bef36510eb76e92cf898898978608",
-    "projections/dotnet/blocks/hlp.blocks.calendar/README.md": "7ef1c11d315af6693989da50f0691877bf4454ecb8baab49e3f8a1671b96894f",
+    "projections/dotnet/blocks/hlp.blocks.calendar/README.md": "bce9f159dcdd0229a92892eae5d382ba023c4c219fc51c32c8b0f7cc2c8804a6",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/AvailabilityExpansionService.cs": "188405786df7a7279dd004a125a52fa29c1150918c43f1f340dd6009c061e5e1",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/BookingOutcome.cs": "b7e3010dd58a92fa7871108c952c8188801b05c499740fa72c97a566a151c4fe",
     "projections/dotnet/blocks/hlp.blocks.calendar/Services/BookingService.cs": "333e9a87be0e958fa48d9ab487c8aa333762b777ac39a3da7ada9f4e8631ada6",
