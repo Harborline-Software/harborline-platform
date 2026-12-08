@@ -556,9 +556,11 @@ an accepted command's submitter, with its worker as `Executor`; for a direct wri
 creation gate, bind and validate path unchanged. After the row is bound to its publication, the participant's
 `StageAsync(row)` runs inside the open execution, before the record's own operation, record and audit are staged; it joins
 with `KernelTransactionBoundary.JoinAsync`. The participant's `CommitAsync` wraps the host's one commit and publishes its own
-state only when that commit created the record. An exception from either call rolls everything back and propagates, so a
-participant failure before the host commit leaves no record, operation or audit, and the operation id stays first-seen. A participant must not fail after the host commit: a post-commit exception cannot roll back a committed row, and the operation is no longer first-seen. A replay settles from the
-stored operation and never reaches the participant. `CreateAsync`, accepted-command and reaction keys are unchanged.
+state only when that commit created the record. An exception before the host commit rolls back the staged write; a participant
+refusal first rechecks the scoped receipt and can settle a concurrent replay. A participant must not fail after the host commit:
+a post-commit exception cannot roll back a committed row. A receipt found at the initial lookup avoids the participant, while
+an overlapping replay can reach it. The origin-scoped overload isolates joined operations from direct-create receipts.
+`CreateAsync`, accepted-command and reaction keys are unchanged.
 
 **The sealed Allocation.** The seed's ck-2 member `platform.definition-type.allocation` declares its Records type,
 `recordTypeId` `platform.allocation`, and its seven `booking-ck-16` members in DES order (ADR-0196 decision 1):

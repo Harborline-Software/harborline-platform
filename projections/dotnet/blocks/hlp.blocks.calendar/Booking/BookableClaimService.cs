@@ -129,6 +129,9 @@ public sealed class BookableClaimService
         ArgumentNullException.ThrowIfNull(bookable);
         ArgumentNullException.ThrowIfNull(resources);
 
+        if (claim.Bookable.Key.Tenant != tenantId.Value || claim.Bookable.Key.Kind != DefinitionKind.Bookables)
+            return BookableClaimOutcome.Refused(BookableClaimCodes.RequirementUnresolved);
+
         var required = new List<BookableClaimResource>(bookable.Requires.Count);
         foreach (var name in bookable.Requires)
         {
@@ -212,6 +215,7 @@ public sealed class BookableClaimService
             // An epoch moved: nothing was written. Re-read; a claim that lost the last place is refused
             // CapacityExhausted on the next pass.
         }
+        // A concurrent duplicate may have committed after our last lookup; retrying the same operation id can replay it.
         return BookableClaimOutcome.Refused(BookableClaimCodes.Contended) with { Candidates = candidates };
     }
 

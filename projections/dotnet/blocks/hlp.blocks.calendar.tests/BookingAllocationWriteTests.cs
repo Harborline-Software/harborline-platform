@@ -49,13 +49,46 @@ public sealed class BookingAllocationWriteTests
             "learner.7");
 
     [Fact]
+    public async Task A_plain_records_create_does_not_satisfy_a_booking_replay()
+    {
+        var (pipeline, events, claims) = await SutAsync();
+        var body = new BookingAllocation("induction", "induction@1.0.0", "learner.7", TimeInterval.Of(Utc(10), Utc(11)),
+            BookingAllocationRecord.Confirmed, ["asset:asset-room", "asset:asset-seats"], null);
+        var direct = await pipeline.Records.CreateAsync(new("acme", ActorId),
+            new("platform.allocation", "shared-op", BookingAllocationRecord.ToBody(body)));
+        Assert.NotNull(direct.Receipt);
+        var first = await claims.Claim(Acme, Write("shared-op"), Induction, All, Utc(10), Utc(11));
+        Assert.True(first.Claimed);
+        Assert.False(first.Replayed);
+        Assert.NotEqual(direct.Receipt!.RecordId, first.Allocation!.RecordId);
+        Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+        var retry = await claims.Claim(Acme, Write("shared-op"), Induction, All, Utc(10), Utc(11));
+        Assert.True(retry.Replayed);
+        Assert.Equal(first.Allocation.RecordId, retry.Allocation!.RecordId);
+        Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+    }
+
+    [Theory]
+    [InlineData("globex", DefinitionKind.Bookables)]
+    [InlineData("acme", DefinitionKind.Resources)]
+    public async Task A_claim_refuses_a_bookable_binding_from_another_tenant_or_kind(string tenant, DefinitionKind kind)
+    {
+        var (pipeline, events, claims) = await SutAsync();
+        var claim = new BookingClaimWrite("bad-binding", new(new(tenant, kind, "induction"), "induction@1.0.0"), "learner.7");
+        var outcome = await claims.Claim(Acme, claim, Induction, All, Utc(10), Utc(11));
+        Assert.Equal("booking.claim.requirement_unresolved", outcome.Refusal);
+        Assert.Empty(await events.ListAsync(Acme));
+        Assert.Empty(await RowsAsync(pipeline.Reopen(), Acme));
+    }
+
+    [Fact]
     [Trait("Holds", "booking-ck-16")]
     [Trait("Holds", "ADR-0196")]
     public async Task One_claim_commits_one_attributed_allocation_with_the_pinned_version_and_all_occupancy()
     {
         var (pipeline, events, claims) = await SutAsync();
 
-        var outcome = await claims.Claim(Acme, Write("claim-1"), Induction, All, Utc(10), Utc(11));
+        var outcome = await claims.Claim(Acme, Write("claim:1"), Induction, All, Utc(10), Utc(11));
 
         Assert.True(outcome.Claimed);
         Assert.False(outcome.Replayed);
@@ -63,7 +96,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Equal(("platform.allocation", "1.0.0"), (outcome.Allocation!.RecordTypeId, outcome.Allocation.Version));
         var reopened = pipeline.Reopen();
         var row = Assert.Single(await RowsAsync(reopened, Acme));
-        Assert.Equal((ActorId, "claim-1", outcome.Allocation.RecordId), (row.ActorId, row.OperationId, row.RecordId));
+        Assert.Equal((ActorId, "claim:1", outcome.Allocation.RecordId), (row.ActorId, row.OperationId, row.RecordId));
         // The stored body is the Records row contract's: members in ordinal key order (RecordWriteRow.Body). The DES member
         // order is the type's field order, asserted where the type is declared.
         Assert.Equal(JsonNode.Parse("""
@@ -77,7 +110,7 @@ public sealed class BookingAllocationWriteTests
         // The occupancy joined the record's execution: its evidence names the record and the record's operation.
         var evidence = Assert.Single(await events.OccupancyEvidenceAsync(Acme));
         Assert.Equal($"booking-occupancy:{outcome.Allocation.RecordId}", evidence.Operation.CommandId);
-        Assert.Equal("booking-occupancy:4:acme36:7a6f3c2e-0000-4000-8000-0000000000077:claim-1", evidence.Operation.IdempotencyKey);
+        Assert.Equal("booking-occupancy:4:acme36:7a6f3c2e-0000-4000-8000-0000000000077:claim:1", evidence.Operation.IdempotencyKey);
         Assert.Equal(ActorId, evidence.Audit.ActorId);
         Assert.Equal(outcome.Events.Select(e => e.Id.Value).Order(), evidence.EventIds.Order());
         var payload = JsonNode.Parse(evidence.Audit.Payload.Span)!.AsObject();
@@ -99,7 +132,7 @@ public sealed class BookingAllocationWriteTests
             {
                 var reopened = pipeline.Reopen();
                 seen.Add($"records:{(await reopened.ReadCommittedAsync("acme", 0)).Count}");
-                seen.Add($"operation:{(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, "claim-visible")) is null ? "absent" : "present")}");
+                seen.Add($"operation:{(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, "claim-visible") { Origin = "booking-allocation" }) is null ? "absent" : "present")}");
                 seen.Add($"events:{(await events.ListAsync(Acme)).Count}");
                 seen.Add($"epoch:{await events.GetCapacityEpochAsync(Acme, RoomRef)}");
             },
@@ -508,7 +541,7 @@ public sealed class BookingAllocationWriteTests
     {
         var reopened = pipeline.Reopen();
         Assert.Empty(await reopened.ReadCommittedAsync("acme", 0));
-        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId)));
+        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId) { Origin = "booking-allocation" }));
         Assert.Equal(expectedEvents.Order(), (await events.ListAsync(Acme)).Select(e => e.Id.Value).Order());
         Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
     }

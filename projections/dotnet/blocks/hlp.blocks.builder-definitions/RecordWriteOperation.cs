@@ -1081,6 +1081,15 @@ public sealed partial class RecordWriteOperation
         return CreateKeyedAsync(scope, request, null, true, null, null, participant, cancellationToken);
     }
 
+    /// <summary>Creates with a joined participant in a distinct operation-origin scope.</summary>
+    public ValueTask<RecordWriteOutcome> CreateJoinedAsync(RecordWriteScope scope, RecordCreateRequest request,
+        IRecordWriteParticipant participant, string operationOrigin, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(participant);
+        ArgumentException.ThrowIfNullOrWhiteSpace(operationOrigin);
+        return CreateKeyedAsync(scope, request, operationOrigin, true, null, null, participant, cancellationToken);
+    }
+
     // A principal's direct create; a reaction's carries its reaction key as the operation key's origin, and is bound only when
     // it acts as its source event's principal and executor.
     private async ValueTask<RecordWriteOutcome> CreateKeyedAsync(RecordWriteScope scope, RecordCreateRequest request, string? origin,

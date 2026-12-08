@@ -174,6 +174,7 @@ public sealed partial class BookingAllocationWrite
                 new RecordWriteScope(tenantId.Value, claimedBy.ToString("D")),
                 new RecordCreateRequest(BookingAllocationRecord.RecordTypeId, operationId, BookingAllocationRecord.ToBody(allocation)),
                 participant,
+                "booking-allocation",
                 ct).ConfigureAwait(false);
         }
         catch (CapacityEpochMovedException)
