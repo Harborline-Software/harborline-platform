@@ -49,13 +49,46 @@ public sealed class BookingAllocationWriteTests
             "learner.7");
 
     [Fact]
+    public async Task A_plain_records_create_does_not_satisfy_a_booking_replay()
+    {
+        var (pipeline, events, claims) = await SutAsync();
+        var body = new BookingAllocation("induction", "induction@1.0.0", "learner.7", TimeInterval.Of(Utc(10), Utc(11)),
+            BookingAllocationRecord.Confirmed, ["asset:asset-room", "asset:asset-seats"], null);
+        var direct = await pipeline.Records.CreateAsync(new("acme", ActorId),
+            new("platform.allocation", "shared-op", BookingAllocationRecord.ToBody(body)));
+        Assert.NotNull(direct.Receipt);
+        var first = await claims.Claim(Acme, Write("shared-op"), Induction, All, Utc(10), Utc(11));
+        Assert.True(first.Claimed);
+        Assert.False(first.Replayed);
+        Assert.NotEqual(direct.Receipt!.RecordId, first.Allocation!.RecordId);
+        Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+        var retry = await claims.Claim(Acme, Write("shared-op"), Induction, All, Utc(10), Utc(11));
+        Assert.True(retry.Replayed);
+        Assert.Equal(first.Allocation.RecordId, retry.Allocation!.RecordId);
+        Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+    }
+
+    [Theory]
+    [InlineData("globex", DefinitionKind.Bookables)]
+    [InlineData("acme", DefinitionKind.Resources)]
+    public async Task A_claim_refuses_a_bookable_binding_from_another_tenant_or_kind(string tenant, DefinitionKind kind)
+    {
+        var (pipeline, events, claims) = await SutAsync();
+        var claim = new BookingClaimWrite("bad-binding", new(new(tenant, kind, "induction"), "induction@1.0.0"), "learner.7");
+        var outcome = await claims.Claim(Acme, claim, Induction, All, Utc(10), Utc(11));
+        Assert.Equal("booking.claim.requirement_unresolved", outcome.Refusal);
+        Assert.Empty(await events.ListAsync(Acme));
+        Assert.Empty(await RowsAsync(pipeline.Reopen(), Acme));
+    }
+
+    [Fact]
     [Trait("Holds", "booking-ck-16")]
     [Trait("Holds", "ADR-0196")]
     public async Task One_claim_commits_one_attributed_allocation_with_the_pinned_version_and_all_occupancy()
     {
         var (pipeline, events, claims) = await SutAsync();
 
-        var outcome = await claims.Claim(Acme, Write("claim-1"), Induction, All, Utc(10), Utc(11));
+        var outcome = await claims.Claim(Acme, Write("claim:1"), Induction, All, Utc(10), Utc(11));
 
         Assert.True(outcome.Claimed);
         Assert.False(outcome.Replayed);
@@ -63,7 +96,7 @@ public sealed class BookingAllocationWriteTests
         Assert.Equal(("platform.allocation", "1.0.0"), (outcome.Allocation!.RecordTypeId, outcome.Allocation.Version));
         var reopened = pipeline.Reopen();
         var row = Assert.Single(await RowsAsync(reopened, Acme));
-        Assert.Equal((ActorId, "claim-1", outcome.Allocation.RecordId), (row.ActorId, row.OperationId, row.RecordId));
+        Assert.Equal((ActorId, "claim:1", outcome.Allocation.RecordId), (row.ActorId, row.OperationId, row.RecordId));
         // The stored body is the Records row contract's: members in ordinal key order (RecordWriteRow.Body). The DES member
         // order is the type's field order, asserted where the type is declared.
         Assert.Equal(JsonNode.Parse("""
@@ -77,7 +110,7 @@ public sealed class BookingAllocationWriteTests
         // The occupancy joined the record's execution: its evidence names the record and the record's operation.
         var evidence = Assert.Single(await events.OccupancyEvidenceAsync(Acme));
         Assert.Equal($"booking-occupancy:{outcome.Allocation.RecordId}", evidence.Operation.CommandId);
-        Assert.Equal($"booking-occupancy:acme:{ActorId}:claim-1", evidence.Operation.IdempotencyKey);
+        Assert.Equal("booking-occupancy:4:acme36:7a6f3c2e-0000-4000-8000-0000000000077:claim:1", evidence.Operation.IdempotencyKey);
         Assert.Equal(ActorId, evidence.Audit.ActorId);
         Assert.Equal(outcome.Events.Select(e => e.Id.Value).Order(), evidence.EventIds.Order());
         var payload = JsonNode.Parse(evidence.Audit.Payload.Span)!.AsObject();
@@ -99,7 +132,7 @@ public sealed class BookingAllocationWriteTests
             {
                 var reopened = pipeline.Reopen();
                 seen.Add($"records:{(await reopened.ReadCommittedAsync("acme", 0)).Count}");
-                seen.Add($"operation:{(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, "claim-visible")) is null ? "absent" : "present")}");
+                seen.Add($"operation:{(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, "claim-visible") { Origin = BookingAllocationWrite.OperationOrigin }) is null ? "absent" : "present")}");
                 seen.Add($"events:{(await events.ListAsync(Acme)).Count}");
                 seen.Add($"epoch:{await events.GetCapacityEpochAsync(Acme, RoomRef)}");
             },
@@ -272,6 +305,20 @@ public sealed class BookingAllocationWriteTests
         await AssertNothingPublishedAsync(pipeline, events, "claim-denied", expectedEvents: []);
     }
 
+    [Fact]
+    public async Task A_denied_claim_does_not_read_a_full_window()
+    {
+        var events = new InMemoryCalendarEventStore();
+        await events.SaveAsync(Occupying(RoomRef, Utc(10), Utc(11)));
+        var runtime = new CountingAvailability(await RuntimeAsync(events));
+        var pipeline = AllocationPipeline.Create(allow: false);
+        var outcome = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("denied-full"), Induction, All, Utc(10), Utc(11));
+        Assert.Equal(BookableClaimCodes.AllocationRefused, outcome.Refusal);
+        Assert.Equal("authorize", outcome.AllocationRefusal!.Stage);
+        Assert.Equal(0, runtime.Reads);
+    }
+
     [Theory]
     [Trait("Holds", "records-eng-28")]
     [InlineData("", "acme", "records.write.operation_id_invalid")]
@@ -314,6 +361,93 @@ public sealed class BookingAllocationWriteTests
         Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
         Assert.Equal(2, (await events.ListAsync(Acme)).Count);
         Assert.Single(await events.OccupancyEvidenceAsync(Acme));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-run-3")]
+    public async Task Overlapping_duplicate_replays_after_the_original_fills_capacity()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedAvailability(runtime);
+        var duplicate = pipeline.Claims(delayed, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("overlap"), Induction, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var first = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("overlap"), Induction, All, Utc(10), Utc(11));
+        Assert.True(first.Claimed);
+        delayed.Release.TrySetResult();
+        var replay = await duplicate.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(replay.Claimed, $"Expected replay, got {replay.Refusal}");
+        Assert.True(replay.Replayed);
+        Assert.Equal(first.Allocation!.RecordId, replay.Allocation!.RecordId);
+        Assert.Empty(replay.Events);
+        Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
+        Assert.Equal(2, (await events.ListAsync(Acme)).Count);
+        Assert.Single(await events.OccupancyEvidenceAsync(Acme));
+    }
+
+    [Fact]
+    public async Task A_duplicate_that_reaches_commit_does_not_publish_a_second_occupancy()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedEpochStore(events);
+        var duplicate = pipeline.Claims(runtime, delayed, new FixedRequester(Actor), events)
+            .Claim(Acme, Write("pool-replay", bookable: "seat"), SeatOnly, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var first = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("pool-replay", bookable: "seat"), SeatOnly, All, Utc(10), Utc(11));
+        Assert.True(first.Claimed);
+        delayed.Release.TrySetResult();
+        var replay = await duplicate.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.True(replay.Claimed);
+        Assert.True(replay.Replayed);
+        Assert.Equal(first.Allocation!.RecordId, replay.Allocation!.RecordId);
+        Assert.Single(await events.ListAsync(Acme));
+        Assert.Single(await events.OccupancyEvidenceAsync(Acme));
+    }
+
+    [Fact]
+    public async Task A_different_intent_cannot_replay_after_capacity_is_filled()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedAvailability(runtime);
+        var losing = pipeline.Claims(delayed, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("intent-scope") with { SubjectId = "different-subject" }, Induction, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var winner = await pipeline.Claims(runtime, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("intent-scope"), Induction, All, Utc(10), Utc(11));
+        Assert.True(winner.Claimed);
+        delayed.Release.TrySetResult();
+        var refusal = await losing.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(refusal.Claimed);
+        Assert.Null(refusal.Allocation);
+        Assert.Equal("records.write.replay_conflict", refusal.AllocationRefusal!.Code);
+    }
+
+    [Fact]
+    public async Task A_different_actor_cannot_replay_a_committed_operation_after_capacity_is_filled()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var delayed = new DelayedAvailability(runtime);
+        var losing = pipeline.Claims(delayed, events, new FixedRequester(Actor))
+            .Claim(Acme, Write("actor-scope"), Induction, All, Utc(10), Utc(11));
+        await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var winner = await pipeline.Claims(runtime, events, new FixedRequester(Guid.NewGuid()))
+            .Claim(Acme, Write("actor-scope"), Induction, All, Utc(10), Utc(11));
+        Assert.True(winner.Claimed);
+        delayed.Release.TrySetResult();
+        var refusal = await losing.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.False(refusal.Claimed);
+        Assert.Null(refusal.Allocation);
+        Assert.Equal("booking.claim.capacity_exhausted", refusal.Refusal);
     }
 
     [Fact]
@@ -361,6 +495,8 @@ public sealed class BookingAllocationWriteTests
     [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed"}""")]
     [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[null]}""")]
     [InlineData("""{"bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":{},"subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T11:00:00.0000000+00:00/2026-03-04T10:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
     public void A_malformed_allocation_body_is_refused_as_a_format_error(string body)
         => Assert.Throws<FormatException>(() => BookingAllocationRecord.FromBody(JsonNode.Parse(body)!.AsObject()));
 
@@ -405,7 +541,7 @@ public sealed class BookingAllocationWriteTests
     {
         var reopened = pipeline.Reopen();
         Assert.Empty(await reopened.ReadCommittedAsync("acme", 0));
-        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId)));
+        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId) { Origin = BookingAllocationWrite.OperationOrigin }));
         Assert.Equal(expectedEvents.Order(), (await events.ListAsync(Acme)).Select(e => e.Id.Value).Order());
         Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
     }
@@ -429,6 +565,49 @@ public sealed class BookingAllocationWriteTests
             occupancy: Occupancy.Bookable, padding: EventPadding.None);
         ev.SetResource(resource, Guid.Parse("00000000-0000-4000-8000-0000000000c0"), ParticipationStatus.Confirmed);
         return ev;
+    }
+}
+
+internal sealed class CountingAvailability(IAvailabilityRuntime inner) : IAvailabilityRuntime
+{
+    public int Reads { get; private set; }
+    public Task<AvailabilityAnswer> Read(TenantId tenantId, AvailabilityRequest request, CancellationToken ct = default)
+    {
+        Reads++;
+        return inner.Read(tenantId, request, ct);
+    }
+}
+
+internal sealed class DelayedEpochStore(ICalendarEventStore inner) : ICalendarEventStore
+{
+    public TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public async Task<long> GetCapacityEpochAsync(TenantId tenant, ParticipantRef resource, CancellationToken ct = default)
+    {
+        Arrived.TrySetResult();
+        await Release.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        return await inner.GetCapacityEpochAsync(tenant, resource, ct);
+    }
+    public Task SaveAsync(CalendarEvent e, CancellationToken ct = default) => inner.SaveAsync(e, ct);
+    public Task<CalendarEvent?> GetAsync(TenantId tenant, CalendarEventId id, CancellationToken ct = default) => inner.GetAsync(tenant, id, ct);
+    public Task<IReadOnlyList<CalendarEvent>> ListAsync(TenantId tenant, CancellationToken ct = default) => inner.ListAsync(tenant, ct);
+    public Task<bool> RemoveAsync(TenantId tenant, CalendarEventId id, CancellationToken ct = default) => inner.RemoveAsync(tenant, id, ct);
+    public Task<bool> SaveIfCapacityUnchangedAsync(CalendarEvent e, ParticipantRef resource, long epoch, CancellationToken ct = default)
+        => inner.SaveIfCapacityUnchangedAsync(e, resource, epoch, ct);
+    public Task<bool> SaveAllIfCapacityUnchangedAsync(TenantId tenant, IReadOnlyList<CalendarEvent> events, IReadOnlyDictionary<ParticipantRef, long> epochs, CancellationToken ct = default)
+        => inner.SaveAllIfCapacityUnchangedAsync(tenant, events, epochs, ct);
+}
+
+internal sealed class DelayedAvailability(IAvailabilityRuntime inner) : IAvailabilityRuntime
+{
+    public TaskCompletionSource Arrived { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public async Task<AvailabilityAnswer> Read(TenantId tenantId, AvailabilityRequest request, CancellationToken ct = default)
+    {
+        Arrived.TrySetResult();
+        await Release.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        return await inner.Read(tenantId, request, ct);
     }
 }
 
@@ -486,12 +665,12 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
             => inner.StageAuditAsync(audit, cancellationToken);
 
         public async ValueTask<TResult> CommitAsync<TResult>(
-            Func<CancellationToken, ValueTask<TResult>> commit, Func<TResult, bool> publish, CancellationToken cancellationToken = default)
+            Func<CancellationToken, ValueTask<OccupancyCommit<TResult>>> commit, CancellationToken cancellationToken = default)
         {
             if (owner.BeforeCommit is { } before) await before(attempt);
             try
             {
-                return await inner.CommitAsync(owner.FailAt == "records-commit" ? Unwritable : Observed, publish, cancellationToken);
+                return await inner.CommitAsync<TResult>(owner.FailAt == "records-commit" ? Unwritable : Observed, cancellationToken);
             }
             catch (CapacityEpochMovedException)
             {
@@ -499,14 +678,14 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
                 throw;
             }
 
-            async ValueTask<TResult> Observed(CancellationToken ct)
+            async ValueTask<OccupancyCommit<TResult>> Observed(CancellationToken ct)
             {
                 var result = await commit(ct);
                 if (owner.AfterRecordsCommit is { } after) await after();
                 return result;
             }
 
-            async ValueTask<TResult> Unwritable(CancellationToken ct)
+            async ValueTask<OccupancyCommit<TResult>> Unwritable(CancellationToken ct)
             {
                 var journal = owner.Journal ?? throw new InvalidOperationException("A records-commit failure needs the journal path.");
                 if (File.Exists(journal)) throw new InvalidOperationException("The journal already exists; this fault would destroy it.");

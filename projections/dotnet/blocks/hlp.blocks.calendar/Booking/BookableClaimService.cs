@@ -19,7 +19,7 @@ public static class BookableClaimCodes
 {
     /// <summary>The window is not a positive exact whole-minute duration declared by the Bookable, or the availability runtime refuses the window.</summary>
     public const string WindowInvalid = "booking.claim.window_invalid";
-    /// <summary>A Resource the Bookable requires has no resolved supplier, or it requires none.</summary>
+    /// <summary>The Bookable binding has a different tenant or kind, a required Resource has no resolved supplier, or the Bookable requires none.</summary>
     public const string RequirementUnresolved = "booking.claim.requirement_unresolved";
     /// <summary>No authenticated requester could be resolved.</summary>
     public const string NoRequester = "booking.claim.no_requester";
@@ -29,13 +29,13 @@ public static class BookableClaimCodes
     public const string CapacityExhausted = "booking.claim.capacity_exhausted";
     /// <summary>Every attempt lost a capacity epoch to a concurrent write; nothing was written.</summary>
     public const string Contended = "booking.claim.contended";
-    /// <summary>The Records write refused the claim's Allocation; nothing was written. The refusal is on the outcome.</summary>
+    /// <summary>The Records write refused the claim's Allocation. An unreadable receipt may follow a committed write; retry the same operation id. The refusal is on the outcome.</summary>
     public const string AllocationRefused = "booking.claim.allocation_refused";
 }
 
 /// <summary>
 /// The events a claim committed, one per required Resource, and the Allocation that committed with them; or the refusal
-/// and nothing written. A replayed claim carries the first claim's Allocation and no events.
+/// and, except for an unreadable receipt after commit, nothing written. A replayed claim carries the first claim's Allocation and no events.
 /// </summary>
 public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, string? Refusal)
 {
@@ -76,7 +76,8 @@ public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, s
 /// Allocation through <see cref="BookingAllocationWrite"/>, with the occupancy joined to its execution
 /// (ADR-0195). Inside it, every Resource's capacity epoch is read before the capacity read, and the events
 /// commit with the record only if no epoch moved: otherwise nothing is written and the claim re-reads
-/// (<c>booking-eng-24</c>, ADR 0095 ruling 8). A refused or replayed Allocation reads no capacity.
+/// (<c>booking-eng-24</c>, ADR 0095 ruling 8). Authorization and initial receipt replay precede capacity reads;
+/// an overlapping replay may reach capacity planning before settling.
 /// </para>
 /// <para>
 /// <b>The revision is pinned.</b> The Allocation records the Bookable revision the caller read
@@ -127,6 +128,9 @@ public sealed class BookableClaimService
         ArgumentNullException.ThrowIfNull(claim);
         ArgumentNullException.ThrowIfNull(bookable);
         ArgumentNullException.ThrowIfNull(resources);
+
+        if (claim.Bookable.Key.Tenant != tenantId.Value || claim.Bookable.Key.Kind != DefinitionKind.Bookables)
+            return BookableClaimOutcome.Refused(BookableClaimCodes.RequirementUnresolved);
 
         var required = new List<BookableClaimResource>(bookable.Requires.Count);
         foreach (var name in bookable.Requires)
@@ -211,6 +215,7 @@ public sealed class BookableClaimService
             // An epoch moved: nothing was written. Re-read; a claim that lost the last place is refused
             // CapacityExhausted on the next pass.
         }
+        // A concurrent duplicate may have committed after our last lookup; retrying the same operation id can replay it.
         return BookableClaimOutcome.Refused(BookableClaimCodes.Contended) with { Candidates = candidates };
     }
 

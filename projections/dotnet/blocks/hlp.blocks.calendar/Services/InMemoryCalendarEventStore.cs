@@ -49,8 +49,8 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     public Task SaveAsync(CalendarEvent calendarEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
-        var json = Serialize(calendarEvent);
-        return LockedAsync(() => { Put(calendarEvent, json); return true; }, ct);
+        var (snapshot, json) = Serialized([calendarEvent])[0];
+        return LockedAsync(() => { Put(snapshot, json); return true; }, ct);
     }
 
     /// <inheritdoc />
@@ -66,13 +66,13 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
         ArgumentNullException.ThrowIfNull(resource);
-        var json = Serialize(calendarEvent);
+        var (snapshot, json) = Serialized([calendarEvent])[0];
         return LockedAsync(() =>
         {
-            var key = (calendarEvent.TenantId.Value, EpochKey(resource));
+            var key = (snapshot.TenantId.Value, EpochKey(resource));
             if (_epochs.GetValueOrDefault(key) != expectedEpoch)
                 return false;
-            Put(calendarEvent, json);
+            Put(snapshot, json);
             return true;
         }, ct);
     }
@@ -106,6 +106,7 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         IReadOnlyList<CalendarEvent> calendarEvents,
         IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
     {
+        if (string.IsNullOrWhiteSpace(tenantId.Value)) throw new ArgumentException("A tenant is required.", nameof(tenantId));
         ArgumentNullException.ThrowIfNull(calendarEvents);
         ArgumentNullException.ThrowIfNull(expectedEpochs);
         if (calendarEvents.Any(e => e.TenantId != tenantId))
@@ -163,12 +164,10 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         }
 
         public async ValueTask<TResult> CommitAsync<TResult>(
-            Func<CancellationToken, ValueTask<TResult>> commit,
-            Func<TResult, bool> publish,
+            Func<CancellationToken, ValueTask<OccupancyCommit<TResult>>> commit,
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(commit);
-            ArgumentNullException.ThrowIfNull(publish);
             if (_operation is not { } operation || _audit is not { } audit || !_recordStaged)
                 throw new InvalidOperationException("An occupancy transaction commits only after its operation, events and audit are staged.");
             if (Interlocked.Exchange(ref _committed, 1) != 0)
@@ -184,13 +183,13 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
                 if (store.EpochMoved(tenantId, expectedEpochs))
                     throw new CapacityEpochMovedException();
                 var result = await commit(ct).ConfigureAwait(false);
-                if (!publish(result))
-                    return result;
+                if (!result.Publish)
+                    return result.Result;
                 foreach (var (calendarEvent, json) in rows) store.Put(calendarEvent, json);
                 if (!store._evidence.TryGetValue(tenantId.Value, out var list))
                     store._evidence[tenantId.Value] = list = [];
                 list.Add(evidence);
-                return result;
+                return result.Result;
             }
             finally
             {
@@ -199,11 +198,8 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         }
     }
 
-    private static string Serialize(CalendarEvent calendarEvent)
-        => JsonSerializer.Serialize(CalendarEventSnapshot.FromEntity(calendarEvent), JsonOptions);
-
     private static (CalendarEvent Event, string Json)[] Serialized(IEnumerable<CalendarEvent> calendarEvents)
-        => [.. calendarEvents.Select(e => (e, Serialize(e)))];
+        => [.. calendarEvents.Select(e => CalendarEventSnapshot.FromEntity(e)).Select(snapshot => (snapshot.ToEntity(), JsonSerializer.Serialize(snapshot, JsonOptions)))];
 
     /// <summary>Store an already serialized event and move the epoch of every resource it occupies. Call under <c>_gate</c>.</summary>
     private void Put(CalendarEvent calendarEvent, string json)

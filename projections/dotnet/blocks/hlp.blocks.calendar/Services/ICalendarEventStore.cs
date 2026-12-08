@@ -109,7 +109,7 @@ public interface ICalendarOccupancyTransaction : IKernelTransactionParticipant<I
     /// <summary>
     /// Compares every expected epoch, runs <paramref name="commit"/> (the enclosing store's one commit) exactly once, and
     /// writes the staged events, moves their epochs and records the staged evidence only when
-    /// <paramref name="publish"/> accepts its result. The compare, the enclosing commit and the write hold the store's one
+    /// the commit result says to publish. The compare, the enclosing commit and the write hold the store's one
     /// gate, so no other occupancy write interleaves. A moved epoch throws <see cref="CapacityEpochMovedException"/>
     /// before <paramref name="commit"/> runs; an exception from <paramref name="commit"/> propagates and writes nothing.
     /// </summary>
@@ -122,15 +122,17 @@ public interface ICalendarOccupancyTransaction : IKernelTransactionParticipant<I
     /// holds the store's gate, which is not reentrant, so a read or write of the same store from inside it
     /// deadlocks.</description></item>
     /// <item><description><b>Nothing fails after <paramref name="commit"/> returns.</b> Everything that can throw runs
-    /// before it; once its result is accepted by <paramref name="publish"/>, publishing cannot fail, so the record is
+    /// before it; once its result says to publish, publishing cannot fail, so the record is
     /// never durable without its occupancy.</description></item>
     /// </list>
     /// </remarks>
     ValueTask<TResult> CommitAsync<TResult>(
-        Func<CancellationToken, ValueTask<TResult>> commit,
-        Func<TResult, bool> publish,
+        Func<CancellationToken, ValueTask<OccupancyCommit<TResult>>> commit,
         CancellationToken ct = default);
 }
+
+/// <summary>The enclosing commit's result and whether its occupancy must publish.</summary>
+public readonly record struct OccupancyCommit<TResult>(TResult Result, bool Publish);
 
 /// <summary>A resource's capacity epoch moved after the claim read it; nothing was written and the claim re-reads.</summary>
 public sealed class CapacityEpochMovedException : Exception

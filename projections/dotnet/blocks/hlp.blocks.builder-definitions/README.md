@@ -107,6 +107,16 @@ Trait revision was already resolved by admission. A Class depends on nothing.
 Out of scope: other primitives' edges, field-grain edges, pack transport (the api's
 records-reference-extraction slice), and any UI for the seeded `platform.view.catalogue.*` views.
 
+### Trait store (T-615/trait-definition-store, interface revision 42)
+
+A Trait is a stored shape that Record Types join (DES-0015 `records-ck-43`; ADR-0207 decision 1). `TraitDefinitionStore` keeps it under `DefinitionKind.Traits` (16) beside `ClassDefinitionStore`, with the same minted `section.name-slug` id, immutable published versions and the store's body digest. A `TraitDocument` is the envelope, a name, its `trait_id` and its `slots`, each a `TraitSlotDefinition`; admission refuses `records.identity.trait_id_required`, a missing slot list or constraints (`records.document_invalid`), a blank slot key (`records.trait.slot_key_required`) and a repeated one (`records.trait.duplicate_slot_key`). A Trait depends on nothing (`TraitDefinitionStore.Dependencies`).
+
+`StoredTraitSource` is the production `IRecordTraitSource`. It is bound to one tenant when it is made, so `Resolve(traitId, version)`, which carries no tenant, never answers with another tenant's Trait, and it resolves only a revision published at exactly that version: a draft, an absent version or another version never resolves. It reads synchronously over revisions read before (`LoadAsync`) or over the store's own read during admission, so nothing blocks on an asynchronous store read. `LoadAsync` learns that a store has no Trait registry from the store's `definition.registry_unknown` refusal, because `IVersionedDefinitionStore` exposes no cheaper check, so that store's refusal telemetry records one such refusal per load.
+
+A host composes it in two places. It registers `RecordTypeDefinitionStore.CatalogueAdmission(window)` for `Records` among the store's catalogue admissions, through the four-argument `InMemoryVersionedDefinitionStore` constructor. A store that admits `Traits` refuses construction with `definition.registry_unknown` at `/catalogueAdmissions` while `Records` sits in its plain or predecessor admissions, and one that registers `Taxonomy` as a catalogue admission refuses at `/predecessors`. That `DefinitionCatalogueAdmission` is handed the store's exact published read, which answers only for the admitted document's tenant, so the synchronous admission on every entry path resolves stored Traits and refuses `records.trait.version_unresolved` for any other. `RecordTypeDefinitionStore` itself reads a type's declared Traits asynchronously before each Author or Publish admission, preview and bind, and compiles with a validator that resolves them first and the compiler's own composed source second; installation reads none. The plain `Admission(window, validator)` is unchanged and still refuses every Trait its validator cannot resolve.
+
+Until a Trait's package can allow outside implementation (`records-ck-45`, ADR-0207 decision 6), a Record Type joins only Traits of its own package: a stored Trait whose envelope names another package refuses `records.trait.cross_package_join` at `/traits/{i}` at publication, through the wrapper and the raw store. That holds structurally for any `InMemoryVersionedDefinitionStore` that holds Traits, because such a store admits Records only through `CatalogueAdmission`. `AdmitInstallAsync` refuses the same code for every declared Trait the pack does not ship (`InstallDefinitionTarget(DefinitionKind.Traits, id)`); the store has no install path, so installation is fenced only where the host binds `AdmitInstallAsync`. A host that calls a Records admission delegate itself, or composes a `StoredTraitSource` into `Admission(window, validator)` outside such a store, gets no cross-package refusal: keeping that out is the host composition's duty. `RecordsCatalogueHealth` reports a published Trait that zero or one published Record Type joins as `records.trait.membership_degenerate`, never refusing it (`records-auth-43`); a store without the Trait kind reports none. Pack carriage of Traits, the api composition, cross-package membership and Trait reference targets are later slices.
+
 ## Layout producer (T-580)
 
 The Layout producer adds the platform-owned surface contract: versioned envelopes, one ordered recursive block tree for screen and page media, typed bindings, intent, portable placement, page geometry and masters, authored interactions, and immutable form references. `LayoutDefinitionAdmission` is the common structural authoring and publish validator. Its numeric limits come only from `LayoutDefinitionSchema`; the React and Blazor persisted-value entry points use the same validator and refuse invalid storage without clamping. Admitted definitions export through the existing provider-neutral package content boundary. The shared versioned store, publication concurrency, immutable history, restore and production resolution belong to T-620; this producer neither persists nor publishes. Runtime layout, binding resolution, authorization, and editors remain outside this slice.
@@ -541,14 +551,16 @@ delivery. A refused, faulted or rolled-back write publishes nothing, and a repla
 an accepted command's submitter, with its worker as `Executor`; for a direct write it is the caller, with a null
 `Executor`.
 
-**Joined participants.** `RecordWriteOperation.CreateJoinedAsync(scope, request, IRecordWriteParticipant)` is
+**Joined participants.** `RecordWriteOperation.CreateJoinedAsync(scope, request, IRecordWriteParticipant, operationOrigin)` is
 `CreateAsync` with a second store joined to the same kernel execution (T-606; ADR-0195). It runs the direct create's gate,
 creation gate, bind and validate path unchanged. After the row is bound to its publication, the participant's
 `StageAsync(row)` runs inside the open execution, before the record's own operation, record and audit are staged; it joins
 with `KernelTransactionBoundary.JoinAsync`. The participant's `CommitAsync` wraps the host's one commit and publishes its own
-state only when that commit created the record. An exception from either call rolls everything back and propagates, so a
-failed participant leaves no record, operation or audit, and the operation id stays first-seen. A replay settles from the
-stored operation and never reaches the participant. `CreateAsync`, accepted-command and reaction keys are unchanged.
+state only when that commit created the record. An exception before the host commit rolls back the staged write; a participant
+refusal first rechecks the scoped receipt and can settle a concurrent replay. A participant must not fail after the host commit:
+a post-commit exception cannot roll back a committed row. A receipt found at the initial lookup avoids the participant, while
+an overlapping replay can reach it. The required nonblank origin isolates joined operations from direct-create receipts; accepted-command and reaction origins are reserved.
+`CreateAsync`, accepted-command and reaction keys are unchanged.
 
 **The sealed Allocation.** The seed's ck-2 member `platform.definition-type.allocation` declares its Records type,
 `recordTypeId` `platform.allocation`, and its seven `booking-ck-16` members in DES order (ADR-0196 decision 1):

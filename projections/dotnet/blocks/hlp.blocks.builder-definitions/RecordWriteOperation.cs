@@ -19,6 +19,10 @@ using Harborline.Kernel.SchemaValidation.Records;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
+/// <summary>A transaction participant declined a write while preparing its contribution.</summary>
+/// <remarks>Records rechecks the scoped operation receipt after rollback before propagating this refusal.</remarks>
+public class RecordWriteParticipantRefusalException(string message) : Exception(message);
+
 /// <summary>The ambient scope a host supplies for one write (DES-0015 records-eng-28): never read from the body.</summary>
 /// <param name="Tenant">The host's tenant binding.</param>
 /// <param name="ActorId">The authenticated caller; the gate decides for it, the audit carries it, and it scopes the operation id.</param>
@@ -51,7 +55,8 @@ public sealed record RecordWriteOperationKey(string Tenant, string CallerId, str
     /// <summary>
     /// The origin of the operation, or null for a principal's direct create. An accepted command's key carries
     /// <see cref="AcceptedCommandOrigin"/>, so its operation id never shares a scope with a direct create the same principal
-    /// chose (an accepted command's operation id is server-derived; a direct create's is the caller's).
+    /// chose (an accepted command's operation id is server-derived; a direct create's is the caller's). Joined booking creates use the
+    /// booking-allocation origin, separate from direct creates, accepted commands and reactions.
     /// </summary>
     public string? Origin { get; init; }
 
@@ -142,15 +147,16 @@ public sealed record RecordWriteCommittedOperation(string IntentEncodingVersion,
 /// <summary>
 /// A second store joined to one Records create (T-606; ADR-0195): it stages inside the same kernel execution and wraps the
 /// one commit, so its state and the record publish together or not at all. See
-/// <see cref="RecordWriteOperation.CreateJoinedAsync"/>.
+/// <see cref="RecordWriteOperation.CreateJoinedAsync(RecordWriteScope, RecordCreateRequest, IRecordWriteParticipant, string, CancellationToken)"/>.
 /// </summary>
 public interface IRecordWriteParticipant
 {
     /// <summary>
     /// Called inside the open kernel execution once the row is built and bound to its publication, before the record's own
     /// operation, record and audit are staged. A participant joins that execution here (for example with
-    /// <see cref="KernelTransactionBoundary.JoinAsync{TRecord}"/>); any exception it throws rolls the whole write back and
-    /// propagates to the caller, so nothing it or the record staged is published.
+    /// <see cref="KernelTransactionBoundary.JoinAsync{TRecord}"/>); an exception rolls the write back. A
+    /// <see cref="RecordWriteParticipantRefusalException"/> first triggers a scoped receipt recheck and may settle a
+    /// matching concurrent replay; otherwise the exception propagates and nothing staged is published.
     /// </summary>
     ValueTask StageAsync(RecordWriteRow row, CancellationToken cancellationToken);
 
@@ -660,7 +666,7 @@ public static class RecordCreationAuthorization
 /// is the outbox Records publishes <see cref="RecordCommittedEvent"/> from, and a reaction's work is a new record through
 /// <see cref="CreateReactionAsync"/>, never a change to the record it reacts to.</para>
 /// </remarks>
-public sealed class RecordWriteOperation
+public sealed partial class RecordWriteOperation
 {
     private const string WriteAct = RecordCreationAuthorization.Act;
     private const string RecordKind = RecordCreationAuthorization.RecordKind;
@@ -1065,14 +1071,18 @@ public sealed class RecordWriteOperation
     /// <summary>
     /// Creates one record exactly as <see cref="CreateAsync"/> does, with <paramref name="participant"/> joined to the same
     /// kernel execution: it stages after the row is bound and wraps the one commit, so the record and the participant's
-    /// state publish together or not at all (ADR-0195). A replay settles from the stored operation and never reaches the
-    /// participant; an exception from the participant propagates after the host transaction rolled back.
+    /// state publish together or not at all (ADR-0195). A receipt lookup replay settles before the participant; an
+    /// overlapping replay may reach it and settle after a refusal or at commit. Other participant exceptions propagate
+    /// after rollback; an exception after the host commit cannot undo that commit.
     /// </summary>
     public ValueTask<RecordWriteOutcome> CreateJoinedAsync(RecordWriteScope scope, RecordCreateRequest request,
-        IRecordWriteParticipant participant, CancellationToken cancellationToken = default)
+        IRecordWriteParticipant participant, string operationOrigin, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(participant);
-        return CreateKeyedAsync(scope, request, null, true, null, null, participant, cancellationToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(operationOrigin);
+        if (operationOrigin == RecordWriteOperationKey.AcceptedCommandOrigin || operationOrigin.StartsWith("reaction:", StringComparison.Ordinal))
+            throw new ArgumentException("The operation origin is reserved.", nameof(operationOrigin));
+        return CreateKeyedAsync(scope, request, operationOrigin, true, null, null, participant, cancellationToken);
     }
 
     // A principal's direct create; a reaction's carries its reaction key as the operation key's origin, and is bound only when
@@ -1382,6 +1392,14 @@ public sealed class RecordWriteOperation
         catch (RefusedWriteException refused)
         {
             return (new RecordWriteOutcome(null, false, refused.Refusal), false);
+        }
+        catch (RecordWriteParticipantRefusalException)
+        {
+            // The participant can observe a concurrent winner after the initial receipt lookup.
+            // Settle only the same scoped operation and intent, after the transaction rolls back.
+            var raced = await _receipts.FindAsync(key, cancellationToken).ConfigureAwait(false);
+            if (raced is not null) return (Settle(raced, key, request.RecordTypeId, intentDigest), false);
+            throw;
         }
         catch (ContentRefusedException refused)
         {
@@ -1835,22 +1853,6 @@ public sealed class RecordWriteOperation
             References = transaction as IRecordReferenceTransaction;
             return wrap is null ? transaction : wrap(transaction);
         }
-    }
-
-    // The host transaction with a participant wrapped around its one commit; everything else is the host's own.
-    private sealed class JoinedCommit(IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit> inner, IRecordWriteParticipant participant)
-        : IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit>
-    {
-        public ValueTask StageOperationAsync(KernelOperationIdentity operation, CancellationToken cancellationToken = default)
-            => inner.StageOperationAsync(operation, cancellationToken);
-        public ValueTask StageRecordAsync(RecordWriteRow record, CancellationToken cancellationToken = default)
-            => inner.StageRecordAsync(record, cancellationToken);
-        public ValueTask StageAuditAsync(KernelAuditEvidence audit, CancellationToken cancellationToken = default)
-            => inner.StageAuditAsync(audit, cancellationToken);
-        public ValueTask<RecordWriteCommit> CommitAsync(CancellationToken cancellationToken = default)
-            => participant.CommitAsync(inner.CommitAsync, cancellationToken);
-        public ValueTask RollbackAsync(CancellationToken cancellationToken = default) => inner.RollbackAsync(cancellationToken);
-        public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
     private static RecordWriteOutcome Refused(string stage, string code, IReadOnlyList<string> pointers)

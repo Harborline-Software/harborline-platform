@@ -1,0 +1,511 @@
+using System.Security.Cryptography;
+using System.Text;
+using Harborline.Contracts.Fields;
+using Harborline.Foundation.FieldRuntime;
+using Harborline.Foundation.Definitions;
+using Harborline.Kernel.SchemaValidation;
+using Harborline.Kernel.SchemaValidation.Records;
+using Xunit;
+using TenantId = Harborline.Foundation.Assets.Common.TenantId;
+using static Harborline.Blocks.BuilderDefinitions.Tests.RecordTypeDefinitionStoreTests;
+
+namespace Harborline.Blocks.BuilderDefinitions.Tests;
+
+/// <summary>
+/// T-615/trait-definition-store (DES-0015 records-ck-43, records-ck-45, records-auth-43; ADR-0207 decisions 1, 3, 6, 10).
+/// A Trait is a stored, versioned definition under <see cref="DefinitionKind.Traits"/>, and the store-backed
+/// <see cref="StoredTraitSource"/> resolves only an exact published revision of the caller's tenant. The host here is the
+/// production composition: the compiler's validator has no Trait source of its own, Records is admitted through
+/// <see cref="RecordTypeDefinitionStore.CatalogueAdmission"/>, and the Class <c>eam.equipment</c> is published.
+/// </summary>
+public sealed class TraitDefinitionStoreTests
+{
+    private static readonly DefinitionContractVersion Contract = new(1, 0);
+    private static readonly FieldDomainScope Scope = new(new TenantId(Tenant), "author-1");
+
+    // A required single-valued slot. Oracle: DES-0015 records-ck-37/39 (a binding may narrow, never widen, the floor).
+    private static readonly TraitSlotDefinition Site = new("site", new(true, 1, 1, [], null), Required: true, BlocksRelease: false);
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_a_trait_is_its_own_sealed_kind_with_a_stable_id_immutable_versions_and_a_digest()
+    {
+        var host = await HostAsync();
+
+        var draft = await host.Traits.CreateDraftAsync(Locatable("1.0.0"), "create");
+        var published = await host.Traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", 1, "publish");
+        var rewrite = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Traits.SaveDraftAsync("eam.locatable",
+            new(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.locatable", []), "1.0.0", 2, "rewrite").AsTask());
+        var collision = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Traits.CreateDraftAsync(Locatable("1.0.0"), "again").AsTask());
+        var unminted = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Traits.SaveDraftAsync("eam.forged",
+            new(new(Tenant, "eam", Contract, "eam-core"), "Forged", "eam.forged", []), "1.0.0", 0, "forge").AsTask());
+
+        Assert.Equal(16, (int)DefinitionKind.Traits);
+        Assert.Equal(new DefinitionKey(Tenant, DefinitionKind.Traits, "eam.locatable"), draft.Document.Key);
+        Assert.Equal("""{"envelope":{"contract":{"major":1,"minor":0},"package_id":"eam-core","section":"eam","tenant":"tenant-a"},"name":"Locatable","slots":[{"blocks_release":false,"constraints":{"maximum_count":1,"minimum_count":1,"read_role_ids":[],"required":true},"required":true,"slot_key":"site"}],"trait_id":"eam.locatable"}""" + "\n",
+            published.Document.BodyJson);
+        Assert.Equal(DefinitionStatus.Published, published.Status);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(published.Document.BodyJson))), published.Digest);
+        Assert.Equal([("definition.version_immutable", "/versionId")], Pairs(rewrite));
+        Assert.Equal([("records.identity.trait_id_collision", "/trait_id")], Pairs(collision));
+        Assert.Equal([("records.identity.trait_id_unminted", "/trait_id")], Pairs(unminted));
+    }
+
+    [Theory]
+    [Trait("Holds", "records-ck-43")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable"}""", "records.document_invalid", "/slots")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":"site","constraints":{"required":true,"minimum_count":1,"read_role_ids":[]}},{"slot_key":"site","constraints":{"required":false,"minimum_count":0,"read_role_ids":[]}}]}""", "records.trait.duplicate_slot_key", "/slots/1/slot_key")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":" ","constraints":{"required":true,"minimum_count":1,"read_role_ids":[]}}]}""", "records.trait.slot_key_required", "/slots/0/slot_key")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":"site"}]}""", "records.document_invalid", "/slots/0/constraints")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"","slots":[]}""", "records.identity.trait_id_required", "/trait_id")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.placeable","slots":[]}""", "records.identity.trait_id_immutable", "/trait_id")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[null]}""", "records.document_invalid", "/slots/0")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":"site","constraints":{"required":true,"minimum_count":1,"read_role_ids":null}}]}""", "records.document_invalid", "")]
+    [InlineData("""{"name":"Locatable","trait_id":"eam.locatable","slots":[]}""", "records.envelope_required", "/envelope")]
+    [InlineData("""{"envelope":{"contract":{"major":1,"minor":0},"section":"eam","tenant":"tenant-a"},"name":"Locatable","trait_id":"eam.locatable","slots":[],"tag":"x"}""", "records.document_invalid", "")]
+    public async Task records_ck_43_the_registered_validator_refuses_a_malformed_trait_body(string body, string code, string pointer)
+    {
+        var host = await HostAsync();
+
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Catalogue.SaveDraftAsync(
+            new(TraitDefinitionStore.KeyOf(Tenant, "eam.locatable"), "1.0.0", "1.0.0", body), 0, "raw").AsTask());
+
+        Assert.Equal([(code, pointer)], Pairs(refused));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_a_type_joining_a_published_trait_of_its_own_package_publishes_and_depends_on_it()
+    {
+        var host = await HostAsync();
+        await PublishLocatableAsync(host);
+
+        await host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create");
+        var publication = await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish");
+
+        Assert.Equal(DefinitionStatus.Published, publication.Revision.Status);
+        var dependents = (await host.Catalogue.ReadDependenciesAsync(Tenant, CatalogueDefinitionType.Trait, "eam.locatable")).Dependents;
+        Assert.Equal([("eam.asset-class", "1.0.0", "traits")],
+            dependents.Select(edge => (edge.FromDefinitionId.DefinitionId, edge.ToDefinitionId.Version, edge.EdgeReason)));
+    }
+
+    [Theory]
+    [Trait("Holds", "records-ck-43")]
+    [InlineData("absent")]
+    [InlineData("draft")]
+    [InlineData("other-version")]
+    public async Task records_ck_43_version_unresolved_only_when_no_published_revision_exists_at_that_exact_version(string state)
+    {
+        var host = await HostAsync();
+        if (state == "draft")
+            await host.Traits.CreateDraftAsync(Locatable("1.0.0"), "trait-draft");
+        if (state == "other-version")
+            await PublishLocatableAsync(host, "1.1.0");
+
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create").AsTask());
+
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(refused));
+        Assert.Empty(await host.Catalogue.ListKeysAsync(Tenant, DefinitionKind.Records));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_the_synchronous_admission_refuses_an_unresolved_trait_on_every_entry_path()
+    {
+        var host = await HostAsync();
+        var body = Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(MemberDocument(Narrow)));
+        var key = RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class");
+
+        var unresolved = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.0", body), 0, "raw-before").AsTask());
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0"), "trait-draft");
+        var draftOnly = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.0", body), 0, "raw-draft").AsTask());
+        await host.Traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", 1, "trait-publish");
+        await host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.0", body), 0, "raw-after");
+        await host.Catalogue.PublishAsync(key, "1.0.0", 1, "raw-publish");
+
+        // The plain admission over a validator with no Trait source still fails closed with the Trait stored.
+        var legacy = RecordTypeDefinitionStore.Admission(Window, new RecordsIntentValidator())(new(key, "1.0.0", "1.0.0", body),
+            DefinitionAdmissionPhase.Publish);
+        // The api's pack deriver calls the plain delegate at Install with a blank tenant; it fails closed there too.
+        var legacyInstall = RecordTypeDefinitionStore.Admission(Window, new RecordsIntentValidator())(
+            new(RecordTypeDefinitionStore.KeyOf("", "eam.asset-class"), "1.0.0", "1.0.0", body), DefinitionAdmissionPhase.Install);
+
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(unresolved));
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(draftOnly));
+        Assert.Equal(DefinitionStatus.Published, (await host.Catalogue.ResolvePublishedAsync(new(key, "1.0.0")))!.Status);
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], legacy.Select(refusal => (refusal.Code, refusal.Pointer)));
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], legacyInstall.Select(refusal => (refusal.Code, refusal.Pointer)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_the_source_never_resolves_another_tenants_trait()
+    {
+        var host = await HostAsync();
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0") with { Tenant = "tenant-b" }, "b-trait");
+        var other = await host.Traits.PublishAsync("tenant-b", "eam.locatable", "1.0.0", 1, "b-publish");
+
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create").AsTask());
+        var loaded = await StoredTraitSource.LoadAsync(host.Catalogue, Tenant, [new("eam.locatable", "1.0.0", [])]);
+        // Even a read that answers with another tenant's revision does not resolve for this tenant.
+        var misread = new StoredTraitSource(Tenant, _ => other);
+
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(refused));
+        Assert.Null(loaded.Resolve("eam.locatable", "1.0.0"));
+        Assert.Null(misread.Resolve("eam.locatable", "1.0.0"));
+        Assert.NotNull(new StoredTraitSource("tenant-b", _ => other).Resolve("eam.locatable", "1.0.0"));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_the_loaded_source_resolves_the_published_trait_and_nothing_for_a_blank_id_or_a_malformed_body()
+    {
+        var host = await HostAsync();
+        await PublishLocatableAsync(host);
+        var published = (await host.Catalogue.ResolvePublishedAsync(new(TraitDefinitionStore.KeyOf(Tenant, "eam.locatable"), "1.0.0")))!;
+
+        var loaded = await StoredTraitSource.LoadAsync(host.Catalogue, Tenant, [new("eam.locatable", "1.0.0", [])]);
+        var malformed = new StoredTraitSource(Tenant, _ => published with { Document = published.Document with { BodyJson = """{"tag":1}""" } });
+
+        var resolved = loaded.Resolve("eam.locatable", "1.0.0");
+        Assert.Equal(("eam.locatable", "1.0.0"), (resolved!.TraitId, resolved.Version));
+        Assert.Equal(["site"], resolved.Slots.Select(slot => slot.SlotKey));
+        Assert.Null(loaded.Resolve(" ", "1.0.0"));
+        Assert.Null(new StoredTraitSource(Tenant, _ => published).Resolve("", "1.0.0"));
+        Assert.Null(malformed.Resolve("eam.locatable", "1.0.0"));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_the_store_read_answers_only_the_admitted_documents_tenant_and_never_a_draft()
+    {
+        var reads = new List<DefinitionRevision?>();
+        var catalogue = new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = TraitDefinitionStore.Admission(Window) },
+            null, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission>
+            {
+                [DefinitionKind.Records] = (document, _, resolve) =>
+                {
+                    reads.Add(resolve(new(TraitDefinitionStore.KeyOf("tenant-b", "eam.locatable"), "1.0.0")));
+                    reads.Add(resolve(new(TraitDefinitionStore.KeyOf(document.Key.Tenant, "eam.locatable"), "1.0.0")));
+                    reads.Add(resolve(new(TraitDefinitionStore.KeyOf(document.Key.Tenant, "eam.locatable"), "2.0.0")));
+                    return [];
+                },
+            });
+        var traits = new TraitDefinitionStore(catalogue);
+        await traits.CreateDraftAsync(Locatable("1.0.0") with { Tenant = "tenant-b" }, "b");
+        await traits.PublishAsync("tenant-b", "eam.locatable", "1.0.0", 1, "b-publish");
+        await traits.CreateDraftAsync(Locatable("1.0.0"), "a");
+        await traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", 1, "a-publish");
+        await traits.SaveDraftAsync("eam.locatable", new(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.locatable", [Site]),
+            "2.0.0", 2, "a-draft");
+
+        await catalogue.SaveDraftAsync(new(RecordTypeDefinitionStore.KeyOf(Tenant, "eam.probe"), "1.0.0", "1.0.0", "{}"), 0, "probe");
+
+        Assert.Null(reads[0]);
+        Assert.Equal(new DefinitionKey(Tenant, DefinitionKind.Traits, "eam.locatable"), reads[1]!.Document.Key);
+        Assert.Null(reads[2]);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_trait_of_another_package_is_refused_at_publication_through_the_wrapper_and_the_raw_store()
+    {
+        var host = await HostAsync();
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0") with { PackageId = "geo-core" }, "trait");
+        await host.Traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", 1, "trait-publish");
+        await host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create");
+
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish").AsTask());
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Catalogue.PublishAsync(
+            RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class"), "1.0.0", 1, "raw-publish").AsTask());
+
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(wrapper));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(raw));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+        Assert.Empty(await Registered(host.Registry));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_trait_the_pack_does_not_ship_is_refused_at_install()
+    {
+        var host = await HostAsync();
+        await PublishLocatableAsync(host);
+        await host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create");
+        var entry = RecordTypeDefinitionPackageExporter.Export(
+            (await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish")).Revision);
+
+        var foreign = await host.Records.AdmitInstallAsync(Tenant, entry, NoDependencies);
+        var shipped = await host.Records.AdmitInstallAsync(Tenant, entry,
+            new([new(DefinitionKind.Records, "eam.asset-class"), new(DefinitionKind.Traits, "eam.locatable")], []));
+
+        Assert.Equal(DefinitionAdmissionPhase.Install, foreign.Stage);
+        Assert.Contains(("records.trait.cross_package_join", "/traits/0"), foreign.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        // Installation reads no stored Trait, so a shipped Trait the compiler's own source lacks is still unresolved.
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], shipped.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_an_install_that_admits_still_refuses_a_trait_the_pack_does_not_ship()
+    {
+        // The plain test host's compiler resolves a slotless Locatable from its own composed source, so Install admission
+        // succeeds and only the pack-closure check refuses.
+        var host = Host();
+        await host.Records.CreateDraftAsync(AssetClass("1.0.0") with { Traits = [new("locatable", "1.0.0", [])] }, "create");
+        var entry = RecordTypeDefinitionPackageExporter.Export(
+            (await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish")).Revision);
+
+        var report = await host.Records.AdmitInstallAsync(Tenant, entry, NoDependencies);
+
+        Assert.Equal(DefinitionAdmissionPhase.Install, report.Stage);
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], report.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_an_install_entry_whose_body_is_not_a_record_type_is_refused_as_invalid_not_thrown()
+    {
+        var host = await HostAsync();
+        var entry = new RecordTypeDefinitionPackageEntry("eam.asset-class", "1.0.0", PlatformPackageContent.PresentJson("""{"traits":7}"""u8));
+
+        var report = await host.Records.AdmitInstallAsync(Tenant, entry, NoDependencies);
+
+        Assert.Equal(DefinitionAdmissionPhase.Install, report.Stage);
+        Assert.Equal([("records.document_invalid", "")], report.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+    }
+
+    [Theory]
+    [Trait("Holds", "records-ck-43")]
+    [Trait("Holds", "records-ck-45")]
+    [InlineData("eam-core", null)]
+    [InlineData("geo-core", "records.trait.cross_package_join")]
+    [InlineData(null, "records.trait.version_unresolved")]
+    public async Task records_ck_43_and_45_preflight_resolves_stored_traits_and_previews_a_cross_package_join(string? package, string? code)
+    {
+        var host = await HostAsync();
+        if (package is not null)
+        {
+            await host.Traits.CreateDraftAsync(Locatable("1.0.0") with { PackageId = package }, "trait");
+            await host.Traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", 1, "trait-publish");
+        }
+
+        var preflight = await host.Records.PreflightAsync(Tenant, MemberDocument(Narrow));
+
+        Assert.Equal(code is null ? [] : [(code, "/traits/0")], preflight.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        Assert.Empty(await host.Catalogue.ListKeysAsync(Tenant, DefinitionKind.Records));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_a_stored_row_whose_schema_differs_is_a_mismatch_not_an_unresolved_stored_trait()
+    {
+        var host = await HostAsync();
+        await PublishLocatableAsync(host);
+        await host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create");
+        await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish");
+
+        // The legacy candidate compiles with the same stored Traits as the current one, so it reaches the identity check.
+        var mismatch = await Assert.ThrowsAsync<InvalidDataException>(() => host.Records.ResolveStoredPublishedSchemaAsync(
+            Tenant, "eam.asset-class", "1.0.0", new SchemaId("sha256:another")).AsTask());
+
+        Assert.Contains("schema identity does not match", mismatch.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-39")]
+    public async Task records_ck_36_and_39_a_binding_that_widens_a_stored_trait_slot_is_refused_by_the_field_runtime()
+    {
+        var host = await HostAsync();
+        await PublishLocatableAsync(host);
+
+        var widened = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.CreateDraftAsync(Member("Asset Class", new(false, 0, 1, [], null)), "create").AsTask());
+
+        // Oracle: the field runtime's refusal for a binding that drops a required floor (DES-0015 records-ck-39).
+        Assert.Equal([("field.requirement_dropped", "/traits/0/slot_bindings/0")], Pairs(widened));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-auth-43")]
+    public async Task records_auth_43_a_trait_with_zero_or_one_member_is_reported_and_two_is_healthy()
+    {
+        var host = await HostAsync();
+        var health = new RecordsCatalogueHealth(host.Catalogue);
+        await PublishLocatableAsync(host);
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0") with { Name = "Draft Shape" }, "draft-trait");
+
+        Assert.Equal([("records.trait.membership_degenerate", "eam.locatable", "")], TraitFindings(await health.ReportAsync(Tenant)));
+
+        await host.Records.CreateDraftAsync(Member("Pump", Narrow), "pump");
+        await host.Records.PublishAsync(Tenant, "eam.pump", "1.0.0", 1, "pump-publish");
+        var one = await health.ReportAsync(Tenant);
+        Assert.Equal([("records.trait.membership_degenerate", "eam.locatable", "eam.pump")], TraitFindings(one));
+        // A concrete type is never reported as a degenerate Trait.
+        Assert.DoesNotContain(one, finding => finding.DefinitionId == "eam.pump");
+
+        // Members count per tenant: tenant-b's member of its own Locatable leaves tenant-a's Locatable at one member.
+        var classes = new ClassDefinitionStore(host.Catalogue);
+        await classes.CreateDraftAsync(new("tenant-b", "eam", "Equipment", "1.0.0", Contract, "eam-core"), "b-equipment");
+        await classes.PublishAsync("tenant-b", "eam.equipment", "1.0.0", 1, "b-equipment-publish");
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0") with { Tenant = "tenant-b" }, "b-trait");
+        await host.Traits.PublishAsync("tenant-b", "eam.locatable", "1.0.0", 1, "b-trait-publish");
+        var member = MemberDocument(Narrow);
+        var memberKey = RecordTypeDefinitionStore.KeyOf("tenant-b", "eam.asset-class");
+        await host.Catalogue.SaveDraftAsync(new(memberKey, "1.0.0", "1.0.0", Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(
+            member with { Envelope = member.Envelope with { Tenant = "tenant-b" } }))), 0, "b-member");
+        await host.Catalogue.PublishAsync(memberKey, "1.0.0", 1, "b-member-publish");
+        Assert.Equal([("records.trait.membership_degenerate", "eam.locatable", "eam.pump")], TraitFindings(await health.ReportAsync(Tenant)));
+
+        await host.Records.CreateDraftAsync(Member("Valve", Narrow), "valve");
+        await host.Records.PublishAsync(Tenant, "eam.valve", "1.0.0", 1, "valve-publish");
+        Assert.Empty(TraitFindings(await health.ReportAsync(Tenant)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-auth-43")]
+    public async Task records_auth_43_a_store_without_traits_reports_no_trait_findings()
+    {
+        var host = Host();
+
+        Assert.DoesNotContain(await new RecordsCatalogueHealth(host.Catalogue).ReportAsync(Tenant),
+            finding => finding.Code == "records.trait.membership_degenerate");
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-43")]
+    public async Task records_ck_43_a_pending_stored_trait_read_leaves_the_create_pending_instead_of_blocking()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        RecordsAwaitContextTests.HoppingStore? hopping = null;
+        var host = await HostAsync(store => hopping = new(store, "Traits.ResolvePublishedAsync", release.Task));
+        await PublishLocatableAsync(host);
+
+        var pending = host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create").AsTask();
+
+        Assert.False(pending.IsCompleted);
+        Assert.Equal(1, hopping!.Hops);
+        release.SetResult();
+        Assert.Equal(DefinitionStatus.Draft, (await pending).Revision.Status);
+    }
+
+    [Fact]
+    public void the_trait_store_and_source_refuse_a_missing_argument_and_a_doubly_admitted_registry()
+    {
+        Assert.Equal("store", Assert.Throws<ArgumentNullException>(() => new TraitDefinitionStore(null!)).ParamName);
+        Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => TraitDefinitionStore.Admission(null!)).ParamName);
+        Assert.Equal("window", Assert.Throws<ArgumentNullException>(() => RecordTypeDefinitionStore.CatalogueAdmission(null!)).ParamName);
+        Assert.Throws<ArgumentException>(() => new StoredTraitSource(" ", _ => null));
+        var twice = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = (_, _) => [] }, null, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Records] = (_, _, _) => [] }));
+        Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(twice));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task the_store_refuses_taxonomy_as_a_catalogue_admission_and_records_beside_traits_outside_its_catalogue_admission()
+    {
+        DefinitionAdmission plain = (_, _) => [];
+        DefinitionCatalogueAdmission reading = (_, _, _) => [];
+
+        var taxonomy = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission>(), null, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Taxonomy] = reading }));
+        var besidePlainTraits = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = plain, [DefinitionKind.Traits] = plain }));
+        var besideReadingTraits = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = plain }, null, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Traits] = reading }));
+        var comparedBesideTraits = Assert.Throws<DefinitionRefusalException>(() => new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = plain }, null,
+            new Dictionary<DefinitionKind, DefinitionPredecessorAdmission> { [DefinitionKind.Records] = (_, _, _) => [] }));
+
+        Assert.Equal([("definition.registry_unknown", "/predecessors")], Pairs(taxonomy));
+        Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(besidePlainTraits));
+        Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(besideReadingTraits));
+        Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(comparedBesideTraits));
+        // Without Traits, Records may stay a plain admission.
+        Assert.Empty(await new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = plain }).ListKeysAsync(Tenant, DefinitionKind.Records));
+    }
+
+    private static NewTrait Locatable(string version) => new(Tenant, "eam", "Locatable", version, Contract, [Site], "eam-core");
+
+    private static async Task PublishLocatableAsync(TraitHost host, string version = "1.0.0")
+    {
+        await host.Traits.CreateDraftAsync(Locatable(version), "trait-" + version);
+        await host.Traits.PublishAsync(Tenant, "eam.locatable", version, 1, "trait-publish-" + version);
+    }
+
+    // A required single-valued text field, the binding's floor of DES-0015 records-ck-39.
+    private static readonly FieldConstraintDefinition Narrow = new(true, 1, 1, [], null);
+
+    private static FieldDefinition SiteField(FieldConstraintDefinition constraints)
+        => new("site", "Site", new(new("text", "1.0.0", new Dictionary<string, string>()), constraints));
+
+    private static NewRecordType Member(string name, FieldConstraintDefinition site)
+    {
+        var type = AssetClass("1.0.0");
+        return type with { Name = name, Fields = [.. type.Fields, SiteField(site)], Traits = [new("eam.locatable", "1.0.0", [new("site", "site")])] };
+    }
+
+    private static RecordTypeDocument MemberDocument(FieldConstraintDefinition site)
+    {
+        var type = Member("Asset Class", site);
+        return new(new(Tenant, "eam", Contract, "eam-core"), type.Name, "eam.asset-class", type.Fields, type.Traits,
+            ClassId: "eam.equipment", RecordClass: RecordClass.Master);
+    }
+
+    private static (string Code, string DefinitionId, string Members)[] TraitFindings(IReadOnlyList<RecordsHealthFinding> findings)
+        => findings.Where(finding => finding.Code == "records.trait.membership_degenerate")
+            .Select(finding => (finding.Code, finding.DefinitionId, string.Join(",", finding.Members))).ToArray();
+
+    private sealed record TraitHost(InMemoryVersionedDefinitionStore Catalogue, RecordTypeDefinitionStore Records,
+        TraitDefinitionStore Traits, InMemorySchemaRegistry Registry);
+
+    private static async Task<TraitHost> HostAsync(Func<IVersionedDefinitionStore, IVersionedDefinitionStore>? wrapRecords = null)
+    {
+        var kinds = RecordWriteFieldRuntimeTests.FixtureKinds();
+        var compiler = new RecordTypeSchemaCompiler(new RecordsIntentValidator(), kinds, new SharedValueDomainAdmission(),
+            RecordWriteFieldRuntimeTests.FixtureDomains(TimeProvider.System));
+        var registry = new InMemorySchemaRegistry(fieldKindRuntime: kinds);
+        var catalogue = new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission>
+            {
+                [DefinitionKind.Classes] = ClassDefinitionStore.Admission(Window),
+                [DefinitionKind.Traits] = TraitDefinitionStore.Admission(Window),
+            },
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation>
+            {
+                [DefinitionKind.Records] = RecordTypeDefinitionStore.Dependencies,
+                [DefinitionKind.Classes] = ClassDefinitionStore.Dependencies,
+                [DefinitionKind.Traits] = TraitDefinitionStore.Dependencies,
+            },
+            null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Records] = RecordTypeDefinitionStore.CatalogueAdmission(Window) });
+        var classes = new ClassDefinitionStore(catalogue);
+        await classes.CreateDraftAsync(new(Tenant, "eam", "Equipment", "1.0.0", Contract, "eam-core"), "equipment");
+        await classes.PublishAsync(Tenant, "eam.equipment", "1.0.0", 1, "equipment-publish");
+        return new(catalogue, new RecordTypeDefinitionStore(wrapRecords?.Invoke(catalogue) ?? catalogue, compiler, new RecordFieldDefaults(kinds), registry, Window, Scope,
+            CreationRoles), new TraitDefinitionStore(catalogue), registry);
+    }
+
+    private static (string Code, string Pointer)[] Pairs(DefinitionRefusalException refused)
+        => refused.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)).ToArray();
+
+    private static async Task<List<Schema>> Registered(InMemorySchemaRegistry registry)
+    {
+        var schemas = new List<Schema>();
+        await foreach (var schema in registry.ListAsync()) schemas.Add(schema);
+        return schemas;
+    }
+}

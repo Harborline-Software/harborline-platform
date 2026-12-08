@@ -69,7 +69,7 @@ public sealed class BookingAllocationRecordTests : IDisposable
         var (operation, store) = await PipelineAsync();
         var participant = new Participant();
 
-        var outcome = await operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-joined"), participant);
+        var outcome = await operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-joined"), participant, "booking-allocation");
 
         Assert.True(outcome.Committed);
         Assert.Equal(["stage:platform.allocation", "commit:Created"], participant.Calls);
@@ -77,7 +77,7 @@ public sealed class BookingAllocationRecordTests : IDisposable
         Assert.Single(await new FileJournalRecordWriteStore(_journal).ReadCommittedAsync(Tenant, 0));
 
         // A replay settles from the stored operation: the participant is never staged or asked to commit again.
-        var replay = await operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-joined"), participant);
+        var replay = await operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-joined"), participant, "booking-allocation");
         Assert.True(replay.Replayed);
         Assert.Equal(2, participant.Calls.Count);
     }
@@ -92,11 +92,11 @@ public sealed class BookingAllocationRecordTests : IDisposable
         var participant = new Participant { FailAt = failAt };
 
         await Assert.ThrowsAsync<ParticipantFault>(() =>
-            operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-fails"), participant).AsTask());
+            operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-fails"), participant, "booking-allocation").AsTask());
 
         var reopened = new FileJournalRecordWriteStore(_journal);
         Assert.Empty(await reopened.ReadCommittedAsync(Tenant, 0));
-        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey(Tenant, "learner-7", "claim-fails")));
+        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey(Tenant, "learner-7", "claim-fails") { Origin = "booking-allocation" }));
         // Nothing was accepted, so the same operation id is still a first-seen write.
         var retry = await operation.CreateAsync(new(Tenant, "learner-7"), Request("claim-fails"));
         Assert.True(retry.Committed);
@@ -108,7 +108,19 @@ public sealed class BookingAllocationRecordTests : IDisposable
     {
         var (operation, _) = await PipelineAsync();
         await Assert.ThrowsAsync<ArgumentNullException>(() =>
-            operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-null"), null!).AsTask());
+            operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-null"), null!, "booking-allocation").AsTask());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("accepted-command")]
+    [InlineData("reaction:workflow")]
+    public async Task A_joined_create_rejects_blank_and_reserved_origins(string origin)
+    {
+        var (operation, _) = await PipelineAsync();
+        var error = Assert.Throws<ArgumentException>(() =>
+            operation.CreateJoinedAsync(new(Tenant, "learner-7"), Request("claim-origin"), new Participant(), origin));
+        Assert.Equal("operationOrigin", error.ParamName);
     }
 
     private static RecordCreateRequest Request(string operationId) => new("platform.allocation", operationId, JsonNode.Parse("""

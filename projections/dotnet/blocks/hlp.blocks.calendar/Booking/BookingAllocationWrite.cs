@@ -16,7 +16,8 @@ namespace Harborline.Blocks.Calendar.Booking;
 /// </summary>
 /// <param name="OperationId">The caller's operation id. A repeat with the same id and the same Allocation body, pin included,
 /// replays the first claim's Allocation; a repeat whose body differs (for example a pin to a newer Bookable publication) is
-/// refused <c>booking.claim.allocation_refused</c> with Records' <c>records.write.replay_conflict</c>, and nothing is written.</param>
+/// refused <c>booking.claim.allocation_refused</c> with Records' <c>records.write.replay_conflict</c> if it reaches Records.
+/// A request invalid under the current Bookable can be refused earlier, and nothing new is written.</param>
 /// <param name="Bookable">The exact published Bookable revision the claim read; never resolved again to the head.</param>
 /// <param name="SubjectId">Who or what the Allocation is for.</param>
 public sealed record BookingClaimWrite(string OperationId, DefinitionBinding Bookable, string SubjectId);
@@ -58,14 +59,17 @@ public static class BookingAllocationRecord
             throw new FormatException("An Allocation window is two instants separated by '/'.");
         var held = body["held_resources"] as JsonArray
             ?? throw new FormatException("An Allocation names the resources it holds.");
+        var start = ParseInstant(window[0]);
+        var end = ParseInstant(window[1]);
+        if (end <= start) throw new FormatException("An Allocation window must end after it starts.");
         return new BookingAllocation(
             Required(body, "bookable_id"),
             Required(body, "bookable_version_id"),
             Required(body, "subject_id"),
-            TimeInterval.Of(ParseInstant(window[0]), ParseInstant(window[1])),
+            TimeInterval.Of(start, end),
             Required(body, "state"),
-            [.. held.Select(item => item?.GetValue<string>() ?? throw new FormatException("A held resource is a string."))],
-            body["swapped_from_id"]?.GetValue<string>());
+            [.. held.Select(item => StringValue(item, "held resource"))],
+            body["swapped_from_id"] is { } swapped ? StringValue(swapped, "swapped_from_id") : null);
     }
 
     /// <summary>A held resource's stored form: its kind, lower case, and its value, as <c>asset:room-1</c>.</summary>
@@ -80,15 +84,18 @@ public static class BookingAllocationRecord
     private static DateTimeOffset ParseInstant(string instant)
         => DateTimeOffset.ParseExact(instant, "O", CultureInfo.InvariantCulture, DateTimeStyles.None);
 
-    private static string Required(JsonObject body, string member)
-        => body[member]?.GetValue<string>() ?? throw new FormatException($"An Allocation has a '{member}'.");
+    private static string Required(JsonObject body, string member) => StringValue(body[member], member);
+
+    private static string StringValue(JsonNode? node, string member)
+        => node is JsonValue value && value.TryGetValue<string>(out var result) && result is not null
+            ? result : throw new FormatException($"An Allocation has a string '{member}'.");
 }
 
 /// <summary>The occupancy one claim attempt would write, and the capacity epochs it read before the capacity read.</summary>
 internal sealed record BookingOccupancyPlan(IReadOnlyList<CalendarEvent> Events, IReadOnlyDictionary<ParticipantRef, long> ExpectedEpochs);
 
 /// <summary>A claim attempt refused while it planned its occupancy; nothing was staged or written.</summary>
-internal sealed class BookingClaimRefusedException(string code) : Exception(code)
+internal sealed class BookingClaimRefusedException(string code) : RecordWriteParticipantRefusalException(code)
 {
     public string Code { get; } = code;
 }
@@ -123,8 +130,8 @@ internal sealed record BookingAllocationAttempt(
 /// <remarks>
 /// <para>
 /// <b>The capacity read is inside the execution.</b> The occupancy is planned in the participant's stage, after Records has
-/// authorized, validated and bound the Allocation, so a refused or replayed Allocation never reads capacity or reaches
-/// the event store, and a replay returns the first claim's Allocation even when its own occupancy now fills the window.
+/// authorized, validated and bound the Allocation. A receipt found at the first lookup avoids capacity reads; a concurrent
+/// winner can commit after that lookup, in which case the loser settles its replay after planning refusal or at commit.
 /// </para>
 /// <para>
 /// <b>Lock order.</b> The occupancy commit takes the event store's gate, then runs the Records commit inside it. An
@@ -133,8 +140,9 @@ internal sealed record BookingAllocationAttempt(
 /// acknowledgement between them, so that case is the durable host's to prove.
 /// </para>
 /// </remarks>
-public sealed class BookingAllocationWrite
+public sealed partial class BookingAllocationWrite
 {
+    internal const string OperationOrigin = "booking-allocation";
     private readonly RecordWriteOperation _records;
     private readonly ICalendarOccupancyCommit _occupancy;
 
@@ -167,6 +175,7 @@ public sealed class BookingAllocationWrite
                 new RecordWriteScope(tenantId.Value, claimedBy.ToString("D")),
                 new RecordCreateRequest(BookingAllocationRecord.RecordTypeId, operationId, BookingAllocationRecord.ToBody(allocation)),
                 participant,
+                OperationOrigin,
                 ct).ConfigureAwait(false);
         }
         catch (CapacityEpochMovedException)
@@ -187,44 +196,4 @@ public sealed class BookingAllocationWrite
         return new(BookingAllocationAttemptKind.Committed, receipt, events);
     }
 
-    /// <summary>The occupancy, joined to the Allocation's Records execution.</summary>
-    private sealed class Participant(
-        TenantId tenantId,
-        ICalendarOccupancyCommit occupancy,
-        Func<CancellationToken, Task<BookingOccupancyPlan>> plan) : IRecordWriteParticipant
-    {
-        private ICalendarOccupancyTransaction? _transaction;
-
-        /// <summary>The staged events, once the stage succeeded.</summary>
-        public IReadOnlyList<CalendarEvent>? Events { get; private set; }
-
-        public async ValueTask StageAsync(RecordWriteRow row, CancellationToken cancellationToken)
-        {
-            var planned = await plan(cancellationToken).ConfigureAwait(false);
-            var transaction = occupancy.Begin(tenantId, planned.Events, planned.ExpectedEpochs);
-            // The occupancy's own operation is derived from the record's: one per Allocation, keyed like it, and carrying the
-            // record's intent digest, so a replayed record can never publish a second occupancy.
-            var operation = new KernelOperationIdentity(
-                $"booking-occupancy:{row.RecordId}",
-                $"booking-occupancy:{row.Tenant}:{row.ActorId}:{row.OperationId}",
-                row.IntentDigest);
-            var payload = JsonSerializer.SerializeToUtf8Bytes(new JsonObject
-            {
-                ["allocation_record_id"] = row.RecordId,
-                ["event_ids"] = new JsonArray([.. planned.Events.Select(e => JsonValue.Create(e.Id.Value.ToString("D")))]),
-            });
-            var audit = new KernelAuditEvidence(Guid.NewGuid().ToString("N"), row.ActorId, row.RecordedAt, payload);
-            await KernelTransactionBoundary.JoinAsync(
-                new KernelCommand<IReadOnlyList<CalendarEvent>>(operation, planned.Events, audit), transaction, cancellationToken)
-                .ConfigureAwait(false);
-            _transaction = transaction;
-            Events = planned.Events;
-        }
-
-        public ValueTask<RecordWriteCommit> CommitAsync(
-            Func<CancellationToken, ValueTask<RecordWriteCommit>> commit, CancellationToken cancellationToken)
-            => _transaction is { } transaction
-                ? transaction.CommitAsync(commit, committed => committed.Disposition == RecordWriteCommitDisposition.Created, cancellationToken)
-                : throw new InvalidOperationException("The occupancy commits only after it staged.");
-    }
 }

@@ -997,7 +997,7 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
-        sink.Revocations.Add(new(reason, Now.AddMinutes(minutes)));
+        sink.Revocations.Add(new(reason, Now.AddMinutes(minutes), "host-decision-legacy"));
         var worker = await RevokingWorkerAsync(state, sink);
         await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
@@ -1025,7 +1025,7 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new HostFenceSink();
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1), "host-decision-1"));
         var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
             storeDecorator: inner => new ObservedFenceStore(inner, sink)
         {
@@ -1072,13 +1072,13 @@ public sealed class FormAcceptedRecordCommandTests
         var state = await AcceptedAsync();
         RevokingSink sink = scenario == "undefined-legacy" ? new RevokingSink() : new HostFenceSink();
         if (scenario == "undefined-legacy")
-            sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-1)));
+            sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-1), "host-decision-2"));
         if (scenario == "ordinary-fence")
-            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Ordinary, Now.AddMinutes(-1)));
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Ordinary, Now.AddMinutes(-1), "host-decision-3"));
         if (scenario is "compromise-separate" or "multiple-same-fence")
-            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1), "host-decision-4"));
         if (scenario == "multiple-same-fence")
-            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1)));
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1), "host-decision-5"));
         var sameFence = scenario is "ordinary-fence" or "multiple-same-fence";
         var worker = sameFence
             ? await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
@@ -1092,7 +1092,7 @@ public sealed class FormAcceptedRecordCommandTests
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
         var pending = Assert.Single(state.Pending.Values);
-        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+        Assert.Equal((1, "form.engine.accepted-command.fence-lookup-failed"), (pending.Attempts, pending.LastErrorCode));
     }
 
     // Slice acceptance 1: the claim store's fence decision still applies with a separate legacy lookup.
@@ -1113,9 +1113,9 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
-        sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-2)));
+        sink.Revocations.Add(new((FormAcceptedCommandRevocationReason)99, Now.AddMinutes(-2), "host-decision-6"));
         if (eligibleCompromise)
-            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
+            sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1), "host-decision-7"));
         var worker = await RevokingWorkerAsync(state, sink);
 
         await AssertUntrustedLookupPendingAsync(state, sink, worker);
@@ -1128,7 +1128,7 @@ public sealed class FormAcceptedRecordCommandTests
         var state = await AcceptedAsync();
         var row = Assert.Single(state.Pending.Values);
         var sink = new HostFenceSink();
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1)));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(1), "host-decision-8"));
         var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
             storeDecorator: inner => new ObservedFenceStore(inner, sink));
 
@@ -1143,7 +1143,9 @@ public sealed class FormAcceptedRecordCommandTests
         AssertTerminalAudit(state, "accepted-command-refused", "sys.forms-worker", "records.command.revoked_tenant_suspension", afterClaim: true);
         var audit = Assert.Single(state.Audits.Values, envelope => envelope.ActorId == "sys.forms-worker");
         var payload = JsonNode.Parse(audit.Payload.Span)!.AsObject();
-        Assert.Equal(6, payload.Count);
+        // T-1307: the refusal names the host decision it rests on.
+        Assert.Equal(7, payload.Count);
+        Assert.Equal("host-decision-8", payload["revocation_decision_id"]!.GetValue<string>());
         Assert.Equal(row.OutboxId, payload["command_id"]!.GetValue<string>());
         Assert.Equal(row.InstanceId.ToString(), payload["operation_id"]!.GetValue<string>());
         Assert.Equal("notes.entry", payload["record_type_id"]!.GetValue<string>());
@@ -1156,7 +1158,7 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new HostFenceSink();
-        sink.Revocations.Add(new(reason, Now.AddMinutes(-1)));
+        sink.Revocations.Add(new(reason, Now.AddMinutes(-1), "host-decision-9"));
         var worker = await AcceptingAsync(state: state, worker: Worker, sink: sink.Records, actorId: "sys.forms-recovery",
             storeDecorator: inner => new ObservedFenceStore(inner, sink));
 
@@ -1172,8 +1174,8 @@ public sealed class FormAcceptedRecordCommandTests
     {
         var state = await AcceptedAsync();
         var sink = new RevokingSink();
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(-1)));
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-2)));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.TenantSuspension, Now.AddMinutes(-1), "host-decision-10"));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-2), "host-decision-11"));
         var worker = await RevokingWorkerAsync(state, sink);
         await AssertUntrustedLookupPendingAsync(state, sink, worker);
     }
@@ -1234,7 +1236,7 @@ public sealed class FormAcceptedRecordCommandTests
         var harness = await AcceptingAsync(worker: Worker, sink: sink.Records);
         using var ada = JsonDocument.Parse("""{"name":"Ada"}""");
         await harness.Engine.SubmitAsync(new(harness.Definition.Id, ada, "op-1"));
-        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1)));
+        sink.Revocations.Add(new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(-1), "host-decision-12"));
         var recovery = await RevokingWorkerAsync(harness.State, sink);
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), await recovery.Engine.RecoverProjectionsAsync(10));
         Assert.Empty(sink.Queries);
@@ -1260,7 +1262,7 @@ public sealed class FormAcceptedRecordCommandTests
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
         var pending = Assert.Single(state.Pending.Values);
-        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+        Assert.Equal((1, "form.engine.accepted-command.fence-lookup-failed"), (pending.Attempts, pending.LastErrorCode));
     }
 
     [Fact]
@@ -1277,7 +1279,7 @@ public sealed class FormAcceptedRecordCommandTests
         Assert.Equal(new FormProjectionRecoveryResult(1, 0, 1), recovered);
         Assert.Equal(FormAcceptedCommandState.Claimed, Assert.Single(state.Commands.Values).Command.State);
         var pending = Assert.Single(state.Pending.Values);
-        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+        Assert.Equal((1, "form.engine.accepted-command.fence-lookup-failed"), (pending.Attempts, pending.LastErrorCode));
     }
 
     private static async Task AssertUntrustedLookupPendingAsync(InMemoryFormSubmissionState state, RevokingSink sink, Harness worker)
@@ -1291,7 +1293,7 @@ public sealed class FormAcceptedRecordCommandTests
         Assert.Null(claimed.RefusalCode);
         Assert.False(claimed.StateSnapshot.IsEmpty);
         var pending = Assert.Single(state.Pending.Values);
-        Assert.Equal((1, "form.engine.projection-pending"), (pending.Attempts, pending.LastErrorCode));
+        Assert.Equal((1, "form.engine.accepted-command.fence-lookup-failed"), (pending.Attempts, pending.LastErrorCode));
     }
 
     // One accepted, unexecuted command of alice's in a fresh state.
@@ -1479,6 +1481,7 @@ public sealed class FormAcceptedRecordCommandTests
         public ValueTask<FormAcceptedCommandTransition?> RefuseAcceptedCommandAsync(string commandId, FormAcceptedCommandState expectedState, string refusalCode, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => inner.RefuseAcceptedCommandAsync(commandId, expectedState, refusalCode, audit, cancellationToken);
         public ValueTask<FormProjectionEnvelope?> LeasePendingProjectionAsync(TenantId tenant, string outboxId, CancellationToken cancellationToken = default) => inner.LeasePendingProjectionAsync(tenant, outboxId, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> RecordBindingFailureAsync(string commandId, string code, CancellationToken cancellationToken = default) => inner.RecordBindingFailureAsync(commandId, code, cancellationToken);
+        public ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => inner.RecordFenceLookupFailureAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> QuarantineAcceptedCommandAsync(string commandId, string code, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => inner.QuarantineAcceptedCommandAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> AbandonQuarantinedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => inner.AbandonQuarantinedCommandAsync(tenant, commandId, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> ResolveQuarantinedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => inner.ResolveQuarantinedCommandAsync(tenant, commandId, audit, cancellationToken);
@@ -1666,6 +1669,7 @@ internal static class AcceptedCommandFixtures
         public ValueTask<FormAcceptedCommandTransition?> RefuseAcceptedCommandAsync(string commandId, FormAcceptedCommandState expectedState, string refusalCode, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.RefuseAcceptedCommandAsync(commandId, expectedState, refusalCode, audit, cancellationToken);
         public ValueTask<FormProjectionEnvelope?> LeasePendingProjectionAsync(TenantId tenant, string outboxId, CancellationToken cancellationToken = default) => Commands.LeasePendingProjectionAsync(tenant, outboxId, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> RecordBindingFailureAsync(string commandId, string code, CancellationToken cancellationToken = default) => Commands.RecordBindingFailureAsync(commandId, code, cancellationToken);
+        public ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.RecordFenceLookupFailureAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> QuarantineAcceptedCommandAsync(string commandId, string code, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.QuarantineAcceptedCommandAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> AbandonQuarantinedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.AbandonQuarantinedCommandAsync(tenant, commandId, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> ResolveQuarantinedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.ResolveQuarantinedCommandAsync(tenant, commandId, audit, cancellationToken);
@@ -1690,7 +1694,7 @@ internal static class AcceptedCommandFixtures
         public ValueTask<IReadOnlyList<FormAcceptedCommandRevocation>> FindAsync(FormAcceptedCommandRevocationQuery query,
             CancellationToken cancellationToken = default) =>
             lookup?.FindAsync(query, cancellationToken) ?? ValueTask.FromResult<IReadOnlyList<FormAcceptedCommandRevocation>>(
-                [new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(1))]);
+                [new(FormAcceptedCommandRevocationReason.Compromise, Now.AddMinutes(1), "host-decision-13")]);
 
         public ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
             FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
