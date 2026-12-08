@@ -28,6 +28,7 @@ namespace Harborline.Architecture.Tests;
 /// <para>
 /// The read follows one rule: any item or property that bears on reference discovery or test classification, and that the
 /// scan does not positively understand, is refused by file and reason, never guessed. MSBuild is not evaluated beyond that.
+/// MSBuild element, attribute, item, metadata and property names are read without regard to case, as MSBuild reads them.
 /// </para>
 /// </summary>
 public sealed class FormDefinitionStoreCallerArchitectureTests
@@ -514,6 +515,132 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         }
     }
 
+    [Fact(DisplayName = "T-1187 store fence: project discovery reads MSBuild element, attribute, item, metadata and property names without regard to case, as MSBuild does")]
+    public void ProjectScanReadsMsBuildNamesWithoutRegardToCase()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t1187-fence-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            void Write(string path, string body)
+            {
+                var file = Path.Combine(root, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, body);
+            }
+
+            void Project(string path, string body) => Write(path, $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+            const string ReachesForms = "<ItemGroup><ProjectReference Include=\"../forms/Acme.Forms.csproj\" /></ItemGroup>";
+            const string TestSdk = "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>";
+
+            Project("forms/Acme.Forms.csproj", "");
+            Project("unrelated/Acme.Other.csproj", "");
+
+            // References, item types, metadata and property names in any case are read as MSBuild reads them.
+            Project("lower/Acme.Lower.csproj", "<itemgroup><projectreference include=\"../forms/Acme.Forms.csproj\" privateassets=\"all\" /></itemgroup>");
+            Project("upper/Acme.Upper.csproj", "<ItemGroup><PACKAGEREFERENCE INCLUDE=\"Acme.Forms\" /></ItemGroup>");
+            Project("renamed/Acme.Renamed.csproj", "<propertygroup><assemblyname>Acme.Renamed.Lower</assemblyname></propertygroup>" + ReachesForms);
+
+            // A test marker that is conditional, contradicted or removed in another case leaves the project in production, and
+            // a marker in another case still marks a test project.
+            Project("conditioned/Acme.Conditioned.Tests.csproj", ReachesForms
+                + "<ItemGroup condition=\"'$(CI)' == 'true'\"><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>");
+            Project("contradicted/Acme.Contradicted.Tests.csproj", ReachesForms + TestSdk);
+            Write("contradicted/Directory.Build.targets", "<Project><PropertyGroup><istestproject>false</istestproject></PropertyGroup></Project>");
+            Project("removed/Acme.Removed.Tests.csproj", ReachesForms + TestSdk
+                + "<ItemGroup><packagereference remove=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>");
+            Project("lowertest/Acme.LowerTest.Tests.csproj", ReachesForms + "<PropertyGroup><istestproject>true</istestproject></PropertyGroup>");
+
+            // What the scan refuses in one case it refuses in every case, and an attribute given twice in two cases is refused.
+            Project("pathitem/Acme.PathItem.csproj", "<ItemGroup><referencepath Include=\"../forms/Acme.Forms.csproj\" /></ItemGroup>");
+            Project("flag/Acme.Flag.csproj", "<PropertyGroup><ISTESTPROJECT>$(Flag)</ISTESTPROJECT></PropertyGroup>");
+            Project("output/Acme.Output.csproj",
+                "<target Name=\"Add\"><CreateItem Include=\"x\"><output TaskParameter=\"Include\" itemname=\"projectreference\" /></CreateItem></target>");
+            Project("imported/Acme.Imported.csproj", "<import project=\"late.xml\" />");
+            Write("imported/late.xml", "<Project><ItemGroup><PackageReference Include=\"Acme.Forms\" /></ItemGroup></Project>");
+            Project("hook/Acme.Hook.csproj", "<PropertyGroup><customaftermicrosoftcommontargets>after.xml</customaftermicrosoftcommontargets></PropertyGroup>");
+            Project("twice/Acme.Twice.csproj",
+                "<ItemGroup><ProjectReference Include=\"../unrelated/Acme.Other.csproj\" include=\"../forms/Acme.Forms.csproj\" /></ItemGroup>");
+
+            string[] loaded =
+            [
+                "lower/Acme.Lower", "upper/Acme.Upper", "renamed/Acme.Renamed", "conditioned/Acme.Conditioned.Tests",
+                "contradicted/Acme.Contradicted.Tests", "removed/Acme.Removed.Tests",
+            ];
+            Project("loader/Acme.Loader.csproj", TestSdk + "<ItemGroup>"
+                + string.Concat(loaded.Select(project => $"<ProjectReference Include=\"../{project}.csproj\" />"))
+                + "</ItemGroup>");
+
+            var scan = ScanProjects(root, "forms/Acme.Forms.csproj", "loader/Acme.Loader.csproj", new Dictionary<string, string>());
+
+            Assert.Equal(
+                [
+                    ("conditioned/Acme.Conditioned.Tests.csproj", "Acme.Conditioned.Tests"),
+                    ("contradicted/Acme.Contradicted.Tests.csproj", "Acme.Contradicted.Tests"),
+                    ("forms/Acme.Forms.csproj", "Acme.Forms"),
+                    ("lower/Acme.Lower.csproj", "Acme.Lower"),
+                    ("removed/Acme.Removed.Tests.csproj", "Acme.Removed.Tests"),
+                    ("renamed/Acme.Renamed.csproj", "Acme.Renamed.Lower"),
+                    ("upper/Acme.Upper.csproj", "Acme.Upper"),
+                ],
+                scan.Production);
+            string[] refused =
+            [
+                "pathitem/Acme.PathItem.csproj: referencepath ../forms/Acme.Forms.csproj",
+                "flag/Acme.Flag.csproj: ISTESTPROJECT $(Flag)",
+                "output/Acme.Output.csproj: Output projectreference",
+                "imported/late.xml: PackageReference Acme.Forms",
+                "hook/Acme.Hook.csproj: customaftermicrosoftcommontargets after.xml",
+                "twice/Acme.Twice.csproj: ProjectReference Include/include",
+            ];
+            Assert.Equal(
+                refused.Order(StringComparer.Ordinal),
+                scan.Problems.Select(problem => string.Join(' ', problem.Split(' ').Take(3))).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact(DisplayName = "T-1187 store fence: project discovery finds every project that reaches Forms round a cycle of references, whichever project it asks about first")]
+    public void ProjectScanReachabilityHoldsRoundACycle()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t1187-fence-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            void Project(string path, string body)
+            {
+                var file = Path.Combine(root, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+            }
+
+            // A refers to B under a condition that is never true (the scan follows it anyway), then to Forms; B refers to A
+            // unconditionally. B reaches Forms through A, whichever of the two is asked about first.
+            Project("forms/Acme.Forms.csproj", "");
+            Project("a/Acme.A.csproj", "<ItemGroup Condition=\"'$(Never)' == 'true'\"><ProjectReference Include=\"../b/Acme.B.csproj\" /></ItemGroup>"
+                + "<ItemGroup><ProjectReference Include=\"../forms/Acme.Forms.csproj\" /></ItemGroup>");
+            Project("b/Acme.B.csproj", "<ItemGroup><ProjectReference Include=\"../a/Acme.A.csproj\" /></ItemGroup>");
+            Project("loader/Acme.Loader.csproj", "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" />"
+                + "<ProjectReference Include=\"../b/Acme.B.csproj\" /></ItemGroup>");
+
+            // Listed hosts are asked about before production, so listing A asks about A first and B second.
+            var hosted = ScanProjects(root, "forms/Acme.Forms.csproj", "loader/Acme.Loader.csproj",
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["a/Acme.A.csproj"] = "canary host" });
+            Assert.Equal(["b/Acme.B.csproj", "forms/Acme.Forms.csproj"], hosted.Production.Select(production => production.Project).Order(StringComparer.Ordinal));
+            Assert.Empty(hosted.Problems);
+
+            var unhosted = ScanProjects(root, "forms/Acme.Forms.csproj", "loader/Acme.Loader.csproj", new Dictionary<string, string>());
+            Assert.Equal(["a/Acme.A.csproj", "b/Acme.B.csproj", "forms/Acme.Forms.csproj"],
+                unhosted.Production.Select(production => production.Project).Order(StringComparer.Ordinal));
+            Assert.Empty(unhosted.Problems);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
     // Every kernel, foundation and blocks assembly (the tier loader fails if one is not loaded), and every production
     // project anywhere in the repository that reaches Forms, whatever its name or folder. A project that could call the
     // store but cannot be loaded, or that the scan cannot resolve, fails the test rather than going unscanned.
@@ -556,7 +683,9 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
     // test SDK; a marker that is conditional or contradicted leaves the project in production.
     //
     // The rule: any item or property that bears on reference discovery or test classification, and that the scan does not
-    // positively understand, is refused, naming the file and the reason. What the scan understands:
+    // positively understand, is refused, naming the file and the reason. Every MSBuild name the scan reads (an element, an
+    // attribute, an item type, a metadata or a property name) compares without regard to case, as MSBuild compares it, and an
+    // element that carries one attribute twice in two cases is refused. What the scan understands:
     //  - an item whose name contains Reference is one of ProjectReference, PackageReference, GlobalPackageReference,
     //    Reference and FrameworkReference; its Include, Update or Remove is one literal value (no list, wildcard or
     //    expansion); and it carries only metadata that cannot rename or retarget it (KnownMetadata);
@@ -579,6 +708,10 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
     // file an import reaches) that reaches Forms, since such a file applies to projects the scan cannot list; a production
     // project the loader project does not reference, or whose assembly name another project in the loader's references also
     // builds, so the loaded file could be either; and a listed test host that no longer exists or no longer reaches Forms.
+    // Reachability is the set of projects from which Forms can be reached along the edges, walked backwards from Forms to a
+    // fixpoint before any project is asked about, so no answer depends on the order of the questions or on a cycle.
+    // Open: a Reference Update that supplies a HintPath to a reference declared elsewhere is not followed, and
+    // AssemblySearchPaths, which changes where a reference by name resolves, is not read.
     // Out of reach: a condition on a reference is not evaluated, so the reference is followed whether or not it applies,
     // which errs towards scanning. An Sdk import, and an MSBuild SDK or NuGet package that injects references from its own
     // build files, resolve outside the repository and are not read. A reference added by a command-line property, and an
@@ -638,6 +771,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         };
 
         string[] itemAttributes = ["Include", "Update", "Remove"];
+        string[] referenceKinds = ["ProjectReference", "PackageReference", "GlobalPackageReference", "Reference", "FrameworkReference"];
 
         // Prebuilt assembly files a reference resolves to; their code is not scanned, so they are checked once edges are known.
         var binaries = new List<(string Subject, string Name, string[] References)>();
@@ -646,15 +780,15 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         {
             var found = new List<(string, string[])>();
             var directory = Path.GetDirectoryName(file)!;
-            foreach (var item in document.Descendants().Where(element => element.Parent?.Name.LocalName is "ItemGroup" or "ItemDefinitionGroup"
-                && element.Name.LocalName.Contains("Reference", StringComparison.Ordinal)))
+            foreach (var item in document.Descendants().Where(element => ElementIs(element.Parent, "ItemGroup", "ItemDefinitionGroup")
+                && element.Name.LocalName.Contains("Reference", StringComparison.OrdinalIgnoreCase)))
             {
-                var kind = item.Name.LocalName;
-                var include = item.Attribute("Include")?.Value.Trim();
+                var include = AttributeOf(item, "Include")?.Value.Trim();
                 var written = include ?? string.Join(" ", itemAttributes
-                    .Where(attribute => attribute != "Include" && item.Attribute(attribute) is not null).Select(attribute => $"{attribute}={item.Attribute(attribute)!.Value.Trim()}"));
-                var subject = $"{Relative(file)}: {kind} {written}";
-                if (kind is not ("ProjectReference" or "PackageReference" or "GlobalPackageReference" or "Reference" or "FrameworkReference"))
+                    .Where(attribute => attribute != "Include" && AttributeOf(item, attribute) is not null).Select(attribute => $"{attribute}={AttributeOf(item, attribute)!.Value.Trim()}"));
+                var subject = $"{Relative(file)}: {item.Name.LocalName} {written}";
+                var kind = referenceKinds.FirstOrDefault(known => ElementIs(item, known));
+                if (kind is null)
                 {
                     problems.Add(subject + " is an item the store fence does not read, so it cannot tell what the item adds to the references");
                     continue;
@@ -662,7 +796,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
                 // Include, Update and Remove each name one literal item; a list, a wildcard or an expansion is refused whole.
                 var unread = itemAttributes
-                    .Where(attribute => item.Attribute(attribute) is { } value && !Literal(value.Value.Trim()))
+                    .Where(attribute => AttributeOf(item, attribute) is { } value && !Literal(value.Value.Trim()))
                     .ToArray();
                 if (unread.Length > 0)
                 {
@@ -671,15 +805,15 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                 }
 
                 var unknown = item.Attributes().Select(attribute => attribute.Name.LocalName).Concat(item.Elements().Select(element => element.Name.LocalName))
-                    .Where(name => name is not ("Include" or "Update" or "Remove" or "Condition") && !KnownMetadata(kind).Contains(name, StringComparer.Ordinal))
-                    .Distinct(StringComparer.Ordinal)
+                    .Where(name => !itemAttributes.Append("Condition").Concat(KnownMetadata(kind)).Contains(name, StringComparer.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray();
                 if (unknown.Length > 0)
                     problems.Add(subject + " carries " + string.Join(", ", unknown) + ", which the store fence does not read and which could change what "
                         + "the reference resolves to");
 
                 // Update and Remove change an item already declared, and an item definition only sets metadata; only Include adds one.
-                if (include is null || item.Parent!.Name.LocalName == "ItemDefinitionGroup") continue;
+                if (include is null || ElementIs(item.Parent, "ItemDefinitionGroup")) continue;
 
                 switch (kind)
                 {
@@ -723,7 +857,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                         }
 
                         string[] files = [.. byPath ? [include] : Array.Empty<string>(),
-                            .. item.Elements().Where(element => element.Name.LocalName == "HintPath").Select(hint => hint.Value.Trim())];
+                            .. item.Elements().Where(element => ElementIs(element, "HintPath")).Select(hint => hint.Value.Trim())];
                         if (files.Length > 0)
                         {
                             var reason = files.Length > 1 ? " names more than one file, so the store fence cannot tell which one MSBuild takes"
@@ -773,9 +907,9 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
         // A property whose name says it names an MSBuild file to import (CustomAfterMicrosoftCommonTargets,
         // BeforeMicrosoftNETSdkTargets, DirectoryBuildPropsPath, ImportDirectoryBuildProps and the like).
-        static bool NamesImport(string property) => property.Contains("Props", StringComparison.Ordinal)
-            || property.Contains("Targets", StringComparison.Ordinal) || property.Contains("ExtensionsPath", StringComparison.Ordinal)
-            || property.StartsWith("Import", StringComparison.Ordinal);
+        static bool NamesImport(string property) => property.Contains("Props", StringComparison.OrdinalIgnoreCase)
+            || property.Contains("Targets", StringComparison.OrdinalIgnoreCase) || property.Contains("ExtensionsPath", StringComparison.OrdinalIgnoreCase)
+            || property.StartsWith("Import", StringComparison.OrdinalIgnoreCase);
 
         // The properties that name the build, classify a test project or set a reference from a task are read only when literal
         // and set where the scan can see them; anything else is refused.
@@ -784,22 +918,29 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             foreach (var element in document.Descendants())
             {
                 var name = element.Name.LocalName;
-                if (element.Parent?.Name.LocalName == "PropertyGroup")
+                var twice = element.Attributes().GroupBy(attribute => attribute.Name.LocalName, StringComparer.OrdinalIgnoreCase)
+                    .Where(group => group.Count() > 1).Select(group => string.Join("/", group.Select(attribute => attribute.Name.LocalName))).ToArray();
+                if (twice.Length > 0)
+                    problems.Add($"{Relative(file)}: {name} {string.Join(", ", twice)} is one attribute given in more than one case, so the store "
+                        + "fence cannot tell which value MSBuild reads");
+                if (ElementIs(element.Parent, "PropertyGroup"))
                 {
                     var value = element.Value.Trim();
                     var subject = $"{Relative(file)}: {name} {value}";
-                    if (name == "IsTestProject" && !string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
+                    var names = ElementIs(element, "AssemblyName", "PackageId");
+                    if (ElementIs(element, "IsTestProject") && !string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase))
                         problems.Add(subject + " is not a literal true or false, so the store fence cannot tell whether it marks a test project");
-                    else if (name is "AssemblyName" or "PackageId" && shared)
+                    else if (names && shared)
                         problems.Add(subject + " is set in a shared MSBuild file, so it names projects the store fence cannot list");
-                    else if (name is "AssemblyName" or "PackageId" && (Conditional(element) || !Literal(value)))
+                    else if (names && (Conditional(element) || !Literal(value)))
                         problems.Add(subject + " is conditional, expanded, listed or a wildcard, so the store fence cannot tell what the project builds");
                 }
-                else if (name == "Output")
+                else if (ElementIs(element, "Output"))
                 {
-                    var target = element.Attribute("ItemName")?.Value ?? element.Attribute("PropertyName")?.Value ?? string.Empty;
-                    if (target.Contains("Reference", StringComparison.Ordinal) || target is "IsTestProject" or "AssemblyName" or "PackageId"
+                    var target = AttributeOf(element, "ItemName")?.Value ?? AttributeOf(element, "PropertyName")?.Value ?? string.Empty;
+                    if (target.Contains("Reference", StringComparison.OrdinalIgnoreCase)
+                        || new[] { "IsTestProject", "AssemblyName", "PackageId" }.Contains(target, StringComparer.OrdinalIgnoreCase)
                         || NamesImport(target))
                         problems.Add($"{Relative(file)}: Output {target} is set by a task while the build runs, which the store fence cannot read");
                 }
@@ -814,25 +955,25 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             imports[file] = [];
             var found = new List<string>();
             var directory = Path.GetDirectoryName(file)!;
-            foreach (var import in Document(file)?.Descendants().Where(element => element.Name.LocalName == "Import"
-                || (element.Parent?.Name.LocalName == "PropertyGroup" && NamesImport(element.Name.LocalName))) ?? [])
+            foreach (var import in Document(file)?.Descendants().Where(element => ElementIs(element, "Import")
+                || (ElementIs(element.Parent, "PropertyGroup") && NamesImport(element.Name.LocalName))) ?? [])
             {
-                if (import.Attribute("Sdk") is not null) continue;
-                var property = import.Name.LocalName != "Import";
-                var written = property ? import.Value.Trim() : import.Attribute("Project")?.Value ?? string.Empty;
+                if (AttributeOf(import, "Sdk") is not null) continue;
+                var property = !ElementIs(import, "Import");
+                var written = property ? import.Value.Trim() : AttributeOf(import, "Project")?.Value ?? string.Empty;
                 var subject = $"{Relative(file)}: {import.Name.LocalName} {written}";
 
                 // MSBuild imports a property's file from its own targets, so only a path anchored to the file that sets the
                 // property, or to the project, names a file the scan can find.
-                if (property && !written.StartsWith("$(MSBuildThisFileDirectory)", StringComparison.Ordinal)
-                    && !(projects.ContainsKey(file) && written.StartsWith("$(MSBuildProjectDirectory)", StringComparison.Ordinal)))
+                if (property && !written.StartsWith("$(MSBuildThisFileDirectory)", StringComparison.OrdinalIgnoreCase)
+                    && !(projects.ContainsKey(file) && written.StartsWith("$(MSBuildProjectDirectory)", StringComparison.OrdinalIgnoreCase)))
                 {
                     problems.Add(subject + " is not a path anchored to the file that sets it, so the store fence cannot resolve the file it imports");
                     continue;
                 }
 
-                var path = written.Replace("$(MSBuildThisFileDirectory)", directory + "/", StringComparison.Ordinal);
-                if (projects.ContainsKey(file)) path = path.Replace("$(MSBuildProjectDirectory)", directory, StringComparison.Ordinal);
+                var path = written.Replace("$(MSBuildThisFileDirectory)", directory + "/", StringComparison.OrdinalIgnoreCase);
+                if (projects.ContainsKey(file)) path = path.Replace("$(MSBuildProjectDirectory)", directory, StringComparison.OrdinalIgnoreCase);
                 if (path.Length == 0 || Expanded(path) || path.IndexOfAny(['*', '?', ';']) >= 0)
                 {
                     problems.Add(subject + " is expanded, listed or a wildcard, so the store fence cannot resolve the file it imports");
@@ -849,7 +990,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                 if (!File.Exists(full))
                 {
                     // MSBuild skips a conditional import whose condition is false; Exists on the very path imports nothing.
-                    var condition = import.Attribute("Condition")?.Value;
+                    var condition = AttributeOf(import, "Condition")?.Value;
                     if (condition is not null && string.Equals(Compact(condition), Compact($"Exists('{written}')"), StringComparison.Ordinal))
                         continue;
                     problems.Add(subject + " names a file that does not exist, so the store fence cannot read the references it adds");
@@ -887,23 +1028,27 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         foreach (var file in projects.Keys.Concat(shared.ToArray()))
             shared.UnionWith(Closure(file).Where(reached => !string.Equals(reached, file, StringComparison.Ordinal)));
 
-        var reaching = new Dictionary<string, bool>(StringComparer.Ordinal);
-        bool Reaches(string project, HashSet<string> path)
+        // Every project from which Forms can be reached, walked backwards along the edges from Forms until nothing new is added.
+        // The set is complete before any project is asked about, so no answer depends on the order of the questions, and a
+        // cycle cannot leave a project marked as not reaching Forms.
+        var referrers = edges.SelectMany(edge => edge.Value.Select(target => (Target: target, Source: edge.Key)))
+            .ToLookup(edge => edge.Target, edge => edge.Source, StringComparer.Ordinal);
+        var reaching = new HashSet<string>(StringComparer.Ordinal) { forms };
+        var frontier = new Queue<string>([forms]);
+        while (frontier.TryDequeue(out var reached))
         {
-            if (string.Equals(project, forms, StringComparison.Ordinal)) return true;
-            if (reaching.TryGetValue(project, out var known)) return known;
-            if (!path.Add(project)) return false;
-            var result = edges.TryGetValue(project, out var next) && next.Any(reference => Reaches(reference, path));
-            path.Remove(project);
-            return reaching[project] = result;
+            foreach (var source in referrers[reached])
+                if (reaching.Add(source)) frontier.Enqueue(source);
         }
+
+        bool Reaches(string project) => reaching.Contains(project);
 
         foreach (var file in shared.Order(StringComparer.Ordinal))
         {
             if (Document(file) is not { } document) continue;
             foreach (var (subject, targets) in References(file, document, shared: true))
             {
-                if (targets.Any(target => Reaches(target, [])))
+                if (targets.Any(target => Reaches(target)))
                     problems.Add(subject + " reaches Forms from a shared MSBuild file, which applies to projects the store fence cannot list");
             }
         }
@@ -918,8 +1063,8 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         // The non-Harborline packages the repository pins by a literal PackageVersion; a third-party package is trusted here as a
         // package reference is, since only a Harborline package could carry the store.
         var pinned = new HashSet<string>(projects.Keys.Concat(shared)
-            .SelectMany(file => Document(file)?.Descendants().Where(element => element.Name.LocalName == "PackageVersion") ?? [])
-            .Select(element => element.Attribute("Include")?.Value.Trim() ?? string.Empty)
+            .SelectMany(file => Document(file)?.Descendants().Where(element => ElementIs(element, "PackageVersion")) ?? [])
+            .Select(element => AttributeOf(element, "Include")?.Value.Trim() ?? string.Empty)
             .Where(id => Literal(id) && Plain(id)), StringComparer.OrdinalIgnoreCase);
 
         // A prebuilt assembly is not built from the repository, so the fence does not scan its code. It passes only when it is
@@ -929,12 +1074,12 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         {
             string[] Named(string assembly) => projects.Keys.Where(project => string.Equals(names[project], assembly, StringComparison.OrdinalIgnoreCase)).ToArray();
             var reasons = new List<string>();
-            if (Named(name).Any(project => Reaches(project, [])))
+            if (Named(name).Any(project => Reaches(project)))
                 reasons.Add($"is a prebuilt {name}, which reaches Forms");
             foreach (var reference in references)
             {
                 var placed = Named(reference);
-                if (placed.Any(project => Reaches(project, [])))
+                if (placed.Any(project => Reaches(project)))
                     reasons.Add($"uses {reference}, which reaches Forms");
                 else if (placed.Length == 0 && !FrameworkAssembly(reference) && !pinned.Contains(reference))
                     reasons.Add($"uses {reference}, which the store fence cannot place");
@@ -949,7 +1094,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         {
             if (!projects.ContainsKey(Full(host)))
                 problems.Add($"{host}: listed as a test host but no longer exists");
-            else if (!Reaches(Full(host), []))
+            else if (!Reaches(Full(host)))
                 problems.Add($"{host}: listed as a test host but no longer reaches Forms");
         }
 
@@ -966,26 +1111,26 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         }
 
         static bool Conditional(XElement element) => element.AncestorsAndSelf().Any(ancestor =>
-            ancestor.Attribute("Condition") is not null || ancestor.Name.LocalName is "Choose" or "Target");
+            AttributeOf(ancestor, "Condition") is not null || ElementIs(ancestor, "Choose", "Target"));
         static bool IsTrue(XElement element) => string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-        static bool NamesTestSdk(XElement element, string attribute, StringComparer comparer) => element.Name.LocalName == "PackageReference"
-            && Entries(element.Attribute(attribute)?.Value).Contains("Microsoft.NET.Test.Sdk", comparer);
+        static bool NamesTestSdk(XElement element, string attribute, StringComparer comparer) => ElementIs(element, "PackageReference")
+            && Entries(AttributeOf(element, attribute)?.Value).Contains("Microsoft.NET.Test.Sdk", comparer);
         bool IsTestProject(string project)
         {
             var marked = projects[project].Descendants().Any(element => !Conditional(element)
-                && (NamesTestSdk(element, "Include", StringComparer.Ordinal) || (element.Name.LocalName == "IsTestProject" && IsTrue(element))));
+                && (NamesTestSdk(element, "Include", StringComparer.Ordinal) || (ElementIs(element, "IsTestProject") && IsTrue(element))));
             if (!marked) return false;
             var read = new[] { project, Nearest(project, "Directory.Build.props"), Nearest(project, "Directory.Build.targets") }
                 .OfType<string>()
                 .SelectMany(Closure)
                 .Distinct(StringComparer.Ordinal);
             return !read.SelectMany(file => Document(file)?.Descendants() ?? []).Any(element =>
-                (element.Name.LocalName == "IsTestProject" && !IsTrue(element))
+                (ElementIs(element, "IsTestProject") && !IsTrue(element))
                 || NamesTestSdk(element, "Remove", StringComparer.OrdinalIgnoreCase));
         }
 
         var production = projects.Keys
-            .Where(project => Reaches(project, []) && !IsTestProject(project) && !hosts.ContainsKey(Relative(project)))
+            .Where(project => Reaches(project) && !IsTestProject(project) && !hosts.ContainsKey(Relative(project)))
             .ToList();
 
         // The loader's build output is what the fence loads, so each production project must be in the loader's references,
@@ -1035,7 +1180,14 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
     }
 
     private static string? Property(XDocument document, string name)
-        => document.Descendants().Where(element => element.Name.LocalName == name).Select(element => element.Value.Trim()).LastOrDefault();
+        => document.Descendants().Where(element => ElementIs(element, name)).Select(element => element.Value.Trim()).LastOrDefault();
+
+    // MSBuild compares element, item type, metadata and property names, and attribute names, without regard to case.
+    private static bool ElementIs(XElement? element, params string[] names)
+        => element is not null && names.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase);
+
+    private static XAttribute? AttributeOf(XElement element, string name)
+        => element.Attributes().FirstOrDefault(attribute => string.Equals(attribute.Name.LocalName, name, StringComparison.OrdinalIgnoreCase));
 
     private static IEnumerable<string> MsBuildFiles(string directory, string pattern)
     {
