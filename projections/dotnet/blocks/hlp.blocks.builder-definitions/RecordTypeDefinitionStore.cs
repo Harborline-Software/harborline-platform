@@ -904,8 +904,8 @@ public sealed class RecordTypeDefinitionStore
 
     // Returns the compiler it admitted with, which holds this call's stored Traits, so a later compile of the same body
     // resolves them too.
-    // Only a real publication (publishing) checks a Trait join's pin against the live catalogue, as RoleRefusals is only
-    // required there: the bind path re-checks the join's permission but never its pin.
+    // Publication, PreflightAsync and DiagnoseAsync check a Trait join's pin against the live catalogue; the bind path
+    // re-checks the join's permission but never its pin.
     private async ValueTask<(DefinitionDocument Document, string JsonSchemaText, RecordTypeSchemaCompiler Compiler)> AdmitAsync(
         DefinitionDocument document, DefinitionAdmissionPhase phase, CancellationToken cancellationToken, bool publishing = false)
     {
