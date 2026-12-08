@@ -284,6 +284,23 @@ describe('Tabs shared fixtures', () => {
     for (const [selector, lines] of Object.entries(expected.rules as Record<string, string[]>)) for (const line of lines) expect(declarations(selector)).toContain(line)
   })
 
+  // The fixture describes the interface and DES-0008 strip, independently of rendered output.
+  it('matches the shared literal strip markup', () => {
+    const { container } = render(<Tabs items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]} label="Open tabs" leading={<button type="button">+</button>} trailing={<button type="button">×</button>}>Body</Tabs>)
+    const root = container.querySelector('.hl-tabs')!
+    const panelId = screen.getByRole('tabpanel').id
+    const prefix = panelId.slice(0, -'-panel'.length)
+    const expected = document.createElement('div')
+    expected.innerHTML = readFileSync(resolve(process.cwd(), '../../../../specs/modules/ui/hlp.ui.tabs/strip-markup.html'), 'utf8').trim()
+    // Ignore runtime geometry styles, attribute order and the generated ID prefix.
+    const shape = (element: Element): unknown => ({
+      tag: element.tagName.toLowerCase(),
+      attributes: [...element.attributes].filter(attribute => !(attribute.name === 'style' && (element.classList.contains('hl-tabs__closes') || element.classList.contains('hl-tabs__close')))).map(attribute => [attribute.name.toLowerCase(), attribute.value.replaceAll(prefix, 'TABSET')]).sort(([a], [b]) => a.localeCompare(b)),
+      children: [...element.childNodes].map(node => node.nodeType === Node.ELEMENT_NODE ? shape(node as Element) : node.textContent),
+    })
+    expect(shape(root)).toEqual(shape(expected.firstElementChild!))
+  })
+
   it('tabs.projection-equivalence', () => {
     read('tabs.projection-equivalence')
     const { container } = render(<Tabs className="consumer" data-test="x" items={[{ id: 'a', label: 'A' }]} label="Open tabs">Body</Tabs>)

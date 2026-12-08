@@ -298,6 +298,28 @@ public sealed class TabsTests : BunitContext
         pending.SetResult();
     }
 
+    // The literal fixture follows the interface and DES-0008 strip, not rendered production output.
+    [Fact]
+    public void MatchesSharedLiteralStripMarkup()
+    {
+        var cut = Render<HarborlineTabs>(p => p.Add(x => x.Items, Items(("tasks", "Tasks", false), ("pilot", "Pilot", true)))
+            .Add(x => x.Label, "Open tabs").Add(x => x.Leading, Button("+")).Add(x => x.Trailing, Button("×"))
+            .Add(x => x.ChildContent, Text("Body")));
+        var root = cut.Find(".hl-tabs");
+        var panelId = Assert.IsType<string>(cut.Find("[role=tabpanel]").Id);
+        var prefix = panelId[..^"-panel".Length];
+        foreach (var element in root.QuerySelectorAll("*").Prepend(root))
+        {
+            foreach (var attribute in element.Attributes.ToArray())
+            {
+                if (attribute.Name.StartsWith("blazor:", StringComparison.Ordinal)) element.RemoveAttribute(attribute.Name);
+                else element.SetAttribute(attribute.Name, attribute.Value.Replace(prefix, "TABSET", StringComparison.Ordinal));
+            }
+        }
+        var expected = File.ReadAllText(Repo("specs/modules/ui/hlp.ui.tabs/strip-markup.html"));
+        root.OuterHtml.MarkupMatches(expected);
+    }
+
     [Theory, Trait("ModuleConformance", "hlp.ui.tabs")]
     [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.tabs", MemberType = typeof(SharedFixtureBatch))]
     public void SharedFixtureConforms(string caseId, string? rawFixture)
