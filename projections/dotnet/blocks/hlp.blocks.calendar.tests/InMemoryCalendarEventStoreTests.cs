@@ -323,6 +323,38 @@ public sealed class InMemoryCalendarEventStoreTests
         Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, other));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Single_event_save_uses_one_snapshot_when_the_caller_mutates_while_waiting(bool conditional)
+    {
+        var store = new InMemoryCalendarEventStore();
+        var tx = await StagedAsync(store, [], 0);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holding = tx.CommitAsync(async _ =>
+        {
+            entered.SetResult();
+            await release.Task;
+            return new OccupancyCommit<int>(0, false);
+        }).AsTask();
+        await entered.Task;
+        var ev = Occupying(Tenant, Room);
+        var other = ParticipantRef.Asset("room-2");
+        var save = conditional ? store.SaveIfCapacityUnchangedAsync(ev, Room, 0) : store.SaveAsync(ev);
+        try
+        {
+            Assert.False(save.IsCompleted);
+            ev.SetResource(other, Actor, ParticipationStatus.Confirmed);
+        }
+        finally { release.SetResult(); }
+        await holding;
+        await save;
+        Assert.Equal(Room, (await store.GetAsync(Tenant, ev.Id))!.ResourceRef);
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, other));
+    }
+
     [Fact]
     public void Begin_refuses_an_unset_tenant_before_a_commit_can_run()
     {

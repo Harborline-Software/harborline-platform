@@ -49,8 +49,8 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     public Task SaveAsync(CalendarEvent calendarEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
-        var json = Serialize(calendarEvent);
-        return LockedAsync(() => { Put(calendarEvent, json); return true; }, ct);
+        var (snapshot, json) = Serialized([calendarEvent])[0];
+        return LockedAsync(() => { Put(snapshot, json); return true; }, ct);
     }
 
     /// <inheritdoc />
@@ -66,13 +66,13 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
         ArgumentNullException.ThrowIfNull(resource);
-        var json = Serialize(calendarEvent);
+        var (snapshot, json) = Serialized([calendarEvent])[0];
         return LockedAsync(() =>
         {
-            var key = (calendarEvent.TenantId.Value, EpochKey(resource));
+            var key = (snapshot.TenantId.Value, EpochKey(resource));
             if (_epochs.GetValueOrDefault(key) != expectedEpoch)
                 return false;
-            Put(calendarEvent, json);
+            Put(snapshot, json);
             return true;
         }, ct);
     }
@@ -197,9 +197,6 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
             }
         }
     }
-
-    private static string Serialize(CalendarEvent calendarEvent)
-        => JsonSerializer.Serialize(CalendarEventSnapshot.FromEntity(calendarEvent), JsonOptions);
 
     private static (CalendarEvent Event, string Json)[] Serialized(IEnumerable<CalendarEvent> calendarEvents)
         => [.. calendarEvents.Select(e => CalendarEventSnapshot.FromEntity(e)).Select(snapshot => (snapshot.ToEntity(), JsonSerializer.Serialize(snapshot, JsonOptions)))];

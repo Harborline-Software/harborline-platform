@@ -153,8 +153,9 @@ public interface IRecordWriteParticipant
     /// <summary>
     /// Called inside the open kernel execution once the row is built and bound to its publication, before the record's own
     /// operation, record and audit are staged. A participant joins that execution here (for example with
-    /// <see cref="KernelTransactionBoundary.JoinAsync{TRecord}"/>); any exception it throws rolls the whole write back and
-    /// propagates to the caller, so nothing it or the record staged is published.
+    /// <see cref="KernelTransactionBoundary.JoinAsync{TRecord}"/>); an exception rolls the write back. A
+    /// <see cref="RecordWriteParticipantRefusalException"/> first triggers a scoped receipt recheck and may settle a
+    /// matching concurrent replay; otherwise the exception propagates and nothing staged is published.
     /// </summary>
     ValueTask StageAsync(RecordWriteRow row, CancellationToken cancellationToken);
 
@@ -1069,8 +1070,9 @@ public sealed partial class RecordWriteOperation
     /// <summary>
     /// Creates one record exactly as <see cref="CreateAsync"/> does, with <paramref name="participant"/> joined to the same
     /// kernel execution: it stages after the row is bound and wraps the one commit, so the record and the participant's
-    /// state publish together or not at all (ADR-0195). A replay settles from the stored operation and never reaches the
-    /// participant; an exception from the participant propagates after the host transaction rolled back.
+    /// state publish together or not at all (ADR-0195). A receipt lookup replay settles before the participant; an
+    /// overlapping replay may reach it and settle after a refusal or at commit. Other participant exceptions propagate
+    /// after rollback; an exception after the host commit cannot undo that commit.
     /// </summary>
     public ValueTask<RecordWriteOutcome> CreateJoinedAsync(RecordWriteScope scope, RecordCreateRequest request,
         IRecordWriteParticipant participant, CancellationToken cancellationToken = default)

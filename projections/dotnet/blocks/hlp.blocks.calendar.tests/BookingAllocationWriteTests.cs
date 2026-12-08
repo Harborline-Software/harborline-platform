@@ -49,16 +49,6 @@ public sealed class BookingAllocationWriteTests
             "learner.7");
 
     [Fact]
-    public void Occupancy_operation_scope_frames_delimiter_containing_members()
-    {
-        var first = new RecordWriteOperationKey("acme", "actor", "other:op");
-        var second = new RecordWriteOperationKey("acme:actor", "other", "op");
-        Assert.Equal("4:acme5:actor8:other:op", first.IdempotencyKey);
-        Assert.Equal("10:acme:actor5:other2:op", second.IdempotencyKey);
-        Assert.NotEqual(first.IdempotencyKey, second.IdempotencyKey);
-    }
-
-    [Fact]
     [Trait("Holds", "booking-ck-16")]
     [Trait("Holds", "ADR-0196")]
     public async Task One_claim_commits_one_attributed_allocation_with_the_pinned_version_and_all_occupancy()

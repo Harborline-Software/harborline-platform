@@ -76,7 +76,8 @@ public sealed record BookableClaimOutcome(IReadOnlyList<CalendarEvent> Events, s
 /// Allocation through <see cref="BookingAllocationWrite"/>, with the occupancy joined to its execution
 /// (ADR-0195). Inside it, every Resource's capacity epoch is read before the capacity read, and the events
 /// commit with the record only if no epoch moved: otherwise nothing is written and the claim re-reads
-/// (<c>booking-eng-24</c>, ADR 0095 ruling 8). A refused or replayed Allocation reads no capacity.
+/// (<c>booking-eng-24</c>, ADR 0095 ruling 8). Authorization and initial receipt replay precede capacity reads;
+/// an overlapping replay may reach capacity planning before settling.
 /// </para>
 /// <para>
 /// <b>The revision is pinned.</b> The Allocation records the Bookable revision the caller read
