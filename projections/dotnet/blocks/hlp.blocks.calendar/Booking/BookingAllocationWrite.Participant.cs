@@ -29,7 +29,7 @@ public sealed partial class BookingAllocationWrite
             // record's intent digest, so a replayed record can never publish a second occupancy.
             var operation = new KernelOperationIdentity(
                 $"booking-occupancy:{row.RecordId}",
-                $"booking-occupancy:{row.Tenant}:{row.ActorId}:{row.OperationId}",
+                $"booking-occupancy:{new RecordWriteOperationKey(row.Tenant, row.ActorId, row.OperationId).IdempotencyKey}",
                 row.IntentDigest);
             var payload = JsonSerializer.SerializeToUtf8Bytes(new JsonObject
             {
@@ -47,7 +47,11 @@ public sealed partial class BookingAllocationWrite
         public ValueTask<RecordWriteCommit> CommitAsync(
             Func<CancellationToken, ValueTask<RecordWriteCommit>> commit, CancellationToken cancellationToken)
             => _transaction is { } transaction
-                ? transaction.CommitAsync(commit, committed => committed.Disposition == RecordWriteCommitDisposition.Created, cancellationToken)
+                ? transaction.CommitAsync(async token =>
+                {
+                    var result = await commit(token).ConfigureAwait(false);
+                    return new OccupancyCommit<RecordWriteCommit>(result, result.Disposition == RecordWriteCommitDisposition.Created);
+                }, cancellationToken)
                 : throw new InvalidOperationException("The occupancy commits only after it staged.");
     }
 }

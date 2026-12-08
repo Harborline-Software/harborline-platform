@@ -16,7 +16,8 @@ namespace Harborline.Blocks.Calendar.Booking;
 /// </summary>
 /// <param name="OperationId">The caller's operation id. A repeat with the same id and the same Allocation body, pin included,
 /// replays the first claim's Allocation; a repeat whose body differs (for example a pin to a newer Bookable publication) is
-/// refused <c>booking.claim.allocation_refused</c> with Records' <c>records.write.replay_conflict</c>, and nothing is written.</param>
+/// refused <c>booking.claim.allocation_refused</c> with Records' <c>records.write.replay_conflict</c> if it reaches Records.
+/// A request invalid under the current Bookable can be refused earlier, and nothing new is written.</param>
 /// <param name="Bookable">The exact published Bookable revision the claim read; never resolved again to the head.</param>
 /// <param name="SubjectId">Who or what the Allocation is for.</param>
 public sealed record BookingClaimWrite(string OperationId, DefinitionBinding Bookable, string SubjectId);
@@ -58,14 +59,17 @@ public static class BookingAllocationRecord
             throw new FormatException("An Allocation window is two instants separated by '/'.");
         var held = body["held_resources"] as JsonArray
             ?? throw new FormatException("An Allocation names the resources it holds.");
+        var start = ParseInstant(window[0]);
+        var end = ParseInstant(window[1]);
+        if (end <= start) throw new FormatException("An Allocation window must end after it starts.");
         return new BookingAllocation(
             Required(body, "bookable_id"),
             Required(body, "bookable_version_id"),
             Required(body, "subject_id"),
-            TimeInterval.Of(ParseInstant(window[0]), ParseInstant(window[1])),
+            TimeInterval.Of(start, end),
             Required(body, "state"),
-            [.. held.Select(item => item?.GetValue<string>() ?? throw new FormatException("A held resource is a string."))],
-            body["swapped_from_id"]?.GetValue<string>());
+            [.. held.Select(item => StringValue(item, "held resource"))],
+            body["swapped_from_id"] is { } swapped ? StringValue(swapped, "swapped_from_id") : null);
     }
 
     /// <summary>A held resource's stored form: its kind, lower case, and its value, as <c>asset:room-1</c>.</summary>
@@ -80,8 +84,11 @@ public static class BookingAllocationRecord
     private static DateTimeOffset ParseInstant(string instant)
         => DateTimeOffset.ParseExact(instant, "O", CultureInfo.InvariantCulture, DateTimeStyles.None);
 
-    private static string Required(JsonObject body, string member)
-        => body[member]?.GetValue<string>() ?? throw new FormatException($"An Allocation has a '{member}'.");
+    private static string Required(JsonObject body, string member) => StringValue(body[member], member);
+
+    private static string StringValue(JsonNode? node, string member)
+        => node is JsonValue value && value.TryGetValue<string>(out var result) && result is not null
+            ? result : throw new FormatException($"An Allocation has a string '{member}'.");
 }
 
 /// <summary>The occupancy one claim attempt would write, and the capacity epochs it read before the capacity read.</summary>
@@ -123,8 +130,8 @@ internal sealed record BookingAllocationAttempt(
 /// <remarks>
 /// <para>
 /// <b>The capacity read is inside the execution.</b> The occupancy is planned in the participant's stage, after Records has
-/// authorized, validated and bound the Allocation, so a refused or replayed Allocation never reads capacity or reaches
-/// the event store, and a replay returns the first claim's Allocation even when its own occupancy now fills the window.
+/// authorized, validated and bound the Allocation. A receipt found at the first lookup avoids capacity reads; a concurrent
+/// winner can commit after that lookup, in which case the loser settles its replay after planning refusal or at commit.
 /// </para>
 /// <para>
 /// <b>Lock order.</b> The occupancy commit takes the event store's gate, then runs the Records commit inside it. An

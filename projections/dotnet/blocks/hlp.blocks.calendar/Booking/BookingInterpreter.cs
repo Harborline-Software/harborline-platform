@@ -58,7 +58,7 @@ public sealed class BookingInterpreter(IVersionedDefinitionStore definitions, Bo
     public async Task<DefinitionRevision?> ResolveAllocationAsync(TenantId tenant, BookingAllocation allocation, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(allocation);
-        if (string.IsNullOrWhiteSpace(allocation.BookableVersionId))
+        if (string.IsNullOrWhiteSpace(allocation.BookableId) || string.IsNullOrWhiteSpace(allocation.BookableVersionId))
             return null;
         var pin = new DefinitionBinding(new(tenant.Value, DefinitionKind.Bookables, allocation.BookableId), allocation.BookableVersionId);
         return await definitions.ResolvePublishedAsync(pin, ct).ConfigureAwait(false);

@@ -557,7 +557,7 @@ creation gate, bind and validate path unchanged. After the row is bound to its p
 `StageAsync(row)` runs inside the open execution, before the record's own operation, record and audit are staged; it joins
 with `KernelTransactionBoundary.JoinAsync`. The participant's `CommitAsync` wraps the host's one commit and publishes its own
 state only when that commit created the record. An exception from either call rolls everything back and propagates, so a
-failed participant leaves no record, operation or audit, and the operation id stays first-seen. A replay settles from the
+participant failure before the host commit leaves no record, operation or audit, and the operation id stays first-seen. A participant must not fail after the host commit: a post-commit exception cannot roll back a committed row, and the operation is no longer first-seen. A replay settles from the
 stored operation and never reaches the participant. `CreateAsync`, accepted-command and reaction keys are unchanged.
 
 **The sealed Allocation.** The seed's ck-2 member `platform.definition-type.allocation` declares its Records type,

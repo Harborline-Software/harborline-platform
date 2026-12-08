@@ -49,6 +49,16 @@ public sealed class BookingAllocationWriteTests
             "learner.7");
 
     [Fact]
+    public void Occupancy_operation_scope_frames_delimiter_containing_members()
+    {
+        var first = new RecordWriteOperationKey("acme", "actor", "other:op");
+        var second = new RecordWriteOperationKey("acme:actor", "other", "op");
+        Assert.Equal("4:acme5:actor8:other:op", first.IdempotencyKey);
+        Assert.Equal("10:acme:actor5:other2:op", second.IdempotencyKey);
+        Assert.NotEqual(first.IdempotencyKey, second.IdempotencyKey);
+    }
+
+    [Fact]
     [Trait("Holds", "booking-ck-16")]
     [Trait("Holds", "ADR-0196")]
     public async Task One_claim_commits_one_attributed_allocation_with_the_pinned_version_and_all_occupancy()
@@ -77,7 +87,7 @@ public sealed class BookingAllocationWriteTests
         // The occupancy joined the record's execution: its evidence names the record and the record's operation.
         var evidence = Assert.Single(await events.OccupancyEvidenceAsync(Acme));
         Assert.Equal($"booking-occupancy:{outcome.Allocation.RecordId}", evidence.Operation.CommandId);
-        Assert.Equal($"booking-occupancy:acme:{ActorId}:claim-1", evidence.Operation.IdempotencyKey);
+        Assert.Equal("booking-occupancy:4:acme36:7a6f3c2e-0000-4000-8000-0000000000077:claim-1", evidence.Operation.IdempotencyKey);
         Assert.Equal(ActorId, evidence.Audit.ActorId);
         Assert.Equal(outcome.Events.Select(e => e.Id.Value).Order(), evidence.EventIds.Order());
         var payload = JsonNode.Parse(evidence.Audit.Payload.Span)!.AsObject();
@@ -462,6 +472,8 @@ public sealed class BookingAllocationWriteTests
     [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed"}""")]
     [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[null]}""")]
     [InlineData("""{"bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":{},"subject_id":"s","window":"2026-03-04T10:00:00.0000000+00:00/2026-03-04T11:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
+    [InlineData("""{"bookable_id":"b","bookable_version_id":"b@1","subject_id":"s","window":"2026-03-04T11:00:00.0000000+00:00/2026-03-04T10:00:00.0000000+00:00","state":"confirmed","held_resources":[]}""")]
     public void A_malformed_allocation_body_is_refused_as_a_format_error(string body)
         => Assert.Throws<FormatException>(() => BookingAllocationRecord.FromBody(JsonNode.Parse(body)!.AsObject()));
 
@@ -630,12 +642,12 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
             => inner.StageAuditAsync(audit, cancellationToken);
 
         public async ValueTask<TResult> CommitAsync<TResult>(
-            Func<CancellationToken, ValueTask<TResult>> commit, Func<TResult, bool> publish, CancellationToken cancellationToken = default)
+            Func<CancellationToken, ValueTask<OccupancyCommit<TResult>>> commit, CancellationToken cancellationToken = default)
         {
             if (owner.BeforeCommit is { } before) await before(attempt);
             try
             {
-                return await inner.CommitAsync(owner.FailAt == "records-commit" ? Unwritable : Observed, publish, cancellationToken);
+                return await inner.CommitAsync<TResult>(owner.FailAt == "records-commit" ? Unwritable : Observed, cancellationToken);
             }
             catch (CapacityEpochMovedException)
             {
@@ -643,14 +655,14 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
                 throw;
             }
 
-            async ValueTask<TResult> Observed(CancellationToken ct)
+            async ValueTask<OccupancyCommit<TResult>> Observed(CancellationToken ct)
             {
                 var result = await commit(ct);
                 if (owner.AfterRecordsCommit is { } after) await after();
                 return result;
             }
 
-            async ValueTask<TResult> Unwritable(CancellationToken ct)
+            async ValueTask<OccupancyCommit<TResult>> Unwritable(CancellationToken ct)
             {
                 var journal = owner.Journal ?? throw new InvalidOperationException("A records-commit failure needs the journal path.");
                 if (File.Exists(journal)) throw new InvalidOperationException("The journal already exists; this fault would destroy it.");

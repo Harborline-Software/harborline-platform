@@ -280,8 +280,8 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
   occupancy event, the capacity epochs and the occupancy's own operation and audit publish in one commit
   or not at all. No second commit and no compensating release is used.
   - **The capacity read is inside the execution.** The occupancy is planned in the participant's stage,
-    after Records has authorized, validated and bound the Allocation. A refused or replayed Allocation
-    never reads capacity or reaches the event store, and a replay returns the first claim's Allocation
+    after Records has authorized, validated and bound the Allocation. A replay found at the initial receipt lookup
+    avoids capacity reads; an overlapping replay can reach planning or commit and returns the first Allocation
     with no new events.
   - **A moved epoch refuses both.** `ICalendarOccupancyCommit.Begin(tenant, events, epochs)` stages the
     events under the epochs the claim read; the commit compares them under the store's gate and runs the
@@ -297,7 +297,7 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
     resolves exactly that revision and returns null for a missing or unresolvable pin; it never falls back
     to the current head.
   - **Host wiring.** `AddBlocksCalendar` registers `ICalendarOccupancyCommit` from the registered event store and
-    `BookingAllocationWrite`; the host registers `RecordWriteOperation`. The in-memory store cannot lose
+    `BookingAllocationWrite`; the host registers `RecordWriteOperation`. Before the first claim, the host must publish the tenant's Class and creation role, then create and publish `platform.allocation` using `PlatformPackageSeed.AllocationRecordType(tenant, version, classId, creationRoleId)` through `RecordTypeDefinitionStore.CreateDraftAsync` and `PublishAsync`. Installing the pack alone does not publish this Records type. The in-memory store cannot lose
     an acknowledgement between the two stores; a durable host commits both in one physical transaction and
     proves that case itself.
 

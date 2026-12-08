@@ -160,9 +160,19 @@ public sealed class BookingInterpreterTests
 
         // A pin that is missing or names no published revision is unresolved: it never falls back to the head.
         Assert.Null(await interpreter.ResolveAllocationAsync(Tenant, booked with { BookableVersionId = "" }));
+        Assert.Null(await interpreter.ResolveAllocationAsync(Tenant, booked with { BookableId = "" }));
         Assert.Null(await interpreter.ResolveAllocationAsync(Tenant, booked with { BookableVersionId = "class@9.9.9" }));
         Assert.Null(await interpreter.ResolveAllocationAsync(new TenantId("globex"), booked));
         await Assert.ThrowsAsync<ArgumentNullException>(() => interpreter.ResolveAllocationAsync(Tenant, null!));
+
+        // Eligibility is evaluated against the newly read head before an Allocation write is attempted.
+        var v3 = Fixtures.Document(DefinitionKind.Bookables,
+            Fixtures.Bookable(b => b["duration_intervals_minutes"] = new JsonArray(30)), "class", "3.0.0");
+        await definitions.SaveDraftAsync(v3, 4, "draft-3");
+        await definitions.PublishAsync(v3.Key, "class@3.0.0", 5, "publish-3");
+        var invalidRetry = await interpreter.Claim(Tenant, "claim-v1", "class", "learner.7", suppliers, Start, End);
+        Assert.Equal("booking.claim.window_invalid", invalidRetry.Refusal);
+        Assert.Equal(2, (await pipeline.Reopen().ReadCommittedAsync(Fixtures.Tenant, 0)).Count);
     }
 
     private static async Task<BookingAllocation> AllocationAsync(AllocationPipeline pipeline, string recordId)
