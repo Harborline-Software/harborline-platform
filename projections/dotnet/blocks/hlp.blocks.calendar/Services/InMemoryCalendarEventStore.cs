@@ -84,7 +84,6 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         IReadOnlyDictionary<ParticipantRef, long> expectedEpochs,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(tenantId.Value)) throw new ArgumentException("A tenant is required.", nameof(tenantId));
         ArgumentNullException.ThrowIfNull(calendarEvents);
         ArgumentNullException.ThrowIfNull(expectedEpochs);
         if (calendarEvents.Any(e => e.TenantId != tenantId))
@@ -107,6 +106,7 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarO
         IReadOnlyList<CalendarEvent> calendarEvents,
         IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
     {
+        if (string.IsNullOrWhiteSpace(tenantId.Value)) throw new ArgumentException("A tenant is required.", nameof(tenantId));
         ArgumentNullException.ThrowIfNull(calendarEvents);
         ArgumentNullException.ThrowIfNull(expectedEpochs);
         if (calendarEvents.Any(e => e.TenantId != tenantId))
