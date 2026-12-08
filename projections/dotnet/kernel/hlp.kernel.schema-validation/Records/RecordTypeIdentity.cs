@@ -641,6 +641,11 @@ public sealed class RecordTypeSchemaCompiler
     /// <summary>The identity validator this compiler runs first, so a caller's structural admission applies the same rules.</summary>
     public RecordsIntentValidator IntentValidator => _intentValidator;
 
+    // T-615/trait-definition-store: the same field runtimes over another identity validator, so the Records store can
+    // resolve one tenant's published Trait revisions for a single compile without changing this shared instance.
+    internal RecordTypeSchemaCompiler WithIntentValidator(RecordsIntentValidator intentValidator)
+        => new(intentValidator, _fieldKindRuntime, _valueDomainAdmission, _fieldDomainRuntime);
+
     /// <summary>
     /// Validates a candidate before registering its derived schema. Refused candidates never mutate the registry.
     /// </summary>

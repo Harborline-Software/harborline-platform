@@ -12,7 +12,9 @@ namespace Harborline.Foundation.Forms.Engine.Persistence;
 /// </summary>
 public interface IFormAcceptedCommandFenceStore : IFormAcceptedCommandRevocations
 {
-    /// <summary>Commits a command-specific revocation decision and its production-built audit atomically.</summary>
+    /// <summary>Commits a command-specific revocation decision and its production-built audit atomically. A refusal issues
+    /// the decision an identifier, retained as <see cref="FormAcceptedRecordCommand.RevocationDecisionId"/> and written in
+    /// the refusal audit; a repeat returns the same identifier (ADR-0068, T-1307).</summary>
     ValueTask<FormAcceptedCommandTransition?> RevokeAcceptedCommandAsync(TenantId tenant, string commandId,
         FormAcceptedCommandRevocationReason reason, string actorId, DateTimeOffset recordedAt,
         ReadOnlyMemory<byte> authoritySnapshot, CancellationToken cancellationToken = default);
@@ -132,6 +134,10 @@ public sealed record FormAcceptedRecordCommand(
     /// <summary>The terminal refusal code of a refused command, or the code a command was quarantined with (kept if it is
     /// later abandoned or completed); otherwise null.</summary>
     public string? RefusalCode { get; init; }
+
+    /// <summary>The identifier of the store's retained revocation decision that refused this command, issued in the same
+    /// atomic write as the refusal and its audit (ADR-0068, T-1307); otherwise null.</summary>
+    public string? RevocationDecisionId { get; init; }
 
     /// <summary>
     /// Review R2-L1: how many executions of this claimed command found its stored binding broken. Only binding failures
@@ -366,6 +372,16 @@ public interface IFormAcceptedCommandStore
     /// state is returned unchanged. Null when no such command exists.
     /// </summary>
     ValueTask<FormAcceptedCommandTransition?> RecordBindingFailureAsync(string commandId, string code, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// T-1307 (ADR-0110 decision 5, CWE-778): records one failed or unusable revocation fence lookup of a
+    /// <see cref="FormAcceptedCommandState.Claimed"/> command, durably and atomically with <paramref name="audit"/>: the row
+    /// records a failed attempt with <paramref name="code"/>, its lease is released and the audit is committed. The command
+    /// itself is unchanged and stays claimed for retry. A command in any other state, or without a pending row, is returned
+    /// unchanged with no audit. Null when no such command exists.
+    /// </summary>
+    ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code, KernelAuditEvidence audit,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Review R2-M1 (DES-0029 section 9, owner ruling 123): moves a <see cref="FormAcceptedCommandState.Claimed"/> command to
