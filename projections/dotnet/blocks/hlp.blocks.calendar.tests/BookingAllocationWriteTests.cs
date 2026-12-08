@@ -132,7 +132,7 @@ public sealed class BookingAllocationWriteTests
             {
                 var reopened = pipeline.Reopen();
                 seen.Add($"records:{(await reopened.ReadCommittedAsync("acme", 0)).Count}");
-                seen.Add($"operation:{(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, "claim-visible") { Origin = "booking-allocation" }) is null ? "absent" : "present")}");
+                seen.Add($"operation:{(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, "claim-visible") { Origin = BookingAllocationWrite.OperationOrigin }) is null ? "absent" : "present")}");
                 seen.Add($"events:{(await events.ListAsync(Acme)).Count}");
                 seen.Add($"epoch:{await events.GetCapacityEpochAsync(Acme, RoomRef)}");
             },
@@ -541,7 +541,7 @@ public sealed class BookingAllocationWriteTests
     {
         var reopened = pipeline.Reopen();
         Assert.Empty(await reopened.ReadCommittedAsync("acme", 0));
-        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId) { Origin = "booking-allocation" }));
+        Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId) { Origin = BookingAllocationWrite.OperationOrigin }));
         Assert.Equal(expectedEvents.Order(), (await events.ListAsync(Acme)).Select(e => e.Id.Value).Order());
         Assert.Empty(await events.OccupancyEvidenceAsync(Acme));
     }

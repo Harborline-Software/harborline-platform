@@ -551,7 +551,7 @@ delivery. A refused, faulted or rolled-back write publishes nothing, and a repla
 an accepted command's submitter, with its worker as `Executor`; for a direct write it is the caller, with a null
 `Executor`.
 
-**Joined participants.** `RecordWriteOperation.CreateJoinedAsync(scope, request, IRecordWriteParticipant)` is
+**Joined participants.** `RecordWriteOperation.CreateJoinedAsync(scope, request, IRecordWriteParticipant, operationOrigin)` is
 `CreateAsync` with a second store joined to the same kernel execution (T-606; ADR-0195). It runs the direct create's gate,
 creation gate, bind and validate path unchanged. After the row is bound to its publication, the participant's
 `StageAsync(row)` runs inside the open execution, before the record's own operation, record and audit are staged; it joins
@@ -559,7 +559,7 @@ with `KernelTransactionBoundary.JoinAsync`. The participant's `CommitAsync` wrap
 state only when that commit created the record. An exception before the host commit rolls back the staged write; a participant
 refusal first rechecks the scoped receipt and can settle a concurrent replay. A participant must not fail after the host commit:
 a post-commit exception cannot roll back a committed row. A receipt found at the initial lookup avoids the participant, while
-an overlapping replay can reach it. The origin-scoped overload isolates joined operations from direct-create receipts.
+an overlapping replay can reach it. The required nonblank origin isolates joined operations from direct-create receipts; accepted-command and reaction origins are reserved.
 `CreateAsync`, accepted-command and reaction keys are unchanged.
 
 **The sealed Allocation.** The seed's ck-2 member `platform.definition-type.allocation` declares its Records type,

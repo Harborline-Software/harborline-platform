@@ -142,6 +142,7 @@ internal sealed record BookingAllocationAttempt(
 /// </remarks>
 public sealed partial class BookingAllocationWrite
 {
+    internal const string OperationOrigin = "booking-allocation";
     private readonly RecordWriteOperation _records;
     private readonly ICalendarOccupancyCommit _occupancy;
 
@@ -174,7 +175,7 @@ public sealed partial class BookingAllocationWrite
                 new RecordWriteScope(tenantId.Value, claimedBy.ToString("D")),
                 new RecordCreateRequest(BookingAllocationRecord.RecordTypeId, operationId, BookingAllocationRecord.ToBody(allocation)),
                 participant,
-                "booking-allocation",
+                OperationOrigin,
                 ct).ConfigureAwait(false);
         }
         catch (CapacityEpochMovedException)

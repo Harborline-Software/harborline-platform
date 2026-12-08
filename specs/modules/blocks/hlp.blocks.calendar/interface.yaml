@@ -58,7 +58,7 @@
     },
     {
       "code": "booking.claim.requirement_unresolved",
-      "when": "The Bookable or a required Resource has no published head, a required Resource has no supplier, or the Bookable requires none."
+      "when": "The Bookable binding has a different tenant or kind than the claim requires, the Bookable or a required Resource has no published head, a required Resource has no supplier, or the Bookable requires none."
     },
     {
       "code": "booking.claim.no_requester",

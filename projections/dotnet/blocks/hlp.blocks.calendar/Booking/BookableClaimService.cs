@@ -19,7 +19,7 @@ public static class BookableClaimCodes
 {
     /// <summary>The window is not a positive exact whole-minute duration declared by the Bookable, or the availability runtime refuses the window.</summary>
     public const string WindowInvalid = "booking.claim.window_invalid";
-    /// <summary>A Resource the Bookable requires has no resolved supplier, or it requires none.</summary>
+    /// <summary>The Bookable binding has a different tenant or kind, a required Resource has no resolved supplier, or the Bookable requires none.</summary>
     public const string RequirementUnresolved = "booking.claim.requirement_unresolved";
     /// <summary>No authenticated requester could be resolved.</summary>
     public const string NoRequester = "booking.claim.no_requester";

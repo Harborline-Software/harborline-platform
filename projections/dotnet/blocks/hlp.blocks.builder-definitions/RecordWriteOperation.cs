@@ -55,7 +55,8 @@ public sealed record RecordWriteOperationKey(string Tenant, string CallerId, str
     /// <summary>
     /// The origin of the operation, or null for a principal's direct create. An accepted command's key carries
     /// <see cref="AcceptedCommandOrigin"/>, so its operation id never shares a scope with a direct create the same principal
-    /// chose (an accepted command's operation id is server-derived; a direct create's is the caller's).
+    /// chose (an accepted command's operation id is server-derived; a direct create's is the caller's). Joined booking creates use the
+    /// booking-allocation origin, separate from direct creates, accepted commands and reactions.
     /// </summary>
     public string? Origin { get; init; }
 
@@ -146,7 +147,7 @@ public sealed record RecordWriteCommittedOperation(string IntentEncodingVersion,
 /// <summary>
 /// A second store joined to one Records create (T-606; ADR-0195): it stages inside the same kernel execution and wraps the
 /// one commit, so its state and the record publish together or not at all. See
-/// <see cref="RecordWriteOperation.CreateJoinedAsync(RecordWriteScope, RecordCreateRequest, IRecordWriteParticipant, CancellationToken)"/>.
+/// <see cref="RecordWriteOperation.CreateJoinedAsync(RecordWriteScope, RecordCreateRequest, IRecordWriteParticipant, string, CancellationToken)"/>.
 /// </summary>
 public interface IRecordWriteParticipant
 {
@@ -1075,18 +1076,12 @@ public sealed partial class RecordWriteOperation
     /// after rollback; an exception after the host commit cannot undo that commit.
     /// </summary>
     public ValueTask<RecordWriteOutcome> CreateJoinedAsync(RecordWriteScope scope, RecordCreateRequest request,
-        IRecordWriteParticipant participant, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(participant);
-        return CreateKeyedAsync(scope, request, null, true, null, null, participant, cancellationToken);
-    }
-
-    /// <summary>Creates with a joined participant in a distinct operation-origin scope.</summary>
-    public ValueTask<RecordWriteOutcome> CreateJoinedAsync(RecordWriteScope scope, RecordCreateRequest request,
         IRecordWriteParticipant participant, string operationOrigin, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(participant);
         ArgumentException.ThrowIfNullOrWhiteSpace(operationOrigin);
+        if (operationOrigin == RecordWriteOperationKey.AcceptedCommandOrigin || operationOrigin.StartsWith("reaction:", StringComparison.Ordinal))
+            throw new ArgumentException("The operation origin is reserved.", nameof(operationOrigin));
         return CreateKeyedAsync(scope, request, operationOrigin, true, null, null, participant, cancellationToken);
     }
 
