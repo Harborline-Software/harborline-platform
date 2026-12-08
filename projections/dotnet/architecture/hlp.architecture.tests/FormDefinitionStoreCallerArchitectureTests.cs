@@ -270,6 +270,109 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         }
     }
 
+    [Fact(DisplayName = "T-1187 store fence: project discovery counts a test project only by an unconditional, unoverridden marker, matches package and assembly names without regard to case, splits reference lists and follows imports, refusing what it cannot resolve")]
+    public void ProjectScanRefusesWhatItCannotBeSureOf()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t1187-fence-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            void Write(string path, string body)
+            {
+                var file = Path.Combine(root, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, body);
+            }
+
+            void Project(string path, string body) => Write(path, $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+            static string ReachesForms(string up) => $"<ItemGroup><ProjectReference Include=\"{up}forms/Acme.Forms.csproj\" /></ItemGroup>";
+            const string TestSdk = "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>";
+
+            Project("forms/Acme.Forms.csproj", "");
+            Project("lib/Acme.Lib.csproj", "<PropertyGroup><PackageId>Acme.Lib.Package</PackageId></PropertyGroup>" + ReachesForms("../"));
+            Project("unrelated/Acme.Other.csproj", "");
+
+            // A test marker counts only when it is unconditional and nothing the project reads sets it otherwise.
+            Project("real/Acme.Real.Tests.csproj", ReachesForms("../") + TestSdk);
+            Project("conditional/Acme.Conditional.Tests.csproj", ReachesForms("../")
+                + "<ItemGroup Condition=\"'$(CI)' == 'true'\"><PackageReference Include=\"Microsoft.NET.Test.Sdk\" /></ItemGroup>");
+            Project("chosen/Acme.Chosen.Tests.csproj", ReachesForms("../")
+                + "<Choose><When Condition=\"'$(CI)' == 'true'\"><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup></When></Choose>");
+            Project("overridden/Acme.Overridden.Tests.csproj", ReachesForms("../") + TestSdk
+                + "<PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup>");
+            Project("removed/Acme.Removed.Tests.csproj", ReachesForms("../") + TestSdk
+                + "<ItemGroup><PackageReference Remove=\"microsoft.net.test.sdk\" /></ItemGroup>");
+            Project("importoverride/Acme.ImportOverride.Tests.csproj", ReachesForms("../") + TestSdk + "<Import Project=\"override.props\" />");
+            Write("importoverride/override.props",
+                "<Project><PropertyGroup><IsTestProject Condition=\"'$(CI)' == 'true'\">false</IsTestProject></PropertyGroup></Project>");
+            Write("dirtargets/Directory.Build.targets", "<Project><PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup></Project>");
+            Project("dirtargets/inner/Acme.DirTargets.Tests.csproj", ReachesForms("../../") + TestSdk);
+
+            // NuGet ids and assembly simple names compare without regard to case.
+            Project("casepackage/Acme.CasePackage.csproj", "<ItemGroup><PackageReference Include=\"acme.lib.package\" /></ItemGroup>");
+            Project("casedll/Acme.CaseDll.csproj", "<ItemGroup><Reference Include=\"ACME.LIB\" /></ItemGroup>");
+            Project("caseunknown/Acme.CaseUnknown.csproj", "<ItemGroup><PackageReference Include=\"harborline.unbuilt\" /></ItemGroup>");
+
+            // An Include is a list; a wildcard or a missing project is refused, not dropped.
+            Project("listed/Acme.Listed.csproj",
+                "<ItemGroup><ProjectReference Include=\"../unrelated/Acme.Other.csproj;../forms/Acme.Forms.csproj\" /></ItemGroup>");
+            Project("wild/Acme.Wild.csproj", "<ItemGroup><ProjectReference Include=\"../forms/*.csproj\" /></ItemGroup>");
+            Project("missing/Acme.Missing.csproj", "<ItemGroup><ProjectReference Include=\"../nowhere/Acme.Nowhere.csproj\" /></ItemGroup>");
+
+            // Imports are followed through shared files, whatever the extension, and back round a cycle.
+            Project("chain/Acme.Chain.csproj", "<Import Project=\"first.props\" />");
+            Write("chain/first.props", "<Project>"
+                + "<Import Project=\"second.xml\" />"
+                + "<Import Project=\"../../outside.props\" />"
+                + "<Import Project=\"absent.props\" />"
+                + "<Import Project=\"$(MSBuildThisFileDirectory)optional.props\" Condition=\"Exists('$(MSBuildThisFileDirectory)optional.props')\" />"
+                + "</Project>");
+            Write("chain/second.xml", "<Project><Import Project=\"first.props\" /><ItemGroup><PackageReference Include=\"Acme.Lib.Package\" /></ItemGroup></Project>");
+
+            Project("loader/Acme.Loader.csproj", TestSdk + "<ItemGroup>"
+                + string.Concat(new[]
+                    {
+                        "lib/Acme.Lib", "real/Acme.Real.Tests", "conditional/Acme.Conditional.Tests", "chosen/Acme.Chosen.Tests",
+                        "overridden/Acme.Overridden.Tests", "removed/Acme.Removed.Tests", "importoverride/Acme.ImportOverride.Tests",
+                        "dirtargets/inner/Acme.DirTargets.Tests", "casepackage/Acme.CasePackage", "casedll/Acme.CaseDll", "listed/Acme.Listed",
+                    }
+                    .Select(project => $"<ProjectReference Include=\"../{project}.csproj\" />"))
+                + "</ItemGroup>");
+
+            var scan = ScanProjects(root, "forms/Acme.Forms.csproj", "loader/Acme.Loader.csproj", new Dictionary<string, string>());
+
+            Assert.Equal(
+                [
+                    "casedll/Acme.CaseDll.csproj",
+                    "casepackage/Acme.CasePackage.csproj",
+                    "chosen/Acme.Chosen.Tests.csproj",
+                    "conditional/Acme.Conditional.Tests.csproj",
+                    "dirtargets/inner/Acme.DirTargets.Tests.csproj",
+                    "forms/Acme.Forms.csproj",
+                    "importoverride/Acme.ImportOverride.Tests.csproj",
+                    "lib/Acme.Lib.csproj",
+                    "listed/Acme.Listed.csproj",
+                    "overridden/Acme.Overridden.Tests.csproj",
+                    "removed/Acme.Removed.Tests.csproj",
+                ],
+                scan.Production.Select(production => production.Project).Order(StringComparer.Ordinal));
+            Assert.Equal(
+                [
+                    "caseunknown/Acme.CaseUnknown.csproj: PackageReference harborline.unbuilt",
+                    "chain/first.props: Import ../../outside.props",
+                    "chain/first.props: Import absent.props",
+                    "chain/second.xml: PackageReference Acme.Lib.Package",
+                    "missing/Acme.Missing.csproj: ProjectReference ../nowhere/Acme.Nowhere.csproj",
+                    "wild/Acme.Wild.csproj: ProjectReference ../forms/*.csproj",
+                ],
+                scan.Problems.Select(problem => problem[..problem.IndexOf(' ', problem.IndexOf(' ', problem.IndexOf(": ", StringComparison.Ordinal) + 2) + 1)])
+                    .Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
     // Every kernel, foundation and blocks assembly (the tier loader fails if one is not loaded), and every production
     // project anywhere in the repository that reaches Forms, whatever its name or folder. A project that could call the
     // store but cannot be loaded, or that the scan cannot resolve, fails the test rather than going unscanned.
@@ -284,8 +387,10 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
         foreach (var (project, assemblyName) in scan.Production)
         {
-            // The scan proved one project in the loader's references builds this name, so the file of that name in the
-            // output is that project's build; the loaded assembly must be that file, not a same-named one from elsewhere.
+            // The scan proved only one project in the loader's references builds this name, so the file of that name in the
+            // output directory is where that project's build lands; the loaded assembly must be that file, not a same-named
+            // one from elsewhere. Nothing here proves the file is fresh: the fence assumes the architecture test project was
+            // just built, as CI builds it, and a stale DLL left from an earlier build would be scanned in its place.
             var assemblyPath = Path.Combine(AppContext.BaseDirectory, assemblyName + ".dll");
             Assert.True(File.Exists(assemblyPath),
                 $"store fence could not load {assemblyName} from {assemblyPath}; production project {project} reaches Forms, "
@@ -302,26 +407,34 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
     private sealed record ProjectScan(List<(string Project, string AssemblyName)> Production, List<string> Problems);
 
     // Every project that reaches Forms through a project reference, a package reference or an assembly reference to a
-    // project the repository builds. A test project (it references Microsoft.NET.Test.Sdk or sets IsTestProject, whatever
-    // its folder is called) and a listed test host are left out; everything else is production. What the project files do
-    // not settle is a problem, so the fence fails closed on it:
-    //  - a reference whose Include is expanded from a property or item;
+    // project the repository builds. Package ids and assembly names compare without regard to case, as NuGet and the
+    // runtime compare them. A test project and a listed test host are left out; everything else is production. A test
+    // project is one whose own file references Microsoft.NET.Test.Sdk or sets IsTestProject to true, outside any
+    // condition, Choose or Target, and where nothing the project reads (its file, its imports, the nearest
+    // Directory.Build.props and Directory.Build.targets and theirs) sets IsTestProject to anything else or removes the
+    // test SDK; a marker that is conditional or contradicted leaves the project in production. Wherever the project files
+    // do not settle the answer, the fence refuses, naming the file and the reason:
+    //  - a reference whose Include is expanded from a property or item, or is a wildcard (a list is split and each entry
+    //    read);
+    //  - a project reference to a file that does not exist or that the scan does not read;
     //  - a Harborline package or assembly the repository does not build;
-    //  - a project-level Import that is not a .props or .targets file in the repository (those are all read below);
-    //  - a reference in a shared .props or .targets file (Directory.Build.* or an import) that is a project reference or
-    //    reaches Forms, since such a file applies to projects the scan cannot list;
+    //  - an Import, in a project or in any file an import reaches, that is expanded, listed or a wildcard, lies outside the
+    //    repository, or names a missing file (except under an Exists condition on that same path, which imports nothing);
+    //  - a reference in a shared file (any .props or .targets in the repository, or any file an import reaches) that is a
+    //    project reference or reaches Forms, since such a file applies to projects the scan cannot list;
     //  - a production project the loader project does not reference, or whose assembly name another project in the
     //    loader's references also builds, so the loaded file could be either;
     //  - a listed test host that no longer exists or no longer reaches Forms.
-    // Out of reach: a reference added under a condition the scan treats as always true is still followed, so it errs
-    // towards scanning; a NuGet package from outside the repository that injects references from its own build files, a
-    // reference added by a command-line property, and a test-project marker added to production code to leave the scan
-    // are not seen.
+    // Out of reach: a condition on a reference is not evaluated, so the reference is followed whether or not it applies,
+    // which errs towards scanning. An Sdk import, and an MSBuild SDK or NuGet package that injects references from its own
+    // build files, resolve outside the repository and are not read. A reference added by a command-line property, and an
+    // unconditional test marker added to production code to leave the scan, are not seen.
     private static ProjectScan ScanProjects(string root, string formsProject, string loaderProject, IReadOnlyDictionary<string, string> hosts)
     {
         root = Path.GetFullPath(root);
         string Full(string relative) => Path.GetFullPath(Path.Combine(root, relative));
         string Relative(string full) => Path.GetRelativePath(root, full).Replace('\\', '/');
+        bool InRepository(string full) => full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal);
         var forms = Full(formsProject);
         Assert.True(File.Exists(forms), $"store fence could not find the Forms project at {forms}");
 
@@ -332,68 +445,148 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         var packageIds = projects.ToDictionary(entry => entry.Key, entry => Property(entry.Value, "PackageId") ?? names[entry.Key],
             StringComparer.Ordinal);
 
+        var documents = new Dictionary<string, XDocument?>(projects.Select(entry => KeyValuePair.Create(entry.Key, (XDocument?)entry.Value)),
+            StringComparer.Ordinal);
+        XDocument? Document(string file)
+        {
+            if (documents.TryGetValue(file, out var known)) return known;
+            try
+            {
+                return documents[file] = XDocument.Load(file);
+            }
+            catch (System.Xml.XmlException exception)
+            {
+                problems.Add($"{Relative(file)}: is imported but is not XML the store fence can read ({exception.Message})");
+                return documents[file] = null;
+            }
+        }
+
+        static string[] Entries(string? list) => (list ?? string.Empty).Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        static bool Expanded(string text) => text.Contains("$(", StringComparison.Ordinal) || text.Contains("@(", StringComparison.Ordinal)
+            || text.Contains("%(", StringComparison.Ordinal);
+
         List<(string Subject, string[] Targets)> References(string file, XDocument document, bool shared)
         {
             var found = new List<(string, string[])>();
             foreach (var item in document.Descendants().Where(element => element.Name.LocalName
                 is "ProjectReference" or "PackageReference" or "GlobalPackageReference" or "Reference"))
             {
-                // Update and Remove change an item already declared; only Include adds one.
-                if (item.Attribute("Include")?.Value is not { } include) continue;
+                // Update and Remove change an item already declared; only Include adds one. An Include is a ;-separated list.
                 var kind = item.Name.LocalName;
-                var subject = $"{Relative(file)}: {kind} {include}";
-                if (include.Contains("$(", StringComparison.Ordinal) || include.Contains("@(", StringComparison.Ordinal)
-                    || include.Contains("%(", StringComparison.Ordinal))
+                foreach (var include in Entries(item.Attribute("Include")?.Value))
                 {
-                    problems.Add(subject + " is expanded from a property or item, which the store fence cannot resolve statically");
-                    continue;
-                }
+                    var subject = $"{Relative(file)}: {kind} {include}";
+                    if (Expanded(include))
+                    {
+                        problems.Add(subject + " is expanded from a property or item, which the store fence cannot resolve statically");
+                        continue;
+                    }
 
-                if (kind == "ProjectReference")
-                {
-                    if (shared)
-                        problems.Add(subject + " sits in a shared MSBuild file, whose item paths resolve against each importing project");
-                    else
-                        found.Add((subject, [Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, include.Replace('\\', '/')))]));
-                    continue;
-                }
+                    if (include.IndexOfAny(['*', '?']) >= 0)
+                    {
+                        problems.Add(subject + " is a wildcard, which the store fence does not expand");
+                        continue;
+                    }
 
-                string[] candidates = kind == "Reference"
-                    ? [include.Split(',')[0].Trim(), .. item.Elements().Where(element => element.Name.LocalName == "HintPath")
-                        .Select(hint => Path.GetFileNameWithoutExtension(hint.Value.Trim().Replace('\\', '/')))]
-                    : [include.Trim()];
-                var matched = projects.Keys
-                    .Where(project => candidates.Contains(kind == "Reference" ? names[project] : packageIds[project], StringComparer.Ordinal))
-                    .ToArray();
-                if (matched.Length == 0 && candidates.Any(candidate => candidate.StartsWith("Harborline.", StringComparison.Ordinal)))
-                    problems.Add(subject + " names a Harborline package or assembly the repository does not build, so the store fence "
-                        + "cannot see whether it reaches Forms");
-                found.Add((subject, matched));
+                    if (kind == "ProjectReference")
+                    {
+                        var target = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file)!, include.Replace('\\', '/')));
+                        if (shared)
+                            problems.Add(subject + " sits in a shared MSBuild file, whose item paths resolve against each importing project");
+                        else if (!projects.ContainsKey(target))
+                            problems.Add(subject + (File.Exists(target)
+                                ? " is outside the projects the store fence reads"
+                                : " names a project file that does not exist") + ", so the store fence cannot follow it");
+                        else
+                            found.Add((subject, [target]));
+                        continue;
+                    }
+
+                    string[] candidates = kind == "Reference"
+                        ? [include.Split(',')[0].Trim(), .. item.Elements().Where(element => element.Name.LocalName == "HintPath")
+                            .Select(hint => Path.GetFileNameWithoutExtension(hint.Value.Trim().Replace('\\', '/')))]
+                        : [include];
+                    var matched = projects.Keys
+                        .Where(project => candidates.Contains(kind == "Reference" ? names[project] : packageIds[project], StringComparer.OrdinalIgnoreCase))
+                        .ToArray();
+                    if (matched.Length == 0 && candidates.Any(candidate => candidate.StartsWith("Harborline.", StringComparison.OrdinalIgnoreCase)))
+                        problems.Add(subject + " names a Harborline package or assembly the repository does not build, so the store fence "
+                            + "cannot see whether it reaches Forms");
+                    found.Add((subject, matched));
+                }
             }
 
             return found;
         }
 
+        // The files each file imports directly. Each import is resolved once, so each refusal is reported once.
+        var imports = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        string[] Imports(string file)
+        {
+            if (imports.TryGetValue(file, out var known)) return known;
+            imports[file] = [];
+            var found = new List<string>();
+            var directory = Path.GetDirectoryName(file)!;
+            foreach (var import in Document(file)?.Descendants().Where(element => element.Name.LocalName == "Import") ?? [])
+            {
+                if (import.Attribute("Sdk") is not null) continue;
+                var written = import.Attribute("Project")?.Value ?? string.Empty;
+                var subject = $"{Relative(file)}: Import {written}";
+                var path = written.Replace("$(MSBuildThisFileDirectory)", directory + "/", StringComparison.Ordinal);
+                if (projects.ContainsKey(file)) path = path.Replace("$(MSBuildProjectDirectory)", directory, StringComparison.Ordinal);
+                if (path.Length == 0 || Expanded(path) || path.IndexOfAny(['*', '?', ';']) >= 0)
+                {
+                    problems.Add(subject + " is expanded, listed or a wildcard, so the store fence cannot resolve the file it imports");
+                    continue;
+                }
+
+                var full = Path.GetFullPath(Path.Combine(directory, path.Replace('\\', '/')));
+                if (!InRepository(full))
+                {
+                    problems.Add(subject + " is outside the repository, so the store fence cannot read the references it adds");
+                    continue;
+                }
+
+                if (!File.Exists(full))
+                {
+                    // MSBuild skips a conditional import whose condition is false; Exists on the very path imports nothing.
+                    var condition = import.Attribute("Condition")?.Value;
+                    if (condition is not null && string.Equals(Compact(condition), Compact($"Exists('{written}')"), StringComparison.Ordinal))
+                        continue;
+                    problems.Add(subject + " names a file that does not exist, so the store fence cannot read the references it adds");
+                    continue;
+                }
+
+                found.Add(full);
+            }
+
+            return imports[file] = found.ToArray();
+        }
+
+        static string Compact(string text) => string.Concat(text.Where(character => !char.IsWhiteSpace(character)));
+
+        // A file and everything its imports reach, followed transitively; the visited set ends a cycle.
+        HashSet<string> Closure(string file)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal) { file };
+            var pending = new Queue<string>([file]);
+            while (pending.TryDequeue(out var next))
+            {
+                foreach (var imported in Imports(next))
+                    if (seen.Add(imported)) pending.Enqueue(imported);
+            }
+
+            return seen;
+        }
+
         var edges = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var (project, document) in projects)
-        {
             edges[project] = References(project, document, shared: false).SelectMany(reference => reference.Targets).ToArray();
-            foreach (var import in document.Descendants().Where(element => element.Name.LocalName == "Import"))
-            {
-                var target = (import.Attribute("Project")?.Value ?? string.Empty)
-                    .Replace("$(MSBuildThisFileDirectory)", Path.GetDirectoryName(project) + "/", StringComparison.Ordinal)
-                    .Replace("$(MSBuildProjectDirectory)", Path.GetDirectoryName(project), StringComparison.Ordinal);
-                var full = target.Contains("$(", StringComparison.Ordinal)
-                    ? null
-                    : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project)!, target.Replace('\\', '/')));
-                if (full is null || !File.Exists(full) || !full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                    || Path.GetExtension(full) is not (".props" or ".targets"))
-                {
-                    problems.Add($"{Relative(project)}: Import {import.Attribute("Project")?.Value} is not a .props or .targets file in "
-                        + "the repository, so the store fence cannot read the references it adds");
-                }
-            }
-        }
+
+        // Every .props and .targets file in the repository, and every file any import reaches, whatever its extension.
+        var shared = new HashSet<string>(MsBuildFiles(root, "*.props").Concat(MsBuildFiles(root, "*.targets")), StringComparer.Ordinal);
+        foreach (var file in projects.Keys.Concat(shared.ToArray()))
+            shared.UnionWith(Closure(file).Where(reached => !string.Equals(reached, file, StringComparison.Ordinal)));
 
         var reaching = new Dictionary<string, bool>(StringComparer.Ordinal);
         bool Reaches(string project, HashSet<string> path)
@@ -406,9 +599,10 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             return reaching[project] = result;
         }
 
-        foreach (var shared in MsBuildFiles(root, "*.props").Concat(MsBuildFiles(root, "*.targets")))
+        foreach (var file in shared.Order(StringComparer.Ordinal))
         {
-            foreach (var (subject, targets) in References(shared, XDocument.Load(shared), shared: true))
+            if (Document(file) is not { } document) continue;
+            foreach (var (subject, targets) in References(file, document, shared: true))
             {
                 if (targets.Any(target => Reaches(target, [])))
                     problems.Add(subject + " reaches Forms from a shared MSBuild file, which applies to projects the store fence cannot list");
@@ -423,11 +617,39 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                 problems.Add($"{host}: listed as a test host but no longer reaches Forms");
         }
 
-        static bool IsTestProject(XDocument document) => document.Descendants().Any(element =>
-            (element.Name.LocalName == "PackageReference" && element.Attribute("Include")?.Value == "Microsoft.NET.Test.Sdk")
-            || (element.Name.LocalName == "IsTestProject" && string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase)));
+        string? Nearest(string project, string fileName)
+        {
+            for (var directory = Path.GetDirectoryName(project); directory is not null; directory = Path.GetDirectoryName(directory))
+            {
+                if (!string.Equals(directory, root, StringComparison.Ordinal) && !InRepository(directory)) return null;
+                var candidate = Path.Combine(directory, fileName);
+                if (File.Exists(candidate)) return Path.GetFullPath(candidate);
+            }
+
+            return null;
+        }
+
+        static bool Conditional(XElement element) => element.AncestorsAndSelf().Any(ancestor =>
+            ancestor.Attribute("Condition") is not null || ancestor.Name.LocalName is "Choose" or "Target");
+        static bool IsTrue(XElement element) => string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        static bool NamesTestSdk(XElement element, string attribute, StringComparer comparer) => element.Name.LocalName == "PackageReference"
+            && Entries(element.Attribute(attribute)?.Value).Contains("Microsoft.NET.Test.Sdk", comparer);
+        bool IsTestProject(string project)
+        {
+            var marked = projects[project].Descendants().Any(element => !Conditional(element)
+                && (NamesTestSdk(element, "Include", StringComparer.Ordinal) || (element.Name.LocalName == "IsTestProject" && IsTrue(element))));
+            if (!marked) return false;
+            var read = new[] { project, Nearest(project, "Directory.Build.props"), Nearest(project, "Directory.Build.targets") }
+                .OfType<string>()
+                .SelectMany(Closure)
+                .Distinct(StringComparer.Ordinal);
+            return !read.SelectMany(file => Document(file)?.Descendants() ?? []).Any(element =>
+                (element.Name.LocalName == "IsTestProject" && !IsTrue(element))
+                || NamesTestSdk(element, "Remove", StringComparer.OrdinalIgnoreCase));
+        }
+
         var production = projects.Keys
-            .Where(project => Reaches(project, []) && !IsTestProject(projects[project]) && !hosts.ContainsKey(Relative(project)))
+            .Where(project => Reaches(project, []) && !IsTestProject(project) && !hosts.ContainsKey(Relative(project)))
             .ToList();
 
         // The loader's build output is what the fence loads, so each production project must be in the loader's references,
@@ -443,7 +665,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         Load(Full(loaderProject));
         foreach (var project in production.Where(project => !loaded.Contains(project)))
             problems.Add($"{Relative(project)}: reaches Forms but {loaderProject} does not reference it, so the store fence cannot load it");
-        foreach (var twins in loaded.GroupBy(project => names[project], StringComparer.Ordinal).Where(group => group.Count() > 1))
+        foreach (var twins in loaded.GroupBy(project => names[project], StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1))
         {
             if (!twins.Any(production.Contains)) continue;
             foreach (var project in twins)
