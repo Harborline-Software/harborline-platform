@@ -416,6 +416,21 @@ describe('Rules authoring React projection', () => {
     expect(screen.getByText(/Value: kept/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
+  it('host_revision_change_without_local_edits_clears_the_response_refusals_and_outcome', async () => {
+    const item = authorityFixture.threeRefusals; let request!: RulesOperationRequest
+    const value = { ...emptyRulesDraft(), identity: 'amount-rule', expectedRevision: '1' }
+    const view = render(<RulesAuthoringEditor {...props({ value, authority: item.authority, onOperation: next => { request = next } })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }))
+    view.rerender(<RulesAuthoringEditor {...props({ value, authority: item.authority, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, outcome: { kind: 'Value', value: 'stale', inputLabel: 'sample', clockUtc: fixture.preview.clockUtc }, refusal: { stage: 'author', refusals: item.refusals } } })} />)
+    await Promise.resolve()
+    expect(screen.getByRole('list', { name: 'Refusals' }).querySelectorAll('li')).toHaveLength(3)
+    expect(screen.getByText(/Value: stale/)).toBeInTheDocument()
+    view.rerender(<RulesAuthoringEditor {...props({ value: { ...value, expectedRevision: '3', name: 'server' }, authority: item.authority, onOperation: vi.fn() })} />)
+    expect(screen.getByLabelText('Rule name')).toHaveValue('server')
+    expect(screen.queryByRole('list', { name: 'Refusals' })).toBeNull()
+    expect(screen.queryByText(/Value: stale/)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
   it('each_partial_grant_enables_exactly_its_lifecycle_controls', () => {
     for (const item of authorityFixture.grantCases) {
       const { unmount } = render(<RulesAuthoringEditor {...props({ authority: { granted: item.granted } })} />)
