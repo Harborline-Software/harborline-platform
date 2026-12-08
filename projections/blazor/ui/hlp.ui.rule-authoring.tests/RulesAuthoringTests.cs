@@ -133,6 +133,7 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.FindButton("Promote Check").Click();
         Assert.Null(changed);
         var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+        Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
         Assert.Equal("rule.promote.missing_call", refusal.GetAttribute("data-code"));
         Assert.Equal("/draft", refusal.GetAttribute("data-pointer"));
     }
@@ -177,6 +178,7 @@ public sealed class RulesAuthoringTests : BunitContext
             cut.FindButton("Promote Amount check").Click();
             Assert.Null(changed);
             var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+            Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
             Assert.Equal("rule.promote.ineligible", refusal.GetAttribute("data-code"));
             Assert.Equal("/draft", refusal.GetAttribute("data-pointer"));
             Assert.DoesNotContain("Promoted Amount check.", cut.Markup, StringComparison.Ordinal);
@@ -262,6 +264,7 @@ public sealed class RulesAuthoringTests : BunitContext
         Assert.Null(changed);
         Assert.Equal("Edited", cut.Find("input[aria-label='Rule name']").GetAttribute("value"));
         var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+        Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
         Assert.Equal("rule.promote.unsaved_edits", refusal.GetAttribute("data-code"));
         Assert.Equal("/draft", refusal.GetAttribute("data-pointer"));
     }
@@ -789,6 +792,20 @@ public sealed class RulesAuthoringTests : BunitContext
         Assert.Equal(expected, list.QuerySelectorAll("li").Select(entry => (entry.GetAttribute("data-code"), entry.GetAttribute("data-pointer"), entry.GetAttribute("data-target"), entry.TextContent, entry.QuerySelector("a")?.TextContent)).ToArray());
         // An omitted target asks the host for no definition, so nothing hidden is fetched (DES-0014 C3).
         Assert.Equal(expected.Where(entry => entry.target is not null).Select(entry => entry.target!).ToArray(), linked.Distinct().ToArray());
+    }
+
+    [Fact]
+    public void an_empty_refusal_envelope_renders_no_refusal_list()
+    {
+        var requests = new List<RulesOperationRequest>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, RulesDraft.Empty with { Identity = "amount-rule", ExpectedRevision = "1" })
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+        cut.FindButton("Publish").Click();
+        var request = Assert.Single(requests);
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusal: new RulesRefusalEnvelope("publish", []))));
+        Assert.Empty(cut.FindAll("ul[aria-label='Refusals']"));
     }
 
     [Fact]

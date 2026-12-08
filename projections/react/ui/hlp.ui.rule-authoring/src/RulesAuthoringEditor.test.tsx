@@ -66,6 +66,7 @@ describe('Rules authoring React projection', () => {
     expect(changed).not.toHaveBeenCalled()
     const refusals = screen.getByLabelText('Refusals').querySelectorAll('li')
     expect(refusals).toHaveLength(1)
+    expect(screen.getByLabelText('Refusals')).toHaveAttribute('data-stage', 'author')
     expect(refusals[0]).toHaveAttribute('data-code', 'rule.promote.missing_call')
     expect(refusals[0]).toHaveAttribute('data-pointer', '/draft')
   })
@@ -102,7 +103,8 @@ describe('Rules authoring React projection', () => {
       view.rerender(<RulesAuthoringEditor {...base} response={{ requestId: request.requestId, identity: 'amount-check', expectedRevision: '1', generation: request.generation, authoritative: { identity: 'amount-check', revision: '2', status: 'Draft' } }} />)
       fireEvent.click(screen.getByRole('button', { name: 'Promote Amount check' }))
       expect(changed).not.toHaveBeenCalled()
-      expect(screen.getByLabelText('Refusals')).toHaveTextContent('rule.promote.ineligible at /draft')
+      expect(screen.getByLabelText('Refusals')).toHaveAttribute('data-stage', 'author')
+      expect(screen.getByLabelText('Refusals')).toHaveTextContent('author: rule.promote.ineligible at /draft')
       expect(screen.queryByText('Promoted Amount check.')).toBeNull()
       view.unmount()
     }
@@ -145,6 +147,7 @@ describe('Rules authoring React projection', () => {
     expect(screen.getByLabelText('Rule name')).toHaveValue('Edited')
     const refusals = screen.getByLabelText('Refusals').querySelectorAll('li')
     expect(refusals).toHaveLength(1)
+    expect(screen.getByLabelText('Refusals')).toHaveAttribute('data-stage', 'author')
     expect(refusals[0]).toHaveAttribute('data-code', 'rule.promote.unsaved_edits')
     expect(refusals[0]).toHaveAttribute('data-pointer', '/draft')
   })
@@ -448,6 +451,14 @@ describe('Rules authoring React projection', () => {
     expect(rendered).toEqual(item.expected.map(expected => [expected.code, expected.pointer, expected.definitionTarget, expected.definitionTarget === null ? expected.text : `${expected.text} ${expected.definitionTarget}`, expected.definitionTarget]))
     // An omitted target asks the host for no definition, so nothing hidden is fetched (DES-0014 C3).
     expect([...new Set(definitionLink.mock.calls.map(([target]) => target))]).toEqual(item.expected.flatMap(expected => expected.definitionTarget === null ? [] : [expected.definitionTarget]))
+  })
+  it('an_empty_refusal_envelope_renders_no_refusal_list', async () => {
+    const value = { ...emptyRulesDraft(), identity: 'amount-rule', expectedRevision: '1' }; let request!: RulesOperationRequest
+    const view = render(<RulesAuthoringEditor {...props({ value, onOperation: next => { request = next } })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }))
+    view.rerender(<RulesAuthoringEditor {...props({ value, onOperation: vi.fn(), response: { requestId: request.requestId, identity: request.identity, expectedRevision: request.expectedRevision, generation: request.generation, refusal: { stage: 'publish', refusals: [] } } })} />)
+    await Promise.resolve()
+    expect(screen.queryByRole('list', { name: 'Refusals' })).toBeNull()
   })
   it('a6_deny_all_authority_with_full_rule_data_renders_read_only_with_no_live_control', () => {
     const item = sliceFixture.adversarial; const requested = vi.fn(); const changed = vi.fn()
