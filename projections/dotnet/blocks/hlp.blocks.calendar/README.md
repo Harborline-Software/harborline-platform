@@ -281,8 +281,9 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
   or not at all. No second commit and no compensating release is used.
   - **The capacity read is inside the execution.** The occupancy is planned in the participant's stage,
     after Records has authorized, validated and bound the Allocation. A replay found at the initial receipt lookup
-    avoids capacity reads; an overlapping replay can reach planning or commit and returns the first Allocation
-    with no new events.
+    avoids capacity reads; an overlapping replay can reach planning or commit and return the first Allocation
+    with no new events. If all three attempts lose their epochs, it returns `booking.claim.contended`; retrying
+    with the same operation id can recover the committed Allocation.
   - **A moved epoch refuses both.** `ICalendarOccupancyCommit.Begin(tenant, events, epochs)` stages the
     events under the epochs the claim read; the commit compares them under the store's gate and runs the
     Records commit inside it. A moved epoch throws `CapacityEpochMovedException`, nothing publishes, and
