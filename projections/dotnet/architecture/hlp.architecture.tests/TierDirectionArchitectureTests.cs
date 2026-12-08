@@ -127,7 +127,7 @@ public sealed class TierDirectionArchitectureTests
         return loaded;
     }
 
-    private static bool IsAuxiliaryProject(string projectPath)
+    internal static bool IsAuxiliaryProject(string projectPath)
     {
         var directoryName = Path.GetFileName(Path.GetDirectoryName(projectPath)) ?? string.Empty;
         return directoryName.EndsWith(".tests", StringComparison.OrdinalIgnoreCase)

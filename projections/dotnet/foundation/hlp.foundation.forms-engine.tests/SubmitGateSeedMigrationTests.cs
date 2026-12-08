@@ -98,13 +98,20 @@ public sealed class SubmitGateSeedMigrationTests
         Assert.Null(await host.Store.GetCurrentPublishedAsync(Tenant, withdrawn.Id));
     }
 
-    public static TheoryData<string> AuthoringChecks => new() { "unbound-field", "uncompilable-rule" };
+    // Each check's refusal keeps the code and pointer it raises at any other publication (the form-definitions-through-one-
+    // pipeline record, line 3): the field runtime's binding code at the RFC 6901 pointer of the unbound field's key, and the
+    // rule compiler's code at the overlay's rules, as AuthoringHostIntegrationTests asserts for every entry point.
+    public static TheoryData<string, string, string> AuthoringChecks => new()
+    {
+        { "unbound-field", "field.binding_unresolved", "/unbound" },
+        { "uncompilable-rule", "form.rules.uncompilable", "/overlay/rules" },
+    };
 
     // The store alone admits these revisions; only the publisher's validate step refuses them. Before this slice the
     // migration called the store directly and published them.
     [Theory(DisplayName = "T-1187 store fence: a migrated revision that fails an authoring check is refused with phase publish and is not stored")]
     [MemberData(nameof(AuthoringChecks))]
-    public async Task ARevisionThatFailsAnAuthoringCheckIsRefusedAtPublishAndNotStored(string check)
+    public async Task ARevisionThatFailsAnAuthoringCheckIsRefusedAtPublishAndNotStored(string check, string code, string location)
     {
         await using var host = Host.Create();
         var legacy = check == "unbound-field"
@@ -117,7 +124,7 @@ public sealed class SubmitGateSeedMigrationTests
             Tenant, new Dictionary<FormDefinitionId, SubmitGate> { [legacy.Id] = new SubmitGate(Role: Inspector) }));
 
         Assert.Equal(DefinitionAdmissionPhase.Publish, refusal.Stage);
-        Assert.NotEmpty(refusal.Refusals);
+        Assert.Equal([(code, location)], refusal.Refusals.Select(entry => (entry.Code, entry.Pointer)));
         Assert.Equal([legacy], await AllAsync(host.Store));
         Assert.Equal(legacy, await host.Store.GetCurrentPublishedAsync(Tenant, legacy.Id));
     }
