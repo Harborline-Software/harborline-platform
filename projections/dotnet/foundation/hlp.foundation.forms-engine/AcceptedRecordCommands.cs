@@ -142,6 +142,7 @@ internal static class FormAcceptedCommandAudit
     internal const string RefusedOperation = "accepted-command-refused";
     internal const string QuarantinedOperation = "accepted-command-quarantined";
     internal const string ResolvedOperation = "accepted-command-resolved";
+    internal const string FenceLookupFailedOperation = "accepted-command-fence-lookup-failed";
 
     // Payload keys (open item 4, accepted 2026-10-12).
     internal const string OperationKey = "op";
@@ -150,6 +151,10 @@ internal static class FormAcceptedCommandAudit
     internal const string RecordTypeIdKey = "record_type_id";
     internal const string CodeKey = "code";
     internal const string AfterClaimKey = "after_claim";
+
+    // T-1307: the identifier of the retained host revocation decision a refusal or quarantine rests on (ADR-0068: record
+    // the decision, never reconstruct it). Written only on a revocation outcome; every other audit keeps six members.
+    internal const string RevocationDecisionIdKey = "revocation_decision_id";
 
     // A cancel of a pending command (afterClaim false), or the abandonment of a quarantined one (afterClaim true). Like a
     // refusal, it names the command, its original operation and Record Type, the code and after_claim, false included
@@ -162,14 +167,23 @@ internal static class FormAcceptedCommandAudit
         };
 
     internal static KernelAuditEvidence Refused(FormAcceptedRecordCommand command, FormAcceptedCommandState stateBefore, string workerId,
-        DateTimeOffset at, string code) =>
+        DateTimeOffset at, string code, string? revocationDecisionId = null) =>
         new(Guid.NewGuid().ToString("N"), workerId, at,
-            Payload(RefusedOperation, command.CommandId, command.OperationId, command.RecordTypeId, code, stateBefore == FormAcceptedCommandState.Claimed));
+            Payload(RefusedOperation, command.CommandId, command.OperationId, command.RecordTypeId, code, stateBefore == FormAcceptedCommandState.Claimed,
+                revocationDecisionId));
 
     // Review R2-M1: always after a claim; the interrupted run may have committed its Records effect.
-    internal static KernelAuditEvidence Quarantined(FormAcceptedRecordCommand command, string workerId, DateTimeOffset at, string code) =>
+    internal static KernelAuditEvidence Quarantined(FormAcceptedRecordCommand command, string workerId, DateTimeOffset at, string code,
+        string? revocationDecisionId = null) =>
         new(Guid.NewGuid().ToString("N"), workerId, at,
-            Payload(QuarantinedOperation, command.CommandId, command.OperationId, command.RecordTypeId, code, true));
+            Payload(QuarantinedOperation, command.CommandId, command.OperationId, command.RecordTypeId, code, true, revocationDecisionId));
+
+    // T-1307: a claimed command whose revocation check could not be completed stays pending for retry (ADR-0110 decision
+    // 5); the failure itself is audited so a repeated outage is visible (CWE-778). Always after a claim.
+    internal static KernelAuditEvidence FenceLookupFailed(FormAcceptedRecordCommand command, string workerId, DateTimeOffset at) =>
+        new(Guid.NewGuid().ToString("N"), workerId, at,
+            Payload(FenceLookupFailedOperation, command.CommandId, command.OperationId, command.RecordTypeId,
+                FormAcceptedCommandAuthority.FenceLookupFailed, true));
 
     // Review R3-L1: a quarantined command completed because the host's receipt lookup found its effect committed; the code
     // is the reason it was quarantined with.
@@ -178,9 +192,13 @@ internal static class FormAcceptedCommandAudit
             Payload(ResolvedOperation, command.CommandId, command.OperationId, command.RecordTypeId,
                 command.RefusalCode ?? FormAcceptedCommandAuthority.BindingMismatch, true));
 
-    // Every lifecycle audit has the one shape: all six members, always written.
-    private static byte[] Payload(string operation, string commandId, string operationId, string recordTypeId, string code, bool afterClaim)
+    // Every lifecycle audit has the one shape: all six members, always written, plus the revocation decision id when the
+    // outcome rests on one.
+    private static byte[] Payload(string operation, string commandId, string operationId, string recordTypeId, string code, bool afterClaim,
+        string? revocationDecisionId = null)
     {
+        // An audit that names a revocation decision names a real one: a blank identifier is refused, never written.
+        if (revocationDecisionId is not null) ArgumentException.ThrowIfNullOrWhiteSpace(revocationDecisionId);
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
         {
@@ -191,6 +209,7 @@ internal static class FormAcceptedCommandAudit
             writer.WriteString(RecordTypeIdKey, recordTypeId);
             writer.WriteString(CodeKey, code);
             writer.WriteBoolean(AfterClaimKey, afterClaim);
+            if (revocationDecisionId is not null) writer.WriteString(RevocationDecisionIdKey, revocationDecisionId);
             writer.WriteEndObject();
         }
         return buffer.WrittenSpan.ToArray();
@@ -240,6 +259,10 @@ public static class FormAcceptedCommandAuthority
 
     /// <summary>The pending code of a command whose configured worker is its own submitter; it is never executed.</summary>
     public const string WorkerIsSubmitter = "form.engine.accepted-command.worker-is-submitter";
+
+    /// <summary>The pending code of a claimed command whose revocation fence lookup failed or gave an unusable answer; it
+    /// stays pending for retry without delivery, and each failure is audited (ADR-0110 decision 5; T-1307).</summary>
+    public const string FenceLookupFailed = "form.engine.accepted-command.fence-lookup-failed";
 
     /// <summary>Builds the request a cancel is decided on: the canceller, the exact tenant and the exact command.</summary>
     public static AccessRequest CancelRequest(FormAcceptedCommandCancelScope scope, string commandId, DateTimeOffset at)
@@ -428,7 +451,9 @@ public enum FormAcceptedCommandRevocationReason
 /// <summary>One revocation that affects an accepted command: of its submitter's authority in its tenant, or of the tenant.</summary>
 /// <param name="Reason">Why the revocation was made.</param>
 /// <param name="RevokedAt">The revocation's host-clock audit timestamp; not fence-order evidence.</param>
-public sealed record FormAcceptedCommandRevocation(FormAcceptedCommandRevocationReason Reason, DateTimeOffset RevokedAt);
+/// <param name="DecisionId">The identifier of the host's retained fence decision this revocation won by; the refusal or
+/// quarantine audit records it (ADR-0068, T-1307). A blank identifier makes the answer unusable: the command stays pending.</param>
+public sealed record FormAcceptedCommandRevocation(FormAcceptedCommandRevocationReason Reason, DateTimeOffset RevokedAt, string DecisionId);
 
 /// <summary>One claimed accepted command whose revocations the host is asked about.</summary>
 /// <param name="Tenant">The command's tenant.</param>
@@ -623,7 +648,7 @@ internal sealed class FormAcceptedCommandExecution(
 
         // Only this claim store's retained fence decision is evidence. Its audit clock is not order.
         // A resumed claim may already have committed the Records effect.
-        string? revoked;
+        (string Code, string DecisionId)? revoked;
         try
         {
             revoked = await RevocationRefusalAsync(commands, row, held.Command, cancellationToken).ConfigureAwait(false);
@@ -635,13 +660,13 @@ internal sealed class FormAcceptedCommandExecution(
         }
         catch
         {
-            await RetryAsync(row, "form.engine.projection-pending").ConfigureAwait(false);
-            return FormAcceptedCommandRun.Pending;
+            // T-1307: a failed or unusable fence lookup stays pending for retry (ADR-0110 decision 5), audited with its retry.
+            return await FenceLookupFailureAsync(commands, row, held.Command, workerId).ConfigureAwait(false);
         }
-        if (revoked is not null)
+        if (revoked is { } decision)
             return held.Changed
-                ? await RefuseAsync(commands, row, held.Command, workerId, revoked).ConfigureAwait(false)
-                : await QuarantineAsync(commands, row, held.Command, workerId, revoked).ConfigureAwait(false);
+                ? await RefuseAsync(commands, row, held.Command, workerId, decision.Code, decision.DecisionId).ConfigureAwait(false)
+                : await QuarantineAsync(commands, row, held.Command, workerId, decision.Code, decision.DecisionId).ConfigureAwait(false);
 
         try
         {
@@ -712,7 +737,9 @@ internal sealed class FormAcceptedCommandExecution(
             : FormAcceptedCommandAuthority.BindingMismatch;
     }
 
-    private async ValueTask<string?> RevocationRefusalAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
+    // Returns the refusal code and the host decision it rests on, or null when no revocation won; any failure, including an
+    // answer without a decision identifier, is thrown and audited as a failed lookup.
+    private async ValueTask<(string Code, string DecisionId)?> RevocationRefusalAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
         FormAcceptedRecordCommand claimed, CancellationToken cancellationToken)
     {
         if (revocations is not IFormAcceptedCommandFenceStore fence || !ReferenceEquals(fence, commands))
@@ -726,22 +753,24 @@ internal sealed class FormAcceptedCommandExecution(
 
         var winners = await fence.FindAsync(new(row.Tenant, row.ActorId, claimed), cancellationToken).ConfigureAwait(false);
         if (winners.Count == 0) return null;
-        if (winners.Count == 1)
+        if (winners.Count == 1 && !string.IsNullOrWhiteSpace(winners[0].DecisionId))
         {
-            if (winners[0].Reason == FormAcceptedCommandRevocationReason.Compromise) return FormAcceptedCommandAuthority.RevokedForCompromise;
-            if (winners[0].Reason == FormAcceptedCommandRevocationReason.TenantSuspension) return FormAcceptedCommandAuthority.RevokedForTenantSuspension;
+            if (winners[0].Reason == FormAcceptedCommandRevocationReason.Compromise)
+                return (FormAcceptedCommandAuthority.RevokedForCompromise, winners[0].DecisionId);
+            if (winners[0].Reason == FormAcceptedCommandRevocationReason.TenantSuspension)
+                return (FormAcceptedCommandAuthority.RevokedForTenantSuspension, winners[0].DecisionId);
         }
         throw new InvalidOperationException("The lookup returned no usable retained revocation decision.");
     }
 
     private async ValueTask<FormAcceptedCommandRun> RefuseAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
-        FormAcceptedRecordCommand command, string workerId, string code)
+        FormAcceptedRecordCommand command, string workerId, string code, string? revocationDecisionId = null)
     {
         try
         {
             // Review L2: refuse only the state this run saw; review M1: with its audit, atomically.
             var refused = await commands.RefuseAcceptedCommandAsync(command.CommandId, command.State, code,
-                FormAcceptedCommandAudit.Refused(command, command.State, workerId, clock.GetUtcNow(), code), CancellationToken.None)
+                FormAcceptedCommandAudit.Refused(command, command.State, workerId, clock.GetUtcNow(), code, revocationDecisionId), CancellationToken.None)
                 .ConfigureAwait(false);
             if (refused is { Command.State: FormAcceptedCommandState.Refused }) return FormAcceptedCommandRun.Refused;
             await ReleaseAsync(row).ConfigureAwait(false);
@@ -756,12 +785,13 @@ internal sealed class FormAcceptedCommandExecution(
 
     // Review R2-M1: an audited, non-terminal quarantine of a claimed command; only the state this run saw (Claimed) moves.
     private async ValueTask<FormAcceptedCommandRun> QuarantineAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
-        FormAcceptedRecordCommand command, string workerId, string code)
+        FormAcceptedRecordCommand command, string workerId, string code, string? revocationDecisionId = null)
     {
         try
         {
             var quarantined = await commands.QuarantineAcceptedCommandAsync(command.CommandId, code,
-                FormAcceptedCommandAudit.Quarantined(command, workerId, clock.GetUtcNow(), code), CancellationToken.None).ConfigureAwait(false);
+                FormAcceptedCommandAudit.Quarantined(command, workerId, clock.GetUtcNow(), code, revocationDecisionId), CancellationToken.None)
+                .ConfigureAwait(false);
             if (quarantined is { Command.State: FormAcceptedCommandState.Quarantined }) return FormAcceptedCommandRun.Quarantined;
             await ReleaseAsync(row).ConfigureAwait(false);
             return FormAcceptedCommandRun.Settled;
@@ -785,6 +815,24 @@ internal sealed class FormAcceptedCommandExecution(
         catch
         {
             await RetryAsync(row, "form.engine.projection-pending").ConfigureAwait(false);
+        }
+        return FormAcceptedCommandRun.Pending;
+    }
+
+    // T-1307: one failed fence lookup of a claimed command; the retry and its audit commit together. A store that cannot
+    // record both releases the lease without counting an attempt, rather than retrying the row unaudited.
+    private async ValueTask<FormAcceptedCommandRun> FenceLookupFailureAsync(IFormAcceptedCommandStore commands, FormProjectionEnvelope row,
+        FormAcceptedRecordCommand command, string workerId)
+    {
+        try
+        {
+            var recorded = await commands.RecordFenceLookupFailureAsync(command.CommandId, FormAcceptedCommandAuthority.FenceLookupFailed,
+                FormAcceptedCommandAudit.FenceLookupFailed(command, workerId, clock.GetUtcNow()), CancellationToken.None).ConfigureAwait(false);
+            if (recorded is not { Changed: true }) await ReleaseAsync(row).ConfigureAwait(false);
+        }
+        catch
+        {
+            await ReleaseAsync(row).ConfigureAwait(false);
         }
         return FormAcceptedCommandRun.Pending;
     }

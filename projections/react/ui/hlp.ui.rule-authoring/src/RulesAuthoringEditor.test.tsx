@@ -60,7 +60,10 @@ describe('Rules authoring React projection', () => {
     render(<RulesAuthoringEditor {...props({ value: rule, catalogue: { rules: [rule] }, onCatalogueChange: changed })} />)
     fireEvent.click(screen.getByRole('button', { name: 'Promote Check' }))
     expect(changed).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Refusals')).toHaveTextContent('rule.promote.missing_call')
+    const refusals = screen.getByLabelText('Refusals').querySelectorAll('li')
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toHaveAttribute('data-code', 'rule.promote.missing_call')
+    expect(refusals[0]).toHaveAttribute('data-pointer', '/draft')
   })
 
   it('rules-auth-18 retains the promoted reference as an option', () => {
@@ -136,7 +139,10 @@ describe('Rules authoring React projection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Promote Amount check' }))
     expect(changed).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Rule name')).toHaveValue('Edited')
-    expect(screen.getByLabelText('Refusals')).toHaveTextContent('rule.promote.unsaved_edits')
+    const refusals = screen.getByLabelText('Refusals').querySelectorAll('li')
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toHaveAttribute('data-code', 'rule.promote.unsaved_edits')
+    expect(refusals[0]).toHaveAttribute('data-pointer', '/draft')
   })
 
   it('rules-auth-18 offers promotion only for the shared field-check cases', () => {

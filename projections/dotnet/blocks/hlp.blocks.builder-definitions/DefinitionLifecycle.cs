@@ -35,6 +35,8 @@ public enum DefinitionKind
     Taxonomy = 14,
     /// <summary>Record Type Class definitions, each type's one catalogue home (DES-0015 records-ck-18, records-auth-2; T-615).</summary>
     Classes = 15,
+    /// <summary>Trait definitions, the stored shapes Record Types join (DES-0015 records-ck-43; ADR-0207 decision 1; T-615).</summary>
+    Traits = 16,
 }
 
 /// <summary>Identifies one definition inside a tenant- and kind-scoped archive namespace.</summary>
