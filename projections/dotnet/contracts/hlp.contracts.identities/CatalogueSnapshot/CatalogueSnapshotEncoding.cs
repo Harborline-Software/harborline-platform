@@ -11,9 +11,10 @@ public sealed record CatalogueSnapshotTuple(string Kind, string Id, string Versi
 public static class CatalogueSnapshotEncoding
 {
     /// <summary>Returns the canonical JSON encoding of the closure.</summary>
-    public static string Encode(IEnumerable<CatalogueSnapshotTuple> tuples)
+    public static string Encode(IEnumerable<CatalogueSnapshotTuple> tuples, IReadOnlySet<string> validKinds)
     {
         ArgumentNullException.ThrowIfNull(tuples);
+        ArgumentNullException.ThrowIfNull(validKinds);
         var sorted = tuples.OrderBy(t => t.Kind, StringComparer.Ordinal)
             .ThenBy(t => t.Id, StringComparer.Ordinal)
             .ThenBy(t => t.Version, StringComparer.Ordinal)
@@ -22,6 +23,7 @@ public static class CatalogueSnapshotEncoding
         for (var i = 0; i < sorted.Length; i++)
         {
             var item = sorted[i];
+            if (!validKinds.Contains(item.Kind)) throw new InvalidOperationException("catalogue-snapshot-unknown-kind");
             if (i > 0)
             {
                 var previous = sorted[i - 1];
@@ -39,8 +41,8 @@ public static class CatalogueSnapshotEncoding
     }
 
     /// <summary>Returns the lowercase hexadecimal SHA-256 digest of the encoded closure.</summary>
-    public static string Digest(IEnumerable<CatalogueSnapshotTuple> tuples) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Encode(tuples))));
+    public static string Digest(IEnumerable<CatalogueSnapshotTuple> tuples, IReadOnlySet<string> validKinds) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Encode(tuples, validKinds))));
 
     private static void AppendString(StringBuilder output, string value)
     {
