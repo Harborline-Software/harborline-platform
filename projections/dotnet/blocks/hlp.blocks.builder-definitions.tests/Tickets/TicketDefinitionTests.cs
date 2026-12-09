@@ -169,6 +169,16 @@ public sealed class TicketDefinitionTests
             CancellationToken cancellationToken = default) => ValueTask.FromResult(scope.Tenant.Value == Tenant);
     }
 
+    [Fact]
+    public async Task Cardinality_attachment_admits_multiple_content_values_on_a_ticket_write()
+    {
+        var (outcome, storedCount) = await AttachmentWriteTests.WriteTicketAttachmentsAsync();
+        Assert.True(outcome.Committed, outcome.Refusal?.Code);
+        Assert.Equal(3, storedCount);
+        var attachment = Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "attachment");
+        Assert.Null(attachment.Binding!.Constraints.MaximumCount);
+    }
+
     [Theory]
     [InlineData("relatedParty")]
     [InlineData("note")]
