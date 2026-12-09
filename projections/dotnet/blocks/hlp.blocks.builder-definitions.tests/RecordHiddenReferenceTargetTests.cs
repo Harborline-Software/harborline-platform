@@ -223,6 +223,7 @@ public sealed class RecordHiddenReferenceTargetTests
     [InlineData("object")]
     [InlineData("string-row")]
     [InlineData("duplicate-member")]
+    [InlineData("many-object")]
     public async Task records_eng_35_a_body_that_disagrees_with_its_schema_withholds_every_reference_field_and_never_throws(string shape)
     {
         using var f = await Fixture.Create();
@@ -236,6 +237,7 @@ public sealed class RecordHiddenReferenceTargetTests
         {
             "object" => Set(stored, "parties", new JsonObject { ["id"] = "r1", ["role"] = "assignee", ["party"] = Ref(Party, f.B) }),
             "string-row" => Set(stored, "parties", new JsonArray("row")),
+            "many-object" => Set(stored, "watchers", Ref(Party, f.A)),
             _ => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(Set(stored, "owner", "DUPLICATE")).Replace("\"DUPLICATE\"",
                 $"{{\"type\":\"{Party}\",\"id\":\"{f.A}\",\"id\":\"{f.B}\"}}", StringComparison.Ordinal)),
         };
@@ -315,11 +317,46 @@ public sealed class RecordHiddenReferenceTargetTests
     {
         using var f = await Fixture.Create();
         f.Clock.Now = T2;
-        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.B ? row with { RecordTypeId = "eam.other" } : row));
+        var body = new JsonObject { ["owner"] = Ref("eam.other", f.B), ["watchers"] = new JsonArray(Ref(Party, f.B)) };
+        var bytes = Encoding.UTF8.GetBytes(body.ToJsonString());
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.TicketId ? row with { Body = bytes } : row));
 
-        var read = await reader.ReadAsync(f.Scope, new(f.TicketId));
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
 
-        Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), read.Record!.Body);
+        Assert.All(reads, read => Same(new JsonObject { ["watchers"] = new JsonArray(Ref(Party, f.B)) }, read));
+    }
+
+    [Theory]
+    [InlineData("current", false)]
+    [InlineData("at", false)]
+    [InlineData("history", false)]
+    [InlineData("current", true)]
+    [InlineData("at", true)]
+    [InlineData("history", true)]
+    public async Task records_eng_35_cancellation_after_target_denial_or_miss_cancels_read(string path, bool miss)
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var ticket = await f.WriteTicket("cancel-denial", new JsonObject { ["owner"] = Ref(Party, f.B) });
+        using var cancellation = new CancellationTokenSource();
+        f.Gate.Predicate = request =>
+        {
+            if (request.Record.Id != f.B) return true;
+            cancellation.Cancel();
+            return false;
+        };
+        var reader = miss ? f.Reader(new LookupStore(f.Store, f.B, _ =>
+        {
+            cancellation.Cancel();
+            return new(RecordTemporalLookupKind.NotFound, null, null);
+        })) : f.Reader();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            if (path == "current") await reader.ReadAsync(f.Scope, new(ticket), cancellation.Token);
+            else if (path == "at") await reader.ReadAtAsync(f.Scope, new(ticket, T2), cancellation.Token);
+            else await reader.ReadHistoryAsync(f.Scope, ticket, cancellation.Token);
+        });
     }
 
     [Fact]

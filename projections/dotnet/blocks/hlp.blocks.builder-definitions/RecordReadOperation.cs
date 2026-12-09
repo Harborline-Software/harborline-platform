@@ -393,6 +393,7 @@ public sealed class RecordReadOperation
         var known = new Dictionary<string, string?>(StringComparer.Ordinal);
         return async id =>
         {
+            ct.ThrowIfCancellationRequested();
             if (known.TryGetValue(id, out var type)) return type;
             try
             {
@@ -406,6 +407,7 @@ public sealed class RecordReadOperation
                 }
             }
             catch (Exception) when (!ct.IsCancellationRequested) { type = null; } // Fail closed: a fault redacts, never refuses.
+            ct.ThrowIfCancellationRequested();
             return known[id] = type;
         };
     }
@@ -430,8 +432,10 @@ public sealed class RecordReadOperation
             foreach (var (reference, supplied, _) in RecordWriteOperation.ReferenceSites(definition, body).ToList())
             {
                 if (supplied is null) continue; // A missing part names nothing.
-                if (reference.Cardinality == ReferenceCardinality.Many && supplied is JsonArray values)
+                if (reference.Cardinality == ReferenceCardinality.Many)
                 {
+                    if (supplied is not JsonArray values)
+                        throw new InvalidOperationException("A many reference value is not an array.");
                     var stored = values.ToArray();
                     values.Clear();
                     foreach (var value in stored)
