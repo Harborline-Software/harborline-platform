@@ -33,7 +33,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         }
         if (definition.Tenant != document.Key.Tenant || definition.Id != document.Key.DefinitionId)
             return [new("definition.catalogue_mismatch", "/")];
-        if (phase != DefinitionAdmissionPhase.Publish) return [];
+        if (phase != DefinitionAdmissionPhase.Publish && phase != DefinitionAdmissionPhase.Install) return [];
         var hasType = !string.IsNullOrWhiteSpace(definition.Source.RecordType);
         var trait = definition.Source.Trait;
         if (hasType == (trait is not null))
