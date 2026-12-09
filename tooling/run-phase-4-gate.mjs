@@ -286,14 +286,15 @@ export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = control
         try {
           return executeTrustedStep(() => {
             const resolved = resolveCommand(executable, args)
-            childResult = spawnSync(resolved.executable, resolved.args, {
+            const result = spawnSync(resolved.executable, resolved.args, {
               cwd,
               encoding: 'utf8',
               maxBuffer: 128 * 1024 * 1024,
               env: { ...env, ...runnerEnvironment, ...stepEnvironment },
             })
-            if (childResult.error) return {result: childResult}
-            return {result: childResult, outcome: evaluateStepStdout({stepId: id, json, status: childResult.status, stdout: childResult.stdout})}
+            childResult = result
+            if (result.error) return {result}
+            return {result, outcome: evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})}
           }, {id})
         } catch (error) {
           if (!childResult) throw error
