@@ -26,7 +26,44 @@ public sealed class RecordHiddenReferenceTargetTests
     private static readonly DateTimeOffset T2 = T0.AddDays(2);
 
     [Fact]
-    public async Task optional_all_hidden_arrays_are_indistinguishable_from_unset_on_every_read()
+    public async Task records_eng_35_hidden_required_condition_input_does_not_change_redaction_shape()
+    {
+        using var f = await Fixture.Create(watchersCondition: "{\"!!\":[{\"var\":\"owner\"}]}");
+        var hiddenOwner = await f.WriteTicket("hidden-owner", new JsonObject { ["owner"] = Ref(Party, f.B), ["watchers"] = new JsonArray(Ref(Party, f.B)) });
+        var unsetOwner = await f.WriteTicket("unset-owner", new JsonObject { ["watchers"] = new JsonArray(Ref(Party, f.B)) });
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        var actual = await Reads(f.Reader(), f, hiddenOwner, T2);
+        var twin = await Reads(f.Reader(), f, unsetOwner, T2);
+        for (var i = 0; i < actual.Length; i++)
+        {
+            Assert.Equal("{}", Encoding.UTF8.GetString(actual[i]));
+            Assert.Equal(twin[i], actual[i]);
+        }
+    }
+
+    [Fact]
+    public async Task records_eng_35_date_condition_does_not_change_redaction_shape_with_read_time()
+    {
+        using var f = await Fixture.Create(watchersCondition: "{\"==\":[{\"date.today\":[]},\"2030-01-03\"]}");
+        var hidden = await f.WriteTicket("dated-hidden", new JsonObject { ["watchers"] = new JsonArray(Ref(Party, f.B)) });
+        var unset = await f.WriteTicket("dated-unset", new JsonObject());
+        f.Hide(f.B);
+        f.Clock.Now = T0;
+        var earlier = await Reads(f.Reader(), f, hidden, T0);
+        f.Clock.Now = T2;
+        var later = await Reads(f.Reader(), f, hidden, T2);
+        var twin = await Reads(f.Reader(), f, unset, T2);
+        for (var i = 0; i < later.Length; i++)
+        {
+            Assert.Equal("{}", Encoding.UTF8.GetString(later[i]));
+            Assert.Equal(earlier[i], later[i]);
+            Assert.Equal(twin[i], later[i]);
+        }
+    }
+
+    [Fact]
+    public async Task records_eng_35_optional_all_hidden_arrays_are_indistinguishable_from_unset_on_every_read()
     {
         using var f = await Fixture.Create();
         var hidden = await f.WriteTicket("hidden-arrays", new JsonObject {
@@ -47,7 +84,7 @@ public sealed class RecordHiddenReferenceTargetTests
     }
 
     [Fact]
-    public async Task stored_empty_and_partially_hidden_arrays_keep_their_shape_and_order_on_every_read()
+    public async Task records_eng_35_stored_empty_and_partially_hidden_arrays_keep_their_shape_and_order_on_every_read()
     {
         using var f = await Fixture.Create();
         var empty = await f.WriteTicket("empty-arrays", new JsonObject { ["watchers"] = new JsonArray(), ["parties"] = new JsonArray() });
@@ -61,7 +98,7 @@ public sealed class RecordHiddenReferenceTargetTests
     }
 
     [Fact]
-    public async Task required_condition_and_minimum_rows_keep_empty_residual_on_every_read()
+    public async Task records_eng_35_required_condition_and_minimum_rows_omit_all_hidden_arrays_on_every_read()
     {
         using var f = await Fixture.Create(requiredArrays: true);
         var id = await f.WriteTicket("required-arrays", new JsonObject {
@@ -69,8 +106,7 @@ public sealed class RecordHiddenReferenceTargetTests
             ["parties"] = new JsonArray(new JsonObject { ["id"] = "r1", ["role"] = "assignee", ["party"] = Ref(Party, f.B) }) });
         f.Clock.Now = T2;
         f.Hide(f.B);
-        Assert.All(await Reads(f.Reader(), f, id, T2), body => Same(new JsonObject {
-            ["watchers"] = new JsonArray(), ["parties"] = new JsonArray() }, body));
+        Assert.All(await Reads(f.Reader(), f, id, T2), body => Assert.Equal("{}", Encoding.UTF8.GetString(body)));
     }
 
     [Fact]
@@ -105,6 +141,9 @@ public sealed class RecordHiddenReferenceTargetTests
         Assert.Equal(f.TicketId, read.Decision!.RecordId);
         // C is readable but has no revision at T0, so that read cannot serve it.
         Same(f.Expected(owner: null, holder: null, watchers: [f.A], fleet: [f.A]), read.Record!.Record.Body);
+        Assert.Equal(new[] { f.TicketId, f.A, f.B }.Order(StringComparer.Ordinal),
+            f.Gate.Requests.Select(r => r.Record.Id).Order(StringComparer.Ordinal));
+        Assert.All(f.Gate.Requests, r => Assert.Equal(T2, r.At));
     }
 
     [Fact]
@@ -611,7 +650,7 @@ public sealed class RecordHiddenReferenceTargetTests
         internal string TicketId { get; private set; } = null!;
         private RecordTemporalReceipt _ticket = null!;
 
-        internal static async Task<Fixture> Create(bool requiredArrays = false)
+        internal static async Task<Fixture> Create(bool requiredArrays = false, string? watchersCondition = null)
         {
             var host = Host();
             await Publish(host, "Party", []);
@@ -620,7 +659,7 @@ public sealed class RecordHiddenReferenceTargetTests
                 new("owner", "Owner", Reference: new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
                 new("holder", "Holder", Reference: new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
                 new("watchers", "Watchers", Reference: new(Party, null, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block))
-                { RequiredCondition = requiredArrays ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"==\":[1,1]}") : null },
+                { RequiredCondition = watchersCondition is not null ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(watchersCondition) : requiredArrays ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"==\":[1,1]}") : null },
                 new("fleet", "Fleet", Reference: new(null, Equipment, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block)),
                 List("parties", "party", new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block), requiredArrays),
                 List("assets", "asset", new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
