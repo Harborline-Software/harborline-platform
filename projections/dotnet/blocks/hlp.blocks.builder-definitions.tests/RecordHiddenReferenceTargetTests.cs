@@ -198,9 +198,25 @@ public sealed class RecordHiddenReferenceTargetTests
         f.Clock.Now = T2;
         var reader = f.Reader(gate: new NoReasonGate(f.Gate, r => r.Record.Id == f.TicketId));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadAtAsync(f.Scope, new(f.TicketId, T2)).AsTask());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadHistoryAsync(f.Scope, f.TicketId).AsTask());
+        var at = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadAtAsync(f.Scope, new(f.TicketId, T2)).AsTask());
+        var history = await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadHistoryAsync(f.Scope, f.TicketId).AsTask());
+        Assert.Equal("The gate denied without a reason.", at.Message);
+        Assert.Equal("The gate denied without a reason.", history.Message);
         Assert.Null((await reader.ReadAsync(f.Scope, new(f.TicketId))).Record);
+    }
+
+    [Theory]
+    [InlineData("bad", "The committed record publication binding is invalid.")]
+    [InlineData("0000000000000000000000000000000000000000000000000000000000000000", "The record's publication evidence does not match its published version.")]
+    public async Task records_eng_35_invalid_referring_publication_binding_throws_its_direct_read_error(string digest, string message)
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.TicketId ? row with { DefinitionDigest = digest } : row));
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => reader.ReadAsync(f.Scope, new(f.TicketId)).AsTask());
+
+        Assert.Equal(message, error.Message);
     }
 
     [Theory]
