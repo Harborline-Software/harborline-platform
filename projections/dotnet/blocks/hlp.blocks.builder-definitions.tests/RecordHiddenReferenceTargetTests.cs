@@ -26,6 +26,54 @@ public sealed class RecordHiddenReferenceTargetTests
     private static readonly DateTimeOffset T2 = T0.AddDays(2);
 
     [Fact]
+    public async Task optional_all_hidden_arrays_are_indistinguishable_from_unset_on_every_read()
+    {
+        using var f = await Fixture.Create();
+        var hidden = await f.WriteTicket("hidden-arrays", new JsonObject {
+            ["fleet"] = new JsonArray(),
+            ["watchers"] = new JsonArray(Ref(Party, f.B)),
+            ["parties"] = new JsonArray(new JsonObject { ["id"] = "r1", ["role"] = "assignee", ["party"] = Ref(Party, f.B) }) });
+        var unset = await f.WriteTicket("unset-arrays", new JsonObject { ["fleet"] = new JsonArray() });
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        var actual = await Reads(f.Reader(), f, hidden, T2);
+        var expected = await Reads(f.Reader(), f, unset, T2);
+        Assert.Equal(expected.Length, actual.Length);
+        for (var i = 0; i < actual.Length; i++)
+        {
+            Assert.Equal("{\"fleet\":[]}", Encoding.UTF8.GetString(actual[i]));
+            Assert.Equal(expected[i], actual[i]);
+        }
+    }
+
+    [Fact]
+    public async Task stored_empty_and_partially_hidden_arrays_keep_their_shape_and_order_on_every_read()
+    {
+        using var f = await Fixture.Create();
+        var empty = await f.WriteTicket("empty-arrays", new JsonObject { ["watchers"] = new JsonArray(), ["parties"] = new JsonArray() });
+        var mixed = await f.WriteTicket("mixed-watchers", new JsonObject { ["watchers"] = new JsonArray(Ref(Party, f.A), Ref(Party, f.B), Ref(Party, f.C)) });
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        var stored = (await f.Store.FindAsync(Fixture.TenantId, empty))!.Body.ToArray();
+        Assert.All(await Reads(f.Reader(), f, empty, T2), body => Assert.Equal(stored, body));
+        Assert.All(await Reads(f.Reader(), f, mixed, T2), body => Same(new JsonObject {
+            ["watchers"] = new JsonArray(Ref(Party, f.A), Ref(Party, f.C)) }, body));
+    }
+
+    [Fact]
+    public async Task required_condition_and_minimum_rows_keep_empty_residual_on_every_read()
+    {
+        using var f = await Fixture.Create(requiredArrays: true);
+        var id = await f.WriteTicket("required-arrays", new JsonObject {
+            ["watchers"] = new JsonArray(Ref(Party, f.B)),
+            ["parties"] = new JsonArray(new JsonObject { ["id"] = "r1", ["role"] = "assignee", ["party"] = Ref(Party, f.B) }) });
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        Assert.All(await Reads(f.Reader(), f, id, T2), body => Same(new JsonObject {
+            ["watchers"] = new JsonArray(), ["parties"] = new JsonArray() }, body));
+    }
+
+    [Fact]
     public async Task records_eng_35_current_read_redacts_hidden_type_and_class_targets_in_one_many_and_list_rows()
     {
         using var f = await Fixture.Create();
@@ -563,7 +611,7 @@ public sealed class RecordHiddenReferenceTargetTests
         internal string TicketId { get; private set; } = null!;
         private RecordTemporalReceipt _ticket = null!;
 
-        internal static async Task<Fixture> Create()
+        internal static async Task<Fixture> Create(bool requiredArrays = false)
         {
             var host = Host();
             await Publish(host, "Party", []);
@@ -571,9 +619,10 @@ public sealed class RecordHiddenReferenceTargetTests
             [
                 new("owner", "Owner", Reference: new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
                 new("holder", "Holder", Reference: new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
-                new("watchers", "Watchers", Reference: new(Party, null, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block)),
+                new("watchers", "Watchers", Reference: new(Party, null, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block))
+                { RequiredCondition = requiredArrays ? System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("{\"==\":[1,1]}") : null },
                 new("fleet", "Fleet", Reference: new(null, Equipment, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block)),
-                List("parties", "party", new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
+                List("parties", "party", new(Party, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block), requiredArrays),
                 List("assets", "asset", new(null, Equipment, ReferenceCardinality.One, ReferenceDeleteBehavior.Block)),
                 new("pairs", "pairs")
                 {
@@ -657,9 +706,9 @@ public sealed class RecordHiddenReferenceTargetTests
             return seeded.Receipt!.Receipt.RecordId;
         }
 
-        private static FieldDefinition List(string key, string part, RecordReferenceDefinition reference) => new(key, key)
+        private static FieldDefinition List(string key, string part, RecordReferenceDefinition reference, bool required = false) => new(key, key)
         {
-            StructuredList = new(new(false, 0, 2, [], null),
+            StructuredList = new(new(false, required ? 1 : 0, 2, [], null),
             [
                 new("role", "Role", new(new("text", "1.0.0", new Dictionary<string, string>()), new(true, 1, 1, [], null))),
                 new(part, part, Reference: reference),

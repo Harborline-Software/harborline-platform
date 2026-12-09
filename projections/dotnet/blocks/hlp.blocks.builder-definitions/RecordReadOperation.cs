@@ -153,7 +153,7 @@ public sealed class RecordReadOperation
             return found.Kind == RecordTemporalLookupKind.Temporal ? FreezeVersion(found.Temporal!, scope.Tenant, id).Row : null;
         }
         record = await RedactHiddenTargetsAsync(record, publication,
-            ReadableTargets(scope, instant, TargetAt, cancellationToken)).ConfigureAwait(false);
+            ReadableTargets(scope, instant, TargetAt, cancellationToken), instant, cancellationToken).ConfigureAwait(false);
         return new(RecordTemporalReadStatus.Found, new(record, version.Temporal, version.BindingHash), null, access.Decision);
     }
 
@@ -199,7 +199,7 @@ public sealed class RecordReadOperation
             var bound = await BindTemporalRowAsync(scope.Tenant, versions[i].Row, bodies[i], cancellationToken).ConfigureAwait(false);
             if (bound is not { } found) return EmptyHistory(RecordTemporalReadStatus.Refused, SchemaUnknown, decisions[i]);
             var (record, publication) = found;
-            record = await RedactHiddenTargetsAsync(record, publication, targets).ConfigureAwait(false);
+            record = await RedactHiddenTargetsAsync(record, publication, targets, instant, cancellationToken).ConfigureAwait(false);
             records.Add(new(record, versions[i].Temporal, versions[i].BindingHash));
         }
         return new(RecordTemporalReadStatus.Found, Array.AsReadOnly(records.ToArray()), null, Array.AsReadOnly(decisions.ToArray()));
@@ -372,7 +372,7 @@ public sealed class RecordReadOperation
         if (bound is not { } found) return new(null, SchemaUnknown, evidence);
         var (record, publication) = found;
         record = await RedactHiddenTargetsAsync(record, publication, ReadableTargets(scope, instant,
-            id => FindCurrentAsync(scope.Tenant, id, instant, cancellationToken), cancellationToken)).ConfigureAwait(false);
+            id => FindCurrentAsync(scope.Tenant, id, instant, cancellationToken), cancellationToken), instant, cancellationToken).ConfigureAwait(false);
         return new(record, null, evidence);
     }
 
@@ -417,12 +417,24 @@ public sealed class RecordReadOperation
     // Structured List row whose reference part is hidden is dropped whole, since the schema requires the part in every row.
     // A reader who may read every target gets the stored bytes unchanged.
     private static async ValueTask<RecordReadResult> RedactHiddenTargetsAsync(RecordReadResult record,
-        RecordTypePublication publication, Func<string, ValueTask<string?>> readableType)
+        RecordTypePublication publication, Func<string, ValueTask<string?>> readableType, DateTimeOffset instant, CancellationToken cancellationToken)
     {
         var body = (JsonObject)JsonNode.Parse(record.Body.Span)!;
         var definition = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
+        var original = (JsonObject)body.DeepClone();
+        var schema = JsonNode.Parse(publication.Schema.JsonSchemaText)!.AsObject();
         var redacted = false;
         var hiddenRows = new Dictionary<JsonArray, HashSet<JsonNode>>();
+        bool MayBeEmpty(string key)
+        {
+            var property = schema["properties"]?[key];
+            if (property?["minItems"]?.GetValue<int>() > 0 ||
+                schema["required"] is JsonArray required && required.Any(item => item?.GetValue<string>() == key)) return false;
+            var field = definition.Fields.Single(f => f.FieldKey == key);
+            return field.RequiredCondition is not { } condition ||
+                RecordWriteOperation.BindEvidenceRule(definition.RecordTypeId, key, condition, false)
+                    .Evaluate(original, instant, cancellationToken) is null;
+        }
         async ValueTask<bool> Readable(JsonNode? value)
             => value is JsonObject reference && reference["id"] is JsonValue id && id.TryGetValue<string>(out var targetId)
                 && reference["type"] is JsonValue type && type.TryGetValue<string>(out var typeId)
@@ -441,6 +453,8 @@ public sealed class RecordReadOperation
                     foreach (var value in stored)
                         if (await Readable(value).ConfigureAwait(false)) values.Add(value);
                         else redacted = true;
+                    if (stored.Length > 0 && values.Count == 0 && ReferenceEquals(values.Parent, body)
+                        && MayBeEmpty(values.GetPropertyName())) body.Remove(values.GetPropertyName());
                 }
                 else if (!await Readable(supplied).ConfigureAwait(false))
                 {
@@ -462,6 +476,8 @@ public sealed class RecordReadOperation
                 rows.Clear();
                 foreach (var row in stored)
                     if (row is null || !hidden.Contains(row)) rows.Add(row);
+                if (rows.Count == 0 && ReferenceEquals(rows.Parent, body) && MayBeEmpty(rows.GetPropertyName()))
+                    body.Remove(rows.GetPropertyName());
             }
         }
         catch (Exception error) when (error is InvalidCastException or InvalidOperationException or NullReferenceException or ArgumentException)
