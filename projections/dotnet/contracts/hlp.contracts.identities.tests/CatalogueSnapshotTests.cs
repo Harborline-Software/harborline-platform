@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Harborline.Contracts.CatalogueSnapshot;
 using Xunit;
 
@@ -58,5 +59,32 @@ public sealed class CatalogueSnapshotTests
         Assert.Equal("8e2caa871d7c286ed5d23224576eabbe4bc8d433963bee94d9f6a8b1ed91330c", CatalogueSnapshotEncoding.Digest(closure, Kinds));
         Assert.Equal(CatalogueSnapshotEncoding.Digest(closure, Kinds), CatalogueSnapshotEncoding.Digest(closure.ToArray(), Kinds));
         Assert.NotEqual(CatalogueSnapshotEncoding.Digest([], Kinds), CatalogueSnapshotEncoding.Digest(closure, Kinds));
+    }
+    [Fact]
+    public void T615_ADR0212_ADR0213_acceptance9_shared_cross_runtime_vectors()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        string? path = null;
+        while (directory is not null && path is null)
+        {
+            var candidate = Path.Combine(directory.FullName, "conformance", "hlp.contracts.catalogue-snapshot", "closure-v1-digests.json");
+            if (File.Exists(candidate)) path = candidate;
+            directory = directory.Parent;
+        }
+        Assert.NotNull(path);
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(9, json.RootElement.GetArrayLength());
+        foreach (var fixture in json.RootElement.EnumerateArray())
+        {
+            var kinds = fixture.GetProperty("kinds").EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal);
+            var tuples = fixture.GetProperty("tuples").EnumerateArray().Select(row => new CatalogueSnapshotTuple(row[0].GetString()!, row[1].GetString()!, row[2].GetString()!, row[3].GetString()!)).ToArray();
+            if (fixture.TryGetProperty("refusal", out var refusal))
+                Assert.Equal(refusal.GetString(), Assert.Throws<InvalidOperationException>(() => CatalogueSnapshotEncoding.Digest(tuples, kinds)).Message);
+            else
+            {
+                Assert.Equal(fixture.GetProperty("canonical").GetString(), CatalogueSnapshotEncoding.Encode(tuples, kinds));
+                Assert.Equal(fixture.GetProperty("digest").GetString(), CatalogueSnapshotEncoding.Digest(tuples, kinds));
+            }
+        }
     }
 }
