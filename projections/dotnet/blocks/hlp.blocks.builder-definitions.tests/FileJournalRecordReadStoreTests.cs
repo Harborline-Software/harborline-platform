@@ -525,7 +525,9 @@ public sealed class FileJournalRecordReadStoreTests : IDisposable
 
         var outcome = await reader.Operation.ReadAsync(new(Tenant, Actor), new("mixed"));
 
-        Assert.Equal(body, Encoding.UTF8.GetString(outcome.Record!.Body.Span));
+        // records-eng-35: Asset-7 is not in this journal, so its reference is redacted as a hidden one would be; the
+        // authored, nonalphabetical order of every other field is kept.
+        Assert.Equal("""{"zeta":"Z","loose":"kept","alpha":"A"}""", Encoding.UTF8.GetString(outcome.Record!.Body.Span));
         Assert.Equal(old.Id, outcome.Record.Schema);
         var schema = (await reader.Registry.GetAsync(old.Id))!;
         Assert.Equal(OldMixedSchema, schema.JsonSchemaText);
