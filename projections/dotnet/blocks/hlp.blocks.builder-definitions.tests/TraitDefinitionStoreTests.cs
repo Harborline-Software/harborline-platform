@@ -713,6 +713,27 @@ public sealed class TraitDefinitionStoreTests
     [Fact]
     [Trait("Holds", "records-ck-45")]
     [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_later_withdrawal_does_not_revoke_a_join_pinned_to_the_earlier_allowing_revision()
+    {
+        var host = await HostAsync(LocatableSource);
+        var allowing = await PublishForeignAsync(host, implementable: true);
+        var pin = PinOf(CatalogueFieldSource.DigestOf(allowing));
+        await host.Traits.SaveDraftAsync("eam.locatable", new(new(Tenant, "eam", Contract, "geo-core") { Exposes = new(1) },
+            "Locatable", "eam.locatable", [Site]), "2.0.0", 2, "trait-v2");
+        await host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", 3, "trait-v2-publish");
+        await host.Records.CreateDraftAsync(Joiner(pin), "create");
+
+        var publication = await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish");
+        var install = await host.Records.AdmitInstallAsync(Tenant, Entry(JoinerDocument(pin)),
+            Closure(Exposure(pin.Digest, implementable: true)));
+
+        Assert.Equal(DefinitionStatus.Published, publication.Revision.Status);
+        Assert.Empty(install.Refusals);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
     public async Task records_ck_45_install_never_reads_the_live_catalogue_even_when_it_holds_the_implementable_trait()
     {
         var host = await HostAsync(LocatableSource);
