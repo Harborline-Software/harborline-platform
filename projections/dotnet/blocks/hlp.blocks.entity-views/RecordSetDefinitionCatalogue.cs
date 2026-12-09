@@ -18,9 +18,19 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     {
         RecordSetDefinition definition;
         try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
-        catch (JsonException error) { return error.Path == "$.resultLimit"
-            ? [new("record_set.result_limit_invalid", "/resultLimit")]
-            : [new("record_set.body_invalid", "")]; }
+        catch (JsonException error)
+        {
+            if (error.Path != "$.resultLimit") return [new("record_set.body_invalid", "")];
+            if (phase != DefinitionAdmissionPhase.Author) return [new("record_set.result_limit_invalid", "/resultLimit")];
+            try
+            {
+                var draft = System.Text.Json.Nodes.JsonNode.Parse(document.BodyJson)!.AsObject();
+                draft["resultLimit"] = null;
+                definition = RecordSetDefinitionJson.Deserialize(draft.ToJsonString());
+            }
+            catch (Exception invalid) when (invalid is JsonException or InvalidOperationException or ArgumentException)
+            { return [new("record_set.body_invalid", "")]; }
+        }
         if (definition.Tenant != document.Key.Tenant || definition.Id != document.Key.DefinitionId)
             return [new("definition.catalogue_mismatch", "/")];
         if (phase != DefinitionAdmissionPhase.Publish) return [];

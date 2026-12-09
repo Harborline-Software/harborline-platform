@@ -54,7 +54,8 @@ public sealed class RecordSetBoundAdmissionTests
         var store = await Store();
         var body = "{\"tenant\":\"a\",\"id\":\"set\",\"name\":\"Set\",\"source\":{\"recordType\":\"orders\"},\"projection\":[],\"traversals\":[],\"order\":[],\"resultLimit\":" + value + "}";
         var key = RecordSetDefinitionCatalogue.KeyOf("a", "set");
-        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", body), 0, "draft"));
+        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", body), 0, "draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.PublishAsync(key, "1.0.0", 1, "publish"));
         Assert.Contains(error.Refusals, r => r.Code == "record_set.result_limit_invalid" && r.Pointer == "/resultLimit");
     }
 }
