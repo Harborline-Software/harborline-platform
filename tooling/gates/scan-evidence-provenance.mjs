@@ -346,7 +346,8 @@ export async function waitForReleaseRunPrerequisites({readApi = api, now = Date.
     try {
       const result = releaseRunPrerequisites({...expected, readApi: boundedApi})
       if (now() < deadline) return result
-    } catch {
+    } catch (error) {
+      if (error?.code === 'RELEASE_QUEUE_ATTEMPT_SUPERSEDED') throw error
       // Never turn an unavailable record or an incomplete attempt into an admission.
     }
     const remaining = deadline - now()
@@ -402,6 +403,12 @@ export function releaseRunPrerequisites({head, queueId, queueAttempt, actionsApp
     return {id, attempt: run.run_attempt}
   }
   const queueRun = read(`actions/runs/${queueId}`)
+  if (queueRun?.id === queueId && Number.isSafeInteger(queueAttempt) && queueAttempt > 0
+    && Number.isSafeInteger(queueRun?.run_attempt) && queueRun.run_attempt > queueAttempt) {
+    const error = new Error('release prerequisites: triggering queue attempt is not current')
+    error.code = 'RELEASE_QUEUE_ATTEMPT_SUPERSEDED'
+    throw error
+  }
   require(Number.isSafeInteger(queueAttempt) && queueAttempt > 0 && queueRun?.run_attempt === queueAttempt,
     'triggering queue attempt is not current')
   const queue = checkRun(queueRun, queueId, 'verify',
@@ -411,9 +418,10 @@ export function releaseRunPrerequisites({head, queueId, queueAttempt, actionsApp
     require(Array.isArray(listing?.workflow_runs) && listing.total_count === listing.workflow_runs.length
       && listing.total_count > 0 && listing.total_count <= 100, 'missing or incomplete SBOM run inventory')
     require(listing.workflow_runs.every(run => Number.isSafeInteger(run.id) && run.id > 0), 'invalid SBOM run identity')
-    return Math.max(...listing.workflow_runs.map(run => run.id))
+    return listing.workflow_runs.reduce((latest, run) => run.id > latest.id ? run : latest)
   }
-  const sbomId = selectSbom(), sbomRun = read(`actions/runs/${sbomId}`)
+  const selectedSbom = selectSbom(), sbomId = selectedSbom.id, sbomRun = read(`actions/runs/${sbomId}`)
+  require(selectedSbom.run_attempt === sbomRun?.run_attempt, 'SBOM changed during prerequisite lookup')
   const sbom = checkRun(sbomRun, sbomId, 'license-sbom', ['sbom'])
   const latestReview = () => {
     const reviews = read(`commits/${head}/check-runs?check_name=review-gate&filter=all&per_page=100`)
@@ -448,7 +456,9 @@ export function releaseRunPrerequisites({head, queueId, queueAttempt, actionsApp
     && currentQueue.head_repository?.full_name === RECEIPT_REPOSITORY, 'queue changed during review lookup')
   require(isDeepStrictEqual(latestReview(), selected), 'review epoch changed during prerequisite lookup')
   const currentSbom = read(`actions/runs/${sbomId}`)
-  require(selectSbom() === sbomId && ['id', 'run_attempt', 'run_started_at', 'head_sha', 'check_suite_id', 'status', 'conclusion', 'path', 'event']
+  const currentSelection = selectSbom()
+  require(currentSelection.id === sbomId && currentSelection.run_attempt === sbomRun.run_attempt
+    && ['id', 'run_attempt', 'run_started_at', 'head_sha', 'check_suite_id', 'status', 'conclusion', 'path', 'event']
     .every(field => currentSbom?.[field] === sbomRun[field])
     && currentSbom.repository?.full_name === RECEIPT_REPOSITORY
     && currentSbom.head_repository?.full_name === RECEIPT_REPOSITORY, 'SBOM changed during prerequisite lookup')

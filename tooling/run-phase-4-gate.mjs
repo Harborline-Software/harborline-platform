@@ -89,10 +89,12 @@ export function trustedOrchestrationInventory({repositoryRoot, sourceRoot = root
   const testedTree = orchestrationGit(repositoryRoot, ['write-tree']).trim()
   const source = orchestrationTree(sourceRoot, revision), candidate = orchestrationTree(repositoryRoot, testedTree)
   // Replacing changed product configuration would test main while naming the candidate tree.
-  const projectionConfig = entry => entry.path.startsWith('projections/') && isOrchestrationPath(entry.path)
-  const sourceConfigs = source.filter(projectionConfig), candidateConfigs = candidate.filter(projectionConfig)
-  orchestrationAssert(JSON.stringify(sourceConfigs) === JSON.stringify(candidateConfigs),
-    'candidate projection configuration differs; evaluation under trusted orchestration is unavailable')
+  for (const [directory, label] of [['projections/', 'projection'], ['gallery/', 'gallery']]) {
+    const productConfig = entry => entry.path.startsWith(directory) && isOrchestrationPath(entry.path)
+    const sourceConfigs = source.filter(productConfig), candidateConfigs = candidate.filter(productConfig)
+    orchestrationAssert(JSON.stringify(sourceConfigs) === JSON.stringify(candidateConfigs),
+      `candidate ${label} configuration differs; evaluation under trusted orchestration is unavailable`)
+  }
   const files = source.filter(entry => isOrchestrationPath(entry.path)).map(({path, mode, type, blob}) => {
     orchestrationAssert(type === 'blob' && ['100644', '100755'].includes(mode), 'main footprint requires regular files')
     return {path, mode, blob, sha256: orchestrationDigest(orchestrationGit(sourceRoot, ['cat-file', 'blob', blob], {encoding: 'buffer'}))}
@@ -279,17 +281,25 @@ export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = control
         filePath: resolve(failureEvidenceDirectory, `${id}.log`),
         reportPath: `.claude/gate-evidence/${id}.log`,
       },
-      execute: () => executeTrustedStep(() => {
-        const resolved = resolveCommand(executable, args)
-        const result = spawnSync(resolved.executable, resolved.args, {
-          cwd,
-          encoding: 'utf8',
-          maxBuffer: 128 * 1024 * 1024,
-          env: { ...env, ...runnerEnvironment, ...stepEnvironment },
-        })
-        if (result.error) return {result}
-        return {result, outcome: evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})}
-      }, {id}),
+      execute: () => {
+        let childResult
+        try {
+          return executeTrustedStep(() => {
+            const resolved = resolveCommand(executable, args)
+            childResult = spawnSync(resolved.executable, resolved.args, {
+              cwd,
+              encoding: 'utf8',
+              maxBuffer: 128 * 1024 * 1024,
+              env: { ...env, ...runnerEnvironment, ...stepEnvironment },
+            })
+            if (childResult.error) return {result: childResult}
+            return {result: childResult, outcome: evaluateStepStdout({stepId: id, json, status: childResult.status, stdout: childResult.stdout})}
+          }, {id})
+        } catch (error) {
+          if (!childResult) throw error
+          return {result: {...childResult, error}}
+        }
+      },
     })
     reports.set(id, report)
     return report

@@ -302,6 +302,7 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, be
   put('pnpm-lock.yaml', 'lockfileVersion: 9.0\n')
   put('global.json', '{"sdk":{"version":"11.0.100"}}')
   put('gallery/tests/package.json', '{"name":"fixture-gallery","private":true}')
+  put('gallery/tests/playwright.config.ts', 'export default {timeout: 30000};\n')
   put('tooling/tests/main-input.test.mjs', 'export const role = "main";\n')
   put('projections/product.cs', '// product A\n')
   if (dotnetTools) {
@@ -311,7 +312,7 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, be
       put(`tooling/${directory}/${project}.csproj`, `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>${executable ? '<OutputType>Exe</OutputType>' : ''}</PropertyGroup></Project>`)
       put(`tooling/${directory}/Program.cs`, 'public static class Program { public static void Main() {} }\n')
     }
-    if (trackedOutput) put('tooling/content-kind-export/obj/controlled-input.json', '{"role":"tracked source"}\n')
+    if (trackedOutput) put('tooling/content-kind-export/obj/project.assets.json', '{"role":"tracked source"}\n')
   }
 
   put('projections/react/ui/fixture/tsconfig.json', '{"compilerOptions":{"strict":true}}\n')
@@ -364,6 +365,43 @@ test('benign SDK fixtures keep copied orchestration and omit override payloads',
     readFileSync(new URL('../run-phase-4-gate.mjs', import.meta.url), 'utf8'))
 })
 
+for (const change of ['changed', 'added', 'deleted']) test(`gallery configuration ${change} refuses before overlay`, t => {
+  const f = orchestrationFixture(t, {benign: true})
+  const name = `gallery/tests/${change === 'added' ? 'tsconfig.json' : 'playwright.config.ts'}`
+  if (change === 'deleted') f.git('rm', name)
+  else { f.put(name, change === 'added' ? '{"compilerOptions":{"strict":true}}\n' : 'export default {timeout: 60000};\n'); f.git('add', name) }
+  const before = readFileSync(join(f.root, 'package.json'), 'utf8'), tree = f.git('write-tree')
+  assert.throws(() => mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A}),
+    /candidate gallery configuration differs/)
+  assert.equal(readFileSync(join(f.root, 'package.json'), 'utf8'), before)
+  assert.equal(f.git('write-tree'), tree)
+})
+
+test('unchanged gallery configuration remains eligible', t => {
+  const f = orchestrationFixture(t, {benign: true})
+  const tree = f.git('write-tree')
+  assert.doesNotThrow(() => mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A}))
+  assert.equal(f.git('write-tree'), tree)
+})
+
+for (const status of [0, 7]) test(`integrity refusal preserves child status ${status} and complete output`, t => {
+  const f = orchestrationFixture(t, {benign: true}), results = []
+  const dispatch = mainGate.createPhase4StepDispatcher({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A,
+    results, reports: new Map()})
+  const child = `import {writeFileSync} from 'node:fs';
+    writeFileSync('tooling/diagnostic.json', '{}');
+    process.stdout.write('child stdout'); process.stderr.write('child stderr'); process.exit(${status});`
+  assert.throws(() => dispatch('tooling-selftests', process.execPath, ['--input-type=module', '-e', child]), /runtime closure paths changed/)
+  assert.equal(results.length, 1)
+  assert.equal(results[0].passed, false)
+  assert.equal(results[0].exitCode, status === 0 ? 1 : 7)
+  assert.equal(results[0].error.status, status)
+  assert.equal(results[0].stdout, 'child stdout')
+  assert.equal(results[0].stderr, 'child stderr')
+  assert.equal(results[0].failureEvidencePath, '.claude/gate-evidence/tooling-selftests.log')
+  assert.equal(readFileSync(join(f.root, '.claude/gate-evidence/tooling-selftests.log'), 'utf8'), 'child stdout\nchild stderr')
+})
+
 // SDK runtime descriptors also come from references, e.g. TestHost 18.12.0's testhost.deps.json.
 test('trusted census retains standard referenced runtime descriptors', t => {
   const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
@@ -408,7 +446,7 @@ test('release.main-orchestration-inputs: complete footprint replaces all tooling
 })
 
 for (const change of ['changed', 'added', 'deleted']) test(`candidate projection configuration ${change} refuses before overlay`, t => {
-  const f = orchestrationFixture(t)
+  const f = orchestrationFixture(t, {benign: true})
   const name = `projections/react/ui/fixture/${change === 'added' ? 'vitest.config.ts' : 'tsconfig.json'}`
   if (change === 'deleted') f.git('rm', name)
   else { f.put(name, 'literal candidate configuration\n'); f.git('add', name) }
@@ -495,7 +533,7 @@ for (const change of ['source bytes', 'new helper', 'source in obj', 'helper in 
         'unqualified tooling project output': 'tooling/content-kind-export/obj/project.assets.json',
         'unexpected output props': 'tooling/content-kind-export/obj/Directory.Build.props',
         'unowned diagnostic output': 'tooling/content-kind-export/obj/diagnostics.json',
-        'tracked output-shaped input': 'tooling/content-kind-export/obj/controlled-input.json',
+        'tracked output-shaped input': 'tooling/content-kind-export/obj/project.assets.json',
       }
       if (change === 'output directory link') {
         const outside = join(f.root, '.outside-output')
@@ -503,7 +541,13 @@ for (const change of ['source bytes', 'new helper', 'source in obj', 'helper in 
         symlinkSync(outside, join(f.root, 'tooling/content-kind-export/obj/Release'), process.platform === 'win32' ? 'junction' : 'dir')
       } else f.put(paths[change], 'changed fixture source\n')
     }})
-    assert.throws(execute, /trusted orchestration: runtime (?:input changed|closure paths changed|link)/)
+    if (change === 'tracked output-shaped input') {
+      const unchanged = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: () => {}})
+      assert.doesNotThrow(unchanged)
+    }
+    assert.throws(execute, change === 'tracked output-shaped input'
+      ? /trusted orchestration: runtime input changed: tooling\/content-kind-export\/obj\/project\.assets\.json/
+      : /trusted orchestration: runtime (?:input changed|closure paths changed|link)/)
     if (change === 'output directory link') assert.equal(readFileSync(join(f.root, '.outside-output/sentinel'), 'utf8'), 'untouched')
     assert.equal(f.git('write-tree'), f.treeB)
   })
@@ -1056,6 +1100,51 @@ test('release.gate-evidence-attested: pending SBOM is polled before prerequisite
     reviewGate: {id: 31, appId: 111, repository: 'Harborline-Software/harborline-platform',
       head: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', checkSuiteId: 703,
       startedAt: '2026-11-21T15:01:00Z', completedAt: '2026-11-21T15:02:00Z'}})
+})
+
+test('superseded queue trigger refuses without polling', async () => {
+  const f = prerequisites(); f.queue.run_attempt = 3
+  let clock = 0, waits = 0
+  await assert.rejects(() => evidence.waitForReleaseRunPrerequisites({
+    head: f.head, queueId: 9001, queueAttempt: 2, actionsAppId: 15368, reviewGateAppId: 111,
+    readApi: f.readApi, now: () => clock, maxWaitMs: 5, pollMs: 1,
+    wait: async ms => { clock += ms; waits++ },
+  }), error => error.message === 'release prerequisites: triggering queue attempt is not current'
+    && error.code === 'RELEASE_QUEUE_ATTEMPT_SUPERSEDED')
+  assert.equal(waits, 0)
+})
+
+test('transient prerequisite API failure can still recover', async () => {
+  const f = prerequisites(); let unavailable = true, clock = 0, waits = 0
+  const result = await evidence.waitForReleaseRunPrerequisites({
+    head: f.head, queueId: 9001, queueAttempt: 2, actionsAppId: 15368, reviewGateAppId: 111,
+    readApi: path => { if (unavailable) { unavailable = false; throw new Error('temporary fixture outage') }; return f.readApi(path) },
+    now: () => clock, maxWaitMs: 5, pollMs: 1, wait: async ms => { clock += ms; waits++ },
+  })
+  assert.equal(waits, 1)
+  assert.deepEqual(result.queue, {id: 9001, attempt: 2})
+})
+
+test('SBOM census refuses an initial attempt/detail disagreement', () => {
+  const f = prerequisites()
+  const key = `actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${f.head}&per_page=100`
+  f.documents[key] = {total_count: 1, workflow_runs: [{...f.sbom, run_attempt: 2}]}
+  assert.throws(f.verify, /release prerequisites: SBOM changed during prerequisite lookup/)
+})
+
+test('SBOM census refuses a rerun observed after final detail read', () => {
+  const f = prerequisites(); let detailReads = 0
+  const readApi = path => {
+    const answer = f.readApi(path)
+    if (path.endsWith('/actions/runs/9003') && ++detailReads === 2) {
+      const key = `actions/workflows/license-sbom.yml/runs?event=merge_group&head_sha=${f.head}&per_page=100`
+      f.documents[key] = {total_count: 1, workflow_runs: [{...f.sbom, run_attempt: 2, status: 'in_progress', conclusion: null}]}
+    }
+    return answer
+  }
+  assert.throws(() => evidence.releaseRunPrerequisites({head: f.head, queueId: 9001, queueAttempt: 2,
+    actionsAppId: 15368, reviewGateAppId: 111, readApi}), /release prerequisites: SBOM changed during prerequisite lookup/)
+  assert.equal(detailReads, 2)
 })
 
 test('release.gate-evidence-attested: unfinished prerequisites time out without an admission', async () => {

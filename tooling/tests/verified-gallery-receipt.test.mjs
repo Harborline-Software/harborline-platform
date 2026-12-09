@@ -12,6 +12,7 @@ import {runInNewContext} from 'node:vm'
 import {pathToFileURL} from 'node:url'
 import * as releaseEvidence from '../gates/scan-evidence-provenance.mjs'
 import {emitReleaseReceipt} from '../release-receipt.mjs'
+import {resolvePinnedDotnet} from '../resolve-dotnet.mjs'
 import {buildGalleryPredicate, verifyGalleryReceipt, receiptTree, receiptScope, queueIdentity,
   scopeMatchesGate, receiptCheckPayload, shouldRerecord, refreshPublication, refreshFailureIssue} from '../gates/scan-evidence-provenance.mjs'
 
@@ -1247,7 +1248,7 @@ test('restore-time gallery runner overwrite supplies only untrusted observations
   put(f.root, 'tooling/run-gallery-gate.mjs', 'throw new Error("original runner must be overwritten")')
   put(f.root, 'overwrite.cjs', `require('node:fs').writeFileSync('tooling/run-gallery-gate.mjs', ${JSON.stringify(`console.log(${JSON.stringify(JSON.stringify(raw))})`)})`)
   put(f.root, 'candidate.proj', '<Project><Target Name="Restore"><Exec Command="node overwrite.cjs" /></Target></Project>')
-  const restore = spawnSync('dotnet', ['msbuild', 'candidate.proj', '-t:Restore', '-m:1', '-nr:false'],
+  const restore = spawnSync(resolvePinnedDotnet().executable, ['msbuild', 'candidate.proj', '-t:Restore', '-m:1', '-nr:false'],
     {cwd: f.root, encoding: 'utf8', env: {...process.env, DOTNET_CLI_USE_MSBUILD_SERVER: '0', MSBUILDDISABLENODEREUSE: '1'}})
   assert.equal(restore.status, 0, restore.stderr + restore.stdout)
   const runner = spawnSync(process.execPath, ['tooling/run-gallery-gate.mjs'], {cwd: f.root, encoding: 'utf8'})
