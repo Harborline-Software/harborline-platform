@@ -47,7 +47,16 @@ public sealed record RecordsRequirement(string Capability)
 }
 
 /// <summary>The target-side declaration of a definition other packages may reference, at an interface version (ADR-0028).</summary>
-public sealed record RecordsExposure(int InterfaceVersion);
+public sealed record RecordsExposure(int InterfaceVersion)
+{
+    /// <summary>
+    /// On a Trait: other packages' Record Types may join it (<c>implementable</c>; records-ck-45, ADR-0207 decision 6). Absent
+    /// means they may not: exposure alone lets another package reference a definition, never implement it. Only <c>true</c>
+    /// is written, so a body without the declaration keeps its bytes and digest.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Implementable { get; init; }
+}
 
 /// <summary>
 /// One authored Record Type as the shared catalogue stores it: its envelope, its author-facing name and the
@@ -230,6 +239,7 @@ public static class RecordTypeDefinitionJson
             if (trait is null) return pointer;
             if (trait.TraitId is null) return pointer + "/trait_id";
             if (trait.Version is null) return pointer + "/version";
+            if (FirstMissingIn(trait.Pin, pointer + "/pin") is { } pinMissing) return pinMissing;
             foreach (var (binding, slot) in (trait.SlotBindings ?? []).Select((binding, slot) => (binding, slot)))
             {
                 if (binding is null) return $"{pointer}/slot_bindings/{slot}";
@@ -237,6 +247,17 @@ public static class RecordTypeDefinitionJson
                 if (binding.FieldKey is null) return $"{pointer}/slot_bindings/{slot}/field_key";
             }
         }
+        return null;
+    }
+
+    // A records-ck-41 pin's required members, on a reference or a Trait join (records-ck-45).
+    private static string? FirstMissingIn(RecordReferencePin? pin, string pointer)
+    {
+        if (pin is null) return null;
+        if (pin.PackageId is null) return pointer + "/package_id";
+        if (pin.DefinitionId is null) return pointer + "/definition_id";
+        if (pin.Version is null) return pointer + "/version";
+        if (pin.Digest is null) return pointer + "/digest";
         return null;
     }
 
@@ -249,13 +270,7 @@ public static class RecordTypeDefinitionJson
         if (field.DisplayName is null) return pointer + "/display_name";
         if (field.DefaultsProvenance is { KindId: null }) return pointer + "/defaults_provenance/kind_id";
         if (field.DefaultsProvenance is { KindVersion: null }) return pointer + "/defaults_provenance/kind_version";
-        if (field.Reference?.Pin is { } pin)
-        {
-            if (pin.PackageId is null) return pointer + "/reference/pin/package_id";
-            if (pin.DefinitionId is null) return pointer + "/reference/pin/definition_id";
-            if (pin.Version is null) return pointer + "/reference/pin/version";
-            if (pin.Digest is null) return pointer + "/reference/pin/digest";
-        }
+        if (FirstMissingIn(field.Reference?.Pin, pointer + "/reference/pin") is { } pinMissing) return pinMissing;
         if (field.Calculation is { Name: null }) return pointer + "/calculation/name";
         if (field.Calculation is { Version: null }) return pointer + "/calculation/version";
         if (field.Calculation is { Digest: null }) return pointer + "/calculation/digest";
