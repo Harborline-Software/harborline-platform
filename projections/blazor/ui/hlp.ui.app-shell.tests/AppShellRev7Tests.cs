@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Bunit;
+using AngleSharp.Dom;
 using Harborline.UIAdapters.Blazor.Components.Layout;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -21,6 +22,40 @@ public sealed class AppShellRev7Tests : BunitContext
     };
 
     private static RenderFragment Text(string text) => builder => builder.AddContent(0, text);
+
+    private static IElement[] SemanticMains(IEnumerable<IElement> elements) => elements.Where(element =>
+    {
+        var role = element.GetAttribute("role")?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return role is null ? element.LocalName == "main" : role == "main";
+    }).ToArray();
+
+    [Fact]
+    public void The_frame_owns_the_only_main_landmark_with_and_without_page_content()
+    {
+        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app-shell-rev7-geometry-cases.json")!;
+        using var doc = JsonDocument.Parse(stream);
+        var content = doc.RootElement.GetProperty("mainContent").GetString()!;
+        RenderFragment page = builder => builder.AddMarkupContent(0, content);
+        var cut = Render<HarborlineAppShellRev7>(p => p.Add(x => x.ShellId, "s")
+            .Add(x => x.Navigation, Text("Navigation")).Add(x => x.Banner, Text("Banner"))
+            .Add(x => x.Infobar, Text("Infobar")).Add(x => x.StartSidebar, Text("Start"))
+            .Add(x => x.Main, page).Add(x => x.EndSidebar, Text("End sidebar"))
+            .Add(x => x.EndPanel, Text("End panel")).Add(x => x.BottomPanel, Text("Bottom")));
+        var mains = SemanticMains(cut.FindAll("main, [role]"));
+        Assert.Single(mains);
+        Assert.Equal("Work orders", mains[0].QuerySelector("article h1")!.TextContent);
+        cut.Render(p => p.Add(x => x.Main, (RenderFragment?)null));
+        Assert.Single(SemanticMains(cut.FindAll("main, [role]")));
+        Assert.Empty(cut.FindAll("article"));
+    }
+
+    [Fact]
+    public void Empty_role_on_main_counts_and_only_the_first_role_token_counts()
+    {
+        var cut = Render<HarborlineAppShellRev7>(p => p.Add(x => x.ShellId, "s")
+            .Add(x => x.Navigation, builder => builder.AddMarkupContent(0, "<main role=\"\"></main><div role=\"region main\"></div><div role=\"main region\"></div>")));
+        Assert.Equal(3, SemanticMains(cut.FindAll("main, [role]")).Length);
+    }
 
     [Theory]
     [InlineData("")]
