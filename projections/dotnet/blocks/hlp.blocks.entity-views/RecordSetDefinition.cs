@@ -1,0 +1,58 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Harborline.Foundation.RuleEngine.References;
+
+namespace Harborline.Blocks.EntityViews;
+
+/// <summary>An exact Trait source revision and its body digest.</summary>
+public sealed record RecordSetTraitSource(string Id, string Version, string Digest);
+
+/// <summary>The authored source. Admission must require exactly one member.</summary>
+public sealed record RecordSetSource(string? RecordType = null, RecordSetTraitSource? Trait = null);
+
+/// <summary>A projected field, optionally qualified by its member Record Type.</summary>
+public sealed record RecordSetProjection(string Field, string? RecordType = null);
+
+/// <summary>A traversal along a reference field, with the referring type for a backward traversal.</summary>
+public sealed record RecordSetTraversal(string Direction, string Field, string? ReferringType = null);
+
+/// <summary>A named definition; this wire alone does not admit or execute it.</summary>
+public sealed record RecordSetDefinition(string Tenant, string Id, string Name, RecordSetSource Source,
+    IReadOnlyList<RecordSetProjection> Projection, IReadOnlyList<RecordSetTraversal> Traversals,
+    IReadOnlyList<ViewSort> Order, ExactPin? Filter = null, int? ResultLimit = null, bool? AllowOrderOverride = null);
+
+/// <summary>The compact JSON wire for a record-set definition.</summary>
+public static class RecordSetDefinitionJson
+{
+    private static readonly JsonSerializerOptions Options = CreateOptions();
+
+    /// <summary>Writes a compact definition body.</summary>
+    public static string Serialize(RecordSetDefinition definition) => JsonSerializer.Serialize(definition, Options);
+
+    /// <summary>Reads a definition body, refusing malformed JSON and unknown or duplicate members.</summary>
+    public static RecordSetDefinition Deserialize(string body) =>
+        JsonSerializer.Deserialize<RecordSetDefinition>(body, Options) ?? throw new JsonException("The record set is null.");
+
+    private static JsonSerializerOptions CreateOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            AllowDuplicateProperties = false,
+            RespectNullableAnnotations = true,
+            RespectRequiredConstructorParameters = true,
+            TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver
+            {
+                Modifiers = { type =>
+                {
+                    foreach (var property in type.Properties)
+                        if (property.AssociatedParameter is { IsNullable: true }) property.IsRequired = false;
+                } },
+            },
+        };
+        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.MakeReadOnly(populateMissingResolver: true);
+        return options;
+    }
+}

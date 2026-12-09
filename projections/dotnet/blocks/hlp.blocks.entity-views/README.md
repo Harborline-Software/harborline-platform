@@ -38,3 +38,5 @@ The package also owns the platform definition and execution seams for authored v
 
 Hosts provide persistence, Access policy, record rows, measure implementations, and registries.
 Layout owns renderers; this module retains the binding contracts and registered view kinds.
+
+`RecordSetDefinition` and `RecordSetDefinitionJson` describe a record set wire. Publication admission, catalogue storage and consumer resolution are not yet implemented.
