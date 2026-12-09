@@ -272,6 +272,38 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
     written in one store step, or nothing is written. A claim that loses an epoch re-reads, up to three
     passes, then refuses `booking.claim.contended`.
 
+- **T-606 allocation-write — a claim writes one Allocation in the same kernel commit as its occupancy
+  (DES-0025 `booking-eng-11`, `-16`, `-24`, `booking-run-2`, `booking-ck-16`; ADR-0195, ADR-0196).**
+  `BookableClaimService.Claim(tenant, BookingClaimWrite, ...)` now writes the Allocation record through
+  `BookingAllocationWrite`, which calls the ordinary Records create (`RecordWriteOperation.CreateJoinedAsync`)
+  with the occupancy joined to the same kernel execution. The record, its operation and audit, every
+  occupancy event, the capacity epochs and the occupancy's own operation and audit publish in one commit
+  or not at all. No second commit and no compensating release is used.
+  - **The capacity read is inside the execution.** The occupancy is planned in the participant's stage,
+    after Records has authorized, validated and bound the Allocation. A replay found at the initial receipt lookup
+    avoids capacity reads; an overlapping replay can reach planning or commit and return the first Allocation
+    with no new events. If all three attempts lose their epochs, it returns `booking.claim.contended`; retrying
+    with the same operation id can recover the committed Allocation.
+  - **A moved epoch refuses both.** `ICalendarOccupancyCommit.Begin(tenant, events, epochs)` stages the
+    events under the epochs the claim read; the commit compares them under the store's gate and runs the
+    Records commit inside it. A moved epoch throws `CapacityEpochMovedException`, nothing publishes, and
+    the claim re-reads (three passes, then `booking.claim.contended`). A Records refusal is
+    `booking.claim.allocation_refused` with the Records refusal on the outcome.
+  - **One publication boundary.** The in-memory store's event reads (`GetAsync`, `ListAsync`) take the same
+    gate the occupancy commit holds from before the Records commit until its events are written, so a
+    calendar read that starts after the Allocation row is visible waits for its occupancy.
+  - **Binding identity.** A Bookable binding from another tenant or a kind other than Bookables refuses
+    `booking.claim.requirement_unresolved` before any write.
+  - **The Bookable pin.** The Allocation's seventh member, `bookable_version_id`, is the
+    `DefinitionDocument.VersionId` of the published Bookable revision the claim read
+    (`BookingClaimWrite.Bookable`, a `DefinitionBinding`). `IBookingInterpreter.ResolveAllocationAsync`
+    resolves exactly that revision and returns null for a missing or unresolvable pin; it never falls back
+    to the current head.
+  - **Host wiring.** `AddBlocksCalendar` registers `ICalendarOccupancyCommit` from the registered event store and
+    `BookingAllocationWrite`; the host registers `RecordWriteOperation`. Before the first claim, the host must publish the tenant's Class and creation role, then create and publish `platform.allocation` using `PlatformPackageSeed.AllocationRecordType(tenant, version, classId, creationRoleId)` through `RecordTypeDefinitionStore.CreateDraftAsync` and `PublishAsync`. Installing the pack alone does not publish this Records type. The in-memory store cannot lose
+    an acknowledgement between the two stores; a durable host commits both in one physical transaction and
+    proves that case itself.
+
 ## Dependencies
 
 - `Harborline.Foundation` — `TenantId`.

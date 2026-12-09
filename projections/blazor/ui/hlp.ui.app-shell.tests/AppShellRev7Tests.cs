@@ -13,6 +13,8 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 // class and attribute literals are selectors of the rev7 authority stylesheet (specs/modules/ui/hlp.ui.app-shell/rev7/style.css).
 public sealed class AppShellRev7Tests : BunitContext
 {
+    public AppShellRev7Tests() => JSInterop.Mode = JSRuntimeMode.Loose;
+
     private static RenderFragment Button(string label) => builder =>
     {
         builder.OpenElement(0, "button");
@@ -93,7 +95,7 @@ public sealed class AppShellRev7Tests : BunitContext
             cut.FindAll("button").Select(b => b.TextContent));
         Assert.Equal(new[] { "navigation", "banner", "infobar", "start-sidebar", "main", "end-sidebar", "end-panel", "bottom-panel" },
             AppShellRev7Layout.PaneOrder);
-        Assert.Equal("Start sidebar", cut.Find("nav.hl-app-shell__start-sidebar").GetAttribute("aria-label"));
+        Assert.Equal("Start sidebar", cut.Find(".hl-app-shell__start-sidebar nav").GetAttribute("aria-label"));
         Assert.Equal("v7-body", cut.Find("main").Id);
         Assert.Equal("-1", cut.Find("main").GetAttribute("tabindex"));
     }

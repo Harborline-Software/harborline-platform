@@ -6,7 +6,7 @@ Local-shadow .NET package for the shared definition catalogue substrate. It prov
 
 `PlatformPackageSeed` is the ADR-0097 fixture for `platform-package-ck-1` through `-ck-14`, plus the released navigation item below. Its checked-in `_shared/packs/platform/platform-pack.export.json` is embedded in and packed with the assembly; `VerifyCheckedInExport` proves it is byte-identical to the provider-neutral closure, manifest, and SHA-256 digest document produced by the exporter. The fixture does not choose the still-open first-authority source or preloaded Access-pack provenance kind.
 
-The seed is revision `2.0.0` (owner ruling 2026-11-04). It is a major revision under SemVer 2.0.0 item 8 because it removes the published ck-7 `authoring`, `dataExchangeAuthoring` and `schedulingAuthoring` members; the revision is a content number with no pre-release suffix, while the packages that carry it stay pre-release. The released revision 1.0.0 is kept byte for byte only as a test fixture, `hlp.blocks.builder-definitions.tests/Fixtures/platform-seed-1.0.0/platform-pack.export.json`, pinned by its file SHA-256 and embedded digest; `_shared/packs` holds exactly one export.
+The seed is revision `2.1.0`; revision `2.0.0` (owner ruling 2026-11-04) is a major revision under SemVer 2.0.0 item 8 because it removes the published ck-7 `authoring`, `dataExchangeAuthoring` and `schedulingAuthoring` members; the revision is a content number with no pre-release suffix, while the packages that carry it stay pre-release. The released revision 1.0.0 is kept byte for byte only as a test fixture, `hlp.blocks.builder-definitions.tests/Fixtures/platform-seed-1.0.0/platform-pack.export.json`, pinned by its file SHA-256 and embedded digest; `_shared/packs` holds exactly one export.
 
 The ck-14 governance default `creationGate` is read only through `PlatformCreationGateCompatibility` (decision K6). Revision 1.0.0 spells the default `"form-only"`, and that exact spelling is read as `RecordCreationGate.FormOnly` for 1.0.0 only. The seed writes `SeedSpelling(revision)`: the released spelling for 1.0.0 and `form_only` for every new revision, so 2.0.0 writes `form_only`. A new revision reads exactly `form_only`, `role` or `engine`. Any other value, a value spelled for another revision, a non-string, an absent member, or a `ck-1` version that disagrees with the export's `revision` refuses `platform-package-creation-gate-malformed`; no published revision defines a default for an absent value. `PlatformPackageSeed.CreationGate` reads the checked-in export this way.
 
@@ -88,8 +88,8 @@ DES-0004 §1 member that carries the reference:
 |---|---|---|
 | Its Class | `class_id` | none |
 | Each declared Trait revision | `traits` | the declared revision |
-| Each reference target | `reference_target_type_id` or `reference_target_class_id` | the pin's version, if any |
-| A reference's required Trait | `reference_trait_id` | the revision a target type declares; none on a Class target |
+| Each reference target | `reference_target_type_id`, `reference_target_class_id` or `reference_target_trait_id` | the pin's version, if any |
+| A reference's required Trait | `reference_trait_id` | the revision a target type declares; none on a Class or Trait target |
 
 A self-reference is an edge to the type itself, and it takes the type's own Trait revision. A
 pinned cross-package reference is `Declared`, because slice 9's publication gate already admits it
@@ -100,7 +100,7 @@ grain.
 An end with no published head refuses at the commit with the same code and pointer the Records
 boundary uses, even for a caller that publishes through the store directly:
 `records.class.unresolved` at `/class_id`, or `records.reference.target_unresolved` at
-`/fields/{i}/reference/target_type_id` or `…/target_class_id`. A target type that does not declare
+`/fields/{i}/reference/target_type_id`, `…/target_class_id` or `…/target_trait_id`. A target type that does not declare
 a required Trait refuses `records.reference.trait_absent` at `…/required_trait_id`. A declared
 Trait revision was already resolved by admission. A Class depends on nothing.
 
@@ -124,6 +124,14 @@ Revision 43 replaces the blanket cross-package refusal above (`records-ck-45`; A
 The Trait's own package is read from each Trait revision's envelope, so the publication rule is exactly as strong as the host's authorization over who may write a Trait stream; the install-side equivalent is the recorded hand-off in T-615/trait-pack-transport.
 
 `AdmitInstallAsync` re-resolves a pinned join from the pack's pinned dependency closure only, through the same check as a pinned reference: `PinnedExposure.Implementable` carries the pinned revision's declaration, a missing exposure refuses `records.reference.closure_missing`, a different version, digest or interface version (or a target declared twice with any difference; identical repeats collapse) `closure_changed`, a pin of another revision than the one joined `pin_stale`, and an exposure that is not implementable `records.trait.cross_package_join`. An unpinned Trait must ship in the pack. Every refusal comes back together and nothing is written. Building the closure's declaration from the producer's signed pack, and the Trait source an installing host composes, are the api's (T-615/trait-pack-transport).
+
+### Trait reference target (T-615/trait-reference-target, interface revision 45)
+
+A reference may name a Trait as its one target, `target_trait_id`, beside `target_type_id` and `target_class_id` (DES-0015 `records-ck-46`; ADR-0207 decision 4). Naming none or more than one refuses `records.reference.target_ambiguous`. Type and Class targets and `required_trait_id` are unchanged, and a concrete type target stays itself (ADR-0207 decisions 2 and 3).
+
+The capability is fenced. A draft may hold a Trait target, but publication through the store, `PreflightAsync`, the raw store's registered admission and `AdmitInstallAsync` refuse it with `records.reference.trait_target_unavailable` at `…/target_trait_id`. T-615/trait-target-resolution-and-history removes that refusal, and only once every ADR-0207 decision 9 proof passes in one gate run.
+
+Beneath the refusal the definition and write sides mirror a Class target. Publication resolves the Trait's published head, a Trait of another package takes the `records-ck-41` pin, the dependency derivation adds a `reference_target_trait_id` edge, and installation finds an unpinned Trait target in the pack. A write admits a target only when its type's current published head declares the Trait, through `RecordReferenceEligibility.Admits`, the predicate a picker uses (`records-eng-16`), and otherwise refuses `records.reference.trait_absent` at the field's pointer. A type a pack drops from the Trait is refused for every new write; a stored link to it is left as it is (ADR-0207 decision 7). `TraitReferenceTargetTests` proves the write side on a host whose registered Records admission drops only the fence code. ADR-0212 decision 17 requires an exact revision and digest match. The interim id-only comparison is non-conforming and unreachable while `records.reference.trait_target_unavailable` holds; T-615/trait-target-resolution-and-history owns the exact match and lift. Catalogue snapshots for reads are not built here.
 
 ## Layout producer (T-580)
 
@@ -558,6 +566,24 @@ idempotency key, the consumer's dedupe key), `EventType` (`records.record.create
 delivery. A refused, faulted or rolled-back write publishes nothing, and a replay publishes nothing again. `Principal` is
 an accepted command's submitter, with its worker as `Executor`; for a direct write it is the caller, with a null
 `Executor`.
+
+**Joined participants.** `RecordWriteOperation.CreateJoinedAsync(scope, request, IRecordWriteParticipant, operationOrigin)` is
+`CreateAsync` with a second store joined to the same kernel execution (T-606; ADR-0195). It runs the direct create's gate,
+creation gate, bind and validate path unchanged. After the row is bound to its publication, the participant's
+`StageAsync(row)` runs inside the open execution, before the record's own operation, record and audit are staged; it joins
+with `KernelTransactionBoundary.JoinAsync`. The participant's `CommitAsync` wraps the host's one commit and publishes its own
+state only when that commit created the record. An exception before the host commit rolls back the staged write; a participant
+refusal first rechecks the scoped receipt and can settle a concurrent replay. A participant must not fail after the host commit:
+a post-commit exception cannot roll back a committed row. A receipt found at the initial lookup avoids the participant, while
+an overlapping replay can reach it. The required nonblank origin isolates joined operations from direct-create receipts; accepted-command and reaction origins are reserved.
+`CreateAsync`, accepted-command and reaction keys are unchanged.
+
+**The sealed Allocation.** The seed's ck-2 member `platform.definition-type.allocation` declares its Records type,
+`recordTypeId` `platform.allocation`, and its seven `booking-ck-16` members in DES order (ADR-0196 decision 1):
+`bookable_id`, `bookable_version_id`, `subject_id`, `window`, `state`, `held_resources` (the one list, at least one) and
+`swapped_from_id` (the one optional member), each `text`. `PlatformPackageSeed.AllocationRecordType(...)` builds the
+transactional, role-gated Records type from the same declaration, so the type a claim writes and the type the package
+seeds cannot drift. The other 33 sealed types are unchanged.
 
 **Reactions.** `RecordWriteOperation.CreateReactionAsync(scope, RecordReactionCreate)` is the React stage's only write. It
 creates a new record from a committed event and never amends the event's source record. It runs the direct create's

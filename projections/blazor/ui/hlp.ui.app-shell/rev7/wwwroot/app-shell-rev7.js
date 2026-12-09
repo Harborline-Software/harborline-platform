@@ -30,3 +30,26 @@ export function splitStart(element, pane) {
   const box = (pane === 'rail' || pane === 'start-sidebar' ? element.previousElementSibling : element.nextElementSibling)?.getBoundingClientRect()
   return [getComputedStyle(element).direction === 'rtl' ? -1 : 1, (pane === 'bottom-panel' ? box?.height : box?.width) || 0]
 }
+
+// The frame may be mounted in a narrow host even when the viewport is wide.
+export function observeShell(element, receiver) {
+  const observer = new ResizeObserver(([entry]) => {
+    if (!element.isConnected || !entry) return
+    const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
+    if (width <= 0) return
+    const active = element.ownerDocument.activeElement
+    const ownFocus = active?.closest('[data-shell-id][data-revision="7"]') === element ? active : null
+    const control = ownFocus?.getAttribute('aria-controls')
+    const pane = ownFocus?.closest('[data-pane]')
+    const paneId = pane?.getAttribute('data-pane')
+    const isClose = pane && ownFocus?.parentElement === pane && ownFocus.matches('.hl-app-shell__details-close')
+    const focusedPane = control === `${element.dataset.shellId}-end-sidebar` ? 'end-trigger'
+      : control === `${element.dataset.shellId}-start-sidebar` ? 'start-trigger'
+      : isClose && paneId === 'end-sidebar' ? 'end-close'
+      : isClose && paneId === 'start-sidebar' ? 'start-close'
+      : paneId ?? null
+    void receiver.invokeMethodAsync('SetFrameWidth', width, focusedPane)
+  })
+  observer.observe(element, { box: 'border-box' })
+  return { dispose() { observer.disconnect() } }
+}
