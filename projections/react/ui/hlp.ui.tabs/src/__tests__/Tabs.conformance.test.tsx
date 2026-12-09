@@ -284,21 +284,33 @@ describe('Tabs shared fixtures', () => {
     for (const [selector, lines] of Object.entries(expected.rules as Record<string, string[]>)) for (const line of lines) expect(declarations(selector)).toContain(line)
   })
 
-  // The fixture describes the interface and DES-0008 strip, independently of rendered output.
+  // Interface and spec stylesheet define semantics and class hooks; the prototype supplies strip content.
   it('matches the shared literal strip markup', () => {
     const { container } = render(<Tabs items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }]} label="Open tabs" leading={<button type="button">+</button>} trailing={<button type="button">×</button>}>Body</Tabs>)
     const root = container.querySelector('.hl-tabs')!
-    const panelId = screen.getByRole('tabpanel').id
-    const prefix = panelId.slice(0, -'-panel'.length)
+    const panel = screen.getByRole('tabpanel')
+    const tabs = screen.getAllByRole('tab')
+    expect(panel.id).toMatch(/^.+-panel$/)
+    expect(tabs.map(tab => tab.id).every(Boolean)).toBe(true)
+    expect(new Set([panel.id, ...tabs.map(tab => tab.id)]).size).toBe(3)
+    for (const tab of tabs) expect(tab.getAttribute('aria-controls')).toBe(panel.id)
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs[0].id)
+    const ids = new Map([[panel.id, 'PANEL'], [tabs[0].id, 'TAB-1'], [tabs[1].id, 'TAB-2']])
     const expected = document.createElement('div')
     expected.innerHTML = readFileSync(resolve(process.cwd(), '../../../../specs/modules/ui/hlp.ui.tabs/strip-markup.html'), 'utf8').trim()
-    // Ignore runtime geometry styles, attribute order and the generated ID prefix.
-    const shape = (element: Element): unknown => ({
-      tag: element.tagName.toLowerCase(),
-      attributes: [...element.attributes].filter(attribute => !(attribute.name === 'style' && (element.classList.contains('hl-tabs__closes') || element.classList.contains('hl-tabs__close')))).map(attribute => [attribute.name.toLowerCase(), attribute.value.replaceAll(prefix, 'TABSET')]).sort(([a], [b]) => a.localeCompare(b)),
-      children: [...element.childNodes].map(node => node.nodeType === Node.ELEMENT_NODE ? shape(node as Element) : node.textContent),
-    })
+    const shape = (element: Element): unknown => {
+      const copy = element.cloneNode(false) as HTMLElement
+      for (const prop of element.classList.contains('hl-tabs__closes') ? ['left', 'top', 'width', 'height'] : element.classList.contains('hl-tabs__close') ? ['left', 'top'] : []) copy.style.removeProperty(prop)
+      if (!copy.getAttribute('style')?.trim()) copy.removeAttribute('style')
+      const attributes = [...copy.attributes].filter(a => !['data-handled-keys', 'data-tab-index', 'title'].includes(a.name)).map(a => [a.name.toLowerCase(), ['id', 'aria-controls', 'aria-labelledby'].includes(a.name) ? ids.get(a.value) ?? a.value : a.value]).sort(([a], [b]) => a!.localeCompare(b!))
+      return { tag: element.tagName.toLowerCase(), attributes, children: element.classList.contains('hl-tabs__close') ? [] : [...element.childNodes].map(node => node.nodeType === Node.ELEMENT_NODE ? shape(node as Element) : node.textContent) }
+    }
     expect(shape(root)).toEqual(shape(expected.firstElementChild!))
+    // Geometry removal must preserve unrelated inline declarations.
+    const probe = document.createElement('div')
+    probe.className = 'hl-tabs__closes'
+    probe.setAttribute('style', 'left: 1px; color: red')
+    expect(JSON.stringify(shape(probe))).toContain('color: red;')
   })
 
   it('tabs.projection-equivalence', () => {

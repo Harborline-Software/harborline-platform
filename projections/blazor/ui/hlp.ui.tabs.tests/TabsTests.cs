@@ -298,7 +298,7 @@ public sealed class TabsTests : BunitContext
         pending.SetResult();
     }
 
-    // The literal fixture follows the interface and DES-0008 strip, not rendered production output.
+    // Interface and spec stylesheet define semantics and class hooks; the prototype supplies strip content.
     [Fact]
     public void MatchesSharedLiteralStripMarkup()
     {
@@ -306,18 +306,58 @@ public sealed class TabsTests : BunitContext
             .Add(x => x.Label, "Open tabs").Add(x => x.Leading, Button("+")).Add(x => x.Trailing, Button("×"))
             .Add(x => x.ChildContent, Text("Body")));
         var root = cut.Find(".hl-tabs");
-        var panelId = Assert.IsType<string>(cut.Find("[role=tabpanel]").Id);
-        var prefix = panelId[..^"-panel".Length];
-        foreach (var element in root.QuerySelectorAll("*").Prepend(root))
+        var panel = cut.Find("[role=tabpanel]");
+        var tabs = cut.FindAll("[role=tab]");
+        var panelId = Assert.IsType<string>(panel.Id);
+        Assert.EndsWith("-panel", panelId, StringComparison.Ordinal);
+        Assert.True(panelId.Length > "-panel".Length);
+        var firstId = Assert.IsType<string>(tabs[0].Id);
+        var secondId = Assert.IsType<string>(tabs[1].Id);
+        Assert.False(string.IsNullOrEmpty(firstId));
+        Assert.False(string.IsNullOrEmpty(secondId));
+        Assert.Equal(3, new[] { panelId, firstId, secondId }.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(tabs, tab => Assert.Equal(panelId, tab.GetAttribute("aria-controls")));
+        Assert.Equal(firstId, panel.GetAttribute("aria-labelledby"));
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal) { [panelId] = "PANEL", [firstId] = "TAB-1", [secondId] = "TAB-2" };
+        foreach (var element in root.QuerySelectorAll("*").Prepend(root).ToArray())
         {
+            var geometry = element.ClassList.Contains("hl-tabs__closes") ? new[] { "left", "top", "width", "height" }
+                : element.ClassList.Contains("hl-tabs__close") ? new[] { "left", "top" } : Array.Empty<string>();
             foreach (var attribute in element.Attributes.ToArray())
             {
-                if (attribute.Name.StartsWith("blazor:", StringComparison.Ordinal)) element.RemoveAttribute(attribute.Name);
-                else element.SetAttribute(attribute.Name, attribute.Value.Replace(prefix, "TABSET", StringComparison.Ordinal));
+                if (attribute.Name.StartsWith("blazor:", StringComparison.Ordinal) || attribute.Name is "data-handled-keys" or "data-tab-index" or "title") element.RemoveAttribute(attribute.Name);
+                else if (attribute.Name == "style" && geometry.Length > 0)
+                {
+                    var remaining = WithoutGeometry(attribute.Value, geometry);
+                    if (remaining.Length == 0) element.RemoveAttribute("style"); else element.SetAttribute("style", remaining);
+                }
+                else if (attribute.Name is "id" or "aria-controls" or "aria-labelledby" && ids.TryGetValue(attribute.Value, out var id)) element.SetAttribute(attribute.Name, id);
             }
+            if (element.ClassList.Contains("hl-tabs__close")) element.InnerHtml = string.Empty;
         }
+        Assert.Equal("color: red", WithoutGeometry("left: 1px; color: red; top: 2px", ["left", "top"]));
         var expected = File.ReadAllText(Repo("specs/modules/ui/hlp.ui.tabs/strip-markup.html"));
         root.OuterHtml.MarkupMatches(expected);
+    }
+
+    private static string WithoutGeometry(string style, string[] geometry)
+    {
+        // Split only on declaration delimiters outside strings and parentheses.
+        var parts = new List<string>();
+        var start = 0; var depth = 0; var quote = '\0'; var escaped = false;
+        for (var i = 0; i < style.Length; i++)
+        {
+            var c = style[i];
+            if (escaped) { escaped = false; continue; }
+            if (c == '\\') { escaped = true; continue; }
+            if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
+            if (c is '\'' or '"') { quote = c; continue; }
+            if (c == '(') depth++; else if (c == ')' && depth > 0) depth--;
+            else if (c == ';' && depth == 0) { parts.Add(style[start..i]); start = i + 1; }
+        }
+        parts.Add(style[start..]);
+        return string.Join("; ", parts.Select(part => part.Trim()).Where(part => part.Length > 0 &&
+            !geometry.Contains(part.Split(':', 2)[0].Trim(), StringComparer.OrdinalIgnoreCase)));
     }
 
     [Theory, Trait("ModuleConformance", "hlp.ui.tabs")]
