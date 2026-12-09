@@ -51,6 +51,16 @@ test('Blazor logs the toggled checkbox value', async ({ page }) => {
   await expect(rows.locator('.action-repeat')).toHaveCount(0)
 })
 
+test('React logs the Accordion public selection exactly once', async ({ page }) => {
+  const a = await openActions(page, 'React', 'platform-accordion--defaults')
+  const details = a.frame.getByRole('button', { name: 'Details', exact: true })
+  await expect(details).toHaveAttribute('aria-expanded', 'false')
+  await details.press('Enter')
+  await expect(details).toHaveAttribute('aria-expanded', 'true')
+  await expect(a.panel.getByText('Accordion.onValueChange', { exact: true })).toHaveCount(1)
+  await expect(a.tab).toHaveText('Actions1')
+})
+
 test('Blazor logs all values in the Accordion callback', async ({ page }) => {
   await page.goto(new URL('/?path=/story/platform-accordion--defaults', blazorBase).href)
   await page.getByText('Action', { exact: true }).click()
@@ -106,6 +116,32 @@ for (const host of ['React', 'Blazor'] as const) {
       const event = a.react ? 'Button.onClick' : 'OnClick'
       if (count) await expect(a.panel.getByText(event, { exact: true })).toHaveCount(1)
       else await expectNoAction(a.panel, event)
+    })
+  }
+
+  test(host + ' Activity Log exposes the bounded disclosure callback', async ({ page }) => {
+    const a = await openActions(page, host, host === 'React' ? 'platform-activity-log--disclosure' : 'platform-activity-log--bounded-disclosure')
+    const showMore = a.frame.getByRole('button', { name: 'Show more', exact: true })
+    await assertLogCount(a, 0)
+    await showMore.focus()
+    await showMore.press('Enter')
+    await assertLogCount(a, 1)
+    await expect(a.panel.getByText(a.react ? 'ActivityLog.onShowMore' : 'OnShowMore', { exact: true })).toHaveCount(1)
+  })
+
+  for (const choice of ['Cancel', 'Confirm'] as const) {
+    test(host + ' Confirm Dialog logs the callbacks for ' + choice, async ({ page }) => {
+      const id = host === 'React' ? 'ui-confirmdialog--action-pair' : 'ui-confirmdialog--action-pair-and-confirm-ordering'
+      const a = await openActions(page, host, id)
+      const openChanged = a.react ? 'ConfirmDialog.onOpenChange' : 'OpenChanged'
+      const confirm = a.react ? 'ConfirmDialog.onConfirm' : 'OnConfirm'
+      await assertLogCount(a, 0)
+      await a.frame.getByRole('button', { name: choice, exact: true }).press('Enter')
+      await assertLogCount(a, choice === 'Confirm' ? 2 : 1)
+      await expect(a.panel.getByText(openChanged, { exact: true })).toHaveCount(1)
+      await expect(a.panel).toContainText('false')
+      if (choice === 'Confirm') await expect(a.panel.getByText(confirm, { exact: true })).toHaveCount(1)
+      else await expectNoAction(a.panel, confirm)
     })
   }
 
