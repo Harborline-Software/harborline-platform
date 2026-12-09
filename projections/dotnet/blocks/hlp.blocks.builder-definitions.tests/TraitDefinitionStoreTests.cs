@@ -178,6 +178,15 @@ public sealed class TraitDefinitionStoreTests
         Assert.Null(loaded.Resolve(" ", "1.0.0"));
         Assert.Null(new StoredTraitSource(Tenant, _ => published).Resolve("", "1.0.0"));
         Assert.Null(malformed.Resolve("eam.locatable", "1.0.0"));
+        foreach (var body in new TraitDocument[]
+        {
+            new(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.placeable", [Site]),
+            new(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.locatable", null!),
+        })
+        {
+            var answered = published with { Document = published.Document with { BodyJson = Encoding.UTF8.GetString(RecordsJson.SerializeCanonical(body)) } };
+            Assert.Null(new StoredTraitSource(Tenant, _ => answered).Resolve("eam.locatable", "1.0.0"));
+        }
     }
 
     [Fact]
@@ -386,7 +395,7 @@ public sealed class TraitDefinitionStoreTests
     {
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RecordsAwaitContextTests.HoppingStore? hopping = null;
-        var host = await HostAsync(store => hopping = new(store, "Traits.ResolvePublishedAsync", release.Task));
+        var host = await HostAsync(wrapRecords: store => hopping = new(store, "Traits.ResolvePublishedAsync", release.Task));
         await PublishLocatableAsync(host);
 
         var pending = host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create").AsTask();
@@ -408,6 +417,471 @@ public sealed class TraitDefinitionStoreTests
             new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = (_, _) => [] }, null, null,
             new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.Records] = (_, _, _) => [] }));
         Assert.Equal([("definition.registry_unknown", "/catalogueAdmissions")], Pairs(twice));
+    }
+
+    // T-615/trait-cross-package-membership (DES-0015 records-ck-45, records-ck-41; ADR-0207 decisions 5 and 6). The Trait
+    // eam.locatable belongs to geo-core here and the joining type eam.asset-class to eam-core, requiring geo-core@1.
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_trait_allows_outside_implementation_only_by_its_own_explicit_declaration()
+    {
+        var host = await HostAsync();
+
+        var allowing = await PublishForeignAsync(host, implementable: true);
+        var exposedOnly = await PublishForeignAsync(host, implementable: false, "tenant-b");
+
+        Assert.False(new RecordsExposure(1).Implementable);
+        Assert.Null(Locatable("1.0.0").Exposes);
+        Assert.Contains("\"exposes\":{\"implementable\":true,\"interface_version\":1}", allowing.Document.BodyJson, StringComparison.Ordinal);
+        // Without the declaration nothing is written, so an exposed Trait's bytes and digest are what they were.
+        Assert.Contains("\"exposes\":{\"interface_version\":1}", exposedOnly.Document.BodyJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_without_the_declaration_a_join_from_another_package_is_refused_at_publication_and_at_install()
+    {
+        var host = await HostAsync(LocatableSource);
+        await PublishForeignAsync(host, implementable: false);
+        await host.Records.CreateDraftAsync(Joiner(), "create");
+
+        var pinned = await host.Records.PinReferencesAsync(Tenant, JoinerDocument());
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish").AsTask());
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Catalogue.PublishAsync(
+            RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class"), "1.0.0", 1, "raw-publish").AsTask());
+        var install = await host.Records.AdmitInstallAsync(Tenant, Entry(JoinerDocument()), Closure(Exposure(ForeignDigest, implementable: false)));
+        var diagnosed = await host.Records.DiagnoseAsync(Tenant, JoinerDocument());
+
+        Assert.Null(pinned.Traits![0].Pin);
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], diagnosed.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(wrapper));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(raw));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(install));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_signed_pin_is_not_permission_to_implement_at_publication_or_at_install()
+    {
+        var host = await HostAsync(LocatableSource);
+        var trait = await PublishForeignAsync(host, implementable: false);
+        // A well-formed pin of exactly the published revision: right package, id, version, digest and exposed interface.
+        var pin = PinOf(CatalogueFieldSource.DigestOf(trait));
+        await host.Records.CreateDraftAsync(Joiner(pin), "create");
+
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish").AsTask());
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Catalogue.PublishAsync(
+            RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class"), "1.0.0", 1, "raw-publish").AsTask());
+        // The closure declares exactly what the pin sealed, but the pinned revision never allowed outside implementation.
+        var install = await host.Records.AdmitInstallAsync(Tenant, Entry(JoinerDocument(pin)),
+            Closure(Exposure(pin.Digest, implementable: false)));
+
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(wrapper));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(raw));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(install));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+        Assert.Empty(await Registered(host.Registry));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_with_the_declaration_a_join_publishes_only_under_a_pin_of_the_trait_version_digest_and_declaration()
+    {
+        var host = await HostAsync();
+        var trait = await PublishForeignAsync(host, implementable: true);
+        await host.Records.CreateDraftAsync(Joiner(), "create");
+
+        var unpinned = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "unpinned").AsTask());
+        await host.Records.SaveDraftAsync("eam.asset-class", JoinerDocument(PinOf("sha256:" + new string('0', 64))), "1.0.0", 1, "stale");
+        var stale = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 2, "stale-publish").AsTask());
+        var diagnosed = await host.Records.DiagnoseAsync(Tenant, JoinerDocument());
+        var pinned = await host.Records.PinReferencesAsync(Tenant, JoinerDocument());
+        await host.Records.SaveDraftAsync("eam.asset-class", pinned with { Envelope = pinned.Envelope with { Requires = null } },
+            "1.0.0", 2, "undeclared");
+        var undeclared = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 3, "undeclared-publish").AsTask());
+        await host.Records.SaveDraftAsync("eam.asset-class", pinned, "1.0.0", 3, "pinned");
+        var publication = await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 4, "publish");
+
+        Assert.Equal([("records.reference.pin_required", "/traits/0/pin")], Pairs(unpinned));
+        Assert.Equal([("records.reference.pin_required", "/traits/0/pin")], diagnosed.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        Assert.Equal([("records.reference.pin_stale", "/traits/0")], Pairs(stale));
+        Assert.Equal([("records.reference.dependency_undeclared", "/traits/0")], Pairs(undeclared));
+        Assert.Equal(PinOf(CatalogueFieldSource.DigestOf(trait)), pinned.Traits![0].Pin);
+        Assert.Equal(DefinitionStatus.Published, publication.Revision.Status);
+        // The signed body seals the pin: version, digest and the interface version of the allowing exposure.
+        Assert.Contains($"\"pin\":{{\"definition_id\":\"eam.locatable\",\"digest\":\"{CatalogueFieldSource.DigestOf(trait)}\",\"interface_version\":1,\"package_id\":\"geo-core\",\"version\":\"1.0.0\"}}",
+            publication.Revision.Document.BodyJson, StringComparison.Ordinal);
+        // A pinned join is a Declared edge at the pinned version, as a pinned cross-package reference is.
+        var edge = Assert.Single((await host.Catalogue.ReadDependenciesAsync(Tenant, CatalogueDefinitionType.Trait, "eam.locatable")).Dependents);
+        Assert.Equal((DefinitionDependencyKind.Declared, "1.0.0", "traits"), (edge.Kind, edge.ToDefinitionId.Version, edge.EdgeReason));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_the_raw_store_refuses_a_join_pin_of_another_digest_version_or_interface_and_registers_nothing()
+    {
+        var host = await HostAsync();
+        var pin = PinOf(CatalogueFieldSource.DigestOf(await PublishForeignAsync(host, implementable: true)));
+        var key = RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class");
+        var refused = new List<(string Code, string Pointer)[]>();
+        var expected = 0L;
+        foreach (var stale in new[] { pin with { Digest = "sha256:" + new string('0', 64) }, pin with { Version = "1.1.0" }, pin with { InterfaceVersion = 2 } })
+        {
+            await host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.0",
+                Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(JoinerDocument(stale)))), expected, "raw-" + expected);
+            expected++;
+            refused.Add(Pairs(await Assert.ThrowsAsync<DefinitionRefusalException>(
+                () => host.Catalogue.PublishAsync(key, "1.0.0", expected, "raw-publish-" + expected).AsTask())));
+        }
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", expected, "wrapper-publish").AsTask());
+
+        Assert.All(refused, pairs => Assert.Equal([("records.reference.pin_stale", "/traits/0")], pairs));
+        Assert.Equal([("records.reference.pin_stale", "/traits/0")], Pairs(wrapper));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+        Assert.Empty(await Registered(host.Registry));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_install_matches_a_join_pin_against_any_requires_entry_and_refuses_none()
+    {
+        var host = await HostAsync(LocatableSource);
+        var document = JoinerDocument(PinOf(ForeignDigest));
+        var closure = Closure(Exposure(ForeignDigest, implementable: true));
+
+        var undeclared = await host.Records.AdmitInstallAsync(Tenant,
+            Entry(document with { Envelope = document.Envelope with { Requires = null } }), closure);
+        var among = await host.Records.AdmitInstallAsync(Tenant,
+            Entry(document with { Envelope = document.Envelope with { Requires = [new("geo-other@1"), new("geo-core@2"), new("geo-core@1")] } }), closure);
+
+        Assert.Equal([("records.reference.dependency_undeclared", "/traits/0")], Pairs(undeclared));
+        Assert.Empty(among.Refusals);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_join_pin_missing_a_member_is_refused_at_that_member()
+    {
+        var host = await HostAsync();
+        var pin = PinOf(ForeignDigest);
+
+        foreach (var (partial, member) in new[]
+        {
+            (pin with { PackageId = null! }, "package_id"), (pin with { DefinitionId = null! }, "definition_id"),
+            (pin with { Version = null! }, "version"), (pin with { Digest = null! }, "digest"),
+        })
+        {
+            var preflight = await host.Records.PreflightAsync(Tenant, JoinerDocument(partial));
+            Assert.Equal([("records.document_invalid", "/traits/0/pin/" + member)], preflight.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        }
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_install_re_resolves_the_join_from_the_pinned_closure_and_refuses_a_missing_or_changed_pin()
+    {
+        // This host's live catalogue holds no geo-core Trait at all: installation reads only what the pack was handed.
+        var host = await HostAsync(LocatableSource);
+        var pinned = Entry(JoinerDocument(PinOf(ForeignDigest)));
+
+        var admitted = await host.Records.AdmitInstallAsync(Tenant, pinned, Closure(Exposure(ForeignDigest, implementable: true)));
+        var missing = await host.Records.AdmitInstallAsync(Tenant, pinned, Closure());
+        var newer = await host.Records.AdmitInstallAsync(Tenant, pinned,
+            Closure(Exposure(ForeignDigest, implementable: true) with { Version = "1.1.0" }));
+        var redigested = await host.Records.AdmitInstallAsync(Tenant, pinned,
+            Closure(Exposure("sha256:" + new string('1', 64), implementable: true)));
+        var withdrawn = await host.Records.AdmitInstallAsync(Tenant, pinned, Closure(Exposure(ForeignDigest, implementable: false)));
+        var ambiguous = await host.Records.AdmitInstallAsync(Tenant, pinned,
+            Closure(Exposure(ForeignDigest, implementable: true), Exposure(ForeignDigest, implementable: false)));
+        var otherRevision = await host.Records.AdmitInstallAsync(Tenant,
+            Entry(JoinerDocument(PinOf(ForeignDigest) with { Version = "1.1.0" })), Closure(Exposure(ForeignDigest, implementable: true)));
+        var unpinned = await host.Records.AdmitInstallAsync(Tenant, Entry(JoinerDocument()), Closure(Exposure(ForeignDigest, implementable: true)));
+
+        Assert.Empty(admitted.Refusals);
+        Assert.Equal([("records.reference.closure_missing", "/traits/0/pin")], Pairs(missing));
+        Assert.Equal([("records.reference.closure_changed", "/traits/0/pin")], Pairs(newer));
+        Assert.Equal([("records.reference.closure_changed", "/traits/0/pin")], Pairs(redigested));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(withdrawn));
+        Assert.Equal([("records.reference.closure_changed", "/traits/0/pin")], Pairs(ambiguous));
+        Assert.Equal([("records.reference.pin_stale", "/traits/0")], Pairs(otherRevision));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(unpinned));
+        Assert.Empty(await host.Catalogue.ListKeysAsync(Tenant, DefinitionKind.Records));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_same_package_join_needs_no_pin_and_refuses_one()
+    {
+        var host = await HostAsync(LocatableSource);
+        var trait = await host.Traits.CreateDraftAsync(Locatable("1.0.0") with { Exposes = new(1) { Implementable = true } }, "trait");
+        trait = await host.Traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", 1, "trait-publish");
+        var samePin = new RecordReferencePin("eam-core", "eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait), 1);
+
+        var pinned = await host.Records.PinReferencesAsync(Tenant, MemberDocument(Narrow));
+        await host.Records.CreateDraftAsync(Member("Asset Class", Narrow) with { Traits = [new("eam.locatable", "1.0.0", [new("site", "site")]) { Pin = samePin }] }, "create");
+        var unexpected = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "pinned-publish").AsTask());
+        var shipped = new RecordsInstallClosure([new(DefinitionKind.Records, "eam.asset-class"), new(DefinitionKind.Traits, "eam.locatable")], []);
+        var installed = await host.Records.AdmitInstallAsync(Tenant, Entry(MemberDocument(Narrow)), shipped);
+        var installPinned = await host.Records.AdmitInstallAsync(Tenant,
+            Entry(MemberDocument(Narrow) with { Traits = [new("eam.locatable", "1.0.0", [new("site", "site")]) { Pin = samePin }] }), shipped);
+
+        Assert.Null(pinned.Traits![0].Pin);
+        Assert.Equal([("records.reference.pin_unexpected", "/traits/0/pin")], Pairs(unexpected));
+        Assert.Empty(installed.Refusals);
+        Assert.Equal([("records.reference.pin_unexpected", "/traits/0/pin")], Pairs(installPinned));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_join_pin_resolves_only_in_the_joining_types_own_tenant()
+    {
+        var host = await HostAsync();
+        var other = await PublishForeignAsync(host, implementable: true, "tenant-b");
+
+        var pinned = await host.Records.PinReferencesAsync(Tenant, JoinerDocument());
+        var forged = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.CreateDraftAsync(Joiner(PinOf(CatalogueFieldSource.DigestOf(other))), "create").AsTask());
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Catalogue.SaveDraftAsync(
+            new(RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class"), "1.0.0", "1.0.0",
+                Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(JoinerDocument(PinOf(CatalogueFieldSource.DigestOf(other)))))),
+            0, "raw").AsTask());
+
+        Assert.Null(pinned.Traits![0].Pin);
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(forged));
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(raw));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_publication_refuses_a_join_pin_of_another_interface_package_or_id()
+    {
+        var host = await HostAsync();
+        var pin = PinOf(CatalogueFieldSource.DigestOf(await PublishForeignAsync(host, implementable: true)));
+        await host.Records.CreateDraftAsync(Joiner(pin) with { Requires = [new("geo-core@2")] }, "create");
+
+        var incompatible = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "incompatible").AsTask());
+        await host.Records.SaveDraftAsync("eam.asset-class", JoinerDocument(pin with { PackageId = "geo-other" }), "1.0.0", 1, "package");
+        var package = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 2, "package-publish").AsTask());
+        await host.Records.SaveDraftAsync("eam.asset-class", JoinerDocument(pin with { DefinitionId = "eam.other" }), "1.0.0", 2, "id");
+        var id = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 3, "id-publish").AsTask());
+
+        Assert.Equal([("records.reference.interface_incompatible", "/traits/0")], Pairs(incompatible));
+        // As for a reference pin: a named package that is not required, or an id the package does not expose, refuses.
+        Assert.Equal([("records.reference.dependency_undeclared", "/traits/0"), ("records.reference.not_exposed", "/traits/0")], Pairs(package));
+        Assert.Equal([("records.reference.not_exposed", "/traits/0")], Pairs(id));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_join_of_a_non_allowing_revision_is_refused_whatever_later_revision_its_pin_names()
+    {
+        var host = await HostAsync();
+        await PublishForeignAsync(host, implementable: false);
+        await host.Traits.SaveDraftAsync("eam.locatable", new(new(Tenant, "eam", Contract, "geo-core") { Exposes = new(1) { Implementable = true } },
+            "Locatable", "eam.locatable", [Site]), "2.0.0", 2, "trait-v2");
+        var allowing = await host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", 3, "trait-v2-publish");
+        // The joiner declares 1.0.0, which does not allow outside implementation, under a pin of the allowing 2.0.0.
+        var pin = PinOf(CatalogueFieldSource.DigestOf(allowing)) with { Version = "2.0.0" };
+        await host.Records.CreateDraftAsync(Joiner(pin), "create");
+
+        var published = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish").AsTask());
+        var preview = await host.Records.PreflightAsync(Tenant, JoinerDocument(pin));
+
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(published));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], preview.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_later_withdrawal_does_not_revoke_a_join_pinned_to_the_earlier_allowing_revision()
+    {
+        var host = await HostAsync(LocatableSource);
+        var allowing = await PublishForeignAsync(host, implementable: true);
+        var pin = PinOf(CatalogueFieldSource.DigestOf(allowing));
+        await host.Traits.SaveDraftAsync("eam.locatable", new(new(Tenant, "eam", Contract, "geo-core") { Exposes = new(1) },
+            "Locatable", "eam.locatable", [Site]), "2.0.0", 2, "trait-v2");
+        await host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", 3, "trait-v2-publish");
+        await host.Records.CreateDraftAsync(Joiner(pin), "create");
+
+        var publication = await host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish");
+        var install = await host.Records.AdmitInstallAsync(Tenant, Entry(JoinerDocument(pin)),
+            Closure(Exposure(pin.Digest, implementable: true)));
+
+        Assert.Equal(DefinitionStatus.Published, publication.Revision.Status);
+        Assert.Empty(install.Refusals);
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    [Trait("Holds", "records-ck-41")]
+    public async Task records_ck_45_install_never_reads_the_live_catalogue_even_when_it_holds_the_implementable_trait()
+    {
+        var host = await HostAsync(LocatableSource);
+        var digest = CatalogueFieldSource.DigestOf(await PublishForeignAsync(host, implementable: true));
+        var pinned = Entry(JoinerDocument(PinOf(digest)));
+
+        var missing = await host.Records.AdmitInstallAsync(Tenant, pinned, Closure());
+        var withdrawn = await host.Records.AdmitInstallAsync(Tenant, pinned, Closure(Exposure(digest, implementable: false)));
+
+        Assert.Equal([("records.reference.closure_missing", "/traits/0/pin")], Pairs(missing));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(withdrawn));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_bind_rechecks_a_joins_permission_but_never_its_pin()
+    {
+        // The bound store answers the joined Trait at its pinned version with another digest, as an installing node's own
+        // copy of the producer's Trait does (its envelope names that node's tenant), and then without its declaration.
+        Func<DefinitionRevision, DefinitionRevision> answer = revision => revision;
+        var host = await HostAsync(wrapRecords: store => new AnsweringTraits(store, revision => answer(revision)));
+        var pin = PinOf(CatalogueFieldSource.DigestOf(await PublishForeignAsync(host, implementable: true)));
+        var key = RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class");
+        await host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.0",
+            Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(JoinerDocument(pin)))), 0, "raw");
+        await host.Catalogue.PublishAsync(key, "1.0.0", 1, "raw-publish");
+
+        answer = revision => revision with { Digest = new string('f', 64) };
+        var head = await host.Records.ResolvePublishedSchemaAsync(Tenant, "eam.asset-class");
+        var exact = await host.Records.ResolvePublishedSchemaAsync(Tenant, "eam.asset-class", "1.0.0");
+        var republished = await host.Records.PreflightAsync(Tenant, JoinerDocument(pin));
+        answer = revision => revision with
+        {
+            Document = revision.Document with { BodyJson = revision.Document.BodyJson.Replace("\"implementable\":true,", "", StringComparison.Ordinal) },
+        };
+        var withdrawn = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.ResolvePublishedSchemaAsync(Tenant, "eam.asset-class").AsTask());
+
+        Assert.NotNull(head);
+        Assert.NotNull(exact);
+        // A real publication still seals the pin against the live revision.
+        Assert.Equal([("records.reference.pin_stale", "/traits/0")], republished.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(withdrawn));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_trait_whose_label_differs_from_its_version_id_does_not_resolve()
+    {
+        var host = await HostAsync();
+        var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
+        var body = Encoding.UTF8.GetString(RecordsJson.SerializeCanonical<TraitDocument>(new(new(Tenant, "eam", Contract, "geo-core")
+            { Exposes = new(1) { Implementable = true } }, "Locatable", "eam.locatable", [Site])));
+        await host.Catalogue.SaveDraftAsync(new(key, "1.0.0", "1.0.1", body), 0, "raw");
+        var relabelled = await host.Catalogue.PublishAsync(key, "1.0.0", 1, "raw-publish");
+
+        var pinned = await host.Records.PinReferencesAsync(Tenant, JoinerDocument());
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Records.CreateDraftAsync(Joiner(), "create").AsTask());
+
+        Assert.Null(new StoredTraitSource(Tenant, _ => relabelled).Resolve("eam.locatable", "1.0.0"));
+        Assert.Null(pinned.Traits![0].Pin);
+        Assert.Equal([("records.trait.version_unresolved", "/traits/0")], Pairs(refused));
+    }
+
+    private const string ForeignDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    // The composed source an installing host would hand the compiler for the pack's Traits; the trait-pack-transport slice owns it.
+    private static readonly IRecordTraitSource LocatableSource = new FixedTraitSource(new("eam.locatable", "1.0.0", [Site]));
+
+    private static async Task<DefinitionRevision> PublishForeignAsync(TraitHost host, bool implementable, string tenant = Tenant)
+    {
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0") with
+        {
+            Tenant = tenant, PackageId = "geo-core", Exposes = new(1) { Implementable = implementable },
+        }, "trait-" + tenant);
+        return await host.Traits.PublishAsync(tenant, "eam.locatable", "1.0.0", 1, "trait-publish-" + tenant);
+    }
+
+    private static RecordReferencePin PinOf(string digest) => new("geo-core", "eam.locatable", "1.0.0", digest, 1);
+
+    private static NewRecordType Joiner(RecordReferencePin? pin = null)
+    {
+        var member = Member("Asset Class", Narrow);
+        return member with { Requires = [new("geo-core@1")], Traits = [member.Traits![0] with { Pin = pin }] };
+    }
+
+    private static RecordTypeDocument JoinerDocument(RecordReferencePin? pin = null)
+    {
+        var member = MemberDocument(Narrow);
+        return member with
+        {
+            Envelope = member.Envelope with { Requires = [new("geo-core@1")] },
+            Traits = [member.Traits![0] with { Pin = pin }],
+        };
+    }
+
+    private static RecordTypeDefinitionPackageEntry Entry(RecordTypeDocument document)
+        => new("eam.asset-class", "1.0.0", PlatformPackageContent.PresentJson(RecordTypeDefinitionJson.SerializeCanonical(document)));
+
+    private static PinnedExposure Exposure(string digest, bool implementable)
+        => new("geo-core", DefinitionKind.Traits, "eam.locatable", "1.0.0", digest, 1) { Implementable = implementable };
+
+    private static RecordsInstallClosure Closure(params PinnedExposure[] exposures)
+        => new([new(DefinitionKind.Records, "eam.asset-class")], exposures);
+
+    private static (string Code, string Pointer)[] Pairs(RecordTypeInstallReport report)
+        => report.Refusals.Select(refusal => (refusal.Code, refusal.Pointer)).ToArray();
+
+    private sealed class FixedTraitSource(TraitDefinition trait) : IRecordTraitSource
+    {
+        public TraitDefinition? Resolve(string traitId, string version)
+            => traitId == trait.TraitId && version == trait.Version ? trait : null;
+    }
+
+    // Answers every published Trait read through answer; every other call goes to the inner store unchanged.
+    private sealed class AnsweringTraits(IVersionedDefinitionStore inner, Func<DefinitionRevision, DefinitionRevision> answer) : IVersionedDefinitionStore
+    {
+        public ValueTask<IReadOnlyList<DefinitionKey>> ListKeysAsync(string tenant, DefinitionKind kind, CancellationToken cancellationToken = default)
+            => inner.ListKeysAsync(tenant, kind, cancellationToken);
+
+        public ValueTask<DefinitionRevision> SaveDraftAsync(DefinitionDocument document, long expectedRevision, string requestId, CancellationToken cancellationToken = default)
+            => inner.SaveDraftAsync(document, expectedRevision, requestId, cancellationToken);
+
+        public ValueTask<DefinitionRevision> PublishAsync(DefinitionKey key, string versionId, long expectedRevision, string requestId, CancellationToken cancellationToken = default)
+            => inner.PublishAsync(key, versionId, expectedRevision, requestId, cancellationToken);
+
+        public ValueTask<DefinitionRevision> PublishAsync(DefinitionKey key, string versionId, long expectedRevision,
+            string requestId, IReadOnlyList<DefinitionPublishedHeadCondition> conditions, CancellationToken cancellationToken = default)
+            => inner.PublishAsync(key, versionId, expectedRevision, requestId, conditions, cancellationToken);
+
+        public ValueTask<DefinitionRevision?> GetPublicationReplayAsync(DefinitionKey key, string versionId, long expectedRevision,
+            string requestId, CancellationToken cancellationToken = default)
+            => inner.GetPublicationReplayAsync(key, versionId, expectedRevision, requestId, cancellationToken);
+
+        public ValueTask<DefinitionRevision> RestoreAsDraftAsync(DefinitionKey key, string sourceVersionId, string draftVersionId, string draftVersion, long expectedRevision, string requestId, CancellationToken cancellationToken = default)
+            => inner.RestoreAsDraftAsync(key, sourceVersionId, draftVersionId, draftVersion, expectedRevision, requestId, cancellationToken);
+
+        public ValueTask<IReadOnlyList<DefinitionRevision>> ListHistoryAsync(DefinitionKey key, CancellationToken cancellationToken = default)
+            => inner.ListHistoryAsync(key, cancellationToken);
+
+        public ValueTask<DefinitionRevision?> GetPublishedHeadAsync(DefinitionKey key, CancellationToken cancellationToken = default)
+            => inner.GetPublishedHeadAsync(key, cancellationToken);
+
+        public async ValueTask<DefinitionRevision?> ResolvePublishedAsync(DefinitionBinding binding, CancellationToken cancellationToken = default)
+        {
+            var revision = await inner.ResolvePublishedAsync(binding, cancellationToken).ConfigureAwait(false);
+            return revision is not null && binding.Key.Kind == DefinitionKind.Traits ? answer(revision) : revision;
+        }
     }
 
     [Fact]
@@ -472,10 +946,11 @@ public sealed class TraitDefinitionStoreTests
     private sealed record TraitHost(InMemoryVersionedDefinitionStore Catalogue, RecordTypeDefinitionStore Records,
         TraitDefinitionStore Traits, InMemorySchemaRegistry Registry);
 
-    private static async Task<TraitHost> HostAsync(Func<IVersionedDefinitionStore, IVersionedDefinitionStore>? wrapRecords = null)
+    private static async Task<TraitHost> HostAsync(IRecordTraitSource? composed = null,
+        Func<IVersionedDefinitionStore, IVersionedDefinitionStore>? wrapRecords = null)
     {
         var kinds = RecordWriteFieldRuntimeTests.FixtureKinds();
-        var compiler = new RecordTypeSchemaCompiler(new RecordsIntentValidator(), kinds, new SharedValueDomainAdmission(),
+        var compiler = new RecordTypeSchemaCompiler(new RecordsIntentValidator(composed), kinds, new SharedValueDomainAdmission(),
             RecordWriteFieldRuntimeTests.FixtureDomains(TimeProvider.System));
         var registry = new InMemorySchemaRegistry(fieldKindRuntime: kinds);
         var catalogue = new InMemoryVersionedDefinitionStore(
