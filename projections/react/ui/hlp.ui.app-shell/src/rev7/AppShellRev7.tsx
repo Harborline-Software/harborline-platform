@@ -10,8 +10,33 @@ import {
   type Rev7PaneResize,
   type Rev7ResizablePane,
 } from './shell-layout-state'
+import { resolveRev7EndDock, resolveRev7EndDockWidth } from '../../../../../shared/ui/hlp.ui.app-shell/rev7/shell-layout-state.mjs'
 
 export type AppShellRev7RailMode = 'rail' | 'no-rail' | 'settings' | 'workshop'
+
+export interface AppShellRev7EndPanel {
+  id: string
+  title: string
+  minHeight: number
+  body: ReactNode
+  toolbar?: ReactNode
+  footer?: ReactNode
+}
+
+/** Content supplied by the host after package and access checks. Missing zones have no wrapper or placeholder. */
+export interface AppShellRev7NavigationZones {
+  head?: ReactNode
+  modeSwitch?: ReactNode
+  create?: ReactNode
+  createGuidance?: ReactNode
+  workspaces?: readonly { id: string; label: string }[]
+  activeWorkspaceId?: string
+  pinned?: ReactNode
+  groups?: ReactNode
+  recent?: ReactNode
+  suggested?: ReactNode
+  footer?: ReactNode
+}
 
 export interface AppShellRev7Props {
   /** Required lowercase hyphenated identifier (validated against app-shell-id-required). */
@@ -32,7 +57,7 @@ export interface AppShellRev7Props {
   railWidth?: number
   /** The Start sidebar's width in pixels (--hl-app-shell-sidebar-size). */
   navWidth?: number
-  /** The End panel's width in pixels (--hl-app-shell-panel-size). */
+  /** The End panel width in pixels; for a structured dock, the first pane owns this width. */
   panelWidth?: number
   /** The Bottom panel's height in pixels (--hl-app-shell-bottom-size), written only when above zero. */
   bottomWidth?: number
@@ -40,6 +65,8 @@ export interface AppShellRev7Props {
   endPanelOverlay?: boolean
   /** Pane 1: Navigation rail or layout/settings sidebar. */
   navigation?: ReactNode
+  /** Structured, already admitted Navigation zones. Uses the frame’s canonical zone order. */
+  navigationZones?: AppShellRev7NavigationZones
   /** Pane 2: Banner top bar. */
   banner?: ReactNode
   /** Optional notice strip rendered between the Banner and the Infobar. */
@@ -60,6 +87,10 @@ export interface AppShellRev7Props {
   endSidebar?: ReactNode
   /** Pane 7: End panel (docked or overlay secondary panel). */
   endPanel?: ReactNode
+  /** Already admitted End panels, in opening order. When supplied, owns the End panel presentation. */
+  openEndPanels?: readonly AppShellRev7EndPanel[]
+  /** Request to close an admitted End panel; the host updates its controlled panel list. */
+  onCloseEndPanel?: (id: string) => void
   /** Pane 8: Bottom panel (resizable utility/timeline strip). */
   bottomPanel?: ReactNode
   /** Menus, peek preview, palette, undo bar, or tooltips anchored to the shell root. */
@@ -78,6 +109,10 @@ export interface AppShellRev7Props {
   onRailLabelsChange?: (railLabels: boolean) => void
   /** Esc ladder callback triggered when Escape reaches the shell boundary. */
   onEscape?: (event: KeyboardEvent<HTMLDivElement>) => void
+  /** Requests the host's End dock toggle for Mod+Alt+B. */
+  onToggleEndDock?: () => void
+  /** Requests selection of an admitted workspace. */
+  onSelectWorkspace?: (id: string) => void
   /** Optional component inspection marker. */
   'data-hl-ui'?: string
 }
@@ -104,6 +139,7 @@ export function AppShellRev7({
   bottomWidth,
   endPanelOverlay = false,
   navigation,
+  navigationZones,
   banner,
   notice,
   infobar,
@@ -114,11 +150,15 @@ export function AppShellRev7({
   mainRef,
   endSidebar,
   endPanel,
+  openEndPanels,
+  onCloseEndPanel,
   bottomPanel,
   overlays,
   liveAnnouncement,
   liveId = 'hl-shell-rev7-live',
   onEscape,
+  onToggleEndDock,
+  onSelectWorkspace,
   onPaneResize,
   onRailLabelsChange,
   'data-hl-ui': dataHlUi = 'app-shell-rev7',
@@ -137,6 +177,19 @@ export function AppShellRev7({
   const measuredWidth = useRef(hostWidth)
   const resizeFocus = useRef<{ pane: 'start' | 'end'; kind: 'content' | 'trigger' | 'close' } | null>(null)
   const [openPane, setOpenPane] = useState<'start' | 'end' | null>(null)
+  const dockClose = useRef<string | null>(null)
+  useLayoutEffect(() => {
+    const shell = root.current
+    const requested = dockClose.current
+    if (!shell || requested === null || openEndPanels?.some(panel => panel.id === requested)) return
+    dockClose.current = null
+    const doc = shell.ownerDocument
+    if (doc.activeElement && doc.activeElement !== doc.body) return
+    const owned = [...shell.querySelectorAll<HTMLElement>('[data-end-dock-close], main[data-pane="main"]')]
+      .filter(node => node.closest('[data-shell-id][data-revision="7"]') === shell)
+    const target = owned.find(node => node.hasAttribute('data-end-dock-close')) ?? owned[0]
+    target?.focus({ preventScroll: true })
+  }, [openEndPanels])
   useLayoutEffect(() => {
     const shell = root.current!
     // An empty/unlaid-out shell provides no measured basis (also the case in SSR and DOM-only tests).
@@ -161,17 +214,37 @@ export function AppShellRev7({
     return () => observer.disconnect()
   }, [])
 
-  const hasNavigation = present(navigation) && railMode !== 'no-rail'
+  const zone = (name: string, children: ReactNode) => present(children) ?
+    <div key={name} data-navigation-zone={name}>{children}</div> : null
+  const zones = navigationZones && [
+    zone('head', navigationZones.head),
+    zone('mode-switch', navigationZones.modeSwitch),
+    zone('create', present(navigationZones.create) || present(navigationZones.createGuidance) ? <>
+      {navigationZones.create}{navigationZones.createGuidance}
+    </> : null),
+    zone('workspaces', navigationZones.workspaces?.length && onSelectWorkspace ? navigationZones.workspaces.map(workspace =>
+      <button key={workspace.id} type="button" aria-current={navigationZones.activeWorkspaceId === workspace.id ? 'page' : undefined}
+        onClick={() => onSelectWorkspace(workspace.id)}>{workspace.label}</button>,
+    ) : null),
+    zone('pinned', navigationZones.pinned),
+    zone('groups', navigationZones.groups),
+    zone('recent', navigationZones.recent),
+    zone('suggested', navigationZones.suggested),
+    zone('footer', navigationZones.footer),
+  ]
+  const hasNavigation = (zones ? zones.some(Boolean) : present(navigation)) && railMode !== 'no-rail'
   const hasDetails = present(endSidebar)
+  const hasEndPanel = openEndPanels === undefined ? present(endPanel) : openEndPanels.length > 0
+  const dockWidth = openEndPanels === undefined ? undefined : resolveRev7EndDockWidth(openEndPanels.length, panelWidth)
   const geometry = resolveRev7ShellGeometry({
     hostWidth,
     railVisible: hasNavigation,
     railLabels: railMode === 'rail' ? railLabels : true,
     railWidth: railMode === 'rail' ? railWidth : navWidth || 260,
     navWidth,
-    panelWidth,
+    panelWidth: dockWidth?.width ?? panelWidth,
     bottomWidth,
-    panelOpen: present(endPanel) && !endPanelOverlay,
+    panelOpen: hasEndPanel && !endPanelOverlay,
   })
   const { isPhone, endSidebarMode } = geometry
   const panelOverlays = endPanelOverlay || !geometry.panelDocked
@@ -204,7 +277,22 @@ export function AppShellRev7({
     trigger.current?.focus()
   }
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return
+    const target = event.target as Element
+    if (event.defaultPrevented || target.closest?.('[data-shell-id][data-revision="7"]') !== event.currentTarget) return
+    if (event.key !== 'Escape') {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.repeat || event.nativeEvent.isComposing) return
+      const editable = target.closest('[contenteditable]')
+      if (target.closest('input, textarea, select, [role="textbox"]') ||
+        (editable && editable.getAttribute('contenteditable')?.toLowerCase() !== 'false')) return
+      const workspaceId = !event.altKey && /^[1-9]$/.test(event.key) ? navigationZones?.workspaces?.[Number(event.key) - 1]?.id : undefined
+      const action = event.altKey && event.code === 'KeyB' ? onToggleEndDock : workspaceId && onSelectWorkspace
+        ? () => onSelectWorkspace(workspaceId) : undefined
+      if (!action) return
+      event.preventDefault()
+      event.stopPropagation()
+      action()
+      return
+    }
     if (startOpen || endOpen) {
       event.preventDefault()
       event.stopPropagation()
@@ -226,7 +314,10 @@ export function AppShellRev7({
         railLabels={railLabels}
         apply={change => {
           if (!change) return
-          if (change.size !== undefined) onPaneResize(pane, change.size)
+          if (change.size !== undefined) {
+            const extra = pane === 'end-panel' ? dockWidth?.extra ?? 0 : 0
+            onPaneResize(pane, extra ? Math.max(REV7_SHELL_BUDGETS.endPanelMinWidthPx, change.size - extra) : change.size)
+          }
           if (change.railLabels !== undefined && change.railLabels !== railLabels) onRailLabelsChange?.(change.railLabels)
         }}
       />
@@ -248,7 +339,7 @@ export function AppShellRev7({
       style={{ ...geometry.cssVars, ...style } as CSSProperties}
       onKeyDown={handleKeyDown}
     >
-      {hasNavigation ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
+      {hasNavigation ? <div className="hl-app-shell__rail" data-pane="navigation">{zones ? <nav aria-label="Navigation">{zones}</nav> : navigation}</div> : null}
       {hasNavigation && railMode === 'rail' ? split('rail', railWidth) : null}
       <div className="hl-app-shell__main">
         {present(banner) || (hasDetails && detailsPopover) || (hasStart && isPhone) ? (
@@ -306,10 +397,13 @@ export function AppShellRev7({
                 <div>{endSidebar}</div>
               </div>
             ) : null}
-            {present(endPanel) && !panelOverlays ? split('end-panel', panelWidth) : null}
-            {present(endPanel) ? (
+            {hasEndPanel && !panelOverlays ? split('end-panel', dockWidth?.width ?? panelWidth) : null}
+            {hasEndPanel ? (
               <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={panelOverlays ? 'true' : undefined}>
-                {endPanel}
+                {openEndPanels === undefined ? endPanel : <EndDock panels={openEndPanels} primaryWidth={dockWidth!.primary} onClose={onCloseEndPanel ? id => {
+                  dockClose.current = id
+                  onCloseEndPanel(id)
+                } : undefined} />}
               </div>
             ) : null}
           </div>
@@ -323,6 +417,35 @@ export function AppShellRev7({
           {liveAnnouncement}
         </div>
       ) : null}
+    </div>
+  )
+}
+
+function EndDock({ panels, primaryWidth, onClose }: { panels: readonly AppShellRev7EndPanel[]; primaryWidth: number; onClose?: (id: string) => void }) {
+  const byId = new Map(panels.map(panel => [panel.id, panel]))
+  // CSS gives each panel an equal share subject to its minimum and scrolls an overfull stack.
+  const stacks = resolveRev7EndDock(panels, Infinity)
+  return (
+    <div className="hl-app-shell__end-dock" style={{ "--hl-end-dock-primary-size": `${primaryWidth}px` } as CSSProperties}>
+      {stacks.map(stack => (
+        <div className="hl-app-shell__end-dock-stack" key={stack.panels[0]} data-end-dock-stack="">
+          {stack.panels.map(id => {
+            const panel = byId.get(id)!
+            return (
+              <section className="hl-app-shell__end-dock-panel" key={id} aria-label={panel.title} data-end-dock-panel={id}
+                style={{ minBlockSize: panel.minHeight }}>
+                <header className="hl-app-shell__end-dock-heading">
+                  <h2>{panel.title}</h2>
+                  {panel.toolbar}
+                  {onClose ? <button type="button" data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
+                </header>
+                <div className="hl-app-shell__end-dock-body">{panel.body}</div>
+                {present(panel.footer) ? <footer>{panel.footer}</footer> : null}
+              </section>
+            )
+          })}
+        </div>
+      ))}
     </div>
   )
 }

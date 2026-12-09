@@ -31,6 +31,27 @@ export function splitStart(element, pane) {
   return [getComputedStyle(element).direction === 'rtl' ? -1 : 1, (pane === 'bottom-panel' ? box?.height : box?.width) || 0]
 }
 
+// Keep shortcut capture on this frame; Blazor's delegated keyboard events cannot selectively prevent browser defaults.
+export function attachShellShortcuts(element, receiver) {
+  const key = event => {
+    const target = event.target
+    if (event.defaultPrevented || target?.closest?.('[data-shell-id][data-revision="7"]') !== element ||
+      !(event.ctrlKey || event.metaKey) || event.shiftKey || event.repeat || event.isComposing) return
+    const editable = target.closest('[contenteditable]')
+    if (target.closest('input, textarea, select, [role="textbox"]') ||
+      (editable && editable.getAttribute('contenteditable')?.toLowerCase() !== 'false')) return
+    const workspace = !event.altKey && /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : null
+    const index = event.altKey && event.code === 'KeyB' && element.dataset.endDockShortcut === 'true' ? -1
+      : workspace !== null && workspace < Number(element.dataset.workspaceShortcuts) ? workspace : null
+    if (index === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    void receiver.invokeMethodAsync('RouteShellShortcut', index)
+  }
+  element.addEventListener('keydown', key)
+  return () => element.removeEventListener('keydown', key)
+}
+
 // The frame may be mounted in a narrow host even when the viewport is wide.
 export function observeShell(element, receiver) {
   const observer = new ResizeObserver(([entry]) => {
@@ -51,5 +72,17 @@ export function observeShell(element, receiver) {
     void receiver.invokeMethodAsync('SetFrameWidth', width, focusedPane)
   })
   observer.observe(element, { box: 'border-box' })
-  return { dispose() { observer.disconnect() } }
+  const detachShortcuts = attachShellShortcuts(element, receiver)
+  return { dispose() { observer.disconnect(); detachShortcuts() } }
+}
+
+
+// Move lost focus only after the host removes a panel. Never take focus back from another control or nested shell.
+export function focusAfterDockClose(element) {
+  const doc = element.ownerDocument
+  if (doc.activeElement && doc.activeElement !== doc.body) return
+  const owned = [...element.querySelectorAll('[data-end-dock-close], main[data-pane="main"]')]
+    .filter(node => node.closest('[data-shell-id][data-revision="7"]') === element)
+  const target = owned.find(node => node.hasAttribute('data-end-dock-close')) ?? owned[0]
+  target?.focus({ preventScroll: true })
 }
