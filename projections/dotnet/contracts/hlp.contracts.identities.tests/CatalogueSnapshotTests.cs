@@ -9,6 +9,33 @@ public sealed class CatalogueSnapshotTests
     private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal) { "ViewDefinition", "FormDefinition" };
 
     [Fact]
+    public void T615_ADR0214_Q66_Q67_acceptance1_seed_body_shared_rfc8785_vectors_and_published_version()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        string? path = null;
+        while (directory is not null && path is null)
+        {
+            var candidate = Path.Combine(directory.FullName, "conformance", "hlp.contracts.catalogue-snapshot", "seed-body-digests.json");
+            if (File.Exists(candidate)) path = candidate;
+            directory = directory.Parent;
+        }
+        Assert.NotNull(path);
+        using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(50, fixtures.RootElement.GetArrayLength());
+        foreach (var fixture in fixtures.RootElement.EnumerateArray())
+        {
+            var expected = fixture.GetProperty("digest").GetString();
+            var body = fixture.GetProperty("body");
+            var seed = CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body);
+            Assert.Equal(expected, seed.Digest);
+            Assert.Equal("seed-sha256:" + expected, seed.Version);
+            Assert.Equal("publication-id", CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body, "publication-id").Version);
+        }
+        using var unsupported = JsonDocument.Parse("{\"value\":0.1}");
+        Assert.Equal("catalogue-snapshot-unsupported-number", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "x", unsupported.RootElement)).Message);
+    }
+
+    [Fact]
     public void T615_ADR0212_decision6_acceptance1_empty_closure_has_specified_bytes_and_digest()
     {
         Assert.Equal("[\"closure-v1\",[]]", CatalogueSnapshotEncoding.Encode([], Kinds));

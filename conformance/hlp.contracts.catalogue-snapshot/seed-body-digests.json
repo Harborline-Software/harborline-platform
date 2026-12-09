@@ -1,0 +1,1712 @@
+[
+  {
+    "name": "rfc8785-strings-and-literals",
+    "body": {
+      "literals": [
+        null,
+        true,
+        false
+      ],
+      "string": "€$\u000f\nA'B\"\\\"/",
+      "numbers": [
+        0,
+        1,
+        333333333
+      ]
+    },
+    "canonical": "{\"literals\":[null,true,false],\"numbers\":[0,1,333333333],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\"/\"}",
+    "digest": "3fd0fb16505740396b47bc42c732f2fb341ca01e367108f2f970014939b6bfbc"
+  },
+  {
+    "name": "rfc8785-sorting",
+    "body": {
+      "1": "One",
+      "€": "Euro Sign",
+      "\r": "Carriage Return",
+      "דּ": "Hebrew Letter",
+      "😀": "Emoji",
+      "": "Control",
+      "ö": "Latin Small Letter"
+    },
+    "canonical": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter\",\"€\":\"Euro Sign\",\"😀\":\"Emoji\",\"דּ\":\"Hebrew Letter\"}",
+    "digest": "eb6ca56a0e66e5b40268c242763b17fe0755122f5b1b5f964ba77558abe9c4c7"
+  },
+  {
+    "name": "seed:platform.workshop",
+    "body": {
+      "seedWorkspaces": [
+        {
+          "id": "workshop",
+          "workspaceItem": "platform-package-ck-5",
+          "groups": [
+            {
+              "id": "definitions",
+              "labelKey": "workshop.definitions",
+              "entriesItem": "platform-package-ck-6"
+            }
+          ]
+        }
+      ],
+      "panelSet": [
+        {
+          "id": "inspector",
+          "binding": "panels.inspector.toggle",
+          "shortcut": "mod+shift+i",
+          "defaultWidth": 360,
+          "minimumHeight": 180,
+          "defaultOpen": false
+        }
+      ]
+    },
+    "canonical": "{\"panelSet\":[{\"binding\":\"panels.inspector.toggle\",\"defaultOpen\":false,\"defaultWidth\":360,\"id\":\"inspector\",\"minimumHeight\":180,\"shortcut\":\"mod+shift+i\"}],\"seedWorkspaces\":[{\"groups\":[{\"entriesItem\":\"platform-package-ck-6\",\"id\":\"definitions\",\"labelKey\":\"workshop.definitions\"}],\"id\":\"workshop\",\"workspaceItem\":\"platform-package-ck-5\"}]}",
+    "digest": "b45f6a7e0f43c1f539f4aa181775ff338336f11eb7b6eb43e491fd68e8a2558e"
+  },
+  {
+    "name": "seed:platform.list.asset-types",
+    "body": {
+      "key": "platform.list.asset-types",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Record types",
+      "parameters": {
+        "entityType": "AssetTypeDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.asset-types\",\"parameters\":{\"entityType\":\"AssetTypeDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Record types\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "86ddae74723497fad3ec12826f64e275191a9e18c2b188a1d56d9287c1e1a5ad"
+  },
+  {
+    "name": "seed:platform.health.asset-types",
+    "body": {
+      "key": "platform.health.asset-types",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Record type health",
+      "parameters": {
+        "entityType": "AssetTypeDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.asset-types\",\"parameters\":{\"entityType\":\"AssetTypeDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Record type health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "1750f7b2ee24147173176bec0924b669b3ca5fcba2840e1925a53dc013aa91cd"
+  },
+  {
+    "name": "seed:platform.browse.asset-types",
+    "body": {
+      "key": "platform.browse.asset-types",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse record types",
+      "parameters": {
+        "entityType": "AssetTypeDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.asset-types\",\"parameters\":{\"entityType\":\"AssetTypeDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse record types\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "7ebf3233ec543478b90f0130e39f7b6d4eed9126eb153810ac9b56504d48a287"
+  },
+  {
+    "name": "seed:platform.list.forms",
+    "body": {
+      "key": "platform.list.forms",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Forms",
+      "parameters": {
+        "entityType": "FormDefinition",
+        "fields": [
+          {
+            "id": "formId",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "cascadeLayer",
+            "label": "Cascade layer"
+          }
+        ],
+        "actions": [
+          {
+            "id": "author",
+            "label": "Author and validate pack",
+            "operation": "pack.validate",
+            "inputForm": "platform.pack.author"
+          },
+          {
+            "id": "export",
+            "label": "Export signed pack",
+            "operation": "pack.export"
+          },
+          {
+            "id": "verify",
+            "label": "Verify pack",
+            "operation": "pack.verify"
+          },
+          {
+            "id": "install",
+            "label": "Install pack",
+            "operation": "pack.install"
+          },
+          {
+            "id": "activate",
+            "label": "Activate pack",
+            "operation": "pack.activate"
+          },
+          {
+            "id": "create",
+            "label": "Create record",
+            "operation": "record.create",
+            "input": "active-pack.property-form"
+          },
+          {
+            "id": "read",
+            "label": "Read record",
+            "operation": "record.read"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.forms\",\"parameters\":{\"actions\":[{\"id\":\"author\",\"inputForm\":\"platform.pack.author\",\"label\":\"Author and validate pack\",\"operation\":\"pack.validate\"},{\"id\":\"export\",\"label\":\"Export signed pack\",\"operation\":\"pack.export\"},{\"id\":\"verify\",\"label\":\"Verify pack\",\"operation\":\"pack.verify\"},{\"id\":\"install\",\"label\":\"Install pack\",\"operation\":\"pack.install\"},{\"id\":\"activate\",\"label\":\"Activate pack\",\"operation\":\"pack.activate\"},{\"id\":\"create\",\"input\":\"active-pack.property-form\",\"label\":\"Create record\",\"operation\":\"record.create\"},{\"id\":\"read\",\"label\":\"Read record\",\"operation\":\"record.read\"}],\"entityType\":\"FormDefinition\",\"fields\":[{\"id\":\"formId\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"cascadeLayer\",\"label\":\"Cascade layer\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Forms\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "bf85c2c2495891a6bc460e1c94696ca830585335aa622f0f40c1d308588b110b"
+  },
+  {
+    "name": "seed:platform.health.forms",
+    "body": {
+      "key": "platform.health.forms",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Form health",
+      "parameters": {
+        "entityType": "FormDefinition",
+        "fields": [
+          {
+            "id": "formId",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "cascadeLayer",
+            "label": "Cascade layer"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.forms\",\"parameters\":{\"entityType\":\"FormDefinition\",\"fields\":[{\"id\":\"formId\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"cascadeLayer\",\"label\":\"Cascade layer\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Form health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "56fa1bfb0995eeaaf0c4beed7ef4e64e8d912d9507b92e07a7a2a7ff06c75eb9"
+  },
+  {
+    "name": "seed:platform.browse.forms",
+    "body": {
+      "key": "platform.browse.forms",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse forms",
+      "parameters": {
+        "entityType": "FormDefinition",
+        "fields": [
+          {
+            "id": "formId",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "cascadeLayer",
+            "label": "Cascade layer"
+          }
+        ],
+        "actions": [
+          {
+            "id": "author",
+            "label": "Author and validate pack",
+            "operation": "pack.validate",
+            "inputForm": "platform.pack.author"
+          },
+          {
+            "id": "export",
+            "label": "Export signed pack",
+            "operation": "pack.export"
+          },
+          {
+            "id": "verify",
+            "label": "Verify pack",
+            "operation": "pack.verify"
+          },
+          {
+            "id": "install",
+            "label": "Install pack",
+            "operation": "pack.install"
+          },
+          {
+            "id": "activate",
+            "label": "Activate pack",
+            "operation": "pack.activate"
+          },
+          {
+            "id": "create",
+            "label": "Create record",
+            "operation": "record.create",
+            "input": "active-pack.property-form"
+          },
+          {
+            "id": "read",
+            "label": "Read record",
+            "operation": "record.read"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.forms\",\"parameters\":{\"actions\":[{\"id\":\"author\",\"inputForm\":\"platform.pack.author\",\"label\":\"Author and validate pack\",\"operation\":\"pack.validate\"},{\"id\":\"export\",\"label\":\"Export signed pack\",\"operation\":\"pack.export\"},{\"id\":\"verify\",\"label\":\"Verify pack\",\"operation\":\"pack.verify\"},{\"id\":\"install\",\"label\":\"Install pack\",\"operation\":\"pack.install\"},{\"id\":\"activate\",\"label\":\"Activate pack\",\"operation\":\"pack.activate\"},{\"id\":\"create\",\"input\":\"active-pack.property-form\",\"label\":\"Create record\",\"operation\":\"record.create\"},{\"id\":\"read\",\"label\":\"Read record\",\"operation\":\"record.read\"}],\"entityType\":\"FormDefinition\",\"fields\":[{\"id\":\"formId\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"cascadeLayer\",\"label\":\"Cascade layer\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse forms\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "4800e03ada075d1455f1c8513f22e259ed57d0b412ccd95cae2c1fcc33ec1322"
+  },
+  {
+    "name": "seed:platform.list.workflows",
+    "body": {
+      "key": "platform.list.workflows",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Workflows",
+      "parameters": {
+        "entityType": "WorkflowDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.workflows\",\"parameters\":{\"entityType\":\"WorkflowDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Workflows\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "4b10585f7c2fadf232951ee74933416fae59ed01b067040402518b41dd0158c6"
+  },
+  {
+    "name": "seed:platform.health.workflows",
+    "body": {
+      "key": "platform.health.workflows",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Workflow health",
+      "parameters": {
+        "entityType": "WorkflowDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.workflows\",\"parameters\":{\"entityType\":\"WorkflowDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Workflow health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "794ca2f06b24e1228262e26c6238a565cfb5d1c202eb03db31dd083588a28261"
+  },
+  {
+    "name": "seed:platform.browse.workflows",
+    "body": {
+      "key": "platform.browse.workflows",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse workflows",
+      "parameters": {
+        "entityType": "WorkflowDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.workflows\",\"parameters\":{\"entityType\":\"WorkflowDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse workflows\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "cbdf0d6c46da0a23fd1dc383dc5a53c12c91026665299ff0e731e4f8bd5cbed8"
+  },
+  {
+    "name": "seed:platform.list.standards",
+    "body": {
+      "key": "platform.list.standards",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Standards",
+      "parameters": {
+        "entityType": "StandardsCatalog",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.standards\",\"parameters\":{\"entityType\":\"StandardsCatalog\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Standards\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "b94d001a3fd35056655e874b4743458cb2d18533d2bb62733dd8800554e28aef"
+  },
+  {
+    "name": "seed:platform.health.standards",
+    "body": {
+      "key": "platform.health.standards",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Standards health",
+      "parameters": {
+        "entityType": "StandardsCatalog",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.standards\",\"parameters\":{\"entityType\":\"StandardsCatalog\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Standards health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "adc8bca0189f25f180104a55e4404281dad8f9ca7d2a5dad18ae7dc79abcaff1"
+  },
+  {
+    "name": "seed:platform.browse.standards",
+    "body": {
+      "key": "platform.browse.standards",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse standards",
+      "parameters": {
+        "entityType": "StandardsCatalog",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.standards\",\"parameters\":{\"entityType\":\"StandardsCatalog\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse standards\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "23436d4c99f267508d4aa63a0a8ee79ac90cdbe8a71510d7327c927399228720"
+  },
+  {
+    "name": "seed:platform.list.defaults",
+    "body": {
+      "key": "platform.list.defaults",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Defaults",
+      "parameters": {
+        "entityType": "CascadeDefaults",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.defaults\",\"parameters\":{\"entityType\":\"CascadeDefaults\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Defaults\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "fc43f2078321129ec11390641eb1d041e4ab016399e196edcda801d1b7ec3578"
+  },
+  {
+    "name": "seed:platform.health.defaults",
+    "body": {
+      "key": "platform.health.defaults",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Defaults health",
+      "parameters": {
+        "entityType": "CascadeDefaults",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.defaults\",\"parameters\":{\"entityType\":\"CascadeDefaults\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Defaults health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "9db735a151ed9c9a8a0e6c7e8cad39ad55cc163db371f87ac42eaba83508e234"
+  },
+  {
+    "name": "seed:platform.browse.defaults",
+    "body": {
+      "key": "platform.browse.defaults",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse defaults",
+      "parameters": {
+        "entityType": "CascadeDefaults",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.defaults\",\"parameters\":{\"entityType\":\"CascadeDefaults\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse defaults\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "1d92ae3941ad6858d142501fe38bd5ea94bb9da73bd559def6459d17ed6b14cc"
+  },
+  {
+    "name": "seed:platform.list.terminology",
+    "body": {
+      "key": "platform.list.terminology",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Terminology",
+      "parameters": {
+        "entityType": "TerminologyOverride",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.terminology\",\"parameters\":{\"entityType\":\"TerminologyOverride\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Terminology\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "37295796e37a9f13125fea820f0c7ebb9114a93a798abd48a691ed79f2e0b9e7"
+  },
+  {
+    "name": "seed:platform.health.terminology",
+    "body": {
+      "key": "platform.health.terminology",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Terminology health",
+      "parameters": {
+        "entityType": "TerminologyOverride",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.terminology\",\"parameters\":{\"entityType\":\"TerminologyOverride\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Terminology health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "feda0799662f16a6a3fb26bd0d97c8e164bbe8e61cfb9a555d0fa174cf88f9d3"
+  },
+  {
+    "name": "seed:platform.browse.terminology",
+    "body": {
+      "key": "platform.browse.terminology",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse terminology",
+      "parameters": {
+        "entityType": "TerminologyOverride",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.terminology\",\"parameters\":{\"entityType\":\"TerminologyOverride\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse terminology\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "9e319c2913c85016c08d914ccdaec07d1c5309a9018313aa57811cadd13d45b5"
+  },
+  {
+    "name": "seed:platform.list.documents",
+    "body": {
+      "key": "platform.list.documents",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Documents",
+      "parameters": {
+        "entityType": "TemplateDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.documents\",\"parameters\":{\"entityType\":\"TemplateDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Documents\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "f9832986ab88ecb81b63d977d43032e8a811e5d0ca078a92e6d0ffeac2f76a6a"
+  },
+  {
+    "name": "seed:platform.health.documents",
+    "body": {
+      "key": "platform.health.documents",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Document health",
+      "parameters": {
+        "entityType": "TemplateDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.documents\",\"parameters\":{\"entityType\":\"TemplateDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Document health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "c1b9392a8d83b3b02bc8ac0a2ba0cabd7337b694c8a3db2559a4beb19ec383b5"
+  },
+  {
+    "name": "seed:platform.browse.documents",
+    "body": {
+      "key": "platform.browse.documents",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse documents",
+      "parameters": {
+        "entityType": "TemplateDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.documents\",\"parameters\":{\"entityType\":\"TemplateDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse documents\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "be9fc1e19ecd98593ef39606fa5f5884a021ed32f3408761e56b8794998e76b4"
+  },
+  {
+    "name": "seed:platform.list.taxonomies",
+    "body": {
+      "key": "platform.list.taxonomies",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Taxonomies",
+      "parameters": {
+        "entityType": "TaxonomyDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.taxonomies\",\"parameters\":{\"entityType\":\"TaxonomyDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Taxonomies\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "646a678bc5af48ddf68b253c1943afb6334b7abce18471760375a91bf5542eaa"
+  },
+  {
+    "name": "seed:platform.health.taxonomies",
+    "body": {
+      "key": "platform.health.taxonomies",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Taxonomy health",
+      "parameters": {
+        "entityType": "TaxonomyDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.taxonomies\",\"parameters\":{\"entityType\":\"TaxonomyDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Taxonomy health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "56b300cfebd4c80e98818120e0d75b8f40987b1cf628470f23482569179b1007"
+  },
+  {
+    "name": "seed:platform.browse.taxonomies",
+    "body": {
+      "key": "platform.browse.taxonomies",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse taxonomies",
+      "parameters": {
+        "entityType": "TaxonomyDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.taxonomies\",\"parameters\":{\"entityType\":\"TaxonomyDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse taxonomies\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "bc03c4b4b4a428d191faf729c9785ea23ff7024f8e2fa64b2be9da0ddf0b3efc"
+  },
+  {
+    "name": "seed:platform.list.reports",
+    "body": {
+      "key": "platform.list.reports",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Reports",
+      "parameters": {
+        "entityType": "ReportDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.reports\",\"parameters\":{\"entityType\":\"ReportDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Reports\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "6e8c1fe68578e9b66042dc6aed262a2772b9c3086ad7894be543f02a177af462"
+  },
+  {
+    "name": "seed:platform.health.reports",
+    "body": {
+      "key": "platform.health.reports",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Report health",
+      "parameters": {
+        "entityType": "ReportDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.reports\",\"parameters\":{\"entityType\":\"ReportDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Report health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "2fbd3dc0eb2aa3ef29344a53495ec285d13735aa63050ec59f5c9708a84d02e4"
+  },
+  {
+    "name": "seed:platform.browse.reports",
+    "body": {
+      "key": "platform.browse.reports",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse reports",
+      "parameters": {
+        "entityType": "ReportDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.reports\",\"parameters\":{\"entityType\":\"ReportDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse reports\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "53ec4ffbf67743658e43234173b09bb3b4fce0ba8c7653f7b6fc1cdba17dddfb"
+  },
+  {
+    "name": "seed:platform.list.data-exchanges",
+    "body": {
+      "key": "platform.list.data-exchanges",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Data exchanges",
+      "parameters": {
+        "entityType": "DataExchangeDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.data-exchanges\",\"parameters\":{\"entityType\":\"DataExchangeDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Data exchanges\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "3a189b4fbf8f5f8e0dc3fbde14129b64d27f6a5fbf843f2c529b14ee27f67e59"
+  },
+  {
+    "name": "seed:platform.health.data-exchanges",
+    "body": {
+      "key": "platform.health.data-exchanges",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Data exchange health",
+      "parameters": {
+        "entityType": "DataExchangeDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.data-exchanges\",\"parameters\":{\"entityType\":\"DataExchangeDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Data exchange health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "3ed0c14321850c41cfea784c8210d2aec364f28033b67412957a60f60e250477"
+  },
+  {
+    "name": "seed:platform.browse.data-exchanges",
+    "body": {
+      "key": "platform.browse.data-exchanges",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse data exchanges",
+      "parameters": {
+        "entityType": "DataExchangeDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.data-exchanges\",\"parameters\":{\"entityType\":\"DataExchangeDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse data exchanges\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "83e7a3e00a3a63e12efd22c1b40ae01c9d74a38c40b22bff6bda17b60c295e68"
+  },
+  {
+    "name": "seed:platform.list.standing-rules",
+    "body": {
+      "key": "platform.list.standing-rules",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Standing rules",
+      "parameters": {
+        "entityType": "StandingRuleDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.standing-rules\",\"parameters\":{\"entityType\":\"StandingRuleDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Standing rules\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "fd7c427e240fd50940df684ee6c786f7b9939654e8ef4bcf8807ee3606bd67b5"
+  },
+  {
+    "name": "seed:platform.health.standing-rules",
+    "body": {
+      "key": "platform.health.standing-rules",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Standing rule health",
+      "parameters": {
+        "entityType": "StandingRuleDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.standing-rules\",\"parameters\":{\"entityType\":\"StandingRuleDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Standing rule health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "d3d0d8811a837b1cfc4ba5e3ecf9472475f0129df489f4123244f974ecbe8769"
+  },
+  {
+    "name": "seed:platform.browse.standing-rules",
+    "body": {
+      "key": "platform.browse.standing-rules",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse standing rules",
+      "parameters": {
+        "entityType": "StandingRuleDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.standing-rules\",\"parameters\":{\"entityType\":\"StandingRuleDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse standing rules\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "0d89a0d3ade06c2e9d7c9338029f19e120c5605e738ec2528f10d27fd3de1799"
+  },
+  {
+    "name": "seed:platform.list.schedules",
+    "body": {
+      "key": "platform.list.schedules",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Schedules",
+      "parameters": {
+        "entityType": "ScheduleDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.schedules\",\"parameters\":{\"entityType\":\"ScheduleDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Schedules\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "b8d0e912234c15c91b8be9bd5106abc5df90a43df0ffec6b4292f0002033cde5"
+  },
+  {
+    "name": "seed:platform.health.schedules",
+    "body": {
+      "key": "platform.health.schedules",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Schedule health",
+      "parameters": {
+        "entityType": "ScheduleDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.schedules\",\"parameters\":{\"entityType\":\"ScheduleDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Schedule health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "7bb9ce3b1975d9627e8bd268a52ca03000fb685b214a278e067d685bf6f4c56b"
+  },
+  {
+    "name": "seed:platform.browse.schedules",
+    "body": {
+      "key": "platform.browse.schedules",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse schedules",
+      "parameters": {
+        "entityType": "ScheduleDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.schedules\",\"parameters\":{\"entityType\":\"ScheduleDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse schedules\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "35c1c0175919523bc2263f433ae60edc9e76f48b373928ae05a69ec26fa32bf9"
+  },
+  {
+    "name": "seed:platform.list.views",
+    "body": {
+      "key": "platform.list.views",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Views",
+      "parameters": {
+        "entityType": "ViewDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.list.views\",\"parameters\":{\"entityType\":\"ViewDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Views\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "7a9dfa57c9eb242efccb0ac1b56a7452b6bdd19b08e469f6d4b23e057aab4bc2"
+  },
+  {
+    "name": "seed:platform.health.views",
+    "body": {
+      "key": "platform.health.views",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "View health",
+      "parameters": {
+        "entityType": "ViewDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.health.views\",\"parameters\":{\"entityType\":\"ViewDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"View health\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "05b44ba0c154900b51e42724a7fec7a790555914ce91ba12787f0812cbedcd23"
+  },
+  {
+    "name": "seed:platform.browse.views",
+    "body": {
+      "key": "platform.browse.views",
+      "version": "1.0.0",
+      "tenant": "bootstrap",
+      "schemaVersion": 1,
+      "viewKind": "layout.table",
+      "title": "Browse views",
+      "parameters": {
+        "entityType": "ViewDefinition",
+        "fields": [
+          {
+            "id": "id",
+            "label": "Key"
+          },
+          {
+            "id": "title",
+            "label": "Title"
+          },
+          {
+            "id": "version",
+            "label": "Version"
+          },
+          {
+            "id": "status",
+            "label": "Status"
+          }
+        ]
+      }
+    },
+    "canonical": "{\"key\":\"platform.browse.views\",\"parameters\":{\"entityType\":\"ViewDefinition\",\"fields\":[{\"id\":\"id\",\"label\":\"Key\"},{\"id\":\"title\",\"label\":\"Title\"},{\"id\":\"version\",\"label\":\"Version\"},{\"id\":\"status\",\"label\":\"Status\"}]},\"schemaVersion\":1,\"tenant\":\"bootstrap\",\"title\":\"Browse views\",\"version\":\"1.0.0\",\"viewKind\":\"layout.table\"}",
+    "digest": "23b43b492821f7f704688cc6e089d04e5a1387257a80ecedc8c89c1dfc02b00b"
+  },
+  {
+    "name": "seed:platform.role.administrator",
+    "body": {
+      "role": "administrator",
+      "displayName": "Administrator"
+    },
+    "canonical": "{\"displayName\":\"Administrator\",\"role\":\"administrator\"}",
+    "digest": "aba9e55c366795f422431d434807e601df031c857ad8d39b4409c249f0c7731b"
+  },
+  {
+    "name": "seed:platform.role.auditor",
+    "body": {
+      "role": "auditor",
+      "displayName": "Auditor"
+    },
+    "canonical": "{\"displayName\":\"Auditor\",\"role\":\"auditor\"}",
+    "digest": "02baf56af4c6ede2cd27c7a1d16d511e506ea113b11b12bf6ccb36c12bc51f73"
+  },
+  {
+    "name": "seed:platform.binding.catalogue-read",
+    "body": {
+      "operation": "catalogue:read",
+      "scope": "/",
+      "offeredRoles": [
+        "sys.platform-roles/administrator"
+      ]
+    },
+    "canonical": "{\"offeredRoles\":[\"sys.platform-roles/administrator\"],\"operation\":\"catalogue:read\",\"scope\":\"/\"}",
+    "digest": "b3e68ceb05e2b84b834f7e6fe603fb744843f22af5cc7432025741a067ec41dc"
+  },
+  {
+    "name": "seed:platform.binding.records-read",
+    "body": {
+      "operation": "records:read",
+      "scope": "/",
+      "offeredRoles": [
+        "sys.platform-roles/administrator"
+      ]
+    },
+    "canonical": "{\"offeredRoles\":[\"sys.platform-roles/administrator\"],\"operation\":\"records:read\",\"scope\":\"/\"}",
+    "digest": "3e9bf7640c4f05ad0e6f1b55730568f035cd300650bb64a230b2999495dadbbe"
+  },
+  {
+    "name": "seed:platform.binding.audit-read",
+    "body": {
+      "operation": "audit:read",
+      "scope": "/",
+      "offeredRoles": [
+        "sys.platform-roles/auditor"
+      ]
+    },
+    "canonical": "{\"offeredRoles\":[\"sys.platform-roles/auditor\"],\"operation\":\"audit:read\",\"scope\":\"/\"}",
+    "digest": "e0406d5f49fa2be2847707647c6abe520b22da156ad21f096b7f5e60b2a0e693"
+  },
+  {
+    "name": "seed:platform.detail.form",
+    "body": {
+      "catalogueFieldSource": {
+        "capabilityId": "forms.catalogue-field-source",
+        "coordinateSchemaVersion": 1,
+        "sourceMappingSchemaVersion": 1,
+        "sourceKind": "FormDefinition",
+        "fields": [
+          {
+            "fieldId": "formId",
+            "source": "catalogue.entry.formId"
+          },
+          {
+            "fieldId": "title",
+            "source": "catalogue.entry.title"
+          },
+          {
+            "fieldId": "version",
+            "source": "catalogue.entry.version"
+          },
+          {
+            "fieldId": "cascadeLayer",
+            "source": "catalogue.entry.cascadeLayer"
+          }
+        ]
+      },
+      "overlay": {
+        "title": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Form details"
+          }
+        },
+        "fields": {
+          "formId": {
+            "label": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Form ID"
+              }
+            },
+            "controlHint": "text",
+            "readOnly": true,
+            "piiSensitivity": "None"
+          },
+          "title": {
+            "label": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Title"
+              }
+            },
+            "controlHint": "text",
+            "readOnly": true,
+            "piiSensitivity": "None"
+          },
+          "version": {
+            "label": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Version"
+              }
+            },
+            "controlHint": "text",
+            "readOnly": true,
+            "piiSensitivity": "None"
+          },
+          "cascadeLayer": {
+            "label": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Cascade layer"
+              }
+            },
+            "controlHint": "text",
+            "readOnly": true,
+            "piiSensitivity": "None"
+          }
+        },
+        "sections": [
+          {
+            "id": "details",
+            "title": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Details"
+              }
+            },
+            "fields": [
+              "formId",
+              "title",
+              "version",
+              "cascadeLayer"
+            ]
+          }
+        ],
+        "rules": []
+      },
+      "fieldsMeta": {
+        "formId": {
+          "type": "text",
+          "required": false
+        },
+        "title": {
+          "type": "text",
+          "required": false
+        },
+        "version": {
+          "type": "text",
+          "required": false
+        },
+        "cascadeLayer": {
+          "type": "text",
+          "required": false
+        }
+      }
+    },
+    "canonical": "{\"catalogueFieldSource\":{\"capabilityId\":\"forms.catalogue-field-source\",\"coordinateSchemaVersion\":1,\"fields\":[{\"fieldId\":\"formId\",\"source\":\"catalogue.entry.formId\"},{\"fieldId\":\"title\",\"source\":\"catalogue.entry.title\"},{\"fieldId\":\"version\",\"source\":\"catalogue.entry.version\"},{\"fieldId\":\"cascadeLayer\",\"source\":\"catalogue.entry.cascadeLayer\"}],\"sourceKind\":\"FormDefinition\",\"sourceMappingSchemaVersion\":1},\"fieldsMeta\":{\"cascadeLayer\":{\"required\":false,\"type\":\"text\"},\"formId\":{\"required\":false,\"type\":\"text\"},\"title\":{\"required\":false,\"type\":\"text\"},\"version\":{\"required\":false,\"type\":\"text\"}},\"overlay\":{\"fields\":{\"cascadeLayer\":{\"controlHint\":\"text\",\"label\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Cascade layer\"}},\"piiSensitivity\":\"None\",\"readOnly\":true},\"formId\":{\"controlHint\":\"text\",\"label\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Form ID\"}},\"piiSensitivity\":\"None\",\"readOnly\":true},\"title\":{\"controlHint\":\"text\",\"label\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Title\"}},\"piiSensitivity\":\"None\",\"readOnly\":true},\"version\":{\"controlHint\":\"text\",\"label\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Version\"}},\"piiSensitivity\":\"None\",\"readOnly\":true}},\"rules\":[],\"sections\":[{\"fields\":[\"formId\",\"title\",\"version\",\"cascadeLayer\"],\"id\":\"details\",\"title\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Details\"}}}],\"title\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Form details\"}}}}",
+    "digest": "c60e6cbdbc5357551b7d6217c5264eda68eb3efda19f1eaf419ddab485cdd493"
+  },
+  {
+    "name": "seed:platform.pack.author",
+    "body": {
+      "overlay": {
+        "title": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Author a domain pack"
+          }
+        },
+        "description": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Enter a pack export document containing a record type and its bound form, then validate it."
+          }
+        },
+        "fields": {
+          "packJson": {
+            "label": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Pack document"
+              }
+            },
+            "controlHint": "textarea",
+            "piiSensitivity": "None"
+          }
+        },
+        "sections": [
+          {
+            "id": "document",
+            "title": {
+              "defaultLocale": "en",
+              "values": {
+                "en": "Pack"
+              }
+            },
+            "fields": [
+              "packJson"
+            ]
+          }
+        ],
+        "rules": []
+      },
+      "fieldsMeta": {
+        "packJson": {
+          "type": "textarea",
+          "required": true
+        }
+      }
+    },
+    "canonical": "{\"fieldsMeta\":{\"packJson\":{\"required\":true,\"type\":\"textarea\"}},\"overlay\":{\"description\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Enter a pack export document containing a record type and its bound form, then validate it.\"}},\"fields\":{\"packJson\":{\"controlHint\":\"textarea\",\"label\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Pack document\"}},\"piiSensitivity\":\"None\"}},\"rules\":[],\"sections\":[{\"fields\":[\"packJson\"],\"id\":\"document\",\"title\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Pack\"}}}],\"title\":{\"defaultLocale\":\"en\",\"values\":{\"en\":\"Author a domain pack\"}}}}",
+    "digest": "8113af637bfb66b286eb04dc8fe1bdaac122e068f82a57861144250781ed5e13"
+  },
+  {
+    "name": "seed:platform.defaults.pack-author",
+    "body": {
+      "schemaVersion": 1,
+      "title": "Pack author change tracking",
+      "defaults": [
+        {
+          "recordType": "platform.pack.author",
+          "trackChanges": true
+        }
+      ]
+    },
+    "canonical": "{\"defaults\":[{\"recordType\":\"platform.pack.author\",\"trackChanges\":true}],\"schemaVersion\":1,\"title\":\"Pack author change tracking\"}",
+    "digest": "593443a9f0db4ccc2e88779a5bcd73f6c4176e9ff1e7c3231acfe854f09a0940"
+  }
+]

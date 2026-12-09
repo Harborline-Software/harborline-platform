@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeCatalogueSnapshot, digestCatalogueSnapshot } from '../dist/catalogue-snapshot.js'
+import { encodeCatalogueSnapshot, digestCatalogueSnapshot, catalogueSnapshotDefinition } from '../dist/catalogue-snapshot.js'
 const cases = JSON.parse(readFileSync(new URL('../../../../../conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json', import.meta.url), 'utf8'))
 for (const fixture of cases) {
   test(`T-615 ADR-0212 ADR-0213 closure-v1 ${fixture.name}`, async () => {
@@ -16,3 +16,15 @@ for (const fixture of cases) {
     }
   })
 }
+const bodies = JSON.parse(readFileSync(new URL('../../../../../conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json', import.meta.url), 'utf8'))
+for (const fixture of bodies) {
+  test(`T-615 ADR-0214 Q66 Q67 seed body ${fixture.name}`, async () => {
+    const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', fixture.body)
+    assert.equal(tuple.digest, fixture.digest)
+    assert.equal(tuple.version, 'seed-sha256:' + fixture.digest)
+    assert.equal((await catalogueSnapshotDefinition('FormDefinition', 'seed', fixture.body, 'publication-id')).version, 'publication-id')
+  })
+}
+test('T-615 ADR-0214 Q66 Q67 refuses unsupported seed numbers', async () => {
+  await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', { value: 0.1 }), { message: 'catalogue-snapshot-unsupported-number' })
+})

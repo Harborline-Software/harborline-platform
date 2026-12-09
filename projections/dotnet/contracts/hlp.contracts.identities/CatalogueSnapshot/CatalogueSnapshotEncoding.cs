@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace Harborline.Contracts.CatalogueSnapshot;
 
@@ -43,6 +44,44 @@ public static class CatalogueSnapshotEncoding
     /// <summary>Returns the lowercase hexadecimal SHA-256 digest of the encoded closure.</summary>
     public static string Digest(IEnumerable<CatalogueSnapshotTuple> tuples, IReadOnlySet<string> validKinds) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Encode(tuples, validKinds))));
+
+    /// <summary>Builds a tuple from a definition body and its optional published identity.</summary>
+    public static CatalogueSnapshotTuple Definition(string kind, string id, JsonElement body, string? publishedVersion = null)
+    {
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(CanonicalBody(body))));
+        if (publishedVersion is not null && string.IsNullOrWhiteSpace(publishedVersion))
+            throw new ArgumentException("catalogue-snapshot-invalid-version", nameof(publishedVersion));
+        return new(kind, id, publishedVersion ?? "seed-sha256:" + digest, digest);
+    }
+
+    private static string CanonicalBody(JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var properties = value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal).ToArray();
+                if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length)
+                    throw new JsonException("catalogue-snapshot-duplicate-member");
+                return "{" + string.Join(",", properties.Select(p => Quote(p.Name) + ":" + CanonicalBody(p.Value))) + "}";
+            case JsonValueKind.Array: return "[" + string.Join(",", value.EnumerateArray().Select(CanonicalBody)) + "]";
+            case JsonValueKind.String: return Quote(value.GetString()!);
+            case JsonValueKind.True: return "true";
+            case JsonValueKind.False: return "false";
+            case JsonValueKind.Null: return "null";
+            case JsonValueKind.Number:
+                if (!value.TryGetDecimal(out var number) || decimal.Truncate(number) != number || number < -9007199254740991m || number > 9007199254740991m)
+                    throw new JsonException("catalogue-snapshot-unsupported-number");
+                return decimal.Truncate(number).ToString("0", CultureInfo.InvariantCulture);
+            default: throw new JsonException("catalogue-snapshot-invalid-body");
+        }
+    }
+
+    private static string Quote(string value)
+    {
+        var builder = new StringBuilder();
+        AppendString(builder, value);
+        return builder.ToString();
+    }
 
     private static void AppendString(StringBuilder output, string value)
     {
