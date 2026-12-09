@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Harborline.Blocks.Calendar.Models;
 using Harborline.Foundation.Assets.Common;
+using Harborline.Kernel.Core;
 
 namespace Harborline.Blocks.Calendar.Services;
 
@@ -17,7 +18,7 @@ namespace Harborline.Blocks.Calendar.Services;
 /// path in tests — a saved series re-loads with its occurrence-level edits intact — and matches the
 /// fleet financial-master in-memory pattern (composite <c>(TenantId, Id)</c> keying).
 /// </remarks>
-public sealed class InMemoryCalendarEventStore : ICalendarEventStore
+public sealed class InMemoryCalendarEventStore : ICalendarEventStore, ICalendarOccupancyCommit
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.General);
 
@@ -27,25 +28,36 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore
 
     // (tenant, resource) → capacity epoch. Every write or removal that occupies a resource moves its
     // epoch; SaveIfCapacityUnchangedAsync compares and writes under _gate, so the compare-and-set is
-    // one step. The lock's ceiling is this process, which is also where all of this store's data
-    // lives — the durable implementation does the same thing with a conditional UPDATE.
+    // one step. The gate's ceiling is this process, which is also where all of this store's data
+    // lives — the durable implementation does the same thing with a conditional UPDATE. It is a
+    // semaphore, not a monitor, because an occupancy commit holds it across the joined store's commit.
     private readonly Dictionary<(string Tenant, string Resource), long> _epochs = new();
-    private readonly object _gate = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // Tenant → what each occupancy commit published with its events, in commit order. Written under _gate.
+    private readonly Dictionary<string, List<CalendarOccupancyEvidence>> _evidence = new();
+
+    // The gate can be held across an occupancy commit's awaited joined commit, so every waiter awaits it and honours its token.
+    private async Task<T> LockedAsync<T>(Func<T> body, CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try { return body(); }
+        finally { _gate.Release(); }
+    }
 
     /// <inheritdoc />
     public Task SaveAsync(CalendarEvent calendarEvent, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
-        lock (_gate) Write(calendarEvent);
-        return Task.CompletedTask;
+        var (snapshot, json) = Serialized([calendarEvent])[0];
+        return LockedAsync(() => { Put(snapshot, json); return true; }, ct);
     }
 
     /// <inheritdoc />
     public Task<long> GetCapacityEpochAsync(TenantId tenantId, ParticipantRef resource, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(resource);
-        lock (_gate)
-            return Task.FromResult(_epochs.GetValueOrDefault((tenantId.Value, EpochKey(resource))));
+        return LockedAsync(() => _epochs.GetValueOrDefault((tenantId.Value, EpochKey(resource))), ct);
     }
 
     /// <inheritdoc />
@@ -54,14 +66,15 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore
     {
         ArgumentNullException.ThrowIfNull(calendarEvent);
         ArgumentNullException.ThrowIfNull(resource);
-        lock (_gate)
+        var (snapshot, json) = Serialized([calendarEvent])[0];
+        return LockedAsync(() =>
         {
-            var key = (calendarEvent.TenantId.Value, EpochKey(resource));
+            var key = (snapshot.TenantId.Value, EpochKey(resource));
             if (_epochs.GetValueOrDefault(key) != expectedEpoch)
-                return Task.FromResult(false);
-            Write(calendarEvent);
-            return Task.FromResult(true);
-        }
+                return false;
+            Put(snapshot, json);
+            return true;
+        }, ct);
     }
 
     /// <inheritdoc />
@@ -75,21 +88,122 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore
         ArgumentNullException.ThrowIfNull(expectedEpochs);
         if (calendarEvents.Any(e => e.TenantId != tenantId))
             throw new ArgumentException("Every event must belong to the claiming tenant.", nameof(calendarEvents));
-        lock (_gate)
+        var rows = Serialized(calendarEvents);
+        return LockedAsync(() =>
         {
             // Every epoch is compared before anything is written, under the one gate: the set commits
             // whole or not at all.
-            if (expectedEpochs.Any(e => _epochs.GetValueOrDefault((tenantId.Value, EpochKey(e.Key))) != e.Value))
-                return Task.FromResult(false);
-            foreach (var calendarEvent in calendarEvents) Write(calendarEvent);
-            return Task.FromResult(true);
+            if (EpochMoved(tenantId, expectedEpochs))
+                return false;
+            foreach (var (calendarEvent, json) in rows) Put(calendarEvent, json);
+            return true;
+        }, ct);
+    }
+
+    /// <inheritdoc />
+    public ICalendarOccupancyTransaction Begin(
+        TenantId tenantId,
+        IReadOnlyList<CalendarEvent> calendarEvents,
+        IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
+    {
+        if (string.IsNullOrWhiteSpace(tenantId.Value)) throw new ArgumentException("A tenant is required.", nameof(tenantId));
+        ArgumentNullException.ThrowIfNull(calendarEvents);
+        ArgumentNullException.ThrowIfNull(expectedEpochs);
+        if (calendarEvents.Any(e => e.TenantId != tenantId))
+            throw new ArgumentException("Every event must belong to the claiming tenant.", nameof(calendarEvents));
+        return new OccupancyTransaction(this, tenantId, [.. calendarEvents],
+            new Dictionary<ParticipantRef, long>(expectedEpochs));
+    }
+
+    /// <summary>What each occupancy commit published for <paramref name="tenantId"/>, in commit order.</summary>
+    public Task<IReadOnlyList<CalendarOccupancyEvidence>> OccupancyEvidenceAsync(TenantId tenantId, CancellationToken ct = default)
+        => LockedAsync<IReadOnlyList<CalendarOccupancyEvidence>>(() =>
+            _evidence.TryGetValue(tenantId.Value, out var list) ? [.. list] : [], ct);
+
+    /// <summary>True when any expected epoch no longer matches. Call under <c>_gate</c>.</summary>
+    private bool EpochMoved(TenantId tenantId, IReadOnlyDictionary<ParticipantRef, long> expectedEpochs)
+        => expectedEpochs.Any(e => _epochs.GetValueOrDefault((tenantId.Value, EpochKey(e.Key))) != e.Value);
+
+    /// <summary>
+    /// One staged claim. Staging only records what the kernel hands it; the gate is taken once, in
+    /// <see cref="CommitAsync{TResult}"/>, around the compare, the joined commit and the write.
+    /// </summary>
+    private sealed class OccupancyTransaction(
+        InMemoryCalendarEventStore store,
+        TenantId tenantId,
+        IReadOnlyList<CalendarEvent> events,
+        IReadOnlyDictionary<ParticipantRef, long> expectedEpochs) : ICalendarOccupancyTransaction
+    {
+        private KernelOperationIdentity? _operation;
+        private KernelAuditEvidence? _audit;
+        private bool _recordStaged;
+        private int _committed;
+
+        public ValueTask StageOperationAsync(KernelOperationIdentity operation, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(operation);
+            _operation = operation;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask StageRecordAsync(IReadOnlyList<CalendarEvent> record, CancellationToken cancellationToken = default)
+        {
+            // The kernel stages exactly the events this transaction was opened with.
+            ArgumentNullException.ThrowIfNull(record);
+            if (!record.SequenceEqual(events))
+                throw new ArgumentException("The staged events are not the ones this transaction was opened with.", nameof(record));
+            _recordStaged = true;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask StageAuditAsync(KernelAuditEvidence audit, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(audit);
+            _audit = audit;
+            return ValueTask.CompletedTask;
+        }
+
+        public async ValueTask<TResult> CommitAsync<TResult>(
+            Func<CancellationToken, ValueTask<OccupancyCommit<TResult>>> commit,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(commit);
+            if (_operation is not { } operation || _audit is not { } audit || !_recordStaged)
+                throw new InvalidOperationException("An occupancy transaction commits only after its operation, events and audit are staged.");
+            if (Interlocked.Exchange(ref _committed, 1) != 0)
+                throw new InvalidOperationException("An occupancy transaction commits once.");
+
+            // Everything that can fail runs before the enclosing commit: once it returns Created, publishing is only
+            // dictionary assignments, so the record can never be durable without its occupancy (ADR-0195 decision 3).
+            var rows = Serialized(events);
+            var evidence = new CalendarOccupancyEvidence(operation, audit, [.. events.Select(e => e.Id.Value)]);
+            await store._gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                if (store.EpochMoved(tenantId, expectedEpochs))
+                    throw new CapacityEpochMovedException();
+                var result = await commit(ct).ConfigureAwait(false);
+                if (!result.Publish)
+                    return result.Result;
+                foreach (var (calendarEvent, json) in rows) store.Put(calendarEvent, json);
+                if (!store._evidence.TryGetValue(tenantId.Value, out var list))
+                    store._evidence[tenantId.Value] = list = [];
+                list.Add(evidence);
+                return result.Result;
+            }
+            finally
+            {
+                store._gate.Release();
+            }
         }
     }
 
-    /// <summary>Serialize into the store and move the epoch of every resource the event occupies. Call under <c>_gate</c>.</summary>
-    private void Write(CalendarEvent calendarEvent)
+    private static (CalendarEvent Event, string Json)[] Serialized(IEnumerable<CalendarEvent> calendarEvents)
+        => [.. calendarEvents.Select(e => CalendarEventSnapshot.FromEntity(e)).Select(snapshot => (snapshot.ToEntity(), JsonSerializer.Serialize(snapshot, JsonOptions)))];
+
+    /// <summary>Store an already serialized event and move the epoch of every resource it occupies. Call under <c>_gate</c>.</summary>
+    private void Put(CalendarEvent calendarEvent, string json)
     {
-        var json = JsonSerializer.Serialize(CalendarEventSnapshot.FromEntity(calendarEvent), JsonOptions);
         _store[(calendarEvent.TenantId.Value, calendarEvent.Id.Value)] = json;
         BumpEpochs(calendarEvent);
     }
@@ -118,42 +232,48 @@ public sealed class InMemoryCalendarEventStore : ICalendarEventStore
 
     private static string EpochKey(ParticipantRef resource) => $"{resource.Kind}:{resource.Value}";
 
+    // Reads take the gate too. An occupancy commit holds it from before the joined store's commit until its own events
+    // are written, so a read that starts after the joined record published waits for the occupancy: both views share
+    // the one publication boundary (ADR-0195), and no reader sees the record without its occupancy.
+
     /// <inheritdoc />
-    public Task<CalendarEvent?> GetAsync(TenantId tenantId, CalendarEventId id, CancellationToken ct = default)
+    public async Task<CalendarEvent?> GetAsync(TenantId tenantId, CalendarEventId id, CancellationToken ct = default)
     {
-        if (_store.TryGetValue((tenantId.Value, id.Value), out var json))
-        {
-            var snapshot = JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)
-                ?? throw new InvalidOperationException($"Corrupt snapshot for calendar event {id}.");
-            return Task.FromResult<CalendarEvent?>(snapshot.ToEntity());
-        }
-        return Task.FromResult<CalendarEvent?>(null);
+        string? json;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try { _store.TryGetValue((tenantId.Value, id.Value), out json); }
+        finally { _gate.Release(); }
+        if (json is null) return null;
+        var snapshot = JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)
+            ?? throw new InvalidOperationException($"Corrupt snapshot for calendar event {id}.");
+        return snapshot.ToEntity();
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<CalendarEvent>> ListAsync(TenantId tenantId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CalendarEvent>> ListAsync(TenantId tenantId, CancellationToken ct = default)
     {
         var tenant = tenantId.Value;
-        var events = _store
-            .Where(kvp => kvp.Key.Tenant == tenant)
-            .Select(kvp => JsonSerializer.Deserialize<CalendarEventSnapshot>(kvp.Value, JsonOptions)!.ToEntity())
+        List<string> rows;
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try { rows = [.. _store.Where(kvp => kvp.Key.Tenant == tenant).Select(kvp => kvp.Value)]; }
+        finally { _gate.Release(); }
+        return [.. rows
+            .Select(json => JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)!.ToEntity())
             .OrderBy(e => e.Start)
-            .ThenBy(e => e.Id.Value)
-            .ToList();
-        return Task.FromResult<IReadOnlyList<CalendarEvent>>(events);
+            .ThenBy(e => e.Id.Value)];
     }
 
     /// <inheritdoc />
     public Task<bool> RemoveAsync(TenantId tenantId, CalendarEventId id, CancellationToken ct = default)
     {
-        lock (_gate)
+        return LockedAsync(() =>
         {
             if (!_store.TryRemove((tenantId.Value, id.Value), out var json))
-                return Task.FromResult(false);
+                return false;
             // A release frees capacity, so it moves the epoch too: a claim that read capacity before
             // the release must re-read rather than commit against the stale count.
             BumpEpochs(JsonSerializer.Deserialize<CalendarEventSnapshot>(json, JsonOptions)!.ToEntity());
-            return Task.FromResult(true);
-        }
+            return true;
+        }, ct);
     }
 }
