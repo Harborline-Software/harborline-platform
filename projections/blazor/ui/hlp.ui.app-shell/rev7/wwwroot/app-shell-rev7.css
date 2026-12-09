@@ -131,29 +131,22 @@
 
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-dock {
   flex: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(min(100%, var(--hl-end-dock-primary-size, 480px)), 1fr);
+  grid-auto-columns: minmax(min(100%, 301px), 1fr);
+  grid-template-rows: minmax(min-content, 1fr) minmax(min-content, 1fr);
   min-block-size: 0;
-  overflow-x: auto;
-}
-.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-stack {
-  display: flex;
-  flex-direction: column;
-  flex: 1 0 min(100%, 300px);
-  min-inline-size: 0;
-  overflow-y: auto;
-}
-.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-stack:first-child {
-  flex-basis: min(100%, var(--hl-end-dock-primary-size, 480px));
-}
-.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-stack + .hl-app-shell__end-dock-stack {
-  border-inline-start: 1px solid var(--hl-border);
+  overflow: auto;
 }
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel {
   display: flex;
-  flex: 1 0 0px;
   flex-direction: column;
+  min-inline-size: 0;
 }
-.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel + .hl-app-shell__end-dock-panel {
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel:not([data-end-dock-column="1"]) {
+  border-inline-start: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel[data-end-dock-row="2"] {
   border-block-start: 1px solid var(--hl-border);
 }
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-heading {

@@ -109,39 +109,35 @@
                 {
                     @if (!EffectiveEndPanelOverlay)
                     {
-                        @Split(AppShellRev7ResizablePane.EndPanel, DockWidth?.Width ?? PanelWidth)
+                        @Split(AppShellRev7ResizablePane.EndPanel, DockWidth?.Primary ?? PanelWidth)
                     }
                     <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EffectiveEndPanelOverlay ? "true" : null)">
                         @if (OpenEndPanels is { } panels)
                         {
-                            var byId = panels.ToDictionary(panel => panel.Id);
-                            var stacks = AppShellRev7Layout.ResolveEndDock(
-                                panels.Select(panel => new AppShellRev7OpenPanel(panel.Id, panel.MinHeight)).ToArray(), double.PositiveInfinity);
                             <div class="hl-app-shell__end-dock" style="@FormattableString.Invariant($"--hl-end-dock-primary-size:{DockWidth!.Value.Primary}px")">
-                                @foreach (var stack in stacks)
+                                @for (var i = 0; i < panels.Count; i++)
                                 {
-                                    <div @key="stack.Panels[0]" class="hl-app-shell__end-dock-stack" data-end-dock-stack="">
-                                        @foreach (var id in stack.Panels)
+                                    var panel = panels[i];
+                                    var column = i / 2 + 1;
+                                    var row = i % 2 + 1;
+                                    var gridRow = row == 1 && i == panels.Count - 1 ? "1 / 3" : row == 1 ? "1" : "2";
+                                    <section @key="panel.Id" class="hl-app-shell__end-dock-panel" aria-label="@panel.Title" data-end-dock-panel="@panel.Id"
+                                             data-end-dock-column="@column" data-end-dock-row="@row"
+                                             style="@FormattableString.Invariant($"grid-column:{column};grid-row:{gridRow};min-block-size:{panel.MinHeight}px")">
+                                        <header class="hl-app-shell__end-dock-heading">
+                                            <h2>@panel.Title</h2>
+                                            @panel.Toolbar
+                                            @if (OnCloseEndPanel.HasDelegate)
+                                            {
+                                                <button type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
+                                            }
+                                        </header>
+                                        <div class="hl-app-shell__end-dock-body">@panel.Body</div>
+                                        @if (panel.Footer is not null)
                                         {
-                                            var panel = byId[id];
-                                            <section @key="id" class="hl-app-shell__end-dock-panel" aria-label="@panel.Title" data-end-dock-panel="@id"
-                                                     style="@FormattableString.Invariant($"min-block-size:{panel.MinHeight}px")">
-                                                <header class="hl-app-shell__end-dock-heading">
-                                                    <h2>@panel.Title</h2>
-                                                    @panel.Toolbar
-                                                    @if (OnCloseEndPanel.HasDelegate)
-                                                    {
-                                                        <button type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(id)">×</button>
-                                                    }
-                                                </header>
-                                                <div class="hl-app-shell__end-dock-body">@panel.Body</div>
-                                                @if (panel.Footer is not null)
-                                                {
-                                                    <footer>@panel.Footer</footer>
-                                                }
-                                            </section>
+                                            <footer>@panel.Footer</footer>
                                         }
-                                    </div>
+                                    </section>
                                 }
                             </div>
                         }
@@ -479,9 +475,7 @@
     {
         if (change.Size is { } size)
         {
-            var extra = pane == AppShellRev7ResizablePane.EndPanel ? DockWidth?.Extra ?? 0 : 0;
-            await OnPaneResize.InvokeAsync(new AppShellRev7PaneResize(pane,
-                extra > 0 ? Math.Max(AppShellRev7Layout.EndPanelMinWidthPx, size - extra) : size));
+            await OnPaneResize.InvokeAsync(new AppShellRev7PaneResize(pane, size));
         }
         if (change.RailLabels is { } labels && labels != RailLabels) await RailLabelsChanged.InvokeAsync(labels);
     }

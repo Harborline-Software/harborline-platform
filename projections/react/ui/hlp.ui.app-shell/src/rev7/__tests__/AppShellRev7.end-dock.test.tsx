@@ -11,14 +11,14 @@ it('mounts the admitted End panels in order without evicting them and reports a 
   const onCloseEndPanel = vi.fn()
   const view = (count: number) => <AppShellRev7 shellId="dock-test" openEndPanels={panels.slice(0, count)} onCloseEndPanel={onCloseEndPanel} />
   const { container, rerender } = render(view(1))
-  const stackIds = () => [...container.querySelectorAll('[data-end-dock-stack]')].map(stack =>
-    [...stack.querySelectorAll('[data-end-dock-panel]')].map(panel => panel.getAttribute('data-end-dock-panel')))
+  const positions = () => [...container.querySelectorAll<HTMLElement>('[data-end-dock-panel]')].map(panel =>
+    [panel.dataset.endDockPanel, panel.style.gridColumn, panel.style.gridRow])
   const ids = fixture.endDock.declaredPanels.map(panel => panel.id)
-  expect(stackIds()).toEqual([[ids[0]]])
+  expect(positions()).toEqual([[ids[0], '1', '1 / 3']])
   rerender(view(2))
-  expect(stackIds()).toEqual([[ids[0], ids[1]]])
+  expect(positions()).toEqual([[ids[0], '1', '1'], [ids[1], '1', '2']])
   rerender(view(3))
-  expect(stackIds()).toEqual([[ids[0], ids[1]], [ids[2]]])
+  expect(positions()).toEqual([[ids[0], '1', '1'], [ids[1], '1', '2'], [ids[2], '2', '1 / 3']])
   const panel = within(container).getByRole('region', { name: `Panel ${ids[2]}` })
   expect(within(panel).getByRole('heading', { name: `Panel ${ids[2]}` })).toBeTruthy()
   expect(within(panel).getByRole('button', { name: `Tool ${ids[2]}` })).toBeTruthy()
@@ -27,4 +27,39 @@ it('mounts the admitted End panels in order without evicting them and reports a 
   expect(onCloseEndPanel).toHaveBeenCalledExactlyOnceWith(ids[2])
   rerender(view(0))
   expect(container.querySelector('[data-pane="end-panel"]')).toBeNull()
+})
+
+it('preserves both surviving editors when an earlier panel closes and the next pane is regrouped', () => {
+  const panels = ['a', 'b', 'c'].map(id => ({ id, title: id, minHeight: 90, body: <input aria-label={`Draft ${id}`} /> }))
+  const shell = (list: typeof panels) => <AppShellRev7 shellId="dock-editors" openEndPanels={list} />
+  const { getByLabelText, rerender } = render(shell(panels))
+  const b = getByLabelText('Draft b')
+  const c = getByLabelText('Draft c')
+  fireEvent.change(b, { target: { value: 'kept B' } })
+  fireEvent.change(c, { target: { value: 'kept C' } })
+  rerender(shell(panels.slice(1)))
+  expect(getByLabelText('Draft b')).toBe(b)
+  expect(getByLabelText('Draft c')).toBe(c)
+  expect(b).toHaveValue('kept B')
+  expect(c).toHaveValue('kept C')
+})
+
+it('resizes the primary rather than the derived or capped total dock width', () => {
+  const panels = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, title: id, minHeight: 90, body: id }))
+  const onPaneResize = vi.fn()
+  const shell = (count: number, width: number) => <AppShellRev7 shellId="dock-resize"
+    openEndPanels={panels.slice(0, count)} panelWidth={width} onPaneResize={onPaneResize} />
+  const { rerender, getByRole } = render(shell(3, 540))
+  const handle = getByRole('separator', { name: 'Resize the end panel' })
+  fireEvent.keyDown(handle, { key: 'Enter' })
+  fireEvent.doubleClick(handle)
+  rerender(shell(5, 480))
+  fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 120 })
+  fireEvent.pointerMove(handle, { pointerId: 1, clientX: 120 })
+  fireEvent.pointerUp(handle, { pointerId: 1, clientX: 120 })
+  fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+  expect(onPaneResize.mock.calls).toEqual([
+    ['end-panel', 480], ['end-panel', 480], ['end-panel', 480], ['end-panel', 496],
+  ])
+  expect(handle).toHaveAttribute('aria-valuenow', '480')
 })

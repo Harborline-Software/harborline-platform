@@ -72,8 +72,9 @@ public sealed class AppShellRev7EndDockTests
             .Add(shell => shell.OpenEndPanels, panels[..1])
             .Add(shell => shell.OnCloseEndPanel, id => closed.Add(id)));
 
-        string[][] StackIds() => cut.FindAll("[data-end-dock-stack]").Select(stack =>
-            stack.QuerySelectorAll("[data-end-dock-panel]").Select(panel => panel.GetAttribute("data-end-dock-panel")!).ToArray()).ToArray();
+        string[][] StackIds() => cut.FindAll("[data-end-dock-panel]")
+            .GroupBy(panel => panel.GetAttribute("data-end-dock-column"))
+            .Select(column => column.Select(panel => panel.GetAttribute("data-end-dock-panel")!).ToArray()).ToArray();
         Assert.Equal<string[][]>([[panels[0].Id]], StackIds());
         cut.Render(parameters => parameters.Add(shell => shell.OpenEndPanels, panels[..2]));
         Assert.Equal<string[][]>([[panels[0].Id, panels[1].Id]], StackIds());
@@ -87,6 +88,43 @@ public sealed class AppShellRev7EndDockTests
         Assert.Equal(panels[2].Id, Assert.Single(closed));
         cut.Render(parameters => parameters.Add(shell => shell.OpenEndPanels, []));
         Assert.Empty(cut.FindAll("[data-pane='end-panel']"));
+    }
+
+    // Probe lifetime independently of DOM wrappers. A still-open panel owns its body state;
+    // removing its neighbor or reordering the list must not dispose and recreate that body.
+    public sealed class PanelBody : ComponentBase, IDisposable
+    {
+        [Parameter] public string PanelId { get; set; } = "";
+        public bool Disposed { get; private set; }
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void Removing_a_preceding_panel_and_reordering_keep_the_surviving_body_instances()
+    {
+        using var context = new BunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        var panels = new[] { "a", "b", "c" }.Select(id =>
+            new AppShellRev7EndPanelContent(id, id, 100, body =>
+            {
+                body.OpenComponent<PanelBody>(0);
+                body.AddComponentParameter(1, nameof(PanelBody.PanelId), id);
+                body.CloseComponent();
+            })).ToArray();
+        var cut = context.Render<HarborlineAppShellRev7>(p => p.Add(shell => shell.ShellId, "dock-state")
+            .Add(shell => shell.OpenEndPanels, panels));
+        var original = cut.FindComponents<PanelBody>().ToDictionary(body => body.Instance.PanelId, body => body.Instance);
+        foreach (var next in new[] { panels[1..], new[] { panels[2], panels[1] } })
+        {
+            cut.Render(p => p.Add(shell => shell.OpenEndPanels, next));
+            Assert.Equal(next.Select(panel => panel.Id), cut.FindAll("[data-end-dock-panel]").Select(panel => panel.GetAttribute("data-end-dock-panel")));
+            foreach (var body in cut.FindComponents<PanelBody>())
+            {
+                Assert.Same(original[body.Instance.PanelId], body.Instance);
+                Assert.False(body.Instance.Disposed);
+            }
+        }
+        Assert.True(original["a"].Disposed);
     }
 
     [Fact]

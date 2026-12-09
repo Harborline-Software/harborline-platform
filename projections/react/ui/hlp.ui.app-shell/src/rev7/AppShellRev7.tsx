@@ -314,10 +314,7 @@ export function AppShellRev7({
         railLabels={railLabels}
         apply={change => {
           if (!change) return
-          if (change.size !== undefined) {
-            const extra = pane === 'end-panel' ? dockWidth?.extra ?? 0 : 0
-            onPaneResize(pane, extra ? Math.max(REV7_SHELL_BUDGETS.endPanelMinWidthPx, change.size - extra) : change.size)
-          }
+          if (change.size !== undefined) onPaneResize(pane, change.size)
           if (change.railLabels !== undefined && change.railLabels !== railLabels) onRailLabelsChange?.(change.railLabels)
         }}
       />
@@ -397,7 +394,7 @@ export function AppShellRev7({
                 <div>{endSidebar}</div>
               </div>
             ) : null}
-            {hasEndPanel && !panelOverlays ? split('end-panel', dockWidth?.width ?? panelWidth) : null}
+            {hasEndPanel && !panelOverlays ? split('end-panel', dockWidth?.primary ?? panelWidth) : null}
             {hasEndPanel ? (
               <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={panelOverlays ? 'true' : undefined}>
                 {openEndPanels === undefined ? endPanel : <EndDock panels={openEndPanels} primaryWidth={dockWidth!.primary} onClose={onCloseEndPanel ? id => {
@@ -423,29 +420,28 @@ export function AppShellRev7({
 
 function EndDock({ panels, primaryWidth, onClose }: { panels: readonly AppShellRev7EndPanel[]; primaryWidth: number; onClose?: (id: string) => void }) {
   const byId = new Map(panels.map(panel => [panel.id, panel]))
-  // CSS gives each panel an equal share subject to its minimum and scrolls an overfull stack.
   const stacks = resolveRev7EndDock(panels, Infinity)
   return (
-    <div className="hl-app-shell__end-dock" style={{ "--hl-end-dock-primary-size": `${primaryWidth}px` } as CSSProperties}>
-      {stacks.map(stack => (
-        <div className="hl-app-shell__end-dock-stack" key={stack.panels[0]} data-end-dock-stack="">
-          {stack.panels.map(id => {
-            const panel = byId.get(id)!
-            return (
-              <section className="hl-app-shell__end-dock-panel" key={id} aria-label={panel.title} data-end-dock-panel={id}
-                style={{ minBlockSize: panel.minHeight }}>
-                <header className="hl-app-shell__end-dock-heading">
-                  <h2>{panel.title}</h2>
-                  {panel.toolbar}
-                  {onClose ? <button type="button" data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
-                </header>
-                <div className="hl-app-shell__end-dock-body">{panel.body}</div>
-                {present(panel.footer) ? <footer>{panel.footer}</footer> : null}
-              </section>
-            )
-          })}
-        </div>
-      ))}
+    <div className="hl-app-shell__end-dock" style={{
+      '--hl-end-dock-primary-size': `${primaryWidth}px`,
+    } as CSSProperties}>
+      {stacks.flatMap((stack, col) => stack.panels.map((id, row) => {
+        const panel = byId.get(id)!
+        // Only placement changes when a close regroups panels. The keyed editor itself stays mounted.
+        return (
+          <section className="hl-app-shell__end-dock-panel" key={id} aria-label={panel.title} data-end-dock-panel={id}
+            data-end-dock-column={col + 1} data-end-dock-row={row + 1}
+            style={{ gridColumn: col + 1, gridRow: stack.panels.length === 1 ? '1 / 3' : row + 1, minBlockSize: panel.minHeight }}>
+            <header className="hl-app-shell__end-dock-heading">
+              <h2>{panel.title}</h2>
+              {panel.toolbar}
+              {onClose ? <button type="button" data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
+            </header>
+            <div className="hl-app-shell__end-dock-body">{panel.body}</div>
+            {present(panel.footer) ? <footer>{panel.footer}</footer> : null}
+          </section>
+        )
+      }))}
     </div>
   )
 }
