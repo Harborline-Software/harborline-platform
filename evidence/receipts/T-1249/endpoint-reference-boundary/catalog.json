@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "harborline-platform",
+  "status": "PASS",
+  "counts": {
+    "modules": 130,
+    "projections": 229,
+    "artifacts": 40,
+    "sourceFiles": 5456,
+    "packableManifests": 40,
+    "distributionAuthorizedManifests": 0,
+    "galleryApplications": 2,
+    "galleryScenarios": 548
+  },
+  "checks": {
+    "duplicateArtifacts": 0,
+    "undeclaredArtifacts": 0,
+    "moduleCycles": 0,
+    "prohibitedPaths": 0,
+    "legacyOrSiblingSourceDependencies": 0,
+    "configuredRemotes": 1,
+    "localCloneRemotes": 0,
+    "packageIdentityAuthorityChanged": false,
+    "distributionAuthority": null,
+    "publishableGalleryArtifacts": 0,
+    "contributionConfigDependencyViolations": 0,
+    "packageIdentityAuthority": "harborline-converged-identity"
+  },
+  "errors": []
+}

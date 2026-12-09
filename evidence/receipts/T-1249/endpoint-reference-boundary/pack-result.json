@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS",
+  "dotnetSdk": "11.0.100",
+  "sourceCheckoutUsedByConsumers": false,
+  "artifactRoot": "artifacts/packages",
+  "fixtures": [
+    {
+      "id": "platform-dotnet-package-group",
+      "status": "PASS",
+      "packages": [
+        {
+          "id": "Harborline.Blocks.ActivityTimeline",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "7447319b3c2f24ba07aa3844d0a19752c2874711fbd9c1efd0cbe16a349edf12"
+        },
+        {
+          "id": "Harborline.Blocks.Aggregates",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "23b94d2f24fd60721778ab6641ff27d9811442d25558960897bc0a97ae42ddc1"
+        },
+        {
+          "id": "Harborline.Blocks.BuilderDefinitions",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "8efd8e6d0c5a581b23743753f9cf21f5d4dfd6b2b197d65d2e73500bf4b704c9"
+        },
+        {
+          "id": "Harborline.Blocks.Calendar",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "53b344ed4971f6b474e4769b83c5005775d44e4ea20f112d3fc77bb06bc23c1d"
+        },
+        {
+          "id": "Harborline.Blocks.EntityViews",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "ce0625d9d9fd0e823ad167f33820d616786c80f8d70fcd6bf62dfa81e2133115"
+        },
+        {
+          "id": "Harborline.Blocks.InspectionReview",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "b31ee79fb2a23dcfbaec805aa2352c636a7519c4547f8b510812144ea6a2fb9d"
+        },
+        {
+          "id": "Harborline.Blocks.MeasureCatalogue",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "11d5a77478c2520400c74e8580e33852a8eb5a20e405615e3d8beee92c5c4748"
+        },
+        {
+          "id": "Harborline.Blocks.Reports",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "68e68344a104d58c654fc117df5f4ad4d33f8dce78cabff467cad36443b022fe"
+        },
+        {
+          "id": "Harborline.Blocks.Scheduling",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "8db0fcf5fd3532b31b3e262a866ccd747bda5775cfab9fa5765dfba33d0a2659"
+        },
+        {
+          "id": "Harborline.Blocks.Workflow",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "6346d34f8a05f547c4e1126bf47bd0948e4e917806d8032fdeba998e30cb6a88"
+        },
+        {
+          "id": "Harborline.Blocks.Workflow.Interpreter",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "609aef984f9548d857efcb83791a8562808a7acabc563646db3df175e7778ddf"
+        },
+        {
+          "id": "Harborline.Contracts",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "7b8914687a59494cb51807502b8e7e9aba02fb437969bc1367fa630b5298c847"
+        },
+        {
+          "id": "Harborline.Foundation",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "0935eaca7f55f73367aa10a777754a81cdbd67a93f70fb3d2b568a71ed0f36e4"
+        },
+        {
+          "id": "Harborline.Foundation.Authorization",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "483bd02c74722eed3fd2b0bc9d9ed507289cc7b910650da1e7634624a26a50e9"
+        },
+        {
+          "id": "Harborline.Foundation.ContentStore",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "0a9cc6d86aa7ebbdb9b2d8bcff76b17266bba4bc8bf8f9ad1960104c45811d77"
+        },
+        {
+          "id": "Harborline.Foundation.DataExchange",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "afa816f0565f61731a29b5bcc839e31a3fb682e154f5fe7afc24f76cb6f08112"
+        },
+        {
+          "id": "Harborline.Foundation.Definitions",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "0362c1333ec1261558c9d7d11aa0ad779f978eac3dd0e9b6ce2ed749391d33c0"
+        },
+        {
+          "id": "Harborline.Foundation.Documents",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "26a7a03236a17f6a73f0946c3a6a8e968562c4f000bb864e6d2dc4d0d10edaf1"
+        },
+        {
+          "id": "Harborline.Foundation.ExecutionRuntime",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "c2c22712fab72e301841399cb2a5ab7bb83823c280ba44aa4438e72a0077063c"
+        },
+        {
+          "id": "Harborline.Foundation.FieldRuntime",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "d763781715fabd28a25fb3b07bb583ee750f40649f9978f1638bbfb06cbfa3c7"
+        },
+        {
+          "id": "Harborline.Foundation.Forms",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "4c9c162ca663a1dab7e60ad92fc5f7fa10d4e20bc478ecec9a157dcc2cc1ed93"
+        },
+        {
+          "id": "Harborline.Foundation.Forms.Engine",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "f563313f69be19b0ee7da8e14b7a0cf50432ec2a44afc85a69891f25854e033f"
+        },
+        {
+          "id": "Harborline.Foundation.MultiTenancy",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "7784d004fd8819cfa050acca8f9f2d8ddea91e84e5299f284aef92a10f2626ba"
+        },
+        {
+          "id": "Harborline.Foundation.RuleAuthoring",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "96a1537a26961bf93d2df80f2c26586e9926d6623689dee147ffb76294ce7e46"
+        },
+        {
+          "id": "Harborline.Foundation.RuleEngine",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "603d32f2b85f18bab353f0247b21152cbdec96baa43b7708b371866e22281430"
+        },
+        {
+          "id": "Harborline.Foundation.Scheduling",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "dd691dbc48f4e15f8d8d8af31ab7bcffbac810e9ada4a4367e1cca1cf8ecac8d"
+        },
+        {
+          "id": "Harborline.Foundation.Session",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "d67ed647e95886b025ae2b8e89713b06ecfa389932b00e023145477075e5d02b"
+        },
+        {
+          "id": "Harborline.Foundation.Taxonomy",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "f10a3dd483b24ab9c3d9a45437e03d62402236b739bfad0d140e8574c2bd765d"
+        },
+        {
+          "id": "Harborline.Kernel.Core",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "012041f6a8ea698697a62ac209baccc6297b007b946abbcb952d909244d2c530"
+        },
+        {
+          "id": "Harborline.Kernel.SchemaValidation",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "4c348d72fb36c1a5c8414e6f99098b17ada6d80a200bd9dcd8ac872c6800c4ad"
+        },
+        {
+          "id": "Harborline.Kernel.WorkItems",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "fb4d3992883515980d861eb836769e02842aa4d099d03ff660dd148357ca0c34"
+        },
+        {
+          "id": "Harborline.UIAdapters.Blazor",
+          "version": "0.0.0-alpha.0.hc14a45e01b1e",
+          "sha256": "3b2b2bf0c4a6213b496e7dc142deff2983c3805542702d050edb0d636233f356"
+        }
+      ]
+    }
+  ]
+}

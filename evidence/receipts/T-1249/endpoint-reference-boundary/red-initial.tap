@@ -1,0 +1,96 @@
+✖ browser package reference is refused with the root and dependency (118.642034ms)
+✖ engine direct project reference is refused (75.869146ms)
+✖ transitive project path to an endpoint is refused (74.94963ms)
+✖ server composition and non-endpoint libraries remain allowed (85.539562ms)
+✖ an unresolved project reference is reported as unexamined (79.423002ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 0
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 552.536997
+
+✖ failing tests:
+
+test at tooling/tests/endpoint-reference-boundary.test.mjs:23:1
+✖ browser package reference is refused with the root and dependency (118.642034ms)
+  TypeError [Error]: Cannot read properties of undefined (reading '0')
+      at TestContext.<anonymous> (file:///private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/macbook-t1249-work/platform/tooling/tests/endpoint-reference-boundary.test.mjs:26:41)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+
+test at tooling/tests/endpoint-reference-boundary.test.mjs:29:1
+✖ engine direct project reference is refused (75.869146ms)
+  TypeError [Error]: Cannot read properties of undefined (reading '0')
+      at TestContext.<anonymous> (file:///private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/macbook-t1249-work/platform/tooling/tests/endpoint-reference-boundary.test.mjs:32:41)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+
+test at tooling/tests/endpoint-reference-boundary.test.mjs:35:1
+✖ transitive project path to an endpoint is refused (74.94963ms)
+  TypeError [Error]: Cannot read properties of undefined (reading '0')
+      at TestContext.<anonymous> (file:///private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/macbook-t1249-work/platform/tooling/tests/endpoint-reference-boundary.test.mjs:38:41)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tooling/tests/endpoint-reference-boundary.test.mjs:41:1
+✖ server composition and non-endpoint libraries remain allowed (85.539562ms)
+  AssertionError [ERR_ASSERTION]: node:internal/modules/cjs/loader:1568
+    throw err;
+    ^
+  
+  Error: Cannot find module '/private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/macbook-t1249-work/platform/tooling/check-endpoint-reference-boundary.mjs'
+      at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
+      at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
+      at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
+      at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
+      at Module._load (node:internal/modules/cjs/loader:1341:5)
+      at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+      at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+      at node:internal/main/run_main_module:33:47 {
+    code: 'MODULE_NOT_FOUND',
+    requireStack: []
+  }
+  
+  Node.js v24.22.2
+  
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/macbook-t1249-work/platform/tooling/tests/endpoint-reference-boundary.test.mjs:43:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tooling/tests/endpoint-reference-boundary.test.mjs:47:1
+✖ an unresolved project reference is reported as unexamined (79.423002ms)
+  TypeError [Error]: Cannot read properties of undefined (reading '0')
+      at TestContext.<anonymous> (file:///private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/macbook-t1249-work/platform/tooling/tests/endpoint-reference-boundary.test.mjs:50:37)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
