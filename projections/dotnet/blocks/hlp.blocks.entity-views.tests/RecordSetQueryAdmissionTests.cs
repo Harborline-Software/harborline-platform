@@ -29,4 +29,21 @@ public sealed class RecordSetQueryAdmissionTests
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
         Assert.Contains(error.Refusals, r => r.Code == ViewDefinitionCodes.FieldUnknown && r.Pointer == "/projection/0/field");
     }
+    [Theory]
+    [InlineData(ViewSortDirection.Ascending)]
+    [InlineData(ViewSortDirection.Descending)]
+    public async Task ADR0208_Decisions1And9_DeclaredOrderFieldPublishes(ViewSortDirection direction)
+    {
+        var catalogue = new RecordSetDefinitionCatalogue(Store());
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [], [], [new("title", direction)]), "1.0.0", 0, "draft");
+        Assert.Equal(DefinitionStatus.Published, (await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish")).Status);
+    }
+    [Fact]
+    public async Task ADR0208_Decisions1And9_UnknownOrderFieldRefuses()
+    {
+        var catalogue = new RecordSetDefinitionCatalogue(Store());
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [], [], [new("missing", ViewSortDirection.Ascending)]), "1.0.0", 0, "draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
+        Assert.Contains(error.Refusals, r => r.Code == ViewDefinitionCodes.FieldUnknown && r.Pointer == "/order/0/field");
+    }
 }

@@ -54,9 +54,9 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         }
         if (definition.ResultLimit is <= 0)
             return [new("record_set.result_limit_invalid", "/resultLimit")];
-        if ((definition.Source.Trait is not null && definition.Projection.Count != 0)
+        if ((definition.Source.Trait is not null && (definition.Projection.Count != 0 || definition.Order.Count != 0))
             || definition.Projection.Any(projection => projection.RecordType is not null)
-            || definition.Traversals.Count != 0 || definition.Order.Count != 0)
+            || definition.Traversals.Count != 0)
             return [new("record_set.admission_incomplete", "/")];
         return [];
     };
@@ -70,10 +70,11 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             var source = head(new(document.Key.Tenant, DefinitionKind.Records, definition.Source.RecordType!));
             if (source is null)
                 throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.source_unresolved", "/source/recordType")]);
-            if (definition.Projection.Count != 0)
+            if (definition.Projection.Count != 0 || definition.Order.Count != 0)
             {
                 var fields = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(source.Document.BodyJson)).Fields;
-                var refusals = ViewDefinitionCatalogue.UnknownFields(fields.Select(field => field.FieldKey), definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field")));
+                var refusals = ViewDefinitionCatalogue.UnknownFields(fields.Select(field => field.FieldKey), definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
+                    .Concat(definition.Order.Select((item, index) => (item.Field, $"/order/{index}/field"))));
                 if (refusals.Count != 0) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, refusals);
             }
         }
