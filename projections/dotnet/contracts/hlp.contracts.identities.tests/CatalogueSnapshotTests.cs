@@ -87,4 +87,53 @@ public sealed class CatalogueSnapshotTests
             }
         }
     }
+    [Theory]
+    [InlineData("install")]
+    [InlineData("upgrade")]
+    [InlineData("removal")]
+    [InlineData("local-publication")]
+    public void T615_ADR0212_decision6_acceptance10_receipt_carries_operation_tenant_identity_and_digest_and_refuses_edits(string operation)
+    {
+        var receipt = new ActivationReceipt(operation, "tenant-a", "operation-1", new string('a', 64));
+        var document = ActivationReceiptDocument.Export(receipt);
+        using var json = JsonDocument.Parse(document);
+        Assert.Equal(operation, json.RootElement.GetProperty("operation").GetString());
+        Assert.Equal("tenant-a", json.RootElement.GetProperty("tenant").GetString());
+        Assert.Equal("operation-1", json.RootElement.GetProperty("operationId").GetString());
+        Assert.Equal(new string('a', 64), json.RootElement.GetProperty("closureDigest").GetString());
+        Assert.Equal(receipt, ActivationReceiptDocument.Parse(document).Receipt);
+        var tampered = System.Text.Encoding.UTF8.GetString(document).Replace("tenant-a", "tenant-b", StringComparison.Ordinal);
+        Assert.Equal("activation-receipt-digest-mismatch", ActivationReceiptDocument.Parse(System.Text.Encoding.UTF8.GetBytes(tampered)).RefusalCode);
+    }
+
+    [Fact]
+    public void T615_ADR0212_decision6_acceptance13_operations_with_same_closure_have_distinct_receipts()
+    {
+        var first = new ActivationReceipt("install", "tenant-a", "operation-1", new string('a', 64));
+        var second = first with { OperationId = "operation-2" };
+        Assert.Equal(first.ClosureDigest, second.ClosureDigest);
+        Assert.NotEqual(ActivationReceiptDocument.Export(first), ActivationReceiptDocument.Export(second));
+    }
+    [Fact]
+    public void T615_ADR0211_decision9_acceptance14_module_spec_declares_reader_confidentiality()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        string? path = null;
+        while (directory is not null && path is null)
+        {
+            var candidate = Path.Combine(directory.FullName, "specs", "modules", "contracts", "hlp.contracts.catalogue-snapshot", "interface.yaml");
+            if (File.Exists(candidate)) path = candidate;
+            directory = directory.Parent;
+        }
+        Assert.NotNull(path);
+        using var spec = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Contains(spec.RootElement.GetProperty("invariants").EnumerateArray(), entry => entry.GetString() == "The closure digest and activation receipts are confidential to readers unless separately authorized (ADR-0211 decision 9; ADR-0212 decisions 5 and 6).");
+    }
+
+    [Fact]
+    public void T615_ADR0211_decision10_acceptance15_receipt_codec_exposes_no_deletion_or_expiry_operation()
+    {
+        var operations = typeof(ActivationReceiptDocument).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static).Select(method => method.Name).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "Export", "Parse" }, operations);
+    }
 }
