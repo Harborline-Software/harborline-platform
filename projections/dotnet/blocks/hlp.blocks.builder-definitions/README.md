@@ -897,3 +897,5 @@ This is an additive producer library, with no host enablement/cutover, accepted-
 temporal adoption, broad queries/paging, historical grants, retention/legal hold, offline policy,
 cross-process/power-loss durability or full T-617/M11 qualification. T-616 literal defaults remain
 outside this implementation slice.
+
+`DefinitionKind.RecordSets` (17) reserves a distinct namespace for record sets. The in-memory store requires both a catalogue admission and dependency derivation when admitting it. The record set catalogue and its checks are not yet supplied.
