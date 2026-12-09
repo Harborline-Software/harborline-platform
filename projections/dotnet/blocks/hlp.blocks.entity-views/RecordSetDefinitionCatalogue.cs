@@ -18,7 +18,9 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     {
         RecordSetDefinition definition;
         try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
-        catch (JsonException) { return [new("record_set.body_invalid", "")]; }
+        catch (JsonException error) { return error.Path == "$.resultLimit"
+            ? [new("record_set.result_limit_invalid", "/resultLimit")]
+            : [new("record_set.body_invalid", "")]; }
         if (definition.Tenant != document.Key.Tenant || definition.Id != document.Key.DefinitionId)
             return [new("definition.catalogue_mismatch", "/")];
         if (phase != DefinitionAdmissionPhase.Publish) return [];
@@ -40,8 +42,9 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             try { _ = NamedReferences.Bind(PredicateConsumer.ViewFilter, pin, closure ?? new PinnedClosure([], [])); }
             catch (NamedReferenceException refusal) { return [new(refusal.Code, "/filter")]; }
         }
-        if (definition.Projection.Count != 0 || definition.Traversals.Count != 0 || definition.Order.Count != 0
-            || definition.ResultLimit is not null || definition.AllowOrderOverride is not null)
+        if (definition.ResultLimit is <= 0)
+            return [new("record_set.result_limit_invalid", "/resultLimit")];
+        if (definition.Projection.Count != 0 || definition.Traversals.Count != 0 || definition.Order.Count != 0)
             return [new("record_set.admission_incomplete", "/")];
         return [];
     };
