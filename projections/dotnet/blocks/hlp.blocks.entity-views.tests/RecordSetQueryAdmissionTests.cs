@@ -1,6 +1,8 @@
 using Harborline.Blocks.BuilderDefinitions;
 using Harborline.Foundation.Definitions;
 using Xunit;
+using Harborline.Kernel.SchemaValidation.Records;
+using System.Text;
 
 namespace Harborline.Blocks.EntityViews.Tests;
 
@@ -45,5 +47,49 @@ public sealed class RecordSetQueryAdmissionTests
         await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [], [], [new("missing", ViewSortDirection.Ascending)]), "1.0.0", 0, "draft");
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
         Assert.Contains(error.Refusals, r => r.Code == ViewDefinitionCodes.FieldUnknown && r.Pointer == "/order/0/field");
+    }
+    private static void PublishReference(InMemoryVersionedDefinitionStore store, string type, string target)
+    {
+        var body = new RecordTypeDocument(new("tenant-a", "operations", new(1, 0)), type, type,
+            [new("link", "Link", Reference: new(target, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block))]);
+        var key = new DefinitionKey("tenant-a", DefinitionKind.Records, type);
+        store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(body))), 0, "seed-" + type).AsTask().GetAwaiter().GetResult();
+        store.PublishAsync(key, "1.0.0", 1, "publish-" + type).AsTask().GetAwaiter().GetResult();
+    }
+    [Theory]
+    [InlineData("forward")]
+    [InlineData("backward")]
+    public async Task ADR0208_Decision5_DeclaredReferenceTraversalPublishes(string direction)
+    {
+        var store = Store();
+        PublishReference(store, "referrer", "orders");
+        var source = direction == "forward" ? "referrer" : "orders";
+        var traversal = new RecordSetTraversal(direction, "link", direction == "backward" ? "referrer" : null);
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(source), [], [traversal], []), "1.0.0", 0, "draft");
+        Assert.Equal(DefinitionStatus.Published, (await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish")).Status);
+    }
+    [Theory]
+    [InlineData("forward")]
+    [InlineData("backward")]
+    public async Task ADR0208_Decision5_NonReferenceTraversalRefuses(string direction)
+    {
+        var store = Store(); PublishReference(store, "referrer", "orders");
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [], [new(direction, "missing", direction == "backward" ? "referrer" : null)], []), "1.0.0", 0, "draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.traversal_invalid" && r.Pointer == "/traversals/0/field");
+    }
+    [Fact]
+    public async Task ADR0210_Decision2_ADR0208_Decisions4And5And9_InstallAdmitsCheckedTypeQuery()
+    {
+        var store = Store(); PublishReference(store, "referrer", "orders");
+        var source = await store.ResolvePublishedAsync(new(new("tenant-a", DefinitionKind.Records, "referrer"), "1.0.0"));
+        var body = RecordSetDefinitionJson.Serialize(new("tenant-a", "set", "Set", new("referrer"), [new("link")], [new("forward", "link")], [new("link", ViewSortDirection.Ascending)]));
+        var entry = new RecordSetInstallEntry("set", "1.0.0", body);
+        var digest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(body)));
+        var result = RecordSetInstallAdmission.Check("tenant-a", [new("set", "1.0.0", digest)], [entry], [source!]);
+        Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
+        Assert.Empty(result.Refusals);
     }
 }

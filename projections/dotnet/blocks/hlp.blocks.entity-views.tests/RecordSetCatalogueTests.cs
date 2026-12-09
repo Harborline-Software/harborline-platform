@@ -60,7 +60,7 @@ public sealed class RecordSetCatalogueTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies },
             null, new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
         var catalogue = new RecordSetDefinitionCatalogue(store);
-        var definition = new RecordSetDefinition("a", "set", "Set", new("orders"), [], [new("forward", "unverified")], []);
+        var definition = new RecordSetDefinition("a", "set", "Set", new("orders"), [], [new("sideways", "unverified")], []);
         await catalogue.SaveDraftAsync(definition, "1.0.0", 0, "draft");
         var exception = await Assert.ThrowsAsync<DefinitionRefusalException>(async () =>
             await catalogue.PublishAsync("a", "set", "1.0.0", 1, "publish"));

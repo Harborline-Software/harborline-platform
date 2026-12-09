@@ -2,6 +2,7 @@ using System.Text.Json;
 using Harborline.Blocks.BuilderDefinitions;
 using Harborline.Foundation.Definitions;
 using Harborline.Foundation.RuleEngine.References;
+using Harborline.Kernel.SchemaValidation.Records;
 
 namespace Harborline.Blocks.EntityViews;
 
@@ -56,7 +57,10 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             return [new("record_set.result_limit_invalid", "/resultLimit")];
         if ((definition.Source.Trait is not null && (definition.Projection.Count != 0 || definition.Order.Count != 0))
             || definition.Projection.Any(projection => projection.RecordType is not null)
-            || definition.Traversals.Count != 0)
+            || (definition.Source.Trait is not null && definition.Traversals.Count != 0)
+            || definition.Traversals.Any(t => (t.Direction != "forward" && t.Direction != "backward")
+                || (t.Direction == "forward" && t.ReferringType is not null)
+                || (t.Direction == "backward" && string.IsNullOrWhiteSpace(t.ReferringType))))
             return [new("record_set.admission_incomplete", "/")];
         return [];
     };
@@ -76,6 +80,17 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
                 var refusals = ViewDefinitionCatalogue.UnknownFields(fields.Select(field => field.FieldKey), definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
                     .Concat(definition.Order.Select((item, index) => (item.Field, $"/order/{index}/field"))));
                 if (refusals.Count != 0) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, refusals);
+            }
+            for (var index = 0; index < definition.Traversals.Count; index++)
+            {
+                var traversal = definition.Traversals[index];
+                var owner = traversal.Direction == "forward" ? source : head(new(document.Key.Tenant, DefinitionKind.Records, traversal.ReferringType!));
+                var fields = owner is null ? [] : RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(owner.Document.BodyJson)).Fields;
+                var reference = fields.FirstOrDefault(field => StringComparer.Ordinal.Equals(field.FieldKey, traversal.Field))?.Reference;
+                if (reference is null || (traversal.Direction == "backward" &&
+                    (reference.TargetTypeId is null || reference.RequiredTraitId is not null ||
+                     !RecordReferenceEligibility.Admits(reference, definition.Source.RecordType!, null, null))))
+                    throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.traversal_invalid", $"/traversals/{index}/field")]);
             }
         }
         return [];

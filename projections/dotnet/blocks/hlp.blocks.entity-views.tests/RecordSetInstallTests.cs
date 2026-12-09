@@ -64,7 +64,7 @@ public sealed class RecordSetInstallTests
     [Fact]
     public void ADR0210_Decision2_records_ck_41_InstallAdmitsShippedDefinitionAtInstallPhase()
     {
-        var entry = Entry() with { BodyJson = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [new("forward", "unchecked")], [])) };
+        var entry = Entry() with { BodyJson = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [new("sideways", "unchecked")], [])) };
         var result = RecordSetInstallAdmission.Check("a", [Pin(entry)], [entry], [Source()]);
         Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
         Assert.Contains(result.Refusals, refusal => refusal.Code == "record_set.admission_incomplete");
