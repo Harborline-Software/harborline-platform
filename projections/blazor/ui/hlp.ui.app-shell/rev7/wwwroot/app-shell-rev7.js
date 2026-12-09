@@ -40,9 +40,14 @@ export function observeShell(element, receiver) {
     const active = element.ownerDocument.activeElement
     const ownFocus = active?.closest('[data-shell-id][data-revision="7"]') === element ? active : null
     const control = ownFocus?.getAttribute('aria-controls')
+    const pane = ownFocus?.closest('[data-pane]')
+    const paneId = pane?.getAttribute('data-pane')
+    const isClose = pane && ownFocus?.parentElement === pane && ownFocus.matches('.hl-app-shell__details-close')
     const focusedPane = control === `${element.dataset.shellId}-end-sidebar` ? 'end-trigger'
       : control === `${element.dataset.shellId}-start-sidebar` ? 'start-trigger'
-      : ownFocus?.closest('[data-pane]')?.getAttribute('data-pane') ?? null
+      : isClose && paneId === 'end-sidebar' ? 'end-close'
+      : isClose && paneId === 'start-sidebar' ? 'start-close'
+      : paneId ?? null
     void receiver.invokeMethodAsync('SetFrameWidth', width, focusedPane)
   })
   observer.observe(element, { box: 'border-box' })

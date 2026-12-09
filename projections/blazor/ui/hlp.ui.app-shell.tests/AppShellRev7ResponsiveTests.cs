@@ -92,4 +92,22 @@ public sealed class AppShellRev7ResponsiveTests : BunitContext
         await At(cut, 640);
         Assert.True(cut.Find("[data-pane=start-sidebar]").HasAttribute("hidden"));
     }
+
+    [Theory]
+    [InlineData("start", 640)]
+    [InlineData("end", 1247)]
+    public async Task Resize_restores_focus_when_the_popover_close_button_disappears(string side, int narrow)
+    {
+        var cut = Shell(endPanel: false);
+        await At(cut, narrow);
+        cut.Find($"[aria-controls=responsive-shell-{side}-sidebar]").Click();
+        var before = JSInterop.Invocations.Count(call => call.Identifier == "Blazor._internal.domWrapper.focus");
+
+        // The observer identifies a disappearing close control separately from persistent pane content.
+        await cut.Instance.SetFrameWidth(narrow + 1, $"{side}-close");
+
+        Assert.Empty(cut.FindAll($"[data-pane={side}-sidebar] .hl-app-shell__details-close"));
+        Assert.False(cut.Find($"[data-pane={side}-sidebar]").HasAttribute("hidden"));
+        Assert.Equal(before + 1, JSInterop.Invocations.Count(call => call.Identifier == "Blazor._internal.domWrapper.focus"));
+    }
 }

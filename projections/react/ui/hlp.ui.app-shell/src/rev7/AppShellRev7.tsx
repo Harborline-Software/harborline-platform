@@ -134,12 +134,25 @@ export function AppShellRev7({
   const startId = useId()
   // Keep the unmeasured/SSR frame in its ordinary wide arrangement until layout supplies a width.
   const [hostWidth, setHostWidth] = useState(1920)
+  const measuredWidth = useRef(hostWidth)
+  const resizeFocus = useRef<{ pane: 'start' | 'end'; kind: 'content' | 'trigger' | 'close' } | null>(null)
   const [openPane, setOpenPane] = useState<'start' | 'end' | null>(null)
   useLayoutEffect(() => {
     const shell = root.current!
     // An empty/unlaid-out shell provides no measured basis (also the case in SSR and DOM-only tests).
     const measure = (width: number) => {
-      if (width > 0) setHostWidth(width)
+      if (width <= 0 || !Number.isFinite(width) || width === measuredWidth.current) return
+      measuredWidth.current = width
+      // Capture before hidden/removed elements can lose browser focus during the resize render.
+      const active = shell.ownerDocument.activeElement
+      resizeFocus.current = null
+      if (active && active.closest('[data-shell-id][data-revision="7"]') === shell) {
+        if (active === startTrigger.current) resizeFocus.current = { pane: 'start', kind: 'trigger' }
+        else if (active === detailsTrigger.current) resizeFocus.current = { pane: 'end', kind: 'trigger' }
+        else if (start.current?.contains(active)) resizeFocus.current = { pane: 'start', kind: active.parentElement === start.current && active.matches('.hl-app-shell__details-close') ? 'close' : 'content' }
+        else if (details.current?.contains(active)) resizeFocus.current = { pane: 'end', kind: active.parentElement === details.current && active.matches('.hl-app-shell__details-close') ? 'close' : 'content' }
+      }
+      setHostWidth(width)
     }
     measure(shell.getBoundingClientRect().width)
     if (typeof ResizeObserver === 'undefined') return
@@ -166,6 +179,19 @@ export function AppShellRev7({
   const hasStart = present(startSidebar)
   const startOpen = hasStart && isPhone && openPane === 'start'
   const endOpen = hasDetails && detailsPopover && openPane === 'end'
+  const previousModes = useRef({ start: isPhone, end: detailsPopover })
+  useLayoutEffect(() => {
+    const modes = { start: isPhone, end: detailsPopover }
+    const prior = previousModes.current
+    previousModes.current = modes
+    const focus = resizeFocus.current
+    resizeFocus.current = null
+    if (!focus || prior[focus.pane] === modes[focus.pane]) return
+    const trigger = focus.pane === 'start' ? startTrigger : detailsTrigger
+    const sidebar = focus.pane === 'start' ? start : details
+    if (modes[focus.pane] && focus.kind === 'content') trigger.current?.focus({ preventScroll: true })
+    if (!modes[focus.pane] && focus.kind !== 'content') sidebar.current?.focus({ preventScroll: true })
+  }, [hostWidth, isPhone, detailsPopover])
   useLayoutEffect(() => {
     if ((openPane === 'start' && (!isPhone || !hasStart)) || (openPane === 'end' && (!detailsPopover || !hasDetails))) {
       setOpenPane(null)
@@ -256,7 +282,7 @@ export function AppShellRev7({
             {hasStart ? (
               <div className="hl-app-shell__start-sidebar" data-pane="start-sidebar" id={startId} hidden={isPhone && !startOpen}
                 role={isPhone ? 'dialog' : undefined} aria-label={isPhone ? startSidebarLabel : undefined}
-                tabIndex={isPhone ? -1 : undefined} ref={start}>
+                tabIndex={-1} ref={start}>
                 {isPhone ? (
                   <button type="button" className="hl-app-shell__details-close" onClick={() => closePane('start')}>Back</button>
                 ) : null}
@@ -271,7 +297,7 @@ export function AppShellRev7({
               <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar" id={detailsId} ref={details}
                 data-popover={detailsPopover ? 'true' : undefined} hidden={detailsPopover && !endOpen}
                 role={detailsPopover ? 'dialog' : undefined} aria-label={detailsPopover ? 'End sidebar' : undefined}
-                tabIndex={detailsPopover ? -1 : undefined}>
+                tabIndex={-1}>
                 {detailsPopover ? (
                   <button type="button" className="hl-app-shell__details-close" onClick={() => closePane('end')}>
                     {isPhone ? 'Back' : 'Close End sidebar'}

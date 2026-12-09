@@ -259,11 +259,11 @@
         if (!EndSidebarIsPopover) endSidebarOpen = false;
         if (focusedPane == "end-sidebar" && !previouslyPopover && EndSidebarIsPopover)
             focusAfterResize = "end-trigger";
-        else if (focusedPane == "end-trigger" && previouslyPopover && !EndSidebarIsPopover)
+        else if ((focusedPane is "end-trigger" or "end-close") && previouslyPopover && !EndSidebarIsPopover)
             focusAfterResize = "end-sidebar";
         else if (focusedPane == "start-sidebar" && !previouslyPhone && IsPhone)
             focusAfterResize = "start-trigger";
-        else if (focusedPane == "start-trigger" && previouslyPhone && !IsPhone)
+        else if ((focusedPane is "start-trigger" or "start-close") && previouslyPhone && !IsPhone)
             focusAfterResize = "start-sidebar";
         StateHasChanged();
     });

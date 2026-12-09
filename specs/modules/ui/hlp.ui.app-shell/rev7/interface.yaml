@@ -110,8 +110,6 @@
     "inlineDetailsClearancePx": 32,
     "inlineDetailsMainLanePx": 640,
     "inlineDetailsGapPx": 12,
-    "inlineDetailsClearPx": 24,
-    "inlineDetailsMinMainLanePx": 520,
     "expandedRailWidthPx": 236,
     "compactRailWidthPx": 64,
     "phoneBreakpointMaxPx": 640,

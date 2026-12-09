@@ -91,3 +91,33 @@ it('at phone width keeps pack destinations live while sidebar is closed, and pre
   expect(screen.getByRole('button', { name: 'Clinic' })).toBe(clinic)
   expect(clinic).toHaveAttribute('aria-pressed', 'true')
 })
+
+
+it.each([
+  { name: 'Start sidebar', pane: 'start-sidebar', threshold: 641, close: 'Back', content: 'Locations' },
+  { name: 'End sidebar', pane: 'end-sidebar', threshold: 1248, close: 'Close End sidebar', content: 'Related record' },
+])('moves focus to the surviving $name control on resize without stealing surviving content focus', ({ name, pane, threshold, close, content }) => {
+  const { shell } = renderMeasured({ startSidebar: <button>Locations</button> })
+  const sidebar = shell.querySelector<HTMLElement>(`[data-pane="${pane}"]`)!
+  const item = screen.getByRole('button', { name: content })
+  item.focus()
+  deliverWidth(threshold - 1)
+  expect(screen.getByRole('button', { name })).toHaveFocus()
+  deliverWidth(threshold)
+  expect(sidebar).toHaveFocus()
+
+  item.focus()
+  deliverWidth(threshold - 1)
+  const trigger = screen.getByRole('button', { name })
+  expect(trigger).toHaveFocus()
+  fireEvent.click(trigger)
+  screen.getByRole('button', { name: close }).focus()
+  deliverWidth(threshold)
+  expect(sidebar).toHaveFocus()
+
+  deliverWidth(threshold - 1)
+  fireEvent.click(screen.getByRole('button', { name }))
+  item.focus()
+  deliverWidth(threshold)
+  expect(item).toHaveFocus()
+})
