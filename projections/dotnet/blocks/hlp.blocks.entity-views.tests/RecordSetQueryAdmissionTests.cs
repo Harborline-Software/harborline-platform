@@ -1,0 +1,32 @@
+using Harborline.Blocks.BuilderDefinitions;
+using Harborline.Foundation.Definitions;
+using Xunit;
+
+namespace Harborline.Blocks.EntityViews.Tests;
+
+public sealed class RecordSetQueryAdmissionTests
+{
+    private static InMemoryVersionedDefinitionStore Store()
+    {
+        var store = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = (_, _) => [] },
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
+        ViewStores.PublishRecordType(store, "tenant-a", "orders", [("title", (string?)null)]);
+        return store;
+    }
+    [Fact]
+    public async Task ADR0208_Decision4_ProjectionOfDeclaredTypeFieldPublishes()
+    {
+        var catalogue = new RecordSetDefinitionCatalogue(Store());
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [new("title")], [], []), "1.0.0", 0, "draft");
+        Assert.Equal(DefinitionStatus.Published, (await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish")).Status);
+    }
+    [Fact]
+    public async Task ADR0208_Decision4_UnknownProjectionRefusesAtFieldPointer()
+    {
+        var catalogue = new RecordSetDefinitionCatalogue(Store());
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [new("missing")], [], []), "1.0.0", 0, "draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
+        Assert.Contains(error.Refusals, r => r.Code == ViewDefinitionCodes.FieldUnknown && r.Pointer == "/projection/0/field");
+    }
+}
