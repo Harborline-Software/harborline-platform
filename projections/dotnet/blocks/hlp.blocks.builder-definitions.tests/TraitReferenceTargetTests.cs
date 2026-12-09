@@ -129,7 +129,7 @@ public sealed class TraitReferenceTargetTests
 
     [Fact]
     [Trait("Holds", "records-ck-46")]
-    public async Task records_ck_46_adr_0207_d9_a_pack_adding_a_member_admits_a_new_write_to_it()
+    public async Task records_ck_46_a_republished_type_head_adding_a_member_admits_a_new_write_to_it()
     {
         using var f = await BeneathAsync();
         await PublishMemberAsync(f.Host, "eam.pump", member: false);
@@ -143,7 +143,7 @@ public sealed class TraitReferenceTargetTests
 
     [Fact]
     [Trait("Holds", "records-ck-46")]
-    public async Task records_ck_46_adr_0207_d7_d9_a_pack_dropping_a_member_refuses_every_new_write_to_it_and_keeps_the_old_link()
+    public async Task records_ck_46_a_republished_type_head_dropping_a_member_refuses_every_new_write_to_it_and_keeps_the_old_link()
     {
         using var f = await BeneathAsync();
         await PublishMemberAsync(f.Host, "eam.pump", member: true);
@@ -210,15 +210,45 @@ public sealed class TraitReferenceTargetTests
         await host.Records.CreateDraftAsync(Node(new(type, @class, ReferenceCardinality.Many, ReferenceDeleteBehavior.Block,
             TargetTraitId: " ")), "node");
         var key = RecordTypeDefinitionStore.KeyOf(Tenant, "eam.node");
+        var preview = await host.Records.PreflightAsync(Tenant, await DraftAsync(host));
 
         var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
             () => host.Records.PublishAsync(Tenant, "eam.node", "1.0.0", 1, "publish").AsTask());
         var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(
             () => host.Catalogue.PublishAsync(key, "1.0.0", 1, "raw-publish").AsTask());
 
+        Assert.Equal([(Fence, Link)], Pairs(preview.Refusals));
         Assert.Equal([(Fence, Link)], Pairs(wrapper.Refusals));
         Assert.Equal([(Fence, Link)], Pairs(raw.Refusals));
         Assert.Null(await host.Catalogue.GetPublishedHeadAsync(key));
+        Assert.Empty(await Registered(host.Registry));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_install_refuses_an_unshipped_unpinned_trait_target()
+    {
+        var host = await HostAsync(fenced: true);
+        var report = await host.Records.AdmitInstallAsync(Tenant, Entry(Document()),
+            new([new(DefinitionKind.Records, "eam.node")], []));
+
+        Assert.Equal([("records.reference.target_unresolved", Link), (Fence, Link)], Pairs(report.Refusals));
+        Assert.Empty(await Registered(host.Registry));
+    }
+
+    [Fact]
+    [Trait("Holds", "records-ck-46")]
+    public async Task records_ck_46_ambiguous_type_and_trait_target_reports_install_and_preflight_refusals()
+    {
+        var host = await HostAsync(fenced: true);
+        var document = Document() with { Fields = [new("link", "Link", Reference: TraitTarget with { TargetTypeId = "eam.node" })] };
+        var body = Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(document));
+        var admission = RecordTypeDefinitionStore.Admission(Window, new RecordsIntentValidator());
+        var plain = admission(new(RecordTypeDefinitionStore.KeyOf(Tenant, "eam.node"), "1.0.0", "1.0.0", body), DefinitionAdmissionPhase.Install);
+        var preview = await host.Records.PreflightAsync(Tenant, document);
+
+        Assert.Equal([("records.reference.target_ambiguous", "/fields/0/reference"), (Fence, Link)], Pairs(plain));
+        Assert.Equal([("records.reference.target_ambiguous", "/fields/0/reference")], Pairs(preview.Refusals));
     }
 
     [Fact]
@@ -377,7 +407,7 @@ public sealed class TraitReferenceTargetTests
         await host.Records.PublishAsync(Tenant, name, "1.0.0", 1, name + "-publish");
     }
 
-    // The pack's next version of the type, which adds it to the Trait or drops it.
+    // Republish the type head with membership added or dropped.
     private static async Task RepublishAsync(TargetHost host, string name, bool member)
     {
         var head = (await host.Records.GetPublishedHeadAsync(Tenant, name))!;

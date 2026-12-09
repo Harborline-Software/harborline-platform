@@ -6,7 +6,9 @@ public static class RecordReferenceEligibility
     /// <summary>
     /// Admits exactly the declared type, Class or Trait, and its required trait, using ordinal identities. A Trait target
     /// admits a type that declares that Trait (records-ck-46; ADR-0207 decision 7): the caller passes the target type's
-    /// current published declarations. No trait version is compared (ADR-0207 leaves revision matching open).
+    /// current published declarations. This interim id-only comparison is non-conforming with ADR-0212 decision 17,
+    /// which requires exact revision and digest; the production fence records.reference.trait_target_unavailable keeps
+    /// it unreachable until T-615/trait-target-resolution-and-history implements the exact match.
     /// </summary>
     public static bool Admits(RecordReferenceDefinition reference, string targetRecordTypeId,
         string? targetClassId, IReadOnlyList<TraitReference>? targetTraits)

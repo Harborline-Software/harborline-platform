@@ -4,7 +4,7 @@
   "sourceExtracted": true,
   "sourceState": "Revision 1 preserves caller-backed draft-2020-12 registration, canonical content addressing, bounded validation, timed patterns, and field-addressable localizable errors. Legacy migration, lenses, upcasters, epochs, compaction, blobs, event bus, and federation are excluded from the Forms validation package.",
   "contentHashes": {
-    "projections/dotnet/kernel/hlp.kernel.schema-validation/Records/RecordReferenceEligibility.cs": "82c18ea84cf628d9ac5b25bf5c46a573e5410fb88134388b16706ba9dddcc436",
+    "projections/dotnet/kernel/hlp.kernel.schema-validation/Records/RecordReferenceEligibility.cs": "851c20846f2fae5f9569a05ba7715ca4bf2ade9128c6511cba280b6e7646c120",
     "projections/dotnet/kernel/hlp.kernel.schema-validation.tests/RecordReferenceEligibilityTests.cs": "bdfd126e92ffbcab9dfc7a6a2e9416c3452cf2c331789399697349df1dd3823c",
     "projections/dotnet/kernel/hlp.kernel.schema-validation/SchemaContracts.cs": "60084a052fde5c35c075e395d6b6e55261e86f40074b891b8618c35a14a3e646",
     "projections/dotnet/kernel/hlp.kernel.schema-validation/CanonicalContent.cs": "61ade55602a8f488762b7b92d484cef428903f7d62d7de5c15585523435ed834",
