@@ -81,7 +81,34 @@ public sealed class TicketDefinitionTests
     [InlineData("Portal", false)]
     public async Task Channel_admits_only_the_owner_ruled_intake_values(string channel, bool admitted)
     {
-        var kinds = new FieldKindRuntime(new FieldKindRegistry([
+        using var fixture = await TicketWriteFixture.Create();
+        var writer = fixture.Writer;
+        var domains = fixture.Domains;
+        var kinds = fixture.Kinds;
+        var json = System.Text.Json.JsonSerializer.Serialize(new { description = "broken", severity = "major", ticketType = "incident", channel });
+        using var body = JsonDocument.Parse(json);
+        var result = await writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "write", System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject()));
+        Assert.Equal(admitted, result.Committed);
+        if (!admitted)
+        {
+            Assert.Equal("entity.validation.body_invalid", result.Refusal!.Code);
+            Assert.Equal(["/channel"], result.Refusal.Pointers);
+            var binding = Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "channel").Binding!;
+            var constraints = await domains.IntersectAsync([binding.Constraints], new(new TenantId(Tenant), "writer"), "/channel");
+            Assert.Equal("field.value_outside_domain", Assert.Single(domains.Validate(constraints,
+                kinds.Bind(binding.Kind, "/channel"), body.RootElement.GetProperty("channel"), "/channel")).Code);
+        }
+    }
+
+    private sealed class TicketWriteFixture : IDisposable
+    {
+        public required RecordWriteOperation Writer { get; init; }
+        public required FieldKindRuntime Kinds { get; init; }
+        public required ValueDomainRuntime Domains { get; init; }
+        public required string PathName { get; init; }
+        public static async Task<TicketWriteFixture> Create()
+        {
+            var kinds = new FieldKindRuntime(new FieldKindRegistry([
             new("text", "1.0.0", null), new("datetime", "1.0.0", null, TemporalFormat: "date-time"),
             new("attachment", "1.0.0", null, FieldScalarValueShape.ContentReference),
         ]), 100);
@@ -112,21 +139,13 @@ public sealed class TicketDefinitionTests
         var domains = new ValueDomainRuntime(new ChannelSource(), new ChannelReadAuthority(), clock);
         var writer = new RecordWriteOperation(new AccessProvider(new RecordTemporalWriteOperationTests.Gate()), records,
             registry, store, store, clock, kinds, domains, store, store, store);
-        var json = System.Text.Json.JsonSerializer.Serialize(new { description = "broken", severity = "major", ticketType = "incident", channel });
-        using var body = JsonDocument.Parse(json);
-        var result = await writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "write", System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject()));
-        Assert.Equal(admitted, result.Committed);
-        if (!admitted)
-        {
-            Assert.Equal("entity.validation.body_invalid", result.Refusal!.Code);
-            Assert.Equal(["/channel"], result.Refusal.Pointers);
-            var binding = Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "channel").Binding!;
-            var constraints = await domains.IntersectAsync([binding.Constraints], new(new TenantId(Tenant), "writer"), "/channel");
-            Assert.Equal("field.value_outside_domain", Assert.Single(domains.Validate(constraints,
-                kinds.Bind(binding.Kind, "/channel"), body.RootElement.GetProperty("channel"), "/channel")).Code);
+            return new() { Writer = writer, Kinds = kinds, Domains = domains, PathName = path };
         }
-        var directory = Path.GetDirectoryName(path)!;
-        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        public void Dispose()
+        {
+            var directory = Path.GetDirectoryName(PathName)!;
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     private sealed class ChannelSource : IFieldDomainSource
@@ -148,6 +167,72 @@ public sealed class TicketDefinitionTests
     {
         public ValueTask<bool> CanReadAsync(FieldDomainScope scope, ValueDomainDefinition domain, FieldDomainMember member,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(scope.Tenant.Value == Tenant);
+    }
+
+    [Theory]
+    [InlineData("relatedParty")]
+    [InlineData("note")]
+    [InlineData("troubleTicketRelationship")]
+    [InlineData("statusChangeHistory")]
+    [InlineData("troubleTicketCharacteristic")]
+    [InlineData("externalIdentifier")]
+    public async Task Cardinality_repeated_fields_admit_the_bound_and_refuse_one_over_without_truncation(string field)
+    {
+        using var fixture = await TicketWriteFixture.Create();
+        const int maximumRows = 100;
+        var party = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("platform.party", "party", new()));
+        Assert.True(party.Committed, party.Refusal?.Code);
+        var target = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "target",
+            new() { ["description"] = "broken", ["severity"] = "major", ["ticketType"] = "incident" }));
+        Assert.True(target.Committed, target.Refusal?.Code);
+        System.Text.Json.Nodes.JsonObject Body(int count)
+        {
+            var rows = new System.Text.Json.Nodes.JsonArray();
+            for (var i = 0; i < count; i++)
+            {
+                var row = new System.Text.Json.Nodes.JsonObject { ["id"] = $"row-{i}" };
+                if (field == "relatedParty") row["party"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "platform.party", ["id"] = party.Receipt!.RecordId };
+                if (field == "troubleTicketRelationship") row["ticket"] = new System.Text.Json.Nodes.JsonObject { ["type"] = "tickets.ticket", ["id"] = target.Receipt!.RecordId };
+                rows.Add(row);
+            }
+            return new() { ["description"] = "broken", ["severity"] = "major", ["ticketType"] = "incident", [field] = rows };
+        }
+        var accepted = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "at-bound", Body(maximumRows)));
+        Assert.True(accepted.Committed, accepted.Refusal?.Code);
+        var before = File.ReadAllBytes(fixture.PathName);
+        var refused = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "over-bound", Body(maximumRows + 1)));
+        Assert.False(refused.Committed);
+        Assert.Equal("entity.validation.body_invalid", refused.Refusal!.Code);
+        Assert.Equal([$"/{field}"], refused.Refusal.Pointers);
+        Assert.Equal(before, File.ReadAllBytes(fixture.PathName));
+    }
+
+    [Theory]
+    [InlineData("id")]
+    [InlineData("href")]
+    [InlineData("name")]
+    [InlineData("description")]
+    [InlineData("ticketType")]
+    [InlineData("severity")]
+    [InlineData("priority")]
+    [InlineData("status")]
+    [InlineData("statusChangeReason")]
+    [InlineData("statusChangeDate")]
+    [InlineData("creationDate")]
+    [InlineData("lastUpdate")]
+    [InlineData("requestedResolutionDate")]
+    [InlineData("expectedResolutionDate")]
+    [InlineData("resolutionDate")]
+    [InlineData("channel")]
+    public async Task Cardinality_single_valued_fields_refuse_a_second_value(string field)
+    {
+        using var fixture = await TicketWriteFixture.Create();
+        var body = new System.Text.Json.Nodes.JsonObject { ["description"] = "broken", ["severity"] = "major", ["ticketType"] = "incident" };
+        body[field] = new System.Text.Json.Nodes.JsonArray("first", "second");
+        var refused = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "two-values", body));
+        Assert.False(refused.Committed);
+        Assert.Equal("entity.validation.body_invalid", refused.Refusal!.Code);
+        Assert.Contains($"/{field}", refused.Refusal.Pointers);
     }
 
     // TMF621 v5.0.1 TroubleTicket and TroubleTicket_FVO (required on creation).
