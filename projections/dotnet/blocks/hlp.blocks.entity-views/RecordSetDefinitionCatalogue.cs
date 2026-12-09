@@ -47,6 +47,12 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             var revision = resolve(new(TraitDefinitionStore.KeyOf(document.Key.Tenant, trait.Id), trait.Version));
             if (revision is null || !StringComparer.Ordinal.Equals(CatalogueFieldSource.DigestOf(revision), trait.Digest))
                 return [new("record_set.trait_digest_mismatch", "/source/trait")];
+            var slots = new StoredTraitSource(document.Key.Tenant, resolve).Resolve(trait.Id, trait.Version)!.Slots.Select(slot => slot.SlotKey);
+            var references = definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
+                .Where((_, index) => definition.Projection[index].RecordType is null)
+                .Concat(definition.Order.Select((item, index) => (item.Field, $"/order/{index}/field")));
+            var fieldRefusals = ViewDefinitionCatalogue.UnknownFields(slots, references);
+            if (fieldRefusals.Count != 0) return fieldRefusals;
         }
         if (definition.Filter is { } pin)
         {
@@ -55,8 +61,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         }
         if (definition.ResultLimit is <= 0)
             return [new("record_set.result_limit_invalid", "/resultLimit")];
-        if ((definition.Source.Trait is not null && (definition.Projection.Count != 0 || definition.Order.Count != 0))
-            || definition.Projection.Any(projection => projection.RecordType is not null)
+        if (definition.Projection.Any(projection => projection.RecordType is not null)
             || (definition.Source.Trait is not null && definition.Traversals.Count != 0)
             || definition.Traversals.Any(t => (t.Direction != "forward" && t.Direction != "backward")
                 || (t.Direction == "forward" && t.ReferringType is not null)
