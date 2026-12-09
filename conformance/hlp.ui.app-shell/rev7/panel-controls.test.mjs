@@ -18,3 +18,10 @@ for (const { openPanelCount, primaryPreference, width, primary, extra } of width
     assert.deepEqual(shell.resolveRev7EndDockWidth(openPanelCount, primaryPreference), { width, primary, extra })
   })
 }
+
+
+test('Blazor packages the same native End column layout helper used by the React projection', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+  assert.equal(read('../../../projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7-dock.js'),
+    read('../../../projections/shared/ui/hlp.ui.app-shell/rev7/end-dock-columns.js'))
+})

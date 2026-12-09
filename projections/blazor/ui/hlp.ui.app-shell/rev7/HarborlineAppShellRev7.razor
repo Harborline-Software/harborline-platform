@@ -114,14 +114,14 @@
                     <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EffectiveEndPanelOverlay ? "true" : null)">
                         @if (OpenEndPanels is { } panels)
                         {
-                            <div class="hl-app-shell__end-dock" style="@FormattableString.Invariant($"--hl-end-dock-primary-size:{DockWidth!.Value.Primary}px")">
+                            <div @ref="endDock" class="hl-app-shell__end-dock" style="@FormattableString.Invariant($"--hl-end-dock-primary-size:{DockWidth!.Value.Primary}px")">
                                 @for (var i = 0; i < panels.Count; i++)
                                 {
                                     var panel = panels[i];
                                     var column = i / 2 + 1;
                                     var row = i % 2 + 1;
                                     var gridRow = row == 1 && i == panels.Count - 1 ? "1 / 3" : row == 1 ? "1" : "2";
-                                    <section @key="panel.Id" class="hl-app-shell__end-dock-panel" aria-label="@panel.Title" data-end-dock-panel="@panel.Id"
+                                    <section @key="panel.Id" slot="@($"end-column-{column}")" class="hl-app-shell__end-dock-panel" aria-label="@panel.Title" data-end-dock-panel="@panel.Id"
                                              data-end-dock-column="@column" data-end-dock-row="@row"
                                              style="@FormattableString.Invariant($"grid-column:{column};grid-row:{gridRow};min-block-size:{panel.MinHeight}px")">
                                         <header class="hl-app-shell__end-dock-heading">
@@ -243,7 +243,8 @@
     /// <summary>The main region, for focus moves.</summary>
     public ElementReference MainElement { get; private set; }
 
-    private ElementReference root;
+    private ElementReference root, endDock;
+    private (ElementReference Dock, int Columns)? installedDock;
     private ElementReference startSidebarTrigger, startSidebarElement, endSidebarTrigger, endSidebarElement;
     // Only refs captured from our native buttons can own a shortcut. Slotted content cannot opt itself in.
     private readonly Dictionary<string, ElementReference> workspaceButtons = new(), panelCloseButtons = new();
@@ -322,6 +323,14 @@
             {
                 // Static rendering and a failed browser asset keep the initial desktop frame.
             }
+        }
+
+        var columns = ((OpenEndPanels?.Count ?? 0) + 1) / 2;
+        if (columns == 0) installedDock = null;
+        else if (module is not null && (installedDock is not { } prior || !prior.Dock.Equals(endDock) || prior.Columns != columns))
+        {
+            installedDock = (endDock, columns);
+            await module.InvokeVoidAsync("syncEndDockColumns", endDock);
         }
 
         if (observer is not null)
@@ -404,12 +413,15 @@
 
     /// <summary>Routes a handled browser shortcut against the currently supplied commands.</summary>
     [JSInvokable]
-    public Task RouteShellShortcut(int index) => InvokeAsync(async () =>
+    public Task RouteShellShortcut(string? workspaceId) => InvokeAsync(async () =>
     {
         if (disposed) return;
-        if (index == -1 && OnToggleEndDock.HasDelegate) await OnToggleEndDock.InvokeAsync();
-        else if (index is >= 0 and < 9 && OnSelectWorkspace.HasDelegate && NavigationZones?.Workspaces is { } workspaces && index < workspaces.Count)
-            await OnSelectWorkspace.InvokeAsync(workspaces[index].Id);
+        if (workspaceId is null)
+        {
+            if (OnToggleEndDock.HasDelegate) await OnToggleEndDock.InvokeAsync();
+        }
+        else if (OnSelectWorkspace.HasDelegate && NavigationZones?.Workspaces?.Any(workspace => workspace.Id == workspaceId) == true)
+            await OnSelectWorkspace.InvokeAsync(workspaceId);
     });
 
     private Task CloseEndDockPanel(string id)
@@ -471,7 +483,8 @@
             if (Past) attributes["data-past"] = "true";
             if (OnToggleEndDock.HasDelegate) attributes["data-end-dock-shortcut"] = "true";
             if (OnSelectWorkspace.HasDelegate && NavigationZones?.Workspaces is { Count: > 0 } workspaces)
-                attributes["data-workspace-shortcuts"] = Math.Min(9, workspaces.Count);
+                for (var i = 0; i < Math.Min(9, workspaces.Count); i++)
+                    attributes[FormattableString.Invariant($"data-workspace-shortcut-{i + 1}")] = workspaces[i].Id;
             if (!string.IsNullOrEmpty(Dir)) attributes["dir"] = Dir;
             if (OnEscape.HasDelegate || startSidebarOpen || endSidebarOpen) attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown);
             return attributes;

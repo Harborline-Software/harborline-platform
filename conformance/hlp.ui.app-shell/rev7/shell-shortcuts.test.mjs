@@ -4,9 +4,11 @@ import { attachShellShortcuts, focusAfterDockClose } from '../../../projections/
 
 test('Blazor native shortcut bridge handles a declared chord once and releases on disposal', () => {
   const listeners = new Map()
-  const root = { dataset: { endDockShortcut: 'true', workspaceShortcuts: '2' }, matches: () => true,
+  const root = { dataset: { endDockShortcut: 'true' }, matches: () => true,
+    getAttribute: name => slots.get(name) ?? null,
     addEventListener: (type, listener) => listeners.set(type, listener),
     removeEventListener: (type, listener) => { assert.equal(listener, listeners.get(type)); listeners.delete(type) } }
+  const slots = new Map([['data-workspace-shortcut-1', 'work'], ['data-workspace-shortcut-2', 'people']])
   const doc = {}
   const button = () => ({ getRootNode: () => doc, closest: () => null })
   const owned = button(), embedded = button(), replacement = button(), nested = { matches: () => true }
@@ -23,6 +25,7 @@ test('Blazor native shortcut bridge handles a declared chord once and releases o
   }
   run(toggle, 1)
   run({ key: '2', metaKey: true }, 1)
+  slots.set('data-workspace-shortcut-2', 'work') // the queued call keeps the ID from the earlier DOM
   run({ key: '9', ctrlKey: true }, 0)
   run(toggle, 0, owned, owned, [owned, nested, root])
   run(toggle, 0, embedded)
@@ -36,7 +39,7 @@ test('Blazor native shortcut bridge handles a declared chord once and releases o
   run(toggle, 1, replacement)
   delete root.dataset.endDockShortcut
   run(toggle, 0, replacement)
-  assert.deepEqual(calls, [['RouteShellShortcut', -1], ['RouteShellShortcut', 1], ['RouteShellShortcut', -1]])
+  assert.deepEqual(calls, [['RouteShellShortcut', null], ['RouteShellShortcut', 'people'], ['RouteShellShortcut', null]])
   bridge.dispose()
   assert.equal(listeners.has('keydown'), false)
 })

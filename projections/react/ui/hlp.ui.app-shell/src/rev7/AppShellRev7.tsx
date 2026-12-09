@@ -10,6 +10,7 @@ import {
   type Rev7PaneResize,
   type Rev7ResizablePane,
 } from './shell-layout-state'
+import { syncEndDockColumns } from '../../../../../shared/ui/hlp.ui.app-shell/rev7/end-dock-columns.js'
 import { resolveRev7EndDock, resolveRev7EndDockWidth } from '../../../../../shared/ui/hlp.ui.app-shell/rev7/shell-layout-state.mjs'
 
 export type AppShellRev7RailMode = 'rail' | 'no-rail' | 'settings' | 'workshop'
@@ -431,15 +432,17 @@ function EndDock({ panels, primaryWidth, onClose, shortcutControl }: {
 }) {
   const byId = new Map(panels.map(panel => [panel.id, panel]))
   const stacks = resolveRev7EndDock(panels, Infinity)
+  const dock = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { syncEndDockColumns(dock.current!) }, [stacks.length])
   return (
-    <div className="hl-app-shell__end-dock" style={{
+    <div ref={dock} className="hl-app-shell__end-dock" style={{
       '--hl-end-dock-primary-size': `${primaryWidth}px`,
     } as CSSProperties}>
       {stacks.flatMap((stack, col) => stack.panels.map((id, row) => {
         const panel = byId.get(id)!
         // Only placement changes when a close regroups panels. The keyed editor itself stays mounted.
         return (
-          <section className="hl-app-shell__end-dock-panel" key={id} aria-label={panel.title} data-end-dock-panel={id}
+          <section className="hl-app-shell__end-dock-panel" key={id} slot={`end-column-${col + 1}`} aria-label={panel.title} data-end-dock-panel={id}
             data-end-dock-column={col + 1} data-end-dock-row={row + 1}
             style={{ gridColumn: col + 1, gridRow: stack.panels.length === 1 ? '1 / 3' : row + 1, minBlockSize: panel.minHeight }}>
             <header className="hl-app-shell__end-dock-heading">

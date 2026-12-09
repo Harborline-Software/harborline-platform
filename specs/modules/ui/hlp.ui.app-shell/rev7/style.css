@@ -138,7 +138,22 @@
   min-block-size: 0;
   overflow: auto;
 }
+/* Once native slots are attached, each column sizes and scrolls its own two panels. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock[data-end-dock-columns] {
+  grid-auto-flow: column;
+  grid-template-rows: minmax(0, 1fr);
+  overflow-y: hidden;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock::part(column) {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-y: auto;
+}
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel {
+  box-sizing: border-box;
+  flex: 1 0 0px;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;

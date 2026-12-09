@@ -12,13 +12,13 @@ it('mounts the admitted End panels in order without evicting them and reports a 
   const view = (count: number) => <AppShellRev7 shellId="dock-test" openEndPanels={panels.slice(0, count)} onCloseEndPanel={onCloseEndPanel} />
   const { container, rerender } = render(view(1))
   const positions = () => [...container.querySelectorAll<HTMLElement>('[data-end-dock-panel]')].map(panel =>
-    [panel.dataset.endDockPanel, panel.style.gridColumn, panel.style.gridRow])
+    [panel.dataset.endDockPanel, panel.assignedSlot?.name, panel.style.gridRow])
   const ids = fixture.endDock.declaredPanels.map(panel => panel.id)
-  expect(positions()).toEqual([[ids[0], '1', '1 / 3']])
+  expect(positions()).toEqual([[ids[0], 'end-column-1', '1 / 3']])
   rerender(view(2))
-  expect(positions()).toEqual([[ids[0], '1', '1'], [ids[1], '1', '2']])
+  expect(positions()).toEqual([[ids[0], 'end-column-1', '1'], [ids[1], 'end-column-1', '2']])
   rerender(view(3))
-  expect(positions()).toEqual([[ids[0], '1', '1'], [ids[1], '1', '2'], [ids[2], '2', '1 / 3']])
+  expect(positions()).toEqual([[ids[0], 'end-column-1', '1'], [ids[1], 'end-column-1', '2'], [ids[2], 'end-column-2', '1 / 3']])
   const panel = within(container).getByRole('region', { name: `Panel ${ids[2]}` })
   expect(within(panel).getByRole('heading', { name: `Panel ${ids[2]}` })).toBeTruthy()
   expect(within(panel).getByRole('button', { name: `Tool ${ids[2]}` })).toBeTruthy()
@@ -29,18 +29,21 @@ it('mounts the admitted End panels in order without evicting them and reports a 
   expect(container.querySelector('[data-pane="end-panel"]')).toBeNull()
 })
 
-it('preserves both surviving editors when an earlier panel closes and the next pane is regrouped', () => {
-  const panels = ['a', 'b', 'c'].map(id => ({ id, title: id, minHeight: 90, body: <input aria-label={`Draft ${id}`} /> }))
+it('keeps surviving inputs mounted while removing B redistributes C from the second column into the first', () => {
+  const panels = ['a', 'b', 'c', 'd'].map(id => ({ id, title: id, minHeight: 90, body: <input aria-label={`Draft ${id}`} /> }))
   const shell = (list: typeof panels) => <AppShellRev7 shellId="dock-editors" openEndPanels={list} />
   const { getByLabelText, rerender } = render(shell(panels))
-  const b = getByLabelText('Draft b')
+  const d = getByLabelText('Draft d')
   const c = getByLabelText('Draft c')
-  fireEvent.change(b, { target: { value: 'kept B' } })
+  const column = () => c.closest('section')?.assignedSlot?.name
+  expect(column()).toBe('end-column-2')
+  fireEvent.change(d, { target: { value: 'kept D' } })
   fireEvent.change(c, { target: { value: 'kept C' } })
-  rerender(shell(panels.slice(1)))
-  expect(getByLabelText('Draft b')).toBe(b)
+  rerender(shell(panels.filter(panel => panel.id !== 'b')))
+  expect(column()).toBe('end-column-1')
+  expect(getByLabelText('Draft d')).toBe(d)
   expect(getByLabelText('Draft c')).toBe(c)
-  expect(b).toHaveValue('kept B')
+  expect(d).toHaveValue('kept D')
   expect(c).toHaveValue('kept C')
 })
 

@@ -1,3 +1,5 @@
+export { syncEndDockColumns } from './app-shell-rev7-dock.js'
+
 // The browser side of the rev7 pane resize handle (AppShellRev7Split.razor). Blazor cannot capture the pointer, and its
 // :preventDefault directive is a render-time flag that cannot vary per key, so both happen here, where the React
 // AppShellRev7 PaneSplit does them inline. Bare keys only: a Mod chord belongs to the shell.
@@ -43,13 +45,14 @@ export function attachShellShortcuts(element, receiver, controls) {
     const editable = target.closest('[contenteditable]')
     if (target.closest('input, textarea, select, [role="textbox"]') ||
       (editable && editable.getAttribute('contenteditable')?.toLowerCase() !== 'false')) return
-    const workspace = !event.altKey && /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : null
-    const index = event.altKey && event.code === 'KeyB' && element.dataset.endDockShortcut === 'true' ? -1
-      : workspace !== null && workspace < Number(element.dataset.workspaceShortcuts) ? workspace : null
-    if (index === null) return
+    // Capture the ID from this rendered frame before crossing the asynchronous .NET boundary.
+    const dock = event.altKey && event.code === 'KeyB' && element.dataset.endDockShortcut === 'true'
+    const workspaceId = !event.altKey && /^[1-9]$/.test(event.key)
+      ? element.getAttribute(`data-workspace-shortcut-${event.key}`) : null
+    if (!dock && workspaceId === null) return
     event.preventDefault()
     event.stopPropagation()
-    void receiver.invokeMethodAsync('RouteShellShortcut', index)
+    void receiver.invokeMethodAsync('RouteShellShortcut', workspaceId)
   }
   element.addEventListener('keydown', key)
   return {

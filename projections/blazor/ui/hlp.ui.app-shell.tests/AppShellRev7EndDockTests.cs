@@ -139,12 +139,18 @@ public sealed class AppShellRev7EndDockTests
             .Add(shell => shell.NavigationZones, new AppShellRev7NavigationZones { Workspaces = [new("work", "Work"), new("people", "People")] })
             .Add(shell => shell.OnSelectWorkspace, id => selected.Add(id)));
         var root = cut.Find("[data-shell-id='shortcuts-test']");
-        Assert.Equal("2", root.GetAttribute("data-workspace-shortcuts"));
+        var pendingId = root.GetAttribute("data-workspace-shortcut-2");
+        Assert.Equal("people", pendingId);
+        Assert.False(root.HasAttribute("data-workspace-shortcut-3"));
         Assert.Equal("true", root.GetAttribute("data-end-dock-shortcut"));
-        await cut.Instance.RouteShellShortcut(-1);
-        await cut.Instance.RouteShellShortcut(1);
-        await cut.Instance.RouteShellShortcut(8);
-        await cut.Instance.RouteShellShortcut(-2);
+        await cut.Instance.RouteShellShortcut(null);
+        cut.Render(p => p.Add(shell => shell.NavigationZones, new AppShellRev7NavigationZones
+            { Workspaces = [new("people", "People"), new("work", "Work")] }));
+        Assert.Equal("work", cut.Find("[data-shell-id]").GetAttribute("data-workspace-shortcut-2"));
+        await cut.Instance.RouteShellShortcut(pendingId);
+        cut.Render(p => p.Add(shell => shell.NavigationZones, new AppShellRev7NavigationZones
+            { Workspaces = [new("work", "Work")] }));
+        await cut.Instance.RouteShellShortcut(pendingId);
         Assert.Equal(1, toggles);
         Assert.Equal("people", Assert.Single(selected));
     }
