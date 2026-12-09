@@ -358,6 +358,30 @@ public sealed class RecordHiddenReferenceTargetTests
     }
 
     [Fact]
+    public async Task records_eng_35_interleaved_hidden_list_rows_leave_visible_rows_in_order()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var rows = new JsonArray(
+            new JsonObject { ["id"] = "r1", ["party"] = Ref(Party, f.B) },
+            new JsonObject { ["id"] = "r2", ["party"] = Ref(Party, f.A) },
+            new JsonObject { ["id"] = "r3", ["party"] = Ref(Party, f.B) },
+            new JsonObject { ["id"] = "r4", ["party"] = Ref(Party, f.C) },
+            new JsonObject { ["id"] = "r5", ["party"] = Ref(Party, f.B) });
+        var body = new JsonObject { ["parties"] = rows };
+        var bytes = Encoding.UTF8.GetBytes(body.ToJsonString());
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.TicketId ? row with { Body = bytes } : row));
+        f.Hide(f.B);
+
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
+
+        var expected = new JsonObject { ["parties"] = new JsonArray(
+            new JsonObject { ["id"] = "r2", ["party"] = Ref(Party, f.A) },
+            new JsonObject { ["id"] = "r4", ["party"] = Ref(Party, f.C) }) };
+        Assert.All(reads, read => Same(expected, read));
+    }
+
+    [Fact]
     public async Task records_eng_35_as_of_read_redacts_a_target_whose_lookup_is_inconsistent()
     {
         using var f = await Fixture.Create();

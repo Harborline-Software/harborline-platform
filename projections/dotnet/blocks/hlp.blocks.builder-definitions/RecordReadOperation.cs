@@ -420,6 +420,7 @@ public sealed class RecordReadOperation
         var body = (JsonObject)JsonNode.Parse(record.Body.Span)!;
         var definition = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication.Revision.Document.BodyJson));
         var redacted = false;
+        var hiddenRows = new Dictionary<JsonArray, HashSet<JsonNode>>();
         async ValueTask<bool> Readable(JsonNode? value)
             => value is JsonObject reference && reference["id"] is JsonValue id && id.TryGetValue<string>(out var targetId)
                 && reference["type"] is JsonValue type && type.TryGetValue<string>(out var typeId)
@@ -441,12 +442,22 @@ public sealed class RecordReadOperation
                 {
                     redacted = true;
                     if (ReferenceEquals(supplied.Parent, body)) body.Remove(supplied.GetPropertyName());
-                    else if (supplied.Parent is { Parent: JsonArray rows } row) rows.Remove(row);
-                    // Else only a row another hidden part already dropped is left; anything else must never be serialised,
-                    // so it falls to the withholding below.
+                    else if (supplied.Parent is { Parent: JsonArray rows } row)
+                    {
+                        if (!hiddenRows.TryGetValue(rows, out var hidden)) hiddenRows.Add(rows, hidden = []);
+                        hidden.Add(row);
+                    }
+                    // Anything else must never be serialised, so it falls to the withholding below.
                     else if (supplied.Parent is not { Parent: null })
                         throw new InvalidOperationException("A hidden reference value is neither a field nor a list row part.");
                 }
+            }
+            foreach (var (rows, hidden) in hiddenRows)
+            {
+                var stored = rows.ToArray();
+                rows.Clear();
+                foreach (var row in stored)
+                    if (row is null || !hidden.Contains(row)) rows.Add(row);
             }
         }
         catch (Exception error) when (error is InvalidCastException or InvalidOperationException or NullReferenceException or ArgumentException)
