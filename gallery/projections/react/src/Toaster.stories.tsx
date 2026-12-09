@@ -1,3 +1,4 @@
+import { action } from 'storybook/actions'
 import { useEffect, useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createToastService, HarborlineLocaleProvider, Toaster, type ToastService } from '@harborline-software/ui-react'
@@ -39,7 +40,7 @@ function seedToasts(service: ToastService, scenarioId: ScenarioId) {
     return
   }
   if (scenarioId === 'toaster.action-promise') {
-    service.show(message('Blueprint placement needs review'), { description: message('Bay 4, grid C-7'), action: { label: arabic ? 'إعادة المحاولة' : 'Retry', onActivate: () => {} } })
+    service.show(message('Blueprint placement needs review'), { description: message('Bay 4, grid C-7'), action: { label: arabic ? 'إعادة المحاولة' : 'Retry', onActivate: action('ToastAction.onActivate') } })
     void service.trackAsync(Promise.resolve('indexed'), { loading: message('Indexing blueprint'), success: message('Blueprint indexed'), error: message('Indexing failed') })
     return
   }

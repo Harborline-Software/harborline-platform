@@ -1,3 +1,5 @@
+import { useState, type ComponentProps } from 'react'
+import { withAction } from './gallery-actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Accordion } from '@harborline-software/ui-react'
 
@@ -14,6 +16,11 @@ const contentItems = [
   { value: 'grid', title: 'Bay 4 <grid C-7> & 8', children: 'Survey location' },
   { value: 'name', title: 'Ordnance Survey — Niño Ångström', children: 'Survey provider' },
 ]
+function InteractiveAccordion({ defaultValue, ...props }: ComponentProps<typeof Accordion>) {
+  const [value, setValue] = useState(defaultValue ?? [])
+  return <Accordion {...props} value={value} onValueChange={withAction('Accordion.onValueChange', setValue)} />
+}
+
 function AccordionScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const states = scenarioId === 'accordion.states'
   const rtl = scenarioId === 'accordion.rtl-theme'
@@ -21,7 +28,7 @@ function AccordionScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const isEmpty = scenarioId === 'accordion.empty'
   return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId} data-theme={rtl ? 'dark' : undefined} dir={rtl ? 'rtl' : undefined}>
     <header className="hl-gallery-heading"><h2>{content ? 'Content resilience' : isEmpty ? 'Empty collection' : states ? 'States and keyboard' : rtl ? 'RTL and theme' : 'Defaults'}</h2><p>{isEmpty ? 'Handed no items, the group renders the caller-owned empty content instead of an empty bordered box.' : 'Disclosure state, relationships, and logical layout use one neutral contract.'}</p></header>
-    <div className="hl-gallery-stage">{isEmpty ? <Accordion empty={emptyContent} items={[]} /> : content ? <Accordion items={contentItems} type="multiple" defaultValue={['review', 'count', 'grid', 'name']} /> : <Accordion items={items} type={states ? 'multiple' : 'single'} defaultValue={states ? ['overview', 'details'] : ['overview']} collapsible={!states} />}</div>
+    <div className="hl-gallery-stage">{isEmpty ? <Accordion empty={emptyContent} items={[]} /> : content ? <InteractiveAccordion key={scenarioId} items={contentItems} type="multiple" defaultValue={['review', 'count', 'grid', 'name']} /> : <InteractiveAccordion key={scenarioId} items={items} type={states ? 'multiple' : 'single'} defaultValue={states ? ['overview', 'details'] : ['overview']} collapsible={!states} />}</div>
   </section>
 }
 const meta = { title: 'Platform/Accordion', component: AccordionScenario, parameters: { layout: 'padded', controls: { disable: true } } } satisfies Meta<typeof AccordionScenario>

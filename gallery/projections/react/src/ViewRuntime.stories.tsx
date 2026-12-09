@@ -1,3 +1,4 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { VIEW_KIND_TABLE, ViewRuntime, type ViewRenderPlan, type ViewRuntimeRow } from '@harborline-software/ui-react'
 
@@ -16,7 +17,7 @@ function ViewRuntimeScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const [title, description] = copy[scenarioId]
   const plan = scenarioId === 'view-runtime.unknown-kind' ? unknownPlan : gridPlan
   const rows = scenarioId === 'view-runtime.empty-rows' ? [] : scenarioId === 'view-runtime.long-content' ? longContentRows : gridRows
-  return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><ViewRuntime plan={plan} empty={scenarioId === 'view-runtime.empty-rows' ? 'No results.' : undefined} rows={rows} /></div></section>
+  return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><ViewRuntime onAction={action('ViewRuntime.onAction')} onRowActivate={action('ViewRuntime.onRowActivate')} plan={plan} empty={scenarioId === 'view-runtime.empty-rows' ? 'No results.' : undefined} rows={rows} /></div></section>
 }
 const meta = { title: 'Platform/View Runtime', component: ViewRuntimeScenario, tags: ['autodocs'], parameters: { layout: 'padded', controls: { disable: true } } } satisfies Meta<typeof ViewRuntimeScenario>
 export default meta

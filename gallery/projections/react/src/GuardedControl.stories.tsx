@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { GuardedControl, HarborlineLocaleProvider } from '@harborline-software/ui-react'
@@ -68,7 +69,7 @@ function GuardFixture({ label, disabled = false }: { label: string; disabled?: b
         label={label}
         disabled={disabled}
         describedBy={disabled ? 'guard-denial' : undefined}
-        onCommit={async () => setCommits(value => value + 1)}
+        onCommit={withAction('GuardedControl.onCommit', async () => setCommits(value => value + 1))}
       />
       {disabled && <p id="guard-denial">Complete the affirmation before signing.</p>}
       <output className="hl-gallery-activation" aria-live="polite">Commit requests: {commits}</output>

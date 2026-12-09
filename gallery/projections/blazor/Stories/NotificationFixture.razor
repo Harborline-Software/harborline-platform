@@ -6,14 +6,21 @@
                             MaxVisible="2"
                             FormatCount="FormatCount"
                             GetBellLabel="BellLabel"
-                            OnConfirm="IgnoreItem"
-                            OnDeny="IgnoreItem"
-                            OnAction="IgnoreItem"
-                            OnMarkAllRead="Ignore"
-                            OnDismiss="IgnoreItem"
-                            OnViewAll="Ignore" />
+                            OnConfirm="item => OnConfirm.InvokeAsync(item)"
+                            OnDeny="item => OnDeny.InvokeAsync(item)"
+                            OnAction="item => OnAction.InvokeAsync(item)"
+                            OnMarkAllRead="() => OnMarkAllRead.InvokeAsync()"
+                            OnDismiss="item => OnDismiss.InvokeAsync(item)"
+                            OnViewAll="() => OnViewAll.InvokeAsync()" />
 
 @code {
+  [Parameter] public EventCallback<NotificationCenterItem> OnConfirm { get; set; }
+  [Parameter] public EventCallback<NotificationCenterItem> OnDeny { get; set; }
+  [Parameter] public EventCallback<NotificationCenterItem> OnAction { get; set; }
+  [Parameter] public EventCallback OnMarkAllRead { get; set; }
+  [Parameter] public EventCallback<NotificationCenterItem> OnDismiss { get; set; }
+  [Parameter] public EventCallback OnViewAll { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "notification-center.empty-badges";
   [Parameter, EditorRequired] public IReadOnlyList<NotificationCenterItem> Items { get; set; } = [];
   [Parameter] public NotificationBadgeMode BadgeMode { get; set; } = NotificationBadgeMode.Unread;
@@ -45,6 +52,4 @@
       ? $"⟦ Ñøţîƒîçåţîøñš, {(counts.Mode == NotificationBadgeMode.Decisions ? counts.Pending : counts.Unread)} ···· ⟧"
       : $"Notifications, {(counts.Mode == NotificationBadgeMode.Decisions ? $"{counts.Pending} approvals pending" : $"{counts.Unread} unread")}";
 
-  private void Ignore() { }
-  private void IgnoreItem(NotificationCenterItem _) { }
 }

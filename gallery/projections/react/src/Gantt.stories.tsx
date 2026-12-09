@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
@@ -172,7 +173,7 @@ function ScenarioGantt({ scenarioId }: { scenarioId: ScenarioId }) {
       data-owner="engineering-services"
       dependencies={dependencies}
       empty={isEmpty ? 'No scheduled structure work.' : undefined}
-      onZoomChange={isZoom ? setRequestedZoom : undefined}
+      onZoomChange={isZoom ? withAction('Gantt.onZoomChange', setRequestedZoom) : undefined}
       rowHeight={isPseudo ? 44 : 36}
       showZoomPicker={isZoom || isPseudo}
       tasks={tasks}

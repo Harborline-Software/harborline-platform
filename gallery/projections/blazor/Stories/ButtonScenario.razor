@@ -4,12 +4,12 @@
         @switch (ScenarioId)
         {
             case "button.defaults":
-                <HarborlineButton>Save changes</HarborlineButton>
+                <HarborlineButton OnClick="OnClick">Save changes</HarborlineButton>
                 break;
             case "button.variants":
                 @foreach (var variant in Variants)
                 {
-                    <HarborlineButton Variant="variant">@variant.ToString().ToLowerInvariant()</HarborlineButton>
+                    <HarborlineButton OnClick="OnClick" Variant="variant">@variant.ToString().ToLowerInvariant()</HarborlineButton>
                 }
                 break;
             case "button.sizes":
@@ -17,77 +17,79 @@
                 {
                     <div class="hl-gallery-stack">
                         <span class="hl-gallery-label">@size</span>
-                        <HarborlineButton Variant="ButtonVariant.Primary" Size="size">@size</HarborlineButton>
+                        <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Size="size">@size</HarborlineButton>
                     </div>
                 }
                 break;
             case "button.fills":
                 @foreach (var fill in Fills)
                 {
-                    <HarborlineButton Variant="ButtonVariant.Primary" FillMode="fill">@fill.ToString().ToLowerInvariant()</HarborlineButton>
+                    <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" FillMode="fill">@fill.ToString().ToLowerInvariant()</HarborlineButton>
                 }
                 break;
             case "button.radii":
                 @foreach (var radius in Radii)
                 {
-                    <HarborlineButton Variant="ButtonVariant.Primary" Rounded="radius">@radius.ToString().ToLowerInvariant()</HarborlineButton>
+                    <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Rounded="radius">@radius.ToString().ToLowerInvariant()</HarborlineButton>
                 }
                 break;
             case "button.loading":
-                <HarborlineButton Variant="ButtonVariant.Primary" Loading>Saving changes</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Loading>Saving changes</HarborlineButton>
                 break;
             case "button.disabled":
-                <HarborlineButton Variant="ButtonVariant.Primary" Enabled="false">Primary</HarborlineButton>
-                <HarborlineButton Enabled="false">Secondary</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Enabled="false">Primary</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Enabled="false">Secondary</HarborlineButton>
                 break;
             case "button.icons":
-                <HarborlineButton Variant="ButtonVariant.Primary"><LeadingIcon><span class="hl-gallery-icon" aria-hidden="true">+</span></LeadingIcon><ChildContent>Create</ChildContent></HarborlineButton>
-                <HarborlineButton><TrailingIcon><span class="hl-gallery-icon" aria-hidden="true">→</span></TrailingIcon><ChildContent>Continue</ChildContent></HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Subtle" aria-label="Add item"><Icon><span class="hl-gallery-icon" aria-hidden="true">+</span></Icon></HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary"><LeadingIcon><span class="hl-gallery-icon" aria-hidden="true">+</span></LeadingIcon><ChildContent>Create</ChildContent></HarborlineButton>
+                <HarborlineButton OnClick="OnClick"><TrailingIcon><span class="hl-gallery-icon" aria-hidden="true">→</span></TrailingIcon><ChildContent>Continue</ChildContent></HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Subtle" aria-label="Add item"><Icon><span class="hl-gallery-icon" aria-hidden="true">+</span></Icon></HarborlineButton>
                 break;
             case "button.accessibility":
-                <HarborlineButton Variant="ButtonVariant.Primary" aria-label="Add item"><Icon><span class="hl-gallery-icon" aria-hidden="true">+</span></Icon></HarborlineButton>
-                <HarborlineButton Loading aria-describedby="saving-help">Saving</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" aria-label="Add item"><Icon><span class="hl-gallery-icon" aria-hidden="true">+</span></Icon></HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Loading aria-describedby="saving-help">Saving</HarborlineButton>
                 <span id="saving-help" class="hl-gallery-sr-only">Your changes are being saved.</span>
                 break;
             case "button.host-attributes":
-                <HarborlineButton aria-controls="settings-panel" data-case="shared" Class="consumer" Form="profile">Open settings</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" aria-controls="settings-panel" data-case="shared" Class="consumer" Form="profile">Open settings</HarborlineButton>
                 <div id="settings-panel" hidden>Settings</div><form id="profile" hidden></form>
                 break;
             case "button.rtl":
-                <HarborlineLocaleProvider Locale="ar-SA"><HarborlineButton Variant="ButtonVariant.Primary"><LeadingIcon><span class="hl-gallery-icon" aria-hidden="true">←</span></LeadingIcon><TrailingIcon><span class="hl-gallery-icon" aria-hidden="true">✓</span></TrailingIcon><ChildContent>حفظ التغييرات</ChildContent></HarborlineButton></HarborlineLocaleProvider>
+                <HarborlineLocaleProvider Locale="ar-SA"><HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary"><LeadingIcon><span class="hl-gallery-icon" aria-hidden="true">←</span></LeadingIcon><TrailingIcon><span class="hl-gallery-icon" aria-hidden="true">✓</span></TrailingIcon><ChildContent>حفظ التغييرات</ChildContent></HarborlineButton></HarborlineLocaleProvider>
                 break;
             case "button.theme-light":
             case "button.theme-dark":
-                <HarborlineButton Variant="ButtonVariant.Primary" data-theme-state="interactive">Primary</HarborlineButton>
-                <HarborlineButton data-theme-state="secondary">Secondary</HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Primary" Enabled="false" data-theme-state="disabled">Disabled</HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Primary" Loading data-theme-state="loading">Loading</HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Primary" aria-label="Add item" data-theme-state="icon"><Icon><span class="hl-gallery-icon" aria-hidden="true">+</span></Icon></HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" data-theme-state="interactive">Primary</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" data-theme-state="secondary">Secondary</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Enabled="false" data-theme-state="disabled">Disabled</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Loading data-theme-state="loading">Loading</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" aria-label="Add item" data-theme-state="icon"><Icon><span class="hl-gallery-icon" aria-hidden="true">+</span></Icon></HarborlineButton>
                 break;
             case "button.locale-en":
-                <HarborlineLocaleProvider Locale="en-US" Catalog="EnglishCatalog"><HarborlineButton Variant="ButtonVariant.Primary" Loading>Saving changes</HarborlineButton></HarborlineLocaleProvider>
+                <HarborlineLocaleProvider Locale="en-US" Catalog="EnglishCatalog"><HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Loading>Saving changes</HarborlineButton></HarborlineLocaleProvider>
                 break;
             case "button.locale-pseudo":
-                <HarborlineLocaleProvider Locale="en-XA" Catalog="PseudoCatalog"><HarborlineButton Variant="ButtonVariant.Primary" Loading>⟦ Šåṽîñĝ çhåñĝéš ······ ⟧</HarborlineButton></HarborlineLocaleProvider>
+                <HarborlineLocaleProvider Locale="en-XA" Catalog="PseudoCatalog"><HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Loading>⟦ Šåṽîñĝ çhåñĝéš ······ ⟧</HarborlineButton></HarborlineLocaleProvider>
                 break;
             case "button.locale-ar":
-                <HarborlineLocaleProvider Locale="ar-SA" Catalog="ArabicCatalog"><HarborlineButton Variant="ButtonVariant.Primary" Loading>جارٍ حفظ التغييرات <bdi dir="ltr">INV-2048</bdi></HarborlineButton></HarborlineLocaleProvider>
+                <HarborlineLocaleProvider Locale="ar-SA" Catalog="ArabicCatalog"><HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary" Loading>جارٍ حفظ التغييرات <bdi dir="ltr">INV-2048</bdi></HarborlineButton></HarborlineLocaleProvider>
                 break;
             case "button.content":
-                <HarborlineButton>@("Awaiting third-party structural certification review")</HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Primary">@("1,284,905")</HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Danger">@("Bay 4 <grid C-7> & 8")</HarborlineButton>
-                <HarborlineButton Variant="ButtonVariant.Success">@("Ordnance Survey — Niño Ångström")</HarborlineButton>
+                <HarborlineButton OnClick="OnClick">@("Awaiting third-party structural certification review")</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Primary">@("1,284,905")</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Danger">@("Bay 4 <grid C-7> & 8")</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Success">@("Ordnance Survey — Niño Ångström")</HarborlineButton>
                 break;
             case "button.error-state":
-                <HarborlineButton Variant="ButtonVariant.Danger">Delete vessel record</HarborlineButton>
+                <HarborlineButton OnClick="OnClick" Variant="ButtonVariant.Danger">Delete vessel record</HarborlineButton>
                 break;
         }
     </div>
 </section>
 
 @code {
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+
     [Parameter, EditorRequired] public string ScenarioId { get; set; } = "button.defaults";
 
     private static ButtonVariant[] Variants =>

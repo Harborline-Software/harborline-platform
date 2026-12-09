@@ -8,28 +8,37 @@
        one Escape clears it and the overlay stays open; with none, the rail leaves Escape to the overlay. *@
     @if (ScenarioId == "layers-rail.inside-dialog")
     {
-      <HarborlineDialog Open="@open" OpenChanged="@(value => open = value)" Title="Settings"><HarborlineLayersRail Lenses="@OverlayLenses" State="@OverlayState" StateChanged="@(value => overlayState = value)" Canvas="@OverlayCanvas" Provenance="@OverlayProvenance" /></HarborlineDialog>
+      <HarborlineDialog Open="@open" OpenChanged="@(value => open = value)" Title="Settings"><HarborlineLayersRail Lenses="@OverlayLenses" State="@OverlayState" StateChanged="SetOverlayState" Canvas="@OverlayCanvas" Provenance="@OverlayProvenance" /></HarborlineDialog>
     }
     else if (ScenarioId == "layers-rail.inside-sheet")
     {
-      <HarborlineSheet Open="@open" OpenChanged="@(value => open = value)"><HarborlineSheetContent CloseLabel="Close panel"><HarborlineSheetTitle>Panel</HarborlineSheetTitle><HarborlineLayersRail Lenses="@OverlayLenses" State="@OverlayState" StateChanged="@(value => overlayState = value)" Canvas="@OverlayCanvas" Provenance="@OverlayProvenance" /></HarborlineSheetContent></HarborlineSheet>
+      <HarborlineSheet Open="@open" OpenChanged="@(value => open = value)"><HarborlineSheetContent CloseLabel="Close panel"><HarborlineSheetTitle>Panel</HarborlineSheetTitle><HarborlineLayersRail Lenses="@OverlayLenses" State="@OverlayState" StateChanged="SetOverlayState" Canvas="@OverlayCanvas" Provenance="@OverlayProvenance" /></HarborlineSheetContent></HarborlineSheet>
     }
     else if (ScenarioId == "layers-rail.content")
     {
-      <RailFixture ScenarioId="layers-rail.content" />
+      <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" ScenarioId="layers-rail.content" />
     }
     else
     {
-      <RailFixture ScenarioId="@ScenarioId" />
+      <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" ScenarioId="@ScenarioId" />
       @if (ScenarioId == "layers-rail.locale-pseudo")
       {
-        <RailFixture ScenarioId="@ScenarioId" Compact />
+        <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" ScenarioId="@ScenarioId" Compact />
       }
     }
   </div>
 </section>
 
 @code {
+  private Task SetOverlayState(LayersState next)
+  {
+    overlayState = next;
+    return StateChanged.InvokeAsync(next);
+  }
+
+    [Parameter] public EventCallback<LayersState> StateChanged { get; set; }
+    [Parameter] public EventCallback OnInsert { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "layers-rail.structure";
   // A composed overlay starts open: reset when the story shows another scenario.
   private bool open = true;

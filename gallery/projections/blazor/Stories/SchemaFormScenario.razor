@@ -25,50 +25,58 @@
     }
     else if (ScenarioId == "schema-form.controls-structure")
     {
-      <HarborlineSchemaForm Controls="CustomControls" InitialValues="ControlsValues" OnSubmit="ValidSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" Controls="CustomControls" InitialValues="ControlsValues" OnSubmit="ValidSubmit"
                           Strings="EnglishStrings" View="ControlsView" />
     }
     else if (ScenarioId == "schema-form.rules-gate")
     {
-      <HarborlineSchemaForm InitialValues="RulesValues" OnSubmit="ValidSubmit" RuleGraph="RuleGraph"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="RulesValues" OnSubmit="ValidSubmit" RuleGraph="RuleGraph"
                           Strings="EnglishStrings" View="RulesView" />
     }
     else if (ScenarioId == "schema-form.validation")
     {
-      <HarborlineSchemaForm InitialValues="ValidationValues" OnSubmit="ValidationSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="ValidationValues" OnSubmit="ValidationSubmit"
                           Strings="EnglishStrings" View="ValidationView" />
     }
     else if (ScenarioId == "schema-form.error-state")
     {
-      <HarborlineSchemaForm InitialValues="ValidationValues" OnSubmit="ValidationSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="ValidationValues" OnSubmit="ValidationSubmit"
                           Strings="EnglishStrings" View="ValidationView" />
     }
     else if (ScenarioId == "schema-form.capture-refusals")
     {
-      <HarborlineSchemaForm ActionState="CaptureActionState" InitialValues="CaptureValues" OnSubmit="ValidSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" ActionState="CaptureActionState" OnBlockAction="OnBlockAction" InitialValues="CaptureValues" OnSubmit="ValidSubmit"
                           Strings="EnglishStrings" Validation="CaptureValidation" View="CaptureView" />
     }
     else if (ScenarioId == "schema-form.empty-state")
     {
-      <HarborlineSchemaForm InitialValues="EmptyValues" OnSubmit="ValidSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="EmptyValues" OnSubmit="ValidSubmit"
                           Strings="EnglishStrings" View="EmptyView" />
     }
     else if (ScenarioId == "schema-form.content")
     {
-      <HarborlineSchemaForm InitialValues="ContentValues" OnSubmit="ValidSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="ContentValues" OnSubmit="ValidSubmit"
                           Strings="EnglishStrings" View="ContentView" />
     }
     else
     {
-      <HarborlineSchemaForm InitialValues="PseudoValues" LocaleChain="PseudoLocale" OnSubmit="ValidSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="PseudoValues" LocaleChain="PseudoLocale" OnSubmit="ValidSubmit"
                           Strings="PseudoStrings" View="PseudoView" />
-      <HarborlineSchemaForm InitialValues="ArabicValues" LocaleChain="ArabicLocale" OnSubmit="ValidSubmit"
+      <HarborlineSchemaForm OnValuesChange="LogValues" InitialValues="ArabicValues" LocaleChain="ArabicLocale" OnSubmit="ValidSubmit"
                           Strings="ArabicStrings" View="ArabicView" />
     }
   </div>
 </section>
 
 @code {
+  public sealed record SchemaValuesAction(IReadOnlyDictionary<string, object?> Values);
+  private Task LogValues(IReadOnlyDictionary<string, object?> values) =>
+      OnValuesChange.InvokeAsync(new SchemaValuesAction(values));
+
+    [Parameter] public EventCallback<SchemaFormAction> OnBlockAction { get; set; }
+
+    [Parameter] public EventCallback<SchemaValuesAction> OnValuesChange { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "schema-form.controls-structure";
 
   private static SchemaFormText Text(string value, string locale = "en") => SchemaFormText.From(value, locale);
@@ -164,7 +172,11 @@
   private IReadOnlyDictionary<string, object?> domainCandidate = DomainValues;
   private string domainSaveStatus = "Not saved.";
 
-  private void DomainChanged(IReadOnlyDictionary<string, object?> values) => domainCandidate = values;
+  private Task DomainChanged(IReadOnlyDictionary<string, object?> values)
+  {
+    domainCandidate = values;
+    return LogValues(values);
+  }
 
   private ValueTask<SchemaFormValidationResult?> DomainSubmit(IReadOnlyDictionary<string, object?> values)
   {

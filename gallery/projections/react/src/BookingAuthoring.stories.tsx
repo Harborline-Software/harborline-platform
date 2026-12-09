@@ -1,3 +1,4 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { BookingAuthoringEditor, type BookingCatalogue, type BookingDiagnosticSet, type BookingDraft } from '@harborline-software/ui-react'
 
@@ -16,7 +17,7 @@ const copy: Record<ScenarioId, readonly [string, string]> = {
 function BookingAuthoringScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const [title, description] = copy[scenarioId]
   const refusing = scenarioId === 'booking-authoring.refusals'
-  return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><BookingAuthoringEditor value={refusing ? refused : resource} catalogue={catalogue} diagnostics={refusing ? refusals : undefined} onDraftChange={() => undefined} /></div></section>
+  return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><BookingAuthoringEditor value={refusing ? refused : resource} catalogue={catalogue} diagnostics={refusing ? refusals : undefined} onDraftChange={action('BookingAuthoringEditor.onDraftChange')} /></div></section>
 }
 const meta = { title: 'Platform/Booking authoring', component: BookingAuthoringScenario, tags: ['autodocs'], parameters: { layout: 'padded', controls: { disable: true } } } satisfies Meta<typeof BookingAuthoringScenario>
 export default meta

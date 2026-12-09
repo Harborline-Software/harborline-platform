@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
@@ -43,7 +44,7 @@ const scenes: Record<ScenarioId, { title: string; blurb: string; charts: Chart[]
 function One({ chart, rtl }: { chart: Chart; rtl: boolean }) {
   const [selected, setSelected] = useState<string | null>(null)
   const total = chart.segments.reduce((sum, segment) => sum + segment.value, 0)
-  return <WaffleChart segments={chart.segments} label={`${total.toLocaleString('en-US')} ${chart.noun}`} selectedKey={selected} onSegmentSelect={setSelected}>
+  return <WaffleChart segments={chart.segments} label={`${total.toLocaleString('en-US')} ${chart.noun}`} selectedKey={selected} onSegmentSelect={withAction('WaffleChart.onSegmentSelect', setSelected)}>
     <WaffleChartHeader><WaffleChartCount /> {chart.noun}</WaffleChartHeader>
     <WaffleChartUnitNote>{unit => rtl ? `خلية واحدة = ${unit} سجلات` : `1 cell = ${unit} records`}</WaffleChartUnitNote>
     <WaffleChartLegend label={rtl ? 'اختر حالة' : 'Select a work status'} />

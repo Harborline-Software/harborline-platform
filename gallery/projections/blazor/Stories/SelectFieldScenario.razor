@@ -6,27 +6,27 @@
     <HarborlineLocaleProvider Locale="@Locale">
       @if (ScenarioId is "select-field.search" or "select-field.multiple" or "select-field.multiple-search")
       {
-        <HarborlineSelectField Name="extended-status" Multiple="@(ScenarioId != "select-field.search")"
+        <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" Name="extended-status" Multiple="@(ScenarioId != "select-field.search")"
           Searchable="@(ScenarioId != "select-field.multiple")" Value="@value" ValueChanged="SetValue"
           Values="@values" ValuesChanged="SetValues" Options="@ExtendedOptions" AccessibleName="Structure status" />
       }
       else if (ScenarioId == "select-field.error-state")
       {
-        <HarborlineSelectField AccessibleName="Inspection status" Error="true" Name="inspection-status" Options="@Options" Value="pending" />
+        <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" AccessibleName="Inspection status" Error="true" Name="inspection-status" Options="@Options" Value="pending" />
       }
       else if(ScenarioId=="select-field.content")
       {
-        <HarborlineSelectField Name="content-resilience" Value="long" Options="@ContentOptions" Open="true" AccessibleName="Content resilience options" />
+        <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" Name="content-resilience" Value="long" Options="@ContentOptions" Open="true" AccessibleName="Content resilience options" />
       }
       else
       {
-        <HarborlineSelectField Name="status-small" Value="@value" ValueChanged="SetValue" Options="@Options"
+        <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" Name="status-small" Value="@value" ValueChanged="SetValue" Options="@Options"
                              Placeholder="@Placeholder" Size="@PrimarySize" AccessibleName="@AccessibleName" data-case="structure-status" />
         @if (ScenarioId == "select-field.states" || Theme is not null)
         {
-          <HarborlineSelectField Name="status-invalid" Value="active" ValueChanged="SetValue" Options="@Options"
+          <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" Name="status-invalid" Value="active" ValueChanged="SetValue" Options="@Options"
                                Size="SelectFieldSize.Md" AccessibleName="@AccessibleName" Error Required />
-          <HarborlineSelectField Name="status-disabled" Value="active" ValueChanged="SetValue" Options="@Options"
+          <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" Name="status-disabled" Value="active" ValueChanged="SetValue" Options="@Options"
                                Size="SelectFieldSize.Lg" AccessibleName="@AccessibleName" Disabled />
         }
       }
@@ -35,14 +35,30 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<string> TrailingAction { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public EventCallback<FocusEventArgs> Focused { get; set; }
+    [Parameter] public EventCallback<FocusEventArgs> Blurred { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public EventCallback<GalleryActionItems<string>> ValuesChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "select-field.states";
   private string value = string.Empty;
   private IReadOnlyList<string> values = ["active"];
-  private void SetValues(IReadOnlyList<string> next) => values = next;
+  private async Task SetValues(IReadOnlyList<string> next)
+  {
+    values = next;
+    await ValuesChanged.InvokeAsync(new GalleryActionItems<string>(next));
+  }
   private static readonly IReadOnlyList<SelectOption> ExtendedOptions =
     [new("active", "Active"), new("pending", "Pending review"), new("archived", "Archived"), new("blocked", "Blocked", true)];
   private string? configuredScenario;
-  private void SetValue(string next) => value = next;
+  private async Task SetValue(string next)
+  {
+    value = next;
+    await ValueChanged.InvokeAsync(next);
+  }
 
   protected override void OnParametersSet()
   {

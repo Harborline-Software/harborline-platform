@@ -17,23 +17,30 @@
       }
       else if (ScenarioId == "notification-center.empty-badges")
       {
-        <NotificationFixture ScenarioId="@ScenarioId" Items="@EmptyItems" />
-        <NotificationFixture ScenarioId="@ScenarioId" Items="@Items" BadgeMode="NotificationBadgeMode.Unread" />
-        <NotificationFixture ScenarioId="@ScenarioId" Items="@Items" BadgeMode="NotificationBadgeMode.Decisions" />
+        <NotificationFixture OnViewAll="OnViewAll" OnDismiss="OnDismiss" OnMarkAllRead="OnMarkAllRead" OnAction="OnAction" OnDeny="OnDeny" OnConfirm="OnConfirm" ScenarioId="@ScenarioId" Items="@EmptyItems" />
+        <NotificationFixture OnViewAll="OnViewAll" OnDismiss="OnDismiss" OnMarkAllRead="OnMarkAllRead" OnAction="OnAction" OnDeny="OnDeny" OnConfirm="OnConfirm" ScenarioId="@ScenarioId" Items="@Items" BadgeMode="NotificationBadgeMode.Unread" />
+        <NotificationFixture OnViewAll="OnViewAll" OnDismiss="OnDismiss" OnMarkAllRead="OnMarkAllRead" OnAction="OnAction" OnDeny="OnDeny" OnConfirm="OnConfirm" ScenarioId="@ScenarioId" Items="@Items" BadgeMode="NotificationBadgeMode.Decisions" />
       }
       else if (ScenarioId == "notification-center.content")
       {
-        <NotificationFixture ScenarioId="@ScenarioId" Items="@ContentItems" BadgeMode="NotificationBadgeMode.Unread" />
+        <NotificationFixture OnViewAll="OnViewAll" OnDismiss="OnDismiss" OnMarkAllRead="OnMarkAllRead" OnAction="OnAction" OnDeny="OnDeny" OnConfirm="OnConfirm" ScenarioId="@ScenarioId" Items="@ContentItems" BadgeMode="NotificationBadgeMode.Unread" />
       }
       else
       {
-        <NotificationFixture ScenarioId="@ScenarioId" Items="@Items" BadgeMode="@BadgeMode" />
+        <NotificationFixture OnViewAll="OnViewAll" OnDismiss="OnDismiss" OnMarkAllRead="OnMarkAllRead" OnAction="OnAction" OnDeny="OnDeny" OnConfirm="OnConfirm" ScenarioId="@ScenarioId" Items="@Items" BadgeMode="@BadgeMode" />
       }
     </HarborlineLocaleProvider>
   </div>
 </section>
 
 @code {
+    [Parameter] public EventCallback<NotificationCenterItem> OnConfirm { get; set; }
+    [Parameter] public EventCallback<NotificationCenterItem> OnDeny { get; set; }
+    [Parameter] public EventCallback<NotificationCenterItem> OnAction { get; set; }
+    [Parameter] public EventCallback OnMarkAllRead { get; set; }
+    [Parameter] public EventCallback<NotificationCenterItem> OnDismiss { get; set; }
+    [Parameter] public EventCallback OnViewAll { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "notification-center.empty-badges";
   // A composed overlay starts open: reset when the story shows another scenario.
   private bool open = true;

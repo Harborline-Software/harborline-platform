@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { FormField, HarborlineLocaleProvider, SwitchField } from '@harborline-software/ui-react'
@@ -39,10 +40,10 @@ function SwitchFieldFixture({ scenarioId, size = 'md', disabled = false, invalid
     error={invalid}
     label={inForm ? undefined : label}
     name={`showArchived-${size}`}
-    onCheckedChange={(next: boolean) => {
+    onCheckedChange={withAction('SwitchField.onCheckedChange', (next: boolean) => {
       setRequests(current => current + 1)
       if (!replacement) setChecked(next)
-    }}
+    })}
     required={invalid}
     size={size}
   />
@@ -67,8 +68,8 @@ function SwitchFieldScenario({ scenarioId }: { scenarioId: ScenarioId }) {
     <div className="hl-gallery-stage hl-gallery-feedback-grid">
       <HarborlineLocaleProvider direction={arabic ? 'rtl' : 'ltr'} locale={arabic ? 'ar-SA' : pseudo ? 'en-XA' : 'en-US'}>
         {content ? <>
-          <SwitchField name="content-long" checked label={'Awaiting third-party structural certification review'} accessibleName={'Awaiting third-party structural certification review'} description={'Bay 4 <grid C-7> & 8'} onText={'1,284,905'} onCheckedChange={()=>{}} />
-          <SwitchField name="content-name" checked={false} label={'Ordnance Survey — Niño Ångström'} accessibleName={'Ordnance Survey — Niño Ångström'} onCheckedChange={()=>{}} />
+          <SwitchField name="content-long" checked label={'Awaiting third-party structural certification review'} accessibleName={'Awaiting third-party structural certification review'} description={'Bay 4 <grid C-7> & 8'} onText={'1,284,905'} onCheckedChange={withAction('SwitchField.onCheckedChange', ()=>{})} />
+          <SwitchField name="content-name" checked={false} label={'Ordnance Survey — Niño Ångström'} accessibleName={'Ordnance Survey — Niño Ångström'} onCheckedChange={withAction('SwitchField.onCheckedChange', ()=>{})} />
         </> : <>
           <SwitchFieldFixture inForm={scenarioId === 'switch-field.controlled-form'} scenarioId={scenarioId} size={appearance ? 'sm' : 'md'} />
           {(stateScenario || appearance) ? <SwitchFieldFixture invalid={stateScenario} scenarioId={scenarioId} size="md" /> : null}

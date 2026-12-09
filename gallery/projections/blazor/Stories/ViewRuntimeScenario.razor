@@ -2,9 +2,12 @@
 @using Harborline.UIAdapters.Blazor.Components.DataDisplay
 <section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId">
   <header class="hl-gallery-heading"><h2>@Copy.Title</h2><p>@Copy.Description</p></header>
-  <div class="hl-gallery-stage"><HarborlineViewRuntime Plan="@Plan" Empty="@Empty" Rows="@Rows" /></div>
+  <div class="hl-gallery-stage"><HarborlineViewRuntime OnAction="OnAction" OnRowActivate="OnRowActivate" Plan="@Plan" Empty="@Empty" Rows="@Rows" /></div>
 </section>
 @code {
+    [Parameter] public EventCallback<string> OnRowActivate { get; set; }
+    [Parameter] public EventCallback<string> OnAction { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "view-runtime.grid";
   private static readonly ViewRenderPlan GridPlan = new("sha256:view-assets", "view-assets", "1", "harborline.platform", "1.0.0", "ViewDefinition", new(ViewKindIds.Table, new([new("asset", "Asset"), new("status", "Status"), new("owner", "Owner")]))) ;
   private static readonly IReadOnlyList<ViewRuntimeRow> GridRows = [new("a1", new Dictionary<string, object?> { ["asset"] = "Pier", ["status"] = "Open", ["owner"] = "Riley" }), new("a2", new Dictionary<string, object?> { ["asset"] = "Pump", ["status"] = "Review", ["owner"] = "Morgan" })];

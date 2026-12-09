@@ -32,6 +32,21 @@ configured with its accessibility addon. Blazing Story is a private development 
 not part of the Harborline package surface; its upstream project is
 [jsakamoto/BlazingStory](https://github.com/jsakamoto/BlazingStory).
 
+## Inspecting component events
+
+Open the story in each gallery's full shell. Use **Actions** in React Storybook and
+**Action** in Blazor Blazing Story to see public callbacks and their arguments. The
+Blend gallery shows the previews, not the shells' event logs.
+
+Every public component event should have a story that can trigger it and show the callback.
+Connect the real callback to the host's native log, using synthetic example data. Don't log
+an unrelated DOM event in its place. A story may also demonstrate what a caller does in
+response, but the story doesn't define what the component must do after the event. Components
+with no public events need no log.
+
+The gallery browser regression checks the real panel rather than treating component
+unit tests as proof that the story is wired.
+
 ## Blend gallery
 
 `npm run gallery` also serves the blend gallery at `http://127.0.0.1:6108`, and `npm run gallery:blend` serves it alone when the other two are already running. The page needs no prepare step: `gallery/blend/index.html` frames both galleries' story previews, stacked at the same size, so one projection can be checked against the other by eye.

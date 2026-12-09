@@ -65,6 +65,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback OnAction { get; set; }
+
     [Parameter, EditorRequired] public string ScenarioId { get; set; } = "empty-state.informational";
 
     private int ActivationCount { get; set; }
@@ -77,7 +79,11 @@
         _ => null,
     };
 
-    private void HandleAction() => ActivationCount++;
+    private async Task HandleAction()
+    {
+        ActivationCount++;
+        await OnAction.InvokeAsync();
+    }
 
     private static IReadOnlyDictionary<string, (string Title, string Description)> Copy { get; } =
         new Dictionary<string, (string, string)>

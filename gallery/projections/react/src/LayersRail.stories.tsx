@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Dialog, LayersRail, Sheet, SheetContent, SheetTitle, useLayers } from '@harborline-software/ui-react'
@@ -95,7 +96,7 @@ function RailFixture({ scenarioId, compact = false }: { scenarioId: ScenarioId; 
     labels={labels}
     compact={compact}
     showProvenance
-    onInsert={() => {}}
+    onInsert={withAction('LayersRail.onInsert', () => {})}
   />
 }
 

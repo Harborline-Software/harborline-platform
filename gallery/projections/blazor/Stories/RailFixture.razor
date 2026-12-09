@@ -9,6 +9,9 @@
                     OnInsert="Insert" />
 
 @code {
+  [Parameter] public EventCallback<LayersState> StateChanged { get; set; }
+  [Parameter] public EventCallback OnInsert { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "layers-rail.structure";
   [Parameter] public bool Compact { get; set; }
 
@@ -75,6 +78,10 @@
     count => $"+{count}", tier => $"⟦ {tier} šøûřçë ··· ⟧", "⟦ Ļøçķëđ ··· ⟧", "⟦ šøûřçë ûñķñøŵñ ···· ⟧", "⟦ Åđđ ÿøûř ƒîřšţ šţřûçţûřë ƒîëļđ ······ ⟧",
     "⟦ Çøļļåþšë ··· ⟧", "⟦ Ëxþåñđ ··· ⟧", "⟦ Šţřûçţûřë ļåÿëřš ······ ⟧", lens => $"⟦ Ṽîëŵîñĝ: {lens} ··· ⟧", "⟦ Ëxîţ ļëñš ··· ⟧", number => $"⟦ þřëšš {number} ··· ⟧");
 
-  private void SetState(LayersState next) => state = next;
-  private void Insert() { }
+  private Task SetState(LayersState next)
+  {
+    state = next;
+    return StateChanged.InvokeAsync(next);
+  }
+  private Task Insert() => OnInsert.InvokeAsync();
 }

@@ -1,0 +1,293 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+const reactBase = process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106'
+
+// Alert's public interface requires at most one close callback per activation.
+for (const activation of ['pointer', 'keyboard'] as const) {
+  test(`React Alert Close logs one public event by ${activation}`, async ({ page }) => {
+    await page.goto(new URL('/?path=/story/platform-alert--dismissal', reactBase).href)
+    const actions = page.getByRole('tab', { name: /^Actions/ })
+    await actions.click()
+    const panel = page.getByRole('tabpanel')
+    const close = page.frameLocator('#storybook-preview-iframe').getByRole('button', { name: 'Close notice' })
+
+    if (activation === 'pointer') await close.click()
+    else await close.press('Enter')
+
+    await expect(panel.getByText('onClose', { exact: true })).toHaveCount(1)
+    await expect(actions).toHaveText('Actions1')
+  })
+}
+
+const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
+
+for (const activation of ['pointer', 'keyboard'] as const) {
+  test(`Blazor Alert Close logs one public event by ${activation}`, async ({ page }) => {
+    await page.goto(new URL('/?path=/story/platform-alert--dismissal', blazorBase).href)
+    await page.getByText('Action', { exact: true }).click()
+    const close = page.frameLocator('iframe[src*="iframe.html"]').getByRole('button', { name: 'Close notice' })
+
+    if (activation === 'pointer') await close.click()
+    else await close.press('Enter')
+
+    const rows = page.locator('.actions-panel .action-log-line')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.locator('.action-name')).toHaveText('OnClose')
+    await expect(rows.locator('.action-repeat')).toHaveCount(0)
+  })
+}
+
+test('Blazor logs the toggled checkbox value', async ({ page }) => {
+  await page.goto(new URL('/?path=/story/platform-check-box--defaults-and-labels', blazorBase).href)
+  await page.getByText('Action', { exact: true }).click()
+  const checkbox = page.frameLocator('iframe[src*="iframe.html"]').getByRole('checkbox', { name: 'Include record' })
+
+  await checkbox.click()
+
+  const rows = page.locator('.actions-panel .action-log-line')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.action-name')).toHaveText('CheckedChanged')
+  await expect(rows.locator('.action-value').first()).toHaveText('false')
+  await expect(rows.locator('.action-repeat')).toHaveCount(0)
+})
+
+test('Blazor logs all values in the Accordion callback', async ({ page }) => {
+  await page.goto(new URL('/?path=/story/platform-accordion--defaults', blazorBase).href)
+  await page.getByText('Action', { exact: true }).click()
+  await page.frameLocator('iframe[src*="iframe.html"]').getByRole('button', { name: 'Details', exact: true }).click()
+
+  const rows = page.locator('.actions-panel .action-log-line')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.action-name')).toHaveText('ExpandedValuesChanged')
+  await expect(rows.locator('.action-value').first()).toHaveText(/^\{Values:\(1\)\s*\["details"\]\}$/)
+  await expect(rows.locator('.action-repeat')).toHaveCount(0)
+})
+
+async function openActions(page: Page, host: 'React' | 'Blazor', story: string) {
+  const react = host === 'React'
+  await page.goto(new URL('/?path=/story/' + story, react ? reactBase : blazorBase).href)
+  const tab = react ? page.getByRole('tab', { name: /^Actions/ }) : page.getByText('Action', { exact: true })
+  await tab.click()
+  const frame = page.frameLocator(react ? '#storybook-preview-iframe' : 'iframe[src*="iframe.html"]')
+  const panel = react ? page.getByRole('tabpanel') : page.locator('.actions-panel')
+  return { react, tab, frame, panel }
+}
+
+async function clickEvenIfInert(page: Page, target: Locator) {
+  await expect(target).toBeVisible()
+  const box = await target.boundingBox()
+  if (!box) throw new Error('Expected the example control to have a bounding box')
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+// Native panels receive callbacks asynchronously from their preview frames.
+async function expectNoAction(panel: Locator, event: string) {
+  await expect(panel.getByText(event, { exact: true }).first().waitFor({
+    state: 'attached', timeout: 500,
+  })).rejects.toThrow(/Timeout/)
+}
+
+for (const host of ['React', 'Blazor'] as const) {
+  const assertLogCount = async (action: Awaited<ReturnType<typeof openActions>>, count: number) => {
+    if (action.react) await expect(action.tab).toHaveText(count ? 'Actions' + count : 'Actions')
+    else {
+      await expect(action.panel.locator('.action-log-line')).toHaveCount(count)
+      await expect(action.panel.locator('.action-repeat')).toHaveCount(0)
+    }
+  }
+  for (const [story, label, count] of [
+    ['defaults', 'Save changes', 1], ['disabled', 'Primary', 0], ['loading', 'Saving changes', 0],
+  ] as const) {
+    test(host + ' Button logs only an enabled activation: ' + story, async ({ page }) => {
+      const a = await openActions(page, host, 'platform-button--' + story)
+      await assertLogCount(a, 0)
+      await clickEvenIfInert(page, a.frame.getByRole('button', { name: label, exact: true }))
+      await assertLogCount(a, count)
+      const event = a.react ? 'Button.onClick' : 'OnClick'
+      if (count) await expect(a.panel.getByText(event, { exact: true })).toHaveCount(1)
+      else await expectNoAction(a.panel, event)
+    })
+  }
+
+  test(host + ' Empty State keeps its count and logs the public action', async ({ page }) => {
+    const a = await openActions(page, host, 'platform-empty-state--actionable')
+    await expect(a.frame.getByText('Action activations: 0')).toBeVisible()
+    await assertLogCount(a, 0)
+    await a.frame.getByRole('button', { name: 'Record the first payment' }).click()
+    await expect(a.frame.getByText('Action activations: 1')).toBeVisible()
+    await expect(a.panel.getByText(a.react ? 'EmptyState.action.onClick' : 'OnAction', { exact: true })).toHaveCount(1)
+    await assertLogCount(a, 1)
+  })
+
+  test(host + ' Check Box logs both Boolean values while the disabled example is silent', async ({ page }) => {
+    const defaults = await openActions(page, host, host === 'React' ? 'platform-check-box--defaults' : 'platform-check-box--defaults-and-labels')
+    const toggle = defaults.frame.getByRole('checkbox', { name: 'Include record', exact: true })
+    await expect(toggle).toBeChecked()
+    await assertLogCount(defaults, 0)
+    await toggle.click()
+    await expect(toggle).not.toBeChecked()
+    await expect(defaults.panel).toContainText('false')
+    await toggle.click()
+    await expect(toggle).toBeChecked()
+    await expect(defaults.panel).toContainText('true')
+    await assertLogCount(defaults, 2)
+
+    const states = await openActions(page, host, host === 'React' ? 'platform-check-box--states' : 'platform-check-box--states-and-sizes')
+    const disabled = states.frame.getByRole('checkbox', { name: 'Disabled', exact: true })
+    await expect(disabled).toBeDisabled()
+    await assertLogCount(states, 0)
+    await clickEvenIfInert(page, disabled)
+    await expectNoAction(states.panel, states.react ? 'CheckBox.onChange' : 'CheckedChanged')
+    await assertLogCount(states, 0)
+  })
+}
+
+for (const [id, groupName, initial, nextName, selectedBefore, payloads] of [
+  ['single-selection', 'View mode', 'Summary', 'Details', 'false', ['"details"']],
+  ['multiple-selection', 'Inspection filters', 'Open', 'Flagged', 'true', ['"open"', '"flagged"']],
+] as const) {
+  test('React Button Group logs its ' + id + ' payload and ignores disabled input', async ({ page }) => {
+    const a = await openActions(page, 'React', 'actions-react-button-group--' + id)
+    const group = a.frame.getByRole('group', { name: groupName })
+    const before = group.getByRole('button', { name: initial })
+    const next = group.getByRole('button', { name: nextName })
+    const disabled = group.getByRole('button', { name: 'Unavailable' })
+
+    await expect(before).toHaveAttribute('aria-pressed', 'true')
+    await expect(next).toHaveAttribute('aria-pressed', 'false')
+    await expect(disabled).toBeDisabled()
+    await clickEvenIfInert(page, disabled)
+    await expectNoAction(a.panel, 'ButtonGroup.onValueChange')
+
+    await next.click()
+    await expect(next).toHaveAttribute('aria-pressed', 'true')
+    await expect(before).toHaveAttribute('aria-pressed', selectedBefore)
+    await expect(a.panel.getByText('ButtonGroup.onValueChange', { exact: true })).toHaveCount(1)
+    for (const payload of payloads) await expect(a.panel).toContainText(payload)
+    await expect(a.tab).toHaveText('Actions1')
+  })
+}
+
+test('Blazor Data Grid logs one lazy child request and reuses the supplied rows', async ({ page }) => {
+  const a = await openActions(page, 'Blazor', 'actions-data-grid--load-children')
+  const parent = a.frame.locator('.hl-data-grid__group-cell')
+  const child = a.frame.getByText('Synthetic inspection step', { exact: true })
+  const rows = a.panel.locator('.actions-panel-scroll-window > .action-log-line')
+  await expect(parent).toHaveAttribute('aria-expanded', 'false')
+  await expect(child).toHaveCount(0)
+  await expect(rows).toHaveCount(0)
+
+  await parent.click()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.action-name')).toHaveText('OnChildrenRequest')
+  await expect(rows.locator('.action-value').first()).toHaveText('{RowId:"fixture-parent"}')
+  await expect(child).toBeVisible()
+
+  await parent.click()
+  await expect(parent).toHaveAttribute('aria-expanded', 'false')
+  await parent.click()
+  await expect(child).toBeVisible()
+  await expect(rows).toHaveCount(1)
+  await expect(rows.locator('.action-repeat')).toHaveCount(0)
+})
+
+test('React Data Grid logs one lazy child request and reuses the supplied rows', async ({ page }) => {
+  const a = await openActions(page, 'React', 'actions-data-grid--load-children')
+  const grid = a.frame.getByRole('treegrid', { name: 'Lazy children' })
+  const parent = grid.locator('.hl-data-grid__group-cell[aria-expanded]')
+  const child = grid.getByText('Synthetic inspection step', { exact: true })
+  const event = a.panel.getByText('DataGrid.onChildrenRequest', { exact: true })
+  await expect(parent).toHaveAttribute('aria-expanded', 'false')
+  await expect(child).toHaveCount(0)
+  await expect(a.tab).toHaveText('Actions')
+
+  await parent.click()
+  await expect(child).toBeVisible()
+  await expect(event).toHaveCount(1)
+  await expect(a.panel).toContainText('rowId: "fixture-parent"')
+
+  await parent.click()
+  await expect(child).toHaveCount(0)
+  await parent.click()
+  await expect(child).toBeVisible()
+  await expect(event.nth(1).waitFor({ state: 'attached', timeout: 500 })).rejects.toThrow(/Timeout/)
+  await expect(a.tab).toHaveText('Actions1')
+})
+
+for (const host of ['React', 'Blazor'] as const) {
+  test(host + ' Schema Form logs a create intent without replacing the selection', async ({ page }) => {
+    const a = await openActions(page, host, 'actions-schema-form--request-record-creation')
+    const picker = a.frame.getByRole('form', { name: 'Synthetic inspection' }).getByRole('combobox')
+    await expect(picker).toHaveValue('Beta')
+    await picker.fill('Al')
+    await a.frame.getByRole('option', { name: "Create asset 'Al'", exact: true }).click()
+
+    if (a.react) {
+      await expect(a.panel.getByText('SchemaForm.onRecordCreate', { exact: true })).toHaveCount(1)
+      await expect(a.panel).toContainText('fieldName: "primaryAsset"')
+      await expect(a.panel).toContainText('targetKind: "facility.asset"')
+      await expect(a.panel).toContainText('text: "Al"')
+      await expect(a.tab).toHaveText('Actions1')
+    } else {
+      const rows = a.panel.locator('.actions-panel-scroll-window > .action-log-line')
+      await expect(rows).toHaveCount(1)
+      await expect(rows.locator('.action-name')).toHaveText('OnRecordCreate')
+      await expect(rows.locator('.action-value').first()).toHaveText('{FieldName:"primaryAsset",TargetKind:"facility.asset",Text:"Al"}')
+      await expect(rows.locator('.action-repeat')).toHaveCount(0)
+    }
+    await expect(picker).toHaveValue('Beta')
+  })
+}
+
+for (const host of ['React', 'Blazor'] as const) {
+  for (const refused of [false, true]) {
+    test(host + ' Data Exchange ' + (refused ? 'keeps refused publish silent' : 'logs one publish intent'), async ({ page }) => {
+      const story = 'actions-data-exchange--publish-' + (refused ? 'refused' : 'definition')
+      const a = await openActions(page, host, story)
+      const publish = a.frame.getByRole('button', { name: 'Publish definition', exact: true })
+      const commit = a.frame.getByRole('button', { name: 'Commit reviewed run', exact: true })
+      const rows = a.panel.locator('.actions-panel-scroll-window > .action-log-line')
+      const name = 'DataExchangeAuthoringEditor.onPublish'
+      await expect(commit).toBeDisabled()
+      if (refused) {
+        await expect(publish).toBeDisabled()
+        await clickEvenIfInert(page, publish)
+        if (a.react) await expectNoAction(a.panel, name)
+        else await expect(rows.first().waitFor({ state: 'attached', timeout: 500 })).rejects.toThrow(/Timeout/)
+      } else {
+        await expect(publish).toBeEnabled()
+        await publish.click()
+        if (a.react) {
+          await expect(a.panel.getByText(name, { exact: true })).toHaveCount(1)
+          await expect(a.tab).toHaveText('Actions1')
+        } else {
+          await expect(rows).toHaveCount(1)
+          await expect(rows.locator('.action-name')).toHaveText('PublishDefinition')
+          await expect(rows.locator('.action-repeat')).toHaveCount(0)
+        }
+      }
+      await expect(commit).toBeDisabled()
+    })
+  }
+}
+
+for (const host of ['React', 'Blazor'] as const) {
+  test(host + ' Guarded Control logs a commit only after a separate activation', async ({ page }) => {
+    const { react, frame, panel } = await openActions(page, host, 'platform-guarded-control--arm-and-commit')
+    const scene = frame.locator('[data-gallery-scenario="guarded-control.two-step"]')
+    const button = scene.getByRole('button', { name: 'Sign and save package' })
+    const count = scene.locator('output.hl-gallery-activation')
+    const commits = react
+      ? panel.getByText('GuardedControl.onCommit', { exact: true })
+      : panel.locator('.action-log-line').filter({ has: page.locator('.action-name').getByText('OnCommit', { exact: true }) })
+    await expect(button).toBeEnabled()
+    await button.click()
+    await expect(button).toHaveAttribute('data-guard-state', 'armed')
+    await expect(count).toHaveText('Commit requests: 0')
+    await expect(commits).toHaveCount(0)
+    await button.click()
+    await expect(count).toHaveText('Commit requests: 1')
+    await expect(commits).toHaveCount(1)
+    if (!react) await expect(commits.locator('.action-repeat')).toHaveCount(0)
+  })
+}

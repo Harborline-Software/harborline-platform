@@ -1,7 +1,24 @@
 @namespace Harborline.Gallery.Blazor.Stories
 @using System.Text.Json.Nodes
-<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId"><header class="hl-gallery-heading"><h2>@Copy.Title</h2><p>@Copy.Description</p></header><div class="hl-gallery-stage"><HarborlineSchedulingAuthoringEditor Value="Body" ValueChanged="next => Body = next" CreateRequested="next => Body = next" Catalogue="CurrentCatalogue" Refusals="Refusals" /></div></section>
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId"><header class="hl-gallery-heading"><h2>@Copy.Title</h2><p>@Copy.Description</p></header><div class="hl-gallery-stage"><HarborlineSchedulingAuthoringEditor Value="Body" ValueChanged="SetBody" CreateRequested="Create" Catalogue="CurrentCatalogue" Refusals="Refusals" /></div></section>
 @code {
+ public sealed record DraftJsonAction(string Json);
+
+ private Task SetBody(JsonObject next)
+ {
+    Body = next;
+    return ValueChanged.InvokeAsync(new DraftJsonAction(next.ToJsonString()));
+ }
+
+ private Task Create(JsonObject next)
+ {
+    Body = next;
+    return CreateRequested.InvokeAsync(new DraftJsonAction(next.ToJsonString()));
+ }
+
+    [Parameter] public EventCallback<DraftJsonAction> ValueChanged { get; set; }
+    [Parameter] public EventCallback<DraftJsonAction> CreateRequested { get; set; }
+
  [Parameter] public string ScenarioId {get;set;} = "scheduling-authoring.from-empty";
  private JsonObject Body = new();
  private string? _loaded;

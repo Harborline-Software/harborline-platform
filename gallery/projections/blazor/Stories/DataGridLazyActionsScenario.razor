@@ -1,0 +1,40 @@
+<section class="hl-gallery-scene">
+    <header class="hl-gallery-heading">
+        <h2>Load children</h2>
+        <p>Expand the parent row to request one synthetic child. This demonstration uses no data service.</p>
+    </header>
+    <div class="hl-gallery-stage">
+        <HarborlineDataGrid TRow="FixtureRow" AccessibleLabel="Lazy children"
+                            Columns="Columns" Rows="Rows" GetRowId="@(row => row.Id)"
+                            LazyChildren="children" OnChildrenRequest="LoadChildren" />
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback<DataGridChildrenRequest> OnChildrenRequest { get; set; }
+
+    private const string ParentId = "fixture-parent";
+    private sealed record FixtureRow(string Id, string Label);
+
+    private static IReadOnlyList<FixtureRow> Rows { get; } = [new(ParentId, "Synthetic inspection")];
+    private static IReadOnlyList<DataGridColumn<FixtureRow>> Columns { get; } =
+        [new("label", "Inspection", row => row.Label, RemovalPriority: 1)];
+
+    private IReadOnlyDictionary<string, DataGridChildren<FixtureRow>> children =
+        new Dictionary<string, DataGridChildren<FixtureRow>>
+        {
+            [ParentId] = new(1, "unloaded", []),
+        };
+
+    private async Task LoadChildren(DataGridChildrenRequest request)
+    {
+        if (request.RowId != ParentId) return;
+        await OnChildrenRequest.InvokeAsync(request);
+
+        // The caller hands back a distinguishable loaded snapshot using stable row keys.
+        children = new Dictionary<string, DataGridChildren<FixtureRow>>
+        {
+            [ParentId] = new(1, "loaded", [new("fixture-child", "Synthetic inspection step")]),
+        };
+    }
+}

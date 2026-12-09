@@ -1,7 +1,9 @@
 @namespace Harborline.Gallery.Blazor.Stories
 @using System.Text.Json
-<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId"><header class="hl-gallery-heading"><h2>@Title</h2><p>A local template with Layout text runs and page controls. Preview uses a labelled host contract fixture; native integration tests use DocumentRuntime.</p></header><div class="hl-gallery-stage"><HarborlineDocumentAuthoringEditor Value='@(Kind == "empty" ? DocumentDraft.Empty : Draft)' PageFlow="@Flow" Catalogue="@Catalogue" ReadOnly='@(Kind == "read-only")' CanPreview="true" Denial='@(Kind == "refusals" ? Denial : null)' Preview="@Preview" /></div></section>
+<section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId"><header class="hl-gallery-heading"><h2>@Title</h2><p>A local template with Layout text runs and page controls. Preview uses a labelled host contract fixture; native integration tests use DocumentRuntime.</p></header><div class="hl-gallery-stage"><HarborlineDocumentAuthoringEditor DraftChanged="DraftChanged" Value='@(Kind == "empty" ? DocumentDraft.Empty : Draft)' PageFlow="@Flow" Catalogue="@Catalogue" ReadOnly='@(Kind == "read-only")' CanPreview="true" Denial='@(Kind == "refusals" ? Denial : null)' Preview="@Preview" /></div></section>
 @code {
+    [Parameter] public EventCallback<DocumentDraftChange> DraftChanged { get; set; }
+
   [Parameter] public string ScenarioId { get; set; } = "document-authoring.draft";
   private string Kind => ScenarioId switch { "document-authoring.refusals" => "refusals", "document-authoring.read-only" => "read-only", "document-authoring.empty" => "empty", _ => "draft" };
   private string Title => Kind switch { "refusals" => "Admission refusals", "read-only" => "Read only", "empty" => "From empty", _ => "Template draft" };

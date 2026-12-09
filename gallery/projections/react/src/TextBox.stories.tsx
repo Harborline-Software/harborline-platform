@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { ComponentProps, KeyboardEvent } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -41,13 +42,13 @@ const arabicCatalog = {
   'forms.textBox.hidePassword': 'إخفاء كلمة المرور',
 }
 
-function LiveTextBox({ initial, ...rest }: Omit<ComponentProps<typeof TextBox>, 'value' | 'onChange'> & { initial: string }) { const [value, setValue] = useState(initial); return <TextBox {...rest} value={value} onChange={setValue} /> }
+function LiveTextBox({ initial, ...rest }: Omit<ComponentProps<typeof TextBox>, 'value' | 'onChange'> & { initial: string }) { const [value, setValue] = useState(initial); return <TextBox {...rest} value={value} onChange={withAction('TextBox.onChange', setValue)} /> }
 
 function OwnershipFixture() {
   const [controlled, setControlled] = useState('Pier 14')
   return <div className="hl-gallery-feedback-grid">
     <FormField name="structureName" label="Structure name" hint="Use the registered structural identifier." required>
-      <TextBox name="structureName" value={controlled} onChange={setControlled} required />
+      <TextBox name="structureName" value={controlled} onChange={withAction('TextBox.onChange', setControlled)} required />
     </FormField>
     <FormField name="assetTag" label="Asset tag" error="Asset tag is required.">
       <TextBox name="assetTag" defaultValue="Initial A-104" error />
@@ -76,7 +77,7 @@ function TextBoxFixture({ scenarioId }: { scenarioId: ScenarioId }) {
   </div>
   if (scenarioId === 'text-box.error-state') return <TextBox aria-label="Vessel name" defaultValue="Invalid berth assignment" error name="vessel-name" />
   if (scenarioId === 'text-box.clear-reveal') return <div className="hl-gallery-feedback-grid">
-    <TextBox aria-label="Clearable structure name" clearButton name="clearableStructure" value={value} onChange={setValue} prefix={<span aria-hidden="true">⌖</span>} suffix={<span>Verified</span>} />
+    <TextBox aria-label="Clearable structure name" clearButton name="clearableStructure" value={value} onChange={withAction('TextBox.onChange', setValue)} prefix={<span aria-hidden="true">⌖</span>} suffix={<span>Verified</span>} />
     <LiveTextBox aria-label="Structure access code" name="structureCode" showReveal type="password" initial="Harborline-2026" />
     <LiveTextBox aria-label="Disabled structure access code" disabled name="disabledCode" showReveal type="password" initial="Locked" />
   </div>
@@ -96,7 +97,7 @@ function TextBoxFixture({ scenarioId }: { scenarioId: ScenarioId }) {
         dir={arabic ? 'rtl' : undefined}
         id="structure-display-name"
         name="structureDisplayName"
-        onChange={(next: string) => { if (!replacement) setValue(next) }}
+        onChange={withAction('TextBox.onChange', (next: string) => { if (!replacement) setValue(next) })}
         onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => setKeys(current => [...current.slice(-3), event.key])}
         placeholder={pseudo ? '⟦ Ëñţëř å ļøñĝ šţřûçţûřë ñåmë ········ ⟧' : arabic ? 'أدخل اسم الهيكل' : 'Enter structure name'}
         prefix={<span aria-hidden="true">⌂</span>}

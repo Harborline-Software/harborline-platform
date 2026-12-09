@@ -30,6 +30,8 @@ else
 }
 
 @code {
+  [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
   [Parameter] public string? Id { get; set; }
   [Parameter] public string? Name { get; set; }
   [Parameter] public string Type { get; set; } = "text";
@@ -53,5 +55,9 @@ else
     if (!initialized) { value = InitialValue; initialized = true; }
   }
 
-  private void HandleChanged(string next) => value = next;
+  private async Task HandleChanged(string next)
+  {
+    value = next;
+    await ValueChanged.InvokeAsync(next);
+  }
 }
