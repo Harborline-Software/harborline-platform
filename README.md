@@ -114,6 +114,30 @@ These totals describe registrations, not passing tests or production readiness. 
 
 The [gate implementation](tooling/run-phase-4-gate.mjs) defines any further prerequisites. Consult it when preparing an environment or investigating a failure.
 
+### Provision the tooling scanner
+
+The tooling self-tests (including the full local Phase 4 gate) require
+[Syft 1.57.2](https://github.com/anchore/syft/releases/tag/v1.57.2). Install the
+pinned executable for your host before running the tests, and set
+`HARBORLINE_TEST_SYFT` to its absolute path in the shell running the checks.
+
+For Bash:
+
+```sh
+export HARBORLINE_TEST_SYFT=/absolute/path/to/syft
+"$HARBORLINE_TEST_SYFT" version -o json
+```
+
+For PowerShell:
+
+```powershell
+$env:HARBORLINE_TEST_SYFT = 'C:\path\to\syft.exe'
+& $env:HARBORLINE_TEST_SYFT version -o json
+```
+
+Confirm the reported `version` is `1.57.2`, then run your check. The tests
+fail if the executable is missing or the version differs; they do not install it.
+
 ### Full gate
 
 ```sh

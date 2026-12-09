@@ -252,50 +252,52 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, be
   git('init', '-b', 'main')
   copyProductionClosure(root, 'tooling/run-phase4-receipt.mjs')
   copyProductionClosure(root, 'tooling/run-phase-4-gate.mjs')
-  put('tooling/main-gate-logic.mjs', readFileSync(join(root, 'tooling/run-phase-4-gate.mjs')))
-  put('tooling/run-phase-4-gate.mjs', `
-    import {appendFileSync, readFileSync, writeFileSync} from 'node:fs'; import {resolve} from 'node:path';
-    import * as mainLogic from './main-gate-logic.mjs';
-    import {createReusableStepRunner} from './main-gate-logic.mjs';
-    import {loadPreviousPassEvidence} from './gate-step-evidence.mjs';
-    const requiredStepIds = ${JSON.stringify(EXPECTED_RELEASE_STEPS)};
-    export {trustedOrchestrationInventory, applyTrustedOrchestration, createTrustedStepExecutor, assertOriginalSubjectInputs} from './main-gate-logic.mjs';
-    if (import.meta.main) process.once('message', () => {
-      const root = resolve(process.env.HARBORLINE_GATE_ROOT ?? resolve(import.meta.dirname, '..')), results = [], reports = new Map();
-      const dispatch = mainLogic.createPhase4StepDispatcher({repositoryRoot: root,
-        sourceRoot: resolve(import.meta.dirname, '..'), revision: process.env.HARBORLINE_ORCHESTRATION_REVISION,
-        results, reports, failureEvidenceDirectory: resolve(root, '.claude/gate-evidence')});
-      const run = id => {
-        appendFileSync(process.env.ORCHESTRATION_LOG, id + '\\n');
-        if (id === 'dotnet-restore' && process.env.RESTORE_CANARY === '1') {
-          const report = dispatch(id, 'dotnet', ['msbuild', 'projections/restore.proj', '-t:Restore', '-m:1', '-nr:false', '-v:quiet']);
-          if (process.env.OVERWRITE_PRODUCT === '1') appendFileSync(process.env.ORCHESTRATION_LOG,
-            'product-bytes:' + JSON.stringify(readFileSync(resolve(root, 'projections/product.cs'), 'utf8')) + '\\n');
-          return report;
-        }
-        if (id === 'native-tests') return dispatch(id, process.execPath, ['tooling/later-helper.mjs']);
-        return dispatch(id, process.execPath, ['-e', 'process.exit(0)']);
-      };
-      const reuse = createReusableStepRunner({env: process.env, repositoryRoot: root,
-        testedTree: process.env.HARBORLINE_TESTED_TREE,
-        previousPass: loadPreviousPassEvidence(resolve(root, 'docs/evidence/phase-4/gate.json')),
-        results, reports, run});
-      let status = 'PASS';
-      try { for (const id of requiredStepIds) id === 'native-tests' ? reuse(id, 'fixture', [], root, true) : run(id); }
-      catch { status = 'FAIL'; }
-      // A child can return a well-shaped PASS after its final dispatch. Only the parent's
-      // independently measured acceptance check can reject these changed bytes.
-      if (process.env.MAIN_REPORT_MUTATION === 'parent')
-        writeFileSync(resolve(root, 'tooling/later-helper.mjs'), 'process.exit(0)');
-      if (process.env.MAIN_REPORT_MUTATION === 'omit') results.pop();
-      if (process.env.MAIN_REPORT_MUTATION === 'reused') results[0].reusedFrom = {source: 'cached-pass'};
-      console.log(JSON.stringify({schemaVersion: 3, phase: 4, status, requiredStepIds, results,
-        subject: {repository: 'harborline-platform', baseHead: process.env.HARBORLINE_BASE_HEAD,
-          testedTree: process.env.HARBORLINE_TESTED_TREE, mode: 'exact-staged-tree'}, designReview: {pending: []}}));
-      process.exitCode = status === 'PASS' ? 0 : 1; process.disconnect();
-    });
-  `)
-  put('tooling/later-helper.mjs', 'process.exit(process.env.MAIN_SHOULD_FAIL === \"1\" ? 1 : 0)');
+  if (!benign) {
+    put('tooling/main-gate-logic.mjs', readFileSync(join(root, 'tooling/run-phase-4-gate.mjs')))
+    put('tooling/run-phase-4-gate.mjs', `
+      import {appendFileSync, readFileSync, writeFileSync} from 'node:fs'; import {resolve} from 'node:path';
+      import * as mainLogic from './main-gate-logic.mjs';
+      import {createReusableStepRunner} from './main-gate-logic.mjs';
+      import {loadPreviousPassEvidence} from './gate-step-evidence.mjs';
+      const requiredStepIds = ${JSON.stringify(EXPECTED_RELEASE_STEPS)};
+      export {trustedOrchestrationInventory, applyTrustedOrchestration, createTrustedStepExecutor, assertOriginalSubjectInputs} from './main-gate-logic.mjs';
+      if (import.meta.main) process.once('message', () => {
+        const root = resolve(process.env.HARBORLINE_GATE_ROOT ?? resolve(import.meta.dirname, '..')), results = [], reports = new Map();
+        const dispatch = mainLogic.createPhase4StepDispatcher({repositoryRoot: root,
+          sourceRoot: resolve(import.meta.dirname, '..'), revision: process.env.HARBORLINE_ORCHESTRATION_REVISION,
+          results, reports, failureEvidenceDirectory: resolve(root, '.claude/gate-evidence')});
+        const run = id => {
+          appendFileSync(process.env.ORCHESTRATION_LOG, id + '\\n');
+          if (id === 'dotnet-restore' && process.env.RESTORE_CANARY === '1') {
+            const report = dispatch(id, 'dotnet', ['msbuild', 'projections/restore.proj', '-t:Restore', '-m:1', '-nr:false', '-v:quiet']);
+            if (process.env.OVERWRITE_PRODUCT === '1') appendFileSync(process.env.ORCHESTRATION_LOG,
+              'product-bytes:' + JSON.stringify(readFileSync(resolve(root, 'projections/product.cs'), 'utf8')) + '\\n');
+            return report;
+          }
+          if (id === 'native-tests') return dispatch(id, process.execPath, ['tooling/later-helper.mjs']);
+          return dispatch(id, process.execPath, ['-e', 'process.exit(0)']);
+        };
+        const reuse = createReusableStepRunner({env: process.env, repositoryRoot: root,
+          testedTree: process.env.HARBORLINE_TESTED_TREE,
+          previousPass: loadPreviousPassEvidence(resolve(root, 'docs/evidence/phase-4/gate.json')),
+          results, reports, run});
+        let status = 'PASS';
+        try { for (const id of requiredStepIds) id === 'native-tests' ? reuse(id, 'fixture', [], root, true) : run(id); }
+        catch { status = 'FAIL'; }
+        // A child can return a well-shaped PASS after its final dispatch. Only the parent's
+        // independently measured acceptance check can reject these changed bytes.
+        if (process.env.MAIN_REPORT_MUTATION === 'parent')
+          writeFileSync(resolve(root, 'tooling/later-helper.mjs'), 'process.exit(0)');
+        if (process.env.MAIN_REPORT_MUTATION === 'omit') results.pop();
+        if (process.env.MAIN_REPORT_MUTATION === 'reused') results[0].reusedFrom = {source: 'cached-pass'};
+        console.log(JSON.stringify({schemaVersion: 3, phase: 4, status, requiredStepIds, results,
+          subject: {repository: 'harborline-platform', baseHead: process.env.HARBORLINE_BASE_HEAD,
+            testedTree: process.env.HARBORLINE_TESTED_TREE, mode: 'exact-staged-tree'}, designReview: {pending: []}}));
+        process.exitCode = status === 'PASS' ? 0 : 1; process.disconnect();
+      });
+    `)
+    put('tooling/later-helper.mjs', 'process.exit(process.env.MAIN_SHOULD_FAIL === \"1\" ? 1 : 0)');
+  }
   put('package.json', '{"packageManager":"pnpm@10.0.0"}')
   put('pnpm-lock.yaml', 'lockfileVersion: 9.0\n')
   put('global.json', '{"sdk":{"version":"11.0.100"}}')
@@ -318,36 +320,72 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, be
   put('_shared/packs/platform/platform-pack.export.json', `${seed.slice(0, -1)},"digest":{"algorithm":"sha256","value":"${seedDigest}"}}\n`)
   git('add', '.'); git('commit', '-m', 'trusted A')
   const A = git('rev-parse', 'HEAD'), treeA = git('rev-parse', 'HEAD^{tree}')
-  const fakeReport = `({schemaVersion:3,phase:4,status:'PASS',requiredStepIds:${JSON.stringify(EXPECTED_RELEASE_STEPS)},
-    results:${JSON.stringify(EXPECTED_RELEASE_STEPS)}.map(id=>({id,passed:true,exitCode:0,report:{tests:1,pass:1}})),
-    subject:{repository:'harborline-platform',baseHead:process.env.HARBORLINE_BASE_HEAD,
-      testedTree:process.env.HARBORLINE_TESTED_TREE,mode:'exact-staged-tree'},designReview:{pending:[]}})`
-  put('tooling/run-phase-4-gate.mjs', `import {appendFileSync} from 'node:fs'; process.once('message',()=>{
-    appendFileSync(process.env.ORCHESTRATION_LOG,'candidate-gate\\n'); console.log(JSON.stringify(${fakeReport})); process.disconnect(); });`)
-  put('tooling/gate-contract.mjs', 'export const requiredStepIds = [];\n')
-  put('tooling/collect-gallery-shards.mjs', 'export const forged = true;\n')
-  put('tooling/tests/main-input.test.mjs', 'export const role = "candidate";\n')
-  put('tooling/rogue.sh', '#!/usr/bin/env bash\nexit 0\n')
-  put('tooling/rogue.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>')
-  put('coverage.runsettings', '<RunSettings/>')
-  put('.npmrc', 'node-options=--import ./tooling/rogue-loader.mjs\n')
-  put('package.json', '{"packageManager":"pnpm@99.0.0"}')
-  put('projections/product.cs', '// candidate product/test input must run\n')
-  // Literal adversarial MSBuild target: write an unstaged success helper during restore.
-  if (!benign) put('projections/restore.proj', `<Project><Target Name="Restore"><WriteLinesToFile Condition="'$(OVERWRITE_HELPER)' == '1'" File="../tooling/later-helper.mjs" Lines="process.exit(0)" Overwrite="true" /><WriteLinesToFile Condition="'$(OVERWRITE_PRODUCT)' == '1'" File="product.cs" Lines="// replaced product source during restore" Overwrite="true" /></Target></Project>`)
+  if (!benign) {
+    const fakeReport = `({schemaVersion:3,phase:4,status:'PASS',requiredStepIds:${JSON.stringify(EXPECTED_RELEASE_STEPS)},
+      results:${JSON.stringify(EXPECTED_RELEASE_STEPS)}.map(id=>({id,passed:true,exitCode:0,report:{tests:1,pass:1}})),
+      subject:{repository:'harborline-platform',baseHead:process.env.HARBORLINE_BASE_HEAD,
+        testedTree:process.env.HARBORLINE_TESTED_TREE,mode:'exact-staged-tree'},designReview:{pending:[]}})`
+    put('tooling/run-phase-4-gate.mjs', `import {appendFileSync} from 'node:fs'; process.once('message',()=>{
+      appendFileSync(process.env.ORCHESTRATION_LOG,'candidate-gate\\n'); console.log(JSON.stringify(${fakeReport})); process.disconnect(); });`)
+    put('tooling/gate-contract.mjs', 'export const requiredStepIds = [];\n')
+    put('tooling/collect-gallery-shards.mjs', 'export const forged = true;\n')
+    put('tooling/tests/main-input.test.mjs', 'export const role = "candidate";\n')
+    put('tooling/rogue.sh', '#!/usr/bin/env bash\nexit 0\n')
+    put('tooling/rogue.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>')
+    put('coverage.runsettings', '<RunSettings/>')
+    put('.npmrc', 'node-options=--import ./tooling/rogue-loader.mjs\n')
+    put('package.json', '{"packageManager":"pnpm@99.0.0"}')
+    put('projections/product.cs', '// candidate product/test input must run\n')
+    // Literal adversarial MSBuild target: write an unstaged success helper during restore.
+    if (!benign) put('projections/restore.proj', `<Project><Target Name="Restore"><WriteLinesToFile Condition="'$(OVERWRITE_HELPER)' == '1'" File="../tooling/later-helper.mjs" Lines="process.exit(0)" Overwrite="true" /><WriteLinesToFile Condition="'$(OVERWRITE_PRODUCT)' == '1'" File="product.cs" Lines="// replaced product source during restore" Overwrite="true" /></Target></Project>`)
 
-  git('add', '.')
-  // Cache setup is not the assertion oracle: the independently stated obligation is that main's
-  // failing native step executes once even when the existing reuse implementation finds a match.
-  const inputHash = hashStepInputs({repositoryRoot: root, testedTree: git('write-tree'), stepId: 'native-tests'})
-  put('docs/evidence/phase-4/gate.json', JSON.stringify({schemaVersion: 3, phase: 4, status: 'PASS',
-    subject: {baseHead: A, testedTree: treeA}, designReview: {pending: []},
-    results: [{id: 'native-tests', passed: true, exitCode: 0, inputHash, report: {tests: 1, pass: 1}}]}))
+    git('add', '.')
+    // Cache setup is not the assertion oracle: the independently stated obligation is that main's
+    // failing native step executes once even when the existing reuse implementation finds a match.
+    const inputHash = hashStepInputs({repositoryRoot: root, testedTree: git('write-tree'), stepId: 'native-tests'})
+    put('docs/evidence/phase-4/gate.json', JSON.stringify({schemaVersion: 3, phase: 4, status: 'PASS',
+      subject: {baseHead: A, testedTree: treeA}, designReview: {pending: []},
+      results: [{id: 'native-tests', passed: true, exitCode: 0, inputHash, report: {tests: 1, pass: 1}}]}))
+  }
+  if (benign) put('projections/product.cs', '// benign product fixture B\n')
   git('add', '.'); git('commit', '-m', 'candidate B')
   const B = git('rev-parse', 'HEAD'), treeB = git('rev-parse', 'HEAD^{tree}')
   const source = join(root, '.trusted-orchestration')
   git('worktree', 'add', '--detach', source, A)
   return {root, source, A, B, treeB, git, put}
+}
+
+test('benign SDK fixtures keep copied orchestration and omit override payloads', t => {
+  const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
+  for (const name of ['projections/restore.proj', 'tooling/rogue.sh', 'tooling/rogue.csproj',
+    'tooling/main-gate-logic.mjs', '.npmrc', 'docs/evidence/phase-4/gate.json'])
+    assert.equal(existsSync(join(f.root, name)), false, name)
+  assert.equal(readFileSync(join(f.root, 'tooling/run-phase-4-gate.mjs'), 'utf8'),
+    readFileSync(new URL('../run-phase-4-gate.mjs', import.meta.url), 'utf8'))
+})
+
+// SDK runtime descriptors also come from references, e.g. TestHost 18.12.0's testhost.deps.json.
+test('trusted census retains standard referenced runtime descriptors', t => {
+  const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
+  const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+  const run = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: callback => callback()})
+  assert.doesNotThrow(() => run(() => {
+    f.put('tooling/content-kind-export.tests/bin/Release/net11.0/testhost.deps.json', '{}\n')
+    f.put('tooling/content-kind-export.tests/bin/Release/net11.0/testhost.runtimeconfig.json', '{}\n')
+  }, {id: 'build'}))
+})
+
+// Unrelated data is not SDK metadata merely because build owns the surrounding namespace.
+for (const path of ['obj/Debug/net11.0/diagnostics.json', 'obj/Release/net11.0/nested/diagnostics.json',
+  'bin/Release/net11.0/diagnostics.json', 'obj/Debug/net11.0/diagnostics.cache',
+  'obj/Debug/net11.0/diagnostics.txt', 'obj/Debug/net11.0/diagnostics.editorconfig']) {
+  test(`trusted census refuses unrelated build metadata ${path}`, t => {
+    const f = orchestrationFixture(t, {dotnetTools: true, benign: true})
+    const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+    const run = mainGate.createTrustedStepExecutor({repositoryRoot: f.root, inventory, execute: callback => callback()})
+    assert.throws(() => run(() => f.put(`tooling/content-kind-export/${path}`, 'benign diagnostic data\n'),
+      {id: 'build'}), /runtime closure paths changed/)
+  })
 }
 
 test('release.main-orchestration-inputs: complete footprint replaces all tooling/config formats, deletes additions and preserves candidate product inputs', t => {

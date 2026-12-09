@@ -182,6 +182,7 @@ export function assertOriginalSubjectInputs({repositoryRoot, inventory}) {
   }
 }
 
+// shortcut: digests observe step boundaries, use isolated execution before claiming candidate-write isolation.
 export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) {
   const files = inventory.files.map(file => ({...file}))
   const deletedPaths = [...inventory.deletedPaths]
@@ -202,8 +203,13 @@ export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) 
     const output = name.slice(directory.length + 1)
     if (!name.startsWith(`${directory}/`) || !/^(?:obj|bin)\/(?:Debug|Release)\/net\d+\.\d+(?:-[\w.-]+)?\//.test(output)) return false
     const file = name.split('/').at(-1)
-    return /\.(?:json|cache|txt|editorconfig|dll|pdb|exe|so|dylib|xml|resources)$/.test(file)
-      || [`${project}.AssemblyInfo.cs`, `${project}.GlobalUsings.g.cs`, `${project}.csproj.BuildWithSkipAnalyzers`,
+    return /\.(?:dll|pdb|exe|so|dylib|xml|resources)$/.test(file)
+      || /\.(?:deps|runtimeconfig(?:\.dev)?)\.json$/.test(file)
+      || [`${project}.assets.cache`,
+        `${project}.AssemblyInfoInputs.cache`, `${project}.genruntimeconfig.cache`,
+        `${project}.csproj.AssemblyReference.cache`, `${project}.csproj.CoreCompileInputs.cache`,
+        `${project}.csproj.FileListAbsolute.txt`, `${project}.GeneratedMSBuildEditorConfig.editorconfig`,
+        `${project}.AssemblyInfo.cs`, `${project}.GlobalUsings.g.cs`, `${project}.csproj.BuildWithSkipAnalyzers`,
         `${project}.csproj.CopyComplete`, project, 'apphost'].includes(file)
       || (file.startsWith(`${project.slice(0, 8)}.`) && /^[^.]+\.[A-F0-9]{8}\.Up2Date$/.test(file))
       || /^\.NETCoreApp,Version=v\d+\.\d+\.AssemblyAttributes\.cs$/.test(file)
