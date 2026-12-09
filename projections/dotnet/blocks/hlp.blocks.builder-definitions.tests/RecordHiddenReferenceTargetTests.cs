@@ -231,6 +231,20 @@ public sealed class RecordHiddenReferenceTargetTests
     }
 
     [Fact]
+    public async Task records_eng_35_fault_after_redaction_withholds_remaining_reference_fields()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        f.Hide(f.B);
+        var bytes = Encoding.UTF8.GetBytes($"{{\"owner\":{{\"type\":\"{Party}\",\"id\":\"{f.B}\"}},\"holder\":{{\"type\":\"{Party}\",\"id\":\"{f.A}\",\"id\":\"{f.B}\"}},\"note\":\"kept\"}}");
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == f.TicketId ? row with { Body = bytes } : row));
+
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
+
+        Assert.All(reads, read => Same(new JsonObject { ["note"] = "kept" }, read));
+    }
+
+    [Fact]
     public async Task records_eng_35_as_of_read_redacts_a_target_written_without_temporal_provenance()
     {
         using var f = await Fixture.Create();
@@ -261,6 +275,23 @@ public sealed class RecordHiddenReferenceTargetTests
 
         Same(new JsonObject(), swapped.Record!.Body);
         Same(new JsonObject(), moved.Record!.Body);
+    }
+
+    [Fact]
+    public async Task records_eng_35_foreign_legacy_target_is_rejected_before_its_gate_question()
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var target = await f.SeedOrdinary("foreign-legacy");
+        var ticket = await f.WriteTicket("foreign-legacy-ticket", new JsonObject { ["owner"] = Ref(Party, target) });
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId == target
+            ? row with { Tenant = "another-tenant", PublicationVersionId = null } : row));
+        f.Gate.Requests.Clear();
+
+        var reads = await Reads(reader, f, ticket, asOf: T2);
+
+        Assert.All(reads, read => Same(new JsonObject(), read));
+        Assert.DoesNotContain(f.Gate.Requests, request => request.Record.Id == target);
     }
 
     [Fact]
