@@ -37,7 +37,17 @@ public sealed class RecordInstallGateTests
         { "other version", [Declared with { Version = "1.1.0" }], "records.reference.closure_changed" },
         { "other digest", [Declared with { Digest = "sha256:" + new string('2', 64) }], "records.reference.closure_changed" },
         { "other interface", [Declared with { InterfaceVersion = 2 }], "records.reference.closure_changed" },
+        { "declared twice differently", [Declared, Declared with { Digest = "sha256:" + new string('2', 64) }], "records.reference.closure_changed" },
     };
+
+    [Fact]
+    [Trait("Holds", "records-ck-41")]
+    public async Task a_closure_declaring_one_target_twice_identically_installs()
+    {
+        var report = await Host().Records.AdmitInstallAsync("tenant-b", Entry(WorkOrder()), Closure with { Exposures = [Declared, Declared] });
+
+        Assert.Empty(report.Refusals);
+    }
 
     [Theory]
     [Trait("Holds", "records-ck-41")]

@@ -244,7 +244,15 @@ public sealed record TraitSlotDefinition(
 public sealed record TraitReference(
     string TraitId,
     string Version,
-    IReadOnlyList<TraitSlotBinding> SlotBindings);
+    IReadOnlyList<TraitSlotBinding> SlotBindings)
+{
+    /// <summary>
+    /// For a Trait of another package only: the sealed <c>records-ck-41</c> pin of the joined revision (records-ck-45; ADR-0207
+    /// decisions 5 and 6), whose interface version is the exposure that allows outside implementation. It proves what was
+    /// joined; the Trait's own declaration is still what permits the join.
+    /// </summary>
+    public RecordReferencePin? Pin { get; init; }
+}
 
 /// <summary>One explicit mapping from a Trait Slot to a field owned by the containing Record Type.</summary>
 /// <param name="SlotKey">The selected Trait Slot key.</param>
