@@ -298,19 +298,26 @@ public sealed class RecordReadOperation
         RecordWriteRow row, byte[] body, CancellationToken ct)
     {
         if (row.Version is null) throw new InvalidDataException("The committed record has no pinned definition version.");
-        try { _ = RecordWriteJournalBinding.Encode(row); }
-        catch (InvalidOperationException) { throw new InvalidDataException("The committed record publication binding is invalid."); }
+        if (row.PublicationVersionId is not null)
+        {
+            try { _ = RecordWriteJournalBinding.Encode(row); }
+            catch (InvalidOperationException) { throw new InvalidDataException("The committed record publication binding is invalid."); }
+        }
         RecordTypePublication? publication;
         try
         {
-            publication = await _recordTypes.ResolveBoundStoredPublishedSchemaAsync(tenant, row.RecordTypeId,
-                row.PublicationVersionId!, row.Version, row.Schema, ct).ConfigureAwait(false);
+            publication = row.PublicationVersionId is { } pin
+                ? await _recordTypes.ResolveBoundStoredPublishedSchemaAsync(tenant, row.RecordTypeId, pin, row.Version, row.Schema, ct).ConfigureAwait(false)
+                : await _recordTypes.ResolveStoredPublishedSchemaAsync(tenant, row.RecordTypeId, row.Version, row.Schema, ct).ConfigureAwait(false);
         }
         catch (DefinitionRefusalException) { publication = null; }
         if (publication is null) return null;
-        try { RecordWriteJournalBinding.ValidatePublication(row, publication); }
-        catch (InvalidOperationException)
-        { throw new InvalidDataException("The record's publication evidence does not match its published version."); }
+        if (row.PublicationVersionId is not null)
+        {
+            try { RecordWriteJournalBinding.ValidatePublication(row, publication); }
+            catch (InvalidOperationException)
+            { throw new InvalidDataException("The record's publication evidence does not match its published version."); }
+        }
         if (!string.Equals(publication.Revision.Digest, row.DefinitionDigest, StringComparison.Ordinal))
             throw new InvalidDataException("The record's definition digest does not match its published version.");
         if (publication.Schema.Id != row.Schema)
@@ -361,41 +368,9 @@ public sealed class RecordReadOperation
             cancellationToken).ConfigureAwait(false);
         if (!access.Check.Allowed) return new(null, access.Check.Reason, access.Evidence);
         var evidence = access.Evidence ?? throw new InvalidOperationException("The gate allowed without its evidence.");
-        if (row.Version is null)
-            throw new InvalidDataException("The committed record has no pinned definition version.");
-        if (row.PublicationVersionId is not null)
-        {
-            try { _ = RecordWriteJournalBinding.Encode(row); }
-            catch (InvalidOperationException)
-            { throw new InvalidDataException("The committed record publication binding is invalid."); }
-        }
-
-        RecordTypePublication? publication;
-        try
-        {
-            publication = row.PublicationVersionId is { } versionId
-                ? await _recordTypes.ResolveBoundStoredPublishedSchemaAsync(scope.Tenant, row.RecordTypeId, versionId, row.Version,
-                    row.Schema, cancellationToken).ConfigureAwait(false)
-                : await _recordTypes.ResolveStoredPublishedSchemaAsync(scope.Tenant, row.RecordTypeId, row.Version, row.Schema,
-                    cancellationToken).ConfigureAwait(false);
-        }
-        catch (DefinitionRefusalException)
-        {
-            publication = null;
-        }
-        if (publication is null) return new(null, SchemaUnknown, evidence);
-        if (row.PublicationVersionId is not null)
-        {
-            try { RecordWriteJournalBinding.ValidatePublication(row, publication); }
-            catch (InvalidOperationException)
-            { throw new InvalidDataException("The record's publication evidence does not match its published version."); }
-        }
-        if (!string.Equals(publication.Revision.Digest, row.DefinitionDigest, StringComparison.Ordinal))
-            throw new InvalidDataException("The record's definition digest does not match its published version.");
-        if (publication.Schema.Id != row.Schema)
-            throw new InvalidDataException("The record's schema identity does not match its published version.");
-
-        var record = new RecordReadResult(row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest, row.Schema, body, row.RecordedAt);
+        var bound = await BindTemporalRowAsync(scope.Tenant, row, body, cancellationToken).ConfigureAwait(false);
+        if (bound is not { } found) return new(null, SchemaUnknown, evidence);
+        var (record, publication) = found;
         record = await RedactHiddenTargetsAsync(record, publication, ReadableTargets(scope, instant,
             id => FindCurrentAsync(scope.Tenant, id, instant, cancellationToken), cancellationToken)).ConfigureAwait(false);
         return new(record, null, evidence);
@@ -426,24 +401,13 @@ public sealed class RecordReadOperation
                     && string.Equals(row.RecordId, id, StringComparison.Ordinal))
                 {
                     var access = await AuthorizeTemporalAsync(scope, row, instant, ct).ConfigureAwait(false);
-                    if (access.Refusal is null && await TargetBindingValidAsync(scope.Tenant, row, access.Body, ct).ConfigureAwait(false))
+                    if (access.Refusal is null && await BindTemporalRowAsync(scope.Tenant, row, access.Body, ct).ConfigureAwait(false) is not null)
                         type = row.RecordTypeId;
                 }
             }
             catch (Exception) when (!ct.IsCancellationRequested) { type = null; } // Fail closed: a fault redacts, never refuses.
             return known[id] = type;
         };
-    }
-
-    private async ValueTask<bool> TargetBindingValidAsync(string tenant, RecordWriteRow row, byte[] body, CancellationToken ct)
-    {
-        if (row.PublicationVersionId is not null)
-            return await BindTemporalRowAsync(tenant, row, body, ct).ConfigureAwait(false) is not null;
-        if (row.Version is null) return false;
-        var publication = await _recordTypes.ResolveStoredPublishedSchemaAsync(tenant, row.RecordTypeId, row.Version, row.Schema, ct)
-            .ConfigureAwait(false);
-        return publication is not null && string.Equals(publication.Revision.Digest, row.DefinitionDigest, StringComparison.Ordinal)
-            && publication.Schema.Id == row.Schema;
     }
 
     // The redaction shape (ADR-0207 decision 8, shared by every read that returns a body): a hidden cardinality-one value is
