@@ -369,6 +369,22 @@ public sealed class RecordHiddenReferenceTargetTests
         Same(f.Expected(owner: null, holder: null, watchers: [f.A], fleet: [f.A]), read.Record!.Record.Body);
     }
 
+    [Theory]
+    [InlineData("missing-publication")]
+    [InlineData("wrong-digest")]
+    public async Task records_eng_35_unservable_target_publication_is_redacted_in_every_read(string fault)
+    {
+        using var f = await Fixture.Create();
+        f.Clock.Now = T2;
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId != f.B ? row : fault == "missing-publication"
+            ? row with { PublicationVersionId = "missing-publication" }
+            : row with { DefinitionDigest = new string('0', 64) }));
+
+        var reads = await Reads(reader, f, f.TicketId, asOf: T2);
+
+        Assert.All(reads, body => Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), body));
+    }
+
     private static byte[] Set(JsonObject body, string key, JsonNode value)
     {
         var copy = body.DeepClone().AsObject();

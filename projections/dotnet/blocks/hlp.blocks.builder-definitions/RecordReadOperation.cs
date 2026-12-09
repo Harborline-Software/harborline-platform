@@ -423,13 +423,27 @@ public sealed class RecordReadOperation
             {
                 var row = await select(id).ConfigureAwait(false);
                 if (row is not null && string.Equals(row.Tenant, scope.Tenant, StringComparison.Ordinal)
-                    && string.Equals(row.RecordId, id, StringComparison.Ordinal)
-                    && (await AuthorizeTemporalAsync(scope, row, instant, ct).ConfigureAwait(false)).Refusal is null)
-                    type = row.RecordTypeId;
+                    && string.Equals(row.RecordId, id, StringComparison.Ordinal))
+                {
+                    var access = await AuthorizeTemporalAsync(scope, row, instant, ct).ConfigureAwait(false);
+                    if (access.Refusal is null && await TargetBindingValidAsync(scope.Tenant, row, access.Body, ct).ConfigureAwait(false))
+                        type = row.RecordTypeId;
+                }
             }
             catch (Exception) when (!ct.IsCancellationRequested) { type = null; } // Fail closed: a fault redacts, never refuses.
             return known[id] = type;
         };
+    }
+
+    private async ValueTask<bool> TargetBindingValidAsync(string tenant, RecordWriteRow row, byte[] body, CancellationToken ct)
+    {
+        if (row.PublicationVersionId is not null)
+            return await BindTemporalRowAsync(tenant, row, body, ct).ConfigureAwait(false) is not null;
+        if (row.Version is null) return false;
+        var publication = await _recordTypes.ResolveStoredPublishedSchemaAsync(tenant, row.RecordTypeId, row.Version, row.Schema, ct)
+            .ConfigureAwait(false);
+        return publication is not null && string.Equals(publication.Revision.Digest, row.DefinitionDigest, StringComparison.Ordinal)
+            && publication.Schema.Id == row.Schema;
     }
 
     // The redaction shape (ADR-0207 decision 8, shared by every read that returns a body): a hidden cardinality-one value is
