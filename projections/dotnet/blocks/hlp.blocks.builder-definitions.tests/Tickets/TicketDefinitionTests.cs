@@ -3,6 +3,10 @@ using Harborline.Kernel.SchemaValidation;
 using Harborline.Kernel.SchemaValidation.Records;
 using Harborline.Contracts.Fields;
 using Harborline.Foundation.FieldRuntime;
+using Harborline.Foundation.Definitions;
+using Harborline.Foundation.Authorization;
+using System.Text.Json;
+using TenantId = Harborline.Foundation.Assets.Common.TenantId;
 using System.Text;
 using Xunit;
 using static Harborline.Blocks.BuilderDefinitions.Tests.RecordTypeDefinitionStoreTests;
@@ -11,12 +15,139 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests.Tickets;
 
 public sealed class TicketDefinitionTests
 {
+    // TMF621 v5.0.1 TroubleTicket and referenced schemas; value is narrowed to string.
+    [Fact]
+    public void Types_each_inventory_field_matches_TMF621_or_its_declared_narrowing()
+    {
+        var expected = new Dictionary<string, string>
+        {
+            ["id"] = "text", ["href"] = "text", ["name"] = "text", ["description"] = "text",
+            ["ticketType"] = "text", ["severity"] = "text", ["priority"] = "text", ["status"] = "text",
+            ["statusChangeReason"] = "text", ["statusChangeDate"] = "datetime", ["creationDate"] = "datetime",
+            ["lastUpdate"] = "datetime", ["requestedResolutionDate"] = "datetime", ["expectedResolutionDate"] = "datetime",
+            ["resolutionDate"] = "datetime", ["channel"] = "text", ["attachment"] = "attachment",
+            ["statusChangeHistory"] = "list", ["relatedParty"] = "list",
+            ["note"] = "list", ["troubleTicketRelationship"] = "list", ["troubleTicketCharacteristic"] = "list",
+            ["externalIdentifier"] = "list",
+        };
+        var rows = new Dictionary<string, Dictionary<string, string>>
+        {
+            ["statusChangeHistory"] = new() { ["status"] = "text", ["statusChangeDate"] = "datetime", ["statusChangeReason"] = "text" },
+            ["relatedParty"] = new() { ["role"] = "text", ["party"] = "reference" },
+            ["note"] = new() { ["author"] = "text", ["date"] = "datetime", ["text"] = "text" },
+            ["troubleTicketRelationship"] = new() { ["relationshipType"] = "text", ["ticket"] = "reference" },
+            ["troubleTicketCharacteristic"] = new() { ["name"] = "text", ["valueType"] = "text", ["value"] = "text" },
+            ["externalIdentifier"] = new() { ["owner"] = "text", ["externalIdentifierType"] = "text", ["externalId"] = "text" },
+        };
+
+        Assert.Equal(expected.Count, TicketPackageSeed.RecordType.Fields.Count);
+        foreach (var (name, kind) in expected)
+        {
+            var field = Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == name);
+            Assert.Equal(kind, Kind(field));
+            if (!rows.TryGetValue(name, out var parts)) continue;
+            Assert.Equal(parts.Count, field.StructuredList!.Parts.Count);
+            foreach (var (partName, partKind) in parts)
+                Assert.Equal(partKind, Kind(Assert.Single(field.StructuredList.Parts, p => p.FieldKey == partName)));
+        }
+        var channel = Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "channel");
+        Assert.Equal(new[] { "portal", "email", "phone", "pilot" }, channel.Binding!.Constraints.ValueDomain!.LiteralValues);
+        var party = Assert.Single(Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "relatedParty").StructuredList!.Parts, p => p.FieldKey == "party");
+        Assert.Equal("platform.party", party.Reference!.TargetTypeId);
+        var ticket = Assert.Single(Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "troubleTicketRelationship").StructuredList!.Parts, p => p.FieldKey == "ticket");
+        Assert.Equal("tickets.ticket", ticket.Reference!.TargetTypeId);
+
+        static string? Kind(FieldDefinition field) => field.StructuredList is not null ? "list"
+            : field.Reference is not null ? "reference" : field.Binding?.Kind.KindId;
+    }
+
     [Fact]
     public void Field_inventory_declares_every_T1230_TMF621_field()
     {
-        string[] inventory = ["id", "href", "name", "description", "ticketType", "severity", "priority", "status", "statusChangeReason", "statusChangeDate", "statusChangeHistory", "creationDate", "lastUpdate", "requestedResolutionDate", "expectedResolutionDate", "resolutionDate", "channel", "relatedParty", "relatedEntity", "note", "attachment", "troubleTicketRelationship", "troubleTicketCharacteristic", "externalIdentifier"];
+        // relatedEntity needs trait-target references, held for T-615/trait-target-resolution-and-history.
+        const string heldForFollowUp = "relatedEntity";
+        string[] inventory = ["id", "href", "name", "description", "ticketType", "severity", "priority", "status", "statusChangeReason", "statusChangeDate", "statusChangeHistory", "creationDate", "lastUpdate", "requestedResolutionDate", "expectedResolutionDate", "resolutionDate", "channel", "relatedParty", "note", "attachment", "troubleTicketRelationship", "troubleTicketCharacteristic", "externalIdentifier"];
         foreach (var name in inventory)
             Assert.Contains(TicketPackageSeed.RecordType.Fields, field => field.FieldKey == name);
+        Assert.DoesNotContain(TicketPackageSeed.RecordType.Fields, field => field.FieldKey == heldForFollowUp);
+    }
+
+    [Theory]
+    [InlineData("portal", true)]
+    [InlineData("email", true)]
+    [InlineData("phone", true)]
+    [InlineData("pilot", true)]
+    [InlineData("unknown", false)]
+    [InlineData("Portal", false)]
+    public async Task Channel_admits_only_the_owner_ruled_intake_values(string channel, bool admitted)
+    {
+        var kinds = new FieldKindRuntime(new FieldKindRegistry([
+            new("text", "1.0.0", null), new("datetime", "1.0.0", null, TemporalFormat: "date-time"),
+            new("attachment", "1.0.0", null, FieldScalarValueShape.ContentReference),
+        ]), 100);
+        var validator = new RecordsIntentValidator();
+        var compiler = new RecordTypeSchemaCompiler(validator, kinds, new SharedValueDomainAdmission());
+        var registry = new InMemorySchemaRegistry(fieldKindRuntime: kinds);
+        var catalogue = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission>
+        {
+            [DefinitionKind.Records] = RecordTypeDefinitionStore.Admission(Window, validator),
+            [DefinitionKind.Classes] = ClassDefinitionStore.Admission(Window),
+        });
+        var classes = new ClassDefinitionStore(catalogue);
+        await classes.CreateDraftAsync(new(Tenant, "eam", "Equipment", "1.0.0", new(1, 0), "eam-core"), "class");
+        await classes.PublishAsync(Tenant, "eam.equipment", "1.0.0", 1, "class-publish");
+        var records = new RecordTypeDefinitionStore(catalogue, compiler, new(kinds), registry, Window, roles: CreationRoles);
+        async Task Publish(string section, string name, IReadOnlyList<FieldDefinition> fields)
+        {
+            var draft = await records.CreateDraftAsync(new(Tenant, section, name, "1.0.0", fields, new(1, 0),
+                ClassId: "eam.equipment", RecordClass: RecordClass.Master, PackageId: "eam-core",
+                CreationGate: RecordCreationGate.Role, CreationRoleId: "asset-author"), "draft-" + name);
+            await records.PublishAsync(Tenant, draft.RecordTypeId, "1.0.0", 1, "publish-" + name);
+        }
+        await Publish("platform", "Party", []);
+        await Publish("tickets", "Ticket", TicketPackageSeed.RecordType.Fields);
+        var clock = new RecordTemporalWriteOperationTests.Clock(new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var path = Path.Combine(Path.GetTempPath(), "harborline", "ticket-channel", Guid.NewGuid().ToString("N"), "records.json");
+        var store = new FileJournalRecordWriteStore(path, clock);
+        var domains = new ValueDomainRuntime(new ChannelSource(), new ChannelReadAuthority(), clock);
+        var writer = new RecordWriteOperation(new AccessProvider(new RecordTemporalWriteOperationTests.Gate()), records,
+            registry, store, store, clock, kinds, domains, store, store, store);
+        var json = System.Text.Json.JsonSerializer.Serialize(new { description = "broken", severity = "major", ticketType = "incident", channel });
+        using var body = JsonDocument.Parse(json);
+        var result = await writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "write", System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject()));
+        Assert.Equal(admitted, result.Committed);
+        if (!admitted)
+        {
+            Assert.Equal("entity.validation.body_invalid", result.Refusal!.Code);
+            Assert.Equal(["/channel"], result.Refusal.Pointers);
+            var binding = Assert.Single(TicketPackageSeed.RecordType.Fields, f => f.FieldKey == "channel").Binding!;
+            var constraints = await domains.IntersectAsync([binding.Constraints], new(new TenantId(Tenant), "writer"), "/channel");
+            Assert.Equal("field.value_outside_domain", Assert.Single(domains.Validate(constraints,
+                kinds.Bind(binding.Kind, "/channel"), body.RootElement.GetProperty("channel"), "/channel")).Code);
+        }
+        var directory = Path.GetDirectoryName(path)!;
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+
+    private sealed class ChannelSource : IFieldDomainSource
+    {
+        public ValueTask<IFieldDomainSnapshot> OpenSnapshotAsync(TenantId tenant, CancellationToken cancellationToken = default)
+            => ValueTask.FromResult<IFieldDomainSnapshot>(new ChannelSnapshot(tenant));
+    }
+
+    private sealed class ChannelSnapshot(TenantId tenant) : IFieldDomainSnapshot
+    {
+        public TenantId Tenant => tenant;
+        public string Revision => "domain@1";
+        public bool IsComplete => true;
+        public IReadOnlyList<FieldDomainMember>? GetTaxonomyScheme(TaxonomySchemeReference scheme) => null;
+        public IReadOnlyList<FieldDomainMember>? GetRecords(string recordTypeId) => null;
+    }
+
+    private sealed class ChannelReadAuthority : IFieldDomainReadAuthority
+    {
+        public ValueTask<bool> CanReadAsync(FieldDomainScope scope, ValueDomainDefinition domain, FieldDomainMember member,
+            CancellationToken cancellationToken = default) => ValueTask.FromResult(scope.Tenant.Value == Tenant);
     }
 
     // TMF621 v5.0.1 TroubleTicket and TroubleTicket_FVO (required on creation).
@@ -42,6 +173,14 @@ public sealed class TicketDefinitionTests
     [InlineData("""{"description":"broken","severity":"major"}""")]
     public async Task Missing_each_TMF_required_creation_field_is_refused_by_the_runtime_schema(string incomplete)
     {
+        var (registry, schema) = await CompileTicket();
+        Assert.True((await registry.ValidateAsync(schema.Id,
+            Encoding.UTF8.GetBytes("""{"description":"broken","severity":"major","ticketType":"incident"}"""))).IsValid);
+        Assert.False((await registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes(incomplete))).IsValid);
+    }
+
+    private static async Task<(InMemorySchemaRegistry Registry, Schema Schema)> CompileTicket()
+    {
         var kinds = new FieldKindRuntime(new FieldKindRegistry([
             new("text", "1.0.0", null),
             new("datetime", "1.0.0", null, TemporalFormat: "date-time"),
@@ -52,9 +191,7 @@ public sealed class TicketDefinitionTests
         var compiled = await compiler.CompileAndRegisterAsync(TicketPackageSeed.RecordType.ToDefinition(), null, registry);
         Assert.True(compiled.Schema is not null, string.Join(", ", compiled.Refusals));
         var schema = Assert.IsType<Schema>(compiled.Schema);
-        Assert.True((await registry.ValidateAsync(schema.Id,
-            Encoding.UTF8.GetBytes("""{"description":"broken","severity":"major","ticketType":"incident"}"""))).IsValid);
-        Assert.False((await registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes(incomplete))).IsValid);
+        return (registry, schema);
     }
 }
 

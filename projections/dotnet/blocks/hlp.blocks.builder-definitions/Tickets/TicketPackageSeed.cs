@@ -33,16 +33,16 @@ public static class TicketPackageSeed
             DateTimeField("requestedResolutionDate"),
             DateTimeField("expectedResolutionDate"),
             DateTimeField("resolutionDate"),
-            // TMF621 v5.0.1 TroubleTicket.channel (ChannelRef).
-            Reference("channel", "platform.channel"),
+            // TMF621 v5.0.1 TroubleTicket.channel (ChannelRef): owner ruling Q56 narrows the intake source to four text values.
+            // https://github.com/tmforum-apis/TMF621_TroubleTicket/blob/main/TMF621-Trouble_Ticket-v5.0.1.oas.yaml
+            new("channel", "Intake source", new(new("text", "1.0.0", new Dictionary<string, string>()),
+                new(false, 0, 1, [], new(LiteralValues: ["portal", "email", "phone", "pilot"])))),
             // TMF621 v5.0.1 TroubleTicket.attachment (AttachmentRefOrValue).
             new("attachment", "Attachment", new(new("attachment", "1.0.0", new Dictionary<string, string>()), new(false, 0, null, [], null))),
             // TMF621 v5.0.1 TroubleTicket.statusChangeHistory (StatusChange); DES-0030 §2.1 requires a finite bound.
             List("statusChangeHistory", Text("status", "Status"), DateTimeField("statusChangeDate"), Text("statusChangeReason", "Reason")),
             // TMF621 v5.0.1 TroubleTicket.relatedParty (RelatedPartyRefOrPartyRoleRef); DES-0030 §2.1 requires a finite bound.
             List("relatedParty", Text("role", "Role"), Reference("party", "platform.party")),
-            // TMF621 v5.0.1 TroubleTicket.relatedEntity (RelatedEntity); DES-0030 §2.1 requires a finite bound.
-            List("relatedEntity", Text("role", "Role"), Reference("entity", "platform.entity")),
             // TMF621 v5.0.1 TroubleTicket.note (Note); DES-0030 §2.1 requires a finite bound.
             List("note", Text("author", "Author"), DateTimeField("date"), Text("text", "Text")),
             // TMF621 v5.0.1 TroubleTicket.troubleTicketRelationship (TroubleTicketRelationship); DES-0030 §2.1 requires a finite bound.
@@ -61,7 +61,7 @@ public static class TicketPackageSeed
     private static FieldDefinition DateTimeField(string key) => new(key, key,
         new(new("datetime", "1.0.0", new Dictionary<string, string>()), new(false, 0, 1, [], null)));
 
-    private static FieldDefinition Reference(string key, string target) => new(key, key,
+    private static FieldDefinition Reference(string key, string? target) => new(key, key,
         Reference: new(target, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block));
 
     private static FieldDefinition List(string key, params FieldDefinition[] parts) => new(key, key)
