@@ -1,12 +1,14 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.kernel.schema-validation",
-  "interfaceRevision": 5,
+  "interfaceRevision": 6,
   "status": "frozen",
   "purpose": "Register content-addressed JSON Schema draft 2020-12 documents and validate Dynamic Forms payloads with bounded, stable, field-addressable failures without importing schema migration, federation, blob, epoch, or compaction concerns.",
   "dependencies": ["hlp.contracts.fields", "hlp.contracts.identities"],
   "types": {
-    "RecordReferenceEligibility.Admits": "Pure shared predicate: exactly one target type or Class, exact ordinal identity/membership and optional required_trait_id declared by the concrete target type (DES-0015 records-eng-16, records-auth-34; ADR-0054).",
+    "RecordReferenceEligibility.Admits": "Pure shared predicate: exactly one target type, Class or Trait, exact ordinal identity/membership and optional required_trait_id declared by the concrete target type; a Trait target admits a type whose supplied declarations name that Trait, with no version compared (DES-0015 records-eng-16, records-auth-34, records-ck-46; ADR-0054; ADR-0207 decisions 4 and 7).",
+    "RecordReferenceEligibility.TargetKinds": "How many of target_type_id, target_class_id and target_trait_id a reference names; the validator refuses any count but one as records.reference.target_ambiguous (DES-0015 records-ck-46; ADR-0207 decision 4).",
+    "RecordReferenceDefinition.TargetTraitId": "Optional trailing member, target_trait_id: the one target Trait, exclusive with the type and Class targets; absent by default, so existing bodies serialize unchanged. A Class or Trait target leaves the stored value's type open in the compiled schema; membership is checked at write time (DES-0015 records-ck-46; ADR-0207 decision 4).",
     "SchemaId": "non-empty content-derived string",
     "Schema": ["Id", "JsonSchemaText", "ParentSchemas", "Tags", "ContentAddress"],
     "SchemaValidationError": ["JsonPointer", "Message", "Code", "Params"],

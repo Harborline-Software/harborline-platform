@@ -1784,8 +1784,10 @@ public sealed partial class RecordWriteOperation
                 if (!StringComparer.Ordinal.Equals(storedType, type)) Reject("target_unresolved", at);
                 var targetType = await TypeAsync(type).ConfigureAwait(false);
                 if (targetType is null) Reject("target_unresolved", at);
+                // records-ck-46 (ADR-0207 decision 7): a Trait target admits a type whose current published head declares
+                // the Trait, so a type a pack later drops from it is refused for every new write; that is trait_absent.
                 if (!RecordReferenceEligibility.Admits(reference, type, targetType!.ClassId, targetType.Traits))
-                    Reject(reference.TargetClassId is not null && !StringComparer.Ordinal.Equals(reference.TargetClassId, targetType.ClassId)
+                    Reject(!string.IsNullOrWhiteSpace(reference.TargetClassId) && !StringComparer.Ordinal.Equals(reference.TargetClassId, targetType.ClassId)
                         ? "class_mismatch" : "trait_absent", at);
                 if (!reference.Parent) continue;
 
