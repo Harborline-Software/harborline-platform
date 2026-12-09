@@ -103,6 +103,7 @@ public sealed class TicketDefinitionTests
     private sealed class TicketWriteFixture : IDisposable
     {
         public required RecordWriteOperation Writer { get; init; }
+        public required RecordReadOperation Reader { get; init; }
         public required FieldKindRuntime Kinds { get; init; }
         public required ValueDomainRuntime Domains { get; init; }
         public required string PathName { get; init; }
@@ -139,7 +140,8 @@ public sealed class TicketDefinitionTests
         var domains = new ValueDomainRuntime(new ChannelSource(), new ChannelReadAuthority(), clock);
         var writer = new RecordWriteOperation(new AccessProvider(new RecordTemporalWriteOperationTests.Gate()), records,
             registry, store, store, clock, kinds, domains, store, store, store);
-            return new() { Writer = writer, Kinds = kinds, Domains = domains, PathName = path };
+            var reader = new RecordReadOperation(store, new AccessProvider(new RecordTemporalWriteOperationTests.Gate()), records, clock);
+            return new() { Writer = writer, Reader = reader, Kinds = kinds, Domains = domains, PathName = path };
         }
         public void Dispose()
         {
@@ -167,6 +169,34 @@ public sealed class TicketDefinitionTests
     {
         public ValueTask<bool> CanReadAsync(FieldDomainScope scope, ValueDomainDefinition domain, FieldDomainMember member,
             CancellationToken cancellationToken = default) => ValueTask.FromResult(scope.Tenant.Value == Tenant);
+    }
+
+    [Fact]
+    public async Task Extensions_characteristic_survives_ticket_write_and_read()
+    {
+        using var fixture = await TicketWriteFixture.Create();
+        var body = System.Text.Json.Nodes.JsonNode.Parse("""{"description":"broken","severity":"major","ticketType":"incident","troubleTicketCharacteristic":[{"id":"extension-1","name":"buildingCode","valueType":"string","value":"north"}]}""")!.AsObject();
+        var written = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "extension", body));
+        Assert.True(written.Committed, written.Refusal?.Code);
+        var read = await fixture.Reader.ReadAsync(new(Tenant, "writer"), new(written.Receipt!.RecordId));
+        Assert.True(read.Found, read.Refusal);
+        using var stored = JsonDocument.Parse(read.Record!.Body);
+        var row = Assert.Single(stored.RootElement.GetProperty("troubleTicketCharacteristic").EnumerateArray());
+        Assert.Equal("extension-1", row.GetProperty("id").GetString());
+        Assert.Equal("buildingCode", row.GetProperty("name").GetString());
+        Assert.Equal("string", row.GetProperty("valueType").GetString());
+        Assert.Equal("north", row.GetProperty("value").GetString());
+    }
+
+    [Fact]
+    public async Task Extensions_undeclared_ticket_field_is_refused()
+    {
+        using var fixture = await TicketWriteFixture.Create();
+        var body = System.Text.Json.Nodes.JsonNode.Parse("""{"description":"broken","severity":"major","ticketType":"incident","buildingCode":"north"}""")!.AsObject();
+        var written = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "extra", body));
+        Assert.False(written.Committed);
+        Assert.Equal("entity.validation.body_invalid", written.Refusal!.Code);
+        Assert.Contains("/buildingCode", written.Refusal.Pointers);
     }
 
     [Fact]
