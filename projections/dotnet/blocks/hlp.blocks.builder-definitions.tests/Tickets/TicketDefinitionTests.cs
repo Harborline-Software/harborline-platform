@@ -1,5 +1,8 @@
 using Harborline.Blocks.BuilderDefinitions.Tickets;
+using Harborline.Kernel.SchemaValidation;
+using System.Text;
 using Xunit;
+using static Harborline.Blocks.BuilderDefinitions.Tests.RecordTypeDefinitionStoreTests;
 
 namespace Harborline.Blocks.BuilderDefinitions.Tests.Tickets;
 
@@ -19,5 +22,20 @@ public sealed class TicketDefinitionTests
         Assert.Equal("text", field.Binding!.Kind.KindId);
         Assert.Equal(1, field.Binding.Constraints.MaximumCount);
         Assert.Equal(required, field.Binding.Constraints.Required);
+    }
+
+    // TMF621 v5.0.1 TroubleTicket_FVO requires all three creation fields.
+    [Theory]
+    [InlineData("""{"severity":"major","ticketType":"incident"}""")]
+    [InlineData("""{"description":"broken","ticketType":"incident"}""")]
+    [InlineData("""{"description":"broken","severity":"major"}""")]
+    public async Task Missing_each_TMF_required_creation_field_is_refused_by_the_runtime_schema(string incomplete)
+    {
+        var host = Host();
+        var compiled = await host.Compiler.CompileAndRegisterAsync(TicketPackageSeed.RecordType.ToDefinition(), null, host.Registry);
+        var schema = Assert.IsType<Schema>(compiled.Schema);
+        Assert.True((await host.Registry.ValidateAsync(schema.Id,
+            Encoding.UTF8.GetBytes("""{"description":"broken","severity":"major","ticketType":"incident"}"""))).IsValid);
+        Assert.False((await host.Registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes(incomplete))).IsValid);
     }
 }
