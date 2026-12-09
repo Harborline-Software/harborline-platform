@@ -39,4 +39,4 @@ The package also owns the platform definition and execution seams for authored v
 Hosts provide persistence, Access policy, record rows, measure implementations, and registries.
 Layout owns renderers; this module retains the binding contracts and registered view kinds.
 
-`RecordSetDefinition` and `RecordSetDefinitionJson` describe a record set wire. RecordSetDefinitionCatalogue wraps the shared store. Its admission currently allows publication only for an empty query over a published Record Type; all other query features refuse record_set.admission_incomplete until their admission checks exist. Consumer resolution is not yet implemented.
+`RecordSetDefinition` and `RecordSetDefinitionJson` describe a record set wire. RecordSetDefinitionCatalogue wraps the shared store. Its admission accepts a published Record Type or exact Trait source and an optional Rules filter bound through the supplied pinned closure. Projection, traversal, order, limit and override still refuse record_set.admission_incomplete until their admission checks exist. Consumer resolution is not yet implemented.

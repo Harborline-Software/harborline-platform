@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Harborline.Blocks.BuilderDefinitions;
 using Harborline.Foundation.Definitions;
+using Harborline.Foundation.RuleEngine.References;
 
 namespace Harborline.Blocks.EntityViews;
 
@@ -10,7 +11,10 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     private readonly IVersionedDefinitionStore _store = store ?? throw new ArgumentNullException(nameof(store));
 
     /// <summary>Checks the wire and catalogue identity. Unsupported query features refuse publication until their checks exist.</summary>
-    public static DefinitionCatalogueAdmission Admission { get; } = (document, phase, _) =>
+    public static DefinitionCatalogueAdmission Admission { get; } = AdmissionWithClosure(null);
+
+    /// <summary>Creates admission over the immutable Rules closure supplied for publication.</summary>
+    public static DefinitionCatalogueAdmission AdmissionWithClosure(PinnedClosure? closure) => (document, phase, resolve) =>
     {
         RecordSetDefinition definition;
         try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
@@ -18,9 +22,26 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         if (definition.Tenant != document.Key.Tenant || definition.Id != document.Key.DefinitionId)
             return [new("definition.catalogue_mismatch", "/")];
         if (phase != DefinitionAdmissionPhase.Publish) return [];
-        if (definition.Source.Trait is not null || string.IsNullOrWhiteSpace(definition.Source.RecordType)
-            || definition.Projection.Count != 0 || definition.Traversals.Count != 0 || definition.Order.Count != 0
-            || definition.Filter is not null || definition.ResultLimit is not null || definition.AllowOrderOverride is not null)
+        var hasType = !string.IsNullOrWhiteSpace(definition.Source.RecordType);
+        var trait = definition.Source.Trait;
+        if (hasType == (trait is not null))
+            return [new("record_set.source_invalid", "/source")];
+        if (trait is not null)
+        {
+            if (string.IsNullOrWhiteSpace(trait.Id) || string.IsNullOrWhiteSpace(trait.Version)
+                || new StoredTraitSource(document.Key.Tenant, resolve).Resolve(trait.Id, trait.Version) is null)
+                return [new("record_set.trait_unresolved", "/source/trait")];
+            var revision = resolve(new(TraitDefinitionStore.KeyOf(document.Key.Tenant, trait.Id), trait.Version));
+            if (revision is null || !StringComparer.Ordinal.Equals(CatalogueFieldSource.DigestOf(revision), trait.Digest))
+                return [new("record_set.trait_digest_mismatch", "/source/trait")];
+        }
+        if (definition.Filter is { } pin)
+        {
+            try { _ = NamedReferences.Bind(PredicateConsumer.ViewFilter, pin, closure ?? new PinnedClosure([], [])); }
+            catch (NamedReferenceException refusal) { return [new(refusal.Code, "/filter")]; }
+        }
+        if (definition.Projection.Count != 0 || definition.Traversals.Count != 0 || definition.Order.Count != 0
+            || definition.ResultLimit is not null || definition.AllowOrderOverride is not null)
             return [new("record_set.admission_incomplete", "/")];
         return [];
     };
@@ -29,7 +50,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     public static DefinitionDependencyDerivation Dependencies { get; } = (document, head) =>
     {
         var definition = RecordSetDefinitionJson.Deserialize(document.BodyJson);
-        if (head(new(document.Key.Tenant, DefinitionKind.Records, definition.Source.RecordType!)) is null)
+        if (definition.Source.Trait is null && head(new(document.Key.Tenant, DefinitionKind.Records, definition.Source.RecordType!)) is null)
             throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.source_unresolved", "/source/recordType")]);
         return [];
     };
