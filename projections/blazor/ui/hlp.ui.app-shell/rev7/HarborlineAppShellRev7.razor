@@ -25,7 +25,7 @@
                         <div data-navigation-zone="workspaces">
                             @foreach (var workspace in workspaces)
                             {
-                                <button @key="workspace.Id" type="button" aria-current="@(zones.ActiveWorkspaceId == workspace.Id ? "page" : null)"
+                                <button @ref="workspaceButtons[workspace.Id]" data-v7-shell-shortcut-control="" @key="workspace.Id" type="button" aria-current="@(zones.ActiveWorkspaceId == workspace.Id ? "page" : null)"
                                         @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)">@workspace.Label</button>
                             }
                         </div>
@@ -54,13 +54,13 @@
                 @Banner
                 @if (IsPhone && StartSidebar is not null)
                 {
-                    <button @ref="startSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
+                    <button data-v7-shell-shortcut-control="" @ref="startSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
                             aria-expanded="@AriaValue(startSidebarOpen)" aria-controls="@StartSidebarId"
                             @onclick="ToggleStartSidebar">@StartSidebarLabel</button>
                 }
                 @if (EndSidebarIsPopover)
                 {
-                    <button @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
+                    <button data-v7-shell-shortcut-control="" @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
                             aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
                             @onclick="ToggleEndSidebar">@EndSidebarLabel</button>
                 }
@@ -86,7 +86,7 @@
                          tabindex="-1" hidden="@(IsPhone && !startSidebarOpen)">
                         @if (IsPhone)
                         {
-                            <button type="button" class="hl-app-shell__details-close" @onclick="ToggleStartSidebar">Back</button>
+                            <button @ref="startSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" @onclick="ToggleStartSidebar">Back</button>
                         }
                         <nav aria-label="@StartSidebarLabel">@StartSidebar</nav>
                     </div>
@@ -100,7 +100,7 @@
                          tabindex="-1" hidden="@(EndSidebarIsPopover && !endSidebarOpen)">
                         @if (EndSidebarIsPopover)
                         {
-                            <button type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
+                            <button @ref="endSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
                         }
                         <div>@EndSidebar</div>
                     </div>
@@ -129,7 +129,7 @@
                                             @panel.Toolbar
                                             @if (OnCloseEndPanel.HasDelegate)
                                             {
-                                                <button type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
+                                                <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
                                             }
                                         </header>
                                         <div class="hl-app-shell__end-dock-body">@panel.Body</div>
@@ -245,6 +245,10 @@
 
     private ElementReference root;
     private ElementReference startSidebarTrigger, startSidebarElement, endSidebarTrigger, endSidebarElement;
+    // Only refs captured from our native buttons can own a shortcut. Slotted content cannot opt itself in.
+    private readonly Dictionary<string, ElementReference> workspaceButtons = new(), panelCloseButtons = new();
+    private ElementReference startSidebarClose, endSidebarClose;
+    private ElementReference[] installedControls = [];
     private IJSObjectReference? module;
     private IJSObjectReference? observer;
     private DotNetObjectReference<HarborlineAppShellRev7>? self;
@@ -305,7 +309,8 @@
                 if (disposed) { await Release(imported, false); return; }
                 module = imported;
                 self = DotNetObjectReference.Create(this);
-                var attached = await module.InvokeAsync<IJSObjectReference>("observeShell", root, self);
+                installedControls = ShortcutControls();
+                var attached = await module.InvokeAsync<IJSObjectReference>("observeShell", root, self, installedControls);
                 if (disposed)
                 {
                     if (attached is not null) await Release(attached, true);
@@ -316,6 +321,16 @@
             catch (JSException)
             {
                 // Static rendering and a failed browser asset keep the initial desktop frame.
+            }
+        }
+
+        if (observer is not null)
+        {
+            var controls = ShortcutControls();
+            if (!controls.SequenceEqual(installedControls))
+            {
+                installedControls = controls;
+                await observer.InvokeVoidAsync("setControls", (object)controls);
             }
         }
 
@@ -342,6 +357,27 @@
             // Opening creates no duplicate pane; focus its existing element after its hidden flag changes.
             // Closing keeps the disclosure button, so return focus there before the next key press.
             await target.FocusAsync(preventScroll: true);
+        }
+    }
+
+    private ElementReference[] ShortcutControls()
+    {
+        List<ElementReference> controls = [];
+        var workspaces = OnSelectWorkspace.HasDelegate && RailMode != AppShellRev7RailMode.NoRail ? NavigationZones?.Workspaces : null;
+        RetainButtons(workspaceButtons, workspaces?.Select(workspace => workspace.Id), controls);
+        RetainButtons(panelCloseButtons, OnCloseEndPanel.HasDelegate ? OpenEndPanels?.Select(panel => panel.Id) : null, controls);
+        if (IsPhone && StartSidebar is not null) { controls.Add(startSidebarTrigger); controls.Add(startSidebarClose); }
+        if (EndSidebarIsPopover) { controls.Add(endSidebarTrigger); controls.Add(endSidebarClose); }
+        return [.. controls];
+    }
+
+    private static void RetainButtons(Dictionary<string, ElementReference> refs, IEnumerable<string>? rendered, List<ElementReference> controls)
+    {
+        var live = (rendered ?? []).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in refs.Keys.ToArray())
+        {
+            if (live.Contains(id)) controls.Add(refs[id]);
+            else refs.Remove(id);
         }
     }
 

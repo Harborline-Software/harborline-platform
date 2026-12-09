@@ -32,10 +32,13 @@ export function splitStart(element, pane) {
 }
 
 // Keep shortcut capture on this frame; Blazor's delegated keyboard events cannot selectively prevent browser defaults.
-export function attachShellShortcuts(element, receiver) {
+export function attachShellShortcuts(element, receiver, controls) {
+  let owned = new WeakSet(controls.filter(Boolean))
   const key = event => {
-    const target = event.target
-    if (event.defaultPrevented || target?.closest?.('[data-shell-id][data-revision="7"]') !== element ||
+    const path = event.composedPath()
+    const target = path[0]
+    if (event.defaultPrevented || !owned.has(target) || target.getRootNode().activeElement !== target ||
+      path.find(node => node.matches?.('[data-shell-id][data-revision="7"]')) !== element ||
       !(event.ctrlKey || event.metaKey) || event.shiftKey || event.repeat || event.isComposing) return
     const editable = target.closest('[contenteditable]')
     if (target.closest('input, textarea, select, [role="textbox"]') ||
@@ -49,11 +52,14 @@ export function attachShellShortcuts(element, receiver) {
     void receiver.invokeMethodAsync('RouteShellShortcut', index)
   }
   element.addEventListener('keydown', key)
-  return () => element.removeEventListener('keydown', key)
+  return {
+    setControls(next) { owned = new WeakSet(next.filter(Boolean)) },
+    dispose() { element.removeEventListener('keydown', key) },
+  }
 }
 
 // The frame may be mounted in a narrow host even when the viewport is wide.
-export function observeShell(element, receiver) {
+export function observeShell(element, receiver, controls) {
   const observer = new ResizeObserver(([entry]) => {
     if (!element.isConnected || !entry) return
     const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
@@ -72,8 +78,8 @@ export function observeShell(element, receiver) {
     void receiver.invokeMethodAsync('SetFrameWidth', width, focusedPane)
   })
   observer.observe(element, { box: 'border-box' })
-  const detachShortcuts = attachShellShortcuts(element, receiver)
-  return { dispose() { observer.disconnect(); detachShortcuts() } }
+  const keys = attachShellShortcuts(element, receiver, controls)
+  return { setControls: keys.setControls, dispose() { observer.disconnect(); keys.dispose() } }
 }
 
 

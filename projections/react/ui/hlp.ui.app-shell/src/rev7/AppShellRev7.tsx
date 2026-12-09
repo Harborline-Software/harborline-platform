@@ -214,6 +214,26 @@ export function AppShellRev7({
     return () => observer.disconnect()
   }, [])
 
+  // Bind only to the frame's own native buttons. Host slots may contain their own shortcut scopes.
+  const shortcutControl = {
+    'data-v7-shell-shortcut-control': '',
+    onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+      const button = event.currentTarget
+      if (event.defaultPrevented || event.target !== button || event.nativeEvent.composedPath()[0] !== button ||
+        button.ownerDocument.activeElement !== button || button.closest('[data-shell-id][data-revision="7"]') !== root.current ||
+        !(event.ctrlKey || event.metaKey) || event.shiftKey || event.repeat || event.nativeEvent.isComposing) return
+      const editable = button.closest('[contenteditable]')
+      if (button.closest('[role="textbox"]') || (editable && editable.getAttribute('contenteditable')?.toLowerCase() !== 'false')) return
+      const workspaceId = !event.altKey && /^[1-9]$/.test(event.key) ? navigationZones?.workspaces?.[Number(event.key) - 1]?.id : undefined
+      const action = event.altKey && event.code === 'KeyB' ? onToggleEndDock : workspaceId && onSelectWorkspace
+        ? () => onSelectWorkspace(workspaceId) : undefined
+      if (!action) return
+      event.preventDefault()
+      event.stopPropagation()
+      action()
+    },
+  }
+
   const zone = (name: string, children: ReactNode) => present(children) ?
     <div key={name} data-navigation-zone={name}>{children}</div> : null
   const zones = navigationZones && [
@@ -223,7 +243,7 @@ export function AppShellRev7({
       {navigationZones.create}{navigationZones.createGuidance}
     </> : null),
     zone('workspaces', navigationZones.workspaces?.length && onSelectWorkspace ? navigationZones.workspaces.map(workspace =>
-      <button key={workspace.id} type="button" aria-current={navigationZones.activeWorkspaceId === workspace.id ? 'page' : undefined}
+      <button key={workspace.id} type="button" {...shortcutControl} aria-current={navigationZones.activeWorkspaceId === workspace.id ? 'page' : undefined}
         onClick={() => onSelectWorkspace(workspace.id)}>{workspace.label}</button>,
     ) : null),
     zone('pinned', navigationZones.pinned),
@@ -278,21 +298,8 @@ export function AppShellRev7({
   }
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const target = event.target as Element
-    if (event.defaultPrevented || target.closest?.('[data-shell-id][data-revision="7"]') !== event.currentTarget) return
-    if (event.key !== 'Escape') {
-      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.repeat || event.nativeEvent.isComposing) return
-      const editable = target.closest('[contenteditable]')
-      if (target.closest('input, textarea, select, [role="textbox"]') ||
-        (editable && editable.getAttribute('contenteditable')?.toLowerCase() !== 'false')) return
-      const workspaceId = !event.altKey && /^[1-9]$/.test(event.key) ? navigationZones?.workspaces?.[Number(event.key) - 1]?.id : undefined
-      const action = event.altKey && event.code === 'KeyB' ? onToggleEndDock : workspaceId && onSelectWorkspace
-        ? () => onSelectWorkspace(workspaceId) : undefined
-      if (!action) return
-      event.preventDefault()
-      event.stopPropagation()
-      action()
-      return
-    }
+    if (event.key !== 'Escape' || event.defaultPrevented ||
+      target.closest?.('[data-shell-id][data-revision="7"]') !== event.currentTarget) return
     if (startOpen || endOpen) {
       event.preventDefault()
       event.stopPropagation()
@@ -343,13 +350,13 @@ export function AppShellRev7({
           <div className="hl-app-shell__banner" data-pane="banner">
             {banner}
             {hasStart && isPhone ? (
-              <button type="button" className="hl-app-shell__details-trigger" ref={startTrigger} aria-haspopup="dialog"
+              <button type="button" {...shortcutControl} className="hl-app-shell__details-trigger" ref={startTrigger} aria-haspopup="dialog"
                 aria-controls={startId} aria-expanded={startOpen} onClick={() => startOpen ? closePane('start') : setOpenPane('start')}>
                 {startSidebarLabel}
               </button>
             ) : null}
             {hasDetails && detailsPopover ? (
-              <button type="button" className="hl-app-shell__details-trigger" ref={detailsTrigger} aria-haspopup="dialog"
+              <button type="button" {...shortcutControl} className="hl-app-shell__details-trigger" ref={detailsTrigger} aria-haspopup="dialog"
                 aria-controls={detailsId} aria-expanded={endOpen} onClick={() => endOpen ? closePane('end') : setOpenPane('end')}>
                 End sidebar
               </button>
@@ -372,7 +379,7 @@ export function AppShellRev7({
                 role={isPhone ? 'dialog' : undefined} aria-label={isPhone ? startSidebarLabel : undefined}
                 tabIndex={-1} ref={start}>
                 {isPhone ? (
-                  <button type="button" className="hl-app-shell__details-close" onClick={() => closePane('start')}>Back</button>
+                  <button type="button" {...shortcutControl} className="hl-app-shell__details-close" onClick={() => closePane('start')}>Back</button>
                 ) : null}
                 <nav aria-label={startSidebarLabel}>{startSidebar}</nav>
               </div>
@@ -387,7 +394,7 @@ export function AppShellRev7({
                 role={detailsPopover ? 'dialog' : undefined} aria-label={detailsPopover ? 'End sidebar' : undefined}
                 tabIndex={-1}>
                 {detailsPopover ? (
-                  <button type="button" className="hl-app-shell__details-close" onClick={() => closePane('end')}>
+                  <button type="button" {...shortcutControl} className="hl-app-shell__details-close" onClick={() => closePane('end')}>
                     {isPhone ? 'Back' : 'Close End sidebar'}
                   </button>
                 ) : null}
@@ -397,7 +404,7 @@ export function AppShellRev7({
             {hasEndPanel && !panelOverlays ? split('end-panel', dockWidth?.primary ?? panelWidth) : null}
             {hasEndPanel ? (
               <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={panelOverlays ? 'true' : undefined}>
-                {openEndPanels === undefined ? endPanel : <EndDock panels={openEndPanels} primaryWidth={dockWidth!.primary} onClose={onCloseEndPanel ? id => {
+                {openEndPanels === undefined ? endPanel : <EndDock panels={openEndPanels} shortcutControl={shortcutControl} primaryWidth={dockWidth!.primary} onClose={onCloseEndPanel ? id => {
                   dockClose.current = id
                   onCloseEndPanel(id)
                 } : undefined} />}
@@ -418,7 +425,10 @@ export function AppShellRev7({
   )
 }
 
-function EndDock({ panels, primaryWidth, onClose }: { panels: readonly AppShellRev7EndPanel[]; primaryWidth: number; onClose?: (id: string) => void }) {
+function EndDock({ panels, primaryWidth, onClose, shortcutControl }: {
+  panels: readonly AppShellRev7EndPanel[]; primaryWidth: number; onClose?: (id: string) => void
+  shortcutControl: { 'data-v7-shell-shortcut-control': string; onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void }
+}) {
   const byId = new Map(panels.map(panel => [panel.id, panel]))
   const stacks = resolveRev7EndDock(panels, Infinity)
   return (
@@ -435,7 +445,7 @@ function EndDock({ panels, primaryWidth, onClose }: { panels: readonly AppShellR
             <header className="hl-app-shell__end-dock-heading">
               <h2>{panel.title}</h2>
               {panel.toolbar}
-              {onClose ? <button type="button" data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
+              {onClose ? <button type="button" {...shortcutControl} data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
             </header>
             <div className="hl-app-shell__end-dock-body">{panel.body}</div>
             {present(panel.footer) ? <footer>{panel.footer}</footer> : null}

@@ -4,31 +4,40 @@ import { attachShellShortcuts, focusAfterDockClose } from '../../../projections/
 
 test('Blazor native shortcut bridge handles a declared chord once and releases on disposal', () => {
   const listeners = new Map()
-  const root = { dataset: { endDockShortcut: 'true', workspaceShortcuts: '2' },
+  const root = { dataset: { endDockShortcut: 'true', workspaceShortcuts: '2' }, matches: () => true,
     addEventListener: (type, listener) => listeners.set(type, listener),
     removeEventListener: (type, listener) => { assert.equal(listener, listeners.get(type)); listeners.delete(type) } }
+  const doc = {}
+  const button = () => ({ getRootNode: () => doc, closest: () => null })
+  const owned = button(), embedded = button(), replacement = button(), nested = { matches: () => true }
   const calls = []
-  const dispose = attachShellShortcuts(root, { invokeMethodAsync: (...args) => calls.push(args) })
-  const target = owner => ({ closest: selector => selector.startsWith('[data-shell-id]') ? owner : null })
+  const bridge = attachShellShortcuts(root, { invokeMethodAsync: (...args) => calls.push(args) }, [owned])
   const toggle = { key: 'b', code: 'KeyB', ctrlKey: true, altKey: true }
-  const run = (options, expectedHandled) => {
+  const run = (options, handled, target = owned, focus = target, path = [target, root]) => {
     let prevented = 0, stopped = 0
-    listeners.get('keydown')({ target: target(root), ...options, preventDefault: () => prevented++, stopPropagation: () => stopped++ })
-    assert.equal(prevented, expectedHandled)
-    assert.equal(stopped, expectedHandled)
+    doc.activeElement = focus
+    listeners.get('keydown')({ target, composedPath: () => path, ...options,
+      preventDefault: () => prevented++, stopPropagation: () => stopped++ })
+    assert.equal(prevented, handled)
+    assert.equal(stopped, handled)
   }
   run(toggle, 1)
   run({ key: '2', metaKey: true }, 1)
   run({ key: '9', ctrlKey: true }, 0)
-  run({ ...toggle, target: target({}) }, 0)
+  run(toggle, 0, owned, owned, [owned, nested, root])
+  run(toggle, 0, embedded)
+  run(toggle, 0, owned, embedded)
+  run(toggle, 0, owned, owned, [embedded, owned, root])
   run({ ...toggle, defaultPrevented: true }, 0)
   run({ ...toggle, repeat: true }, 0)
   run({ ...toggle, isComposing: true }, 0)
-  run({ ...toggle, target: { closest: selector => selector.startsWith('[data-shell-id]') ? root : {} } }, 0)
-  delete root.dataset.endDockShortcut
+  bridge.setControls([replacement])
   run(toggle, 0)
-  assert.deepEqual(calls, [['RouteShellShortcut', -1], ['RouteShellShortcut', 1]])
-  dispose()
+  run(toggle, 1, replacement)
+  delete root.dataset.endDockShortcut
+  run(toggle, 0, replacement)
+  assert.deepEqual(calls, [['RouteShellShortcut', -1], ['RouteShellShortcut', 1], ['RouteShellShortcut', -1]])
+  bridge.dispose()
   assert.equal(listeners.has('keydown'), false)
 })
 
