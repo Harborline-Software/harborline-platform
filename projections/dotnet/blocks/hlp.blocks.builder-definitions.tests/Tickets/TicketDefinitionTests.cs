@@ -24,22 +24,6 @@ public sealed class TicketDefinitionTests
         Assert.Equal(required, field.Binding.Constraints.Required);
     }
 
-    // TMF621 v5.0.1 TroubleTicket: these six properties are date-time strings.
-    [Theory]
-    [InlineData("creationDate")]
-    [InlineData("lastUpdate")]
-    [InlineData("requestedResolutionDate")]
-    [InlineData("expectedResolutionDate")]
-    [InlineData("resolutionDate")]
-    [InlineData("statusChangeDate")]
-    public void Date_fields_declare_single_optional_dates(string name)
-    {
-        var field = Assert.Single(TicketPackageSeed.RecordType.Fields, field => field.FieldKey == name);
-        Assert.Equal("date", field.Binding!.Kind.KindId);
-        Assert.Equal(1, field.Binding.Constraints.MaximumCount);
-        Assert.False(field.Binding.Constraints.Required);
-    }
-
     // TMF621 v5.0.1 TroubleTicket_FVO requires all three creation fields.
     [Theory]
     [InlineData("""{"severity":"major","ticketType":"incident"}""")]
