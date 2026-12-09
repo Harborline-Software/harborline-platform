@@ -1,0 +1,62 @@
+using System.Text.Json;
+using Harborline.Blocks.BuilderDefinitions;
+using Harborline.Foundation.Definitions;
+
+namespace Harborline.Blocks.EntityViews;
+
+/// <summary>Authoring lifecycle for record-set definitions in the shared store.</summary>
+public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store)
+{
+    private readonly IVersionedDefinitionStore _store = store ?? throw new ArgumentNullException(nameof(store));
+
+    /// <summary>Checks the wire and catalogue identity. Unsupported query features refuse publication until their checks exist.</summary>
+    public static DefinitionCatalogueAdmission Admission { get; } = (document, phase, _) =>
+    {
+        RecordSetDefinition definition;
+        try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
+        catch (JsonException) { return [new("record_set.body_invalid", "")]; }
+        if (definition.Tenant != document.Key.Tenant || definition.Id != document.Key.DefinitionId)
+            return [new("definition.catalogue_mismatch", "/")];
+        if (phase != DefinitionAdmissionPhase.Publish) return [];
+        if (definition.Source.Trait is not null || string.IsNullOrWhiteSpace(definition.Source.RecordType)
+            || definition.Projection.Count != 0 || definition.Traversals.Count != 0 || definition.Order.Count != 0
+            || definition.Filter is not null || definition.ResultLimit is not null || definition.AllowOrderOverride is not null)
+            return [new("record_set.admission_incomplete", "/")];
+        return [];
+    };
+
+    /// <summary>Checks the source head at commit; no record-set dependency type is seeded yet.</summary>
+    public static DefinitionDependencyDerivation Dependencies { get; } = (document, head) =>
+    {
+        var definition = RecordSetDefinitionJson.Deserialize(document.BodyJson);
+        if (head(new(document.Key.Tenant, DefinitionKind.Records, definition.Source.RecordType!)) is null)
+            throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.source_unresolved", "/source/recordType")]);
+        return [];
+    };
+
+    /// <summary>Saves a record-set draft at an exact version and stream revision.</summary>
+    public ValueTask<DefinitionRevision> SaveDraftAsync(RecordSetDefinition definition, string version, long expectedRevision,
+        string requestId, CancellationToken cancellationToken = default) =>
+        _store.SaveDraftAsync(new(KeyOf(definition.Tenant, definition.Id), version, version, RecordSetDefinitionJson.Serialize(definition)),
+            expectedRevision, requestId, cancellationToken);
+
+    /// <summary>Publishes a draft through the shared admission and commit fence.</summary>
+    public ValueTask<DefinitionRevision> PublishAsync(string tenant, string id, string version, long expectedRevision,
+        string requestId, CancellationToken cancellationToken = default) =>
+        _store.PublishAsync(KeyOf(tenant, id), version, expectedRevision, requestId, cancellationToken);
+
+    /// <summary>Restores published bytes as a new draft.</summary>
+    public ValueTask<DefinitionRevision> RestoreAsDraftAsync(string tenant, string id, string sourceVersion, string draftVersion,
+        long expectedRevision, string requestId, CancellationToken cancellationToken = default) =>
+        _store.RestoreAsDraftAsync(KeyOf(tenant, id), sourceVersion, draftVersion, draftVersion, expectedRevision, requestId, cancellationToken);
+
+    /// <summary>Lists append-only stream history for authoring.</summary>
+    public ValueTask<IReadOnlyList<DefinitionRevision>> ListHistoryAsync(string tenant, string id, CancellationToken cancellationToken = default) =>
+        _store.ListHistoryAsync(KeyOf(tenant, id), cancellationToken);
+
+    /// <summary>Returns the highest published semantic version for authoring.</summary>
+    public ValueTask<DefinitionRevision?> GetPublishedHeadAsync(string tenant, string id, CancellationToken cancellationToken = default) =>
+        _store.GetPublishedHeadAsync(KeyOf(tenant, id), cancellationToken);
+    /// <summary>The namespace key for one record set.</summary>
+    public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
+}
