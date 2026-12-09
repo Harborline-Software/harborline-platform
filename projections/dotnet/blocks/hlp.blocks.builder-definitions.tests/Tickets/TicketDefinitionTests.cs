@@ -263,15 +263,43 @@ public sealed class TicketDefinitionTests
 
     // TMF621 v5.0.1 TroubleTicket_FVO requires all three creation fields.
     [Theory]
-    [InlineData("""{"severity":"major","ticketType":"incident"}""")]
-    [InlineData("""{"description":"broken","ticketType":"incident"}""")]
-    [InlineData("""{"description":"broken","severity":"major"}""")]
-    public async Task Missing_each_TMF_required_creation_field_is_refused_by_the_runtime_schema(string incomplete)
+    [InlineData("id", false)]
+    [InlineData("href", false)]
+    [InlineData("name", false)]
+    [InlineData("description", true)]
+    [InlineData("ticketType", true)]
+    [InlineData("severity", true)]
+    [InlineData("priority", false)]
+    [InlineData("status", false)]
+    [InlineData("statusChangeReason", false)]
+    [InlineData("statusChangeDate", false)]
+    [InlineData("statusChangeHistory", false)]
+    [InlineData("creationDate", false)]
+    [InlineData("lastUpdate", false)]
+    [InlineData("requestedResolutionDate", false)]
+    [InlineData("expectedResolutionDate", false)]
+    [InlineData("resolutionDate", false)]
+    [InlineData("channel", false)]
+    [InlineData("relatedParty", false)]
+    [InlineData("note", false)]
+    [InlineData("attachment", false)]
+    [InlineData("troubleTicketRelationship", false)]
+    [InlineData("troubleTicketCharacteristic", false)]
+    [InlineData("externalIdentifier", false)]
+    public async Task Missing_each_TMF_required_creation_field_is_refused_by_the_runtime_schema(string field, bool required)
     {
+        using var fixture = await TicketWriteFixture.Create();
         var (registry, schema) = await CompileTicket();
-        Assert.True((await registry.ValidateAsync(schema.Id,
-            Encoding.UTF8.GetBytes("""{"description":"broken","severity":"major","ticketType":"incident"}"""))).IsValid);
-        Assert.False((await registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes(incomplete))).IsValid);
+        var body = new System.Text.Json.Nodes.JsonObject { ["description"] = "broken", ["severity"] = "major", ["ticketType"] = "incident" };
+        body.Remove(field);
+        var validation = await registry.ValidateAsync(schema.Id, Encoding.UTF8.GetBytes(body.ToJsonString()));
+        Assert.Equal(!required, validation.IsValid);
+        var result = await fixture.Writer.CreateAsync(new(Tenant, "writer"), new("tickets.ticket", "missing-field", body));
+        Assert.Equal(!required, result.Committed);
+        if (required)
+        {
+            Assert.Equal("entity.validation.body_invalid", result.Refusal!.Code);
+        }
     }
 
     private static async Task<(InMemorySchemaRegistry Registry, Schema Schema)> CompileTicket()
