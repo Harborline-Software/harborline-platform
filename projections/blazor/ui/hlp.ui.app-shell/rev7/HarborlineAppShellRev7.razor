@@ -1,10 +1,13 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Layout
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
 @* The Blazor projection of hlp.ui.app-shell rev7, the same markup as the React AppShellRev7 and styled by the rev7
    authority stylesheet (app-shell-rev7.css), which scopes itself to data-revision="7" while rev7 is staged beside rev5.
    Pane order: Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel. *@
-<div @attributes="RootAttributes">
+<div @ref="root" @attributes="RootAttributes">
     @if (Navigation is not null && RailMode != AppShellRev7RailMode.NoRail)
     {
         <div class="hl-app-shell__rail" data-pane="navigation">@Navigation</div>
@@ -14,9 +17,23 @@
         @Split(AppShellRev7ResizablePane.Rail, RailWidth)
     }
     <div class="hl-app-shell__main">
-        @if (Banner is not null)
+        @if (Banner is not null || (IsPhone && StartSidebar is not null) || EndSidebarIsPopover)
         {
-            <div class="hl-app-shell__banner" data-pane="banner">@Banner</div>
+            <div class="hl-app-shell__banner" data-pane="banner">
+                @Banner
+                @if (IsPhone && StartSidebar is not null)
+                {
+                    <button @ref="startSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
+                            aria-expanded="@AriaValue(startSidebarOpen)" aria-controls="@StartSidebarId"
+                            @onclick="ToggleStartSidebar">@StartSidebarLabel</button>
+                }
+                @if (EndSidebarIsPopover)
+                {
+                    <button @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
+                            aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
+                            @onclick="ToggleEndSidebar">@EndSidebarLabel</button>
+                }
+            </div>
         }
         @Notice
         @if (Infobar is not null)
@@ -33,21 +50,37 @@
             <div class="hl-app-shell__snap">
                 @if (StartSidebar is not null)
                 {
-                    <nav class="hl-app-shell__start-sidebar" aria-label="@StartSidebarLabel" data-pane="start-sidebar">@StartSidebar</nav>
+                    <div @ref="startSidebarElement" class="hl-app-shell__start-sidebar" id="@StartSidebarId" data-pane="start-sidebar"
+                         role="@(IsPhone ? "dialog" : null)" aria-label="@(IsPhone ? StartSidebarLabel : null)"
+                         tabindex="-1" hidden="@(IsPhone && !startSidebarOpen)">
+                        @if (IsPhone)
+                        {
+                            <button type="button" class="hl-app-shell__details-close" @onclick="ToggleStartSidebar">Back</button>
+                        }
+                        <nav aria-label="@StartSidebarLabel">@StartSidebar</nav>
+                    </div>
                     @Split(AppShellRev7ResizablePane.StartSidebar, NavWidth)
                 }
                 <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" id="@MainId" data-pane="main">@Main</main>
                 @if (EndSidebar is not null)
                 {
-                    <div class="hl-app-shell__end-sidebar" data-pane="end-sidebar">@EndSidebar</div>
+                    <div @ref="endSidebarElement" class="hl-app-shell__end-sidebar" id="@EndSidebarId" data-pane="end-sidebar"
+                         data-popover="@(EndSidebarIsPopover ? "true" : null)" role="@(EndSidebarIsPopover ? "dialog" : null)" aria-label="@(EndSidebarIsPopover ? EndSidebarLabel : null)"
+                         tabindex="-1" hidden="@(EndSidebarIsPopover && !endSidebarOpen)">
+                        @if (EndSidebarIsPopover)
+                        {
+                            <button type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
+                        }
+                        <div>@EndSidebar</div>
+                    </div>
                 }
                 @if (EndPanel is not null)
                 {
-                    @if (!EndPanelOverlay)
+                    @if (!EffectiveEndPanelOverlay)
                     {
                         @Split(AppShellRev7ResizablePane.EndPanel, PanelWidth)
                     }
-                    <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EndPanelOverlay ? "true" : null)">@EndPanel</div>
+                    <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EffectiveEndPanelOverlay ? "true" : null)">@EndPanel</div>
                 }
             </div>
         </div>
@@ -87,7 +120,7 @@
     [Parameter] public double? PanelWidth { get; set; }
     /// <summary>The Bottom panel's height (--hl-app-shell-bottom-size), written only when above zero.</summary>
     [Parameter] public double? BottomWidth { get; set; }
-    /// <summary>Whether the End panel overlays Main instead of docking beside it (the geometry's PanelDocked, negated).</summary>
+    /// <summary>Force the End panel to overlay Main. Otherwise, the measured geometry decides whether it docks.</summary>
     [Parameter] public bool EndPanelOverlay { get; set; }
     /// <summary>Pane 1: the Navigation rail, or the settings or Workshop sidebar.</summary>
     [Parameter] public RenderFragment? Navigation { get; set; }
@@ -101,12 +134,14 @@
     [Parameter] public RenderFragment? StartSidebar { get; set; }
     /// <summary>The Start sidebar landmark's accessible name.</summary>
     [Parameter] public string StartSidebarLabel { get; set; } = "Start sidebar";
-    /// <summary>Pane 5: Main.</summary>
+    /// <summary>Pane 5 content. The frame owns the main landmark; do not include another main landmark.</summary>
     [Parameter] public RenderFragment? Main { get; set; }
     /// <summary>The id of the main scroll region.</summary>
     [Parameter] public string MainId { get; set; } = "v7-body";
     /// <summary>Pane 6: the End sidebar.</summary>
     [Parameter] public RenderFragment? EndSidebar { get; set; }
+    /// <summary>The End sidebar toggle and popover's accessible name.</summary>
+    [Parameter] public string EndSidebarLabel { get; set; } = "End sidebar";
     /// <summary>Pane 7: the End panel.</summary>
     [Parameter] public RenderFragment? EndPanel { get; set; }
     /// <summary>Pane 8: the Bottom panel.</summary>
@@ -117,7 +152,7 @@
     [Parameter] public string? LiveAnnouncement { get; set; }
     /// <summary>The live region's id.</summary>
     [Parameter] public string LiveId { get; set; } = "hl-shell-rev7-live";
-    /// <summary>Called when Escape reaches the shell. With no delegate, the root binds no key handler, as in React.</summary>
+    /// <summary>Called when Escape reaches the shell and no responsive sidebar is open.</summary>
     [Parameter] public EventCallback<KeyboardEventArgs> OnEscape { get; set; }
     /// <summary>
     /// Called when a pane's resize handle sets a new size (drag, arrows, Home, End, Enter or double-click). The frame
@@ -133,7 +168,139 @@
     /// <summary>The main region, for focus moves.</summary>
     public ElementReference MainElement { get; private set; }
 
-    protected override void OnParametersSet() => AppShellRev7Layout.ValidateShellId(ShellId);
+    private ElementReference root;
+    private ElementReference startSidebarTrigger, startSidebarElement, endSidebarTrigger, endSidebarElement;
+    private IJSObjectReference? module;
+    private IJSObjectReference? observer;
+    private DotNetObjectReference<HarborlineAppShellRev7>? self;
+    private bool disposed;
+    private double? hostWidth;
+    private bool startSidebarOpen, endSidebarOpen;
+    private ElementReference? nextFocus;
+
+    private AppShellRev7Geometry? Geometry => hostWidth is not { } width ? null :
+        AppShellRev7Layout.Resolve(new(width, RailVisible: Navigation is not null && RailMode != AppShellRev7RailMode.NoRail,
+            RailLabels: RailMode is AppShellRev7RailMode.Settings or AppShellRev7RailMode.Workshop || RailLabels,
+            PanelOpen: EndPanel is not null && !EndPanelOverlay,
+            RailWidth: RailMode is AppShellRev7RailMode.Settings or AppShellRev7RailMode.Workshop
+                ? NavWidth ?? AppShellRev7Layout.DefaultNavWidthPx : RailWidth ?? 0,
+            NavWidth: NavWidth ?? 0, PanelWidth: PanelWidth ?? 0, BottomWidth: BottomWidth ?? 0));
+
+    private bool IsPhone => Geometry?.IsPhone == true;
+    private bool EndSidebarIsPopover => EndSidebar is not null && Geometry?.EndSidebarMode == AppShellRev7EndSidebarMode.Popover;
+    private bool EffectiveEndPanelOverlay => EndPanelOverlay || Geometry?.PanelDocked == false;
+    private string StartSidebarId => $"{ShellId}-start-sidebar";
+    private string EndSidebarId => $"{ShellId}-end-sidebar";
+    private static string AriaValue(bool value) => value ? "true" : "false";
+
+    protected override void OnParametersSet()
+    {
+        AppShellRev7Layout.ValidateShellId(ShellId);
+        if (!IsPhone || StartSidebar is null) startSidebarOpen = false;
+        if (!EndSidebarIsPopover) endSidebarOpen = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (disposed) return;
+        if (firstRender)
+        {
+            try
+            {
+                var imported = await JS.InvokeAsync<IJSObjectReference>("import",
+                    "./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js");
+                if (imported is null) return;
+                if (disposed) { await Release(imported, false); return; }
+                module = imported;
+                self = DotNetObjectReference.Create(this);
+                var attached = await module.InvokeAsync<IJSObjectReference>("observeShell", root, self);
+                if (disposed)
+                {
+                    if (attached is not null) await Release(attached, true);
+                    return;
+                }
+                observer = attached;
+            }
+            catch (JSException)
+            {
+                // Static rendering and a failed browser asset keep the initial desktop frame.
+            }
+        }
+
+        if (focusAfterResize is { } request)
+        {
+            focusAfterResize = null;
+            nextFocus = request switch
+            {
+                "end-trigger" => endSidebarTrigger,
+                "end-sidebar" => endSidebarElement,
+                "start-trigger" => startSidebarTrigger,
+                _ => startSidebarElement,
+            };
+        }
+        if (nextFocus is { } target)
+        {
+            nextFocus = null;
+            // Opening creates no duplicate pane; focus its existing element after its hidden flag changes.
+            // Closing keeps the disclosure button, so return focus there before the next key press.
+            await target.FocusAsync(preventScroll: true);
+        }
+    }
+
+    /// <summary>Receives changes to this shell's width, not the viewport's width.</summary>
+    [JSInvokable]
+    public Task SetFrameWidth(double width, string? focusedPane) => InvokeAsync(() =>
+    {
+        if (disposed || !double.IsFinite(width) || width < 0 || hostWidth == width) return;
+        var previouslyPhone = IsPhone;
+        var previouslyPopover = EndSidebarIsPopover;
+        hostWidth = width;
+        if (!IsPhone) startSidebarOpen = false;
+        if (!EndSidebarIsPopover) endSidebarOpen = false;
+        if (focusedPane == "end-sidebar" && !previouslyPopover && EndSidebarIsPopover)
+            focusAfterResize = "end-trigger";
+        else if ((focusedPane is "end-trigger" or "end-close") && previouslyPopover && !EndSidebarIsPopover)
+            focusAfterResize = "end-sidebar";
+        else if (focusedPane == "start-sidebar" && !previouslyPhone && IsPhone)
+            focusAfterResize = "start-trigger";
+        else if ((focusedPane is "start-trigger" or "start-close") && previouslyPhone && !IsPhone)
+            focusAfterResize = "start-sidebar";
+        StateHasChanged();
+    });
+
+    private string? focusAfterResize;
+
+    private void ToggleStartSidebar()
+    {
+        startSidebarOpen = !startSidebarOpen;
+        endSidebarOpen = false;
+        nextFocus = startSidebarOpen ? startSidebarElement : startSidebarTrigger;
+    }
+
+    private void ToggleEndSidebar()
+    {
+        endSidebarOpen = !endSidebarOpen;
+        startSidebarOpen = false;
+        nextFocus = endSidebarOpen ? endSidebarElement : endSidebarTrigger;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        if (observer is not null) await Release(observer, true);
+        self?.Dispose();
+        if (module is not null) await Release(module, false);
+    }
+
+    private static async ValueTask Release(IJSObjectReference reference, bool detach)
+    {
+        try
+        {
+            if (detach) await reference.InvokeVoidAsync("dispose");
+            await reference.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
 
     private Dictionary<string, object> RootAttributes
     {
@@ -149,9 +316,11 @@
                 ["data-rail-labels"] = RailLabels ? "true" : "false",
                 ["style"] = StyleText,
             };
+            attributes["data-frame"] = IsPhone ? "phone" : "desktop";
+            if (EndSidebar is not null) attributes["data-end-sidebar-mode"] = EndSidebarIsPopover ? "popover" : "inline";
             if (Past) attributes["data-past"] = "true";
             if (!string.IsNullOrEmpty(Dir)) attributes["dir"] = Dir;
-            if (OnEscape.HasDelegate) attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown);
+            if (OnEscape.HasDelegate || startSidebarOpen || endSidebarOpen) attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown);
             return attributes;
         }
     }
@@ -174,7 +343,7 @@
     };
 
     // A zero or missing size falls back to the pane's default, as the width variables do.
-    private RenderFragment? Split(AppShellRev7ResizablePane pane, double? size) => !OnPaneResize.HasDelegate ? null : builder =>
+    private RenderFragment? Split(AppShellRev7ResizablePane pane, double? size) => !OnPaneResize.HasDelegate || IsPhone ? null : builder =>
     {
         builder.OpenComponent<AppShellRev7Split>(0);
         builder.AddComponentParameter(1, nameof(AppShellRev7Split.Pane), pane);
@@ -191,5 +360,12 @@
         if (change.RailLabels is { } labels && labels != RailLabels) await RailLabelsChanged.InvokeAsync(labels);
     }
 
-    private Task HandleKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? OnEscape.InvokeAsync(e) : Task.CompletedTask;
+    private Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape") return Task.CompletedTask;
+        if (endSidebarOpen) ToggleEndSidebar();
+        else if (startSidebarOpen) ToggleStartSidebar();
+        else return OnEscape.InvokeAsync(e);
+        return Task.CompletedTask;
+    }
 }

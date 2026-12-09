@@ -225,7 +225,10 @@ public sealed class FormAcceptedCommandFenceHandoffTests
                 Assert.Equal(Now.AddMinutes(auditSkewMinutes), refusalAudit.RecordedAt);
                 using var refusalPayload = JsonDocument.Parse(refusalAudit.Payload);
                 var payload = refusalPayload.RootElement;
-                Assert.Equal(6, payload.EnumerateObject().Count());
+                // T-1307: the built-in fence's refusal names the decision it issued and retained.
+                Assert.Equal(7, payload.EnumerateObject().Count());
+                Assert.False(string.IsNullOrWhiteSpace(settled.RevocationDecisionId));
+                Assert.Equal(settled.RevocationDecisionId, payload.GetProperty("revocation_decision_id").GetString());
                 Assert.Equal("accepted-command-refused", payload.GetProperty("op").GetString());
                 Assert.Equal(leased.OutboxId, payload.GetProperty("command_id").GetString());
                 Assert.Equal(receipt.InstanceId.ToString(), payload.GetProperty("operation_id").GetString());
@@ -488,6 +491,7 @@ public sealed class FormAcceptedCommandFenceHandoffTests
         public ValueTask<FormAcceptedCommandTransition?> RefuseAcceptedCommandAsync(string commandId, FormAcceptedCommandState expectedState, string refusalCode, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.RefuseAcceptedCommandAsync(commandId, expectedState, refusalCode, audit, cancellationToken);
         public ValueTask<FormProjectionEnvelope?> LeasePendingProjectionAsync(TenantId tenant, string outboxId, CancellationToken cancellationToken = default) => Commands.LeasePendingProjectionAsync(tenant, outboxId, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> RecordBindingFailureAsync(string commandId, string code, CancellationToken cancellationToken = default) => Commands.RecordBindingFailureAsync(commandId, code, cancellationToken);
+        public ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.RecordFenceLookupFailureAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> QuarantineAcceptedCommandAsync(string commandId, string code, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.QuarantineAcceptedCommandAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> AbandonQuarantinedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.AbandonQuarantinedCommandAsync(tenant, commandId, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> ResolveQuarantinedCommandAsync(TenantId tenant, string commandId, Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) => Commands.ResolveQuarantinedCommandAsync(tenant, commandId, audit, cancellationToken);
