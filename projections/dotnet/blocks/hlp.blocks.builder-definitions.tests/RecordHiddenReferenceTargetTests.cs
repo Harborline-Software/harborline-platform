@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Harborline.Foundation.Authorization;
+using Harborline.Kernel.SchemaValidation;
 using Harborline.Kernel.SchemaValidation.Records;
 using Xunit;
 using static Harborline.Blocks.BuilderDefinitions.Tests.RecordTypeDefinitionStoreTests;
@@ -383,6 +384,33 @@ public sealed class RecordHiddenReferenceTargetTests
         var reads = await Reads(reader, f, f.TicketId, asOf: T2);
 
         Assert.All(reads, body => Same(f.Expected(owner: null, holder: null, watchers: [f.A, f.C], fleet: [f.A]), body));
+    }
+
+    [Theory]
+    [InlineData("servable")]
+    [InlineData("digest")]
+    [InlineData("schema")]
+    [InlineData("missing-publication")]
+    [InlineData("missing-version")]
+    public async Task records_eng_35_legacy_target_binding_controls_reference_visibility(string fault)
+    {
+        using var f = await Fixture.Create();
+        var target = await f.SeedOrdinary("legacy-party");
+        var ticket = await f.WriteTicket("legacy-ticket", new JsonObject { ["owner"] = Ref(Party, target) });
+        var reader = f.Reader(new MapStore(f.Store, row => row.RecordId != target ? row : row with
+        {
+            PublicationVersionId = null,
+            DefinitionDigest = fault == "digest" ? new string('0', 64) : row.DefinitionDigest,
+            Schema = fault == "schema" ? new SchemaId("sha256:another") : row.Schema,
+            Version = fault == "missing-publication" ? "missing-publication" : fault == "missing-version" ? null! : row.Version,
+        }));
+
+        var reads = await Reads(reader, f, ticket, asOf: T0);
+        var visible = new JsonObject { ["owner"] = Ref(Party, target) };
+        var hidden = new JsonObject();
+        Same(fault == "servable" ? visible : hidden, reads[0]);
+        Same(hidden, reads[1]); // An ordinary target has no temporal provenance at AsOf.
+        foreach (var history in reads.Skip(2)) Same(fault == "servable" ? visible : hidden, history);
     }
 
     private static byte[] Set(JsonObject body, string key, JsonNode value)
