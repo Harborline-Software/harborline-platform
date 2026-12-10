@@ -4,13 +4,13 @@
   "sourceExtracted": true,
   "sourceState": "Closure encoding and activation receipt contract for T-615; seed body digests use the Q66 and Q67 rulings.",
   "contentHashes": {
-    "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json": "d884bf91d436a75826f115a32007b0004ceec99381a0519e6351f50542e82395",
+    "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json": "764904ec31057f35eacd9113e9681f8d4194014e2c5ed64bb8174d5206eb9045",
     "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json": "807cddb9888dc8afbb58c41f2ead286704fc497da789e601e75008b8627c551c",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "7aed0cc548adaa6f4a2225bea8c7975179223cd2083aa7cd6af16d024bbfb311",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/ActivationReceipt.cs": "8018e4852cb72a4ca4a2a724512d600e945d5a2be911e39556f716fc9e9cba92",
-    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "350e0da2efb6f1cd6d3f32f5f786bb5ce61da4a57429d7c23d7768ce48432656",
+    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "95073ea4448664ebe7ec3ee564b32e10086396f655696b0d7bea01a30442829c",
     "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "ad2cf941a0d88a455e985ffa604c805aff8a0f3e391554401b3f1f9a2172a96b",
-    "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "d3f76495cbf05e2382f9846bbf4daa576ed71cd29e0af643e0381f2634a83efd",
+    "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "a7c95ca9c32f7c68b4421ffdd6d8c87d34c295e7465cca142e8526f168c7bc88",
     "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "b664a9f64d0daeaa23c28bbb3bc6f106771963b58068b4aba10fa6c0e1ff700f",
     "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json": "de70a11db3a58673c54abbcf3bca4d91872df91afe956b39400e9824ab70c247"
   },

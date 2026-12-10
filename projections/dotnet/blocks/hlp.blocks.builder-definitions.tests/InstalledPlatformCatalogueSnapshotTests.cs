@@ -29,7 +29,7 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     }
 
     [Fact]
-    public async Task T615_ADR0214_decision1_acceptance2_3_4_real_seed_definitions_are_registry_named_and_structural_items_excluded()
+    public async Task T615_views_eng_18_ADR0214_decision1_acceptance2_3_4_real_seed_definitions_are_registry_named_and_structural_items_excluded()
     {
         var catalogue = await Install(PlatformPackageSeed.Manifest);
         var tuples = catalogue.SnapshotDefinitions();
@@ -42,7 +42,7 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     }
 
     [Fact]
-    public async Task T615_ADR0214_platform_package_ck_1_to_ck_14_installed_definitions_and_receipt_items()
+    public async Task T615_views_eng_18_ADR0214_platform_package_ck_1_to_ck_14_installed_definitions_and_receipt_items()
     {
         var manifest = PlatformPackageSeed.Manifest;
         var catalogue = await Install(manifest);
@@ -70,14 +70,14 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     [InlineData("UnknownKind")]
     [InlineData("Records")]
     [InlineData("16")]
-    public async Task T615_ADR0213_decision5_acceptance3_unknown_definition_kind_refuses_without_enum_ordinal_passthrough_or_drop(string kind)
+    public async Task T615_views_eng_18_ADR0213_decision5_acceptance3_unknown_definition_kind_refuses_without_enum_ordinal_passthrough_or_drop(string kind)
     {
         var catalogue = await Install(Modify("platform.role.administrator", root => root["contentKind"] = kind));
         Assert.Equal("catalogue-snapshot-unknown-kind", Assert.Throws<InvalidOperationException>(() => catalogue.SnapshotId()).Message);
     }
 
     [Fact]
-    public async Task T615_ADR0214_decision4_acceptance5_repackaging_does_not_move_closure()
+    public async Task T615_views_eng_18_ADR0214_decision4_acceptance5_repackaging_does_not_move_closure()
     {
         var first = await Install(PlatformPackageSeed.Manifest);
         var second = await Install(Modify("platform-package-ck-1", root => { root["id"] = "other.package"; root["version"] = "9.9.9"; }, "other.package", "9.9.9"));
@@ -88,7 +88,7 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     [Theory]
     [InlineData("platform-package-ck-5")]
     [InlineData("platform-package-ck-6")]
-    public async Task T615_ADR0214_decision1_acceptance4_structural_payload_does_not_move_closure(string id)
+    public async Task T615_views_eng_18_ADR0214_decision1_acceptance4_structural_payload_does_not_move_closure(string id)
     {
         var original = PlatformPackageSeed.Manifest;
         var repackaged = Modify(id, root => root["packagingOnly"] = "changed");
@@ -109,7 +109,7 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task T615_ADR0214_Q66_Q67_acceptance1_changed_body_or_reference_moves_version_and_closure(bool reference)
+    public async Task T615_views_eng_18_ADR0214_Q66_Q67_acceptance1_changed_body_or_reference_moves_version_and_closure(bool reference)
     {
         var first = await Install(PlatformPackageSeed.Manifest);
         var changed = await Install(Modify("platform.workshop", root =>
