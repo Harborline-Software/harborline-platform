@@ -16,8 +16,9 @@ function add(name, bits) {
   rows.push({ name, bits: bits.toString(16).padStart(16, '0'), canonical, digest: createHash('sha256').update(canonical).digest('hex') })
 }
 for (let exponent = -324; exponent <= 308; exponent++) {
-  view.setFloat64(0, 10 ** exponent)
-  const bits = view.getBigUint64(0)
+  const centre = existing.get(`power-10-${exponent}-neighbour-0`)
+  if (!centre) throw new Error(`missing centre: ${exponent}`)
+  const bits = BigInt('0x' + centre.bits)
   for (const neighbour of [-1, 0, 1]) {
     if (bits + BigInt(neighbour) >= 0n) add(`power-10-${exponent}-neighbour-${neighbour}`, bits + BigInt(neighbour))
   }

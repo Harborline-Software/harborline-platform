@@ -100,8 +100,8 @@ public static class InstallReceiptDocument
     public static byte[] Export(InstallReceipt receipt)
     {
         ArgumentNullException.ThrowIfNull(receipt);
-        var unsigned = ExportCore(receipt, digest: null);
-        return ExportCore(receipt, Convert.ToHexStringLower(SHA256.HashData(unsigned)));
+        var unsigned = ExportCore(receipt, digest: null, schemaVersion: 2);
+        return ExportCore(receipt, Convert.ToHexStringLower(SHA256.HashData(unsigned)), schemaVersion: 2);
     }
 
     /// <summary>
@@ -119,6 +119,9 @@ public static class InstallReceiptDocument
             try
             {
                 var root = parsed.RootElement;
+                var schemaVersion = root.GetProperty("schemaVersion").GetInt32();
+                if (schemaVersion is not (1 or 2)) return (null, "install-receipt-unsupported-version");
+                if (schemaVersion == 1 && root.TryGetProperty("activation", out _)) return (null, "install-receipt-malformed");
                 var receipt = new InstallReceipt(
                     new PublishedArtifact(
                         Text(root.GetProperty("artifact"), "id"),
@@ -141,7 +144,9 @@ public static class InstallReceiptDocument
                 }
                 // The receipt is canonical, so re-exporting a faithful parse reproduces the exact bytes.
                 // Any edit to any field, including the digest itself, fails this comparison.
-                return bytes.AsSpan().SequenceEqual(Export(receipt))
+                var unsigned = ExportCore(receipt, null, schemaVersion);
+                var canonical = ExportCore(receipt, Convert.ToHexStringLower(SHA256.HashData(unsigned)), schemaVersion);
+                return bytes.AsSpan().SequenceEqual(canonical)
                     ? (receipt, null)
                     : (null, "install-receipt-digest-mismatch");
             }
@@ -155,13 +160,13 @@ public static class InstallReceiptDocument
     private static string Text(JsonElement element, string property)
         => element.GetProperty(property).GetString() ?? throw new InvalidOperationException(property);
 
-    private static byte[] ExportCore(InstallReceipt receipt, string? digest)
+    private static byte[] ExportCore(InstallReceipt receipt, string? digest, int schemaVersion)
     {
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("schemaVersion", 2);
+            writer.WriteNumber("schemaVersion", schemaVersion);
             writer.WriteStartObject("artifact");
             writer.WriteString("id", receipt.Artifact.Id);
             writer.WriteString("version", receipt.Artifact.Version);

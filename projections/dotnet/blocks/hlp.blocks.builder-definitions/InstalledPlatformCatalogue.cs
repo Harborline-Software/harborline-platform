@@ -40,6 +40,7 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tenant);
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
+        _ = ActivationReceiptDocument.Export(new ActivationReceipt("install", tenant, operationId, new string('0', 64)));
         this.tenant = tenant;
         this.operationId = operationId;
     }
@@ -87,6 +88,9 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
 
     /// <inheritdoc />
     public ValueTask<bool> TryApplyToEmptyAsync(IReadOnlyList<PlatformPackageItem> items, CancellationToken cancellationToken = default)
+        => TryApplyCore(items, [], cancellationToken);
+
+    private ValueTask<bool> TryApplyCore(IReadOnlyList<PlatformPackageItem> items, IReadOnlyList<string> requirements, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(items);
         cancellationToken.ThrowIfCancellationRequested();
@@ -104,39 +108,41 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
             stored.AddRange(items);
             witness = nextWitness;
             activation = next;
+            capabilityRequirements = requirements;
             return ValueTask.FromResult(true);
         }
     }
 
     /// <inheritdoc />
-    public async ValueTask<bool> TryApplyToEmptyAsync(PlatformPackageManifest manifest, CancellationToken cancellationToken = default)
+    public ValueTask<bool> TryApplyToEmptyAsync(PlatformPackageManifest manifest, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(manifest);
-        if (!await TryApplyToEmptyAsync(manifest.Items, cancellationToken).ConfigureAwait(false)) return false;
-        capabilityRequirements = manifest.CapabilityRequirements;
-        return true;
+        return TryApplyCore(manifest.Items, manifest.CapabilityRequirements, cancellationToken);
     }
 
     /// <inheritdoc />
     public ValueTask<InstalledState> ReadInstalledStateAsync(CancellationToken cancellationToken = default)
     {
-        if (stored.Count == 0) throw new InvalidOperationException("install-receipt-node-not-installed");
-        using var record = Read("platform-package-ck-1");
-        var key = record.RootElement.GetProperty("id").GetString()!;
-        var version = record.RootElement.GetProperty("version").GetString()!;
-        // Re-exported from the stored items and requirements. The published digest is never remembered,
-        // so a stored value that differs from the published one moves this value and the checker refuses.
-        var digest = PublishedArtifact
-            .FromExport(PlatformPackageExporter.Export(new PlatformPackageManifest(1, key, version, stored) { CapabilityRequirements = capabilityRequirements }))
-            .Digest;
+        lock (applyLock)
+        {
+            if (stored.Count == 0) throw new InvalidOperationException("install-receipt-node-not-installed");
+            using var record = Read("platform-package-ck-1");
+            var key = record.RootElement.GetProperty("id").GetString()!;
+            var version = record.RootElement.GetProperty("version").GetString()!;
+            // Re-exported from the stored items and requirements. The published digest is never remembered,
+            // so a stored value that differs from the published one moves this value and the checker refuses.
+            var digest = PublishedArtifact
+                .FromExport(PlatformPackageExporter.Export(new PlatformPackageManifest(1, key, version, stored) { CapabilityRequirements = capabilityRequirements }))
+                .Digest;
 
-        return ValueTask.FromResult(new InstalledState(
-            [new InstalledPackage(key, version, digest, witness)],
-            [.. Capabilities().Select(name => new DeclaredCapability(name, GrantedRoles().Overlaps(OfferedRoles(name))))],
-            [.. Members("platform-package-ck-3")],
-            [.. Members("platform-package-ck-4")],
-            [.. stored.Select(item => new InstalledRecord(
-                item.Id, Convert.ToHexStringLower(SHA256.HashData(item.Content.Payload.Span))))]) { Activation = activation });
+            return ValueTask.FromResult(new InstalledState(
+                [new InstalledPackage(key, version, digest, witness)],
+                [.. Capabilities().Select(name => new DeclaredCapability(name, GrantedRoles().Overlaps(OfferedRoles(name))))],
+                [.. Members("platform-package-ck-3")],
+                [.. Members("platform-package-ck-4")],
+                [.. stored.Select(item => new InstalledRecord(
+                    item.Id, Convert.ToHexStringLower(SHA256.HashData(item.Content.Payload.Span))))]) { Activation = activation });
+        }
     }
 
     /// <inheritdoc />

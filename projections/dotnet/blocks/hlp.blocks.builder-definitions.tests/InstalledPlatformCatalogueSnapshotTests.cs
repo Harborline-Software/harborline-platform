@@ -8,6 +8,36 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests;
 
 public sealed class InstalledPlatformCatalogueSnapshotTests
 {
+    [Theory]
+    [InlineData(0xd800)]
+    [InlineData(0xdc00)]
+    public void T615_views_eng_18_install_refuses_unpaired_surrogate_identities_before_apply(int codeUnit)
+    {
+        var invalid = new string((char)codeUnit, 1);
+        Assert.Throws<ArgumentException>(() => new InstalledPlatformCatalogue(invalid, "operation"));
+        Assert.Throws<ArgumentException>(() => new InstalledPlatformCatalogue("tenant", invalid));
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_reads_wait_for_atomic_install_publication()
+    {
+        var node = new InstalledPlatformCatalogue("tenant-a", "operation-a");
+        Assert.True((await PlatformPackageReplayer.ReplayAsync(PlatformPackageSeed.Manifest, node)).Succeeded);
+        var sync = typeof(InstalledPlatformCatalogue).GetField("applyLock", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(node)!;
+        using var started = new ManualResetEventSlim();
+        Task<InstalledState> read;
+        lock (sync)
+        {
+            read = Task.Run(async () => { started.Set(); return await node.ReadInstalledStateAsync(); });
+            Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
+            Thread.Sleep(100);
+            Assert.False(read.IsCompleted);
+        }
+        var state = await read;
+        Assert.NotEmpty(Assert.Single(state.Packages).Witness);
+        Assert.Equal(node.SnapshotId(), state.Activation!.ClosureDigest);
+    }
+
     private static async Task<InstalledPlatformCatalogue> Install(PlatformPackageManifest manifest)
     {
         var catalogue = new InstalledPlatformCatalogue();

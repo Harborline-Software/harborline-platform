@@ -15,6 +15,7 @@ public static class ActivationReceiptDocument
         ArgumentNullException.ThrowIfNull(receipt);
         if (receipt.Operation is not ("install" or "upgrade" or "removal" or "local-publication") ||
             string.IsNullOrWhiteSpace(receipt.Tenant) || string.IsNullOrWhiteSpace(receipt.OperationId) ||
+            !WellFormed(receipt.Tenant) || !WellFormed(receipt.OperationId) ||
             receipt.ClosureDigest is null || receipt.ClosureDigest.Length != 64 ||
             receipt.ClosureDigest.Any(c => c is not (>= '0' and <= '9') and not (>= 'a' and <= 'f')))
             throw new ArgumentException("activation-receipt-invalid", nameof(receipt));
@@ -37,6 +38,19 @@ public static class ActivationReceiptDocument
         {
             return (null, "activation-receipt-malformed");
         }
+    }
+
+    private static bool WellFormed(string value)
+    {
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (char.IsHighSurrogate(value[i]))
+            {
+                if (++i >= value.Length || !char.IsLowSurrogate(value[i])) return false;
+            }
+            else if (char.IsLowSurrogate(value[i])) return false;
+        }
+        return true;
     }
 
     private static byte[] Write(ActivationReceipt receipt, string? digest)

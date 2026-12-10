@@ -175,6 +175,24 @@ public sealed class CatalogueSnapshotTests
             }
         }
     }
+    [Fact]
+    public void T615_views_eng_18_receipt_digest_is_pinned_to_independent_unsigned_bytes()
+    {
+        var document = ActivationReceiptDocument.Export(new ActivationReceipt("install", "tenant-a", "operation-1", new string('a', 64)));
+        using var json = JsonDocument.Parse(document);
+        Assert.Equal("4ce37e08d15436ab5d57ec609c45fc8a6adee835f0250337eb8cf5846144987e", json.RootElement.GetProperty("digest").GetProperty("value").GetString());
+    }
+
+    [Theory]
+    [InlineData(0xd800)]
+    [InlineData(0xdc00)]
+    public void T615_views_eng_18_receipt_refuses_unpaired_identity_surrogates(int codeUnit)
+    {
+        var invalid = new string((char)codeUnit, 1);
+        Assert.Throws<ArgumentException>(() => ActivationReceiptDocument.Export(new ActivationReceipt("install", invalid, "ok", new string('a', 64))));
+        Assert.Throws<ArgumentException>(() => ActivationReceiptDocument.Export(new ActivationReceipt("install", "ok", invalid, new string('a', 64))));
+    }
+
     [Theory]
     [InlineData("install")]
     [InlineData("upgrade")]

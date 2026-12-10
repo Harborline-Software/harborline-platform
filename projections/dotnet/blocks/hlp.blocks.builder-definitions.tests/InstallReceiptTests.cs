@@ -15,6 +15,23 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests;
 public sealed class InstallReceiptTests
 {
     [Fact]
+    public async Task T615_schema1_receipt_still_verifies_unchanged()
+    {
+        var (node, _) = await InstallAsync();
+        var artifact = Published();
+        var state = await node.ReadInstalledStateAsync();
+        var receipt = new InstallReceipt(artifact, state.Packages, state.Capabilities, state.SealedOperationalTypes, state.SealedTraits, state.Records);
+        var v2 = Encoding.UTF8.GetString(InstallReceiptDocument.Export(receipt));
+        using var document = JsonDocument.Parse(v2);
+        var unsigned = v2[..v2.LastIndexOf(",\"digest\":", StringComparison.Ordinal)] + "}\n";
+        unsigned = unsigned.Replace("\"schemaVersion\":2", "\"schemaVersion\":1", StringComparison.Ordinal);
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(unsigned)));
+        var v1 = unsigned[..^2] + ",\"digest\":{\"algorithm\":\"sha256\",\"value\":\"" + digest + "\"}}\n";
+        Assert.Null(InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(v1)).RefusalCode);
+        Assert.Equal("install-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(v1.Replace(artifact.Id, "edited", StringComparison.Ordinal))).RefusalCode);
+    }
+
+    [Fact]
     public async Task An_install_on_a_clean_node_emits_a_receipt_carrying_every_field()
     {
         var (node, receipt) = await InstallAsync();

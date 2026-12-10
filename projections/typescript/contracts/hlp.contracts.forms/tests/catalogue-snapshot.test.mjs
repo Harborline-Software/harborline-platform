@@ -45,3 +45,15 @@ test('T-615 views-eng-18 ADR-0214 Q66 Q67 acceptance5 shared repackaging and cha
   assert.equal(results[0], results[1])
   assert.notEqual(results[0], results[2])
 })
+
+import { runInNewContext } from 'node:vm'
+test('T-615 sparse arrays are refused before hashing', async () => {
+  for (const body of [Array(1), Array(2), [, 1]])
+    await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', body), { message: 'catalogue-snapshot-invalid-body' })
+})
+test('T-615 accepts cross-realm parsed objects but refuses class instances', async () => {
+  const body = runInNewContext(`JSON.parse('{"n":1}')`)
+  assert.equal((await catalogueSnapshotDefinition('FormDefinition', 'seed', body)).digest,
+    (await catalogueSnapshotDefinition('FormDefinition', 'seed', { n: 1 })).digest)
+  await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', new (class Example { n = 1 })()), { message: 'catalogue-snapshot-invalid-body' })
+})

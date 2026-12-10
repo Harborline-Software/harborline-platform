@@ -52,9 +52,15 @@ function canonicalBody(value: unknown, depth = 0): string {
     if (!Number.isFinite(value)) throw new TypeError('catalogue-snapshot-unsupported-number')
     return JSON.stringify(value)
   }
-  if (Array.isArray(value)) return '[' + value.map(item => canonicalBody(item, depth + 1)).join(',') + ']'
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) if (!Object.hasOwn(value, i)) throw new TypeError('catalogue-snapshot-invalid-body')
+    return '[' + value.map(item => canonicalBody(item, depth + 1)).join(',') + ']'
+  }
   if (typeof value === 'object') {
-    if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) throw new TypeError('catalogue-snapshot-invalid-body')
+    const prototype = Object.getPrototypeOf(value)
+    if (prototype !== null && (Object.getPrototypeOf(prototype) !== null ||
+      !Object.hasOwn(prototype, 'constructor') || typeof prototype.constructor !== 'function' ||
+      Function.prototype.toString.call(prototype.constructor) !== Function.prototype.toString.call(Object))) throw new TypeError('catalogue-snapshot-invalid-body')
     return '{' + Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
       .map(([key, item]) => canonicalBody(key) + ':' + canonicalBody(item, depth + 1)).join(',') + '}'
   }
