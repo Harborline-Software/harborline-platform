@@ -342,3 +342,23 @@ for (const host of ['React', 'Blazor'] as const) {
     if (!react) await expect(commits.locator('.action-repeat')).toHaveCount(0)
   })
 }
+
+for (const host of ['React', 'Blazor'] as const) {
+  test(host + ' Side Nav logs one public item activation', async ({ page }) => {
+    const { react, tab, frame, panel } = await openActions(page, host, 'platform-side-nav--activation-disclosure-and-disabled-state')
+    const scene = frame.locator('[data-gallery-scenario="side-nav.activation-states"]')
+    const activation = scene.locator('output')
+    await expect(activation).toHaveText('Last activation: none')
+    await scene.getByRole('button', { name: /Team access/ }).press('Enter')
+    await expect(activation).toHaveText('Last activation: Team access')
+    if (react) {
+      await expect(panel.getByText('SideNav.onItemActivate', { exact: true })).toHaveCount(1)
+      await expect(tab).toHaveText('Actions1')
+    } else {
+      const rows = panel.locator('.action-log-line')
+      await expect(rows).toHaveCount(1)
+      await expect(rows.locator('.action-name')).toHaveText('ItemActivated')
+      await expect(rows.locator('.action-repeat')).toHaveCount(0)
+    }
+  })
+}
