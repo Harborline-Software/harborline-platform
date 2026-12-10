@@ -61,7 +61,7 @@ public sealed class RecordSetReviewTests
         var source = new DefinitionRevision(new(key, "1.0.0", "1.0.0", "{"), 1, DefinitionStatus.Published, "unused");
         var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [new("title")], [], []));
         var report = RecordSetInstallAdmission.Check("a", [null], [new("set", "1.0.0", body)], [source]);
-        Assert.Contains(report.Refusals, r => r.Code == "record_set.body_invalid");
+        Assert.Contains(report.Refusals, r => r.Code == "record_set.source_body_invalid");
         Assert.Contains(report.Refusals, r => r.Code == "record_set.pin_missing");
     }
 

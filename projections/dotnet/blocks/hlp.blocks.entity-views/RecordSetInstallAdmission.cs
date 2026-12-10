@@ -23,13 +23,24 @@ public static class RecordSetInstallAdmission
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(sourceClosure);
         var refusals = new List<DefinitionRefusal>();
-        DefinitionRevision? Resolve(DefinitionBinding binding) => sourceClosure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == binding.Key && r.Document.VersionId == binding.VersionId);
-        DefinitionRevision? Head(DefinitionKey key) => InMemoryVersionedDefinitionStore.SelectPublishedHead(sourceClosure, key);
+        for (var index = 0; index < sourceClosure.Count; index++)
+            if (sourceClosure[index] is null) refusals.Add(new("record_set.closure_invalid", "/sourceClosure", $"closure:{index}"));
+        var closure = sourceClosure.Where(revision => revision is not null).ToArray();
+        DefinitionRevision? Resolve(DefinitionBinding binding) => closure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == binding.Key && r.Document.VersionId == binding.VersionId);
+        DefinitionRevision? Head(DefinitionKey key)
+        {
+            if (closure.Any(revision => revision.Status == DefinitionStatus.Published && revision.Document.Key == key && !InMemoryVersionedDefinitionStore.IsValidDefinitionVersion(revision.Document.Version)))
+                throw new DefinitionRefusalException(DefinitionAdmissionPhase.Install, [new("definition.version_invalid", "/sourceClosure/version")]);
+            return InMemoryVersionedDefinitionStore.SelectPublishedHead(closure, key);
+        }
         for (var index = 0; index < entries.Count; index++)
         {
             var entry = entries[index];
+            if (entry is null) { refusals.Add(new("record_set.entry_invalid", "/entries", $"entry:{index}")); continue; }
             var target = $"entry:{index}:{entry.Id}@{entry.Version}";
-            if (entries.Take(index).Any(previous => previous.Id == entry.Id && previous.Version == entry.Version && !StringComparer.Ordinal.Equals(previous.BodyJson, entry.BodyJson)))
+            if (string.IsNullOrWhiteSpace(entry.Id)) { refusals.Add(new("definition.id_required", "/definitionId", target)); continue; }
+            if (!InMemoryVersionedDefinitionStore.IsValidDefinitionVersion(entry.Version)) { refusals.Add(new("definition.version_invalid", "/version", target)); continue; }
+            if (entries.Take(index).Any(previous => previous is not null && previous.Id == entry.Id && previous.Version == entry.Version && !StringComparer.Ordinal.Equals(previous.BodyJson, entry.BodyJson)))
                 refusals.Add(new("record_set.shipped_entry_conflict", "/entries", target));
             var document = new DefinitionDocument(new(tenant, DefinitionKind.RecordSets, entry.Id), entry.Version, entry.Version, entry.BodyJson);
             var admission = RecordSetDefinitionCatalogue.AdmissionWithClosure(rules)(document, DefinitionAdmissionPhase.Install, Resolve);
@@ -48,8 +59,8 @@ public static class RecordSetInstallAdmission
             if (pin is null || string.IsNullOrWhiteSpace(pin.Id)) { refusals.Add(new("record_set.pin_missing", "/pin", target)); continue; }
             if (string.IsNullOrWhiteSpace(pin.Version)) { refusals.Add(new("record_set.pin_version_required", "/pin/version", target)); continue; }
             if (string.IsNullOrWhiteSpace(pin.Digest)) { refusals.Add(new("record_set.pin_digest_required", "/pin/digest", target)); continue; }
-            if (!entries.Any(entry => entry.Id == pin.Id)) { refusals.Add(new("record_set.cross_package_pin", "/pin", target)); continue; }
-            var matches = entries.Where(entry => entry.Id == pin.Id && entry.Version == pin.Version).ToArray();
+            if (!entries.Any(entry => entry is not null && entry.Id == pin.Id)) { refusals.Add(new("record_set.cross_package_pin", "/pin", target)); continue; }
+            var matches = entries.Where(entry => entry is not null && entry.Id == pin.Id && entry.Version == pin.Version).DistinctBy(entry => entry.BodyJson, StringComparer.Ordinal).ToArray();
             if (matches.Length != 1) { refusals.Add(new("record_set.pin_unresolved", "/pin/version", target)); continue; }
             var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(matches[0].BodyJson)));
             if (!StringComparer.Ordinal.Equals(digest, pin.Digest)) refusals.Add(new("record_set.pin_digest_mismatch", "/pin/digest", target));
@@ -57,7 +68,3 @@ public static class RecordSetInstallAdmission
         return new(DefinitionAdmissionPhase.Install, refusals);
     }
 }
-
-
-
-

@@ -28,4 +28,3 @@ public sealed class RecordSetPinResolver(IVersionedDefinitionStore store)
 
     private static DefinitionRefusalException Refuse(string code, string pointer) => new(DefinitionAdmissionPhase.Publish, [new(code, pointer)]);
 }
-

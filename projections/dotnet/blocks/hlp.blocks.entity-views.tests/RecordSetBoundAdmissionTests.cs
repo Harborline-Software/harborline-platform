@@ -43,7 +43,6 @@ public sealed class RecordSetBoundAdmissionTests
         var definition = RecordSetDefinitionJson.Deserialize(resolved!.Document.BodyJson);
         Assert.Equal(limit, definition.ResultLimit);
         Assert.Equal(allow, definition.AllowOrderOverride);
-        Assert.Equal(allow ?? false, definition.AllowOrderOverride ?? false);
         Assert.Equal(revision.Digest, resolved.Digest);
     }
     [Theory]
@@ -60,4 +59,3 @@ public sealed class RecordSetBoundAdmissionTests
         Assert.Contains(error.Refusals, r => r.Code == "record_set.result_limit_invalid" && r.Pointer == "/resultLimit");
     }
 }
-

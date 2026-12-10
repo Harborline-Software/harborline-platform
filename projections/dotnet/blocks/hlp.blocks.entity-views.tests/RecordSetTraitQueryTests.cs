@@ -160,5 +160,27 @@ public sealed class RecordSetTraitQueryTests
         Assert.Contains(error.Refusals, r => r.Code == "record_set.source_invalid" && r.Pointer == "/source");
     }
 
-}
+    [Fact]
+    public async Task ADR0208_Decision5_TraitBackwardTargetRejectsMismatchedRecordTypeBodyIdentity()
+    {
+        var store = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = TraitDefinitionStore.Admission(new(1, 0, 1)) },
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission, [DefinitionKind.Records] = (_, _, _) => [] });
+        var traits = new TraitDefinitionStore(store);
+        await traits.CreateDraftAsync(new("tenant-a", "eam", "Locatable", "1.0.0", new(1, 0), [], "eam-core"), "trait");
+        var trait = await traits.PublishAsync("tenant-a", "eam.locatable", "1.0.0", 1, "trait-publish");
+        async Task Seed(string keyId, RecordTypeDocument type)
+        {
+            var key = RecordTypeDefinitionStore.KeyOf("tenant-a", keyId);
+            await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", System.Text.Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(type))), 0, "draft-" + keyId);
+            await store.PublishAsync(key, "1.0.0", 1, "publish-" + keyId);
+        }
+        await Seed("pump", new(new("tenant-a", "operations", new(1, 0)), "Other", "other", [], [new("eam.locatable", "1.0.0", [])]));
+        await Seed("referrer", new(new("tenant-a", "operations", new(1, 0)), "Referrer", "referrer", [new("link", "Link", Reference: new("pump", null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block))]));
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [], [new("backward", "link", "referrer")], []), "1.0.0", 0, "set");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.traversal_invalid" && r.Pointer == "/traversals/0/field");
+    }
 
+}

@@ -104,7 +104,3 @@ public sealed class RecordSetPinTests
         Assert.NotEqual(unpackaged.Digest, packaged.Digest);
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(packaged.Document.BodyJson))), packaged.Digest);
     }}
-
-
-
-

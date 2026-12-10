@@ -67,4 +67,3 @@ public sealed class RecordSetCatalogueTests
         Assert.Contains(exception.Refusals, refusal => refusal.Code == "record_set.admission_incomplete");
         Assert.Null(await store.ResolvePublishedAsync(new(RecordSetDefinitionCatalogue.KeyOf("a", "set"), "1.0.0")));
     }}
-

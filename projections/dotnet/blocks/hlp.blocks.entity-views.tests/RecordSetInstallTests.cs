@@ -79,6 +79,3 @@ public sealed class RecordSetInstallTests
         Assert.Contains(result.Refusals, r => r.Code == "record_set.cross_package_pin" && r.Pointer == "/pin");
         Assert.Equal("set", entry.Id);
     }}
-
-
-

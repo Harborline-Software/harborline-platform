@@ -902,3 +902,5 @@ outside this implementation slice.
 `RecordSetPinResolver` compares the consumer package id to the published body packageId using ordinal equality with null treated as empty, refusing `record_set.cross_package_pin` when they differ.
 
 `InMemoryVersionedDefinitionStore.SelectPublishedHead` applies the store semantic-version head rule to a supplied closure.
+
+The published-head selector and version validation use the same semantic-version grammar as the store.

@@ -80,7 +80,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         return [];
     };
 
-    /// <summary>Checks the source head at commit; no record-set dependency type is seeded yet.</summary>
+    /// <summary>Checks the source head at commit; callers must first run Admission to verify the exact Trait digest.</summary>
     public static DefinitionDependencyDerivation Dependencies { get; } = (document, head) =>
     {
         var definition = RecordSetDefinitionJson.Deserialize(document.BodyJson);
@@ -91,7 +91,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
                 throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.source_unresolved", "/source/recordType")]);
             if (definition.Projection.Count != 0 || definition.Order.Count != 0)
             {
-                var fields = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(source.Document.BodyJson)).Fields;
+                var fields = ReadRecordType(source).Fields;
                 var refusals = ViewDefinitionCatalogue.UnknownFields(fields.Select(field => field.FieldKey), definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
                     .Concat(definition.Order.Select((item, index) => (item.Field, $"/order/{index}/field"))));
                 if (refusals.Count != 0) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, refusals);
@@ -100,7 +100,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             {
                 var traversal = definition.Traversals[index];
                 var owner = traversal.Direction == "forward" ? source : head(new(document.Key.Tenant, DefinitionKind.Records, traversal.ReferringType!));
-                var fields = owner is null ? [] : RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(owner.Document.BodyJson)).Fields;
+                var fields = owner is null ? [] : ReadRecordType(owner).Fields;
                 var reference = fields.FirstOrDefault(field => StringComparer.Ordinal.Equals(field.FieldKey, traversal.Field))?.Reference;
                 if (reference is null || (traversal.Direction == "backward" &&
                     (reference.TargetTypeId is null || reference.RequiredTraitId is not null ||
@@ -115,10 +115,10 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             {
                 var traversal = definition.Traversals[index];
                 var referring = head(new(document.Key.Tenant, DefinitionKind.Records, traversal.ReferringType!));
-                var fields = referring is null ? [] : RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(referring.Document.BodyJson)).Fields;
+                var fields = referring is null ? [] : ReadRecordType(referring).Fields;
                 var reference = fields.FirstOrDefault(field => StringComparer.Ordinal.Equals(field.FieldKey, traversal.Field))?.Reference;
                 var target = reference?.TargetTypeId is { } targetId ? head(new(document.Key.Tenant, DefinitionKind.Records, targetId)) : null;
-                var member = target is null ? null : RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(target.Document.BodyJson));
+                var member = target is null ? null : ReadRecordType(target);
                 if (reference is null || member is null || reference.RequiredTraitId is not null ||
                     !RecordReferenceEligibility.Admits(reference, member.RecordTypeId, null, null) ||
                     !RecordReferenceEligibility.DeclaresExact(member.Traits, trait.Id, trait.Version, trait.Digest, (_, _) => trait.Digest))
@@ -130,7 +130,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
                 if (projection.RecordType is null) continue;
                 var revision = head(new(document.Key.Tenant, DefinitionKind.Records, projection.RecordType));
                 if (revision is null) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.member_unresolved", $"/projection/{index}/recordType")]);
-                var member = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(revision.Document.BodyJson));
+                var member = ReadRecordType(revision);
                 if (!RecordReferenceEligibility.DeclaresExact(member.Traits, trait.Id, trait.Version, trait.Digest, (_, _) => trait.Digest))
                     throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.member_not_in_trait", $"/projection/{index}/recordType")]);
                 var refusals = ViewDefinitionCatalogue.UnknownFields(member.Fields.Select(field => field.FieldKey), [(projection.Field, $"/projection/{index}/field")]);
@@ -139,6 +139,21 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         }
         return [];
     };
+
+    private static RecordTypeDocument ReadRecordType(DefinitionRevision revision)
+    {
+        try
+        {
+            var document = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(revision.Document.BodyJson));
+            if (document.Fields is null || document.Fields.Any(field => field is null) || RecordTypeDefinitionJson.FirstMissing(document) is not null)
+                throw new JsonException("Incomplete Record Type body.");
+            return document;
+        }
+        catch (JsonException)
+        {
+            throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.source_body_invalid", "/source")]);
+        }
+    }
 
     /// <summary>Saves a record-set draft at an exact version and stream revision.</summary>
     public ValueTask<DefinitionRevision> SaveDraftAsync(RecordSetDefinition definition, string version, long expectedRevision,
@@ -166,9 +181,3 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>The namespace key for one record set.</summary>
     public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
 }
-
-
-
-
-
-

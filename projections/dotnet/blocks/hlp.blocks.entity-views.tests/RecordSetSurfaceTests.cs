@@ -32,4 +32,3 @@ public sealed class RecordSetSurfaceTests
             foreach (var signature in signatures) pending.Enqueue(signature);
         }    }
 }
-

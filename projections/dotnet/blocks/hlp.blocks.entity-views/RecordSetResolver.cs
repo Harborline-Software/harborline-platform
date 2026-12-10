@@ -22,5 +22,3 @@ public sealed class RecordSetResolver(IVersionedDefinitionStore store)
         return new(definition, definition.AllowOrderOverride ?? false);
     }
 }
-
-

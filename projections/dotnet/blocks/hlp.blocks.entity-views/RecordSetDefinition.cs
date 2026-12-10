@@ -45,6 +45,23 @@ public static class RecordSetDefinitionJson
             if (items[i] is null) throw new JsonException("Null collection element.", $"$.{name}[{i}]", null, null);
     }
 
+    private sealed class StrictSortDirectionConverter : JsonConverter<ViewSortDirection>
+    {
+        public override ViewSortDirection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.TokenType == JsonTokenType.String ? reader.GetString() switch
+        {
+            "ascending" => ViewSortDirection.Ascending,
+            "descending" => ViewSortDirection.Descending,
+            _ => throw new JsonException("Invalid sort direction.")
+        } : throw new JsonException("Invalid sort direction.");
+
+        public override void Write(Utf8JsonWriter writer, ViewSortDirection value, JsonSerializerOptions options) => writer.WriteStringValue(value switch
+        {
+            ViewSortDirection.Ascending => "ascending",
+            ViewSortDirection.Descending => "descending",
+            _ => throw new JsonException("Invalid sort direction.")
+        });
+    }
+
     private static JsonSerializerOptions CreateOptions()
     {
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
@@ -65,12 +82,8 @@ public static class RecordSetDefinitionJson
                 } },
             },
         };
-        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.Converters.Add(new StrictSortDirectionConverter());
         options.MakeReadOnly(populateMissingResolver: true);
         return options;
     }
 }
-
-
-
-

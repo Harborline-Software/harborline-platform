@@ -314,8 +314,8 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(binding);
-            // Unlike the other plain reads, this one binds an immutable *published* pin — the shape used
-            // by release materialization and future install-time resolution — so Publish is the explicit
+            // Unlike the other plain reads, this one binds an immutable *published* pin â€” the shape used
+            // by release materialization and future install-time resolution â€” so Publish is the explicit
             // stage rather than Author.
             ValidateKey(binding.Key, DefinitionAdmissionPhase.Publish);
             Require(binding.VersionId, "definition.version_id_required", "/versionId", DefinitionAdmissionPhase.Publish);
@@ -373,7 +373,10 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     // The highest published semantic version of a key; the caller holds the gate.
     private DefinitionRevision? Head(DefinitionKey key) => SelectPublishedHead(_revisions.Values, key);
 
-    /// <summary>Selects the same semantic-version head used by the store from published revisions.</summary>
+    /// <summary>Checks a version using the same semantic-version grammar as the store.</summary>
+    public static bool IsValidDefinitionVersion(string? version) => DefinitionSemanticVersion.TryParse(version, out _);
+
+    /// <summary>Selects the semantic-version head used by the store from published revisions.</summary>
     public static DefinitionRevision? SelectPublishedHead(IEnumerable<DefinitionRevision> revisions, DefinitionKey key) => revisions
         .Where(revision => revision.Document.Key == key && revision.Status == DefinitionStatus.Published)
         .OrderByDescending(revision => DefinitionSemanticVersion.Parse(revision.Document.Version))
@@ -540,4 +543,3 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         => new(stage, [new(code, pointer)]);
     private sealed record Replay(long ExpectedRevision, string Signature, DefinitionRevision Result, string? PublicationVersionId);
 }
-
