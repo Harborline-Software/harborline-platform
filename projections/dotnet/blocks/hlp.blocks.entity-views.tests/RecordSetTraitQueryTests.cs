@@ -89,7 +89,7 @@ public sealed class RecordSetTraitQueryTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
             new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission, [DefinitionKind.Records] = (_, _, _) => [] });
         var traits = new TraitDefinitionStore(store);
-        await traits.CreateDraftAsync(new("tenant-a", "eam", "Locatable", "1.0.0", new(1, 0), [], "eam-core"), "trait");
+        await traits.CreateDraftAsync(new("tenant-a", "eam", "Locatable", "1.0.0", new(1, 0), [new("site", new(true, 1, 1, [], null), true, false)], "eam-core"), "trait");
         var trait = await traits.PublishAsync("tenant-a", "eam.locatable", "1.0.0", 1, "trait-publish");
         async Task PublishType(RecordTypeDocument type)
         {
@@ -97,17 +97,29 @@ public sealed class RecordSetTraitQueryTests
             await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", System.Text.Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(type))), 0, type.RecordTypeId);
             await store.PublishAsync(key, "1.0.0", 1, type.RecordTypeId + "-publish");
         }
-        await PublishType(new(new("tenant-a", "operations", new(1, 0)), "Pump", "pump", [], [new("eam.locatable", memberVersion, [])]));
+        await PublishType(new(new("tenant-a", "operations", new(1, 0)), "Pump", "pump", [new("extra", "Extra")], [new("eam.locatable", memberVersion, [])]));
         await PublishType(new(new("tenant-a", "operations", new(1, 0)), "Referrer", "referrer", [new("link", "Link", Reference: new(traitTarget ? null : "pump", null, Harborline.Kernel.SchemaValidation.Records.ReferenceCardinality.One, Harborline.Kernel.SchemaValidation.Records.ReferenceDeleteBehavior.Block, TargetTraitId: traitTarget ? "eam.locatable" : null))]));
         var catalogue = new RecordSetDefinitionCatalogue(store);
-        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [], [new("backward", "link", "referrer")], []), "1.0.0", 0, "set");
-        if (admitted) Assert.Equal(DefinitionStatus.Published, (await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish")).Status);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [new("site"), new("extra", "pump")], [new("backward", "link", "referrer")], [new("site", ViewSortDirection.Ascending)]), "1.0.0", 0, "set");
+        if (admitted)
+        {
+            var published = await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish");
+            var exported = Assert.Single(RecordSetDefinitionExporter.Export([published]));
+            var member = await store.ResolvePublishedAsync(new(RecordTypeDefinitionStore.KeyOf("tenant-a", "pump"), "1.0.0"));
+            var referring = await store.ResolvePublishedAsync(new(RecordTypeDefinitionStore.KeyOf("tenant-a", "referrer"), "1.0.0"));
+            var closure = new[] { trait, member!, referring! };
+            Assert.Empty(RecordSetInstallAdmission.Check("tenant-a", [exported.Pin], [exported.Entry], closure).Refusals);
+            var refused = RecordSetInstallAdmission.Check("tenant-a", [exported.Pin with { Digest = "sha256:wrong" }], [exported.Entry], closure);
+            Assert.Contains(refused.Refusals, r => r.Code == "record_set.pin_digest_mismatch");
+            Assert.Equal(published.Document.BodyJson, exported.Entry.BodyJson);
+        }
         else
         {
             var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
             Assert.Contains(error.Refusals, r => r.Code == "record_set.traversal_invalid" && r.Pointer == "/traversals/0/field");
         }
     }}
+
 
 
 

@@ -83,9 +83,9 @@ public sealed class RecordSetQueryAdmissionTests
     [Fact]
     public async Task ADR0210_Decision2_ADR0208_Decisions4And5And9_InstallAdmitsCheckedTypeQuery()
     {
-        var store = Store(); PublishReference(store, "referrer", "orders");
+        var store = Store(); PublishReference(store, "referrer", "orders"); PublishReference(store, "backref", "referrer");
         var source = await store.ResolvePublishedAsync(new(new("tenant-a", DefinitionKind.Records, "referrer"), "1.0.0"));
-        var body = RecordSetDefinitionJson.Serialize(new("tenant-a", "set", "Set", new("referrer"), [new("link")], [new("forward", "link")], [new("link", ViewSortDirection.Ascending)]));
+        var body = RecordSetDefinitionJson.Serialize(new("tenant-a", "set", "Set", new("referrer"), [new("link")], [new("forward", "link"), new("backward", "link", "backref")], [new("link", ViewSortDirection.Ascending)]));
         var catalogue = new RecordSetDefinitionCatalogue(store);
         var setKey = RecordSetDefinitionCatalogue.KeyOf("tenant-a", "set");
         await store.SaveDraftAsync(new(setKey, "1.0.0", "1.0.0", body), 0, "set-draft");
@@ -94,9 +94,12 @@ public sealed class RecordSetQueryAdmissionTests
         Assert.Equal(body, entry.Entry.BodyJson);
         var digest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(body)));
         Assert.Equal(digest, CatalogueFieldSource.DigestOf(published));
-        var result = RecordSetInstallAdmission.Check("tenant-a", [entry.Pin], [entry.Entry], [source!]);
+        var backref = await store.ResolvePublishedAsync(new(new("tenant-a", DefinitionKind.Records, "backref"), "1.0.0"));
+        var result = RecordSetInstallAdmission.Check("tenant-a", [entry.Pin], [entry.Entry], [source!, backref!]);
         Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
         Assert.Empty(result.Refusals);
     }
 }
+
+
 
