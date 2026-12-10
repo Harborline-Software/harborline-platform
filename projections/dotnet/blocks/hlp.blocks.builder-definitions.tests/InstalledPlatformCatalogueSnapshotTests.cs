@@ -125,6 +125,17 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     }
 
     [Fact]
+    public async Task T615_views_eng_18_structural_id_cannot_silently_discard_a_definition()
+    {
+        var forged = Modify("platform-package-ck-5", root =>
+        {
+            root.Clear(); root["contentKind"] = "FormDefinition"; root["definitionKey"] = "forged"; root["body"] = new JsonObject();
+        });
+        var catalogue = await Install(forged);
+        Assert.Equal("catalogue-snapshot-structural-id-definition", Assert.Throws<InvalidOperationException>(() => catalogue.SnapshotId()).Message);
+    }
+
+    [Fact]
     public async Task T615_views_eng_18_navigation_published_version_is_independent_of_package_revision()
     {
         var versionField = typeof(PlatformPackageSeed).GetField("ReleasedNavigationVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

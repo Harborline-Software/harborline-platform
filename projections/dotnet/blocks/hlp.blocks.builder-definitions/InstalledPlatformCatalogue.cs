@@ -57,9 +57,14 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
         var tuples = new List<CatalogueSnapshotTuple>();
         foreach (var item in items)
         {
-            if (Enumerable.Range(1, 14).Any(number => item.Id == $"platform-package-ck-{number}")) continue;
             using var payload = JsonDocument.Parse(item.Content.Payload);
             var root = payload.RootElement;
+            if (Enumerable.Range(1, 14).Any(number => item.Id == $"platform-package-ck-{number}"))
+            {
+                if (root.ValueKind == JsonValueKind.Object && (root.TryGetProperty("contentKind", out _) || root.TryGetProperty("definitionKey", out _)))
+                    throw new InvalidOperationException("catalogue-snapshot-structural-id-definition");
+                continue;
+            }
             if (item.Id == PlatformPackageSeed.ReleasedNavigationIdentity)
             {
                 var navigation = ReleasedNavigationDefinitionJson.Deserialize(item.Content.Payload.Span);
