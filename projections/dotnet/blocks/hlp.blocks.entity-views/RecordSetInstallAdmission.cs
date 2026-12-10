@@ -24,8 +24,8 @@ public static class RecordSetInstallAdmission
         ArgumentNullException.ThrowIfNull(sourceClosure);
         var refusals = new List<DefinitionRefusal>();
         for (var index = 0; index < sourceClosure.Count; index++)
-            if (sourceClosure[index] is null) refusals.Add(new("record_set.closure_invalid", "/sourceClosure", $"closure:{index}"));
-        var closure = sourceClosure.Where(revision => revision is not null).ToArray();
+            if (sourceClosure[index]?.Document?.BodyJson is null) refusals.Add(new("record_set.closure_invalid", "/sourceClosure", $"closure:{index}"));
+        var closure = sourceClosure.Where(revision => revision?.Document?.BodyJson is not null).ToArray();
         DefinitionRevision? Resolve(DefinitionBinding binding) => closure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == binding.Key && r.Document.VersionId == binding.VersionId);
         DefinitionRevision? Head(DefinitionKey key)
         {
@@ -38,6 +38,7 @@ public static class RecordSetInstallAdmission
             var entry = entries[index];
             if (entry is null) { refusals.Add(new("record_set.entry_invalid", "/entries", $"entry:{index}")); continue; }
             var target = $"entry:{index}:{entry.Id}@{entry.Version}";
+            if (entry.BodyJson is null) { refusals.Add(new("record_set.body_invalid", "", target)); continue; }
             if (string.IsNullOrWhiteSpace(entry.Id)) { refusals.Add(new("definition.id_required", "/definitionId", target)); continue; }
             if (!InMemoryVersionedDefinitionStore.IsValidDefinitionVersion(entry.Version)) { refusals.Add(new("definition.version_invalid", "/version", target)); continue; }
             if (entries.Take(index).Any(previous => previous is not null && previous.Id == entry.Id && previous.Version == entry.Version && !StringComparer.Ordinal.Equals(previous.BodyJson, entry.BodyJson)))
@@ -49,7 +50,6 @@ public static class RecordSetInstallAdmission
             {
                 try { _ = RecordSetDefinitionCatalogue.Dependencies(document, Head); }
                 catch (DefinitionRefusalException error) { refusals.AddRange(error.Refusals.Select(refusal => refusal with { Target = target })); }
-                catch (System.Text.Json.JsonException) { refusals.Add(new("record_set.body_invalid", "", target)); }
             }
         }
         for (var index = 0; index < pins.Count; index++)
@@ -62,6 +62,7 @@ public static class RecordSetInstallAdmission
             if (!entries.Any(entry => entry is not null && entry.Id == pin.Id)) { refusals.Add(new("record_set.cross_package_pin", "/pin", target)); continue; }
             var matches = entries.Where(entry => entry is not null && entry.Id == pin.Id && entry.Version == pin.Version).DistinctBy(entry => entry.BodyJson, StringComparer.Ordinal).ToArray();
             if (matches.Length != 1) { refusals.Add(new("record_set.pin_unresolved", "/pin/version", target)); continue; }
+            if (matches[0].BodyJson is null) continue;
             var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(matches[0].BodyJson)));
             if (!StringComparer.Ordinal.Equals(digest, pin.Digest)) refusals.Add(new("record_set.pin_digest_mismatch", "/pin/digest", target));
         }

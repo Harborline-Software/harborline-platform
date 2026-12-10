@@ -60,7 +60,7 @@ public sealed class RecordSetSourceAdmissionTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies },
             null, new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
         var type = new DefinitionKey("tenant-a", DefinitionKind.Records, "orders");
-        await store.SaveDraftAsync(new(type, "1.0.0", "1.0.0", "{}"), 0, "type-draft");
+        await store.SaveDraftAsync(new(type, "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 0, "type-draft");
         var catalogue = new RecordSetDefinitionCatalogue(store);
         await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [], [], []), "1.0.0", 0, "draft");
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));

@@ -120,7 +120,7 @@ public sealed class RecordSetReviewTests
     {
         var store = Store();
         var source = new DefinitionKey("a", DefinitionKind.Records, "orders");
-        await store.SaveDraftAsync(new(source, "1.0.0", "1.0.0", "{}"), 0, "source");
+        await store.SaveDraftAsync(new(source, "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 0, "source");
         await store.PublishAsync(source, "1.0.0", 1, "source-publish");
         var key = RecordSetDefinitionCatalogue.KeyOf("a", "set");
         var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));

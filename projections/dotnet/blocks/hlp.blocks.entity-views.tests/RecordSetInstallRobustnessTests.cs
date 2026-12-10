@@ -68,7 +68,7 @@ public sealed class RecordSetInstallRobustnessTests
         var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));
         var entry = new RecordSetInstallEntry("set", "1.0.0", body);
         var digest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body)));
-        var report = RecordSetInstallAdmission.Check("a", [new("set", "1.0.0", digest)], [entry, entry], [Source("{}")]);
+        var report = RecordSetInstallAdmission.Check("a", [new("set", "1.0.0", digest)], [entry, entry], [Source("""{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}""")]);
         Assert.Empty(report.Refusals);
     }
     [Fact]

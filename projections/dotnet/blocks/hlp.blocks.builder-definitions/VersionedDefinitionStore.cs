@@ -314,8 +314,8 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(binding);
-            // Unlike the other plain reads, this one binds an immutable *published* pin â€” the shape used
-            // by release materialization and future install-time resolution â€” so Publish is the explicit
+            // Unlike the other plain reads, this one binds an immutable *published* pin — the shape used
+            // by release materialization and future install-time resolution — so Publish is the explicit
             // stage rather than Author.
             ValidateKey(binding.Key, DefinitionAdmissionPhase.Publish);
             Require(binding.VersionId, "definition.version_id_required", "/versionId", DefinitionAdmissionPhase.Publish);

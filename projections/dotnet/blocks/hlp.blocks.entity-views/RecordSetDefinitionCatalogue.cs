@@ -17,6 +17,8 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>Creates admission over the immutable Rules closure supplied for publication.</summary>
     public static DefinitionCatalogueAdmission AdmissionWithClosure(PinnedClosure? closure) => (document, phase, resolve) =>
     {
+        if (document.BodyJson is null) return [new("record_set.body_invalid", "")];
+        if (string.IsNullOrWhiteSpace(document.Key.Tenant)) return [new("record_set.tenant_invalid", "/tenant")];
         RecordSetDefinition definition;
         try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
         catch (JsonException error)
@@ -43,13 +45,19 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             return [new("record_set.source_invalid", "/source")];
         if (trait is not null)
         {
-            if (string.IsNullOrWhiteSpace(trait.Id) || string.IsNullOrWhiteSpace(trait.Version)
-                || new StoredTraitSource(document.Key.Tenant, resolve).Resolve(trait.Id, trait.Version) is null)
+            if (string.IsNullOrWhiteSpace(trait.Id) || string.IsNullOrWhiteSpace(trait.Version))
                 return [new("record_set.trait_unresolved", "/source/trait")];
             var revision = resolve(new(TraitDefinitionStore.KeyOf(document.Key.Tenant, trait.Id), trait.Version));
-            if (revision is null || !StringComparer.Ordinal.Equals(CatalogueFieldSource.DigestOf(revision), trait.Digest))
+            if (revision?.Document?.BodyJson is null)
+                return [new("record_set.trait_unresolved", "/source/trait")];
+            var stored = new StoredTraitSource(document.Key.Tenant, _ => revision).Document(trait.Id, trait.Version);
+            if (stored?.Envelope is null || string.IsNullOrWhiteSpace(stored.Name) ||
+                stored.Envelope.Requires?.Any(requirement => requirement is null) == true ||
+                stored.Slots.Any(slot => slot is null || string.IsNullOrWhiteSpace(slot.SlotKey) || slot.Constraints is null || slot.Constraints.ReadRoleIds is null))
+                return [new("record_set.trait_unresolved", "/source/trait")];
+            if (!StringComparer.Ordinal.Equals(CatalogueFieldSource.DigestOf(revision), trait.Digest))
                 return [new("record_set.trait_digest_mismatch", "/source/trait")];
-            var slots = new StoredTraitSource(document.Key.Tenant, resolve).Resolve(trait.Id, trait.Version)!.Slots.Select(slot => slot.SlotKey);
+            var slots = stored.Slots.Select(slot => slot.SlotKey);
             var references = definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
                 .Where((_, index) => definition.Projection[index].RecordType is null)
                 .Concat(definition.Order.Select((item, index) => (item.Field, $"/order/{index}/field")));
@@ -89,10 +97,10 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             var source = head(new(document.Key.Tenant, DefinitionKind.Records, definition.Source.RecordType!));
             if (source is null)
                 throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.source_unresolved", "/source/recordType")]);
+            var sourceFields = ReadRecordType(source).Fields;
             if (definition.Projection.Count != 0 || definition.Order.Count != 0)
             {
-                var fields = ReadRecordType(source).Fields;
-                var refusals = ViewDefinitionCatalogue.UnknownFields(fields.Select(field => field.FieldKey), definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
+                var refusals = ViewDefinitionCatalogue.UnknownFields(sourceFields.Select(field => field.FieldKey), definition.Projection.Select((item, index) => (item.Field, $"/projection/{index}/field"))
                     .Concat(definition.Order.Select((item, index) => (item.Field, $"/order/{index}/field"))));
                 if (refusals.Count != 0) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, refusals);
             }
@@ -145,7 +153,8 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         try
         {
             var document = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(revision.Document.BodyJson));
-            if (document.Fields is null || document.Fields.Any(field => field is null) || RecordTypeDefinitionJson.FirstMissing(document) is not null)
+            if (document.Envelope is null || string.IsNullOrWhiteSpace(document.Name) || string.IsNullOrWhiteSpace(document.RecordTypeId) ||
+                document.Fields is null || RecordTypeDefinitionJson.FirstMissing(document) is not null)
                 throw new JsonException("Incomplete Record Type body.");
             return document;
         }

@@ -14,7 +14,7 @@ public sealed class RecordSetFilterAdmissionTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies },
             null, new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.AdmissionWithClosure(closure) });
         var key = new DefinitionKey("tenant-a", DefinitionKind.Records, "orders");
-        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", "{}"), 0, "source");
+        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 0, "source");
         await store.PublishAsync(key, "1.0.0", 1, "source-publish");
         return store;
     }

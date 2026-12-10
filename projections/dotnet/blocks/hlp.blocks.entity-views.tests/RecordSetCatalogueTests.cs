@@ -14,7 +14,7 @@ public sealed class RecordSetCatalogueTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies },
             null, new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
         var sourceKey = new DefinitionKey("tenant-a", DefinitionKind.Records, "orders");
-        await store.SaveDraftAsync(new(sourceKey, "1.0.0", "1.0.0", "{}"), 0, "source-draft");
+        await store.SaveDraftAsync(new(sourceKey, "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 0, "source-draft");
         await store.PublishAsync(sourceKey, "1.0.0", 1, "source-publish");
         var catalogue = new RecordSetDefinitionCatalogue(store);
         var definition = new RecordSetDefinition("tenant-a", "open-items", "Open items", new("orders"), [], [], []);
@@ -42,7 +42,7 @@ public sealed class RecordSetCatalogueTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies },
             null, new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
         var key = new DefinitionKey("a", DefinitionKind.Records, "orders");
-        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", "{}"), 0, "source");
+        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 0, "source");
         await store.PublishAsync(key, "1.0.0", 1, "source-publish");
         var catalogue = new RecordSetDefinitionCatalogue(store);
         var definition = new RecordSetDefinition("a", "set", "Original", new("orders"), [], [], []);

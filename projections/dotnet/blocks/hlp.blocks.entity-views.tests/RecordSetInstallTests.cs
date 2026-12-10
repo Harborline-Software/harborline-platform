@@ -11,7 +11,7 @@ public sealed class RecordSetInstallTests
     private static RecordSetInstallEntry Entry() => new("set", "1.0.0", RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], [])));
     private static RecordSetPin Pin(RecordSetInstallEntry entry) => new(entry.Id, entry.Version, "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(entry.BodyJson))));
 
-    private static DefinitionRevision Source() => new(new(new("a", DefinitionKind.Records, "orders"), "1.0.0", "1.0.0", "{}"), 1, DefinitionStatus.Published, "unused");
+    private static DefinitionRevision Source() => new(new(new("a", DefinitionKind.Records, "orders"), "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 1, DefinitionStatus.Published, "unused");
 
     [Fact]
     public void ADR0210_Decision2_records_ck_41_InstallAcceptsMatchingShippedBody()
@@ -51,7 +51,7 @@ public sealed class RecordSetInstallTests
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
             new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
         var key = new DefinitionKey("a", DefinitionKind.Records, "orders");
-        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", "{}"), 0, "source");
+        await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[]}"""), 0, "source");
         await store.PublishAsync(key, "1.0.0", 1, "publish-source");
         var entry = Entry(); var setKey = RecordSetDefinitionCatalogue.KeyOf("a", entry.Id);
         await store.SaveDraftAsync(new(setKey, entry.Version, entry.Version, entry.BodyJson), 0, "draft");
