@@ -153,7 +153,7 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
   run('fixture-producer', process.execPath, ['-e',
     "require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   run('fixture-consumer', process.execPath, ['-e',
-    "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
+    "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor changed');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'fixture input A\n')
   assert.deepEqual(results.map(result => [result.id, result.passed]), [
     ['fixture-producer', true], ['fixture-consumer', true]])
@@ -161,4 +161,5 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
   assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
   assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, {testedTree, revision,
     requiredStepIds: ['fixture-producer', 'fixture-consumer']}))
+  t.diagnostic(JSON.stringify({kind: 'synthetic-storage-conformance', ...receipt}))
 })
