@@ -898,4 +898,11 @@ temporal adoption, broad queries/paging, historical grants, retention/legal hold
 cross-process/power-loss durability or full T-617/M11 qualification. T-616 literal defaults remain
 outside this implementation slice.
 
+`DefinitionKind.RecordSets` (17) reserves a distinct namespace for record sets. The in-memory store requires both a catalogue admission and dependency derivation when admitting it. RecordSetPinResolver resolves an exact published version and checks its body digest; it never resolves a head.
+`RecordSetPinResolver` compares the consumer package id to the published body packageId using ordinal equality with null treated as empty, refusing `record_set.cross_package_pin` when they differ.
+
+`InMemoryVersionedDefinitionStore.SelectPublishedHead` applies the store semantic-version head rule to a supplied closure.
+
+The published-head selector and version validation use the same semantic-version grammar as the store.
+
 Interface revision 47 adds an optional activation receipt to schema-version 2 install receipts. A catalogue constructed with a caller-supplied tenant and operation identity records the closure digest in the apply that commits. Existing constructors supply neither value and emit no activation receipt. The caller supplies both identities; this module chooses no default tenant.

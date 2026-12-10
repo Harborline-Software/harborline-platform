@@ -37,6 +37,8 @@ public enum DefinitionKind
     Classes = 15,
     /// <summary>Trait definitions, the stored shapes Record Types join (DES-0015 records-ck-43; ADR-0207 decision 1; T-615).</summary>
     Traits = 16,
+    /// <summary>Named record set definitions (ADR-0210 decision 1).</summary>
+    RecordSets = 17,
 }
 
 /// <summary>Identifies one definition inside a tenant- and kind-scoped archive namespace.</summary>
