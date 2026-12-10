@@ -16,7 +16,14 @@ public static class CatalogueSnapshotEncoding
     {
         ArgumentNullException.ThrowIfNull(tuples);
         ArgumentNullException.ThrowIfNull(validKinds);
-        var sorted = tuples.OrderBy(t => t.Kind, StringComparer.Ordinal)
+        var supplied = tuples.ToArray();
+        foreach (var item in supplied)
+        {
+            if (item is null || !validKinds.Contains(item.Kind)) throw new InvalidOperationException("catalogue-snapshot-unknown-kind");
+            if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.Version) || string.IsNullOrWhiteSpace(item.Digest))
+                throw new InvalidOperationException("catalogue-snapshot-invalid-tuple");
+        }
+        var sorted = supplied.OrderBy(t => t.Kind, StringComparer.Ordinal)
             .ThenBy(t => t.Id, StringComparer.Ordinal)
             .ThenBy(t => t.Version, StringComparer.Ordinal)
             .ThenBy(t => t.Digest, StringComparer.Ordinal).ToArray();
@@ -54,16 +61,18 @@ public static class CatalogueSnapshotEncoding
         return new(kind, id, publishedVersion ?? "seed-sha256:" + digest, digest);
     }
 
-    private static string CanonicalBody(JsonElement value)
+    private static string CanonicalBody(JsonElement value, int depth = 0)
     {
+        if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array && depth >= 64)
+            throw new JsonException("catalogue-snapshot-body-too-deep");
         switch (value.ValueKind)
         {
             case JsonValueKind.Object:
                 var properties = value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal).ToArray();
                 if (properties.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != properties.Length)
                     throw new JsonException("catalogue-snapshot-duplicate-member");
-                return "{" + string.Join(",", properties.Select(p => Quote(p.Name) + ":" + CanonicalBody(p.Value))) + "}";
-            case JsonValueKind.Array: return "[" + string.Join(",", value.EnumerateArray().Select(CanonicalBody)) + "]";
+                return "{" + string.Join(",", properties.Select(p => Quote(p.Name) + ":" + CanonicalBody(p.Value, depth + 1))) + "}";
+            case JsonValueKind.Array: return "[" + string.Join(",", value.EnumerateArray().Select(item => CanonicalBody(item, depth + 1))) + "]";
             case JsonValueKind.String: return Quote(value.GetString()!);
             case JsonValueKind.True: return "true";
             case JsonValueKind.False: return "false";

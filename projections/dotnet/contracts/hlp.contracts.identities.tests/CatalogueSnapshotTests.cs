@@ -49,14 +49,21 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(1988, fixtures.RootElement.GetArrayLength());
+        Assert.Equal(1990, fixtures.RootElement.GetArrayLength());
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
         {
-            var expected = fixture.GetProperty("digest").GetString();
             using var numericBody = fixture.TryGetProperty("bits", out var bits)
                 ? JsonDocument.Parse(JsonSerializer.Serialize(new { n = BitConverter.Int64BitsToDouble(unchecked((long)Convert.ToUInt64(bits.GetString(), 16))) }))
-                : null;
+                : fixture.TryGetProperty("arrayDepth", out var depth)
+                    ? JsonDocument.Parse(new string('[', depth.GetInt32()) + "0" + new string(']', depth.GetInt32()), new JsonDocumentOptions { MaxDepth = 100 })
+                    : null;
             var body = numericBody?.RootElement ?? fixture.GetProperty("body");
+            if (fixture.TryGetProperty("refusal", out var refusal))
+            {
+                Assert.Equal(refusal.GetString(), Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body)).Message);
+                continue;
+            }
+            var expected = fixture.GetProperty("digest").GetString();
             var seed = CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body);
             Assert.Equal(expected, seed.Digest);
             Assert.Equal("seed-sha256:" + expected, seed.Version);
@@ -130,11 +137,11 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var json = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(10, json.RootElement.GetArrayLength());
+        Assert.Equal(15, json.RootElement.GetArrayLength());
         foreach (var fixture in json.RootElement.EnumerateArray())
         {
             var kinds = fixture.GetProperty("kinds").EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal);
-            var tuples = fixture.GetProperty("tuples").EnumerateArray().Select(row => new CatalogueSnapshotTuple(row[0].GetString()!, row[1].GetString()!, row[2].GetString()!, row[3].GetString()!)).ToArray();
+            var tuples = fixture.GetProperty("tuples").EnumerateArray().Select(row => new CatalogueSnapshotTuple(row[0].ValueKind == JsonValueKind.String ? row[0].GetString()! : null!, row[1].ValueKind == JsonValueKind.String ? row[1].GetString()! : null!, row[2].ValueKind == JsonValueKind.String ? row[2].GetString()! : null!, row[3].ValueKind == JsonValueKind.String ? row[3].GetString()! : null!)).ToArray();
             if (fixture.TryGetProperty("refusal", out var refusal))
                 Assert.Equal(refusal.GetString(), Assert.Throws<InvalidOperationException>(() => CatalogueSnapshotEncoding.Digest(tuples, kinds)).Message);
             else

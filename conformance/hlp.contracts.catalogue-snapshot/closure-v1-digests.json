@@ -186,5 +186,86 @@
       ]
     ],
     "refusal": "catalogue-snapshot-unknown-kind"
+  },
+  {
+    "name": "null-id",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        null,
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "numeric-id",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        7,
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "blank-version",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "id",
+        "  ",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "blank-digest",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "id",
+        "1",
+        ""
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "feff-id",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "﻿",
+        "1",
+        "x"
+      ]
+    ],
+    "canonical": "[\"closure-v1\",[[\"ViewDefinition\",\"﻿\",\"1\",\"x\"]]]",
+    "digest": "f8345c03c7face418941a641022156e9644e2e8a655dd910969556f1ec222626"
   }
 ]

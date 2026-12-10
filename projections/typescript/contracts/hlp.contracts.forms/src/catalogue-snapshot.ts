@@ -7,6 +7,12 @@ export interface CatalogueSnapshotTuple {
 }
 
 export function encodeCatalogueSnapshot(tuples: readonly CatalogueSnapshotTuple[], validKinds: ReadonlySet<string>): string {
+  for (const item of tuples) {
+    if (!item || typeof item.kind !== 'string' || !validKinds.has(item.kind)) throw new Error('catalogue-snapshot-unknown-kind')
+    for (const value of [item.id, item.version, item.digest]) {
+      if (typeof value !== 'string' || /^\p{White_Space}*$/u.test(value)) throw new Error('catalogue-snapshot-invalid-tuple')
+    }
+  }
   const sorted = [...tuples].sort((a, b) => {
     for (const key of ['kind', 'id', 'version', 'digest'] as const) {
       if (a[key] < b[key]) return -1
@@ -33,7 +39,10 @@ export async function digestCatalogueSnapshot(tuples: readonly CatalogueSnapshot
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
-function canonicalBody(value: unknown): string {
+// This API receives JavaScript values: duplicate names cannot survive object construction or JSON.parse.
+// Callers parsing untrusted JSON must reject duplicate members before constructing the object.
+function canonicalBody(value: unknown, depth = 0): string {
+  if (value !== null && typeof value === 'object' && depth >= 64) throw new TypeError('catalogue-snapshot-body-too-deep')
   if (value === null || typeof value === 'boolean') return JSON.stringify(value)
   if (typeof value === 'string') {
     if (/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(value)) throw new TypeError('catalogue-snapshot-invalid-string')
@@ -43,17 +52,17 @@ function canonicalBody(value: unknown): string {
     if (!Number.isFinite(value)) throw new TypeError('catalogue-snapshot-unsupported-number')
     return JSON.stringify(value)
   }
-  if (Array.isArray(value)) return '[' + value.map(canonicalBody).join(',') + ']'
+  if (Array.isArray(value)) return '[' + value.map(item => canonicalBody(item, depth + 1)).join(',') + ']'
   if (typeof value === 'object') {
     if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) throw new TypeError('catalogue-snapshot-invalid-body')
     return '{' + Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-      .map(([key, item]) => canonicalBody(key) + ':' + canonicalBody(item)).join(',') + '}'
+      .map(([key, item]) => canonicalBody(key) + ':' + canonicalBody(item, depth + 1)).join(',') + '}'
   }
   throw new TypeError('catalogue-snapshot-invalid-body')
 }
 
 export async function catalogueSnapshotDefinition(kind: string, id: string, body: unknown, publishedVersion?: string): Promise<CatalogueSnapshotTuple> {
-  if (publishedVersion !== undefined && !publishedVersion.trim()) throw new TypeError('catalogue-snapshot-invalid-version')
+  if (publishedVersion !== undefined && /^\p{White_Space}*$/u.test(publishedVersion)) throw new TypeError('catalogue-snapshot-invalid-version')
   const hash = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalBody(body)))
   const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
   return { kind, id, version: publishedVersion ?? 'seed-sha256:' + digest, digest }
