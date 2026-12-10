@@ -105,6 +105,26 @@ test('worker environment preserves computation settings and refuses unhandled co
   assert.throws(() => phase4WorkerEnvironment({HARBORLINE_UNHANDLED_SETTING: 'fixture'}), /unhandled/)
 })
 
+test('trusted host receipt check refuses an unstarted or failed test process', async t => {
+  const {runPhase4HostReceiptProof} = await import('../phase4-execution-boundary.mjs')
+  const sourceRoot = fixture(t)
+  for (const result of [{status: 0, stdout: '', stderr: ''},
+    {status: 1, stdout: 'TAP version 13\n# tests 1\n# pass 0\n# fail 1\n', stderr: 'fixture failure'}])
+    assert.throws(() => runPhase4HostReceiptProof({sourceRoot, execute: () => result}), /host receipt test/)
+})
+
+test('tooling counts retain worker and host observations separately and total their actual results', async () => {
+  const {mergePhase4ToolingProof} = await import('../phase4-execution-boundary.mjs')
+  const worker = {counts: {tests: 3, pass: 3, fail: 0, cancelled: 0, skipped: 0, todo: 0}}
+  const host = {counts: {tests: 1, pass: 1, fail: 0, cancelled: 0, skipped: 0, todo: 0}}
+  const report = mergePhase4ToolingProof(worker, host)
+  assert.equal(report.counts.tests, 4)
+  assert.equal(report.counts.pass, 4)
+  assert.equal(report.workerReportedCounts.tests, 3)
+  assert.equal(report.trustedHostTests.counts.tests, 1)
+  assert.throws(() => mergePhase4ToolingProof({}, host), /incomplete/)
+})
+
 // Host conformance is a separate entry point: worker selftests never receive the host Docker socket.
 // node tooling/tests/phase4-execution-boundary.test.mjs --runtime-conformance --worker-image=sha256:...
 if (process.argv.includes('--runtime-conformance')) test('real worker reads fixed input, owns output and completes before output is accepted', async t => {
@@ -147,13 +167,20 @@ if (process.argv.includes('--toolchain-conformance')) test('isolated pinned SDK 
 })
 
 if (process.argv.includes('--source-conformance')) test('source-built worker dispatch seals each output version and binds a synthetic exact-tree receipt', async t => {
-  const {createPhase4ExecutionBoundary, assertPhase4ExecutionReceipt} = await import('../phase4-execution-boundary.mjs')
+  const {createPhase4ExecutionBoundary, assertPhase4ExecutionReceipt, runPhase4HostReceiptProof} = await import('../phase4-execution-boundary.mjs')
   const {createPhase4StepDispatcher} = await import('../run-phase-4-gate.mjs')
   const root = fixture(t)
   const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe']}).trim()
   git(root, 'init', '-b', 'main')
   put(root, 'input.txt', 'fixture input A\n')
+  put(root, 'fixture-selftest.test.mjs', `import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
+test('fixed input stays readable',()=>assert.equal(readFileSync('/workspace/input.txt','utf8'),'fixture input A\\n'));`)
+  put(root, 'fixture-tooling.mjs', `import{spawnSync}from'node:child_process';
+const run=spawnSync(process.execPath,['--test','--test-reporter=tap','fixture-selftest.test.mjs'],{encoding:'utf8'});
+const counts=Object.fromEntries(['tests','pass','fail','cancelled','skipped','todo'].map(key=>[key,Number(new RegExp('^# '+key+' (\\\\d+)$','m').exec(run.stdout)?.[1]??NaN)]));
+if(run.status!==0||counts.tests!==1||counts.pass!==1)throw Error(run.stdout+run.stderr);
+process.stdout.write(JSON.stringify({schemaVersion:1,status:'PASS',counts}));`)
   put(root, 'tsconfig.json', '{"compilerOptions":{"outDir":"dist"}}\n')
   put(root, 'tooling/phase4-execution-boundary.mjs',
     readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8'))
@@ -186,21 +213,28 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
     if (results.some(result => !result.passed)) t.diagnostic(JSON.stringify({fixtureResults: results}))
   })
   const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports,
-    executionBoundary: worker, revision: null, env: {}})
+    executionBoundary: worker, revision: null, env: {},
+    hostSelftests: () => runPhase4HostReceiptProof({sourceRoot: source})})
   run('fixture-producer', process.execPath, ['-e',
     "if(process.env.HARBORLINE_CI_GALLERY!=='1'||process.env.HARBORLINE_SHARED_SCHEDULE!=='exclusive-tail'||process.env.HARBORLINE_GATE_COVERAGE!=='1')throw Error('configuration differs');require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   run('fixture-consumer', process.execPath, ['-e',
     "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor changed');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'fixture input A\n')
+  run('tooling-selftests', process.execPath, ['fixture-tooling.mjs'], root, true)
+  assert.equal(reports.get('tooling-selftests').counts.tests, 2)
+  assert.equal(reports.get('tooling-selftests').workerReportedCounts.tests, 1)
+  assert.equal(reports.get('tooling-selftests').trustedHostTests.counts.tests, 1)
   run('ui-gate-model', process.execPath, ['fixture-model.mjs'], root, true)
   run('catalog-final', process.execPath, ['fixture-catalog.mjs'], root, true)
   assert.equal(JSON.parse(readFileSync(resolve(root, 'docs/evidence/gate-model/ui-gate-model.json'), 'utf8'))
     .modules[0].terminal, false)
   assert.deepEqual(results.map(result => [result.id, result.passed]), [
-    ['fixture-producer', true], ['fixture-consumer', true], ['ui-gate-model', true], ['catalog-final', true]])
+    ['fixture-producer', true], ['fixture-consumer', true], ['tooling-selftests', true],
+    ['ui-gate-model', true], ['catalog-final', true]])
   const receipt = worker.receipt()
   assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
   assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, {testedTree, revision,
-    requiredStepIds: ['fixture-producer', 'fixture-consumer', 'ui-gate-model', 'catalog-final']}))
-  t.diagnostic(JSON.stringify({kind: 'synthetic-storage-conformance', ...receipt}))
+    requiredStepIds: ['fixture-producer', 'fixture-consumer', 'tooling-selftests', 'ui-gate-model', 'catalog-final']}))
+  t.diagnostic(JSON.stringify({kind: 'synthetic-storage-conformance', ...receipt,
+    trustedHostTests: reports.get('tooling-selftests').trustedHostTests}))
 })

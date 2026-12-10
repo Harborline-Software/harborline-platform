@@ -16,7 +16,7 @@ import {galleryReconciliationFailures, headless, recordPhase4Gate, requiredStepI
 import {acquirePhase4GateLock} from './phase4-gate-lock.mjs'
 import {boundedReport, gateErrorDetails, interruptionDetails, reportWasTruncated, runPhase4Step} from './phase4-step-runner.mjs'
 import {loadModuleCatalog} from './module-catalog.mjs'
-import {createPhase4ExecutionBoundary} from './phase4-execution-boundary.mjs'
+import {createPhase4ExecutionBoundary, mergePhase4ToolingProof, runPhase4HostReceiptProof} from './phase4-execution-boundary.mjs'
 
 const controllerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = process.env.HARBORLINE_ORCHESTRATION_REVISION && process.env.HARBORLINE_GATE_ROOT
@@ -262,7 +262,7 @@ export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) 
 // commands change the workload, never the integrity wrapper or report evaluation.
 export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = controllerRoot,
   revision = process.env.HARBORLINE_ORCHESTRATION_REVISION, results, reports,
-  failureEvidenceDirectory = resolve(repositoryRoot, '.claude/gate-evidence'), env = process.env, executionBoundary}) {
+  failureEvidenceDirectory = resolve(repositoryRoot, '.claude/gate-evidence'), env = process.env, executionBoundary, hostSelftests}) {
   const executeTrustedStep = revision
     ? createTrustedStepExecutor({repositoryRoot,
         inventory: trustedOrchestrationInventory({repositoryRoot, sourceRoot, revision}), execute: callback => callback()})
@@ -287,10 +287,13 @@ export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = control
         try {
           return executeTrustedStep(() => {
             if (executionBoundary) {
+              const hostProof = id === 'tooling-selftests' && hostSelftests ? hostSelftests() : undefined
               const result = executionBoundary.execute({id, executable, args, cwd, stepEnvironment})
               childResult = result
               if (result.error) return {result}
-              return {result, outcome: evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})}
+              const outcome = evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})
+              if (hostProof && outcome.status === 0) outcome.report = mergePhase4ToolingProof(outcome.report, hostProof)
+              return {result, outcome}
             }
             const resolved = resolveCommand(executable, args)
             const result = spawnSync(resolved.executable, resolved.args, {
@@ -304,6 +307,7 @@ export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = control
             return {result, outcome: evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})}
           }, {id})
         } catch (error) {
+          childResult ??= error.result
           if (!childResult) throw error
           return {result: {...childResult, error}}
         }
@@ -358,7 +362,9 @@ async function launchGate(inputAttempt) {
     const executionBoundary = revision ? createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: controllerRoot,
       revision, inventory: trustedOrchestrationInventory({repositoryRoot: root, sourceRoot: controllerRoot, revision}),
       env: process.env}) : undefined
-    const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory, executionBoundary})
+    const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory, executionBoundary,
+      hostSelftests: executionBoundary ? () => runPhase4HostReceiptProof({sourceRoot: controllerRoot,
+        evidencePath: resolve(failureEvidenceDirectory, 'tooling-host-receipt.tap')}) : undefined})
 
     const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
       testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})

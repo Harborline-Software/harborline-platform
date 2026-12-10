@@ -104,6 +104,43 @@ export function readUiGateModelInput({repositoryRoot, file, sha256: expected}) {
 
 const git = (root, ...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024}).trim()
 
+export function runPhase4HostReceiptProof({sourceRoot, evidencePath, execute = spawnSync, env = process.env}) {
+  const name = 'release.main-orchestration-inputs: actual receipt internal checkout runs main fresh steps (positive passes)'
+  const childEnv = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'DOCKER_HOST', 'DOCKER_CONTEXT']
+    .filter(key => env[key] !== undefined).map(key => [key, env[key]]))
+  Object.assign(childEnv, {CI: '1', NO_COLOR: '1'})
+  const result = execute(process.execPath, ['--test', '--test-reporter=tap',
+    '--test-name-pattern=^' + RegExp.escape(name) + '$',
+    resolve(sourceRoot, 'tooling/tests/release-gate-evidence.test.mjs')],
+  {cwd: sourceRoot, encoding: 'utf8', env: childEnv, timeout: 900000, maxBuffer: 128 * 1024 * 1024})
+  if (evidencePath) {
+    mkdirSync(dirname(evidencePath), {recursive: true})
+    writeFileSync(evidencePath, (result.stdout ?? '') + (result.stderr ?? ''))
+  }
+  const counts = Object.fromEntries(['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+    .map(key => [key, Number(new RegExp('^# ' + key + ' (\\d+)$', 'm').exec(result.stdout ?? '')?.[1] ?? NaN)]))
+  const line = (result.stdout ?? '').split('\n').find(line => line.startsWith('# {"kind":"benign-internal-receipt-conformance"'))
+  if (result.error || result.status !== 0 || counts.tests !== 1 || counts.pass !== 1
+    || counts.fail !== 0 || counts.cancelled !== 0 || counts.skipped !== 0 || counts.todo !== 0 || !line) {
+    const error = new Error('trusted host receipt test did not pass completely')
+    error.result = result
+    throw error
+  }
+  return {sourceRevision: git(sourceRoot, 'rev-parse', 'HEAD'), counts,
+    transcriptSha256: sha256((result.stdout ?? '') + (result.stderr ?? '')),
+    fixture: JSON.parse(line.slice(2))}
+}
+
+export function mergePhase4ToolingProof(report, hostProof) {
+  const keys = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo']
+  if (!report?.counts || !hostProof?.counts
+    || keys.some(key => !Number.isSafeInteger(report.counts[key]) || report.counts[key] < 0
+      || !Number.isSafeInteger(hostProof.counts[key]) || hostProof.counts[key] < 0))
+    throw new Error('worker tooling counts are incomplete')
+  return {...report, workerReportedCounts: report.counts, trustedHostTests: hostProof,
+    counts: Object.fromEntries(keys.map(key => [key, report.counts[key] + hostProof.counts[key]]))}
+}
+
 const workerSettings = ['NODE_ENV', 'HARBORLINE_GATE_HEADLESS', 'HARBORLINE_PERF_RUNS',
   'HARBORLINE_PERF_QUIET_BUDGET', 'HARBORLINE_NATIVE_CONCURRENCY', 'HARBORLINE_SHARED_CONCURRENCY',
   'HARBORLINE_SHARED_SCHEDULE', 'HARBORLINE_GATE_COVERAGE', 'HARBORLINE_CI_GALLERY',
@@ -249,6 +286,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       GIT_OPTIONAL_LOCKS: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_CLI_HOME: '/home/worker',
       NUGET_PACKAGES: '/home/worker/.nuget/packages', PLAYWRIGHT_BROWSERS_PATH: '/home/worker/.cache/ms-playwright',
       HARBORLINE_TEST_SYFT: '/usr/local/bin/syft'})
+    baseEnv.HARBORLINE_PHASE4_WORKER = '1'
     if (env.HARBORLINE_GALLERY_CAPTURE_DIR) {
       const capture = mapPath(resolve(env.HARBORLINE_GALLERY_CAPTURE_DIR))
       if (!capture.startsWith('/workspace/artifacts/gallery-screenshots/'))

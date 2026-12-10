@@ -242,7 +242,8 @@ function copyProductionClosure(destination, entry) {
   copy(entry)
 }
 
-function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, benign = false} = {}) {
+function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, benign = false, realLedger = false} = {}) {
+  if (realLedger) benign = true
   const root = mkdtempSync(join(tmpdir(), 'release-orchestration-'))
   t.after(() => rmSync(root, {recursive: true, force: true}))
   const put = (name, bytes) => { mkdirSync(dirname(join(root, name)), {recursive: true}); writeFileSync(join(root, name), bytes) }
@@ -298,7 +299,57 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, be
     `)
     put('tooling/later-helper.mjs', 'process.exit(process.env.MAIN_SHOULD_FAIL === \"1\" ? 1 : 0)');
   }
-  put('package.json', '{"packageManager":"pnpm@10.0.0"}')
+  if (realLedger) {
+    put('tooling/main-gate-logic.mjs', readFileSync(join(root, 'tooling/run-phase-4-gate.mjs')))
+    put('tooling/run-phase-4-gate.mjs', `import {appendFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import * as mainLogic from './main-gate-logic.mjs';
+import {createPhase4ExecutionBoundary} from './phase4-execution-boundary.mjs';
+const requiredStepIds = __STEPS__;
+export {trustedOrchestrationInventory,applyTrustedOrchestration,createTrustedStepExecutor,assertOriginalSubjectInputs} from './main-gate-logic.mjs';
+if(import.meta.main)process.once('message',()=>{
+  const root=process.env.HARBORLINE_GATE_ROOT,sourceRoot=resolve(import.meta.dirname,'..');
+  const inventory=mainLogic.trustedOrchestrationInventory({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION});
+  const worker=createPhase4ExecutionBoundary({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,inventory,env:{}});
+  const results=[],reports=new Map();
+  const dispatch=mainLogic.createPhase4StepDispatcher({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,results,reports,executionBoundary:worker});
+  let status='PASS';
+  try{for(const id of requiredStepIds){appendFileSync(process.env.ORCHESTRATION_LOG,id+'\\n');dispatch(id,process.execPath,['tooling/ledger-fixture.mjs',id],root,true)}}
+  catch(error){status='FAIL';process.stderr.write(error.message+'\\n')}
+  console.log(JSON.stringify({schemaVersion:3,phase:4,status,requiredStepIds,results,
+    subject:{repository:'harborline-platform',baseHead:process.env.HARBORLINE_BASE_HEAD,testedTree:process.env.HARBORLINE_TESTED_TREE,mode:'exact-staged-tree'},
+    designReview:{pending:[]},executionBoundary:worker.receipt(),fixtureWorkingDirectory:root}));
+  worker.exportReports(resolve(root,'.claude/gate-evidence'));
+  worker.close();process.exitCode=status==='PASS'?0:1;process.disconnect();
+});`.replace('__STEPS__', JSON.stringify(EXPECTED_RELEASE_STEPS)))
+    put('tooling/ledger-fixture.mjs', `import {writeFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {readUiGateModelInput} from './phase4-execution-boundary.mjs';
+const id=process.argv[2],project='/workspace/projections/fixture/Fixture.csproj';
+let report={schemaVersion:1,status:'PASS',fixtureStep:id};
+let args;
+if(id==='dotnet-restore')args=['restore',project,'--nologo'];
+if(id==='build')args=['build',project,'--configuration','Release','--no-restore','--nologo'];
+if(id==='native-tests')args=['run','--project',project,'--configuration','Release','--no-build','--no-restore'];
+if(args){const child=spawnSync('dotnet',args,{encoding:'utf8'});if(child.status!==0)throw Error(child.stdout+child.stderr);if(id==='native-tests'&&child.stdout.trim()!=='42')throw Error('fixed program result differs');report.fixtureSdkCommand=id}
+if(id==='ui-gate-model'){
+  report={schemaVersion:1,modules:[]};
+  const output=process.argv.find(value=>value.startsWith('--output='))?.slice('--output='.length);
+  if(!output)throw Error('separate model output absent');
+  writeFileSync(output,JSON.stringify(report));
+}
+if(id==='catalog-final'){
+  const flag=prefix=>process.argv.find(value=>value.startsWith(prefix))?.slice(prefix.length);
+  const rows=readUiGateModelInput({repositoryRoot:'/workspace',file:flag('--ui-gate-model-report='),sha256:flag('--ui-gate-model-sha256=')});
+  if(Object.keys(rows).length!==0)throw Error('fresh empty fixture model was not consumed');
+}
+if(id==='ui-shared-conformance')writeFileSync('/workspace/.claude/gate-evidence/ui-shared-schedule.json',JSON.stringify(report));
+process.stdout.write(JSON.stringify(report));`)
+    put('tooling/phase4-execution.Dockerfile', readFileSync(new URL('../phase4-execution.Dockerfile', import.meta.url)))
+    put('projections/fixture/Fixture.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>\n')
+    put('projections/fixture/Program.cs', 'System.Console.WriteLine(42);\n')
+  }
+  put('package.json', realLedger ? '{"packageManager":"pnpm@11.1.3"}' : '{"packageManager":"pnpm@10.0.0"}')
   put('pnpm-lock.yaml', 'lockfileVersion: 9.0\n')
   put('global.json', '{"sdk":{"version":"11.0.100"}}')
   put('gallery/tests/package.json', '{"name":"fixture-gallery","private":true}')
@@ -321,6 +372,8 @@ function orchestrationFixture(t, {dotnetTools = false, trackedOutput = false, be
   put('_shared/packs/platform/platform-pack.export.json', `${seed.slice(0, -1)},"digest":{"algorithm":"sha256","value":"${seedDigest}"}}\n`)
   git('add', '.'); git('commit', '-m', 'trusted A')
   const A = git('rev-parse', 'HEAD'), treeA = git('rev-parse', 'HEAD^{tree}')
+  if (realLedger) put('docs/evidence/phase-4/gate.json', JSON.stringify({schemaVersion: 3, phase: 4, status: 'PASS',
+    subject: {baseHead: A, testedTree: treeA}, designReview: {pending: []}}))
   if (!benign) {
     const fakeReport = `({schemaVersion:3,phase:4,status:'PASS',requiredStepIds:${JSON.stringify(EXPECTED_RELEASE_STEPS)},
       results:${JSON.stringify(EXPECTED_RELEASE_STEPS)}.map(id=>({id,passed:true,exitCode:0,report:{tests:1,pass:1}})),
@@ -581,9 +634,61 @@ test('release.main-orchestration-inputs: a dirty main executable checkout refuse
   assert.throws(() => mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A}), /main checkout is dirty/)
 })
 
+
+function positiveReceiptLedgerFixture(t) {
+  const f = orchestrationFixture(t, {realLedger: true})
+  for (const name of ['projections/restore.proj', 'tooling/rogue.sh', 'tooling/rogue.csproj', '.npmrc'])
+    assert.equal(existsSync(join(f.root, name)), false, 'positive fixture must contain only benign inputs')
+  const inventory = mainGate.trustedOrchestrationInventory({repositoryRoot: f.root, sourceRoot: f.source, revision: f.A})
+  mainGate.applyTrustedOrchestration({repositoryRoot: f.root, sourceRoot: f.source, inventory})
+  const log = join(f.root, 'orchestration.log'), hook = join(f.root, 'git-fixture-boundary.mjs')
+  const scratch = join(f.root, 'runner-scratch')
+  mkdirSync(scratch)
+  writeFileSync(log, '')
+  // Offline fetch boundary only; the receipt, image builder, worker execution and ledger stay real.
+  writeFileSync(hook, `import cp from 'node:child_process';import {writeFileSync} from 'node:fs';import {syncBuiltinESMExports} from 'node:module';
+const actual=cp.execFileSync;
+cp.execFileSync=(command,args,options)=>{
+  if(command==='git'&&args[0]==='fetch'){
+    actual('git',['update-ref','refs/remotes/origin/main',process.env.FIXTURE_MAIN],options);
+    const file=actual('git',['rev-parse','--path-format=absolute','--git-path','FETCH_HEAD'],{...options,encoding:'utf8'}).trim();
+    writeFileSync(file,process.env.FIXTURE_MAIN+"\\t\\tbranch 'main' of fixture\\n");return '';
+  }
+  return actual(command,args,options);
+};syncBuiltinESMExports();`)
+  const run = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href,
+    join(f.source, 'tooling/run-phase4-receipt.mjs')], {cwd: f.root, encoding: 'utf8', timeout: 600000,
+    env: {PATH: process.env.PATH, HOME: process.env.HOME, CI: '1', NO_COLOR: '1',
+      TEMP: scratch, TMP: scratch, TMPDIR: scratch, FIXTURE_MAIN: f.A, ORCHESTRATION_LOG: log,
+      HARBORLINE_SUBJECT_ROOT: f.root, HARBORLINE_ORCHESTRATION_REVISION: f.A,
+      HARBORLINE_API_REPO: f.source, HARBORLINE_API_REVISION: f.A}})
+  assert.equal(run.status, 0, run.stdout + run.stderr)
+  assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), EXPECTED_RELEASE_STEPS)
+  const receipt = JSON.parse(readFileSync(join(f.root, '.git/harborline-phase4-receipt.json'), 'utf8'))
+  const ledger = receipt.gate.executionBoundary
+  assert.equal(receipt.baseHead, f.B)
+  assert.equal(receipt.testedTree, f.treeB)
+  assert.equal(ledger.testedTree, f.treeB)
+  assert.equal(ledger.sourceRevision, f.A)
+  assert.equal(ledger.completed, true)
+  assert.match(ledger.image, /^sha256:[0-9a-f]{64}$/)
+  assert.deepEqual(ledger.steps.map(step => [step.id, step.status, step.completed]),
+    EXPECTED_RELEASE_STEPS.map(id => [id, 0, true]))
+  assert.notEqual(receipt.gate.fixtureWorkingDirectory, f.root)
+  assert.match(receipt.gate.fixtureWorkingDirectory, /tested-tree$/)
+  for (const id of ['dotnet-restore', 'build', 'native-tests'])
+    assert.equal(receipt.gate.results.find(result => result.id === id).report.fixtureSdkCommand, id)
+  assert.equal(existsSync(join(f.root, '.git/harborline-release-receipt.json')), true)
+  t.diagnostic(JSON.stringify({kind: 'benign-internal-receipt-conformance', baseHead: f.B,
+    testedTree: f.treeB, sourceRevision: f.A, internalCheckout: receipt.gate.fixtureWorkingDirectory, executionBoundary: ledger}))
+}
+
+// The main controller runs the real Docker positive; workers never receive its control socket.
 for (const [label, fail, mutation] of [['failure refuses', true, ''], ['positive passes', false, ''], ['headless refuses', false, 'headless'],
   ['incomplete inventory refuses', false, 'omit'], ['reused result refuses', false, 'reused'],
-  ['wrong API refuses', false, 'api'], ['restore overwrite refuses', false, 'overwrite'], ['underlying failure refuses', true, 'underlying'], ['parent integrity refuses', false, 'parent'], ['unstaged product source refuses', false, 'product']]) test(`release.main-orchestration-inputs: actual receipt internal checkout runs main fresh steps (${label})`, t => {
+  ['wrong API refuses', false, 'api'], ['restore overwrite refuses', false, 'overwrite'], ['underlying failure refuses', true, 'underlying'], ['parent integrity refuses', false, 'parent'], ['unstaged product source refuses', false, 'product']]
+  .filter(([label]) => label !== 'positive passes' || process.env.HARBORLINE_PHASE4_WORKER !== '1')) test(`release.main-orchestration-inputs: actual receipt internal checkout runs main fresh steps (${label})`, t => {
+  if (label === 'positive passes') return positiveReceiptLedgerFixture(t)
   assert.equal(typeof mainGate.trustedOrchestrationInventory, 'function')
   assert.equal(typeof mainGate.createPhase4StepDispatcher, 'function', 'production dispatch seam required')
   const f = orchestrationFixture(t)
