@@ -904,3 +904,5 @@ outside this implementation slice.
 `InMemoryVersionedDefinitionStore.SelectPublishedHead` applies the store semantic-version head rule to a supplied closure.
 
 The published-head selector and version validation use the same semantic-version grammar as the store.
+
+Interface revision 47 adds an optional activation receipt to schema-version 2 install receipts. A catalogue constructed with a caller-supplied tenant and operation identity records the closure digest in the apply that commits. Existing constructors supply neither value and emit no activation receipt. The caller supplies both identities; this module chooses no default tenant.

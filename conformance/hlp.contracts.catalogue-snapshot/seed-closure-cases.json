@@ -1,0 +1,101 @@
+[
+  {
+    "name": "original",
+    "packageKey": "pack-a",
+    "packageRevision": "1",
+    "body": {
+      "seedWorkspaces": [
+        {
+          "id": "workshop",
+          "workspaceItem": "platform-package-ck-5",
+          "groups": [
+            {
+              "id": "definitions",
+              "labelKey": "workshop.definitions",
+              "entriesItem": "platform-package-ck-6"
+            }
+          ]
+        }
+      ],
+      "panelSet": [
+        {
+          "id": "inspector",
+          "binding": "panels.inspector.toggle",
+          "shortcut": "mod+shift+i",
+          "defaultWidth": 360,
+          "minimumHeight": 180,
+          "defaultOpen": false
+        }
+      ]
+    },
+    "digest": "b45f6a7e0f43c1f539f4aa181775ff338336f11eb7b6eb43e491fd68e8a2558e",
+    "version": "seed-sha256:b45f6a7e0f43c1f539f4aa181775ff338336f11eb7b6eb43e491fd68e8a2558e",
+    "closure": "a809c19c16cbc7b21b5e8dcc636cd211314555eeb5a24dbc41be5622e6c3f2c0"
+  },
+  {
+    "name": "repackaged",
+    "packageKey": "pack-b",
+    "packageRevision": "2",
+    "body": {
+      "seedWorkspaces": [
+        {
+          "id": "workshop",
+          "workspaceItem": "platform-package-ck-5",
+          "groups": [
+            {
+              "id": "definitions",
+              "labelKey": "workshop.definitions",
+              "entriesItem": "platform-package-ck-6"
+            }
+          ]
+        }
+      ],
+      "panelSet": [
+        {
+          "id": "inspector",
+          "binding": "panels.inspector.toggle",
+          "shortcut": "mod+shift+i",
+          "defaultWidth": 360,
+          "minimumHeight": 180,
+          "defaultOpen": false
+        }
+      ]
+    },
+    "digest": "b45f6a7e0f43c1f539f4aa181775ff338336f11eb7b6eb43e491fd68e8a2558e",
+    "version": "seed-sha256:b45f6a7e0f43c1f539f4aa181775ff338336f11eb7b6eb43e491fd68e8a2558e",
+    "closure": "a809c19c16cbc7b21b5e8dcc636cd211314555eeb5a24dbc41be5622e6c3f2c0"
+  },
+  {
+    "name": "reference-changed",
+    "packageKey": "pack-a",
+    "packageRevision": "1",
+    "body": {
+      "seedWorkspaces": [
+        {
+          "id": "workshop",
+          "workspaceItem": "replacement",
+          "groups": [
+            {
+              "id": "definitions",
+              "labelKey": "workshop.definitions",
+              "entriesItem": "platform-package-ck-6"
+            }
+          ]
+        }
+      ],
+      "panelSet": [
+        {
+          "id": "inspector",
+          "binding": "panels.inspector.toggle",
+          "shortcut": "mod+shift+i",
+          "defaultWidth": 360,
+          "minimumHeight": 180,
+          "defaultOpen": false
+        }
+      ]
+    },
+    "digest": "8049a912f320a754c26ee74ea01e9dddd0486f13a06da03a2f5f3e5115d49544",
+    "version": "seed-sha256:8049a912f320a754c26ee74ea01e9dddd0486f13a06da03a2f5f3e5115d49544",
+    "closure": "276952302ec8cc3d3b172e0c9cece7a0864ddca483a4b08df65f4de6e2e6ae4c"
+  }
+]

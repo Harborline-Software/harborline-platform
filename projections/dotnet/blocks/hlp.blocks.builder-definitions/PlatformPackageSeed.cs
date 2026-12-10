@@ -14,6 +14,8 @@ public static class PlatformPackageSeed
     // (owner ruling 2026-11-04). It writes the ck-14 creationGate form_only (K6); 1.0.0 survives only as a test fixture.
     private const string PackageKey = "harborline.platform";
     private const string PackageRevision = "2.1.0";
+    // Change only when the published navigation definition changes.
+    private const string ReleasedNavigationVersion = "2.1.0";
     private const string Workshop = "platform.workspace.workshop";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -409,7 +411,7 @@ public static class PlatformPackageSeed
     private static ReleasedNavigationDefinition BuildReleasedNavigation()
     {
         string[] lanes = ["react", "blazor"];
-        return new(ReleasedNavigationIdentity, PackageRevision, Workshop,
+        return new(ReleasedNavigationIdentity, ReleasedNavigationVersion, Workshop,
             new("platform.surface-catalogue.workshop",
             [
                 new("platform.editor.views", "Views editor"),
