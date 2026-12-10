@@ -101,6 +101,15 @@ describe('Schedule editor locale (T-1321)', () => {
     expect([...refusal.querySelectorAll('code')].map(code => code.textContent)).toEqual(['/name', 'E1'])
   })
 
+  it('preserves an unsupplied index in the unindexed due date label override', () => {
+    render(<HarborlineLocaleProvider locale="de-DE" catalog={{ 'schedulingAuthoring.dueDate': 'Fällig am ({index})' }}>
+      <SchedulingAuthoringEditor value={{ due_date: '2026-01-01' }} onChange={() => undefined} />
+    </HarborlineLocaleProvider>)
+    // The default-strings contract leaves unsupplied placeholders visible.
+    expect(screen.getByDisplayValue('2026-01-01')).toHaveAccessibleName('Fällig am ({index})')
+    expect(screen.getByText('Fällig am ({index})', { selector: 'label' })).toBeVisible()
+  })
+
   // Oracle: literal translated strings written here. An unknown placeholder stays visible (default-strings invariant).
   it('localizes module scope words and the Remove action, and keeps an unknown refusal placeholder visible', () => {
     render(<HarborlineLocaleProvider locale="de-DE" catalog={{
