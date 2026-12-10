@@ -7,8 +7,8 @@ namespace Harborline.Blocks.BuilderDefinitions;
 
 /// <summary>
 /// The catalogue a replay installed, seen as an installed node. It keeps the items the replay
-/// committed and nothing derived from the request, so every value an install receipt reports is
-/// recomputed here from what is stored: the digest is what resolved, never what was asked for.
+/// committed. Installed artifact and record digests are recomputed from stored items; the activation
+/// receipt and its closure digest are retained from the committing apply.
 /// </summary>
 public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, IInstalledNode
 {

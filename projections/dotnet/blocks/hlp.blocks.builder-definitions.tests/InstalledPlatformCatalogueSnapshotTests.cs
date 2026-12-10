@@ -53,6 +53,7 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         Assert.Equal("tenant-a", state.Activation.Tenant);
         Assert.Equal("operation-a", state.Activation.OperationId);
         Assert.Equal("03fb6f1b7511ed05758f2620c2f360619e59e60d744ec1160078cd46aad9a87f", state.Activation.ClosureDigest);
+        Assert.Equal(node.SnapshotId(), (await node.ReadInstalledStateAsync()).Activation!.ClosureDigest);
         var artifact = PublishedArtifact.FromExport(PlatformPackageExporter.Export(manifest));
         var document = await InstallReceiptWriter.WriteAsync(artifact, node);
         Assert.Equal(state.Activation, InstallReceiptDocument.Parse(document).Receipt!.Activation);
