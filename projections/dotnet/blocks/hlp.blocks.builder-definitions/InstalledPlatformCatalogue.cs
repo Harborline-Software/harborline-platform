@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Harborline.Contracts.CatalogueSnapshot;
+using Harborline.Foundation.Definitions;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
@@ -31,6 +33,37 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
 
     /// <summary>The node's witness for the install that wrote this catalogue; empty until one has.</summary>
     public string Witness => witness;
+
+    /// <summary>Returns the activated definition tuples held by the installed platform catalogue.</summary>
+    public IReadOnlyList<CatalogueSnapshotTuple> SnapshotDefinitions()
+    {
+        if (stored.Count == 0) throw new InvalidOperationException("install-receipt-node-not-installed");
+        var kinds = PackContentKindRegistry.Kinds.Select(kind => kind.Name).ToHashSet(StringComparer.Ordinal);
+        var tuples = new List<CatalogueSnapshotTuple>();
+        foreach (var item in stored)
+        {
+            if (Enumerable.Range(1, 14).Any(number => item.Id == $"platform-package-ck-{number}")) continue;
+            using var payload = JsonDocument.Parse(item.Content.Payload);
+            var root = payload.RootElement;
+            if (item.Id == PlatformPackageSeed.ReleasedNavigationIdentity)
+            {
+                var navigation = ReleasedNavigationDefinitionJson.Deserialize(item.Content.Payload.Span);
+                tuples.Add(CatalogueSnapshotEncoding.Definition(PackContentKindRegistry.Kind("ReleasedNavigationDefinition").Name, navigation.Identity, root, navigation.Version));
+                continue;
+            }
+            if (!root.TryGetProperty("contentKind", out var kindElement) || kindElement.ValueKind != JsonValueKind.String ||
+                kindElement.GetString() is not { } kind || !kinds.Contains(kind))
+                throw new InvalidOperationException("catalogue-snapshot-unknown-kind");
+            if (!root.TryGetProperty("definitionKey", out var keyElement) || keyElement.ValueKind != JsonValueKind.String ||
+                keyElement.GetString() is not { Length: > 0 } key || !root.TryGetProperty("body", out var body))
+                throw new InvalidOperationException("catalogue-snapshot-invalid-definition");
+            tuples.Add(CatalogueSnapshotEncoding.Definition(kind, key, body));
+        }
+        return tuples;
+    }
+
+    /// <summary>Returns the closure id of the installed platform definitions.</summary>
+    public string SnapshotId() => CatalogueSnapshotEncoding.Digest(SnapshotDefinitions(), PackContentKindRegistry.Kinds.Select(kind => kind.Name).ToHashSet(StringComparer.Ordinal));
 
     /// <inheritdoc />
     public ValueTask<bool> TryApplyToEmptyAsync(IReadOnlyList<PlatformPackageItem> items, CancellationToken cancellationToken = default)

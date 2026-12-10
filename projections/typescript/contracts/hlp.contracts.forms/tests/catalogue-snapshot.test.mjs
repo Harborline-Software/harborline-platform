@@ -28,3 +28,17 @@ for (const fixture of bodies) {
 test('T-615 ADR-0214 Q66 Q67 refuses unsupported seed numbers', async () => {
   await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', { value: 0.1 }), { message: 'catalogue-snapshot-unsupported-number' })
 })
+test('T-615 ADR-0214 Q66 Q67 acceptance5 shared repackaging and changed definition', async () => {
+  const cases = JSON.parse(readFileSync(new URL('../../../../../conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json', import.meta.url), 'utf8'))
+  const results = []
+  for (const fixture of cases) {
+    const tuple = await catalogueSnapshotDefinition('NavWorkspaceConfig', 'platform.workshop', fixture.body)
+    assert.equal(tuple.version, fixture.version)
+    assert.equal(tuple.digest, fixture.digest)
+    const closure = await digestCatalogueSnapshot([tuple], new Set(['NavWorkspaceConfig']))
+    assert.equal(closure, fixture.closure)
+    results.push(closure)
+  }
+  assert.equal(results[0], results[1])
+  assert.notEqual(results[0], results[2])
+})

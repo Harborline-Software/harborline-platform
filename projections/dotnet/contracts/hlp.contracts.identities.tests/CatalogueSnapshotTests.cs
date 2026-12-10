@@ -9,6 +9,34 @@ public sealed class CatalogueSnapshotTests
     private static readonly HashSet<string> Kinds = new(StringComparer.Ordinal) { "ViewDefinition", "FormDefinition" };
 
     [Fact]
+    public void T615_ADR0214_Q66_Q67_acceptance5_shared_repackaging_and_definition_change_fixtures()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        string? path = null;
+        while (directory is not null && path is null)
+        {
+            var candidate = Path.Combine(directory.FullName, "conformance", "hlp.contracts.catalogue-snapshot", "seed-closure-cases.json");
+            if (File.Exists(candidate)) path = candidate;
+            directory = directory.Parent;
+        }
+        Assert.NotNull(path);
+        using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
+        var kinds = new HashSet<string>(StringComparer.Ordinal) { "NavWorkspaceConfig" };
+        var actual = new List<string>();
+        foreach (var fixture in fixtures.RootElement.EnumerateArray())
+        {
+            var tuple = CatalogueSnapshotEncoding.Definition("NavWorkspaceConfig", "platform.workshop", fixture.GetProperty("body"));
+            Assert.Equal(fixture.GetProperty("version").GetString(), tuple.Version);
+            Assert.Equal(fixture.GetProperty("digest").GetString(), tuple.Digest);
+            var closure = CatalogueSnapshotEncoding.Digest([tuple], kinds);
+            Assert.Equal(fixture.GetProperty("closure").GetString(), closure);
+            actual.Add(closure);
+        }
+        Assert.Equal(actual[0], actual[1]);
+        Assert.NotEqual(actual[0], actual[2]);
+    }
+
+    [Fact]
     public void T615_ADR0214_Q66_Q67_acceptance1_seed_body_shared_rfc8785_vectors_and_published_version()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
@@ -21,7 +49,7 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(50, fixtures.RootElement.GetArrayLength());
+        Assert.Equal(51, fixtures.RootElement.GetArrayLength());
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
         {
             var expected = fixture.GetProperty("digest").GetString();
@@ -33,6 +61,8 @@ public sealed class CatalogueSnapshotTests
         }
         using var unsupported = JsonDocument.Parse("{\"value\":0.1}");
         Assert.Equal("catalogue-snapshot-unsupported-number", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "x", unsupported.RootElement)).Message);
+        using var tiny = JsonDocument.Parse("{\"value\":1e-99}");
+        Assert.Equal("catalogue-snapshot-unsupported-number", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "x", tiny.RootElement)).Message);
     }
 
     [Fact]

@@ -62,6 +62,132 @@
     "digest": "b45f6a7e0f43c1f539f4aa181775ff338336f11eb7b6eb43e491fd68e8a2558e"
   },
   {
+    "name": "seed:platform.navigation.workshop",
+    "body": {
+      "editor_destinations": [
+        {
+          "definition_kinds": [
+            "ViewDefinition"
+          ],
+          "id": "platform.editor.views",
+          "projections": [
+            "react",
+            "blazor"
+          ],
+          "surface_id": "platform.editor.views"
+        },
+        {
+          "definition_kinds": [
+            "DataExchangeDefinition"
+          ],
+          "id": "platform.editor.data-exchange",
+          "projections": [
+            "react",
+            "blazor"
+          ],
+          "surface_id": "platform.editor.data-exchange"
+        },
+        {
+          "definition_kinds": [
+            "ScheduleDefinition",
+            "Protocol",
+            "Constraint"
+          ],
+          "id": "platform.editor.scheduling",
+          "projections": [
+            "react",
+            "blazor"
+          ],
+          "surface_id": "platform.editor.scheduling"
+        },
+        {
+          "definition_kinds": [
+            "Rules"
+          ],
+          "id": "platform.editor.rules",
+          "projections": [
+            "react",
+            "blazor"
+          ],
+          "surface_id": "platform.editor.rules"
+        },
+        {
+          "definition_kinds": [
+            "ReportDefinition"
+          ],
+          "id": "platform.editor.reports",
+          "projections": [
+            "react",
+            "blazor"
+          ],
+          "surface_id": "platform.editor.reports"
+        }
+      ],
+      "identity": "platform.navigation.workshop",
+      "navigation_entries": [
+        {
+          "editor_destination_id": "platform.editor.views",
+          "id": "platform.navigation.views.author",
+          "label": "Create view",
+          "pillar": "views"
+        },
+        {
+          "editor_destination_id": "platform.editor.data-exchange",
+          "id": "platform.navigation.data-exchanges.author",
+          "label": "Create data exchange",
+          "pillar": "data-exchanges"
+        },
+        {
+          "editor_destination_id": "platform.editor.scheduling",
+          "id": "platform.navigation.schedules.author",
+          "label": "Create schedule",
+          "pillar": "schedules"
+        },
+        {
+          "editor_destination_id": "platform.editor.rules",
+          "id": "platform.navigation.standards.author",
+          "label": "Create rule",
+          "pillar": "standards"
+        },
+        {
+          "editor_destination_id": "platform.editor.reports",
+          "id": "platform.navigation.reports.author",
+          "label": "Create report",
+          "pillar": "reports"
+        }
+      ],
+      "surface_catalogue": {
+        "id": "platform.surface-catalogue.workshop",
+        "surfaces": [
+          {
+            "id": "platform.editor.views",
+            "label": "Views editor"
+          },
+          {
+            "id": "platform.editor.data-exchange",
+            "label": "Data exchange editor"
+          },
+          {
+            "id": "platform.editor.scheduling",
+            "label": "Scheduling editor"
+          },
+          {
+            "id": "platform.editor.rules",
+            "label": "Rules editor"
+          },
+          {
+            "id": "platform.editor.reports",
+            "label": "Reports editor"
+          }
+        ]
+      },
+      "version": "2.1.0",
+      "workspace": "platform.workspace.workshop"
+    },
+    "canonical": "{\"editor_destinations\":[{\"definition_kinds\":[\"ViewDefinition\"],\"id\":\"platform.editor.views\",\"projections\":[\"react\",\"blazor\"],\"surface_id\":\"platform.editor.views\"},{\"definition_kinds\":[\"DataExchangeDefinition\"],\"id\":\"platform.editor.data-exchange\",\"projections\":[\"react\",\"blazor\"],\"surface_id\":\"platform.editor.data-exchange\"},{\"definition_kinds\":[\"ScheduleDefinition\",\"Protocol\",\"Constraint\"],\"id\":\"platform.editor.scheduling\",\"projections\":[\"react\",\"blazor\"],\"surface_id\":\"platform.editor.scheduling\"},{\"definition_kinds\":[\"Rules\"],\"id\":\"platform.editor.rules\",\"projections\":[\"react\",\"blazor\"],\"surface_id\":\"platform.editor.rules\"},{\"definition_kinds\":[\"ReportDefinition\"],\"id\":\"platform.editor.reports\",\"projections\":[\"react\",\"blazor\"],\"surface_id\":\"platform.editor.reports\"}],\"identity\":\"platform.navigation.workshop\",\"navigation_entries\":[{\"editor_destination_id\":\"platform.editor.views\",\"id\":\"platform.navigation.views.author\",\"label\":\"Create view\",\"pillar\":\"views\"},{\"editor_destination_id\":\"platform.editor.data-exchange\",\"id\":\"platform.navigation.data-exchanges.author\",\"label\":\"Create data exchange\",\"pillar\":\"data-exchanges\"},{\"editor_destination_id\":\"platform.editor.scheduling\",\"id\":\"platform.navigation.schedules.author\",\"label\":\"Create schedule\",\"pillar\":\"schedules\"},{\"editor_destination_id\":\"platform.editor.rules\",\"id\":\"platform.navigation.standards.author\",\"label\":\"Create rule\",\"pillar\":\"standards\"},{\"editor_destination_id\":\"platform.editor.reports\",\"id\":\"platform.navigation.reports.author\",\"label\":\"Create report\",\"pillar\":\"reports\"}],\"surface_catalogue\":{\"id\":\"platform.surface-catalogue.workshop\",\"surfaces\":[{\"id\":\"platform.editor.views\",\"label\":\"Views editor\"},{\"id\":\"platform.editor.data-exchange\",\"label\":\"Data exchange editor\"},{\"id\":\"platform.editor.scheduling\",\"label\":\"Scheduling editor\"},{\"id\":\"platform.editor.rules\",\"label\":\"Rules editor\"},{\"id\":\"platform.editor.reports\",\"label\":\"Reports editor\"}]},\"version\":\"2.1.0\",\"workspace\":\"platform.workspace.workshop\"}",
+    "digest": "70727cbabad338f90d091322b0aa1a69324ed1711f54997b2fdf574c0b3f9d3d"
+  },
+  {
     "name": "seed:platform.list.asset-types",
     "body": {
       "key": "platform.list.asset-types",

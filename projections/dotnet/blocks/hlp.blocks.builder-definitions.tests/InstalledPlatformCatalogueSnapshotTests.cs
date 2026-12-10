@@ -1,0 +1,89 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Harborline.Foundation.Definitions;
+using Xunit;
+
+namespace Harborline.Blocks.BuilderDefinitions.Tests;
+
+public sealed class InstalledPlatformCatalogueSnapshotTests
+{
+    private static async Task<InstalledPlatformCatalogue> Install(PlatformPackageManifest manifest)
+    {
+        var catalogue = new InstalledPlatformCatalogue();
+        Assert.True((await PlatformPackageReplayer.ReplayAsync(manifest, catalogue)).Succeeded);
+        return catalogue;
+    }
+
+    private static PlatformPackageManifest Modify(string? id = null, Action<JsonObject>? edit = null, string? key = null, string? revision = null)
+    {
+        var seed = PlatformPackageSeed.Manifest;
+        var items = seed.Items.Select(item =>
+        {
+            if (item.Id != id) return item;
+            var body = JsonNode.Parse(item.Content.Payload.Span)!.AsObject();
+            edit!(body);
+            return new PlatformPackageItem(item.Id, item.Stage, item.Dependencies, PlatformPackageContent.PresentJson(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(body)));
+        });
+        return new PlatformPackageManifest(seed.SchemaVersion, key ?? seed.PackageKey, revision ?? seed.Revision, items) { CapabilityRequirements = seed.CapabilityRequirements };
+    }
+
+    [Fact]
+    public async Task T615_ADR0214_decision1_acceptance2_3_4_real_seed_definitions_are_registry_named_and_structural_items_excluded()
+    {
+        var catalogue = await Install(PlatformPackageSeed.Manifest);
+        var tuples = catalogue.SnapshotDefinitions();
+        Assert.Equal(49, tuples.Count);
+        Assert.All(tuples, tuple => Assert.Contains(PackContentKindRegistry.Kinds, kind => kind.Name == tuple.Kind));
+        Assert.DoesNotContain(tuples, tuple => tuple.Id.StartsWith("platform-package-ck-", StringComparison.Ordinal));
+        Assert.Equal("2.1.0", Assert.Single(tuples, tuple => tuple.Id == "platform.navigation.workshop").Version);
+        Assert.Equal("03fb6f1b7511ed05758f2620c2f360619e59e60d744ec1160078cd46aad9a87f", catalogue.SnapshotId());
+        Assert.Equal(63, (await catalogue.ReadInstalledStateAsync()).Records.Count);
+    }
+
+    [Theory]
+    [InlineData("UnknownKind")]
+    [InlineData("Records")]
+    [InlineData("16")]
+    public async Task T615_ADR0213_decision5_acceptance3_unknown_definition_kind_refuses_without_enum_ordinal_passthrough_or_drop(string kind)
+    {
+        var catalogue = await Install(Modify("platform.role.administrator", root => root["contentKind"] = kind));
+        Assert.Equal("catalogue-snapshot-unknown-kind", Assert.Throws<InvalidOperationException>(() => catalogue.SnapshotId()).Message);
+    }
+
+    [Fact]
+    public async Task T615_ADR0214_decision4_acceptance5_repackaging_does_not_move_closure()
+    {
+        var first = await Install(PlatformPackageSeed.Manifest);
+        var second = await Install(Modify("platform-package-ck-1", root => { root["id"] = "other.package"; root["version"] = "9.9.9"; }, "other.package", "9.9.9"));
+        Assert.NotEqual((await first.ReadInstalledStateAsync()).Packages[0].Digest, (await second.ReadInstalledStateAsync()).Packages[0].Digest);
+        Assert.Equal(first.SnapshotId(), second.SnapshotId());
+    }
+
+    [Theory]
+    [InlineData("platform-package-ck-5")]
+    [InlineData("platform-package-ck-6")]
+    public async Task T615_ADR0214_decision1_acceptance4_structural_payload_does_not_move_closure(string id)
+    {
+        var first = await Install(PlatformPackageSeed.Manifest);
+        var changed = await Install(Modify(id, root => root["packagingOnly"] = "changed"));
+        Assert.Equal(first.SnapshotId(), changed.SnapshotId());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task T615_ADR0214_Q66_Q67_acceptance1_changed_body_or_reference_moves_version_and_closure(bool reference)
+    {
+        var first = await Install(PlatformPackageSeed.Manifest);
+        var changed = await Install(Modify("platform.workshop", root =>
+        {
+            var body = root["body"]!.AsObject();
+            if (reference) body["seedWorkspaces"]![0]!["workspaceItem"] = "different-reference";
+            else body["newProperty"] = "changed";
+        }));
+        var original = Assert.Single(first.SnapshotDefinitions(), tuple => tuple.Id == "platform.workshop");
+        var updated = Assert.Single(changed.SnapshotDefinitions(), tuple => tuple.Id == "platform.workshop");
+        Assert.NotEqual(original.Version, updated.Version);
+        Assert.NotEqual(first.SnapshotId(), changed.SnapshotId());
+    }
+}

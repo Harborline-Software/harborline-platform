@@ -69,9 +69,9 @@ public static class CatalogueSnapshotEncoding
             case JsonValueKind.False: return "false";
             case JsonValueKind.Null: return "null";
             case JsonValueKind.Number:
-                if (!value.TryGetDecimal(out var number) || decimal.Truncate(number) != number || number < -9007199254740991m || number > 9007199254740991m)
+                if (!value.TryGetDouble(out var number) || !double.IsFinite(number) || Math.Truncate(number) != number || number < -9007199254740991d || number > 9007199254740991d)
                     throw new JsonException("catalogue-snapshot-unsupported-number");
-                return decimal.Truncate(number).ToString("0", CultureInfo.InvariantCulture);
+                return number.ToString("0", CultureInfo.InvariantCulture);
             default: throw new JsonException("catalogue-snapshot-invalid-body");
         }
     }
