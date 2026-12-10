@@ -7,7 +7,7 @@ namespace Harborline.Blocks.EntityViews.Tests;
 public sealed class RecordSetCatalogueTests
 {
     [Fact]
-    public async Task ADR0210_Decision1_ADR0208_Decision1_views_ck_15_L783_RealCatalogueKeepsImmutableVersionedHistory()
+    public async Task ADR0210_Decision1_ADR0208_Decision1_views_ck_15_views_ck_7_records_ck_29_L783_RealCatalogueKeepsImmutableVersionedHistory()
     {
         var store = new InMemoryVersionedDefinitionStore(
             new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = (_, _) => [] },
@@ -54,7 +54,7 @@ public sealed class RecordSetCatalogueTests
     }
 
     [Fact]
-    public async Task ADR0071_Decision1_ADR0208_Decision1_UncheckedQueryFeaturesFailClosed()
+    public async Task ADR0071_Decision1_ADR0208_Decision1_views_eng_16_UncheckedQueryFeaturesFailClosed()
     {
         var store = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission>(),
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies },
@@ -67,3 +67,4 @@ public sealed class RecordSetCatalogueTests
         Assert.Contains(exception.Refusals, refusal => refusal.Code == "record_set.admission_incomplete");
         Assert.Null(await store.ResolvePublishedAsync(new(RecordSetDefinitionCatalogue.KeyOf("a", "set"), "1.0.0")));
     }}
+

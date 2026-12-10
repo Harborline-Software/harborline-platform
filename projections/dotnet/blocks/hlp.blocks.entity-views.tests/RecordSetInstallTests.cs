@@ -70,7 +70,7 @@ public sealed class RecordSetInstallTests
         Assert.Contains(result.Refusals, refusal => refusal.Code == "record_set.admission_incomplete");
     }
     [Fact]
-    public void ADR0210_Consequences_records_ck_41_CrossPackagePinRefusesWithoutWrites()
+    public void ADR0210_Consequences_ADR0207_Decision6_records_ck_41_CrossPackagePinRefusesWithoutWrites()
     {
         var entry = Entry();
         var pin = Pin(entry) with { Id = "other-package-set" };
@@ -79,5 +79,6 @@ public sealed class RecordSetInstallTests
         Assert.Contains(result.Refusals, r => r.Code == "record_set.cross_package_pin" && r.Pointer == "/pin");
         Assert.Equal("set", entry.Id);
     }}
+
 
 
