@@ -93,4 +93,26 @@ public sealed class RecordSetReviewTests
         Assert.Contains(RecordSetDefinitionCatalogue.Admission(document, DefinitionAdmissionPhase.Publish, _ => null), r => r.Code == "definition.catalogue_mismatch" && r.Pointer == "/");
     }
 
+    [Fact]
+    public void ADR0210_Decision2_InstallRefusalsIdentifyEachPinAndEntry()
+    {
+        var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));
+        var entry = new RecordSetInstallEntry("set", "1.0.0", body);
+        var other = entry with { BodyJson = body.Replace("\"name\":\"Set\"", "\"name\":\"Other\"", StringComparison.Ordinal) };
+        var result = RecordSetInstallAdmission.Check("a", [null, new("other", "1.0.0", "digest")], [entry, other], []);
+        Assert.Contains(result.Refusals, r => r.Code == "record_set.pin_missing" && r.Target == "pin:0");
+        Assert.Contains(result.Refusals, r => r.Code == "record_set.cross_package_pin" && r.Target == "pin:1");
+        Assert.Contains(result.Refusals, r => r.Code == "record_set.shipped_entry_conflict" && r.Target == "entry:1:set@1.0.0");
+    }
+
+    [Fact]
+    public void ADR0210_Decision2_InstallRefusesDifferingDuplicateEntriesWithoutPins()
+    {
+        var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));
+        var entry = new RecordSetInstallEntry("set", "1.0.0", body);
+        var other = entry with { BodyJson = body.Replace("\"name\":\"Set\"", "\"name\":\"Other\"", StringComparison.Ordinal) };
+        var result = RecordSetInstallAdmission.Check("a", [], [entry, other], []);
+        Assert.Contains(result.Refusals, r => r.Code == "record_set.shipped_entry_conflict" && r.Target == "entry:1:set@1.0.0");
+    }
+
 }

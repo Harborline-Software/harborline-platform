@@ -25,32 +25,39 @@ public static class RecordSetInstallAdmission
         var refusals = new List<DefinitionRefusal>();
         DefinitionRevision? Resolve(DefinitionBinding binding) => sourceClosure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == binding.Key && r.Document.VersionId == binding.VersionId);
         DefinitionRevision? Head(DefinitionKey key) => InMemoryVersionedDefinitionStore.SelectPublishedHead(sourceClosure, key);
-        foreach (var entry in entries)
+        for (var index = 0; index < entries.Count; index++)
         {
+            var entry = entries[index];
+            var target = $"entry:{index}:{entry.Id}@{entry.Version}";
+            if (entries.Take(index).Any(previous => previous.Id == entry.Id && previous.Version == entry.Version && !StringComparer.Ordinal.Equals(previous.BodyJson, entry.BodyJson)))
+                refusals.Add(new("record_set.shipped_entry_conflict", "/entries", target));
             var document = new DefinitionDocument(new(tenant, DefinitionKind.RecordSets, entry.Id), entry.Version, entry.Version, entry.BodyJson);
             var admission = RecordSetDefinitionCatalogue.AdmissionWithClosure(rules)(document, DefinitionAdmissionPhase.Install, Resolve);
-            refusals.AddRange(admission);
+            refusals.AddRange(admission.Select(refusal => refusal with { Target = target }));
             if (admission.Count == 0)
             {
                 try { _ = RecordSetDefinitionCatalogue.Dependencies(document, Head); }
-                catch (DefinitionRefusalException error) { refusals.AddRange(error.Refusals); }
-                catch (System.Text.Json.JsonException) { refusals.Add(new("record_set.body_invalid", "")); }
+                catch (DefinitionRefusalException error) { refusals.AddRange(error.Refusals.Select(refusal => refusal with { Target = target })); }
+                catch (System.Text.Json.JsonException) { refusals.Add(new("record_set.body_invalid", "", target)); }
             }
         }
-        foreach (var pin in pins)
+        for (var index = 0; index < pins.Count; index++)
         {
-            if (pin is null || string.IsNullOrWhiteSpace(pin.Id)) { refusals.Add(new("record_set.pin_missing", "/pin")); continue; }
-            if (string.IsNullOrWhiteSpace(pin.Version)) { refusals.Add(new("record_set.pin_version_required", "/pin/version")); continue; }
-            if (string.IsNullOrWhiteSpace(pin.Digest)) { refusals.Add(new("record_set.pin_digest_required", "/pin/digest")); continue; }
-            if (!entries.Any(entry => entry.Id == pin.Id)) { refusals.Add(new("record_set.cross_package_pin", "/pin")); continue; }
+            var pin = pins[index];
+            var target = $"pin:{index}";
+            if (pin is null || string.IsNullOrWhiteSpace(pin.Id)) { refusals.Add(new("record_set.pin_missing", "/pin", target)); continue; }
+            if (string.IsNullOrWhiteSpace(pin.Version)) { refusals.Add(new("record_set.pin_version_required", "/pin/version", target)); continue; }
+            if (string.IsNullOrWhiteSpace(pin.Digest)) { refusals.Add(new("record_set.pin_digest_required", "/pin/digest", target)); continue; }
+            if (!entries.Any(entry => entry.Id == pin.Id)) { refusals.Add(new("record_set.cross_package_pin", "/pin", target)); continue; }
             var matches = entries.Where(entry => entry.Id == pin.Id && entry.Version == pin.Version).ToArray();
-            if (matches.Length != 1) { refusals.Add(new("record_set.pin_unresolved", "/pin/version")); continue; }
+            if (matches.Length != 1) { refusals.Add(new("record_set.pin_unresolved", "/pin/version", target)); continue; }
             var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(matches[0].BodyJson)));
-            if (!StringComparer.Ordinal.Equals(digest, pin.Digest)) refusals.Add(new("record_set.pin_digest_mismatch", "/pin/digest"));
+            if (!StringComparer.Ordinal.Equals(digest, pin.Digest)) refusals.Add(new("record_set.pin_digest_mismatch", "/pin/digest", target));
         }
         return new(DefinitionAdmissionPhase.Install, refusals);
     }
 }
+
 
 
 
