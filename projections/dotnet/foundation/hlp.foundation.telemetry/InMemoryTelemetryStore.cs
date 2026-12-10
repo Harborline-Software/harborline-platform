@@ -94,10 +94,10 @@ public sealed class InMemoryTelemetryStore : ITelemetryStore
 
     private static long SizeOf(TelemetrySample sample)
     {
-        long size = FixedBytes + Encoding.UTF8.GetByteCount(sample.Signal) + Encoding.UTF8.GetByteCount(sample.TenantId);
+        long size = (long)FixedBytes + Encoding.UTF8.GetByteCount(sample.Signal) + Encoding.UTF8.GetByteCount(sample.TenantId);
         foreach (var attribute in sample.Attributes)
         {
-            size += Encoding.UTF8.GetByteCount(attribute.Key) + Encoding.UTF8.GetByteCount(attribute.Value);
+            size += (long)Encoding.UTF8.GetByteCount(attribute.Key) + Encoding.UTF8.GetByteCount(attribute.Value);
         }
 
         return size;

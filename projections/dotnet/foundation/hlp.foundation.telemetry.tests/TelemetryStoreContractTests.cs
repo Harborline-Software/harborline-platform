@@ -12,8 +12,14 @@ public abstract class TelemetryStoreContractTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    /// <summary>A small budget, so a filling loop ends quickly in any adapter.</summary>
+    /// <summary>The default budget for the fill and budget recovery tests.</summary>
     protected const long SmallBudgetBytes = 4096;
+
+    /// <summary>
+    /// A budget that fits at least one fixture sample and fills before the test's append limit.
+    /// Override for adapters whose allocation overhead requires a different budget.
+    /// </summary>
+    protected virtual long FillTestBudgetBytes => SmallBudgetBytes;
 
     /// <summary>Creates an empty store bound to <paramref name="options"/>.</summary>
     protected abstract ITelemetryStore CreateStore(TelemetryKeepingOptions options);
@@ -84,7 +90,7 @@ public abstract class TelemetryStoreContractTests
     [Fact]
     public async Task An_append_past_the_budget_answers_full_and_keeps_nothing_of_that_sample()
     {
-        var store = Create(SmallBudgetBytes);
+        var store = Create(FillTestBudgetBytes);
         var stored = 0;
         TelemetryAppendResult result;
         do
@@ -120,7 +126,7 @@ public abstract class TelemetryStoreContractTests
     [Fact]
     public async Task A_prune_returns_the_budget_its_samples_held()
     {
-        var store = Create(SmallBudgetBytes);
+        var store = Create(FillTestBudgetBytes);
         var stored = 0;
         while (stored < 100_000 && await store.AppendAsync(Sample(T0.AddSeconds(stored))) == TelemetryAppendResult.Stored) stored++;
         Assert.Equal(TelemetryAppendResult.Full, await store.AppendAsync(Sample(T0.AddDays(1))));

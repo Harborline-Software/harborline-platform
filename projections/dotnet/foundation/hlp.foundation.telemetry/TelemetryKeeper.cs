@@ -56,12 +56,17 @@ public sealed class TelemetryKeeper : IAsyncDisposable
 
     /// <summary>
     /// Returns one signal's samples for one tenant in the window <paramref name="since"/> to <paramref name="until"/>,
-    /// with the window's start raised to the retention cutoff, so no sample past retention is returned.
+    /// with the window's start raised to the retention cutoff. Samples that expire during the read are omitted.
     /// </summary>
-    public ValueTask<IReadOnlyList<TelemetrySample>> ReadAsync(string signal, string tenantId, DateTimeOffset since, DateTimeOffset until, CancellationToken cancellationToken = default)
+    public async ValueTask<IReadOnlyList<TelemetrySample>> ReadAsync(string signal, string tenantId, DateTimeOffset since, DateTimeOffset until, CancellationToken cancellationToken = default)
     {
         var cutoff = Cutoff();
-        return _store.ReadAsync(signal, tenantId, since > cutoff ? since : cutoff, until, cancellationToken);
+        var windowStart = since > cutoff ? since : cutoff;
+        var samples = await _store.ReadAsync(signal, tenantId, windowStart, until, cancellationToken).ConfigureAwait(false);
+        var completionCutoff = Cutoff();
+        return completionCutoff > windowStart
+            ? samples.Where(sample => sample.Timestamp >= completionCutoff).ToArray()
+            : samples;
     }
 
     /// <summary>Removes every sample older than the retention window and returns how many were removed.</summary>

@@ -168,6 +168,25 @@ public sealed class TelemetryKeeperTests
     }
 
     [Fact]
+    public async Task A_read_filters_expired_samples_when_the_store_finishes()
+    {
+        var clock = new TestClock(T0);
+        var inner = new InMemoryTelemetryStore(Options());
+        await inner.AppendAsync(Refusal(T0.AddDays(-7), value: 1));
+        await inner.AppendAsync(Refusal(T0.AddDays(-6), value: 2));
+        await inner.AppendAsync(Refusal(T0.AddDays(-1), value: 3));
+        var gated = new GatedReadStore(inner);
+        await using var keeper = new TelemetryKeeper(gated, Options(retention: TimeSpan.FromDays(7)), clock);
+
+        var read = keeper.ReadAsync("refusals", "tenant-a", T0.AddDays(-30), T0).AsTask();
+        await gated.Entered.Task.WaitAsync(Patience);
+        clock.Now = T0.AddDays(1);
+        gated.Release.SetResult();
+
+        Assert.Equal([2.0, 3.0], (await read.WaitAsync(Patience)).Select(sample => sample.Value));
+    }
+
+    [Fact]
     public async Task A_prune_removes_what_the_retention_window_has_passed_and_counts_it()
     {
         var clock = new TestClock(T0);

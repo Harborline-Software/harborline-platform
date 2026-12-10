@@ -33,6 +33,28 @@ internal sealed class GatedStore(ITelemetryStore inner) : ITelemetryStore
         => inner.PruneAsync(olderThan, cancellationToken);
 }
 
+/// <summary>Holds a read until the test releases it, then reads the original window.</summary>
+internal sealed class GatedReadStore(ITelemetryStore inner) : ITelemetryStore
+{
+    public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public ValueTask<TelemetryAppendResult> AppendAsync(TelemetrySample sample, CancellationToken cancellationToken = default)
+        => inner.AppendAsync(sample, cancellationToken);
+
+    public async ValueTask<IReadOnlyList<TelemetrySample>> ReadAsync(
+        string signal, string tenantId, DateTimeOffset since, DateTimeOffset until, CancellationToken cancellationToken = default)
+    {
+        Entered.TrySetResult();
+        await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return await inner.ReadAsync(signal, tenantId, since, until, cancellationToken).ConfigureAwait(false);
+    }
+
+    public ValueTask<int> PruneAsync(DateTimeOffset olderThan, CancellationToken cancellationToken = default)
+        => inner.PruneAsync(olderThan, cancellationToken);
+}
+
 /// <summary>Fails the first <c>failures</c> appends in the way <c>mode</c> names, then passes appends to the inner store.</summary>
 public sealed class FailingStore(ITelemetryStore inner, FailingStore.Mode mode, int failures = 1) : ITelemetryStore
 {
