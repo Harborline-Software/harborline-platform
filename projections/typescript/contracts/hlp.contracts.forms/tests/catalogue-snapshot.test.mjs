@@ -24,8 +24,8 @@ for (const fixture of bodies) {
     if (fixture.bits) view.setBigUint64(0, BigInt('0x' + fixture.bits))
     let body = fixture.bits ? { n: view.getFloat64(0) } : fixture.body
     if (fixture.arrayDepth) { body = 0; for (let i = 0; i < fixture.arrayDepth; i++) body = [body] }
-    if (fixture.refusal) { await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', body), { message: fixture.refusal }); return }
-    const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', body)
+    if (fixture.refusal) { await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', body, fixture.publishedVersion), { message: fixture.refusal }); return }
+    const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', body, fixture.publishedVersion)
     assert.equal(tuple.digest, fixture.digest)
     assert.equal(tuple.version, 'seed-sha256:' + fixture.digest)
     assert.equal((await catalogueSnapshotDefinition('FormDefinition', 'seed', body, 'publication-id')).version, 'publication-id')

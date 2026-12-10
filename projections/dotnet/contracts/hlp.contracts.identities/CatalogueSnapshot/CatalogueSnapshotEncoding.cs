@@ -58,6 +58,8 @@ public static class CatalogueSnapshotEncoding
         var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(CanonicalBody(body))));
         if (publishedVersion is not null && string.IsNullOrWhiteSpace(publishedVersion))
             throw new ArgumentException("catalogue-snapshot-invalid-version", nameof(publishedVersion));
+        if (publishedVersion is not null && publishedVersion.StartsWith("seed-sha256:", StringComparison.Ordinal) && publishedVersion != "seed-sha256:" + digest)
+            throw new InvalidOperationException("catalogue-snapshot-invalid-version");
         return new(kind, id, publishedVersion ?? "seed-sha256:" + digest, digest);
     }
 

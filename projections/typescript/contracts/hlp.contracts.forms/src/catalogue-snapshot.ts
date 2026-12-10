@@ -65,5 +65,6 @@ export async function catalogueSnapshotDefinition(kind: string, id: string, body
   if (publishedVersion !== undefined && /^\p{White_Space}*$/u.test(publishedVersion)) throw new TypeError('catalogue-snapshot-invalid-version')
   const hash = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalBody(body)))
   const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+  if (publishedVersion?.startsWith('seed-sha256:') && publishedVersion !== 'seed-sha256:' + digest) throw new TypeError('catalogue-snapshot-invalid-version')
   return { kind, id, version: publishedVersion ?? 'seed-sha256:' + digest, digest }
 }

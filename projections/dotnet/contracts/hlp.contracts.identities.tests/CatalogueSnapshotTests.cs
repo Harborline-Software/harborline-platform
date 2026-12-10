@@ -49,7 +49,7 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(1990, fixtures.RootElement.GetArrayLength());
+        Assert.Equal(1992, fixtures.RootElement.GetArrayLength());
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
         {
             using var numericBody = fixture.TryGetProperty("bits", out var bits)
@@ -58,13 +58,16 @@ public sealed class CatalogueSnapshotTests
                     ? JsonDocument.Parse(new string('[', depth.GetInt32()) + "0" + new string(']', depth.GetInt32()), new JsonDocumentOptions { MaxDepth = 100 })
                     : null;
             var body = numericBody?.RootElement ?? fixture.GetProperty("body");
+            var publishedVersion = fixture.TryGetProperty("publishedVersion", out var version) ? version.GetString() : null;
             if (fixture.TryGetProperty("refusal", out var refusal))
             {
-                Assert.Equal(refusal.GetString(), Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body)).Message);
+                var error = Record.Exception(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body, publishedVersion));
+                Assert.NotNull(error);
+                Assert.StartsWith(refusal.GetString()!, error.Message, StringComparison.Ordinal);
                 continue;
             }
             var expected = fixture.GetProperty("digest").GetString();
-            var seed = CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body);
+            var seed = CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body, publishedVersion);
             Assert.Equal(expected, seed.Digest);
             Assert.Equal("seed-sha256:" + expected, seed.Version);
             Assert.Equal("publication-id", CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body, "publication-id").Version);

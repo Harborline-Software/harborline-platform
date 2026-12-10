@@ -3860,4 +3860,7 @@
 ,
   {"name": "body-array-depth-64", "arrayDepth": 64, "body": null, "canonical": "[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]", "digest": "f0244ae1938270f711155b0a26a4307cde7050495140dd858a88a1cfc378cf40"},
   {"name": "body-array-depth-65", "arrayDepth": 65, "body": null, "refusal": "catalogue-snapshot-body-too-deep"}
+,
+  {"name": "reserved-prefix-mismatch", "body": {}, "publishedVersion": "seed-sha256:0000000000000000000000000000000000000000000000000000000000000000", "refusal": "catalogue-snapshot-invalid-version"},
+  {"name": "reserved-prefix-matching", "body": {}, "publishedVersion": "seed-sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "canonical": "{}"}
 ]
