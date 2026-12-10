@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Harborline.Contracts.CatalogueSnapshot;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
@@ -54,7 +55,11 @@ public sealed record InstalledState(
     IReadOnlyList<DeclaredCapability> Capabilities,
     IReadOnlyList<string> SealedOperationalTypes,
     IReadOnlyList<string> SealedTraits,
-    IReadOnlyList<InstalledRecord> Records);
+    IReadOnlyList<InstalledRecord> Records)
+{
+    /// <summary>The activation recorded by the committed install, if supplied with its context.</summary>
+    public ActivationReceipt? Activation { get; init; }
+}
 
 /// <summary>The installed node an install receipt is written from and checked against.</summary>
 public interface IInstalledNode
@@ -82,7 +87,11 @@ public sealed record InstallReceipt(
     IReadOnlyList<DeclaredCapability> Capabilities,
     IReadOnlyList<string> SealedOperationalTypes,
     IReadOnlyList<string> SealedTraits,
-    IReadOnlyList<InstalledRecord> Records);
+    IReadOnlyList<InstalledRecord> Records)
+{
+    /// <summary>The activation receipt carried by this install, when one was committed.</summary>
+    public ActivationReceipt? Activation { get; init; }
+}
 
 /// <summary>Exports and parses the receipt document with stable property and collection ordering.</summary>
 public static class InstallReceiptDocument
@@ -123,6 +132,13 @@ public static class InstallReceiptDocument
                     [.. root.GetProperty("sealedTraits").EnumerateArray().Select(item => item.GetString()!)],
                     [.. root.GetProperty("records").EnumerateArray().Select(item => new InstalledRecord(
                         Text(item, "id"), Text(item, "digest")))]);
+                if (root.TryGetProperty("activation", out var activationElement))
+                {
+                    var nested = Encoding.UTF8.GetBytes(activationElement.GetRawText() + "\n");
+                    var (activation, nestedRefusal) = ActivationReceiptDocument.Parse(nested);
+                    if (activation is null) return (null, nestedRefusal);
+                    receipt = receipt with { Activation = activation };
+                }
                 // The receipt is canonical, so re-exporting a faithful parse reproduces the exact bytes.
                 // Any edit to any field, including the digest itself, fails this comparison.
                 return bytes.AsSpan().SequenceEqual(Export(receipt))
@@ -145,7 +161,7 @@ public static class InstallReceiptDocument
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("schemaVersion", 1);
+            writer.WriteNumber("schemaVersion", 2);
             writer.WriteStartObject("artifact");
             writer.WriteString("id", receipt.Artifact.Id);
             writer.WriteString("version", receipt.Artifact.Version);
@@ -186,6 +202,11 @@ public static class InstallReceiptDocument
                 writer.WriteEndObject();
             }
             writer.WriteEndArray();
+            if (receipt.Activation is not null)
+            {
+                writer.WritePropertyName("activation");
+                writer.WriteRawValue(ActivationReceiptDocument.Export(receipt.Activation));
+            }
             if (digest is not null)
             {
                 writer.WriteStartObject("digest");
@@ -217,7 +238,7 @@ public static class InstallReceiptWriter
         ArgumentNullException.ThrowIfNull(node);
         var state = await node.ReadInstalledStateAsync(cancellationToken).ConfigureAwait(false);
         return InstallReceiptDocument.Export(new InstallReceipt(
-            artifact, state.Packages, state.Capabilities, state.SealedOperationalTypes, state.SealedTraits, state.Records));
+            artifact, state.Packages, state.Capabilities, state.SealedOperationalTypes, state.SealedTraits, state.Records) { Activation = state.Activation });
     }
 }
 
@@ -260,6 +281,8 @@ public static class InstallReceiptChecker
         if (receipt.Artifact.Digest != published.Digest) return InstallReceiptCheck.Refuse("install-receipt-artifact-mismatch", "artifact.digest");
 
         var state = await node.ReadInstalledStateAsync(cancellationToken).ConfigureAwait(false);
+        if (receipt.Activation != state.Activation)
+            return InstallReceiptCheck.Refuse("install-receipt-activation-mismatch", "activation");
         var installed = state.Packages.ToDictionary(package => package.Id, StringComparer.Ordinal);
 
         foreach (var claimed in receipt.Installed)

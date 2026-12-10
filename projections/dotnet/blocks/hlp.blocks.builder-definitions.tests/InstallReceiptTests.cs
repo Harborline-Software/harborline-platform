@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Harborline.Blocks.BuilderDefinitions;
+using Harborline.Contracts.CatalogueSnapshot;
 using Xunit;
 
 namespace Harborline.Blocks.BuilderDefinitions.Tests;
@@ -182,6 +183,30 @@ public sealed class InstallReceiptTests
         Assert.False(check.Accepted);
         Assert.Equal("install-receipt-sealed-trait-not-in-record", check.RefusalCode);
         Assert.Equal("sealedTraits[platform.trait.inspectable]", check.Field);
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_install_receipt_carries_activation_and_refuses_edit()
+    {
+        var (_, bytes) = await InstallAsync();
+        var (receipt, refusal) = InstallReceiptDocument.Parse(bytes);
+        Assert.Null(refusal);
+        var activation = new ActivationReceipt("install", "tenant-a", "operation-a", new string('a', 64));
+        var document = InstallReceiptDocument.Export(receipt! with { Activation = activation });
+        var (parsed, parseRefusal) = InstallReceiptDocument.Parse(document);
+        Assert.Null(parseRefusal);
+        Assert.Equal(activation, parsed!.Activation);
+        var edited = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(document).Replace("tenant-a", "tenant-b", StringComparison.Ordinal));
+        Assert.Null(InstallReceiptDocument.Parse(edited).Receipt);
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_parameterless_install_receipt_has_no_activation()
+    {
+        var (_, bytes) = await InstallAsync();
+        using var json = JsonDocument.Parse(bytes);
+        Assert.False(json.RootElement.TryGetProperty("activation", out _));
+        Assert.Null(InstallReceiptDocument.Parse(bytes).Receipt!.Activation);
     }
 
     private static async Task<(InstalledPlatformCatalogue Node, byte[] Receipt)> InstallAsync(
