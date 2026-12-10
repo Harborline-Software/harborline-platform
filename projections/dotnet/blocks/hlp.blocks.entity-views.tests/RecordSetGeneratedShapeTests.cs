@@ -24,6 +24,8 @@ public sealed class RecordSetGeneratedShapeTests
             else if (node is JsonArray array) for (var i = 0; i < array.Count; i++) { var p = path + "/" + i; paths.Add(p); Walk(array[i], p); }
         }
         Walk(JsonNode.Parse(body), "");
+        foreach (var (label, value) in new (string, string)[] { ("removed", "null"), ("null", "null"), ("string", "\"x\""), ("number", "42"), ("boolean", "true"), ("array", "[]"), ("object", "{}") })
+            yield return ("/", label, value);
         foreach (var path in paths)
         foreach (var (label, value) in new (string, string?)[] { ("removed", null), ("null", "null"), ("string", "\"x\""), ("number", "42"), ("boolean", "true"), ("array", "[]"), ("object", "{}") })
         {
@@ -89,7 +91,7 @@ public sealed class RecordSetGeneratedShapeTests
             try { if (RecordSetInstallAdmission.Check("a", [host.Pin], [host.Entry], host.Closure).Refusals.Count == 0) failures.Add("host null was admitted"); }
             catch (Exception e) { failures.Add("host null threw " + e.GetType().Name); }
         }
-        Assert.Equal(480, count);
+        Assert.Equal(508, count);
         Assert.True(failures.Count == 0, $"{count} mutants, {failures.Count} failures:\n" + string.Join("\n", failures.Take(100)));
     }
     // Each row identifies a valid authored alternative or an ownership boundary described in the PR's known limits.
