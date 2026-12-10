@@ -104,6 +104,31 @@ export function readUiGateModelInput({repositoryRoot, file, sha256: expected}) {
 
 const git = (root, ...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024}).trim()
 
+const workerSettings = ['NODE_ENV', 'HARBORLINE_GATE_HEADLESS', 'HARBORLINE_PERF_RUNS',
+  'HARBORLINE_PERF_QUIET_BUDGET', 'HARBORLINE_NATIVE_CONCURRENCY', 'HARBORLINE_SHARED_CONCURRENCY',
+  'HARBORLINE_SHARED_SCHEDULE', 'HARBORLINE_GATE_COVERAGE', 'HARBORLINE_CI_GALLERY',
+  'HARBORLINE_UI_PERFORMANCE', 'HARBORLINE_GALLERY_STEP_BUDGET_MS',
+  'HARBORLINE_GALLERY_FIXTURES_BUDGET_MS', 'HARBORLINE_FORBID_GLOBAL_BUILD_SERVER_SHUTDOWN',
+  'HARBORLINE_SHARED_SKIP_BUILD', 'HARBORLINE_GALLERY_BLEND_PORT',
+  'HARBORLINE_GALLERY_REACT_PORT', 'HARBORLINE_GALLERY_BLAZOR_PORT', 'HARBORLINE_CAPTURE_GALLERY',
+  'HARBORLINE_GALLERY_RUN_ID', 'HARBORLINE_BASE_HEAD', 'HARBORLINE_TESTED_TREE', 'HARBORLINE_API_REVISION',
+  'GALLERY_GREP', 'GALLERY_SHARDS', 'PW_WORKERS', 'GITHUB_ACTIONS', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT',
+  'GITHUB_SHA', 'GITHUB_REF', 'GITHUB_BASE_REF', 'GITHUB_HEAD_REF', 'GITHUB_EVENT_NAME', 'GITHUB_REPOSITORY']
+const controllerSettings = new Set(['HARBORLINE_ORCHESTRATION_REVISION', 'HARBORLINE_GATE_ROOT',
+  'HARBORLINE_SUBJECT_ROOT', 'HARBORLINE_RECEIPT_RUN', 'HARBORLINE_TEST_SYFT',
+  'HARBORLINE_API_REPO', 'HARBORLINE_CONTROL_REPO', 'HARBORLINE_GALLERY_SHARD_REPORTS',
+  'HARBORLINE_GALLERY_CAPTURE_DIR'])
+
+export function phase4WorkerEnvironment(env) {
+  for (const key of Object.keys(env)) if (key.startsWith('HARBORLINE_')
+    && !workerSettings.includes(key) && !controllerSettings.has(key))
+    throw new Error(`unhandled worker configuration: ${key}`)
+  for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'REACT_GALLERY_URL', 'BLAZOR_GALLERY_URL',
+    'PLAYWRIGHT_JSON_OUTPUT_NAME', 'GALLERY_BASELINE_CAPTURE_DIR'])
+    if (env[key]) throw new Error(`unhandled worker configuration: ${key}`)
+  return Object.fromEntries(workerSettings.filter(key => env[key] !== undefined).map(key => [key, env[key]]))
+}
+
 function regularFile(file) {
   if (!lstatSync(file).isFile()) throw new Error('worker data must be a regular file')
   return readFileSync(file)
@@ -184,6 +209,7 @@ function inputView(repositoryRoot, destination, files, objectTarget = '/git-obje
 }
 
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
+  const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
   let state, model, sharedSchedule, failed = false
   try {
@@ -218,14 +244,25 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       ? '/workspace/' + relative(repositoryRoot, value).split(sep).join('/')
       : typeof value === 'string' && inside(sourceRoot, value)
         ? '/workspace/' + relative(sourceRoot, value).split(sep).join('/') : value
-    const forwarded = ['HARBORLINE_GATE_HEADLESS', 'HARBORLINE_PERF_RUNS', 'HARBORLINE_NATIVE_CONCURRENCY',
-      'HARBORLINE_SHARED_CONCURRENCY', 'HARBORLINE_COVERAGE', 'GALLERY_SHARDS', 'PW_WORKERS']
-    const baseEnv = Object.fromEntries(forwarded.filter(key => env[key] !== undefined).map(key => [key, env[key]]))
+    const baseEnv = {...selectedEnv}
     Object.assign(baseEnv, {CI: '1', NO_COLOR: '1', HOME: '/home/worker', TMPDIR: '/tmp',
       GIT_OPTIONAL_LOCKS: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_CLI_HOME: '/home/worker',
       NUGET_PACKAGES: '/home/worker/.nuget/packages', PLAYWRIGHT_BROWSERS_PATH: '/home/worker/.cache/ms-playwright',
       HARBORLINE_TEST_SYFT: '/usr/local/bin/syft'})
+    if (env.HARBORLINE_GALLERY_CAPTURE_DIR) {
+      const capture = mapPath(resolve(env.HARBORLINE_GALLERY_CAPTURE_DIR))
+      if (!capture.startsWith('/workspace/artifacts/gallery-screenshots/'))
+        throw new Error('unhandled gallery capture output location')
+      baseEnv.HARBORLINE_GALLERY_CAPTURE_DIR = capture
+    }
+    if (env.GITHUB_WORKSPACE) baseEnv.GITHUB_WORKSPACE = '/workspace'
     const external = []
+    if (env.GITHUB_EVENT_PATH) {
+      const file = resolve(scratch, 'event.json')
+      writeFileSync(file, regularFile(resolve(env.GITHUB_EVENT_PATH)))
+      external.push({source: file, target: '/external/event.json', readOnly: true})
+      baseEnv.GITHUB_EVENT_PATH = '/external/event.json'
+    }
     for (const [key, target] of [['HARBORLINE_CONTROL_REPO', '/external/control'],
       ['HARBORLINE_API_REPO', '/external/api'], ['HARBORLINE_GALLERY_SHARD_REPORTS', '/external/shards']]) {
       if (!env[key]) continue

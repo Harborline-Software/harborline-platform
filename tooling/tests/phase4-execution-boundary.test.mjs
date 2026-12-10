@@ -91,6 +91,20 @@ test('runtime configuration refuses mutable images and overlapping source/output
     outputRoot: resolve(root, 'output'), command: ['node', '--version']}), /overlap/)
 })
 
+test('worker environment preserves computation settings and refuses unhandled configuration', async () => {
+  const {phase4WorkerEnvironment} = await import('../phase4-execution-boundary.mjs')
+  const env = phase4WorkerEnvironment({HARBORLINE_CI_GALLERY: '1', HARBORLINE_SHARED_SCHEDULE: 'exclusive-tail',
+    HARBORLINE_GATE_COVERAGE: '1', GITHUB_RUN_ID: '9002', GH_TOKEN: 'fixture-data-only',
+    HARBORLINE_ORCHESTRATION_REVISION: 'a'.repeat(40)})
+  assert.equal(env.HARBORLINE_CI_GALLERY, '1')
+  assert.equal(env.HARBORLINE_SHARED_SCHEDULE, 'exclusive-tail')
+  assert.equal(env.HARBORLINE_GATE_COVERAGE, '1')
+  assert.equal(env.GITHUB_RUN_ID, '9002')
+  assert.equal(Object.hasOwn(env, 'GH_TOKEN'), false)
+  assert.equal(Object.hasOwn(env, 'HARBORLINE_ORCHESTRATION_REVISION'), false)
+  assert.throws(() => phase4WorkerEnvironment({HARBORLINE_UNHANDLED_SETTING: 'fixture'}), /unhandled/)
+})
+
 // Host conformance is a separate entry point: worker selftests never receive the host Docker socket.
 // node tooling/tests/phase4-execution-boundary.test.mjs --runtime-conformance --worker-image=sha256:...
 if (process.argv.includes('--runtime-conformance')) test('real worker reads fixed input, owns output and completes before output is accepted', async t => {
@@ -145,13 +159,14 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
     'commit', '-m', 'fixed source fixture')
   const revision = git(source, 'rev-parse', 'HEAD'), testedTree = git(root, 'write-tree')
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source, revision,
-    inventory: {files: [], testedTree}, env: {}})
+    inventory: {files: [], testedTree}, env: {HARBORLINE_CI_GALLERY: '1',
+      HARBORLINE_SHARED_SCHEDULE: 'exclusive-tail', HARBORLINE_GATE_COVERAGE: '1'}})
   t.after(() => worker.close())
   const results = [], reports = new Map()
   const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports,
     executionBoundary: worker, revision: null, env: {}})
   run('fixture-producer', process.execPath, ['-e',
-    "require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
+    "if(process.env.HARBORLINE_CI_GALLERY!=='1'||process.env.HARBORLINE_SHARED_SCHEDULE!=='exclusive-tail'||process.env.HARBORLINE_GATE_COVERAGE!=='1')throw Error('configuration differs');require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   run('fixture-consumer', process.execPath, ['-e',
     "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor changed');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'fixture input A\n')
