@@ -111,7 +111,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
                 var owner = traversal.Direction == "forward" ? source : head(new(document.Key.Tenant, DefinitionKind.Records, traversal.ReferringType!));
                 var fields = owner is null ? [] : ReadRecordType(owner).Fields;
                 var reference = fields.FirstOrDefault(field => StringComparer.Ordinal.Equals(field.FieldKey, traversal.Field))?.Reference;
-                if (reference is null || (traversal.Direction == "forward" && RecordReferenceEligibility.TargetKinds(reference) != 1) || (traversal.Direction == "backward" &&
+                if (reference is null || (traversal.Direction == "forward" && (!string.IsNullOrWhiteSpace(reference.TargetTraitId) || RecordReferenceEligibility.TargetKinds(reference) != 1)) || (traversal.Direction == "backward" &&
                     (reference.TargetTypeId is null || reference.RequiredTraitId is not null ||
                      !RecordReferenceEligibility.Admits(reference, definition.Source.RecordType!, null, null))))
                     throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.traversal_invalid", $"/traversals/{index}/field")]);

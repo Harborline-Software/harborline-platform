@@ -139,6 +139,9 @@ public sealed class RecordSetMalformedClosureTests
     [InlineData("\"target_type_id\":\"pump\"", true)]
     [InlineData("", false)]
     [InlineData("\"target_type_id\":\"pump\",\"target_class_id\":\"cls\"", false)]
+    [InlineData("\"target_trait_id\":\"eam.locatable\"", false)]
+    [InlineData("\"target_trait_id\":\"eam.locatable\",\"target_type_id\":\"pump\"", false)]
+    [InlineData("\"target_trait_id\":\"eam.locatable\",\"target_class_id\":\"cls\"", false)]
     public void ADR0208_Decision5_ForwardTraversalRequiresExactlyOneReferenceTarget(string target, bool admitted)
     {
         var body = "{\"envelope\":{\"tenant\":\"a\",\"section\":\"s\"},\"name\":\"Orders\",\"record_type_id\":\"orders\",\"fields\":[{\"field_key\":\"link\",\"display_name\":\"Link\",\"reference\":{" + target + "}}]}";
