@@ -59,4 +59,19 @@ public sealed class RecordSetPinTests
         Assert.Contains(typeof(RecordSetPin).GetProperties(), p => p.Name == "Version");
         Assert.Contains(typeof(RecordSetPin).GetProperties(), p => p.Name == "Digest");
     }
-}
+    private sealed class TestConsumer(RecordSetResolver resolver)
+    {
+        public async Task PublishAsync(RecordSetPin pin) => _ = await resolver.ResolveAsync("a", pin);
+    }
+
+    [Fact]
+    public async Task ADR0210_Decision2_rules_ck_22_records_ck_41_ConsumerPublicationAdmitsOnlyExactPin()
+    {
+        var (store, revision) = await Setup();
+        var consumer = new TestConsumer(new RecordSetResolver(store));
+        var pin = new RecordSetPin("set", "1.0.0", CatalogueFieldSource.DigestOf(revision));
+        await consumer.PublishAsync(pin);
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(() => consumer.PublishAsync(pin with { Digest = "sha256:stale" }));
+        Assert.Contains(error.Refusals, refusal => refusal.Code == "record_set.pin_digest_mismatch");
+    }}
+
