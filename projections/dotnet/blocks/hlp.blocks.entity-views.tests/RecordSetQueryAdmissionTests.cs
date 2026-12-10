@@ -99,7 +99,14 @@ public sealed class RecordSetQueryAdmissionTests
         Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
         Assert.Empty(result.Refusals);
     }
+    [Fact]
+    public async Task ADR0208_Decision5_BackwardReferenceTargetingAnotherTypeRefuses()
+    {
+        var store = Store(); PublishReference(store, "referrer", "other");
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("orders"), [], [new("backward", "link", "referrer")], []), "1.0.0", 0, "draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.traversal_invalid" && r.Pointer == "/traversals/0/field");
+    }
+
 }
-
-
-
