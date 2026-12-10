@@ -174,7 +174,8 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
     stdio: ['ignore', 'pipe', 'pipe']}).trim()
   git(root, 'init', '-b', 'main')
   put(root, 'input.txt', 'fixture input A\n')
-  put(root, 'Directory.Packages.props', '<Project />\n')
+  const centralPins = '<Project><ItemGroup><PackageVersion Include="Fixture.PropertyOnly" Version="$(FixtureVersion)" /></ItemGroup></Project>\n'
+  put(root, 'Directory.Packages.props', centralPins)
   put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
   put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
   put(root, 'fixture-selftest.test.mjs', `import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
@@ -244,7 +245,7 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
   assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
   const expected = {testedTree, revision,
     requiredStepIds: ['fixture-producer', 'fixture-consumer', 'tooling-selftests', 'ui-gate-model', 'catalog-final'],
-    nugetSetupInputs: {'Directory.Packages.props': digest('<Project />\n'),
+    nugetSetupInputs: {'Directory.Packages.props': digest(centralPins),
       'NuGet.Config': digest('<configuration><packageSources><clear /></packageSources></configuration>\n'),
       'global.json': digest('{"sdk":{"version":"11.0.100"}}\n')}}
   assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, expected))

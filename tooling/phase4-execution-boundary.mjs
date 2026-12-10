@@ -216,6 +216,9 @@ for row in source.iter('PackageVersion'):
     name, version = row.get('Include', ''), row.get('Version', '')
     if name.startswith('Harborline.'):
         continue
+    # The unchanged ledger checks literal pins; MSBuild property pins belong to ordinary project restore.
+    if re.fullmatch(r'\$\([A-Za-z_][A-Za-z0-9_]*\)', version):
+        continue
     if not re.fullmatch(r'[A-Za-z0-9_.-]+', name) or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', version) or name.lower() in seen:
         raise RuntimeError('NuGet setup requires unique exact central pins')
     seen.add(name.lower())
