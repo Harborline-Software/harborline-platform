@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Harborline.Foundation.Definitions;
@@ -38,6 +39,31 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         Assert.Equal("2.1.0", Assert.Single(tuples, tuple => tuple.Id == "platform.navigation.workshop").Version);
         Assert.Equal("03fb6f1b7511ed05758f2620c2f360619e59e60d744ec1160078cd46aad9a87f", catalogue.SnapshotId());
         Assert.Equal(63, (await catalogue.ReadInstalledStateAsync()).Records.Count);
+    }
+
+    [Fact]
+    public async Task T615_ADR0214_platform_package_ck_1_to_ck_14_installed_definitions_and_receipt_items()
+    {
+        var manifest = PlatformPackageSeed.Manifest;
+        var catalogue = await Install(manifest);
+        var definitions = manifest.Items.Where(item => !Enumerable.Range(1, 14).Any(n => item.Id == $"platform-package-ck-{n}"));
+        var expectedIds = definitions.Select(item =>
+        {
+            using var json = JsonDocument.Parse(item.Content.Payload);
+            return item.Id == PlatformPackageSeed.ReleasedNavigationIdentity
+                ? ReleasedNavigationDefinitionJson.Deserialize(item.Content.Payload.Span).Identity
+                : json.RootElement.GetProperty("definitionKey").GetString()!;
+        }).Order(StringComparer.Ordinal).ToArray();
+        var tuples = catalogue.SnapshotDefinitions();
+        Assert.Equal(expectedIds, tuples.Select(tuple => tuple.Id).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(tuples, tuple => Enumerable.Range(1, 14).Any(n => tuple.Id == $"platform-package-ck-{n}"));
+        var artifact = PublishedArtifact.FromExport(PlatformPackageExporter.Export(manifest));
+        var (receipt, refusal) = InstallReceiptDocument.Parse(await InstallReceiptWriter.WriteAsync(artifact, catalogue));
+        Assert.Null(refusal);
+        Assert.NotNull(receipt);
+        Assert.Equal(manifest.Items.Count, receipt.Records.Count);
+        foreach (var item in manifest.Items)
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(item.Content.Payload.Span)), Assert.Single(receipt.Records, record => record.Id == item.Id).Digest);
     }
 
     [Theory]
