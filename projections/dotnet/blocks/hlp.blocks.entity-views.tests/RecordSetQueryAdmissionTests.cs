@@ -86,10 +86,17 @@ public sealed class RecordSetQueryAdmissionTests
         var store = Store(); PublishReference(store, "referrer", "orders");
         var source = await store.ResolvePublishedAsync(new(new("tenant-a", DefinitionKind.Records, "referrer"), "1.0.0"));
         var body = RecordSetDefinitionJson.Serialize(new("tenant-a", "set", "Set", new("referrer"), [new("link")], [new("forward", "link")], [new("link", ViewSortDirection.Ascending)]));
-        var entry = new RecordSetInstallEntry("set", "1.0.0", body);
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        var setKey = RecordSetDefinitionCatalogue.KeyOf("tenant-a", "set");
+        await store.SaveDraftAsync(new(setKey, "1.0.0", "1.0.0", body), 0, "set-draft");
+        var published = await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "set-publish");
+        var entry = Assert.Single(RecordSetDefinitionExporter.Export([published]));
+        Assert.Equal(body, entry.Entry.BodyJson);
         var digest = "sha256:" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(body)));
-        var result = RecordSetInstallAdmission.Check("tenant-a", [new("set", "1.0.0", digest)], [entry], [source!]);
+        Assert.Equal(digest, CatalogueFieldSource.DigestOf(published));
+        var result = RecordSetInstallAdmission.Check("tenant-a", [entry.Pin], [entry.Entry], [source!]);
         Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
         Assert.Empty(result.Refusals);
     }
 }
+
