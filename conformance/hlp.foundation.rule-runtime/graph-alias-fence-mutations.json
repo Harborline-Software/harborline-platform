@@ -1,0 +1,78 @@
+{
+  "ticket": "T-1270",
+  "baselineMerge": "6a7f8a180d8c2295b33e7514f32626f35b65d76c",
+  "restoredSourceHashes": {
+    "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts": "cb26c1cf74de476e5f30b8c5a55798ecb5b93b69b0fcd0ffe7a43fbb93d869f0",
+    "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs": "8b2cfa13cc7873a9dabc3da3ae0cbfd0f9c71997dd2e974a0ebe2a7d9a4e780f",
+    "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs": "1022da485e4923b5bc367e983095eb7a1db4fa853927320710702e4113b13d6a",
+    "conformance/hlp.foundation.rule-runtime/graph-alias-fence.json": "9de9d0f99652aa3670b314a06dbd796850ce45708e817477c0a6f098a3dba8ee"
+  },
+  "mutants": [
+    {
+      "tier": "typescript",
+      "id": "field-alias",
+      "files": [
+        "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts"
+      ],
+      "mutation": "In both Forms resolvers, apply the dotted-name rejection to non-field paths only, allowing the other direction through.",
+      "killingTests": [
+        "field-var",
+        "field-missing"
+      ],
+      "test": "graph-alias-fence.test.ts",
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log at control 580ae1a67216dc54a591786ff78ec15ee13902a4, transcribed in graph-alias-fence.json",
+      "mutantResult": "2 failed, 5 passed; exit 1",
+      "restoration": "source restored to hashes in restoredSourceHashes"
+    },
+    {
+      "tier": "typescript",
+      "id": "context-alias",
+      "files": [
+        "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts"
+      ],
+      "mutation": "In both Forms resolvers, apply the dotted-name rejection to field-prefixed paths only, allowing the other direction through.",
+      "killingTests": [
+        "candidate-var",
+        "candidate-missing"
+      ],
+      "test": "graph-alias-fence.test.ts",
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log at control 580ae1a67216dc54a591786ff78ec15ee13902a4, transcribed in graph-alias-fence.json",
+      "mutantResult": "2 failed, 5 passed; exit 1",
+      "restoration": "source restored to hashes in restoredSourceHashes"
+    },
+    {
+      "tier": "dotnet",
+      "id": "field-alias",
+      "files": [
+        "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs",
+        "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs"
+      ],
+      "mutation": "In both Forms resolvers, apply the dotted-name rejection to non-field paths only, allowing the other direction through.",
+      "killingTests": [
+        "field-var",
+        "field-missing"
+      ],
+      "test": "GraphAliasFenceTests.Forms_graph_keeps_dotted_aliases_unavailable",
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log at control 580ae1a67216dc54a591786ff78ec15ee13902a4, transcribed in graph-alias-fence.json",
+      "mutantResult": "2 failed, 5 passed; exit 1",
+      "restoration": "source restored to hashes in restoredSourceHashes"
+    },
+    {
+      "tier": "dotnet",
+      "id": "context-alias",
+      "files": [
+        "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs",
+        "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs"
+      ],
+      "mutation": "In both Forms resolvers, apply the dotted-name rejection to field-prefixed paths only, allowing the other direction through.",
+      "killingTests": [
+        "candidate-var",
+        "candidate-missing"
+      ],
+      "test": "GraphAliasFenceTests.Forms_graph_keeps_dotted_aliases_unavailable",
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log at control 580ae1a67216dc54a591786ff78ec15ee13902a4, transcribed in graph-alias-fence.json",
+      "mutantResult": "2 failed, 5 passed; exit 1",
+      "restoration": "source restored to hashes in restoredSourceHashes"
+    }
+  ]
+}

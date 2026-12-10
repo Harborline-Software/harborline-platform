@@ -872,6 +872,7 @@ public sealed class FormRuleGraph : IFormRuleGraph
                 return _run.Resolve(_owner, _plan, rowKey, () => _fallback.ResolveVar(path));
             }
             var name = path.StartsWith("field.", StringComparison.Ordinal) ? path["field.".Length..] : path;
+            if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);
             var key = CellAddress.Field(name).Key;
             return _run.Resolve(_owner, _plan, key, () => _fallback.ResolveVar(path));
         }
