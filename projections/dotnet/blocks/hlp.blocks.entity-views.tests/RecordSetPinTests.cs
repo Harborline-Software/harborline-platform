@@ -31,8 +31,8 @@ public sealed class RecordSetPinTests
         var resolver = new RecordSetResolver(store);
         var value = await resolver.ResolveAsync("a", null, new("set", "1.0.0", CatalogueFieldSource.DigestOf(revision)));
         Assert.Equal(limit, value.ResultLimit);
-        Assert.Equal(allow, value.AllowOrderOverride);
-        Assert.Equal(allow ?? false, value.AllowOrderOverride ?? false);
+
+        Assert.Equal(allow ?? false, value.AllowOrderOverride);
     }
 
     [Theory]
@@ -104,6 +104,7 @@ public sealed class RecordSetPinTests
         Assert.NotEqual(unpackaged.Digest, packaged.Digest);
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(packaged.Document.BodyJson))), packaged.Digest);
     }}
+
 
 
 
