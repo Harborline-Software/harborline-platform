@@ -20,7 +20,7 @@
     "This module has no reader-facing response, receipt store, deletion or expiration operation (ADR-0211 decision 10).",
     "Seed body digest hashes RFC 8785 canonical UTF-8 of the body alone, including finite IEEE 754 numbers; no structural reference is dereferenced.",
     "The closure encoder rejects malformed tuple fields and bodies deeper than 64 containers; the seed-sha256 version prefix must match the canonical body digest.",
-    "TypeScript accepts parsed JavaScript values; callers must reject duplicate JSON member names before parsing, since JavaScript objects cannot retain them."
+    "TypeScript accepts parsed JavaScript values; callers must decode UTF-8 fatally and reject a BOM and duplicate JSON member names before parsing, since JavaScript objects cannot retain them."
   ],
   "notScope": [
     "reader responses",

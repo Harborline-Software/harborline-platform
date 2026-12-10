@@ -40,7 +40,7 @@ export async function digestCatalogueSnapshot(tuples: readonly CatalogueSnapshot
 }
 
 // This API receives JavaScript values: duplicate names cannot survive object construction or JSON.parse.
-// Callers parsing untrusted JSON must reject duplicate members before constructing the object.
+// Callers must decode UTF-8 fatally and reject a BOM and duplicate members before parsing.
 function canonicalBody(value: unknown, depth = 0): string {
   if (value !== null && typeof value === 'object' && depth >= 64) throw new TypeError('catalogue-snapshot-body-too-deep')
   if (value === null || typeof value === 'boolean') return JSON.stringify(value)

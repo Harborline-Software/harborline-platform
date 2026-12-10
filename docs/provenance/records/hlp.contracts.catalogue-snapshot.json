@@ -8,10 +8,10 @@
     "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json": "d9a81ca0ff1072b51e5ae443942fbda964101630f94a3e83d935a0ef59d2b5dc",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "8757cd4b4c576fae98a871a1e2c6363125a65a22fe15e807b4774bb92276f89a",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/ActivationReceipt.cs": "8018e4852cb72a4ca4a2a724512d600e945d5a2be911e39556f716fc9e9cba92",
-    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "b5f6b5d2abb3f2ef1c1122d15a7df8bc2ec8aec594936a2a9bc60437086e9614",
-    "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "7b681df3be7951a99db7a00013b1dd05be47384d7bd108c9e018a0ae885ddc37",
+    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "c16454a0b4de2d27ddfeec1b8d813232796e041b11a2868fef9dfb7dc3750e87",
+    "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "4284c6f4b43f38363f8144a0f17541d4d6de55469e38a83de3ede773ed5d6f44",
     "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "7c6964bfb9668d87d633add7c0a189c972e18467cebaea1c54c164e157a78cfd",
-    "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "5db2b4c3a7fa949c85dd07516cf0030490746810c774b64abcc1c0db4ca9d6bb",
+    "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "2eaa47d94f07793d99d6e5f614ffb4823df6f103166bf5ee4ffb6aa3593a438d",
     "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json": "de70a11db3a58673c54abbcf3bca4d91872df91afe956b39400e9824ab70c247"
   },
   "nextGate": "Install receipt integration, host retention and reader confidentiality."

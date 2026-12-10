@@ -88,6 +88,7 @@ public sealed class CatalogueSnapshotTests
 
     [Theory]
     [InlineData("{\"a\":1,\"a\":2}")]
+    [InlineData("{\"a\":1,\"\\u0061\":2}")]
     [InlineData("{\"nested\":{\"a\":1,\"a\":2}}")]
     public void T615_views_eng_18_duplicate_json_members_are_refused(string bodyJson)
     {
