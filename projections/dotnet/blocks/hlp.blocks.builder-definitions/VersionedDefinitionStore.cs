@@ -371,7 +371,10 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
             .Select(revision => (DefinitionSemanticVersion.Parse(revision.Document.Version), revision));
 
     // The highest published semantic version of a key; the caller holds the gate.
-    private DefinitionRevision? Head(DefinitionKey key) => _revisions.Values
+    private DefinitionRevision? Head(DefinitionKey key) => SelectPublishedHead(_revisions.Values, key);
+
+    /// <summary>Selects the same semantic-version head used by the store from published revisions.</summary>
+    public static DefinitionRevision? SelectPublishedHead(IEnumerable<DefinitionRevision> revisions, DefinitionKey key) => revisions
         .Where(revision => revision.Document.Key == key && revision.Status == DefinitionStatus.Published)
         .OrderByDescending(revision => DefinitionSemanticVersion.Parse(revision.Document.Version))
         .FirstOrDefault();
@@ -537,3 +540,4 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         => new(stage, [new(code, pointer)]);
     private sealed record Replay(long ExpectedRevision, string Signature, DefinitionRevision Result, string? PublicationVersionId);
 }
+

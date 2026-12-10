@@ -24,7 +24,7 @@ public static class RecordSetInstallAdmission
         ArgumentNullException.ThrowIfNull(sourceClosure);
         var refusals = new List<DefinitionRefusal>();
         DefinitionRevision? Resolve(DefinitionBinding binding) => sourceClosure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == binding.Key && r.Document.VersionId == binding.VersionId);
-        DefinitionRevision? Head(DefinitionKey key) => sourceClosure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == key);
+        DefinitionRevision? Head(DefinitionKey key) => InMemoryVersionedDefinitionStore.SelectPublishedHead(sourceClosure, key);
         foreach (var entry in entries)
         {
             var document = new DefinitionDocument(new(tenant, DefinitionKind.RecordSets, entry.Id), entry.Version, entry.Version, entry.BodyJson);
@@ -50,4 +50,5 @@ public static class RecordSetInstallAdmission
         return new(DefinitionAdmissionPhase.Install, refusals);
     }
 }
+
 

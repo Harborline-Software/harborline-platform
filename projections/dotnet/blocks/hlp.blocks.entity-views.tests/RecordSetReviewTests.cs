@@ -23,5 +23,18 @@ public sealed class RecordSetReviewTests
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await Store().SaveDraftAsync(document, 0, "draft"));
         Assert.Contains(error.Refusals, r => r.Code == "record_set.body_invalid");
     }
-}
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADR0210_Decision2_InstallUsesSemanticHeadRegardlessOfClosureOrder(bool reverse)
+    {
+        var key = new DefinitionKey("a", DefinitionKind.Records, "orders");
+        string Body(bool legacy) => System.Text.Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(new(new("a", "operations", new(1, 0)), "orders", "orders", legacy ? [new("legacy", "Legacy")] : [])));
+        var old = new DefinitionRevision(new(key, "1.0.0", "1.0.0", Body(true)), 1, DefinitionStatus.Published, "old");
+        var current = new DefinitionRevision(new(key, "2.0.0", "2.0.0", Body(false)), 2, DefinitionStatus.Published, "current");
+        var entry = new RecordSetInstallEntry("set", "1.0.0", RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [new("legacy")], [], [])));
+        var result = RecordSetInstallAdmission.Check("a", [], [entry], reverse ? [current, old] : [old, current]);
+        Assert.Contains(result.Refusals, r => r.Code == ViewDefinitionCodes.FieldUnknown && r.Pointer == "/projection/0/field");
+    }
 
+}
