@@ -210,6 +210,27 @@ public sealed class InstallReceiptTests
         Assert.Equal("activation-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(resigned)).RefusalCode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task T615_views_eng_18_resigned_activation_tenant_or_closure_must_match_installed_state(bool editTenant)
+    {
+        var manifest = PlatformPackageSeed.Manifest;
+        var node = new InstalledPlatformCatalogue("tenant-a", "operation-a");
+        Assert.True((await PlatformPackageReplayer.ReplayAsync(manifest, node)).Succeeded);
+        var published = PublishedOf(manifest);
+        var original = await InstallReceiptWriter.WriteAsync(published, node);
+        var (receipt, refusal) = InstallReceiptDocument.Parse(original);
+        Assert.Null(refusal);
+        var activation = receipt!.Activation!;
+        var edited = editTenant ? activation with { Tenant = "tenant-b" } : activation with { ClosureDigest = new string('0', 64) };
+        var resigned = InstallReceiptDocument.Export(receipt with { Activation = edited });
+        Assert.Null(InstallReceiptDocument.Parse(resigned).RefusalCode);
+        var check = await InstallReceiptChecker.CheckAsync(resigned, published, node, new SealedTypeCorpus([], []));
+        Assert.Equal("install-receipt-activation-mismatch", check.RefusalCode);
+        Assert.Equal("activation", check.Field);
+    }
+
     [Fact]
     public async Task T615_views_eng_18_parameterless_install_receipt_has_no_activation()
     {
