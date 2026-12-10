@@ -90,8 +90,19 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     [InlineData("platform-package-ck-6")]
     public async Task T615_ADR0214_decision1_acceptance4_structural_payload_does_not_move_closure(string id)
     {
-        var first = await Install(PlatformPackageSeed.Manifest);
-        var changed = await Install(Modify(id, root => root["packagingOnly"] = "changed"));
+        var original = PlatformPackageSeed.Manifest;
+        var repackaged = Modify(id, root => root["packagingOnly"] = "changed");
+        var first = await Install(original);
+        var changed = await Install(repackaged);
+        var firstArtifact = PublishedArtifact.FromExport(PlatformPackageExporter.Export(original));
+        var changedArtifact = PublishedArtifact.FromExport(PlatformPackageExporter.Export(repackaged));
+        var (firstReceipt, firstRefusal) = InstallReceiptDocument.Parse(await InstallReceiptWriter.WriteAsync(firstArtifact, first));
+        var (changedReceipt, changedRefusal) = InstallReceiptDocument.Parse(await InstallReceiptWriter.WriteAsync(changedArtifact, changed));
+        Assert.Null(firstRefusal);
+        Assert.Null(changedRefusal);
+        Assert.NotNull(firstReceipt);
+        Assert.NotNull(changedReceipt);
+        Assert.NotEqual(firstReceipt.Artifact.Digest, changedReceipt.Artifact.Digest);
         Assert.Equal(first.SnapshotId(), changed.SnapshotId());
     }
 
