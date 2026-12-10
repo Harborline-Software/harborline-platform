@@ -3,7 +3,7 @@
   "module": {
     "interface": {
       "path": "specs/modules/blocks/hlp.blocks.entity-views/interface.yaml",
-      "revision": 18
+      "revision": 19
     },
     "moduleKind": "runtime",
     "presentation": {

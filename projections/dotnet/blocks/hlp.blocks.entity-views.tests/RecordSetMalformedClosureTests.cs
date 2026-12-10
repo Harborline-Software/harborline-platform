@@ -134,4 +134,18 @@ public sealed class RecordSetMalformedClosureTests
         Assert.Contains(report.Refusals, x => x.Code == (traversal ? "record_set.traversal_invalid" : "record_set.source_body_invalid"));
     }
 
+    [Theory]
+    [InlineData("\"target_class_id\":\"cls\"", true)]
+    [InlineData("\"target_type_id\":\"pump\"", true)]
+    [InlineData("", false)]
+    [InlineData("\"target_type_id\":\"pump\",\"target_class_id\":\"cls\"", false)]
+    public void ADR0208_Decision5_ForwardTraversalRequiresExactlyOneReferenceTarget(string target, bool admitted)
+    {
+        var body = "{\"envelope\":{\"tenant\":\"a\",\"section\":\"s\"},\"name\":\"Orders\",\"record_type_id\":\"orders\",\"fields\":[{\"field_key\":\"link\",\"display_name\":\"Link\",\"reference\":{" + target + "}}]}";
+        var entry = new RecordSetInstallEntry("set", "1.0.0", RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [new("forward", "link")], [])));
+        var report = RecordSetInstallAdmission.Check("a", [], [entry], [Record("orders", body)]);
+        if (admitted) Assert.Empty(report.Refusals);
+        else Assert.Contains(report.Refusals, r => r.Code == "record_set.traversal_invalid");
+    }
+
 }

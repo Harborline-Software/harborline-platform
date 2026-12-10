@@ -105,13 +105,15 @@ public sealed class RecordSetReviewTests
         Assert.Contains(result.Refusals, r => r.Code == "record_set.shipped_entry_conflict" && r.Target == "entry:1:set@1.0.0");
     }
 
-    [Fact]
-    public void ADR0210_Decision2_InstallRefusesDifferingDuplicateEntriesWithoutPins()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADR0210_Decision2_InstallRefusesDifferingDuplicateEntriesWithoutPins(bool reverse)
     {
         var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));
         var entry = new RecordSetInstallEntry("set", "1.0.0", body);
         var other = entry with { BodyJson = body.Replace("\"name\":\"Set\"", "\"name\":\"Other\"", StringComparison.Ordinal) };
-        var result = RecordSetInstallAdmission.Check("a", [], [entry, other], []);
+        var result = RecordSetInstallAdmission.Check("a", [], reverse ? [other, entry] : [entry, other], []);
         Assert.Contains(result.Refusals, r => r.Code == "record_set.shipped_entry_conflict" && r.Target == "entry:1:set@1.0.0");
     }
 

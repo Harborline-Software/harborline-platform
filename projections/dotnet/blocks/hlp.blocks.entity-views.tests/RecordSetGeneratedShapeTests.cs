@@ -13,7 +13,7 @@ public sealed class RecordSetGeneratedShapeTests
     private const string Record = """{"envelope":{"tenant":"a","section":"s","contract":{"major":1,"minor":0},"requires":[{"capability":"pkg@1"}]},"name":"Pump","record_type_id":"pump","fields":[{"field_key":"title","display_name":"Title"}],"traits":[{"trait_id":"eam.locatable","version":"1.0.0","slot_bindings":[]}]}""";
     private const string Trait = """{"envelope":{"tenant":"a","section":"eam","contract":{"major":1,"minor":0},"requires":[{"capability":"pkg@1"}]},"name":"Locatable","trait_id":"eam.locatable","slots":[{"slot_key":"location","constraints":{"required":false,"minimum_count":0,"read_role_ids":["reader"]},"required":false,"blocks_release":false}]}""";
     private static string Digest(string s) => "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
-    private static string Entry() => RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", Digest(Trait))), [new("location"), new("title", "pump")], [], [new("location", ViewSortDirection.Ascending)], ResultLimit: 10, AllowOrderOverride: false, PackageId: "pkg"));
+    private static string Entry(string? traitDigest = null) => RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", traitDigest ?? Digest(Trait))), [new("location"), new("title", "pump")], [], [new("location", ViewSortDirection.Ascending)], ResultLimit: 10, AllowOrderOverride: false, PackageId: "pkg"));
     private static DefinitionRevision Revision(DefinitionKind kind, string id, string body) => new(new(new("a", kind, id), "1.0.0", "1.0.0", body), 1, DefinitionStatus.Published, Digest(body)[7..]);
     private static IEnumerable<(string Path, string Variant, string Json)> Mutants(string body)
     {
@@ -43,14 +43,22 @@ public sealed class RecordSetGeneratedShapeTests
             if (item is JsonArray array) { array.Add((JsonNode?)null); yield return (path, "append-null", root.ToJsonString()); }
         }
     }
+    private static IEnumerable<(string Path, string Variant, string Json)> TraitUnusedBlankSlot(string body)
+    {
+        var root = JsonNode.Parse(body)!;
+        var slot = root["slots"]![0]!.DeepClone();
+        slot["slot_key"] = "";
+        root["slots"]!.AsArray().Add(slot);
+        yield return ("/slots/unused-slot-key", "blank", root.ToJsonString());
+    }
     [Fact]
     public async Task ADR0210_Decision2_GeneratedMalformedShapesRefuseOrMatchDocumentedLimits()
     {
         var entry = Entry(); var pinJson = JsonSerializer.Serialize(new RecordSetPin("set", "1.0.0", Digest(entry))); var failures = new List<string>(); var count = 0;
         foreach (var (kind, body) in new[] { ("entry", entry), ("record", Record), ("trait", Trait), ("pin", pinJson) })
-        foreach (var (path, variant, json) in Mutants(body))
+        foreach (var (path, variant, json) in Mutants(body).Concat(kind == "trait" ? TraitUnusedBlankSlot(body) : []))
         {
-            count++; var entryBody = kind == "entry" ? json : entry; var recordBody = kind == "record" ? json : Record; var traitBody = kind == "trait" ? json : Trait;
+            count++; var recordBody = kind == "record" ? json : Record; var traitBody = kind == "trait" ? json : Trait; var entryBody = kind == "entry" ? json : kind == "trait" ? Entry(Digest(traitBody)) : entry;
             var closure = new[] { Revision(DefinitionKind.Records, "pump", recordBody), Revision(DefinitionKind.Traits, "eam.locatable", traitBody) };
             RecordSetPin? pin = new("set", "1.0.0", Digest(entryBody));
             if (kind == "pin") { try { pin = JsonSerializer.Deserialize<RecordSetPin>(json); } catch (JsonException) { pin = null; } }
@@ -91,7 +99,7 @@ public sealed class RecordSetGeneratedShapeTests
             try { if (RecordSetInstallAdmission.Check("a", [host.Pin], [host.Entry], host.Closure).Refusals.Count == 0) failures.Add("host null was admitted"); }
             catch (Exception e) { failures.Add("host null threw " + e.GetType().Name); }
         }
-        Assert.Equal(508, count);
+        Assert.Equal(509, count);
         Assert.True(failures.Count == 0, $"{count} mutants, {failures.Count} failures:\n" + string.Join("\n", failures.Take(100)));
     }
     // Each row identifies a valid authored alternative or an ownership boundary described in the PR's known limits.
@@ -118,7 +126,23 @@ public sealed class RecordSetGeneratedShapeTests
         ("record", "/envelope/requires/0/capability", ["removed", "string"], "Records admission owns package requirements"),
         ("record", "/name", ["string"], "a different Record Type name is valid"),
         ("record", "/fields/0/display_name", ["string"], "a different field name is valid"),
-        ("record", "/traits/0/slot_bindings", ["removed", "array"], "Records admission owns slot binding validation")
+        ("record", "/traits/0/slot_bindings", ["removed", "array"], "Records admission owns slot binding validation"),
+        ("trait", "/envelope", ["object"], "Trait admission owns envelope validation"),
+        ("trait", "/envelope/tenant", ["removed", "string"], "Trait admission owns envelope identity"),
+        ("trait", "/envelope/section", ["removed", "string"], "Trait admission owns envelope identity"),
+        ("trait", "/envelope/contract", ["removed", "null", "object"], "Trait admission owns contract validation"),
+        ("trait", "/envelope/contract/major", ["removed", "number"], "Trait admission owns contract validation"),
+        ("trait", "/envelope/contract/minor", ["removed", "number"], "Trait admission owns contract validation"),
+        ("trait", "/envelope/requires", ["removed", "null", "array"], "Trait admission owns package requirements"),
+        ("trait", "/envelope/requires/0", ["removed", "object"], "Trait admission owns package requirements"),
+        ("trait", "/envelope/requires/0/capability", ["removed", "string"], "Trait admission owns package requirements"),
+        ("trait", "/name", ["string"], "a different Trait name is valid"),
+        ("trait", "/slots/0/constraints/required", ["removed", "boolean"], "Trait admission owns constraint defaults"),
+        ("trait", "/slots/0/constraints/minimum_count", ["removed", "number"], "Trait admission owns constraint bounds"),
+        ("trait", "/slots/0/constraints/read_role_ids", ["array", "append-null"], "Trait admission owns role constraint elements"),
+        ("trait", "/slots/0/constraints/read_role_ids/0", ["removed", "null", "string"], "Trait admission owns role constraint elements"),
+        ("trait", "/slots/0/required", ["removed", "boolean"], "Trait admission owns slot required flags"),
+        ("trait", "/slots/0/blocks_release", ["removed", "boolean"], "Trait admission owns release flags")
     ];
     private static bool Allowed(string kind, string path, string variant) =>
         AllowList.Any(row => row.Kind == kind && row.Path == path && row.Variants.Contains(variant, StringComparer.Ordinal));
