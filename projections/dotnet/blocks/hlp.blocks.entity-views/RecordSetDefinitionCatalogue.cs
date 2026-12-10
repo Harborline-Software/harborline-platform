@@ -62,7 +62,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         if (definition.ResultLimit is <= 0)
             return [new("record_set.result_limit_invalid", "/resultLimit")];
         if ((definition.Source.Trait is null && definition.Projection.Any(projection => projection.RecordType is not null))
-            || (definition.Source.Trait is not null && definition.Traversals.Count != 0)
+            || (definition.Source.Trait is not null && definition.Traversals.Any(t => t.Direction == "forward"))
             || definition.Traversals.Any(t => (t.Direction != "forward" && t.Direction != "backward")
                 || (t.Direction == "forward" && t.ReferringType is not null)
                 || (t.Direction == "backward" && string.IsNullOrWhiteSpace(t.ReferringType))))
@@ -101,6 +101,19 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         else
         {
             var trait = definition.Source.Trait;
+            for (var index = 0; index < definition.Traversals.Count; index++)
+            {
+                var traversal = definition.Traversals[index];
+                var referring = head(new(document.Key.Tenant, DefinitionKind.Records, traversal.ReferringType!));
+                var fields = referring is null ? [] : RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(referring.Document.BodyJson)).Fields;
+                var reference = fields.FirstOrDefault(field => StringComparer.Ordinal.Equals(field.FieldKey, traversal.Field))?.Reference;
+                var target = reference?.TargetTypeId is { } targetId ? head(new(document.Key.Tenant, DefinitionKind.Records, targetId)) : null;
+                var member = target is null ? null : RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(target.Document.BodyJson));
+                if (reference is null || member is null || reference.RequiredTraitId is not null ||
+                    !RecordReferenceEligibility.Admits(reference, member.RecordTypeId, null, null) ||
+                    !RecordReferenceEligibility.DeclaresExact(member.Traits, trait.Id, trait.Version, trait.Digest, (_, _) => trait.Digest))
+                    throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.traversal_invalid", $"/traversals/{index}/field")]);
+            }
             for (var index = 0; index < definition.Projection.Count; index++)
             {
                 var projection = definition.Projection[index];
@@ -143,3 +156,5 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>The namespace key for one record set.</summary>
     public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
 }
+
+
