@@ -114,10 +114,11 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     }
 
     [Theory]
+    [InlineData(null)]
     [InlineData("UnknownKind")]
     [InlineData("Records")]
     [InlineData("16")]
-    public async Task T615_views_eng_18_ADR0213_decision5_acceptance3_unknown_definition_kind_refuses_without_enum_ordinal_passthrough_or_drop(string kind)
+    public async Task T615_views_eng_18_ADR0213_decision5_acceptance3_kills_enum_name_and_ordinal_fallback_and_unknown_drop(string? kind)
     {
         var catalogue = await Install(Modify("platform.role.administrator", root => root["contentKind"] = kind));
         Assert.Equal("catalogue-snapshot-unknown-kind", Assert.Throws<InvalidOperationException>(() => catalogue.SnapshotId()).Message);
