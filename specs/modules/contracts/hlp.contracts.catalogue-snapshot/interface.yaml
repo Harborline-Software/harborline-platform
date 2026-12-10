@@ -9,13 +9,16 @@
     "CatalogueSnapshotTuple",
     "CatalogueSnapshotEncoding",
     "ActivationReceipt",
-    "ActivationReceiptDocument"
+    "ActivationReceiptDocument",
+    "encodeCatalogueSnapshot",
+    "digestCatalogueSnapshot",
+    "catalogueSnapshotDefinition"
   ],
   "invariants": [
     "The closure digest and activation receipts are confidential to readers unless separately authorized (ADR-0211 decision 9; ADR-0212 decisions 5 and 6).",
     "The activation receipt identifies the operation, tenant, operation identity and resulting closure digest and refuses edits.",
     "This module has no reader-facing response, receipt store, deletion or expiration operation (ADR-0211 decision 10).",
-    "Seed body digest hashes RFC 8785 canonical UTF-8 of the body alone. Non-integer or out-of-safe-range numbers refuse with catalogue-snapshot-unsupported-number; no structural reference is dereferenced."
+    "Seed body digest hashes RFC 8785 canonical UTF-8 of the body alone, including finite IEEE 754 numbers; no structural reference is dereferenced."
   ],
   "notScope": [
     "reader responses",
@@ -27,5 +30,10 @@
     "typescript": "implementation contributed to @harborline-software/contracts",
     "dotnet": "implementation contributed to Harborline.Contracts"
   },
-  "fixture": "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json"
+  "fixture": "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json",
+  "fixtures": [
+    "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json",
+    "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json",
+    "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json"
+  ]
 }
