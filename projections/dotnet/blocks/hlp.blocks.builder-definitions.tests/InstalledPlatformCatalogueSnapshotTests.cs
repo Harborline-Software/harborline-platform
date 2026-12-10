@@ -67,7 +67,19 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         var bad = Modify("platform.role.administrator", root => root["contentKind"] = "UnknownKind");
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await PlatformPackageReplayer.ReplayAsync(bad, node));
         Assert.Empty(node.Witness);
+        Assert.Null(typeof(InstalledPlatformCatalogue).GetField("activation", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(node));
         Assert.Throws<InvalidOperationException>(() => node.ReadInstalledStateAsync());
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_rejected_second_apply_writes_no_activation_receipt()
+    {
+        var node = new InstalledPlatformCatalogue("tenant-a", "operation-a");
+        Assert.True((await PlatformPackageReplayer.ReplayAsync(PlatformPackageSeed.Manifest, node)).Succeeded);
+        var receipt = (await node.ReadInstalledStateAsync()).Activation;
+        Assert.NotNull(receipt);
+        Assert.False((await PlatformPackageReplayer.ReplayAsync(PlatformPackageSeed.Manifest, node)).Succeeded);
+        Assert.Same(receipt, (await node.ReadInstalledStateAsync()).Activation);
     }
 
     [Theory]
