@@ -49,11 +49,14 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(63, fixtures.RootElement.GetArrayLength());
+        Assert.Equal(1988, fixtures.RootElement.GetArrayLength());
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
         {
             var expected = fixture.GetProperty("digest").GetString();
-            var body = fixture.GetProperty("body");
+            using var numericBody = fixture.TryGetProperty("bits", out var bits)
+                ? JsonDocument.Parse(JsonSerializer.Serialize(new { n = BitConverter.Int64BitsToDouble(unchecked((long)Convert.ToUInt64(bits.GetString(), 16))) }))
+                : null;
+            var body = numericBody?.RootElement ?? fixture.GetProperty("body");
             var seed = CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body);
             Assert.Equal(expected, seed.Digest);
             Assert.Equal("seed-sha256:" + expected, seed.Version);

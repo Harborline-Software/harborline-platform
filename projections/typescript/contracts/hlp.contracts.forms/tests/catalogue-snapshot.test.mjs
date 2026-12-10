@@ -19,10 +19,14 @@ for (const fixture of cases) {
 const bodies = JSON.parse(readFileSync(new URL('../../../../../conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json', import.meta.url), 'utf8'))
 for (const fixture of bodies) {
   test(`T-615 views-eng-18 ADR-0214 Q66 Q67 seed body ${fixture.name}`, async () => {
-    const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', fixture.body)
+    const bytes = new ArrayBuffer(8)
+    const view = new DataView(bytes)
+    if (fixture.bits) view.setBigUint64(0, BigInt('0x' + fixture.bits))
+    const body = fixture.bits ? { n: view.getFloat64(0) } : fixture.body
+    const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', body)
     assert.equal(tuple.digest, fixture.digest)
     assert.equal(tuple.version, 'seed-sha256:' + fixture.digest)
-    assert.equal((await catalogueSnapshotDefinition('FormDefinition', 'seed', fixture.body, 'publication-id')).version, 'publication-id')
+    assert.equal((await catalogueSnapshotDefinition('FormDefinition', 'seed', body, 'publication-id')).version, 'publication-id')
   })
 }
 test('T-615 views-eng-18 ADR-0214 Q66 Q67 acceptance5 shared repackaging and changed definition', async () => {
