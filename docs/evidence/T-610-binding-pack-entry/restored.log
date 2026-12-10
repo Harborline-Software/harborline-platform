@@ -1,0 +1,21 @@
+  Harborline.Foundation.Definitions -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.definitions/bin/Release/net10.0/Harborline.Foundation.Definitions.dll
+  Harborline.Contracts -> /workspace/t610-platform-prep/projections/dotnet/contracts/hlp.contracts.identities/bin/Release/net10.0/Harborline.Contracts.dll
+CSC : warning CA1014: Mark assemblies with CLSCompliant (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1014) [/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/Harborline.Foundation.Assistance.csproj]
+/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs(97,60): warning CA1720: Identifier 'Pointer' contains type name (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1720) [/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/Harborline.Foundation.Assistance.csproj]
+/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs(275,16): warning CA1822: Member 'ContentKind' does not access instance data and can be marked as static (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1822) [/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/Harborline.Foundation.Assistance.csproj]
+  Harborline.Foundation.Assistance -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/bin/Release/net10.0/Harborline.Foundation.Assistance.dll
+  Harborline.Foundation.Assistance.Tests -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/bin/Release/net11.0/Harborline.Foundation.Assistance.Tests.dll
+Test run for /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/bin/Release/net11.0/Harborline.Foundation.Assistance.Tests.dll (.NETCoreApp,Version=v11.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.10]   Discovering: Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.16]   Discovered:  Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.18]   Starting:    Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.28]   Finished:    Harborline.Foundation.Assistance.Tests
+  Passed pilot-ck-2: the exported binding retains its identity and canonical bytes through re-export [59 ms]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 0.6027 Seconds
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.
