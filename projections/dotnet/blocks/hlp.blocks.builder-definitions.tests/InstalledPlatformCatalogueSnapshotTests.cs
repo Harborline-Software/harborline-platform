@@ -125,12 +125,14 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         Assert.Equal("catalogue-snapshot-unknown-kind", Assert.Throws<InvalidOperationException>(() => catalogue.SnapshotId()).Message);
     }
 
-    [Fact]
-    public async Task T615_views_eng_18_structural_id_cannot_silently_discard_a_definition()
+    [Theory]
+    [InlineData("contentKind")]
+    [InlineData("definitionKey")]
+    public async Task T615_views_eng_18_structural_id_cannot_silently_discard_a_definition(string property)
     {
         var forged = Modify("platform-package-ck-5", root =>
         {
-            root.Clear(); root["contentKind"] = "FormDefinition"; root["definitionKey"] = "forged"; root["body"] = new JsonObject();
+            root.Clear(); root[property] = property == "contentKind" ? "FormDefinition" : "forged";
         });
         var catalogue = await Install(forged);
         Assert.Equal("catalogue-snapshot-structural-id-definition", Assert.Throws<InvalidOperationException>(() => catalogue.SnapshotId()).Message);
@@ -142,6 +144,18 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         var versionField = typeof(PlatformPackageSeed).GetField("ReleasedNavigationVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         Assert.NotNull(versionField);
         Assert.Equal("2.1.0", versionField.GetRawConstantValue());
+        // The seed inputs are compile-time constants: test their dependency in source as well as
+        // the installed tuple, because equal constants compile to indistinguishable IL.
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        string? seedSource = null;
+        while (directory is not null && seedSource is null)
+        {
+            var candidate = Path.Combine(directory.FullName, "projections", "dotnet", "blocks", "hlp.blocks.builder-definitions", "PlatformPackageSeed.cs");
+            if (File.Exists(candidate)) seedSource = File.ReadAllText(candidate);
+            directory = directory.Parent;
+        }
+        Assert.NotNull(seedSource);
+        Assert.Contains("new(ReleasedNavigationIdentity, ReleasedNavigationVersion, Workshop,", seedSource, StringComparison.Ordinal);
         var seed = PlatformPackageSeed.Manifest;
         const string revision = "2.2.0";
         var items = seed.Items.Select(item =>
@@ -155,6 +169,8 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         var bumped = new PlatformPackageManifest(seed.SchemaVersion, seed.PackageKey, revision, items) { CapabilityRequirements = seed.CapabilityRequirements };
         var first = await Install(seed);
         var second = await Install(bumped);
+        Assert.Equal("2.1.0", Assert.Single(first.SnapshotDefinitions(), tuple => tuple.Id == PlatformPackageSeed.ReleasedNavigationIdentity).Version);
+        Assert.Equal("2.1.0", Assert.Single(second.SnapshotDefinitions(), tuple => tuple.Id == PlatformPackageSeed.ReleasedNavigationIdentity).Version);
         Assert.Equal(first.SnapshotId(), second.SnapshotId());
         var navigation = Modify(PlatformPackageSeed.ReleasedNavigationIdentity, root => root["workspace"] = "platform.workspace.changed");
         Assert.NotEqual(first.SnapshotId(), (await Install(navigation)).SnapshotId());

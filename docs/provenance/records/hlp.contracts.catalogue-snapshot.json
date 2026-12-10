@@ -5,12 +5,12 @@
   "sourceState": "Closure encoding and activation receipt contract for T-615; seed body digests use the Q66 and Q67 rulings.",
   "contentHashes": {
     "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json": "150627dd1630b88af91ebd43627ba7db9cb3eb4fea86b893fcf1c73d31f12a89",
-    "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json": "b3712e546b40dbc47bd169c82c49a93f689407847777c348746ad0cfa34d3f2b",
-    "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "d3932f8e3188eff21e49006a1a1f77040a43f823e9cfae67517e302ace33fa3d",
+    "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json": "d9a81ca0ff1072b51e5ae443942fbda964101630f94a3e83d935a0ef59d2b5dc",
+    "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "6a5950658837cda082a10b50a8918cd3a271087ac176f52b5fd3c5dbf4254574",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/ActivationReceipt.cs": "8018e4852cb72a4ca4a2a724512d600e945d5a2be911e39556f716fc9e9cba92",
-    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "4717d8ed8da69e56b4ada13a3ce361f908ec418cf4111a88bd64d3f7cfbc86ed",
+    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "52a2b7cb39bff1df35c758c52e42a9687bc70377903842aeb6d4cc9ada661a0f",
     "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "7b681df3be7951a99db7a00013b1dd05be47384d7bd108c9e018a0ae885ddc37",
-    "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "19aa33f3fe4366c12f152653a6bdbe5258f41a2fd629f774bbb32f10b2a789b0",
+    "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "7c6964bfb9668d87d633add7c0a189c972e18467cebaea1c54c164e157a78cfd",
     "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "5db2b4c3a7fa949c85dd07516cf0030490746810c774b64abcc1c0db4ca9d6bb",
     "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json": "de70a11db3a58673c54abbcf3bca4d91872df91afe956b39400e9824ab70c247"
   },

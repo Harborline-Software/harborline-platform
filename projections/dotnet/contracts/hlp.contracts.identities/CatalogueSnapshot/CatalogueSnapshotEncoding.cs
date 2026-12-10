@@ -55,7 +55,10 @@ public static class CatalogueSnapshotEncoding
     /// <summary>Builds a tuple from a definition body and its optional published identity.</summary>
     public static CatalogueSnapshotTuple Definition(string kind, string id, JsonElement body, string? publishedVersion = null)
     {
-        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(CanonicalBody(body))));
+        string canonical;
+        try { canonical = CanonicalBody(body); }
+        catch (InvalidOperationException error) { throw new JsonException("catalogue-snapshot-invalid-string", error); }
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
         if (publishedVersion is not null && string.IsNullOrWhiteSpace(publishedVersion))
             throw new ArgumentException("catalogue-snapshot-invalid-version", nameof(publishedVersion));
         if (publishedVersion is not null && publishedVersion.StartsWith("seed-sha256:", StringComparison.Ordinal) && publishedVersion != "seed-sha256:" + digest)

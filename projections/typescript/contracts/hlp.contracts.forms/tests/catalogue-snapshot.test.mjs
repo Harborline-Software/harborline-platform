@@ -22,7 +22,7 @@ for (const fixture of bodies) {
     const bytes = new ArrayBuffer(8)
     const view = new DataView(bytes)
     if (fixture.bits) view.setBigUint64(0, BigInt('0x' + fixture.bits))
-    let body = fixture.bits ? { n: view.getFloat64(0) } : fixture.body
+    let body = fixture.rawJson ? JSON.parse(fixture.rawJson) : fixture.bits ? { n: view.getFloat64(0) } : fixture.body
     if (fixture.arrayDepth) { body = 0; for (let i = 0; i < fixture.arrayDepth; i++) body = [body] }
     if (fixture.refusal) { await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', body, fixture.publishedVersion), { message: fixture.refusal }); return }
     const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', body, fixture.publishedVersion)

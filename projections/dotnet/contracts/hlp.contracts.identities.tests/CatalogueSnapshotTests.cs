@@ -49,10 +49,12 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(1992, fixtures.RootElement.GetArrayLength());
+        Assert.Equal(1996, fixtures.RootElement.GetArrayLength());
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
         {
-            using var numericBody = fixture.TryGetProperty("bits", out var bits)
+            using var numericBody = fixture.TryGetProperty("rawJson", out var rawJson)
+                ? JsonDocument.Parse(rawJson.GetString()!)
+                : fixture.TryGetProperty("bits", out var bits)
                 ? JsonDocument.Parse(JsonSerializer.Serialize(new { n = BitConverter.Int64BitsToDouble(unchecked((long)Convert.ToUInt64(bits.GetString(), 16))) }))
                 : fixture.TryGetProperty("arrayDepth", out var depth)
                     ? JsonDocument.Parse(new string('[', depth.GetInt32()) + "0" + new string(']', depth.GetInt32()), new JsonDocumentOptions { MaxDepth = 100 })
@@ -73,6 +75,15 @@ public sealed class CatalogueSnapshotTests
             Assert.Equal("publication-id", CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body, "publication-id").Version);
         }
 
+    }
+
+    [Theory]
+    [InlineData("{\"a\":1,\"a\":2}")]
+    [InlineData("{\"nested\":{\"a\":1,\"a\":2}}")]
+    public void T615_views_eng_18_duplicate_json_members_are_refused(string bodyJson)
+    {
+        using var body = JsonDocument.Parse(bodyJson);
+        Assert.StartsWith("catalogue-snapshot-duplicate-member", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body.RootElement)).Message);
     }
 
     [Fact]

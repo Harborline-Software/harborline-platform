@@ -3862,5 +3862,9 @@
   {"name": "body-array-depth-65", "arrayDepth": 65, "body": null, "refusal": "catalogue-snapshot-body-too-deep"}
 ,
   {"name": "reserved-prefix-mismatch", "body": {}, "publishedVersion": "seed-sha256:0000000000000000000000000000000000000000000000000000000000000000", "refusal": "catalogue-snapshot-invalid-version"},
-  {"name": "reserved-prefix-matching", "body": {}, "publishedVersion": "seed-sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "canonical": "{}"}
+  {"name": "reserved-prefix-matching", "body": {}, "publishedVersion": "seed-sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", "canonical": "{}"},
+  {"name": "overflow-number-refused", "rawJson": "1e400", "refusal": "catalogue-snapshot-unsupported-number"},
+  {"name": "lone-high-surrogate-refused", "rawJson": "\"\\ud800\"", "refusal": "catalogue-snapshot-invalid-string"},
+  {"name": "lone-low-surrogate-refused", "rawJson": "\"\\udc00\"", "refusal": "catalogue-snapshot-invalid-string"},
+  {"name": "reversed-surrogates-refused", "rawJson": "\"\\udc00\\ud800\"", "refusal": "catalogue-snapshot-invalid-string"}
 ]

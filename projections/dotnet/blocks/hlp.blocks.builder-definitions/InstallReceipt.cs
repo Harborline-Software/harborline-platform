@@ -289,7 +289,7 @@ public static class InstallReceiptChecker
         {
             if (!installed.TryGetValue(claimed.Id, out var actual))
                 return InstallReceiptCheck.Refuse("install-receipt-installed-unknown", $"installed[{claimed.Id}]");
-            // The witness is checked first: a document no install on this node wrote is not a receipt,
+            // Check the witness before the remaining installed-package fields: a document no install wrote is not a receipt,
             // whatever else it happens to say correctly.
             if (claimed.Witness != actual.Witness)
                 return InstallReceiptCheck.Refuse("install-receipt-not-written-by-install", $"installed[{claimed.Id}].witness");
