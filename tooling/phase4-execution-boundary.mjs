@@ -238,6 +238,7 @@ function inputView(repositoryRoot, destination, files, objectTarget = '/git-obje
   }
   const dotgit = resolve(destination, '.git')
   mkdirSync(resolve(dotgit, 'objects/info'), {recursive: true})
+  mkdirSync(resolve(dotgit, 'refs'))
   writeFileSync(resolve(dotgit, 'HEAD'), git(repositoryRoot, 'rev-parse', 'HEAD') + '\n')
   writeFileSync(resolve(dotgit, 'config'), '[core]\nrepositoryformatversion = 0\nbare = false\n[remote "origin"]\nurl = https://github.com/Harborline-Software/' + repository + '\n')
   writeFileSync(resolve(dotgit, 'packed-refs'), git(repositoryRoot, 'show-ref') + '\n')
