@@ -69,11 +69,44 @@ public static class CatalogueSnapshotEncoding
             case JsonValueKind.False: return "false";
             case JsonValueKind.Null: return "null";
             case JsonValueKind.Number:
-                if (!value.TryGetDouble(out var number) || !double.IsFinite(number) || Math.Truncate(number) != number || number < -9007199254740991d || number > 9007199254740991d)
+                if (!value.TryGetDouble(out var number) || !double.IsFinite(number))
                     throw new JsonException("catalogue-snapshot-unsupported-number");
-                return number.ToString("0", CultureInfo.InvariantCulture);
+                return FormatNumber(number);
             default: throw new JsonException("catalogue-snapshot-invalid-body");
         }
+    }
+
+    private static string FormatNumber(double number)
+    {
+        if (number == 0) return "0";
+        var negative = number < 0;
+        var text = Math.Abs(number).ToString("R", CultureInfo.InvariantCulture);
+        var parts = text.Split('E', 'e');
+        var mantissa = parts[0];
+        var point = mantissa.IndexOf('.');
+        var position = (point < 0 ? mantissa.Length : point) + (parts.Length == 2 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0);
+        var digits = mantissa.Replace(".", "", StringComparison.Ordinal).TrimStart('0');
+        if (point >= 0 && mantissa[0] == '0')
+        {
+            var zeros = 0;
+            for (var i = 2; i < mantissa.Length && mantissa[i] == '0'; i++) zeros++;
+            position = -zeros + (parts.Length == 2 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0);
+        }
+        digits = digits.TrimEnd('0');
+        var exponent = position - 1;
+        string result;
+        if (exponent >= -6 && exponent < 21)
+        {
+            if (position <= 0) result = "0." + new string('0', -position) + digits;
+            else if (position >= digits.Length) result = digits + new string('0', position - digits.Length);
+            else result = digits.Insert(position, ".");
+        }
+        else
+        {
+            result = digits.Length == 1 ? digits : digits.Insert(1, ".");
+            result += "e" + (exponent >= 0 ? "+" : "") + exponent.ToString(CultureInfo.InvariantCulture);
+        }
+        return negative ? "-" + result : result;
     }
 
     private static string Quote(string value)

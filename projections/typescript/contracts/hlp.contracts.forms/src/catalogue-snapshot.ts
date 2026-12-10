@@ -40,7 +40,7 @@ function canonicalBody(value: unknown): string {
     return JSON.stringify(value)
   }
   if (typeof value === 'number') {
-    if (!Number.isSafeInteger(value)) throw new TypeError('catalogue-snapshot-unsupported-number')
+    if (!Number.isFinite(value)) throw new TypeError('catalogue-snapshot-unsupported-number')
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) return '[' + value.map(canonicalBody).join(',') + ']'

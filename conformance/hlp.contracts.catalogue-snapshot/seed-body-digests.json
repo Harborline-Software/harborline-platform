@@ -1834,5 +1834,101 @@
     },
     "canonical": "{\"defaults\":[{\"recordType\":\"platform.pack.author\",\"trackChanges\":true}],\"schemaVersion\":1,\"title\":\"Pack author change tracking\"}",
     "digest": "593443a9f0db4ccc2e88779a5bcd73f6c4176e9ff1e7c3231acfe854f09a0940"
+  },
+  {
+    "name": "safe-max",
+    "body": {
+      "n": 9007199254740991
+    },
+    "canonical": "{\"n\":9007199254740991}",
+    "digest": "e1da48c6a6089f06ecb4e0a2259e658e3786b2420f52baccdf929ec6460d7b41"
+  },
+  {
+    "name": "safe-max-minus-one",
+    "body": {
+      "n": 9007199254740990
+    },
+    "canonical": "{\"n\":9007199254740990}",
+    "digest": "1a3c5aa8d3564800cf67fe5ea068a10a9559a6aebeca5ffd1b98aa52b3f33592"
+  },
+  {
+    "name": "negative-zero",
+    "body": {
+      "n": -0
+    },
+    "canonical": "{\"n\":0}",
+    "digest": "f3013f933b9fb80ab6d995e7ad9da36f683837ba1d81e950c943d40111eac2f0"
+  },
+  {
+    "name": "fraction",
+    "body": {
+      "n": 0.1
+    },
+    "canonical": "{\"n\":0.1}",
+    "digest": "c20c34ed16c837e86b4dcdb33f98c274c9f7da1231f64302082d2cd50743f951"
+  },
+  {
+    "name": "small-exponent",
+    "body": {
+      "n": 1e-7
+    },
+    "canonical": "{\"n\":1e-7}",
+    "digest": "747d6d23b64d1b2d579adb832b44de31c91c875bbef7a8e397f5d183a746b54b"
+  },
+  {
+    "name": "large-exponent",
+    "body": {
+      "n": 1e+21
+    },
+    "canonical": "{\"n\":1e+21}",
+    "digest": "f1ee2b60ee95a3170fdc07a577e5f3514ced26867443d69da265acadead81007"
+  },
+  {
+    "name": "min-double",
+    "body": {
+      "n": 5e-324
+    },
+    "canonical": "{\"n\":5e-324}",
+    "digest": "cf4df7d2834198d284947133d3ec7a66f3d94e8d447cac6a0783324211b36d43"
+  },
+  {
+    "name": "max-double",
+    "body": {
+      "n": 1.7976931348623157e+308
+    },
+    "canonical": "{\"n\":1.7976931348623157e+308}",
+    "digest": "9599e0f9672bfa5d654b432fa5f9b7ee04f35c607b3a3ff01ce97b070f8f2648"
+  },
+  {
+    "name": "negative-one",
+    "body": {
+      "n": -1
+    },
+    "canonical": "{\"n\":-1}",
+    "digest": "0c31e9341837b3869856e8ea000cdc2668e68a8bd0f291d61c3d7ea52bbcff96"
+  },
+  {
+    "name": "zero",
+    "body": {
+      "n": 0
+    },
+    "canonical": "{\"n\":0}",
+    "digest": "f3013f933b9fb80ab6d995e7ad9da36f683837ba1d81e950c943d40111eac2f0"
+  },
+  {
+    "name": "fraction-one-half",
+    "body": {
+      "n": 1.5
+    },
+    "canonical": "{\"n\":1.5}",
+    "digest": "cb14d55cfe562fd6592d919f5dfacfa8708687b746a1d110c6dd5529c410e772"
+  },
+  {
+    "name": "unsafe-integer",
+    "body": {
+      "n": 9007199254740992
+    },
+    "canonical": "{\"n\":9007199254740992}",
+    "digest": "66c87d9cb3014e05a11baa97df62282d89d425f22ee15816577c84534e2ef1bb"
   }
 ]

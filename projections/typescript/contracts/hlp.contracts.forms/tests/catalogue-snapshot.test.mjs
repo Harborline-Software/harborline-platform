@@ -25,9 +25,6 @@ for (const fixture of bodies) {
     assert.equal((await catalogueSnapshotDefinition('FormDefinition', 'seed', fixture.body, 'publication-id')).version, 'publication-id')
   })
 }
-test('T-615 views-eng-18 ADR-0214 Q66 Q67 refuses unsupported seed numbers', async () => {
-  await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', { value: 0.1 }), { message: 'catalogue-snapshot-unsupported-number' })
-})
 test('T-615 views-eng-18 ADR-0214 Q66 Q67 acceptance5 shared repackaging and changed definition', async () => {
   const cases = JSON.parse(readFileSync(new URL('../../../../../conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json', import.meta.url), 'utf8'))
   const results = []

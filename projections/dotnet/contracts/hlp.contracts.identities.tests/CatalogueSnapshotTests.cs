@@ -49,7 +49,7 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var fixtures = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(51, fixtures.RootElement.GetArrayLength());
+        Assert.Equal(63, fixtures.RootElement.GetArrayLength());
         foreach (var fixture in fixtures.RootElement.EnumerateArray())
         {
             var expected = fixture.GetProperty("digest").GetString();
@@ -59,10 +59,7 @@ public sealed class CatalogueSnapshotTests
             Assert.Equal("seed-sha256:" + expected, seed.Version);
             Assert.Equal("publication-id", CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body, "publication-id").Version);
         }
-        using var unsupported = JsonDocument.Parse("{\"value\":0.1}");
-        Assert.Equal("catalogue-snapshot-unsupported-number", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "x", unsupported.RootElement)).Message);
-        using var tiny = JsonDocument.Parse("{\"value\":1e-99}");
-        Assert.Equal("catalogue-snapshot-unsupported-number", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "x", tiny.RootElement)).Message);
+
     }
 
     [Fact]
