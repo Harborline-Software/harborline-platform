@@ -23,13 +23,12 @@ import type {
   ControlArgs,
   ControlRegistry,
   RecordCreateOutcome,
-  RecordCreateRequest,
   SchemaFormActionState,
   SchemaFormProps,
   SchemaFormStrings,
 } from './SchemaForm.types'
 import { useFormRuleGraph } from './useFormRuleGraph'
-import { RecordCreateContext, type CreatedTarget } from './RecordCreateContext'
+import { RecordCreateContext, type CreatedTarget, type RecordCreateState } from './RecordCreateContext'
 
 const DEFAULT_STRINGS: SchemaFormStrings = {
   recordCreate: "Create {kind} '{text}'",
@@ -711,7 +710,7 @@ export function SchemaForm({
 }: SchemaFormProps) {
   const copy = React.useMemo(() => ({ ...DEFAULT_STRINGS, ...strings }), [strings])
   // ADR-0176 decisions 6 to 9: one outstanding request; a created target is selected and kept until the record saves.
-  const [pendingCreate, setPendingCreate] = React.useState<RecordCreateRequest | null>(null)
+  const [pendingCreate, setPendingCreate] = React.useState<RecordCreateState['pending']>(null)
   const pendingCreateRef = React.useRef(false)
   const [createdTargets, setCreatedTargets] = React.useState<Readonly<Record<string, CreatedTarget>>>({})
   const [submitFailed, setSubmitFailed] = React.useState(false)
@@ -721,20 +720,22 @@ export function SchemaForm({
     mountedRef.current = true
     return () => { mountedRef.current = false }
   }, [])
-  const requestRecordCreate = React.useCallback((request: RecordCreateRequest, kindName: string, select: (id: string) => void) => {
+  const requestRecordCreate = React.useCallback<NonNullable<RecordCreateState['requestRecordCreate']>>((request, kindName, fieldId, getOnChange) => {
     if (pendingCreateRef.current || !onRecordCreate) return
     let result: ReturnType<typeof onRecordCreate>
     // A handler that throws before returning has failed, as a rejected one has (and as Blazor maps it): nothing is selected.
     try { result = onRecordCreate(request) } catch { return }
     if (!result || typeof result.then !== 'function') return
     pendingCreateRef.current = true
-    setPendingCreate(request)
+    setPendingCreate({ fieldId, text: request.text })
     const settle = (outcome: RecordCreateOutcome | undefined) => {
       pendingCreateRef.current = false
       if (!mountedRef.current) return
       setPendingCreate(null)
       if (outcome?.status !== 'created') return
-      setCreatedTargets(previous => ({ ...previous, [request.fieldName]: { id: outcome.id, displayText: outcome.displayText, kindName, awaitingSave: true } }))
+      const select = getOnChange()
+      if (!select) return
+      setCreatedTargets(previous => ({ ...previous, [fieldId]: { id: outcome.id, displayText: outcome.displayText, kindName, awaitingSave: true } }))
       setSubmitFailed(false)
       select(outcome.id)
     }

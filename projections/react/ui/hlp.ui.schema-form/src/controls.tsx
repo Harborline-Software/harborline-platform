@@ -35,7 +35,14 @@ function selectOptions(args: ControlArgs): SelectOption[] {
 
 function DomainPickerControl({ args }: { args: ControlArgs }) {
   const host = React.useContext(RecordCreateContext)
-  const created = host.created?.[args.field.name]
+  const fieldId = React.useId()
+  const onChange = React.useRef<ControlArgs['onChange'] | null>(null)
+  React.useLayoutEffect(() => {
+    // Collection row keys preserve the picker as its index changes. Use the committed path until it unmounts.
+    onChange.current = args.onChange
+    return () => { onChange.current = null }
+  }, [args.onChange])
+  const created = host.created?.[fieldId]
   const options = React.useMemo(() => {
     const listed = selectOptions(args)
     // ADR-0176 decision 7: a created target is selectable before the host lists it.
@@ -47,7 +54,7 @@ function DomainPickerControl({ args }: { args: ControlArgs }) {
   const format = (template: string, text: string, kind = capability?.displayName ?? '') => template.replace(/\{kind\}|\{text\}|\{indefiniteKind\}/g,
     token => token === '{kind}' ? kind : token === '{text}' ? text : capability?.indefiniteName ?? '')
   if (args.field.permittedValues?.length === 0 && !capability && !created) return <></>
-  const pending = host.pending?.fieldName === args.field.name ? host.pending : undefined
+  const pending = host.pending?.fieldId === fieldId ? host.pending : undefined
   const note = pending ? format(args.strings.recordCreatePending, pending.text)
     : created?.awaitingSave && host.submitFailed && args.strValue === created.id ? format(args.strings.recordCreateUnsaved, created.displayText, created.kindName)
     : undefined
@@ -57,7 +64,8 @@ function DomainPickerControl({ args }: { args: ControlArgs }) {
         label: text => format(args.strings.recordCreate, text),
         invoke: text => {
           if (!args.disabled && capability.canCreate) host.requestRecordCreate?.(
-            { fieldName: args.field.name, targetKind: capability.targetKind, text }, capability.displayName, args.onChange)
+            { fieldName: args.field.name, targetKind: capability.targetKind, text },
+            capability.displayName, fieldId, () => onChange.current)
         },
       } : undefined}
       noMatchesMessage={capability && !capability.canCreate ? text => format(args.strings.recordCreatePrerequisite, text) : undefined}
@@ -215,7 +223,7 @@ export const DEFAULT_CONTROLS: ControlRegistry = {
       value={args.strValue}
     />
   ),
-  recordpicker: args => <DomainPickerControl args={args} />,
+  recordpicker: args => <DomainPickerControl args={args} key={args.field.name} />,
   taxonomypicker: args => <DomainPickerControl args={args} />,
   text: textControl,
   textarea: args => (

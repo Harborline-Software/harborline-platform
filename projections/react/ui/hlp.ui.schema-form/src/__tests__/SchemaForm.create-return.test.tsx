@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { FormView } from '@harborline-platform/hlp.ui.form-view'
 import { SchemaForm } from '../SchemaForm'
@@ -270,4 +270,64 @@ it('CR-1 a request that settles after the form unmounts reports no change to the
   await act(async () => { pending.resolve(created) })
   expect(changed).toHaveBeenCalledTimes(before)
   expect(changed).not.toHaveBeenCalledWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
+})
+
+function collectionPickers(...initialAssets: string[]) {
+  const outcomes = [deferred(), deferred()]
+  const request = vi.fn()
+    .mockReturnValueOnce(outcomes[0]!.promise)
+    .mockReturnValueOnce(outcomes[1]!.promise)
+  const changed = vi.fn()
+  const pickerField = field('asset', 'Asset', { controlHint: 'RecordPicker', permittedValues: ['Alpha', 'Beta'] })
+  render(<SchemaForm
+    view={FormView.normalize(form([section('main', [], { items: [{
+      kind: 'collection', key: 'lines', items: [{ kind: 'field', key: 'asset', field: pickerField }],
+    }] })]))}
+    initialValues={{ lines: initialAssets.map(asset => ({ asset })) }}
+    recordCreateCapabilities={{ asset: capability }}
+    onRecordCreate={request} onChange={changed} onSubmit={() => undefined}
+  />)
+  return { outcomes, changed }
+}
+
+const row = (index: number) => within(screen.getByRole('group', { name: `Item ${index}` }))
+const rowPicker = (index: number) => row(index).getByRole('combobox') as HTMLInputElement
+const removeRow = (index: number) => fireEvent.click(row(index).getByRole('button', { name: `Remove Item ${index}` }))
+
+it('CR-1 a completed create leaves the remaining row alone when its originating row was removed', async () => {
+  const { outcomes, changed } = collectionPickers('Alpha', 'Beta')
+  chooseCreate(rowPicker(1), 'Sample seven')
+  removeRow(1)
+  await act(async () => { outcomes[0]!.resolve(created) })
+  expect(changed).toHaveBeenCalledExactlyOnceWith({ lines: [{ asset: 'Beta' }] })
+  expect(rowPicker(1).value).toBe('Beta')
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
+it('CR-1 a completed create selects in the originating row after an earlier row is removed', async () => {
+  const { outcomes, changed } = collectionPickers('Alpha', 'Beta', 'Alpha')
+  chooseCreate(rowPicker(2), 'Sample seven')
+  removeRow(1)
+  const pendingNotes = [row(1).queryByRole('status')?.textContent, row(2).queryByRole('status')?.textContent]
+  await act(async () => { outcomes[0]!.resolve(created) })
+  expect(changed).toHaveBeenLastCalledWith({ lines: [{ asset: 'asset-7' }, { asset: 'Alpha' }] })
+  expect(pendingNotes).toEqual(["Creating asset 'Sample seven'…", undefined])
+  expect(rowPicker(1).value).toBe('Pump 7 (north)')
+  expect(rowPicker(2).value).toBe('Alpha')
+})
+
+it('CR-4 repeated pickers keep each created option with its own row', async () => {
+  const { outcomes, changed } = collectionPickers('Alpha', 'Beta')
+  chooseCreate(rowPicker(1), 'Pump 7')
+  await act(async () => { outcomes[0]!.resolve(created) })
+  chooseCreate(rowPicker(2), 'Pump 8')
+  await act(async () => { outcomes[1]!.resolve({ status: 'created', id: 'asset-8', displayText: 'Pump 8 (south)' }) })
+  expect(changed).toHaveBeenLastCalledWith({ lines: [{ asset: 'asset-7' }, { asset: 'asset-8' }] })
+  expect(rowPicker(1).value).toBe('Pump 7 (north)')
+  expect(rowPicker(2).value).toBe('Pump 8 (south)')
+  fireEvent.change(rowPicker(1), { target: { value: 'Pump' } })
+  expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['✓Pump 7 (north)', "Create asset 'Pump'"])
+  fireEvent.click(screen.getByRole('option', { name: 'Pump 7 (north)' }))
+  removeRow(1)
+  expect(rowPicker(1).value).toBe('Pump 8 (south)')
 })
