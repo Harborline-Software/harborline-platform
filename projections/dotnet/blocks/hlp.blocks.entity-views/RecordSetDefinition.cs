@@ -50,6 +50,7 @@ public static class RecordSetDefinitionJson
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
         {
             PropertyNameCaseInsensitive = false,
+            NumberHandling = JsonNumberHandling.Strict,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
             AllowDuplicateProperties = false,
@@ -69,6 +70,7 @@ public static class RecordSetDefinitionJson
         return options;
     }
 }
+
 
 
 

@@ -49,6 +49,7 @@ public sealed class RecordSetBoundAdmissionTests
     [Theory]
     [InlineData("1.5")]
     [InlineData("\"many\"")]
+    [InlineData("\"5\"")]
     public async Task ADR0212_Decision1_views_eng_18_InvalidWireLimitRefusedAtStoreAdmission(string value)
     {
         var store = await Store();
@@ -59,3 +60,4 @@ public sealed class RecordSetBoundAdmissionTests
         Assert.Contains(error.Refusals, r => r.Code == "record_set.result_limit_invalid" && r.Pointer == "/resultLimit");
     }
 }
+
