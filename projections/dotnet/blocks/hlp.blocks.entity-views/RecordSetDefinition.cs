@@ -19,7 +19,7 @@ public sealed record RecordSetTraversal(string Direction, string Field, string? 
 /// <summary>A named definition; this wire alone does not admit or execute it.</summary>
 public sealed record RecordSetDefinition(string Tenant, string Id, string Name, RecordSetSource Source,
     IReadOnlyList<RecordSetProjection> Projection, IReadOnlyList<RecordSetTraversal> Traversals,
-    IReadOnlyList<ViewSort> Order, ExactPin? Filter = null, int? ResultLimit = null, bool? AllowOrderOverride = null);
+    IReadOnlyList<ViewSort> Order, ExactPin? Filter = null, int? ResultLimit = null, bool? AllowOrderOverride = null, string? PackageId = null);
 
 /// <summary>The compact JSON wire for a record-set definition.</summary>
 public static class RecordSetDefinitionJson
@@ -56,3 +56,4 @@ public static class RecordSetDefinitionJson
         return options;
     }
 }
+

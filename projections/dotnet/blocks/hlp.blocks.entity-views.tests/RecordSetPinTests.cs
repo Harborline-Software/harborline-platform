@@ -6,7 +6,7 @@ namespace Harborline.Blocks.EntityViews.Tests;
 
 public sealed class RecordSetPinTests
 {
-    private static async Task<(InMemoryVersionedDefinitionStore Store, DefinitionRevision Published)> Setup(bool? allow = null, int? limit = null)
+    private static async Task<(InMemoryVersionedDefinitionStore Store, DefinitionRevision Published)> Setup(bool? allow = null, int? limit = null, string? packageId = null)
     {
         var store = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Records] = (_, _) => [] },
             new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
@@ -15,7 +15,7 @@ public sealed class RecordSetPinTests
         await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", "{}"), 0, "source");
         await store.PublishAsync(key, "1.0.0", 1, "source-publish");
         var catalogue = new RecordSetDefinitionCatalogue(store);
-        await catalogue.SaveDraftAsync(new("a", "set", "Set", new("orders"), [], [], [], ResultLimit: limit, AllowOrderOverride: allow), "1.0.0", 0, "draft");
+        await catalogue.SaveDraftAsync(new("a", "set", "Set", new("orders"), [], [], [], ResultLimit: limit, AllowOrderOverride: allow, PackageId: packageId), "1.0.0", 0, "draft");
         var published = await catalogue.PublishAsync("a", "set", "1.0.0", 1, "publish");
         await catalogue.RestoreAsDraftAsync("a", "set", "1.0.0", "2.0.0", 2, "restore");
         return (store, published);
@@ -29,7 +29,7 @@ public sealed class RecordSetPinTests
     {
         var (store, revision) = await Setup(allow, limit);
         var resolver = new RecordSetResolver(store);
-        var value = await resolver.ResolveAsync("a", new("set", "1.0.0", CatalogueFieldSource.DigestOf(revision)));
+        var value = await resolver.ResolveAsync("a", null, new("set", "1.0.0", CatalogueFieldSource.DigestOf(revision)));
         Assert.Equal(limit, value.ResultLimit);
         Assert.Equal(allow, value.AllowOrderOverride);
         Assert.Equal(allow ?? false, value.AllowOrderOverride ?? false);
@@ -46,7 +46,7 @@ public sealed class RecordSetPinTests
     {
         var (store, revision) = await Setup();
         RecordSetPin? pin = kind == "missing" ? null : new("set", kind == "version" ? "" : kind == "absent" ? "9.0.0" : kind == "draft" ? "2.0.0" : "1.0.0", kind == "digest" ? "" : kind == "stale" ? "sha256:stale" : CatalogueFieldSource.DigestOf(revision));
-        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await new RecordSetResolver(store).ResolveAsync("a", pin));
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await new RecordSetResolver(store).ResolveAsync("a", null, pin));
         Assert.Contains(error.Refusals, refusal => refusal.Code == code);
     }
 
@@ -59,9 +59,9 @@ public sealed class RecordSetPinTests
         Assert.Contains(typeof(RecordSetPin).GetProperties(), p => p.Name == "Version");
         Assert.Contains(typeof(RecordSetPin).GetProperties(), p => p.Name == "Digest");
     }
-    private sealed class TestConsumer(RecordSetResolver resolver)
+    private sealed class TestConsumer(RecordSetResolver resolver, string? packageId = null)
     {
-        public async Task PublishAsync(RecordSetPin pin) => _ = await resolver.ResolveAsync("a", pin);
+        public async Task PublishAsync(RecordSetPin pin) => _ = await resolver.ResolveAsync("a", packageId, pin);
     }
 
     [Fact]
@@ -73,5 +73,37 @@ public sealed class RecordSetPinTests
         await consumer.PublishAsync(pin);
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(() => consumer.PublishAsync(pin with { Digest = "sha256:stale" }));
         Assert.Contains(error.Refusals, refusal => refusal.Code == "record_set.pin_digest_mismatch");
+    }    [Theory]
+    [InlineData("pack-a", "pack-a", true)]
+    [InlineData("pack-a", "pack-b", false)]
+    [InlineData(null, null, true)]
+    [InlineData(null, "pack-a", false)]
+    [InlineData("pack-a", null, false)]
+    [InlineData("", null, true)]
+    [InlineData("Pack-a", "pack-a", false)]
+    public async Task ADR0210_Consequences_ADR0207_Decision6_records_ck_41_ConsumerPublicationMatchesPackage(string? consumerPackage, string? targetPackage, bool admitted)
+    {
+        var (store, revision) = await Setup(packageId: targetPackage);
+        var consumer = new TestConsumer(new RecordSetResolver(store), consumerPackage);
+        var pin = new RecordSetPin("set", "1.0.0", CatalogueFieldSource.DigestOf(revision));
+        var before = await store.ListHistoryAsync(revision.Document.Key);
+        if (admitted) await consumer.PublishAsync(pin);
+        else
+        {
+            var error = await Assert.ThrowsAsync<DefinitionRefusalException>(() => consumer.PublishAsync(pin));
+            Assert.Equal(DefinitionAdmissionPhase.Publish, error.Stage);
+            Assert.Contains(error.Refusals, refusal => refusal.Code == "record_set.cross_package_pin");
+        }
+        Assert.Equal(before, await store.ListHistoryAsync(revision.Document.Key));
+    }    [Fact]
+    public async Task ADR0210_Decision1_records_ck_41_PackageIdIsStoredAndCoveredByDigest()
+    {
+        var (_, packaged) = await Setup(packageId: "pack-a");
+        var (_, unpackaged) = await Setup();
+        Assert.Contains("\"packageId\":\"pack-a\"", packaged.Document.BodyJson, StringComparison.Ordinal);
+        Assert.NotEqual(unpackaged.Digest, packaged.Digest);
+        Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(packaged.Document.BodyJson))), packaged.Digest);
     }}
+
+
 

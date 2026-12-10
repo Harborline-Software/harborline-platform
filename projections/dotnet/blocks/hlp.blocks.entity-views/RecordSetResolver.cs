@@ -8,9 +8,10 @@ public sealed class RecordSetResolver(IVersionedDefinitionStore store)
     private readonly RecordSetPinResolver _pins = new(store);
 
     /// <summary>Returns the published definition named by the pin.</summary>
-    public async ValueTask<RecordSetDefinition> ResolveAsync(string tenant, RecordSetPin? pin, CancellationToken cancellationToken = default)
+    public async ValueTask<RecordSetDefinition> ResolveAsync(string tenant, string? consumerPackageId, RecordSetPin? pin, CancellationToken cancellationToken = default)
     {
-        var revision = await _pins.ResolveAsync(tenant, pin, cancellationToken).ConfigureAwait(false);
+        var revision = await _pins.ResolveAsync(tenant, consumerPackageId, pin, cancellationToken).ConfigureAwait(false);
         return RecordSetDefinitionJson.Deserialize(revision.Document.BodyJson);
     }
 }
+

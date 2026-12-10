@@ -899,3 +899,4 @@ cross-process/power-loss durability or full T-617/M11 qualification. T-616 liter
 outside this implementation slice.
 
 `DefinitionKind.RecordSets` (17) reserves a distinct namespace for record sets. The in-memory store requires both a catalogue admission and dependency derivation when admitting it. RecordSetPinResolver resolves an exact published version and checks its body digest; it never resolves a head.
+`RecordSetPinResolver` compares the consumer package id to the published body packageId using ordinal equality with null treated as empty, refusing `record_set.cross_package_pin` when they differ.
