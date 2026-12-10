@@ -180,7 +180,7 @@ public sealed class RecordSetTraitQueryTests
         var catalogue = new RecordSetDefinitionCatalogue(store);
         await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [], [new("backward", "link", "referrer")], []), "1.0.0", 0, "set");
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
-        Assert.Contains(error.Refusals, r => r.Code == "record_set.traversal_invalid" && r.Pointer == "/traversals/0/field");
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.source_body_invalid" && r.Pointer == "/source");
     }
 
 }

@@ -53,7 +53,7 @@ public sealed class RecordSetMalformedClosureTests
     public void ADR0208_Decision4_MalformedTraitMemberRecordRefuses()
     {
         var trait = Trait("{\"envelope\":{\"tenant\":\"a\",\"section\":\"eam\"},\"name\":\"Locatable\",\"trait_id\":\"eam.locatable\",\"slots\":[]}");
-        var report = RecordSetInstallAdmission.Check("a", [], [Entry(true, true)], [trait, Record("pump", "{\"fields\":[],\"traits\":[null]}")]);
+        var report = RecordSetInstallAdmission.Check("a", [], [Entry(true, true)], [trait, Record("pump", "{\"name\":\"Pump\",\"record_type_id\":\"pump\",\"fields\":[],\"traits\":[null]}")]);
         Assert.Contains(report.Refusals, x => x.Code == "record_set.source_body_invalid");
     }
     [Fact]
@@ -63,7 +63,9 @@ public sealed class RecordSetMalformedClosureTests
         Assert.Contains(report.Refusals, x => x.Target == "entry:0:set@1.0.0");
         Assert.Contains(report.Refusals, x => x.Target == "closure:0");
         Assert.Contains(report.Refusals, x => x.Target == "closure:1");
-        Assert.NotEmpty(RecordSetInstallAdmission.Check("", [], [Entry(true)], [Trait("{\"trait_id\":\"eam.locatable\",\"slots\":[]}")]).Refusals);
+        var blankBody = RecordSetDefinitionJson.Serialize(new("", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", "sha256:digest")), [], [], []));
+        var blank = RecordSetInstallAdmission.Check("", [], [new("set", "1.0.0", blankBody)], [Trait("{\"trait_id\":\"eam.locatable\",\"slots\":[]}")]);
+        Assert.Contains(blank.Refusals, x => x.Code == "record_set.tenant_invalid");
     }
     [Theory]
     [InlineData(DefinitionKind.Records, "orders")]
@@ -98,6 +100,38 @@ public sealed class RecordSetMalformedClosureTests
         }
         foreach (var pin in new RecordSetPin?[] { null, new(null!, "1.0.0", "sha256:x"), new("set", null!, "sha256:x"), new("set", "1.0.0", null!) })
             Assert.NotEmpty(RecordSetInstallAdmission.Check("a", [pin], [], []).Refusals);
+    }
+
+    [Fact]
+    public void ADR0210_Decision2_LoneSurrogateIsTypedRefusal()
+    {
+        var body = Entry().BodyJson.Replace("Set", "S\ud800", StringComparison.Ordinal);
+        var doc = new DefinitionDocument(new("a", DefinitionKind.RecordSets, "set"), "1.0.0", "1.0.0", body);
+        Assert.Contains(RecordSetDefinitionCatalogue.Admission(doc, DefinitionAdmissionPhase.Publish, _ => null), r => r.Code == "record_set.body_invalid");
+        Assert.Contains(RecordSetInstallAdmission.Check("a", [], [new("set", "1.0.0", body)], []).Refusals, r => r.Code == "record_set.body_invalid");
+    }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADR0210_Decision2_DifferingClosureDuplicatesRefuseInBothOrders(bool reverse)
+    {
+        var good = Record("orders", """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[{"field_key":"title","display_name":"Title"}]}""");
+        var bad = Record("orders", "not json");
+        var closure = reverse ? new[] {bad, good} : new[] {good, bad};
+        Assert.Contains(RecordSetInstallAdmission.Check("a", [], [Entry()], closure).Refusals, r => r.Code == "record_set.shipped_entry_conflict");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADR0208_Decision5_MismatchedIdentityAndEmptyForwardReferenceRefuse(bool traversal)
+    {
+        var body = traversal
+            ? """{"envelope":{"tenant":"a","section":"s"},"name":"Orders","record_type_id":"orders","fields":[{"field_key":"link","display_name":"Link","reference":{}}]}"""
+            : """{"envelope":{"tenant":"a","section":"s"},"name":"Other","record_type_id":"other","fields":[]}""";
+        var entry = traversal ? new RecordSetInstallEntry("set", "1.0.0", RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [new("forward", "link")], []))) : Entry();
+        var report = RecordSetInstallAdmission.Check("a", [], [entry], [Record("orders", body)]);
+        Assert.Contains(report.Refusals, x => x.Code == (traversal ? "record_set.traversal_invalid" : "record_set.source_body_invalid"));
     }
 
 }

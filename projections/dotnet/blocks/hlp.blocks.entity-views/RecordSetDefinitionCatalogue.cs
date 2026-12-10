@@ -21,6 +21,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         if (string.IsNullOrWhiteSpace(document.Key.Tenant)) return [new("record_set.tenant_invalid", "/tenant")];
         RecordSetDefinition definition;
         try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
+        catch (ArgumentException) { return [new("record_set.body_invalid", "")]; }
         catch (JsonException error)
         {
             if (error.Path != "$.resultLimit") return [new("record_set.body_invalid", error.Message.StartsWith("Null collection element.", StringComparison.Ordinal) ? "/" + error.Path![2..].Replace("[", "/", StringComparison.Ordinal).Replace("]", "", StringComparison.Ordinal) : "")];
@@ -110,7 +111,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
                 var owner = traversal.Direction == "forward" ? source : head(new(document.Key.Tenant, DefinitionKind.Records, traversal.ReferringType!));
                 var fields = owner is null ? [] : ReadRecordType(owner).Fields;
                 var reference = fields.FirstOrDefault(field => StringComparer.Ordinal.Equals(field.FieldKey, traversal.Field))?.Reference;
-                if (reference is null || (traversal.Direction == "backward" &&
+                if (reference is null || (traversal.Direction == "forward" && string.IsNullOrWhiteSpace(reference.TargetTypeId)) || (traversal.Direction == "backward" &&
                     (reference.TargetTypeId is null || reference.RequiredTraitId is not null ||
                      !RecordReferenceEligibility.Admits(reference, definition.Source.RecordType!, null, null))))
                     throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.traversal_invalid", $"/traversals/{index}/field")]);
@@ -153,7 +154,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         try
         {
             var document = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(revision.Document.BodyJson));
-            if (document.Envelope is null || string.IsNullOrWhiteSpace(document.Name) || string.IsNullOrWhiteSpace(document.RecordTypeId) ||
+            if (document.Envelope is null || string.IsNullOrWhiteSpace(document.Name) || string.IsNullOrWhiteSpace(document.RecordTypeId) || !StringComparer.Ordinal.Equals(document.RecordTypeId, revision.Document.Key.DefinitionId) ||
                 document.Fields is null || RecordTypeDefinitionJson.FirstMissing(document) is not null)
                 throw new JsonException("Incomplete Record Type body.");
             return document;

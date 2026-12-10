@@ -25,6 +25,13 @@ public static class RecordSetInstallAdmission
         var refusals = new List<DefinitionRefusal>();
         for (var index = 0; index < sourceClosure.Count; index++)
             if (sourceClosure[index]?.Document?.BodyJson is null) refusals.Add(new("record_set.closure_invalid", "/sourceClosure", $"closure:{index}"));
+        for (var index = 0; index < sourceClosure.Count; index++)
+        {
+            var candidate = sourceClosure[index]?.Document;
+            if (candidate?.Key is not null && sourceClosure.Take(index).Any(previous => previous?.Document?.Key == candidate.Key &&
+                previous.Document.Version == candidate.Version && !StringComparer.Ordinal.Equals(previous.Document.BodyJson, candidate.BodyJson)))
+                refusals.Add(new("record_set.shipped_entry_conflict", "/sourceClosure", $"closure:{index}"));
+        }
         var closure = sourceClosure.Where(revision => revision?.Document?.BodyJson is not null).ToArray();
         DefinitionRevision? Resolve(DefinitionBinding binding) => closure.FirstOrDefault(r => r.Status == DefinitionStatus.Published && r.Document.Key == binding.Key && r.Document.VersionId == binding.VersionId);
         DefinitionRevision? Head(DefinitionKey key)
@@ -38,11 +45,11 @@ public static class RecordSetInstallAdmission
             var entry = entries[index];
             if (entry is null) { refusals.Add(new("record_set.entry_invalid", "/entries", $"entry:{index}")); continue; }
             var target = $"entry:{index}:{entry.Id}@{entry.Version}";
+            if (entries.Take(index).Any(previous => previous is not null && previous.Id == entry.Id && previous.Version == entry.Version && !StringComparer.Ordinal.Equals(previous.BodyJson, entry.BodyJson)))
+                refusals.Add(new("record_set.shipped_entry_conflict", "/entries", target));
             if (entry.BodyJson is null) { refusals.Add(new("record_set.body_invalid", "", target)); continue; }
             if (string.IsNullOrWhiteSpace(entry.Id)) { refusals.Add(new("definition.id_required", "/definitionId", target)); continue; }
             if (!InMemoryVersionedDefinitionStore.IsValidDefinitionVersion(entry.Version)) { refusals.Add(new("definition.version_invalid", "/version", target)); continue; }
-            if (entries.Take(index).Any(previous => previous is not null && previous.Id == entry.Id && previous.Version == entry.Version && !StringComparer.Ordinal.Equals(previous.BodyJson, entry.BodyJson)))
-                refusals.Add(new("record_set.shipped_entry_conflict", "/entries", target));
             var document = new DefinitionDocument(new(tenant, DefinitionKind.RecordSets, entry.Id), entry.Version, entry.Version, entry.BodyJson);
             var admission = RecordSetDefinitionCatalogue.AdmissionWithClosure(rules)(document, DefinitionAdmissionPhase.Install, Resolve);
             refusals.AddRange(admission.Select(refusal => refusal with { Target = target }));

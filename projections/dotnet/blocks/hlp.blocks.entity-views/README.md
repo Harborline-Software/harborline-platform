@@ -46,4 +46,4 @@ Layout owns renderers; this module retains the binding contracts and registered 
 
 The record-set wire rejects case variants, duplicate members, null collection elements and numeric strings. The consumer resolves an effective non-nullable override permission. Install reports the affected pin or shipped entry and rejects conflicting duplicate identities. Publication requires its version label and id to match.
 
-Install admission reports malformed closure bodies and identities as targeted refusals; identical shipped entries count as one. Sort direction values use exact casing.
+Install admission reports malformed referenced Record Type and Trait shapes needed for record-set checks, and null closure bodies, as targeted refusals; identical shipped entries count as one. Sort direction values use exact casing.
