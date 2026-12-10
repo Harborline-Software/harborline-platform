@@ -1,4 +1,6 @@
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using Harborline.Blocks.BuilderDefinitions;
 using Harborline.Contracts.CatalogueSnapshot;
@@ -198,6 +200,14 @@ public sealed class InstallReceiptTests
         Assert.Equal(activation, parsed!.Activation);
         var edited = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(document).Replace("tenant-a", "tenant-b", StringComparison.Ordinal));
         Assert.Null(InstallReceiptDocument.Parse(edited).Receipt);
+        // Re-sign the outer document to ensure the nested self-check independently refuses the edit.
+        var text = Encoding.UTF8.GetString(edited);
+        var outerDigest = new Regex(",\"digest\":\\{\"algorithm\":\"sha256\",\"value\":\"[0-9a-f]{64}\"\\}\\}\\n$", RegexOptions.CultureInvariant);
+        var unsigned = outerDigest.Replace(text, "}\n");
+        Assert.NotEqual(text, unsigned);
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(unsigned)));
+        var resigned = outerDigest.Replace(text, $",\"digest\":{{\"algorithm\":\"sha256\",\"value\":\"{digest}\"}}}}\n");
+        Assert.Equal("activation-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(resigned)).RefusalCode);
     }
 
     [Fact]

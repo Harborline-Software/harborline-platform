@@ -16,6 +16,10 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
     private readonly List<PlatformPackageItem> stored = [];
     private IReadOnlyList<string> capabilityRequirements = [];
     private string witness = string.Empty;
+    private readonly object applyLock = new();
+    private readonly string? tenant;
+    private readonly string? operationId;
+    private ActivationReceipt? activation;
 
     /// <summary>
     /// Creates a catalogue whose authorization answers come from this node's gate. A host with a real
@@ -31,16 +35,27 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
     /// <summary>Creates a catalogue that answers authorization from its own installed grants.</summary>
     public InstalledPlatformCatalogue() => gate = capability => GrantedRoles().Overlaps(OfferedRoles(capability));
 
+    /// <summary>Creates a catalogue for an install with a caller-supplied tenant and operation identity.</summary>
+    public InstalledPlatformCatalogue(string tenant, string operationId) : this()
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tenant);
+        ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
+        this.tenant = tenant;
+        this.operationId = operationId;
+    }
+
     /// <summary>The node's witness for the install that wrote this catalogue; empty until one has.</summary>
     public string Witness => witness;
 
     /// <summary>Returns the activated definition tuples held by the installed platform catalogue.</summary>
-    public IReadOnlyList<CatalogueSnapshotTuple> SnapshotDefinitions()
+    public IReadOnlyList<CatalogueSnapshotTuple> SnapshotDefinitions() => SnapshotDefinitions(stored);
+
+    private static IReadOnlyList<CatalogueSnapshotTuple> SnapshotDefinitions(IReadOnlyList<PlatformPackageItem> items)
     {
-        if (stored.Count == 0) throw new InvalidOperationException("install-receipt-node-not-installed");
+        if (items.Count == 0) throw new InvalidOperationException("install-receipt-node-not-installed");
         var kinds = PackContentKindRegistry.Kinds.Select(kind => kind.Name).ToHashSet(StringComparer.Ordinal);
         var tuples = new List<CatalogueSnapshotTuple>();
-        foreach (var item in stored)
+        foreach (var item in items)
         {
             if (Enumerable.Range(1, 14).Any(number => item.Id == $"platform-package-ck-{number}")) continue;
             using var payload = JsonDocument.Parse(item.Content.Payload);
@@ -69,12 +84,23 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
     public ValueTask<bool> TryApplyToEmptyAsync(IReadOnlyList<PlatformPackageItem> items, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(items);
-        if (stored.Count != 0) return ValueTask.FromResult(false);
-        stored.AddRange(items);
-        // Minted by the install, inside the apply that committed the items. Nothing else mints one,
-        // which is what a receipt's witness proves about the document that carries it.
-        witness = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-        return ValueTask.FromResult(true);
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (applyLock)
+        {
+            if (stored.Count != 0) return ValueTask.FromResult(false);
+            ActivationReceipt? next = null;
+            if (tenant is not null && operationId is not null)
+            {
+                var kinds = PackContentKindRegistry.Kinds.Select(kind => kind.Name).ToHashSet(StringComparer.Ordinal);
+                var digest = CatalogueSnapshotEncoding.Digest(SnapshotDefinitions(items), kinds);
+                next = new ActivationReceipt("install", tenant, operationId, digest);
+            }
+            var nextWitness = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+            stored.AddRange(items);
+            witness = nextWitness;
+            activation = next;
+            return ValueTask.FromResult(true);
+        }
     }
 
     /// <inheritdoc />
@@ -105,7 +131,7 @@ public sealed class InstalledPlatformCatalogue : IPlatformPackageReplayTarget, I
             [.. Members("platform-package-ck-3")],
             [.. Members("platform-package-ck-4")],
             [.. stored.Select(item => new InstalledRecord(
-                item.Id, Convert.ToHexStringLower(SHA256.HashData(item.Content.Payload.Span))))]));
+                item.Id, Convert.ToHexStringLower(SHA256.HashData(item.Content.Payload.Span))))]) { Activation = activation });
     }
 
     /// <inheritdoc />

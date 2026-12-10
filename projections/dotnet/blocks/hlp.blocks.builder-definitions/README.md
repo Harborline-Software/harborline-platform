@@ -897,3 +897,5 @@ This is an additive producer library, with no host enablement/cutover, accepted-
 temporal adoption, broad queries/paging, historical grants, retention/legal hold, offline policy,
 cross-process/power-loss durability or full T-617/M11 qualification. T-616 literal defaults remain
 outside this implementation slice.
+
+Interface revision 47 adds an optional activation receipt to schema-version 2 install receipts. A catalogue constructed with a caller-supplied tenant and operation identity records the closure digest in the apply that commits. Existing constructors supply neither value and emit no activation receipt. The caller supplies both identities; this module chooses no default tenant.

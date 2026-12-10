@@ -42,6 +42,41 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     }
 
     [Fact]
+    public async Task T615_views_eng_18_committed_apply_writes_one_activation_receipt_with_installed_closure()
+    {
+        var node = new InstalledPlatformCatalogue("tenant-a", "operation-a");
+        var manifest = PlatformPackageSeed.Manifest;
+        Assert.True((await PlatformPackageReplayer.ReplayAsync(manifest, node)).Succeeded);
+        var state = await node.ReadInstalledStateAsync();
+        Assert.NotNull(state.Activation);
+        Assert.Equal("install", state.Activation.Operation);
+        Assert.Equal("tenant-a", state.Activation.Tenant);
+        Assert.Equal("operation-a", state.Activation.OperationId);
+        Assert.Equal("03fb6f1b7511ed05758f2620c2f360619e59e60d744ec1160078cd46aad9a87f", state.Activation.ClosureDigest);
+        var artifact = PublishedArtifact.FromExport(PlatformPackageExporter.Export(manifest));
+        var document = await InstallReceiptWriter.WriteAsync(artifact, node);
+        Assert.Equal(state.Activation, InstallReceiptDocument.Parse(document).Receipt!.Activation);
+        Assert.False((await PlatformPackageReplayer.ReplayAsync(manifest, node)).Succeeded);
+        Assert.Equal(state.Activation, (await node.ReadInstalledStateAsync()).Activation);
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_refused_apply_writes_no_activation_receipt()
+    {
+        var node = new InstalledPlatformCatalogue("tenant-a", "operation-a");
+        var bad = Modify("platform.role.administrator", root => root["contentKind"] = "UnknownKind");
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await PlatformPackageReplayer.ReplayAsync(bad, node));
+        Assert.Empty(node.Witness);
+        Assert.Throws<InvalidOperationException>(() => node.ReadInstalledStateAsync());
+    }
+
+    [Theory]
+    [InlineData("", "operation-a")]
+    [InlineData("tenant-a", " ")]
+    public void T615_views_eng_18_activation_context_refuses_blank_values(string tenant, string operationId)
+        => Assert.Throws<ArgumentException>(() => new InstalledPlatformCatalogue(tenant, operationId));
+
+    [Fact]
     public async Task T615_views_eng_18_ADR0214_platform_package_ck_1_to_ck_14_installed_definitions_and_receipt_items()
     {
         var manifest = PlatformPackageSeed.Manifest;
