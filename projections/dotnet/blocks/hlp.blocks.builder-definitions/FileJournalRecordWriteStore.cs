@@ -8,9 +8,12 @@ namespace Harborline.Blocks.BuilderDefinitions;
 /// <summary>A file-backed ordinary and temporal Records transaction port, composed into no host.</summary>
 /// <remarks>
 /// Writers coordinate in this process only. Cross-process fencing and power-loss durability remain host obligations.
-/// Open, receipt lookup and commit remain uncapped; current, effective, history and target reads share the 16 MiB spine.
-/// Ordinary /1-/2 semantics and raw legacy provenance remain frozen. Temporal Created alone first publishes /3;
-/// later ordinary and accepted Created writes preserve /3 and all prior evidence. Read/replay/refusal never converts.
+/// Open, receipt lookup and commit loads of existing state remain uncapped.
+/// Current, effective, history and target reads share the 16 MiB budget.
+/// Completed candidates containing host-provisioned rows must fit that read budget before publication.
+/// Temporal Created first publishes /3 for journals without host-provisioned identities.
+/// A first host-provisioned Created publishes /4 with all prior evidence. Later Created writes preserve /4.
+/// Read, replay and refusal never convert the journal.
 /// Every completed candidate is decoded before replacement. The unkeyed hashes are integrity evidence, not authentication.
 /// All older writers, including preloaded /2 writers, must be stopped, drained and fenced before any /3 cutover.
 /// No operational cutover, automatic downgrade, cross-process exclusion or T-619 power-loss guarantee is supplied.
@@ -18,9 +21,12 @@ namespace Harborline.Blocks.BuilderDefinitions;
 public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort<RecordWriteRow, RecordWriteCommit>,
     IRecordWriteReceiptReader, IRecordTemporalReadStore, IRecordTemporalWritePort, IRecordTemporalReceiptReader
 {
-    // /1 remains a read/replay format; every successful new commit writes /2.
+    // /1 remains a read/replay format.
     private const string JournalFormat = "records-write-file-journal/1";
-    // Only the current-row read has this resource bound; the existing journal write format is unchanged.
+    private const string ProvisionedFormat = "records-write-file-journal/4";
+    private const string ProvisionedTag = "provisioned/4";
+    private const string ProvisionedBindingEncoding = "hlp.records.host-identity-binding/1";
+    // The current-row read budget also governs publication of journals containing host-provisioned rows.
     private const long MaxCurrentReadBytes = 16 * 1024 * 1024;
     private const int LegacyJournalMaxDepth = 64;
     private const int BoundJournalMaxDepth = 65;
@@ -39,7 +45,10 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         resolver.Modifiers.Add(info =>
         {
             if (info.Type == typeof(RecordWriteRow))
+            {
                 info.Properties.Remove(info.Properties.Single(item => item.Name == nameof(RecordWriteRow.PublicationVersionId)));
+                info.Properties.Remove(info.Properties.Single(item => item.Name == nameof(RecordWriteRow.HostIdentitySource)));
+            }
             if (info.Type == typeof(RecordWriteRow) || info.Type == typeof(KernelAuditEvidence))
                 info.Properties.Remove(info.Properties.Single(item => item.Name == nameof(KernelAuditEvidence.DelegatedActor)));
         });
@@ -287,6 +296,7 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
 
     private async ValueTask PublishTemporalAsync(List<Entry> entries, Entry appended, CancellationToken ct)
     {
+        var provisionedFormat = entries.Any(entry => entry.Row.HostIdentitySource is not null);
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var temporary = _path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -297,7 +307,7 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
                 using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { MaxDepth = BoundJournalMaxDepth }))
                 {
                     writer.WriteStartObject();
-                    writer.WriteString("Format", RecordTemporalJournalBinding.Format);
+                    writer.WriteString("Format", provisionedFormat ? ProvisionedFormat : RecordTemporalJournalBinding.Format);
                     writer.WriteNumber("LegacyEntryCount", entries.Count(entry => entry.IsLegacy));
                     writer.WriteStartArray("Entries");
                     foreach (var entry in entries)
@@ -337,12 +347,7 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             }
             ct.ThrowIfCancellationRequested();
             _completedTemporaryBeforeDecode?.Invoke(temporary);
-            try
-            {
-                _ = Decode(File.ReadAllBytes(temporary), out var legacyOutput, ct);
-                if (legacyOutput) throw Corrupt();
-            }
-            catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException) { throw Corrupt(); }
+            await ValidateCompletedJournalAsync(temporary, provisionedFormat, ct).ConfigureAwait(false);
             _beforeReplace?.Invoke();
             ct.ThrowIfCancellationRequested();
             File.Move(temporary, _path, overwrite: true);
@@ -641,13 +646,15 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             return new(disposition, stored.Receipt) { Stored = stored };
         }
 
-        if (entries.Any(entry => entry.Temporal is not null)
+        var provisionedFormat = row.HostIdentitySource is not null || entries.Any(entry => entry.Row.HostIdentitySource is not null);
+        var temporalFormat = entries.Any(entry => entry.Temporal is not null);
+        if ((provisionedFormat || temporalFormat)
             && entries.Any(entry => entry.Row.Tenant == row.Tenant && entry.Row.RecordId == row.RecordId))
-            throw new InvalidOperationException("The ordinary record identity already exists in the temporal journal.");
+            throw new InvalidOperationException("The record identity already exists in the journal.");
         var receipt = new RecordWriteReceipt(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
             row.DefinitionDigest, row.Schema, row.RecordedAt);
         var appended = new Entry(operation.IdempotencyKey, operation, row, audit, JsonSerializer.SerializeToElement(receipt, Json));
-        var hash = RecordWriteJournalBinding.Hash(row);
+        var hash = BindingHash(row);
         try
         {
             ValidateBound(appended);
@@ -678,8 +685,8 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { MaxDepth = BoundJournalMaxDepth }))
                 {
                     writer.WriteStartObject();
-                    writer.WriteString("Format", entries.Any(entry => entry.Temporal is not null)
-                        ? RecordTemporalJournalBinding.Format : RecordWriteJournalBinding.Format);
+                    writer.WriteString("Format", provisionedFormat ? ProvisionedFormat
+                        : temporalFormat ? RecordTemporalJournalBinding.Format : RecordWriteJournalBinding.Format);
                     writer.WriteNumber("LegacyEntryCount", entries.Count(entry => entry.IsLegacy));
                     writer.WriteStartArray("Entries");
                     foreach (var entry in entries)
@@ -696,11 +703,11 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
                         }
                     }
                     writer.WriteStartObject();
-                    writer.WriteString("Tag", "bound/2");
+                    writer.WriteString("Tag", row.HostIdentitySource is null ? "bound/2" : ProvisionedTag);
                     using var element = JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(appended, Json));
                     foreach (var property in element.RootElement.EnumerateObject()) property.WriteTo(writer);
                     writer.WriteStartObject("Binding");
-                    writer.WriteString("Encoding", RecordWriteJournalBinding.EncodingName);
+                    writer.WriteString("Encoding", BindingEncoding(row));
                     writer.WriteString("Hash", hash);
                     writer.WriteEndObject();
                     writer.WriteEndObject();
@@ -711,20 +718,36 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
                 await stream.FlushAsync(ct).ConfigureAwait(false);
                 stream.Flush(flushToDisk: true);
             }
-        ct.ThrowIfCancellationRequested();
-        try
-        {
-            _ = Decode(File.ReadAllBytes(temporary), out var legacyOutput, ct);
-            if (legacyOutput) throw Corrupt();
-        }
-        catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
-        { throw Corrupt(); }
-        _beforeReplace?.Invoke();
+            await ValidateCompletedJournalAsync(temporary, provisionedFormat, ct).ConfigureAwait(false);
+            _beforeReplace?.Invoke();
             ct.ThrowIfCancellationRequested();
             File.Move(temporary, _path, overwrite: true);
         }
         finally { File.Delete(temporary); }
         return new(RecordWriteCommitDisposition.Created, receipt);
+    }
+
+    private static async ValueTask ValidateCompletedJournalAsync(string path, bool requireBoundedRead, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            byte[] bytes;
+            if (requireBoundedRead)
+            {
+                await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                bytes = await ReadWithinCurrentBudgetAsync(stream, null, ct).ConfigureAwait(false);
+            }
+            else
+            {
+                bytes = File.ReadAllBytes(path);
+            }
+            _ = Decode(bytes, out var legacyOutput, ct);
+            if (legacyOutput) throw Corrupt();
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
+        { throw Corrupt(); }
     }
 
     private List<Entry> Load(CancellationToken cancellationToken = default) => Load(out _, cancellationToken);
@@ -762,19 +785,25 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         catch (DirectoryNotFoundException) { cancellationToken.ThrowIfCancellationRequested(); return []; }
         await using (stream)
         {
-            if (stream.Length > MaxCurrentReadBytes) throw new InvalidDataException("Records journal is invalid.");
-            await using var bounded = new CurrentReadStream(stream, MaxCurrentReadBytes, _currentReadProgress);
             try
             {
-                using var bytes = new MemoryStream();
-                await bounded.CopyToAsync(bytes, cancellationToken).ConfigureAwait(false);
-                return Decode(bytes.ToArray(), out _, cancellationToken);
+                var bytes = await ReadWithinCurrentBudgetAsync(stream, _currentReadProgress, cancellationToken).ConfigureAwait(false);
+                return Decode(bytes, out _, cancellationToken);
             }
             catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
             {
                 throw new InvalidDataException("Records journal is invalid.");
             }
         }
+    }
+
+    private static async ValueTask<byte[]> ReadWithinCurrentBudgetAsync(FileStream stream, Action<long>? progress, CancellationToken ct)
+    {
+        if (stream.Length > MaxCurrentReadBytes) throw Corrupt();
+        await using var bounded = new CurrentReadStream(stream, MaxCurrentReadBytes, progress);
+        using var bytes = new MemoryStream();
+        await bounded.CopyToAsync(bytes, ct).ConfigureAwait(false);
+        return bytes.ToArray();
     }
 
     private static InvalidDataException Corrupt() => new("Records journal is invalid.");
@@ -796,7 +825,8 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             return result.Select(entry => entry with { Row = entry.Row with { PublicationVersionId = null, DelegatedActor = null }, Audit = entry.Audit with { DelegatedActor = null }, IsLegacy = true }).ToList();
         }
         var temporalFormat = format == RecordTemporalJournalBinding.Format;
-        if (!temporalFormat && format != RecordWriteJournalBinding.Format) throw Corrupt();
+        var provisionedFormat = format == ProvisionedFormat;
+        if (!temporalFormat && !provisionedFormat && format != RecordWriteJournalBinding.Format) throw Corrupt();
         if (temporalFormat) ValidateTemporalUnicode(bytes);
         if (!System.Text.Unicode.Utf8.IsValid(bytes) || bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf })) throw Corrupt();
         Members(root, "Format", "LegacyEntryCount", "Entries");
@@ -825,18 +855,20 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             {
                 if (!item.TryGetProperty("Tag", out var tagElement)) throw Corrupt();
                 var tag = tagElement.GetString();
-                var isTemporal = temporalFormat && tag == "temporal/3";
+                var isTemporal = (temporalFormat || provisionedFormat) && tag == "temporal/3";
+                var isProvisioned = provisionedFormat && tag == ProvisionedTag;
                 if (isTemporal) Members(item, "Tag", "Key", "Operation", "Row", "Audit", "Receipt", "Binding", "Temporal", "TemporalBinding");
                 else
                 {
                     Members(item, "Tag", "Key", "Operation", "Row", "Audit", "Receipt", "Binding");
-                    if (tag != "bound/2") throw Corrupt();
+                    if (tag != "bound/2" && !isProvisioned) throw Corrupt();
                 }
                 RecordWriteJournalBinding.ValidateUnicode(RecordWriteIntent.Strict.GetBytes(item.GetRawText()));
                 Members(item.GetProperty("Operation"), "CommandId", "IdempotencyKey", "Fingerprint");
-                IdentityMembers(item.GetProperty("Row"), "Tenant", "RecordId", "RecordTypeId", "Version", "DefinitionDigest", "Schema",
+                string[] rowMembers = ["Tenant", "RecordId", "RecordTypeId", "Version", "DefinitionDigest", "Schema",
                     "ActorId", "OperationId", "RequestedVersion", "IntentEncodingVersion", "IntentDigest", "Body", "RecordedAt",
-                    "OriginatorId", "AcceptedCommandId", "AcceptanceAuditId", "PublicationVersionId");
+                    "OriginatorId", "AcceptedCommandId", "AcceptanceAuditId", "PublicationVersionId"];
+                IdentityMembers(item.GetProperty("Row"), isProvisioned ? [.. rowMembers, nameof(RecordWriteRow.HostIdentitySource)] : rowMembers);
                 IdentityMembers(item.GetProperty("Audit"), "AuditId", "ActorId", "RecordedAt", "Payload", "AuthoritySnapshot", "OriginatorId");
                 Members(item.GetProperty("Receipt"), "RecordId", "OperationId", "RecordTypeId", "Version", "DefinitionDigest", "Schema", "RecordedAt");
                 Members(item.GetProperty("Binding"), "Encoding", "Hash");
@@ -848,10 +880,11 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
                     item.GetProperty("Row").Deserialize<RecordWriteRow>(Json)!, item.GetProperty("Audit").Deserialize<KernelAuditEvidence>(Json)!,
                     item.GetProperty("Receipt").Clone());
                 ValidateBound(entry);
+                if (isProvisioned && entry.Row.HostIdentitySource is null) throw Corrupt();
                 var binding = item.GetProperty("Binding");
                 var hash = binding.GetProperty("Hash").GetString();
-                if (binding.GetProperty("Encoding").GetString() != RecordWriteJournalBinding.EncodingName
-                    || !RecordWriteJournalBinding.IsHash(hash) || RecordWriteJournalBinding.Hash(entry.Row) != hash) throw Corrupt();
+                if (binding.GetProperty("Encoding").GetString() != BindingEncoding(entry.Row)
+                    || !RecordWriteJournalBinding.IsHash(hash) || BindingHash(entry.Row) != hash) throw Corrupt();
                 if (isTemporal)
                 {
                     var temporalBinding = item.GetProperty("TemporalBinding");
@@ -865,6 +898,12 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
             entries.Add(entry with { Raw = RecordWriteIntent.Strict.GetBytes(item.GetRawText()), Wrapped = true, Source = bytes });
         }
         var validated = ValidateJournal(new(JournalFormat, entries), cancellationToken);
+        if (provisionedFormat && !validated.Any(entry => entry.Row.HostIdentitySource is not null)) throw Corrupt();
+        if (provisionedFormat && validated.Any(entry => entry.Temporal is not null))
+        {
+            ValidateTemporalUnicode(bytes);
+            ValidateTemporalChains(validated, cancellationToken);
+        }
         if (temporalFormat) ValidateTemporalChains(validated, cancellationToken);
         return validated;
     }
@@ -893,6 +932,8 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
     {
         if (entry.Operation is null || entry.Row is null || entry.Audit is null) throw Corrupt();
         var row = entry.Row;
+        if (row.HostIdentitySource is { } source && !RecordWriteOperation.AdmitsHostIdentity(row.RecordTypeId, source))
+            throw Corrupt();
         foreach (var text in new[] { entry.Key, entry.Operation.CommandId, entry.Operation.IdempotencyKey,
             entry.Operation.Fingerprint, row.Tenant, row.RecordId, row.RecordTypeId, row.Version, row.DefinitionDigest,
             row.Schema.Value, row.ActorId, row.OperationId, row.RequestedVersion, row.IntentEncodingVersion, row.IntentDigest,
@@ -911,6 +952,18 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         entry.Operation.Validate();
         entry.Audit.Validate();
         _ = RecordWriteJournalBinding.Encode(row);
+    }
+
+    private static string BindingEncoding(RecordWriteRow row)
+        => row.HostIdentitySource is null ? RecordWriteJournalBinding.EncodingName : ProvisionedBindingEncoding;
+
+    private static string BindingHash(RecordWriteRow row)
+    {
+        var publicationHash = RecordWriteJournalBinding.Hash(row);
+        if (row.HostIdentitySource is not { } source) return publicationHash;
+        var identity = ProvisionedBindingEncoding + "\0" + publicationHash
+            + RecordWriteOperationKey.Framed(row.RecordId) + RecordWriteOperationKey.Framed(source);
+        return RecordWriteIntent.Digest(RecordWriteIntent.Strict.GetBytes(identity));
     }
 
     private static List<Entry> ValidateJournal(Journal? journal, CancellationToken cancellationToken = default)
