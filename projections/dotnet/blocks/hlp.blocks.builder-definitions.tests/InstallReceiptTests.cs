@@ -14,21 +14,27 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests;
 /// </summary>
 public sealed class InstallReceiptTests
 {
+    // Literal emitted by the schema-1 writer at origin/main, with empty collections.
+    private const string Schema1Receipt = """
+        {"schemaVersion":1,"artifact":{"id":"artifact","version":"1","digest":"abc"},"installed":[],"capabilities":[],"sealedOperationalTypes":[],"sealedTraits":[],"records":[],"digest":{"algorithm":"sha256","value":"a14e0b355beb4bb6986c9f19d360b87d7efa0b40a933fe25d3fa4b4a6f2bd5f4"}}
+        """ + "\n";
+
     [Fact]
-    public async Task T615_schema1_receipt_still_verifies_unchanged()
+    public void T615_schema1_receipt_still_verifies_unchanged()
     {
-        var (node, _) = await InstallAsync();
-        var artifact = Published();
-        var state = await node.ReadInstalledStateAsync();
-        var receipt = new InstallReceipt(artifact, state.Packages, state.Capabilities, state.SealedOperationalTypes, state.SealedTraits, state.Records);
-        var v2 = Encoding.UTF8.GetString(InstallReceiptDocument.Export(receipt));
-        using var document = JsonDocument.Parse(v2);
-        var unsigned = v2[..v2.LastIndexOf(",\"digest\":", StringComparison.Ordinal)] + "}\n";
-        unsigned = unsigned.Replace("\"schemaVersion\":2", "\"schemaVersion\":1", StringComparison.Ordinal);
-        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(unsigned)));
-        var v1 = unsigned[..^2] + ",\"digest\":{\"algorithm\":\"sha256\",\"value\":\"" + digest + "\"}}\n";
-        Assert.Null(InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(v1)).RefusalCode);
-        Assert.Equal("install-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(v1.Replace(artifact.Id, "edited", StringComparison.Ordinal))).RefusalCode);
+        Assert.Null(InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(Schema1Receipt)).RefusalCode);
+        Assert.Equal("install-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(Schema1Receipt.Replace("\"id\":\"artifact\"", "\"id\":\"edited\"", StringComparison.Ordinal))).RefusalCode);
+    }
+
+    [Theory]
+    [InlineData("1.0")]
+    [InlineData("1.5")]
+    [InlineData("1e0")]
+    [InlineData("2147483648")]
+    public void T615_install_receipt_refuses_non_int32_schema_without_throwing(string version)
+    {
+        var document = Schema1Receipt.Replace("\"schemaVersion\":1", "\"schemaVersion\":" + version, StringComparison.Ordinal);
+        Assert.Equal("install-receipt-malformed", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(document)).RefusalCode);
     }
 
     [Fact]

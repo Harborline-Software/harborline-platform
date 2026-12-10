@@ -119,7 +119,7 @@ public static class InstallReceiptDocument
             try
             {
                 var root = parsed.RootElement;
-                var schemaVersion = root.GetProperty("schemaVersion").GetInt32();
+                if (!root.GetProperty("schemaVersion").TryGetInt32(out var schemaVersion)) return (null, "install-receipt-malformed");
                 if (schemaVersion is not (1 or 2)) return (null, "install-receipt-unsupported-version");
                 if (schemaVersion == 1 && root.TryGetProperty("activation", out _)) return (null, "install-receipt-malformed");
                 var receipt = new InstallReceipt(

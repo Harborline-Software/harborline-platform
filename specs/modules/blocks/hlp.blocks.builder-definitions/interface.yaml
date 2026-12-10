@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.blocks.builder-definitions",
-  "interfaceRevision": 48,
+  "interfaceRevision": 49,
   "status": "draft",
   "purpose": "Own the shared definition catalogue substrate: registry-neutral versioned definitions, key suggestion, archive lifecycle, projection-neutral platform package export and empty-store replay, package safety-floor reattachment, and the install receipt that binds a released artifact to installed identity, capabilities, authorization outcomes and digests.",
   "dependencies": [{"moduleId": "hlp.kernel.schema-validation", "minimumRevision": 6}, {"moduleId": "hlp.foundation.rule-authoring", "minimumRevision": 3}, {"moduleId": "hlp.foundation.definitions", "minimumRevision": 1}, {"moduleId": "hlp.foundation.taxonomy", "minimumRevision": 1}, {"moduleId": "hlp.kernel.core", "minimumRevision": 9}, {"moduleId": "hlp.foundation.actor", "minimumRevision": 6}, {"moduleId": "hlp.contracts.fields", "minimumRevision": 1}, {"moduleId": "hlp.foundation.field-runtime", "reason": "Resolves attachment staged entries and field-owned constraints in the Records transaction."}],
@@ -252,6 +252,8 @@
     {"code":"platform-package-exposure-malformed", "when":"A manifest exposure has an interface version below 1, an empty, blank or repeated definition key, or an exposed-definition entry that is null, names a key the exposure does not, repeats a key, has a blank version or a digest other than sha256: and 64 lowercase hex digits."},
     {"code":"platform-package-safety-floor-malformed", "when":"A seeded or reattached safety-floor member is present without an integer value; the result names the member."},
     {"code":"install-receipt-malformed", "when":"A candidate receipt is not a receipt document."},
+    {"code":"install-receipt-unsupported-version", "when":"The receipt schema version is an integer not supported by this parser."},
+    {"code":"install-receipt-activation-mismatch", "when":"The carried activation receipt differs from the installed state."},
     {"code":"install-receipt-digest-mismatch", "when":"A receipt does not reproduce its own canonical bytes, so it was edited after it was written."},
     {"code":"install-receipt-artifact-mismatch", "when":"The receipt names an artifact id, version or digest other than the published one; the result names the field."},
     {"code":"install-receipt-not-written-by-install", "when":"The receipt carries a witness no install on this node minted; the result names the package whose witness failed."},

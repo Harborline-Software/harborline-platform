@@ -57,3 +57,9 @@ test('T-615 accepts cross-realm parsed objects but refuses class instances', asy
     (await catalogueSnapshotDefinition('FormDefinition', 'seed', { n: 1 })).digest)
   await assert.rejects(catalogueSnapshotDefinition('FormDefinition', 'seed', new (class Example { n = 1 })()), { message: 'catalogue-snapshot-invalid-body' })
 })
+
+test('T-615 array bodies ignore own map and non-index properties like JSON text', async () => {
+  const body = Object.assign([1], { x: 2, map: () => ['forged'] })
+  const tuple = await catalogueSnapshotDefinition('FormDefinition', 'seed', body)
+  assert.equal(tuple.digest, '080a9ed428559ef602668b4c00f114f1a11c3f6b02a435f0bdc154578e4d7f22')
+})

@@ -54,7 +54,9 @@ function canonicalBody(value: unknown, depth = 0): string {
   }
   if (Array.isArray(value)) {
     for (let i = 0; i < value.length; i++) if (!Object.hasOwn(value, i)) throw new TypeError('catalogue-snapshot-invalid-body')
-    return '[' + value.map(item => canonicalBody(item, depth + 1)).join(',') + ']'
+    const elements: string[] = []
+    for (let i = 0; i < value.length; i++) elements.push(canonicalBody(value[i], depth + 1))
+    return '[' + elements.join(',') + ']'
   }
   if (typeof value === 'object') {
     const prototype = Object.getPrototypeOf(value)

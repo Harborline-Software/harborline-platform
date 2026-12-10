@@ -9,9 +9,9 @@
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "8757cd4b4c576fae98a871a1e2c6363125a65a22fe15e807b4774bb92276f89a",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/ActivationReceipt.cs": "bf55d676035bf987382f3379a44bde7ae065be61aab45824b1a0997285488609",
     "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "210e38eb1ee09f306f9a64185c0032ae48a0c8cdf2270c253322a501b93363eb",
-    "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "bcfc77817c9cb65a57076961097f9f862b1f9c449aeb992e216d3f56fe2699fe",
-    "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "3df405102f958bbda6564e8d85c074d933923564e21158d5ad466e8f4f0c0f8c",
-    "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "c1a0ba7ca9b4c19cebfc1aba4d51f33b9710d9bf8c00e0f2632da98d824cf633",
+    "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "f79ae3c353db0bc479387c9586323ecdb18b49b90839095f74d0632b07d9c7df",
+    "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "3b56241cbe50b501c4ca3d0cc95ec221513dec03ca8f5d7af703ac6af6e58fdd",
+    "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "2122fbf7f0a91e37a26570305199648b5fb9ef1bb54c1f603b08032c74cf4a4d",
     "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json": "de70a11db3a58673c54abbcf3bca4d91872df91afe956b39400e9824ab70c247"
   },
   "nextGate": "Install receipt integration, host retention and reader confidentiality."
