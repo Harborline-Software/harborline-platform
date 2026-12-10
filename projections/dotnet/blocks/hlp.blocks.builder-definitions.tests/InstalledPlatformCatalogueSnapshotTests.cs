@@ -124,6 +124,30 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
     }
 
     [Fact]
+    public async Task T615_views_eng_18_navigation_published_version_is_independent_of_package_revision()
+    {
+        var versionField = typeof(PlatformPackageSeed).GetField("ReleasedNavigationVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.NotNull(versionField);
+        Assert.Equal("2.1.0", versionField.GetRawConstantValue());
+        var seed = PlatformPackageSeed.Manifest;
+        const string revision = "2.2.0";
+        var items = seed.Items.Select(item =>
+        {
+            if (item.Id is not ("platform-package-ck-1" or "platform-package-ck-14")) return item;
+            var json = JsonNode.Parse(item.Content.Payload.Span)!.AsObject();
+            if (item.Id == "platform-package-ck-1") json["version"] = revision;
+            else json["creationGate"] = PlatformCreationGateCompatibility.SeedSpelling(revision);
+            return new PlatformPackageItem(item.Id, item.Stage, item.Dependencies, PlatformPackageContent.PresentJson(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(json)));
+        });
+        var bumped = new PlatformPackageManifest(seed.SchemaVersion, seed.PackageKey, revision, items) { CapabilityRequirements = seed.CapabilityRequirements };
+        var first = await Install(seed);
+        var second = await Install(bumped);
+        Assert.Equal(first.SnapshotId(), second.SnapshotId());
+        var navigation = Modify(PlatformPackageSeed.ReleasedNavigationIdentity, root => root["workspace"] = "platform.workspace.changed");
+        Assert.NotEqual(first.SnapshotId(), (await Install(navigation)).SnapshotId());
+    }
+
+    [Fact]
     public async Task T615_views_eng_18_ADR0214_decision4_acceptance5_repackaging_does_not_move_closure()
     {
         var first = await Install(PlatformPackageSeed.Manifest);
