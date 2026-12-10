@@ -145,11 +145,19 @@ public sealed class RecordSetTraitQueryTests
         await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [new("extra", "pump")], [], []), "1.0.0", 0, "set-draft");
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "set-publish"));
         Assert.Contains(error.Refusals, refusal => refusal.Code == expectedCode && refusal.Pointer == "/projection/0/recordType");
-    }}
+    }    [Fact]
+    public async Task ADR0208_Decision1_BlankRecordTypeAlongsideTraitRefuses()
+    {
+        var store = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = TraitDefinitionStore.Admission(new(1, 0, 1)) },
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission });
+        var traits = new TraitDefinitionStore(store);
+        await traits.CreateDraftAsync(new("tenant-a", "eam", "Locatable", "1.0.0", new(1, 0), [], "eam-core"), "draft");
+        var trait = await traits.PublishAsync("tenant-a", "eam.locatable", "1.0.0", 1, "publish");
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new("", new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [], [], []), "1.0.0", 0, "set");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "set-publish"));
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.source_invalid" && r.Pointer == "/source");
+    }
 
-
-
-
-
-
-
+}

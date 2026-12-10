@@ -37,7 +37,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         if (phase != DefinitionAdmissionPhase.Publish && phase != DefinitionAdmissionPhase.Install) return [];
         var hasType = !string.IsNullOrWhiteSpace(definition.Source.RecordType);
         var trait = definition.Source.Trait;
-        if (hasType == (trait is not null))
+        if ((definition.Source.RecordType is not null && !hasType) || hasType == (trait is not null))
             return [new("record_set.source_invalid", "/source")];
         if (trait is not null)
         {
@@ -156,6 +156,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>The namespace key for one record set.</summary>
     public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
 }
+
 
 
 
