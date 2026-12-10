@@ -149,7 +149,7 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
   t.after(() => worker.close())
   const results = [], reports = new Map()
   const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports,
-    executionBoundary: worker, revision: undefined, env: {}})
+    executionBoundary: worker, revision: null, env: {}})
   run('fixture-producer', process.execPath, ['-e',
     "require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   run('fixture-consumer', process.execPath, ['-e',
