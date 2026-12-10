@@ -170,5 +170,21 @@
       ]
     ],
     "refusal": "catalogue-snapshot-unknown-kind"
+  },
+  {
+    "name": "unmapped-kind-null",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        null,
+        "unmapped-definition",
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-unknown-kind"
   }
 ]

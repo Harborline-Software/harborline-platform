@@ -130,7 +130,7 @@ public sealed class CatalogueSnapshotTests
         }
         Assert.NotNull(path);
         using var json = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal(9, json.RootElement.GetArrayLength());
+        Assert.Equal(10, json.RootElement.GetArrayLength());
         foreach (var fixture in json.RootElement.EnumerateArray())
         {
             var kinds = fixture.GetProperty("kinds").EnumerateArray().Select(x => x.GetString()!).ToHashSet(StringComparer.Ordinal);
