@@ -119,6 +119,21 @@ for (const host of ['React', 'Blazor'] as const) {
     })
   }
 
+  test(host + ' Icon Button logs enabled activation and keeps disabled states silent', async ({ page }) => {
+    const a = await openActions(page, host, 'platform-icon-button--states-and-sizes')
+    const event = a.react ? 'IconButton.onClick' : 'OnClick'
+    await assertLogCount(a, 0)
+    for (const label of ['Disabled action', 'Loading action']) {
+      await clickEvenIfInert(page, a.frame.getByRole('button', { name: label, exact: true }))
+      await expectNoAction(a.panel, event)
+    }
+    const button = a.frame.getByRole('button', { name: 'Default action', exact: true })
+    await button.focus()
+    await button.press('Enter')
+    await expect(a.panel.getByText(event, { exact: true })).toHaveCount(1)
+    await assertLogCount(a, 1)
+  })
+
   test(host + ' Activity Log exposes the bounded disclosure callback', async ({ page }) => {
     const a = await openActions(page, host, host === 'React' ? 'platform-activity-log--disclosure' : 'platform-activity-log--bounded-disclosure')
     const showMore = a.frame.getByRole('button', { name: 'Show more', exact: true })
