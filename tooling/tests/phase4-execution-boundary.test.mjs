@@ -154,6 +154,25 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
     stdio: ['ignore', 'pipe', 'pipe']}).trim()
   git(root, 'init', '-b', 'main')
   put(root, 'input.txt', 'fixture input A\n')
+  put(root, 'tsconfig.json', '{"compilerOptions":{"outDir":"dist"}}\n')
+  put(root, 'tooling/phase4-execution-boundary.mjs',
+    readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8'))
+  put(root, 'docs/evidence/gate-model/ui-gate-model.json',
+    '{"schemaVersion":1,"modules":[{"moduleId":"hlp.ui.fixture","terminal":false}]}\n')
+  put(root, 'fixture-model.mjs', `import {writeFileSync} from 'node:fs';
+const file=process.argv.find(value=>value.startsWith('--output=')).slice('--output='.length);
+const bytes='{"schemaVersion":1,"modules":[{"moduleId":"hlp.ui.fixture","terminal":true,"gates":[{"id":"assertDesignReview","status":"PASS","note":"synthetic fixture"}]}]}';
+writeFileSync(file,bytes);process.stdout.write(bytes);`)
+  put(root, 'fixture-catalog.mjs', `import {readUiGateModelInput,emptyDerivedDirectory} from './tooling/phase4-execution-boundary.mjs';
+import {readFileSync,writeFileSync,statSync,readdirSync} from 'node:fs';
+const flag=prefix=>process.argv.find(value=>value.startsWith(prefix))?.slice(prefix.length);
+const rows=readUiGateModelInput({repositoryRoot:'/workspace',file:flag('--ui-gate-model-report='),sha256:flag('--ui-gate-model-sha256=')});
+if(rows['hlp.ui.fixture'].terminal!==true)throw Error('fresh model was not consumed');
+const before=statSync('/workspace/dist').ino;
+writeFileSync('/workspace/dist/stale.txt','ordinary stale output');
+emptyDerivedDirectory('/workspace/dist');
+if(statSync('/workspace/dist').ino!==before||readdirSync('/workspace/dist').length)throw Error('output root cleanup differs');
+process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
   git(root, 'add', '.')
   git(root, '-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit', '-m', 'fixed source fixture')
@@ -163,6 +182,9 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
       HARBORLINE_SHARED_SCHEDULE: 'exclusive-tail', HARBORLINE_GATE_COVERAGE: '1'}})
   t.after(() => worker.close())
   const results = [], reports = new Map()
+  t.after(() => {
+    if (results.some(result => !result.passed)) t.diagnostic(JSON.stringify({fixtureResults: results}))
+  })
   const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports,
     executionBoundary: worker, revision: null, env: {}})
   run('fixture-producer', process.execPath, ['-e',
@@ -170,11 +192,15 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
   run('fixture-consumer', process.execPath, ['-e',
     "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor changed');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'fixture input A\n')
+  run('ui-gate-model', process.execPath, ['fixture-model.mjs'], root, true)
+  run('catalog-final', process.execPath, ['fixture-catalog.mjs'], root, true)
+  assert.equal(JSON.parse(readFileSync(resolve(root, 'docs/evidence/gate-model/ui-gate-model.json'), 'utf8'))
+    .modules[0].terminal, false)
   assert.deepEqual(results.map(result => [result.id, result.passed]), [
-    ['fixture-producer', true], ['fixture-consumer', true]])
+    ['fixture-producer', true], ['fixture-consumer', true], ['ui-gate-model', true], ['catalog-final', true]])
   const receipt = worker.receipt()
   assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
   assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, {testedTree, revision,
-    requiredStepIds: ['fixture-producer', 'fixture-consumer']}))
+    requiredStepIds: ['fixture-producer', 'fixture-consumer', 'ui-gate-model', 'catalog-final']}))
   t.diagnostic(JSON.stringify({kind: 'synthetic-storage-conformance', ...receipt}))
 })
