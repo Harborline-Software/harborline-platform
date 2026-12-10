@@ -188,6 +188,8 @@ process.stdout.write(JSON.stringify({schemaVersion:1,status:'PASS',counts}));`)
   put(root, 'tsconfig.json', '{"compilerOptions":{"outDir":"dist"}}\n')
   put(root, 'tooling/phase4-execution-boundary.mjs',
     readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8'))
+  put(root, 'tooling/package-contribution-policy.mjs',
+    readFileSync(resolve(source, 'tooling/package-contribution-policy.mjs'), 'utf8'))
   put(root, 'docs/evidence/gate-model/ui-gate-model.json',
     '{"schemaVersion":1,"modules":[{"moduleId":"hlp.ui.fixture","terminal":false}]}\n')
   put(root, 'fixture-model.mjs', `import {writeFileSync} from 'node:fs';
@@ -257,4 +259,41 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
     assert.throws(() => assertPhase4ExecutionReceipt({...receipt, nugetSetup: {...receipt.nugetSetup, ...change}}, expected), /NuGet setup/)
   t.diagnostic(JSON.stringify({kind: 'synthetic-storage-conformance', ...receipt,
     trustedHostTests: reports.get('tooling-selftests').trustedHostTests}))
+})
+
+if (process.argv.includes('--react-output-conformance')) test('React producer CLI output without a tsconfig outDir has owned storage and sealed handoff', async t => {
+  const {createPhase4ExecutionBoundary} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t)
+  const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim()
+  git('init', '-b', 'main')
+  put(root, 'Directory.Packages.props', '<Project />\n')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
+  put(root, 'projections/react/ui/hlp.ui.button/scripts/build.mjs',
+    "const contributions = [\n  ['accordion', resolve(root, '../hlp.ui.accordion'), true],\n]\n")
+  put(root, 'projections/react/ui/hlp.ui.accordion/tsconfig.build.json', '{"compilerOptions":{"strict":true}}\n')
+  const input = put(root, 'projections/react/ui/hlp.ui.accordion/src/index.ts', 'export const value = 42;\n')
+  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs'])
+    put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
+  put(root, 'fixture-produce.mjs', `import {writeFileSync} from 'node:fs';
+import {emptyDerivedDirectory} from './tooling/phase4-execution-boundary.mjs';
+const out=process.argv[process.argv.indexOf('--outDir')+1];
+emptyDerivedDirectory(out);writeFileSync(out+'/index.d.ts','export declare const value = 42;\\n');`)
+  git('add', '.')
+  git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'ordinary producer input')
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim()
+  const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source, revision,
+    inventory: {files: [], testedTree: git('write-tree')}, env: {}})
+  t.after(() => worker.close())
+  worker.prepareNuget()
+  const produced = worker.execute({id: 'fixture-react-producer', executable: process.execPath,
+    args: ['fixture-produce.mjs', '--outDir', resolve(root, 'projections/react/ui/hlp.ui.accordion/dist')]})
+  assert.equal(produced.status, 0, produced.stdout + produced.stderr)
+  const consumed = worker.execute({id: 'fixture-react-reader', executable: process.execPath, args: ['-e',
+    "const f=require('fs');if(f.readFileSync('/previous/tree/projections/react/ui/hlp.ui.accordion/dist/index.d.ts','utf8')!=='export declare const value = 42;\\n')throw Error('declaration differs');if(f.readFileSync('/workspace/projections/react/ui/hlp.ui.accordion/src/index.ts','utf8')!=='export const value = 42;\\n')throw Error('source differs');process.stdout.write('sealed declaration verified\\n')"]})
+  assert.equal(consumed.status, 0, consumed.stdout + consumed.stderr)
+  assert.equal(consumed.stdout, 'sealed declaration verified\n')
+  assert.equal(readFileSync(input, 'utf8'), 'export const value = 42;\n')
+  assert.equal(existsSync(resolve(root, 'projections/react/ui/hlp.ui.accordion/dist')), false)
+  t.diagnostic(JSON.stringify({kind: 'benign-react-output-conformance', ...worker.receipt()}))
 })

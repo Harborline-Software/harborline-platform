@@ -3,6 +3,7 @@ import {execFileSync, spawnSync} from 'node:child_process'
 import {constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {basename, dirname, isAbsolute, relative, resolve, sep} from 'node:path'
+import {parseReactAggregateContributions} from './package-contribution-policy.mjs'
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const immutableImage = image => /^sha256:[0-9a-f]{64}$/.test(image ?? '')
@@ -324,6 +325,13 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       if (/(?:^|\/)tsconfig(?:\.[\w-]+)?\.json$/.test(file)) {
         const out = regularFile(resolve(view, file)).toString('utf8').match(/"outDir"\s*:\s*"([^"]+)"/)?.[1]
         if (out) outputs.add(relative(view, resolve(view, parent, out)).split(sep).join('/'))
+      }
+    }
+    const reactProducer = 'projections/react/ui/hlp.ui.button/scripts/build.mjs'
+    if (files.includes(reactProducer)) {
+      for (const moduleId of parseReactAggregateContributions(regularTreeFile(view, reactProducer).toString('utf8'))) {
+        if (!/^hlp\.ui\.[a-z0-9-]+$/.test(moduleId)) throw new Error('unsupported React producer output module')
+        outputs.add(`projections/react/ui/${moduleId}/dist`)
       }
     }
     outputs.add('gallery/projections/react/dist')
