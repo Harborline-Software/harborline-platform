@@ -1,0 +1,164 @@
+// Oracles: T-1138/#1932/#1934 storage/output contract and independently authored literal fixture bytes.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {execFileSync, spawnSync} from 'node:child_process'
+import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, readdirSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {resolve, dirname} from 'node:path'
+import {createHash} from 'node:crypto'
+
+const source = resolve(import.meta.dirname, '../..')
+function fixture(t) {
+  const root = mkdtempSync(resolve(tmpdir(), 'phase4-output-fixture-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  return root
+}
+function put(root, name, text) {
+  const file = resolve(root, name)
+  mkdirSync(dirname(file), {recursive: true})
+  writeFileSync(file, text)
+  return file
+}
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+
+test('UI model CLI writes its explicit output and preserves the committed input', t => {
+  const root = fixture(t), output = resolve(fixture(t), 'model.json')
+  put(root, 'catalog/modules.yaml', '{"modules":{}}\n')
+  const committed = put(root, 'docs/evidence/gate-model/ui-gate-model.json', '{"fixture":"committed model"}\n')
+  const run = spawnSync(process.execPath, [resolve(source, 'tooling/gates/run-ui-gate-model.mjs'),
+    root, '--json', `--output=${output}`], {encoding: 'utf8'})
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(readFileSync(committed, 'utf8'), '{"fixture":"committed model"}\n')
+  assert.equal(existsSync(output), true)
+  const model = JSON.parse(readFileSync(output, 'utf8'))
+  assert.equal(model.schemaVersion, 1)
+  assert.deepEqual(model.modules, [])
+  assert.deepEqual(model, JSON.parse(run.stdout))
+})
+
+test('catalog model input consumes exact fresh bytes and refuses missing binding without fallback', async t => {
+  const {readUiGateModelInput} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), output = fixture(t)
+  put(root, 'docs/evidence/gate-model/ui-gate-model.json',
+    '{"schemaVersion":1,"modules":[{"moduleId":"hlp.ui.fixture","terminal":false}]}\n')
+  const bytes = '{"schemaVersion":1,"modules":[{"moduleId":"hlp.ui.fixture","terminal":true}]}\n'
+  const file = put(output, 'model.json', bytes)
+  assert.deepEqual(readUiGateModelInput({repositoryRoot: root, file, sha256: digest(bytes)}),
+    {'hlp.ui.fixture': {moduleId: 'hlp.ui.fixture', terminal: true}})
+  assert.equal(readUiGateModelInput({repositoryRoot: root})['hlp.ui.fixture'].terminal, false)
+  assert.throws(() => readUiGateModelInput({repositoryRoot: root, file}), /digest/)
+  assert.throws(() => readUiGateModelInput({repositoryRoot: root, file, sha256: '0'.repeat(64)}), /digest/)
+  assert.throws(() => readUiGateModelInput({repositoryRoot: root,
+    file: resolve(output, 'absent.json'), sha256: digest(bytes)}), /ENOENT/)
+})
+
+test('generated cleanup preserves the output root and removes stale nested output', async t => {
+  const {emptyDerivedDirectory} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), output = resolve(root, 'dist')
+  const sourceFile = put(root, 'source.txt', 'fixture source A\n')
+  put(output, 'old/nested.js', 'stale output\n')
+  const inode = statSync(output).ino
+  emptyDerivedDirectory(output)
+  assert.equal(statSync(output).ino, inode)
+  assert.deepEqual(readdirSync(output), [])
+  assert.equal(readFileSync(sourceFile, 'utf8'), 'fixture source A\n')
+  writeFileSync(resolve(output, 'current.js'), 'fresh output\n')
+  assert.equal(readFileSync(resolve(output, 'current.js'), 'utf8'), 'fresh output\n')
+})
+
+test('exact execution receipt requires the current tree, source and full ordered inventory', async () => {
+  const {assertPhase4ExecutionReceipt} = await import('../phase4-execution-boundary.mjs')
+  const expected = {testedTree: '1'.repeat(40), revision: '2'.repeat(40),
+    requiredStepIds: ['ui-gate-model', 'catalog-final']}
+  const receipt = {schemaVersion: 1, completed: true, testedTree: '1'.repeat(40), sourceRevision: '2'.repeat(40),
+    image: 'sha256:' + 'a'.repeat(64), dockerfileSha256: 'b'.repeat(64),
+    steps: [{id: 'ui-gate-model', status: 0, completed: true, outputSha256: 'c'.repeat(64)},
+      {id: 'catalog-final', status: 0, completed: true, outputSha256: 'd'.repeat(64)}]}
+  assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, expected))
+  assert.throws(() => assertPhase4ExecutionReceipt({...receipt, testedTree: '3'.repeat(40)}, expected), /exact-tree/)
+  assert.throws(() => assertPhase4ExecutionReceipt({...receipt, steps: receipt.steps.slice(0, 1)}, expected), /exact-tree/)
+  assert.throws(() => assertPhase4ExecutionReceipt({...receipt, steps: [...receipt.steps].reverse()}, expected), /exact-tree/)
+  assert.throws(() => assertPhase4ExecutionReceipt(undefined, expected), /exact-tree/)
+  assert.throws(() => assertPhase4ExecutionReceipt({...receipt, completed: false}, expected), /exact-tree/)
+})
+
+test('runtime configuration refuses mutable images and overlapping source/output roots before work', async t => {
+  const {runPhase4Worker} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t)
+  assert.throws(() => runPhase4Worker({image: 'node:24', inputRoot: root, outputRoot: fixture(t),
+    command: ['node', '--version']}), /immutable/)
+  assert.throws(() => runPhase4Worker({image: 'sha256:' + 'a'.repeat(64), inputRoot: root,
+    outputRoot: resolve(root, 'output'), command: ['node', '--version']}), /overlap/)
+})
+
+// Host conformance is a separate entry point: worker selftests never receive the host Docker socket.
+// node tooling/tests/phase4-execution-boundary.test.mjs --runtime-conformance --worker-image=sha256:...
+if (process.argv.includes('--runtime-conformance')) test('real worker reads fixed input, owns output and completes before output is accepted', async t => {
+  const {runPhase4Worker} = await import('../phase4-execution-boundary.mjs')
+  const input = fixture(t), output = fixture(t)
+  put(input, 'source.txt', 'fixture source A\n')
+  const image = process.argv.find(argument => argument.startsWith('--worker-image='))?.slice('--worker-image='.length)
+  const result = runPhase4Worker({image,
+    inputRoot: input, outputRoot: output, command: ['node', '-e',
+      "const f=require('fs');const text=f.readFileSync('/workspace/source.txt','utf8');let refused=false;try{f.writeFileSync('/workspace/fixture-created.txt','ordinary create')}catch(e){if(!['EROFS','EACCES'].includes(e.code))throw e;refused=true}if(!refused)throw Error('input creation was writable');f.writeFileSync('/outputs/result.txt',text+'result A\\n');process.stdout.write('fixture completed\\n')"]})
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout, 'fixture completed\n')
+  assert.equal(readFileSync(resolve(output, 'result.txt'), 'utf8'), 'fixture source A\nresult A\n')
+  assert.equal(readFileSync(resolve(input, 'source.txt'), 'utf8'), 'fixture source A\n')
+  assert.equal(result.completed, true)
+  assert.equal(existsSync(resolve(input, 'fixture-created.txt')), false)
+})
+
+if (process.argv.includes('--toolchain-conformance')) test('isolated pinned SDK restores and builds a plain project into separate bin and obj', async t => {
+  const {runPhase4Worker} = await import('../phase4-execution-boundary.mjs')
+  const input = fixture(t), output = fixture(t)
+  put(input, 'Fixture.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>\n')
+  put(input, 'Value.cs', 'public static class Value { public const int Number = 42; }\n')
+  for (const path of ['bin', 'obj']) {
+    mkdirSync(resolve(input, path))
+    mkdirSync(resolve(output, path))
+  }
+  mkdirSync(resolve(output, 'home'))
+  const image = process.argv.find(argument => argument.startsWith('--worker-image='))?.slice('--worker-image='.length)
+  const result = runPhase4Worker({image, inputRoot: input, outputRoot: output,
+    command: ['dotnet', 'build', 'Fixture.csproj', '--configuration', 'Release', '--nologo'],
+    env: {HOME: '/outputs/home', DOTNET_CLI_HOME: '/outputs/home', DOTNET_CLI_TELEMETRY_OPTOUT: '1'},
+    mounts: ['bin', 'obj'].map(path => ({source: resolve(output, path),
+      target: '/workspace/' + path, readOnly: false}))})
+  assert.equal(result.status, 0, result.stderr || result.stdout)
+  assert.equal(existsSync(resolve(output, 'obj/project.assets.json')), true)
+  assert.equal(existsSync(resolve(output, 'bin/Release/net11.0/Fixture.dll')), true)
+  assert.equal(readFileSync(resolve(input, 'Value.cs'), 'utf8'),
+    'public static class Value { public const int Number = 42; }\n')
+})
+
+if (process.argv.includes('--source-conformance')) test('source-built worker dispatch seals each output version and binds a synthetic exact-tree receipt', async t => {
+  const {createPhase4ExecutionBoundary, assertPhase4ExecutionReceipt} = await import('../phase4-execution-boundary.mjs')
+  const {createPhase4StepDispatcher} = await import('../run-phase-4-gate.mjs')
+  const root = fixture(t)
+  const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe']}).trim()
+  git(root, 'init', '-b', 'main')
+  put(root, 'input.txt', 'fixture input A\n')
+  git(root, 'add', '.')
+  git(root, '-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-m', 'fixed source fixture')
+  const revision = git(source, 'rev-parse', 'HEAD'), testedTree = git(root, 'write-tree')
+  const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source, revision,
+    inventory: {files: [], testedTree}, env: {}})
+  t.after(() => worker.close())
+  const results = [], reports = new Map()
+  const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports,
+    executionBoundary: worker, revision: undefined, env: {}})
+  run('fixture-producer', process.execPath, ['-e',
+    "require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
+  run('fixture-consumer', process.execPath, ['-e',
+    "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
+  assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'fixture input A\n')
+  assert.deepEqual(results.map(result => [result.id, result.passed]), [
+    ['fixture-producer', true], ['fixture-consumer', true]])
+  const receipt = worker.receipt()
+  assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
+  assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, {testedTree, revision,
+    requiredStepIds: ['fixture-producer', 'fixture-consumer']}))
+})

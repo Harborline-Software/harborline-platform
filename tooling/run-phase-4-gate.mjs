@@ -16,6 +16,7 @@ import {galleryReconciliationFailures, headless, recordPhase4Gate, requiredStepI
 import {acquirePhase4GateLock} from './phase4-gate-lock.mjs'
 import {boundedReport, gateErrorDetails, interruptionDetails, reportWasTruncated, runPhase4Step} from './phase4-step-runner.mjs'
 import {loadModuleCatalog} from './module-catalog.mjs'
+import {createPhase4ExecutionBoundary} from './phase4-execution-boundary.mjs'
 
 const controllerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = process.env.HARBORLINE_ORCHESTRATION_REVISION && process.env.HARBORLINE_GATE_ROOT
@@ -261,7 +262,7 @@ export function createTrustedStepExecutor({repositoryRoot, inventory, execute}) 
 // commands change the workload, never the integrity wrapper or report evaluation.
 export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = controllerRoot,
   revision = process.env.HARBORLINE_ORCHESTRATION_REVISION, results, reports,
-  failureEvidenceDirectory = resolve(repositoryRoot, '.claude/gate-evidence'), env = process.env}) {
+  failureEvidenceDirectory = resolve(repositoryRoot, '.claude/gate-evidence'), env = process.env, executionBoundary}) {
   const executeTrustedStep = revision
     ? createTrustedStepExecutor({repositoryRoot,
         inventory: trustedOrchestrationInventory({repositoryRoot, sourceRoot, revision}), execute: callback => callback()})
@@ -285,6 +286,12 @@ export function createPhase4StepDispatcher({repositoryRoot, sourceRoot = control
         let childResult
         try {
           return executeTrustedStep(() => {
+            if (executionBoundary) {
+              const result = executionBoundary.execute({id, executable, args, cwd, stepEnvironment})
+              childResult = result
+              if (result.error) return {result}
+              return {result, outcome: evaluateStepStdout({stepId: id, json, status: result.status, stdout: result.stdout})}
+            }
             const resolved = resolveCommand(executable, args)
             const result = spawnSync(resolved.executable, resolved.args, {
               cwd,
@@ -347,10 +354,14 @@ async function launchGate(inputAttempt) {
       return total + (perCaseReact ? fixture.cases.length * 2 : fixture.cases.length + 1)
     }, 0)
 
-    const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory})
+    const revision = process.env.HARBORLINE_ORCHESTRATION_REVISION
+    const executionBoundary = revision ? createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: controllerRoot,
+      revision, inventory: trustedOrchestrationInventory({repositoryRoot: root, sourceRoot: controllerRoot, revision}),
+      env: process.env}) : undefined
+    const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory, executionBoundary})
 
     const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
-      testedTree, previousPass, results, reports, run})
+      testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})
 
     // The app-shell fixture stages two cross-repo tarballs from explicit environment paths and
     // verifies their sha256 itself. Resolving them is a PRE-step, not a gate step: adding a step id
@@ -359,6 +370,23 @@ async function launchGate(inputAttempt) {
     // against the step that needs it, so the cause is named rather than surfacing as an absent step.
     function resolveFeedForPackageConsumers() {
       try {
+        if (executionBoundary) {
+          const result = executionBoundary.execute({id: 'appshell-feed', executable: process.execPath,
+            args: ['tooling/resolve-appshell-feed.mjs'],
+            auxiliary: true})
+          if (result.status !== 0) throw new Error('isolated app-shell feed resolution failed')
+          const allowed = new Set(JSON.parse(readFileSync(resolve(controllerRoot, 'tooling/appshell-feed-provenance.json'), 'utf8'))
+            .artifacts.map(artifact => artifact.env))
+          const environment = {}
+          for (const line of result.stdout.trim().split(/\r?\n/)) {
+            const equal = line.indexOf('='), key = line.slice(0, equal), value = line.slice(equal + 1)
+            if (equal < 1 || !allowed.has(key) || Object.hasOwn(environment, key) || !value.startsWith('/home/worker/'))
+              throw new Error('isolated app-shell feed returned an unexpected output')
+            environment[key] = value
+          }
+          if (Object.keys(environment).length !== allowed.size) throw new Error('isolated app-shell feed output is incomplete')
+          return environment
+        }
         return resolveAppshellFeed()
       } catch (error) {
         results.push({
@@ -388,6 +416,7 @@ async function launchGate(inputAttempt) {
     // local run, so the gate on a developer's machine is byte-for-byte what it was.
     const galleryShardReports = process.env.HARBORLINE_GALLERY_SHARD_REPORTS
 
+    try {
     let caughtGateError
     inputAttempt?.recheck()
     try {
@@ -512,12 +541,17 @@ async function launchGate(inputAttempt) {
         distributionAuthorityRepository: null,
       },
       results,
+      ...(executionBoundary ? {executionBoundary: executionBoundary.receipt()} : {}),
     }
     assertPhase4SubjectUnchanged(root, actualSubject)
+    executionBoundary?.exportReports(failureEvidenceDirectory)
     recordPhase4Gate(resolve(root, 'docs/evidence/phase-4/gate.json'), report, {headless})
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
     process.exitCode = passed ? 0 : 1
     return {status: report.status, exitCode: passed ? 0 : 1, headless}
+    } finally {
+      executionBoundary?.close()
+    }
 }
 
 // Keep the existing reuse policy and evidence bookkeeping; inject effects for behaviour tests.

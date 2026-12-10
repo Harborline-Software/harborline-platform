@@ -13,6 +13,7 @@ import {errorContractPolicyErrors, moduleStatusErrors,
 import {uiClassVocabularyErrors} from './ui-class-vocabulary.mjs'
 import {validateGallery} from './validate-gallery.mjs'
 import {loadModuleCatalog, loadProvenance, rowFileErrors} from './module-catalog.mjs'
+import {readUiGateModelInput} from './phase4-execution-boundary.mjs'
 
 const root = process.cwd()
 const errors = []
@@ -61,9 +62,11 @@ const allowedStatuses = new Set(['conformant', 'preview', 'planned', 'deferred',
 const allowedModuleKinds = new Set(['interactive-component', 'non-interactive-component', 'runtime', 'tooling', 'compatibility'])
 
 const gateModelReceiptPath = 'docs/evidence/gate-model/ui-gate-model.json'
-const gateModelRows = exists(gateModelReceiptPath)
-  ? Object.fromEntries((load(gateModelReceiptPath).modules ?? []).map(entry => [entry.moduleId, entry]))
-  : null
+const modelArgument = process.argv.find(argument => argument.startsWith('--ui-gate-model-report='))
+const modelDigestArgument = process.argv.find(argument => argument.startsWith('--ui-gate-model-sha256='))
+const gateModelRows = readUiGateModelInput({repositoryRoot: root,
+  file: modelArgument?.slice('--ui-gate-model-report='.length),
+  sha256: modelDigestArgument?.slice('--ui-gate-model-sha256='.length)})
 const allowedQualityDispositions = new Set(['required', 'not-applicable'])
 
 function load(path) {

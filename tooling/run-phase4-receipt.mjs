@@ -16,6 +16,7 @@ import {checkReleaseReceipt, emitReleaseReceipt} from './release-receipt.mjs'
 import {cleanUpScratchOnSignal, killProcessTreeSync, sweepStaleScratchTrees, writeScratchPidFile} from './resolve-command.mjs'
 import {applyTrustedOrchestration, trustedOrchestrationInventory, createTrustedStepExecutor, assertOriginalSubjectInputs} from './run-phase-4-gate.mjs'
 import {headless, requiredStepIds} from './gate-contract.mjs'
+import {assertPhase4ExecutionReceipt} from './phase4-execution-boundary.mjs'
 
 // Ticket 289: one prefix, shared with the self-tests and with anything else that ever mints a
 // `harborline-platform-receipt-*` scratch tree, so a rename in one place can't silently desync
@@ -109,6 +110,8 @@ const inputOutcome = await runPhase4InputAttempt({
       }
       report = JSON.parse(gate.stdout)
       if (report.status !== 'PASS') throw new Error('phase-4 gate did not pass')
+      if (orchestrationRevision) assertPhase4ExecutionReceipt(report.executionBoundary,
+        {testedTree, revision: orchestrationRevision, requiredStepIds})
       if (JSON.stringify(report.requiredStepIds) !== JSON.stringify(requiredStepIds)
         || report.results?.length !== requiredStepIds.length
         || !requiredStepIds.every((id, index) => report.results[index]?.id === id

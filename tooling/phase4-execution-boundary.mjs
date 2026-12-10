@@ -1,0 +1,317 @@
+import {createHash, randomUUID} from 'node:crypto'
+import {execFileSync, spawnSync} from 'node:child_process'
+import {constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {basename, dirname, isAbsolute, relative, resolve, sep} from 'node:path'
+
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
+const immutableImage = image => /^sha256:[0-9a-f]{64}$/.test(image ?? '')
+const inside = (parent, file) => file === parent || file.startsWith(parent + sep)
+
+function docker(args) {
+  return execFileSync('docker', args, {encoding: 'utf8', maxBuffer: 128 * 1024 * 1024}).trim()
+}
+
+function bind(source, target, readOnly) {
+  if (!isAbsolute(source) || /[,\r\n]/.test(source + target)) throw new Error('unsupported worker bind path')
+  return ['--mount', `type=bind,src=${source},dst=${target},bind-propagation=rprivate${readOnly ? ',readonly,bind-recursive=readonly' : ''}`]
+}
+
+// Lower runtime seam. Production obtains image identity only from preparePhase4WorkerImage below.
+export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts = [], env = {}, cwd = '/workspace'}) {
+  if (!immutableImage(image)) throw new Error('worker requires an immutable image digest')
+  inputRoot = resolve(inputRoot); outputRoot = resolve(outputRoot)
+  if (inside(inputRoot, outputRoot) || inside(outputRoot, inputRoot)) throw new Error('worker inputs and outputs overlap')
+  const info = JSON.parse(docker(['info', '--format', '{{json .}}']))
+  const [major, minor] = String(info.KernelVersion).split('.').map(Number)
+  if (info.OSType !== 'linux' || !(major > 5 || major === 5 && minor >= 12))
+    throw new Error('worker requires Linux recursive read-only bind support')
+  const identity = JSON.parse(docker(['image', 'inspect', image]))[0]
+  if (identity.Id !== image || identity.Os !== 'linux') throw new Error('worker image identity differs')
+  const user = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`
+  if (user.startsWith('0:')) throw new Error('worker must run without root authority')
+  const name = `harborline-phase4-${randomUUID()}`
+  const options = ['create', '--name', name, '--read-only', '--cap-drop=ALL',
+    '--security-opt=no-new-privileges', '--user', user, '--pids-limit=512',
+    '--tmpfs', '/tmp:rw,nosuid,nodev,mode=1777', '--tmpfs', '/run:rw,nosuid,nodev,mode=1777',
+    '--workdir', cwd, ...bind(inputRoot, '/workspace', true), ...bind(outputRoot, '/outputs', false)]
+  for (const mount of mounts) options.push(...bind(mount.source, mount.target, mount.readOnly))
+  if (mounts.some(mount => !mount.readOnly && !inside(outputRoot, resolve(mount.source))))
+    throw new Error('writable worker mount is outside owned output')
+  for (const [key, value] of Object.entries(env)) {
+    if (!/^[A-Z][A-Z0-9_]*$/.test(key) || typeof value !== 'string') throw new Error('invalid worker environment')
+    options.push('--env', `${key}=${value}`)
+  }
+  docker([...options, image, ...command])
+  let child
+  try {
+    const configured = JSON.parse(docker(['inspect', name]))[0]
+    if (!configured.HostConfig.ReadonlyRootfs || configured.HostConfig.Privileged
+      || configured.HostConfig.UsernsMode === 'host' || configured.HostConfig.PidMode === 'host'
+      || configured.Config.User !== user || configured.HostConfig.CapAdd?.length
+      || !configured.HostConfig.CapDrop?.includes('ALL')
+      || !configured.HostConfig.SecurityOpt?.some(value => value.startsWith('no-new-privileges')))
+      throw new Error('worker runtime configuration differs')
+    const expected = [{source: inputRoot, target: '/workspace', readOnly: true},
+      {source: outputRoot, target: '/outputs', readOnly: false}, ...mounts]
+    for (const mount of expected) {
+      const actual = configured.Mounts.find(value => value.Destination === mount.target)
+      if (!actual || actual.Type !== 'bind' || actual.RW === mount.readOnly)
+        throw new Error('worker mount ownership differs')
+    }
+    if (configured.Mounts.some(mount => !expected.some(value => value.target === mount.Destination)
+      && !(mount.Type === 'tmpfs' && ['/tmp', '/run'].includes(mount.Destination))))
+      throw new Error('worker has an undeclared mount')
+    child = spawnSync('docker', ['start', '--attach', name],
+      {encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 2 * 60 * 60 * 1000})
+    const state = JSON.parse(docker(['inspect', '--format', '{{json .State}}', name]))
+    if (child.error || state.Status !== 'exited' || state.Running || state.OOMKilled || state.Error
+      || child.status !== state.ExitCode)
+      throw new Error('worker did not complete cleanly', {cause: child.error})
+    return {...child, status: state.ExitCode, completed: true, image}
+  } finally {
+    const state = JSON.parse(docker(['inspect', '--format', '{{json .State}}', name]))
+    if (state.Running) docker(['stop', '--time', '10', name])
+    if (JSON.parse(docker(['inspect', '--format', '{{json .State}}', name])).Running)
+      throw new Error('worker teardown incomplete')
+    docker(['rm', name])
+  }
+}
+
+export function emptyDerivedDirectory(directory) {
+  mkdirSync(directory, {recursive: true})
+  if (!lstatSync(directory).isDirectory()) throw new Error('generated output must be a directory')
+  // The directory itself can be a fixed worker mount point.
+  for (const entry of readdirSync(directory)) rmSync(resolve(directory, entry), {recursive: true, force: true})
+}
+
+export function readUiGateModelInput({repositoryRoot, file, sha256: expected}) {
+  const explicit = file !== undefined || expected !== undefined
+  if (explicit && (!file || !/^[0-9a-f]{64}$/.test(expected ?? '')))
+    throw new Error('explicit UI model requires a file and SHA-256 digest')
+  const input = file ?? resolve(repositoryRoot, 'docs/evidence/gate-model/ui-gate-model.json')
+  if (!explicit && !existsSync(input)) return null
+  const bytes = readFileSync(input)
+  if (explicit && sha256(bytes) !== expected) throw new Error('UI model digest differs from sealed output')
+  const model = JSON.parse(bytes)
+  if (explicit && (model.schemaVersion !== 1 || !Array.isArray(model.modules)
+    || model.modules.some(row => typeof row.moduleId !== 'string')
+    || new Set(model.modules.map(row => row.moduleId)).size !== model.modules.length))
+    throw new Error('sealed UI model has an invalid module inventory')
+  return Object.fromEntries((model.modules ?? []).map(row => [row.moduleId, row]))
+}
+
+
+const git = (root, ...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 128 * 1024 * 1024}).trim()
+
+function regularFile(file) {
+  if (!lstatSync(file).isFile()) throw new Error('worker data must be a regular file')
+  return readFileSync(file)
+}
+
+function regularTreeFile(root, path) {
+  if (!inside(root, resolve(root, path))) throw new Error('worker data path escapes its root')
+  const parts = path.split('/')
+  for (let count = 1; count < parts.length; count++)
+    if (!lstatSync(resolve(root, ...parts.slice(0, count))).isDirectory())
+      throw new Error('worker report parent is not a directory')
+  return regularFile(resolve(root, path))
+}
+
+export function sealPhase4Output(directory) {
+  const entries = []
+  function walk(folder) {
+    for (const name of readdirSync(folder).sort()) {
+      const file = resolve(folder, name), stat = lstatSync(file), path = relative(directory, file).split(sep).join('/')
+      if (stat.isDirectory()) { entries.push({path, type: 'directory'}); walk(file) }
+      else if (stat.isFile()) entries.push({path, type: 'file', mode: stat.mode & 0o777, sha256: sha256(readFileSync(file))})
+      else if (stat.isSymbolicLink()) entries.push({path, type: 'link', target: readlinkSync(file)})
+      else throw new Error('worker output contains an unsupported file type')
+    }
+  }
+  walk(directory)
+  return {sha256: sha256(JSON.stringify(entries)), entries}
+}
+
+export function assertPhase4ExecutionReceipt(receipt, {testedTree, revision, requiredStepIds}) {
+  if (receipt?.schemaVersion !== 1 || receipt.completed !== true || receipt.testedTree !== testedTree || receipt.sourceRevision !== revision
+    || !immutableImage(receipt.image) || !/^[0-9a-f]{64}$/.test(receipt.dockerfileSha256 ?? '')
+    || receipt.steps?.length !== requiredStepIds.length
+    || !requiredStepIds.every((id, index) => receipt.steps[index]?.id === id
+      && receipt.steps[index].status === 0 && receipt.steps[index].completed === true
+      && /^[0-9a-f]{64}$/.test(receipt.steps[index].outputSha256 ?? '')))
+    throw new Error('isolated execution receipt does not bind the complete exact-tree run')
+}
+
+export function preparePhase4WorkerImage({sourceRoot, revision, scratch}) {
+  if (!/^[0-9a-f]{40}$/.test(revision ?? '') || git(sourceRoot, 'rev-parse', 'HEAD') !== revision)
+    throw new Error('worker image requires the exact trusted source revision')
+  const recipe = execFileSync('git', ['cat-file', 'blob', `${revision}:tooling/phase4-execution.Dockerfile`], {cwd: sourceRoot})
+  const from = recipe.toString('utf8').split('\n').filter(line => /^FROM /i.test(line))
+  if (from.length === 0 || from.some(line => !/^FROM [\w./-]+@sha256:[0-9a-f]{64}(?: AS \w+)?$/i.test(line)))
+    throw new Error('worker recipe must pin every base image')
+  const context = resolve(scratch, 'image')
+  mkdirSync(context)
+  writeFileSync(resolve(context, 'Dockerfile'), recipe)
+  const iidfile = resolve(scratch, 'image-id')
+  docker(['build', '--iidfile', iidfile, '--label', `software.harborline.source=${revision}`,
+    '--label', `software.harborline.recipe=${sha256(recipe)}`, context])
+  const image = readFileSync(iidfile, 'utf8').trim()
+  if (!immutableImage(image)) throw new Error('worker image build did not return an immutable identity')
+  const inspect = JSON.parse(docker(['image', 'inspect', image]))[0]
+  if (inspect.Id !== image || inspect.Config.Labels?.['software.harborline.source'] !== revision
+    || inspect.Config.Labels?.['software.harborline.recipe'] !== sha256(recipe))
+    throw new Error('worker image provenance differs from the trusted build')
+  return {image, sourceRevision: revision, dockerfileSha256: sha256(recipe)}
+}
+
+// Copy only measured source. Private Git config, hooks, credentials and working outputs are not inputs.
+function inputView(repositoryRoot, destination, files, objectTarget = '/git-objects', repository = 'harborline-platform') {
+  for (const file of files) {
+    const target = resolve(destination, file)
+    if (!inside(destination, target)) throw new Error('worker input path escapes its root')
+    mkdirSync(dirname(target), {recursive: true})
+    writeFileSync(target, regularTreeFile(repositoryRoot, file),
+      {mode: lstatSync(resolve(repositoryRoot, file)).mode & 0o777})
+  }
+  const dotgit = resolve(destination, '.git')
+  mkdirSync(resolve(dotgit, 'objects/info'), {recursive: true})
+  writeFileSync(resolve(dotgit, 'HEAD'), git(repositoryRoot, 'rev-parse', 'HEAD') + '\n')
+  writeFileSync(resolve(dotgit, 'config'), '[core]\nrepositoryformatversion = 0\nbare = false\n[remote "origin"]\nurl = https://github.com/Harborline-Software/' + repository + '\n')
+  writeFileSync(resolve(dotgit, 'packed-refs'), git(repositoryRoot, 'show-ref') + '\n')
+  writeFileSync(resolve(dotgit, 'objects/info/alternates'), objectTarget + '\n')
+  copyFileSync(resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'index')), resolve(dotgit, 'index'))
+}
+
+export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
+  const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
+  let state, model, sharedSchedule, failed = false
+  try {
+    const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})
+    const files = [...new Set([...git(repositoryRoot, 'ls-files').split('\n'), ...inventory.files.map(file => file.path)])].sort()
+    const view = resolve(scratch, 'inputs')
+    inputView(repositoryRoot, view, files)
+    const objects = resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'objects'))
+    const outputs = new Set(['node_modules', 'artifacts', '.packages', 'gallery/blueprint/generated',
+      'gallery/tests/test-results', 'gallery/tests/playwright-report', '.claude/gate-evidence'])
+    for (const file of files) {
+      const parent = dirname(file)
+      if (file.endsWith('.csproj')) for (const leaf of ['bin', 'obj', 'TestResults']) outputs.add(`${parent}/${leaf}`)
+      if (/\/package.json$/.test(file) && !file.startsWith('tests/package-consumers/')) outputs.add(`${parent}/node_modules`)
+      if (/(?:^|\/)vitest.config\.[^/]+$/.test(file)) {
+        outputs.add(`${parent}/.vite`); outputs.add(`${parent}/node_modules`)
+      }
+      if (/(?:^|\/)tsconfig(?:\.[\w-]+)?\.json$/.test(file)) {
+        const out = regularFile(resolve(view, file)).toString('utf8').match(/"outDir"\s*:\s*"([^"]+)"/)?.[1]
+        if (out) outputs.add(relative(view, resolve(view, parent, out)).split(sep).join('/'))
+      }
+    }
+    outputs.add('gallery/projections/react/dist')
+    const paths = [...outputs].sort().filter((path, _, all) => !all.some(other => other !== path && path.startsWith(other + '/')))
+    for (const path of paths) {
+      if (!inside(view, resolve(view, path)) || files.some(file => file === path || file.startsWith(path + '/')))
+        throw new Error(`worker output overlaps a measured input: ${path}`)
+      mkdirSync(resolve(view, path), {recursive: true})
+    }
+    const steps = []
+    const mapPath = value => typeof value === 'string' && inside(repositoryRoot, value)
+      ? '/workspace/' + relative(repositoryRoot, value).split(sep).join('/')
+      : typeof value === 'string' && inside(sourceRoot, value)
+        ? '/workspace/' + relative(sourceRoot, value).split(sep).join('/') : value
+    const forwarded = ['HARBORLINE_GATE_HEADLESS', 'HARBORLINE_PERF_RUNS', 'HARBORLINE_NATIVE_CONCURRENCY',
+      'HARBORLINE_SHARED_CONCURRENCY', 'HARBORLINE_COVERAGE', 'GALLERY_SHARDS', 'PW_WORKERS']
+    const baseEnv = Object.fromEntries(forwarded.filter(key => env[key] !== undefined).map(key => [key, env[key]]))
+    Object.assign(baseEnv, {CI: '1', NO_COLOR: '1', HOME: '/home/worker', TMPDIR: '/tmp',
+      GIT_OPTIONAL_LOCKS: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_CLI_HOME: '/home/worker',
+      NUGET_PACKAGES: '/home/worker/.nuget/packages', PLAYWRIGHT_BROWSERS_PATH: '/home/worker/.cache/ms-playwright',
+      HARBORLINE_TEST_SYFT: '/usr/local/bin/syft'})
+    const external = []
+    for (const [key, target] of [['HARBORLINE_CONTROL_REPO', '/external/control'],
+      ['HARBORLINE_API_REPO', '/external/api'], ['HARBORLINE_GALLERY_SHARD_REPORTS', '/external/shards']]) {
+      if (!env[key]) continue
+      if (key === 'HARBORLINE_GALLERY_SHARD_REPORTS') {
+        external.push({source: resolve(env[key]), target, readOnly: true})
+      } else {
+        // Only tracked source is exposed, never an operator's checkout/config directory.
+        const destination = resolve(scratch, basename(target))
+        mkdirSync(destination)
+        const externalFiles = git(env[key], 'ls-files').split('\n')
+        for (const file of externalFiles) {
+          const path = resolve(destination, file)
+          mkdirSync(dirname(path), {recursive: true})
+          writeFileSync(path, regularTreeFile(env[key], file),
+            {mode: lstatSync(resolve(env[key], file)).mode & 0o777})
+        }
+        if (key === 'HARBORLINE_API_REPO') {
+          inputView(env[key], destination, externalFiles, '/api-objects', 'harborline-api')
+          external.push({source: resolve(env[key], git(env[key], 'rev-parse', '--git-path', 'objects')),
+            target: '/api-objects', readOnly: true})
+        }
+        external.push({source: destination, target, readOnly: true})
+      }
+      baseEnv[key] = target
+    }
+    function execute({id, executable, args, cwd = repositoryRoot, stepEnvironment = {}, auxiliary = false}) {
+      if (failed) throw new Error('isolated execution already failed')
+      let result
+      try {
+        if (state && sealPhase4Output(state.directory).sha256 !== state.seal.sha256)
+          throw new Error('sealed predecessor output changed')
+        const directory = resolve(scratch, `output-${steps.length}-${id}`)
+        if (state) cpSync(state.directory, directory, {recursive: true, mode: constants.COPYFILE_FICLONE,
+          verbatimSymlinks: true, filter: file => {
+            const path = relative(state.directory, file)
+            return path !== 'reports' && !path.startsWith('reports' + sep)
+          }})
+        else mkdirSync(directory)
+        mkdirSync(resolve(directory, 'home'), {recursive: true})
+        for (const path of paths) mkdirSync(resolve(directory, 'tree', path), {recursive: true})
+        mkdirSync(resolve(directory, 'reports'), {recursive: true})
+        let command = [executable === process.execPath ? 'node' : basename(executable) === 'dotnet' ? 'dotnet' : executable,
+          ...args.map(mapPath)]
+        if (id === 'ui-gate-model') command.push('--output=/outputs/reports/ui-gate-model.json')
+        if (id === 'catalog-final') {
+          if (!model) throw new Error('fresh UI model output is absent')
+          command.push('--ui-gate-model-report=/sealed/ui-gate-model.json', `--ui-gate-model-sha256=${model.sha256}`)
+        }
+        const mounts = [{source: objects, target: '/git-objects', readOnly: true},
+          {source: resolve(directory, 'home'), target: '/home/worker', readOnly: false},
+          ...paths.map(path => ({source: resolve(directory, 'tree', path), target: '/workspace/' + path, readOnly: false})),
+          ...external,
+          ...(state ? [{source: state.directory, target: '/previous', readOnly: true}] : []),
+          ...(model ? [{source: model.file, target: '/sealed/ui-gate-model.json', readOnly: true}] : [])]
+        result = runPhase4Worker({image: provenance.image, inputRoot: view, outputRoot: directory, command,
+          mounts, cwd: mapPath(cwd), env: {...baseEnv, ...stepEnvironment}})
+        if (result.status !== 0) { failed = true; return result }
+        const seal = sealPhase4Output(directory)
+        if (id === 'ui-gate-model') {
+          const file = resolve(directory, 'reports/ui-gate-model.json'), bytes = regularTreeFile(directory, 'reports/ui-gate-model.json')
+          if (JSON.stringify(JSON.parse(bytes)) !== JSON.stringify(JSON.parse(result.stdout)))
+            throw new Error('UI model file differs from its step report')
+          model = {file, sha256: sha256(bytes)}
+        }
+        if (id === 'ui-shared-conformance')
+          sharedSchedule = regularTreeFile(directory, 'tree/.claude/gate-evidence/ui-shared-schedule.json')
+        state = {directory, seal}
+        if (!auxiliary) steps.push({id, status: result.status, completed: result.completed, outputSha256: seal.sha256})
+        return result
+      } catch (error) {
+        failed = true
+        if (result) return {...result, error}
+        throw error
+      }
+    }
+    return {execute,
+      receipt: () => ({schemaVersion: 1, completed: !failed, testedTree: inventory.testedTree, ...provenance, steps}),
+      exportReports: directory => {
+        if (sharedSchedule) {
+          mkdirSync(directory, {recursive: true})
+          writeFileSync(resolve(directory, 'ui-shared-schedule.json'), sharedSchedule)
+        }
+      },
+      close: () => rmSync(scratch, {recursive: true, force: true})}
+  } catch (error) {
+    rmSync(scratch, {recursive: true, force: true})
+    throw error
+  }
+}
