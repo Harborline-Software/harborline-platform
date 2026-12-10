@@ -497,6 +497,20 @@ enforced before anything is staged, whatever the gate answered and whatever form
 - `engine` refuses `records.write.engine_only`;
 - `role` proceeds on the decider's allow.
 
+**Host-provisioned record identity (T-1339, ADR-0219).** `ProvisionHostIdentityAsync` takes the authenticated
+host's scope and the authoritative tenant, source and exact id the host resolved. Records admits only
+`platform.party` with source `People` in R1. The published Party type is identity-only and uses the
+`engine` creation gate. The host's authorization decider evaluates the dedicated `records:provision-identity`
+act for the ambient tenant and typed target with the source in `AccessRecord.Fields["identity_source"]`.
+The decider evaluates each call, including replay. Ordinary creates of other types continue to mint UUIDv7 ids.
+
+The transaction reads the exact tenant and id with the existing Records write lock. An exact match of tenant,
+type, id and stored source returns the original receipt. A conflicting or missing source on an existing row
+refuses the write. A new identity uses the shared schema validation and commits its source with the row and
+audit. The file journal's `provisioned/4` entry binds the exact id and source to the published definition
+binding. Existing `legacy/1`, `bound/2` and `temporal/3` entry encodings still apply to their corresponding writes.
+The API host supplies the People binding and production authorization under T-1340.
+
 Both refusals are in the **bind** stage at `/record_type_id`, because the refusing fact belongs to the bound revision,
 not to the principal (ADR 0038 order: authorize, bind, ...). They return `Decision`, which is the authorize stage's own
 verdict on the typed act, exactly as `entity.validation.schema_unknown` does at bind. No refusal is ever reported in the
@@ -818,9 +832,20 @@ the versioned eight-field binding and all seven receipt fields, and refuses corr
 without a `/1` fallback. Legacy provenance and raw spans remain legacy. The binding hash supplies
 integrity evidence, not authentication or valid-downgrade detection.
 
+The first successful host-provisioned create writes the pre-release
+`records-write-file-journal/4` envelope. It appends the row, identity binding, audit and receipt in
+the same replacement and retains the raw legacy, bound and temporal entry spans from /1, /2 or /3.
+Legacy entries retain their original provenance. Subsequent ordinary, accepted and temporal commits
+preserve /4 and its host identity bindings. A pre-replacement failure leaves the journal bytes intact.
+After replacement, a retry with the matching authoritative identity returns the original receipt values.
+This pre-release format adds coverage for existing source fixtures. There are no released journals
+or deployed data requiring a migration or older-binary interoperability qualification for /4.
+
 Current, effective, history and amendment-target reads share the existing async 16 MiB bound;
-constructor, receipt and commit loads remain uncapped. Even target metadata can refuse an oversized
-journal before authorization or replay. Legacy `/1` retains JSON depth 64; `/2` and `/3` allow 65 for
+constructor, receipt and commit loads of existing state remain uncapped. A completed candidate
+containing a host-provisioned row must pass the same bounded read before it can replace the current
+journal, including when a later ordinary or temporal write appends to it. Even target metadata can refuse an oversized
+journal before authorization or replay. Legacy `/1` retains JSON depth 64. Formats `/2` through `/4` allow 65 for
 the retained legacy wrapper, and the writer validates its complete temporary output before replacement. Cancellation and I/O errors keep their distinct
 behavior. These source limits and replacement behavior require qualification on the final head.
 

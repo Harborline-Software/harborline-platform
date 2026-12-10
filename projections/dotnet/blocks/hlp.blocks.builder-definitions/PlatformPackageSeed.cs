@@ -31,6 +31,14 @@ public static class PlatformPackageSeed
     /// <summary>The sealed Allocation Record Type a Booking claim creates (DES-0025 <c>booking-ck-16</c>; T-606).</summary>
     public const string AllocationRecordTypeId = "platform.allocation";
 
+    /// <summary>The sealed, identity-only Record Type for a host-provisioned business Party (T-1339).</summary>
+    public const string PartyRecordTypeId = RecordWriteOperation.PartyRecordTypeId;
+
+    /// <summary>Declares the identity-only Party type in the tenant's admitted Class.</summary>
+    public static NewRecordType PartyRecordType(string tenant, string version, string classId)
+        => new(tenant, "platform", "Party", version, [], new DefinitionContractVersion(1, 0),
+            ClassId: classId, RecordClass: RecordClass.Master, PackageId: PackageKey, CreationGate: RecordCreationGate.Engine);
+
     /// <summary>
     /// The Allocation's members, in the DES-0025 <c>booking-ck-16</c> order. ADR-0196 decision 1 adds
     /// <c>bookable_version_id</c>, the pinned Bookable revision, as the seventh.
@@ -162,11 +170,12 @@ public static class PlatformPackageSeed
             "definition-package", "record-type", "field", "form", "question", "workflow", "state", "transition",
             "automation", "rule", "calculation", "view", "report", "navigation-entry", "workspace", "taxonomy", "term",
             "document-template", "exchange", "setting", "schedule", "protocol", "constraint", "resource", "bookable",
-            "allocation", "role", "role-grant", "capability", "standing-rule", "trait", "class", "definition-dependency",
+            "allocation", "party", "role", "role-grant", "capability", "standing-rule", "trait", "class", "definition-dependency",
             "legality-rule-set",
-        }.Select(id => id == "allocation"
+        }.Select<string, object>(id => id switch
+        {
             // T-606: the sealed Allocation declares its Records type and its seven booking-ck-16 members (L1077).
-            ? (object)new
+            "allocation" => new
             {
                 id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies,
                 recordTypeId = AllocationRecordTypeId,
@@ -174,8 +183,16 @@ public static class PlatformPackageSeed
                 {
                     key = member.Key, kind = "text", required = member.Required, minimum = member.Minimum, maximum = member.Maximum,
                 }).ToArray(),
-            }
-            : new { id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies }).ToArray();
+            },
+            // T-1339: the sealed Party declares only its identity; the engine decides host source admission.
+            "party" => new
+            {
+                id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies,
+                recordTypeId = PartyRecordTypeId,
+                fields = Array.Empty<object>(),
+            },
+            _ => new { id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies },
+        }).ToArray();
         var operationalTypes = new object[]
         {
             new { id = "platform.operational-type.work-item", sealedType = true, provenance = new { kind = "platform" }, policies = (object)policies },
