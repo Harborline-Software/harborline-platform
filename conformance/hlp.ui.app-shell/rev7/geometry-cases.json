@@ -2,68 +2,756 @@
   "schemaVersion": 1,
   "moduleId": "hlp.ui.app-shell",
   "interfaceRevision": 7,
-  "oracle": "Expected values are worked by hand from the rev7 budgets in specs/modules/ui/hlp.ui.app-shell/rev7/interface.yaml (expanded rail 236, compact rail 64, dock when host minus rail is at least 944, docked panel 480, phone at 640 or less) and the details lane (280 + 12 + 24 + 520). Both projections' geometry must return them.",
+  "oracle": "Expected values are worked by hand from the rev7 budgets in specs/modules/ui/hlp.ui.app-shell/rev7/interface.yaml (expanded rail 236, compact rail 64, dock when host minus rail is at least 944, docked panel 480, phone at 640 or less) and the Harness V7 details lane (340 + 0 + 32 + 640; do not subtract Start sidebar width). Both projections' geometry must return them.",
+  "mainContent": "<article><h1>Work orders</h1><p>Open work</p></article>",
   "cases": [
-    { "id": "desktop-panel-open", "input": { "hostWidth": 1440, "panelOpen": true },
-      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 724, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "wide-panel-closed", "input": { "hostWidth": 1800 },
-      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 1564, "endSidebarMode": "inline", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "narrow-panel-overlays", "input": { "hostWidth": 1100, "panelOpen": true },
-      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": false, "bodyWidth": 864, "endSidebarMode": "inline", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "phone", "input": { "hostWidth": 390, "panelOpen": true },
-      "expected": { "isPhone": true, "effectiveRailWidth": 0, "panelDocked": false, "bodyWidth": 390, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "phone-breakpoint-inclusive", "input": { "hostWidth": 640 },
-      "expected": { "isPhone": true, "effectiveRailWidth": 0, "panelDocked": false, "bodyWidth": 640, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "just-above-phone", "input": { "hostWidth": 641 },
-      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": false, "bodyWidth": 405, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "compact-rail-docks-sooner", "input": { "hostWidth": 1024, "railLabels": false, "panelOpen": true },
-      "expected": { "isPhone": false, "effectiveRailWidth": 64, "panelDocked": true, "bodyWidth": 480, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "hidden-rail-with-bottom", "input": { "hostWidth": 1280, "railVisible": false, "bottomWidth": 320 },
-      "expected": { "isPhone": false, "effectiveRailWidth": 0, "panelDocked": true, "bodyWidth": 1280, "endSidebarMode": "inline", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px", "--hl-app-shell-bottom-size": "320px" } } },
-    { "id": "zero-widths-fall-back", "input": { "hostWidth": 1440, "panelOpen": true, "railWidth": 0, "navWidth": 0, "panelWidth": 0 },
-      "expected": { "isPhone": false, "effectiveRailWidth": 236, "panelDocked": true, "bodyWidth": 724, "endSidebarMode": "popover", "cssVars": { "--hl-app-shell-rail-size-labeled": "236px", "--hl-app-shell-sidebar-size": "260px", "--hl-app-shell-panel-size": "480px" } } },
-    { "id": "custom-widths", "input": { "hostWidth": 1600, "panelOpen": true, "railWidth": 200, "navWidth": 300, "panelWidth": 400 },
-      "expected": { "isPhone": false, "effectiveRailWidth": 200, "panelDocked": true, "bodyWidth": 1000, "endSidebarMode": "inline", "cssVars": { "--hl-app-shell-rail-size-labeled": "200px", "--hl-app-shell-sidebar-size": "300px", "--hl-app-shell-panel-size": "400px" } } }
+    {
+      "id": "desktop-panel-open",
+      "input": {
+        "hostWidth": 1440,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 724,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "wide-panel-closed",
+      "input": {
+        "hostWidth": 1800
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 1564,
+        "endSidebarMode": "inline",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "narrow-panel-overlays",
+      "input": {
+        "hostWidth": 1100,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": false,
+        "bodyWidth": 864,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "phone",
+      "input": {
+        "hostWidth": 390,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": true,
+        "effectiveRailWidth": 0,
+        "panelDocked": false,
+        "bodyWidth": 390,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "phone-breakpoint-inclusive",
+      "input": {
+        "hostWidth": 640
+      },
+      "expected": {
+        "isPhone": true,
+        "effectiveRailWidth": 0,
+        "panelDocked": false,
+        "bodyWidth": 640,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "just-above-phone",
+      "input": {
+        "hostWidth": 641
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": false,
+        "bodyWidth": 405,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "compact-rail-docks-sooner",
+      "input": {
+        "hostWidth": 1024,
+        "railLabels": false,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 64,
+        "panelDocked": true,
+        "bodyWidth": 480,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "hidden-rail-with-bottom",
+      "input": {
+        "hostWidth": 1280,
+        "railVisible": false,
+        "bottomWidth": 320
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 0,
+        "panelDocked": true,
+        "bodyWidth": 1280,
+        "endSidebarMode": "inline",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px",
+          "--hl-app-shell-bottom-size": "320px"
+        }
+      }
+    },
+    {
+      "id": "zero-widths-fall-back",
+      "input": {
+        "hostWidth": 1440,
+        "panelOpen": true,
+        "railWidth": 0,
+        "navWidth": 0,
+        "panelWidth": 0
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 724,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "custom-widths",
+      "input": {
+        "hostWidth": 1600,
+        "panelOpen": true,
+        "railWidth": 200,
+        "navWidth": 300,
+        "panelWidth": 400
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 200,
+        "panelDocked": true,
+        "bodyWidth": 1000,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "200px",
+          "--hl-app-shell-sidebar-size": "300px",
+          "--hl-app-shell-panel-size": "400px"
+        }
+      }
+    },
+    {
+      "id": "dock-one-pixel-below",
+      "input": {
+        "hostWidth": 1179,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": false,
+        "bodyWidth": 943,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "dock-at-boundary",
+      "input": {
+        "hostWidth": 1180,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 464,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "closed-panel-inline-one-pixel-below",
+      "input": {
+        "hostWidth": 1247,
+        "panelOpen": false
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 1011,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "closed-panel-inline-at-boundary",
+      "input": {
+        "hostWidth": 1248,
+        "panelOpen": false
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 1012,
+        "endSidebarMode": "inline",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "open-panel-inline-one-pixel-below",
+      "input": {
+        "hostWidth": 1727,
+        "panelOpen": true
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 1011,
+        "endSidebarMode": "popover",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "260px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    },
+    {
+      "id": "open-panel-inline-at-boundary-with-start-sidebar",
+      "input": {
+        "hostWidth": 1728,
+        "panelOpen": true,
+        "navWidth": 440
+      },
+      "expected": {
+        "isPhone": false,
+        "effectiveRailWidth": 236,
+        "panelDocked": true,
+        "bodyWidth": 1012,
+        "endSidebarMode": "inline",
+        "cssVars": {
+          "--hl-app-shell-rail-size-labeled": "236px",
+          "--hl-app-shell-sidebar-size": "440px",
+          "--hl-app-shell-panel-size": "480px"
+        }
+      }
+    }
   ],
   "resizeOracle": "Expected values are worked by hand from the DES-0008 Harness v7 prototype (harborline-control designs/DES-0008-chrome/supporting/harness-v7/app.js): SPLIT = { rail: { def: 236, min: 180, max: 360, fold: 150 }, panel: { def: 480, min: 320, max: 900 }, nav: { def: 260, min: 200, max: 440 }, bottom: { def: 220, min: 120, max: 520 } }, splitSet (clamp; the rail folds below 150 and unfolds at its min above it), onSplitKey (16px arrows, 64px with Shift, Home and End, Enter resets) and the double-click reset. op set is a drag to that size, key is a key on the handle, reset is a double-click. A null expected means nothing changes. One case departs from the prototype: key-folded-rail-end-unfolds-at-max follows interface.yaml (End selects the max, so a folded rail unfolds at 360), where the prototype's onSplitKey sends End through splitSet and unfolds at the min (180).",
   "resizeCases": [
-    { "id": "set-rail-folds-below-150", "op": "set", "pane": "rail", "input": {"size": 149}, "expected": {"railLabels": false} },
-    { "id": "set-rail-at-150-clamps-to-min", "op": "set", "pane": "rail", "input": {"size": 150}, "expected": {"size": 180} },
-    { "id": "set-rail-clamps-to-max", "op": "set", "pane": "rail", "input": {"size": 400}, "expected": {"size": 360} },
-    { "id": "set-folded-rail-unfolds-above-150-at-min", "op": "set", "pane": "rail", "input": {"size": 151, "railLabels": false}, "expected": {"size": 180, "railLabels": true} },
-    { "id": "set-folded-rail-stays-folded-at-150", "op": "set", "pane": "rail", "input": {"size": 150, "railLabels": false}, "expected": null },
-    { "id": "set-start-sidebar-clamps-to-min", "op": "set", "pane": "start-sidebar", "input": {"size": 100}, "expected": {"size": 200} },
-    { "id": "set-start-sidebar-clamps-to-max", "op": "set", "pane": "start-sidebar", "input": {"size": 999}, "expected": {"size": 440} },
-    { "id": "set-start-sidebar-rounds", "op": "set", "pane": "start-sidebar", "input": {"size": 300.4}, "expected": {"size": 300} },
-    { "id": "set-end-panel-clamps-to-min", "op": "set", "pane": "end-panel", "input": {"size": 100}, "expected": {"size": 320} },
-    { "id": "set-end-panel-clamps-to-max", "op": "set", "pane": "end-panel", "input": {"size": 2000}, "expected": {"size": 900} },
-    { "id": "set-bottom-panel-clamps-to-min", "op": "set", "pane": "bottom-panel", "input": {"size": 50}, "expected": {"size": 120} },
-    { "id": "set-bottom-panel-clamps-to-max", "op": "set", "pane": "bottom-panel", "input": {"size": 900}, "expected": {"size": 520} },
-    { "id": "key-start-sidebar-right-grows-16", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "ArrowRight"}, "expected": {"size": 276} },
-    { "id": "key-start-sidebar-shift-right-grows-64", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "ArrowRight", "shiftKey": true}, "expected": {"size": 324} },
-    { "id": "key-start-sidebar-left-shrinks-16", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "ArrowLeft"}, "expected": {"size": 244} },
-    { "id": "key-start-sidebar-rtl-right-shrinks", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "ArrowRight", "rtl": true}, "expected": {"size": 244} },
-    { "id": "key-end-panel-right-shrinks", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "ArrowRight"}, "expected": {"size": 464} },
-    { "id": "key-end-panel-left-grows", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "ArrowLeft"}, "expected": {"size": 496} },
-    { "id": "key-end-panel-rtl-left-shrinks", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "ArrowLeft", "rtl": true}, "expected": {"size": 464} },
-    { "id": "key-bottom-panel-up-grows-16", "op": "key", "pane": "bottom-panel", "input": {"size": 220, "key": "ArrowUp"}, "expected": {"size": 236} },
-    { "id": "key-bottom-panel-down-shrinks-16", "op": "key", "pane": "bottom-panel", "input": {"size": 220, "key": "ArrowDown", "shiftKey": true}, "expected": {"size": 204} },
-    { "id": "key-bottom-panel-ignores-left-right", "op": "key", "pane": "bottom-panel", "input": {"size": 220, "key": "ArrowRight"}, "expected": null },
-    { "id": "key-start-sidebar-ignores-up-down", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "ArrowUp"}, "expected": null },
-    { "id": "key-rail-home-folds", "op": "key", "pane": "rail", "input": {"size": 236, "key": "Home"}, "expected": {"railLabels": false} },
-    { "id": "key-folded-rail-home-does-nothing", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "Home"}, "expected": null },
-    { "id": "key-folded-rail-right-stays-folded", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "ArrowRight"}, "expected": null },
-    { "id": "key-rail-end-goes-to-max", "op": "key", "pane": "rail", "input": {"size": 236, "key": "End"}, "expected": {"size": 360} },
-    { "id": "key-folded-rail-end-unfolds-at-max", "op": "key", "pane": "rail", "input": {"size": 236, "railLabels": false, "key": "End"}, "expected": {"size": 360, "railLabels": true} },
-    { "id": "key-start-sidebar-home-goes-to-min", "op": "key", "pane": "start-sidebar", "input": {"size": 260, "key": "Home"}, "expected": {"size": 200} },
-    { "id": "key-end-panel-end-goes-to-max", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "End"}, "expected": {"size": 900} },
-    { "id": "key-bottom-panel-home-goes-to-min", "op": "key", "pane": "bottom-panel", "input": {"size": 220, "key": "Home"}, "expected": {"size": 120} },
-    { "id": "key-folded-rail-enter-resets-and-unfolds", "op": "key", "pane": "rail", "input": {"size": 200, "railLabels": false, "key": "Enter"}, "expected": {"size": 236, "railLabels": true} },
-    { "id": "key-end-panel-enter-resets", "op": "key", "pane": "end-panel", "input": {"size": 700, "key": "Enter"}, "expected": {"size": 480} },
-    { "id": "key-other-keys-pass-through", "op": "key", "pane": "end-panel", "input": {"size": 480, "key": "Tab"}, "expected": null },
-    { "id": "reset-rail", "op": "reset", "pane": "rail", "input": {}, "expected": {"size": 236, "railLabels": true} },
-    { "id": "reset-start-sidebar", "op": "reset", "pane": "start-sidebar", "input": {}, "expected": {"size": 260} },
-    { "id": "reset-end-panel", "op": "reset", "pane": "end-panel", "input": {}, "expected": {"size": 480} },
-    { "id": "reset-bottom-panel", "op": "reset", "pane": "bottom-panel", "input": {}, "expected": {"size": 220} }
+    {
+      "id": "set-rail-folds-below-150",
+      "op": "set",
+      "pane": "rail",
+      "input": {
+        "size": 149
+      },
+      "expected": {
+        "railLabels": false
+      }
+    },
+    {
+      "id": "set-rail-at-150-clamps-to-min",
+      "op": "set",
+      "pane": "rail",
+      "input": {
+        "size": 150
+      },
+      "expected": {
+        "size": 180
+      }
+    },
+    {
+      "id": "set-rail-clamps-to-max",
+      "op": "set",
+      "pane": "rail",
+      "input": {
+        "size": 400
+      },
+      "expected": {
+        "size": 360
+      }
+    },
+    {
+      "id": "set-folded-rail-unfolds-above-150-at-min",
+      "op": "set",
+      "pane": "rail",
+      "input": {
+        "size": 151,
+        "railLabels": false
+      },
+      "expected": {
+        "size": 180,
+        "railLabels": true
+      }
+    },
+    {
+      "id": "set-folded-rail-stays-folded-at-150",
+      "op": "set",
+      "pane": "rail",
+      "input": {
+        "size": 150,
+        "railLabels": false
+      },
+      "expected": null
+    },
+    {
+      "id": "set-start-sidebar-clamps-to-min",
+      "op": "set",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 100
+      },
+      "expected": {
+        "size": 200
+      }
+    },
+    {
+      "id": "set-start-sidebar-clamps-to-max",
+      "op": "set",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 999
+      },
+      "expected": {
+        "size": 440
+      }
+    },
+    {
+      "id": "set-start-sidebar-rounds",
+      "op": "set",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 300.4
+      },
+      "expected": {
+        "size": 300
+      }
+    },
+    {
+      "id": "set-end-panel-clamps-to-min",
+      "op": "set",
+      "pane": "end-panel",
+      "input": {
+        "size": 100
+      },
+      "expected": {
+        "size": 320
+      }
+    },
+    {
+      "id": "set-end-panel-clamps-to-max",
+      "op": "set",
+      "pane": "end-panel",
+      "input": {
+        "size": 2000
+      },
+      "expected": {
+        "size": 900
+      }
+    },
+    {
+      "id": "set-bottom-panel-clamps-to-min",
+      "op": "set",
+      "pane": "bottom-panel",
+      "input": {
+        "size": 50
+      },
+      "expected": {
+        "size": 120
+      }
+    },
+    {
+      "id": "set-bottom-panel-clamps-to-max",
+      "op": "set",
+      "pane": "bottom-panel",
+      "input": {
+        "size": 900
+      },
+      "expected": {
+        "size": 520
+      }
+    },
+    {
+      "id": "key-start-sidebar-right-grows-16",
+      "op": "key",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 260,
+        "key": "ArrowRight"
+      },
+      "expected": {
+        "size": 276
+      }
+    },
+    {
+      "id": "key-start-sidebar-shift-right-grows-64",
+      "op": "key",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 260,
+        "key": "ArrowRight",
+        "shiftKey": true
+      },
+      "expected": {
+        "size": 324
+      }
+    },
+    {
+      "id": "key-start-sidebar-left-shrinks-16",
+      "op": "key",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 260,
+        "key": "ArrowLeft"
+      },
+      "expected": {
+        "size": 244
+      }
+    },
+    {
+      "id": "key-start-sidebar-rtl-right-shrinks",
+      "op": "key",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 260,
+        "key": "ArrowRight",
+        "rtl": true
+      },
+      "expected": {
+        "size": 244
+      }
+    },
+    {
+      "id": "key-end-panel-right-shrinks",
+      "op": "key",
+      "pane": "end-panel",
+      "input": {
+        "size": 480,
+        "key": "ArrowRight"
+      },
+      "expected": {
+        "size": 464
+      }
+    },
+    {
+      "id": "key-end-panel-left-grows",
+      "op": "key",
+      "pane": "end-panel",
+      "input": {
+        "size": 480,
+        "key": "ArrowLeft"
+      },
+      "expected": {
+        "size": 496
+      }
+    },
+    {
+      "id": "key-end-panel-rtl-left-shrinks",
+      "op": "key",
+      "pane": "end-panel",
+      "input": {
+        "size": 480,
+        "key": "ArrowLeft",
+        "rtl": true
+      },
+      "expected": {
+        "size": 464
+      }
+    },
+    {
+      "id": "key-bottom-panel-up-grows-16",
+      "op": "key",
+      "pane": "bottom-panel",
+      "input": {
+        "size": 220,
+        "key": "ArrowUp"
+      },
+      "expected": {
+        "size": 236
+      }
+    },
+    {
+      "id": "key-bottom-panel-down-shrinks-16",
+      "op": "key",
+      "pane": "bottom-panel",
+      "input": {
+        "size": 220,
+        "key": "ArrowDown",
+        "shiftKey": true
+      },
+      "expected": {
+        "size": 204
+      }
+    },
+    {
+      "id": "key-bottom-panel-ignores-left-right",
+      "op": "key",
+      "pane": "bottom-panel",
+      "input": {
+        "size": 220,
+        "key": "ArrowRight"
+      },
+      "expected": null
+    },
+    {
+      "id": "key-start-sidebar-ignores-up-down",
+      "op": "key",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 260,
+        "key": "ArrowUp"
+      },
+      "expected": null
+    },
+    {
+      "id": "key-rail-home-folds",
+      "op": "key",
+      "pane": "rail",
+      "input": {
+        "size": 236,
+        "key": "Home"
+      },
+      "expected": {
+        "railLabels": false
+      }
+    },
+    {
+      "id": "key-folded-rail-home-does-nothing",
+      "op": "key",
+      "pane": "rail",
+      "input": {
+        "size": 236,
+        "railLabels": false,
+        "key": "Home"
+      },
+      "expected": null
+    },
+    {
+      "id": "key-folded-rail-right-stays-folded",
+      "op": "key",
+      "pane": "rail",
+      "input": {
+        "size": 236,
+        "railLabels": false,
+        "key": "ArrowRight"
+      },
+      "expected": null
+    },
+    {
+      "id": "key-rail-end-goes-to-max",
+      "op": "key",
+      "pane": "rail",
+      "input": {
+        "size": 236,
+        "key": "End"
+      },
+      "expected": {
+        "size": 360
+      }
+    },
+    {
+      "id": "key-folded-rail-end-unfolds-at-max",
+      "op": "key",
+      "pane": "rail",
+      "input": {
+        "size": 236,
+        "railLabels": false,
+        "key": "End"
+      },
+      "expected": {
+        "size": 360,
+        "railLabels": true
+      }
+    },
+    {
+      "id": "key-start-sidebar-home-goes-to-min",
+      "op": "key",
+      "pane": "start-sidebar",
+      "input": {
+        "size": 260,
+        "key": "Home"
+      },
+      "expected": {
+        "size": 200
+      }
+    },
+    {
+      "id": "key-end-panel-end-goes-to-max",
+      "op": "key",
+      "pane": "end-panel",
+      "input": {
+        "size": 480,
+        "key": "End"
+      },
+      "expected": {
+        "size": 900
+      }
+    },
+    {
+      "id": "key-bottom-panel-home-goes-to-min",
+      "op": "key",
+      "pane": "bottom-panel",
+      "input": {
+        "size": 220,
+        "key": "Home"
+      },
+      "expected": {
+        "size": 120
+      }
+    },
+    {
+      "id": "key-folded-rail-enter-resets-and-unfolds",
+      "op": "key",
+      "pane": "rail",
+      "input": {
+        "size": 200,
+        "railLabels": false,
+        "key": "Enter"
+      },
+      "expected": {
+        "size": 236,
+        "railLabels": true
+      }
+    },
+    {
+      "id": "key-end-panel-enter-resets",
+      "op": "key",
+      "pane": "end-panel",
+      "input": {
+        "size": 700,
+        "key": "Enter"
+      },
+      "expected": {
+        "size": 480
+      }
+    },
+    {
+      "id": "key-other-keys-pass-through",
+      "op": "key",
+      "pane": "end-panel",
+      "input": {
+        "size": 480,
+        "key": "Tab"
+      },
+      "expected": null
+    },
+    {
+      "id": "reset-rail",
+      "op": "reset",
+      "pane": "rail",
+      "input": {},
+      "expected": {
+        "size": 236,
+        "railLabels": true
+      }
+    },
+    {
+      "id": "reset-start-sidebar",
+      "op": "reset",
+      "pane": "start-sidebar",
+      "input": {},
+      "expected": {
+        "size": 260
+      }
+    },
+    {
+      "id": "reset-end-panel",
+      "op": "reset",
+      "pane": "end-panel",
+      "input": {},
+      "expected": {
+        "size": 480
+      }
+    },
+    {
+      "id": "reset-bottom-panel",
+      "op": "reset",
+      "pane": "bottom-panel",
+      "input": {},
+      "expected": {
+        "size": 220
+      }
+    }
   ]
 }

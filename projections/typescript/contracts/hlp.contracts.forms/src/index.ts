@@ -7,3 +7,5 @@ export * from './authorization.js'
 export * from './rules.js'
 export * from './text.js'
 export * from './presentation.js'
+
+export * from './catalogue-snapshot.js'

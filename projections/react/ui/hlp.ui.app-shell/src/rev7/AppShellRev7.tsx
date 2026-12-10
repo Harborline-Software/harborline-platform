@@ -1,9 +1,10 @@
-import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import {
   REV7_PANE_RESIZE,
   REV7_SHELL_BUDGETS,
   keyRev7PaneSize,
   resetRev7PaneSize,
+  resolveRev7ShellGeometry,
   setRev7PaneSize,
   validateRev7ShellId,
   type Rev7PaneResize,
@@ -35,7 +36,7 @@ export interface AppShellRev7Props {
   panelWidth?: number
   /** The Bottom panel's height in pixels (--hl-app-shell-bottom-size), written only when above zero. */
   bottomWidth?: number
-  /** Whether the End panel overlays Main instead of docking beside it (resolveRev7ShellGeometry's panelDocked, negated). */
+  /** Force the End panel to overlay even when the measured shell has room to dock it. */
   endPanelOverlay?: boolean
   /** Pane 1: Navigation rail or layout/settings sidebar. */
   navigation?: ReactNode
@@ -49,7 +50,7 @@ export interface AppShellRev7Props {
   startSidebar?: ReactNode
   /** Accessible label for the Start sidebar landmark. */
   startSidebarLabel?: string
-  /** Pane 5: Main workspace body. */
+  /** Pane 5 content. The frame owns the main landmark; do not include another main landmark. */
   main?: ReactNode
   /** DOM id of the main scroll region (defaults to `v7-body`). */
   mainId?: string
@@ -124,23 +125,101 @@ export function AppShellRev7({
 }: AppShellRev7Props) {
   validateRev7ShellId(shellId)
 
-  const cssVars: Record<string, string> = {
-    '--hl-app-shell-rail-size-labeled': `${railWidth || REV7_SHELL_BUDGETS.expandedRailWidthPx}px`,
-    '--hl-app-shell-sidebar-size': `${navWidth || 260}px`,
-    '--hl-app-shell-panel-size': `${panelWidth || REV7_SHELL_BUDGETS.dockedPanelDefaultWidthPx}px`,
-  }
-  if (bottomWidth !== undefined && bottomWidth > 0) {
-    cssVars['--hl-app-shell-bottom-size'] = `${bottomWidth}px`
-  }
+  const root = useRef<HTMLDivElement>(null)
+  const details = useRef<HTMLDivElement>(null)
+  const detailsTrigger = useRef<HTMLButtonElement>(null)
+  const detailsId = useId()
+  const start = useRef<HTMLDivElement>(null)
+  const startTrigger = useRef<HTMLButtonElement>(null)
+  const startId = useId()
+  // Keep the unmeasured/SSR frame in its ordinary wide arrangement until layout supplies a width.
+  const [hostWidth, setHostWidth] = useState(1920)
+  const measuredWidth = useRef(hostWidth)
+  const resizeFocus = useRef<{ pane: 'start' | 'end'; kind: 'content' | 'trigger' | 'close' } | null>(null)
+  const [openPane, setOpenPane] = useState<'start' | 'end' | null>(null)
+  useLayoutEffect(() => {
+    const shell = root.current!
+    // An empty/unlaid-out shell provides no measured basis (also the case in SSR and DOM-only tests).
+    const measure = (width: number) => {
+      if (width <= 0 || !Number.isFinite(width) || width === measuredWidth.current) return
+      measuredWidth.current = width
+      // Capture before hidden/removed elements can lose browser focus during the resize render.
+      const active = shell.ownerDocument.activeElement
+      resizeFocus.current = null
+      if (active && active.closest('[data-shell-id][data-revision="7"]') === shell) {
+        if (active === startTrigger.current) resizeFocus.current = { pane: 'start', kind: 'trigger' }
+        else if (active === detailsTrigger.current) resizeFocus.current = { pane: 'end', kind: 'trigger' }
+        else if (start.current?.contains(active)) resizeFocus.current = { pane: 'start', kind: active.parentElement === start.current && active.matches('.hl-app-shell__details-close') ? 'close' : 'content' }
+        else if (details.current?.contains(active)) resizeFocus.current = { pane: 'end', kind: active.parentElement === details.current && active.matches('.hl-app-shell__details-close') ? 'close' : 'content' }
+      }
+      setHostWidth(width)
+    }
+    measure(shell.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => measure(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width))
+    observer.observe(shell, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [])
 
+  const hasNavigation = present(navigation) && railMode !== 'no-rail'
+  const hasDetails = present(endSidebar)
+  const geometry = resolveRev7ShellGeometry({
+    hostWidth,
+    railVisible: hasNavigation,
+    railLabels: railMode === 'rail' ? railLabels : true,
+    railWidth: railMode === 'rail' ? railWidth : navWidth || 260,
+    navWidth,
+    panelWidth,
+    bottomWidth,
+    panelOpen: present(endPanel) && !endPanelOverlay,
+  })
+  const { isPhone, endSidebarMode } = geometry
+  const panelOverlays = endPanelOverlay || !geometry.panelDocked
+  const detailsPopover = endSidebarMode === 'popover'
+  const hasStart = present(startSidebar)
+  const startOpen = hasStart && isPhone && openPane === 'start'
+  const endOpen = hasDetails && detailsPopover && openPane === 'end'
+  const previousModes = useRef({ start: isPhone, end: detailsPopover })
+  useLayoutEffect(() => {
+    const modes = { start: isPhone, end: detailsPopover }
+    const prior = previousModes.current
+    previousModes.current = modes
+    const focus = resizeFocus.current
+    resizeFocus.current = null
+    if (!focus || prior[focus.pane] === modes[focus.pane]) return
+    const trigger = focus.pane === 'start' ? startTrigger : detailsTrigger
+    const sidebar = focus.pane === 'start' ? start : details
+    if (modes[focus.pane] && focus.kind === 'content') trigger.current?.focus({ preventScroll: true })
+    if (!modes[focus.pane] && focus.kind !== 'content') sidebar.current?.focus({ preventScroll: true })
+  }, [hostWidth, isPhone, detailsPopover])
+  useLayoutEffect(() => {
+    if ((openPane === 'start' && (!isPhone || !hasStart)) || (openPane === 'end' && (!detailsPopover || !hasDetails))) {
+      setOpenPane(null)
+    }
+  }, [openPane, isPhone, hasStart, detailsPopover, hasDetails])
+
+  const closePane = (pane: 'start' | 'end') => {
+    setOpenPane(null)
+    const trigger = pane === 'start' ? startTrigger : detailsTrigger
+    trigger.current?.focus()
+  }
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape' && onEscape) {
-      onEscape(event)
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    if (startOpen || endOpen) {
+      event.preventDefault()
+      event.stopPropagation()
+      closePane(startOpen ? 'start' : 'end')
+    } else {
+      onEscape?.(event)
     }
   }
+  useLayoutEffect(() => {
+    if (startOpen) start.current?.focus()
+    if (endOpen) details.current?.focus()
+  }, [startOpen, endOpen])
 
   const split = (pane: Rev7ResizablePane, size: number | undefined) =>
-    onPaneResize ? (
+    onPaneResize && !isPhone ? (
       <PaneSplit
         pane={pane}
         size={size}
@@ -155,6 +234,7 @@ export function AppShellRev7({
 
   return (
     <div
+      ref={root}
       className={className ? `hl-app-shell ${className}` : 'hl-app-shell'}
       data-shell-id={shellId}
       data-revision="7"
@@ -163,13 +243,31 @@ export function AppShellRev7({
       data-rail-labels={railLabels ? 'true' : 'false'}
       data-past={past ? 'true' : undefined}
       dir={dir}
-      style={{ ...cssVars, ...style } as CSSProperties}
-      onKeyDown={onEscape ? handleKeyDown : undefined}
+      data-frame={isPhone ? 'phone' : 'desktop'}
+      data-end-sidebar-mode={hasDetails ? endSidebarMode : undefined}
+      style={{ ...geometry.cssVars, ...style } as CSSProperties}
+      onKeyDown={handleKeyDown}
     >
-      {present(navigation) && railMode !== 'no-rail' ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
-      {present(navigation) && railMode === 'rail' ? split('rail', railWidth) : null}
+      {hasNavigation ? <div className="hl-app-shell__rail" data-pane="navigation">{navigation}</div> : null}
+      {hasNavigation && railMode === 'rail' ? split('rail', railWidth) : null}
       <div className="hl-app-shell__main">
-        {present(banner) ? <div className="hl-app-shell__banner" data-pane="banner">{banner}</div> : null}
+        {present(banner) || (hasDetails && detailsPopover) || (hasStart && isPhone) ? (
+          <div className="hl-app-shell__banner" data-pane="banner">
+            {banner}
+            {hasStart && isPhone ? (
+              <button type="button" className="hl-app-shell__details-trigger" ref={startTrigger} aria-haspopup="dialog"
+                aria-controls={startId} aria-expanded={startOpen} onClick={() => startOpen ? closePane('start') : setOpenPane('start')}>
+                {startSidebarLabel}
+              </button>
+            ) : null}
+            {hasDetails && detailsPopover ? (
+              <button type="button" className="hl-app-shell__details-trigger" ref={detailsTrigger} aria-haspopup="dialog"
+                aria-controls={detailsId} aria-expanded={endOpen} onClick={() => endOpen ? closePane('end') : setOpenPane('end')}>
+                End sidebar
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {notice}
         {present(infobar) ? <div className="hl-app-shell__infobar" data-pane="infobar">{infobar}</div> : null}
         <div className="hl-app-shell__work">
@@ -181,19 +279,36 @@ export function AppShellRev7({
             </>
           ) : null}
           <div className="hl-app-shell__snap">
-            {present(startSidebar) ? (
-              <nav className="hl-app-shell__start-sidebar" aria-label={startSidebarLabel} data-pane="start-sidebar">
-                {startSidebar}
-              </nav>
+            {hasStart ? (
+              <div className="hl-app-shell__start-sidebar" data-pane="start-sidebar" id={startId} hidden={isPhone && !startOpen}
+                role={isPhone ? 'dialog' : undefined} aria-label={isPhone ? startSidebarLabel : undefined}
+                tabIndex={-1} ref={start}>
+                {isPhone ? (
+                  <button type="button" className="hl-app-shell__details-close" onClick={() => closePane('start')}>Back</button>
+                ) : null}
+                <nav aria-label={startSidebarLabel}>{startSidebar}</nav>
+              </div>
             ) : null}
-            {present(startSidebar) ? split('start-sidebar', navWidth) : null}
+            {hasStart ? split('start-sidebar', navWidth) : null}
             <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" id={mainId} data-pane="main">
               {main}
             </main>
-            {present(endSidebar) ? <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar">{endSidebar}</div> : null}
-            {present(endPanel) && !endPanelOverlay ? split('end-panel', panelWidth) : null}
+            {hasDetails ? (
+              <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar" id={detailsId} ref={details}
+                data-popover={detailsPopover ? 'true' : undefined} hidden={detailsPopover && !endOpen}
+                role={detailsPopover ? 'dialog' : undefined} aria-label={detailsPopover ? 'End sidebar' : undefined}
+                tabIndex={-1}>
+                {detailsPopover ? (
+                  <button type="button" className="hl-app-shell__details-close" onClick={() => closePane('end')}>
+                    {isPhone ? 'Back' : 'Close End sidebar'}
+                  </button>
+                ) : null}
+                <div>{endSidebar}</div>
+              </div>
+            ) : null}
+            {present(endPanel) && !panelOverlays ? split('end-panel', panelWidth) : null}
             {present(endPanel) ? (
-              <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={endPanelOverlay ? 'true' : undefined}>
+              <div className="hl-app-shell__end-panel" data-pane="end-panel" data-overlay={panelOverlays ? 'true' : undefined}>
                 {endPanel}
               </div>
             ) : null}

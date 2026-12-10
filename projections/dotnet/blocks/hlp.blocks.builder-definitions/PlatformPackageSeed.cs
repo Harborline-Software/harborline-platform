@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Harborline.Contracts.Fields;
 using Harborline.Foundation.Definitions;
+using Harborline.Kernel.SchemaValidation.Records;
 
 namespace Harborline.Blocks.BuilderDefinitions;
 
@@ -12,6 +14,8 @@ public static class PlatformPackageSeed
     // (owner ruling 2026-11-04). It writes the ck-14 creationGate form_only (K6); 1.0.0 survives only as a test fixture.
     private const string PackageKey = "harborline.platform";
     private const string PackageRevision = "2.1.0";
+    // Change only when the published navigation definition changes.
+    private const string ReleasedNavigationVersion = "2.1.0";
     private const string Workshop = "platform.workspace.workshop";
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -23,6 +27,42 @@ public static class PlatformPackageSeed
 
     /// <summary>The Workshop editor destinations and their navigation entries, released at the seed revision.</summary>
     public static ReleasedNavigationDefinition ReleasedNavigation { get; } = BuildReleasedNavigation();
+
+    /// <summary>The sealed Allocation Record Type a Booking claim creates (DES-0025 <c>booking-ck-16</c>; T-606).</summary>
+    public const string AllocationRecordTypeId = "platform.allocation";
+
+    /// <summary>
+    /// The Allocation's members, in the DES-0025 <c>booking-ck-16</c> order. ADR-0196 decision 1 adds
+    /// <c>bookable_version_id</c>, the pinned Bookable revision, as the seventh.
+    /// </summary>
+    public static IReadOnlyList<string> AllocationFieldKeys { get; } =
+        ["bookable_id", "bookable_version_id", "subject_id", "window", "state", "held_resources", "swapped_from_id"];
+
+    /// <summary>
+    /// The Allocation Record Type as an ordinary transactional Records type: six required single text members,
+    /// <c>held_resources</c> an unbounded list, and <c>swapped_from_id</c> the one optional member. Creation is
+    /// role-gated, so a claim writes through the same Records gate as any other create; the claim adds no authority.
+    /// </summary>
+    /// <remarks>
+    /// The members are the ones the seed's sealed <c>platform.definition-type.allocation</c> declares in ck-2, built from
+    /// the same <see cref="AllocationMembers"/>, so the type a claim writes and the type the package seeds cannot drift.
+    /// </remarks>
+    public static NewRecordType AllocationRecordType(string tenant, string version, string classId, string creationRoleId)
+        => new(tenant, "platform", "Allocation", version,
+            [.. AllocationMembers.Select(member => new FieldDefinition(member.Key, member.Key, new FieldBindingDefinition(
+                new FieldKindReference("text", "1.0.0", new Dictionary<string, string>()),
+                new FieldConstraintDefinition(member.Required, member.Minimum, member.Maximum, [], null))))],
+            new DefinitionContractVersion(1, 0), ClassId: classId, RecordClass: RecordClass.Transactional, PackageId: PackageKey,
+            CreationGate: RecordCreationGate.Role, CreationRoleId: creationRoleId);
+
+    // booking-ck-16 as amended by ADR-0196 decision 1, in DES order: the one source for the seed and the Records type.
+    private static readonly (string Key, bool Required, int Minimum, int? Maximum)[] AllocationMembers =
+        [.. AllocationFieldKeys.Select(key => key switch
+        {
+            "held_resources" => (key, true, 1, (int?)null),
+            "swapped_from_id" => (key, false, 0, (int?)1),
+            _ => (key, true, 1, (int?)1),
+        })];
 
     // Declared after ReleasedNavigation: static initializers run in text order, and the manifest exports it.
     private static readonly PlatformPackageManifest CanonicalManifest = BuildManifest();
@@ -124,7 +164,18 @@ public static class PlatformPackageSeed
             "document-template", "exchange", "setting", "schedule", "protocol", "constraint", "resource", "bookable",
             "allocation", "role", "role-grant", "capability", "standing-rule", "trait", "class", "definition-dependency",
             "legality-rule-set",
-        }.Select(id => new { id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies }).ToArray();
+        }.Select(id => id == "allocation"
+            // T-606: the sealed Allocation declares its Records type and its seven booking-ck-16 members (L1077).
+            ? (object)new
+            {
+                id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies,
+                recordTypeId = AllocationRecordTypeId,
+                fields = AllocationMembers.Select(member => new
+                {
+                    key = member.Key, kind = "text", required = member.Required, minimum = member.Minimum, maximum = member.Maximum,
+                }).ToArray(),
+            }
+            : new { id = $"platform.definition-type.{id}", sealedType = true, provenance = new { kind = "platform" }, policies }).ToArray();
         var operationalTypes = new object[]
         {
             new { id = "platform.operational-type.work-item", sealedType = true, provenance = new { kind = "platform" }, policies = (object)policies },
@@ -360,7 +411,7 @@ public static class PlatformPackageSeed
     private static ReleasedNavigationDefinition BuildReleasedNavigation()
     {
         string[] lanes = ["react", "blazor"];
-        return new(ReleasedNavigationIdentity, PackageRevision, Workshop,
+        return new(ReleasedNavigationIdentity, ReleasedNavigationVersion, Workshop,
             new("platform.surface-catalogue.workshop",
             [
                 new("platform.editor.views", "Views editor"),

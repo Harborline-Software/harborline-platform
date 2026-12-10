@@ -50,6 +50,17 @@ public delegate IReadOnlyList<DefinitionRefusal> DefinitionPredecessorAdmission(
     DefinitionDocument document, DefinitionAdmissionPhase phase, DefinitionDocument? predecessor);
 
 /// <summary>
+/// Pure member admission for a registry whose bodies name exact published versions of other definitions in the same store
+/// (T-615/trait-definition-store; ADR-0207 decision 1): a Record Type names the Trait revisions it joins.
+/// <paramref name="resolvePublished"/> is the store's own synchronous read of one exact published revision. It answers
+/// only for <paramref name="document"/>'s tenant and never returns a draft, so admission cannot see another tenant's
+/// definitions or an unpublished one. A published revision is immutable, so what it answers stays true after the read.
+/// It returns refusals without changing source or performing persistence.
+/// </summary>
+public delegate IReadOnlyList<DefinitionRefusal> DefinitionCatalogueAdmission(
+    DefinitionDocument document, DefinitionAdmissionPhase phase, Func<DefinitionBinding, DefinitionRevision?> resolvePublished);
+
+/// <summary>
 /// One registry-neutral revision store. Mutations require the expected per-definition stream
 /// revision (zero for creation) and a nonempty replay identity. Replays match the complete original
 /// operation, fence and payload. Durable implementations must commit history, head, replay result and

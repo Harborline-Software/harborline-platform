@@ -1,6 +1,6 @@
 import { Button } from '@harborline-platform/hlp.ui.button'
 import { createFieldPreset, fieldPresetsFor, formulaCallOps, type FormulaCallOp, type RuleDefinitionExpression, type RuleDefinitionFormula, type RuleDefinitionTable, type RuleDefinitionValueType } from '@harborline-software/rule-authoring'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 export type RulesOutcomeKind = 'Value' | 'Validity' | 'Visibility' | 'Presentation' | 'Refusal' | 'Pending' | 'Uncomputable'
 export type ExpressionSite = 'accept-when' | 'default' | 'rule'
@@ -19,12 +19,16 @@ export interface RulesLineage { readonly consumersOf: Readonly<Record<string, re
 export interface RulesOutcome { readonly kind: RulesOutcomeKind; readonly inputLabel: string; readonly clockUtc: string; readonly requestId?: string; readonly identity?: string; readonly expectedRevision?: string; readonly generation?: number; readonly value?: string; readonly validity?: string; readonly visibility?: string; readonly presentation?: string; readonly code?: string; readonly ruleName?: string; readonly memberName?: string }
 export interface RulesOperationRequest { readonly operation: 'save-draft' | 'preview' | 'publish' | 'archive'; readonly requestId: string; readonly identity: string; readonly expectedRevision: string; readonly generation: number; readonly draft: RulesDraft }
 export interface RulesAuthoritativeState { readonly identity: string; readonly revision: string; readonly status: 'Draft' | 'Published' | 'Archived' }
-export interface RulesOperationResponse { readonly requestId: string; readonly identity: string; readonly expectedRevision: string; readonly generation: number; readonly authoritative?: RulesAuthoritativeState; readonly outcome?: RulesOutcome; readonly materialization?: RulesMaterialization; readonly refusals?: readonly RulesRefusal[] }
+export interface RulesOperationResponse { readonly requestId: string; readonly identity: string; readonly expectedRevision: string; readonly generation: number; readonly authoritative?: RulesAuthoritativeState; readonly outcome?: RulesOutcome; readonly materialization?: RulesMaterialization; readonly refusal?: RulesRefusalEnvelope }
 /** A producer refusal the editor renders as given: a stable code at an RFC 6901 pointer (DefinitionRefusal). */
 export interface RulesRefusal { readonly code: string; readonly pointer: string; readonly target?: string }
+/** The lifecycle stage a refusal arose at (rules-eng-28): there is no default stage. */
+export type RulesRefusalStage = 'author' | 'publish' | 'install' | 'render'
+/** The C3 refusal envelope (DES-0014): one stage and the refusals it carries, rendered as given. */
+export interface RulesRefusalEnvelope { readonly stage: RulesRefusalStage; readonly refusals: readonly RulesRefusal[] }
 /** The host's Access verdicts over the Rules capability names (DES-0018 §6). The editor asks and never decides: a name absent from `granted` is denied. */
 export interface RulesEditorAuthority { readonly granted: readonly string[] }
-export interface RulesAuthoringEditorProps { readonly value: RulesDraft; readonly expressionContracts: readonly RulesExpressionContract[]; readonly previewKind: 'sample' | 'real'; readonly outcome?: RulesOutcome; readonly response?: RulesOperationResponse; readonly authority?: RulesEditorAuthority; readonly fieldBindings?: readonly RulesFieldBinding[]; readonly catalogue?: RulesRuleCatalogue; readonly lineage?: RulesLineage; readonly onCatalogueChange?: (catalogue: RulesRuleCatalogue) => void; readonly onChange: (value: RulesDraft) => void; readonly onOperation: (request: RulesOperationRequest) => void | RulesOperationResponse | Promise<void | RulesOperationResponse> }
+export interface RulesAuthoringEditorProps { readonly value: RulesDraft; readonly expressionContracts: readonly RulesExpressionContract[]; readonly previewKind: 'sample' | 'real'; readonly outcome?: RulesOutcome; readonly response?: RulesOperationResponse; readonly authority?: RulesEditorAuthority; readonly fieldBindings?: readonly RulesFieldBinding[]; readonly catalogue?: RulesRuleCatalogue; readonly lineage?: RulesLineage; readonly onCatalogueChange?: (catalogue: RulesRuleCatalogue) => void; /** Renders the definition link for a refusal's `target`; the host derives the link (C3). Called only when a refusal carries a target. */ readonly renderDefinitionLink?: (target: string) => ReactNode; readonly onChange: (value: RulesDraft) => void; readonly onOperation: (request: RulesOperationRequest) => void | RulesOperationResponse | Promise<void | RulesOperationResponse> }
 export interface GuidedExpressionEditorProps { readonly site: ExpressionSite; readonly value: RulesExpression | null; readonly contract?: RulesExpressionContract; readonly onChange: (expression: RulesExpression) => void; readonly label?: string }
 
 // Generated from the R1 built-in register (rules-eng-27), never a hand list.
@@ -49,7 +53,6 @@ const outcomeText = (value?: RulesOutcome) => {
 }
 // Mirrors RulesPermissions: preview evaluates over records, so it needs evaluate-explain paired with records:read.
 const operationPermissions: Record<RulesOperationRequest['operation'], readonly string[]> = { 'save-draft': ['rules:author'], preview: ['rules:evaluate-explain', 'records:read'], publish: ['rules:publish'], archive: ['rules:author'] }
-const noRefusals: readonly RulesRefusal[] = []
 const fieldCheckboxes = [{ id: 'required', label: 'required', action: 'Required', value: 'true' }, { id: 'readOnly', label: 'read only', action: 'ReadOnly', value: 'true' }, { id: 'hidden', label: 'hidden', action: 'Visibility', value: 'false' }] as const
 type FieldCheckbox = typeof fieldCheckboxes[number]
 const fieldRuleIdentity = (field: RulesFieldBinding, checkbox: FieldCheckbox) => `field.${field.key}.${checkbox.id}`
@@ -107,17 +110,17 @@ export function GuidedExpressionEditor({ site, value, contract, onChange, label:
 }
 
 export function RulesAuthoringEditor(props: RulesAuthoringEditorProps) {
-  const [value, setValue] = useState(props.value); const [incoming, setIncoming] = useState<{ draft: RulesDraft; reason: string }>(); const [result, setResult] = useState<RulesOutcome | undefined>(props.outcome); const [refusals, setRefusals] = useState(noRefusals)
+  const [value, setValue] = useState(props.value); const [incoming, setIncoming] = useState<{ draft: RulesDraft; reason: string }>(); const [result, setResult] = useState<RulesOutcome | undefined>(props.outcome); const [refusal, setRefusal] = useState<RulesRefusalEnvelope>()
   const nameInput = useRef<HTMLInputElement>(null); const focusName = useRef(false); const [promotionNotice, setPromotionNotice] = useState('')
   useEffect(() => { if (focusName.current) { focusName.current = false; nameInput.current?.focus() } })
   const dirty = useRef(false); const generation = useRef(0); const latest = useRef(value); const intentIds = useRef(new Map<string, string>()); const outstanding = useRef(new Set<string>())
   useEffect(() => { latest.current = value }, [value])
-  useEffect(() => { if (revisionKey(props.value) === revisionKey(latest.current)) return; if (dirty.current) setIncoming({ draft: props.value, reason: 'Revision changed.' }); else { generation.current++; latest.current = props.value; setValue(props.value); setResult(undefined); setRefusals(noRefusals) } }, [props.value])
+  useEffect(() => { if (revisionKey(props.value) === revisionKey(latest.current)) return; if (dirty.current) setIncoming({ draft: props.value, reason: 'Revision changed.' }); else { generation.current++; latest.current = props.value; setValue(props.value); setResult(undefined); setRefusal(undefined) } }, [props.value])
   const acceptResponse = (response?: RulesOperationResponse) => {
     if (!response || !outstanding.current.has(response.requestId) || response.identity !== latest.current.identity || response.expectedRevision !== latest.current.expectedRevision || response.generation !== generation.current) return
     outstanding.current.delete(response.requestId); for (const [key, id] of intentIds.current) if (id === response.requestId) intentIds.current.delete(key)
     if (response.outcome) setResult(response.outcome)
-    setRefusals(response.refusals ?? noRefusals)
+    setRefusal(response.refusal)
     if (response.authoritative || response.materialization) {
       const binding = response.materialization?.bindings.find(item => item.definitionId === (response.authoritative?.identity ?? latest.current.identity)) ?? response.materialization?.bindings[0]
       const next: RulesDraft = { ...latest.current, identity: response.authoritative?.identity ?? latest.current.identity, expectedRevision: response.authoritative?.revision ?? latest.current.expectedRevision, materialization: response.materialization ?? latest.current.materialization, ...(binding ? { versionSelection: 'Pinned', pinnedVersionId: binding.versionId } : {}) }
@@ -126,12 +129,12 @@ export function RulesAuthoringEditor(props: RulesAuthoringEditorProps) {
   }
   useEffect(() => { acceptResponse(props.response) }, [props.response])
   useEffect(() => { if (!props.outcome) return; if (!props.outcome.requestId && outstanding.current.size === 0) setResult(props.outcome); else if (props.outcome.requestId && outstanding.current.has(props.outcome.requestId) && props.outcome.identity === latest.current.identity && props.outcome.expectedRevision === latest.current.expectedRevision && props.outcome.generation === generation.current) { outstanding.current.delete(props.outcome.requestId); for (const [key, id] of intentIds.current) if (id === props.outcome.requestId) intentIds.current.delete(key); setResult(props.outcome) } }, [props.outcome])
-  const change = (next: RulesDraft) => { dirty.current = true; generation.current++; latest.current = next; setValue(next); setResult(undefined); setRefusals(noRefusals); props.onChange(next) }
+  const change = (next: RulesDraft) => { dirty.current = true; generation.current++; latest.current = next; setValue(next); setResult(undefined); setRefusal(undefined); props.onChange(next) }
   const updateDraft = (draft: RulesRuleDraft) => change({ ...latest.current, draft })
   // A dirty draft is never replaced silently: the catalogue rule waits behind the same Keep/Discard choice as a changed revision.
   // A clean replacement: the loaded draft is the new baseline, so nothing earlier (preview, refusals, requests) survives.
   // Loading replaces the controls the author used to get here (T-730 Terra finding 5), so focus moves to the loaded rule's name.
-  const load = (next: RulesDraft) => { focusName.current = true; dirty.current = false; generation.current++; latest.current = next; setValue(next); setIncoming(undefined); setResult(undefined); setRefusals(noRefusals); outstanding.current.clear(); intentIds.current.clear(); props.onChange(next) }
+  const load = (next: RulesDraft) => { focusName.current = true; dirty.current = false; generation.current++; latest.current = next; setValue(next); setIncoming(undefined); setResult(undefined); setRefusal(undefined); outstanding.current.clear(); intentIds.current.clear(); props.onChange(next) }
   const editRule = (rule: RulesDraft) => { if (dirty.current) setIncoming({ draft: rule, reason: `Editing ${rule.name} replaces unsaved edits.` }); else load(rule) }
   const formula = value.draft.kind === 'Formula' ? value.draft : undefined; const table = value.draft.kind === 'Table' ? value.draft : undefined; const contract = props.expressionContracts.find(item => item.site === 'rule')
   const toggleFieldCheckbox = (field: RulesFieldBinding, checkbox: FieldCheckbox, checked: boolean) => {
@@ -143,10 +146,10 @@ export function RulesAuthoringEditor(props: RulesAuthoringEditorProps) {
   const promoteRule = (rule: RulesDraft) => {
     if (!props.catalogue || !props.onCatalogueChange) return
     const loaded = rule.identity === latest.current.identity
-    if (loaded && dirty.current) { setRefusals([{ code: 'rule.promote.unsaved_edits', pointer: '/draft' }]); return }
+    if (loaded && dirty.current) { setRefusal({ stage: 'author', refusals: [{ code: 'rule.promote.unsaved_edits', pointer: '/draft' }] }); return }
     const source = loaded ? latest.current : rule
-    if (!isFieldCheck(source.draft)) { setRefusals([{ code: 'rule.promote.ineligible', pointer: '/draft' }]); return }
-    if (source.draft.kind === 'Formula' && hasMissingCall(source.draft.expression)) { setRefusals([{ code: 'rule.promote.missing_call', pointer: '/draft' }]); return }
+    if (!isFieldCheck(source.draft)) { setRefusal({ stage: 'author', refusals: [{ code: 'rule.promote.ineligible', pointer: '/draft' }] }); return }
+    if (source.draft.kind === 'Formula' && hasMissingCall(source.draft.expression)) { setRefusal({ stage: 'author', refusals: [{ code: 'rule.promote.missing_call', pointer: '/draft' }] }); return }
     const next = promote(source)
     props.onCatalogueChange({ rules: props.catalogue.rules.map(item => item.identity === rule.identity ? next : item) })
     if (loaded) change(next)
@@ -168,7 +171,7 @@ export function RulesAuthoringEditor(props: RulesAuthoringEditorProps) {
   return <form className="hl-rules-authoring" data-read-only={readOnly ? '' : undefined} onSubmit={event => event.preventDefault()}>
     {readOnly ? <fieldset className="hl-rules-authoring__read-only" disabled>{body}</fieldset> : body}
     <div className="hl-rules-authoring__actions" role="group" aria-label="Rule lifecycle"><Button type="button" disabled={!allowed('save-draft')} onClick={() => void request('save-draft')}>Save draft</Button><Button type="button" disabled={!allowed('preview')} onClick={() => void request('preview')}>Preview</Button><Button type="button" disabled={!allowed('publish')} onClick={() => void request('publish')}>Publish</Button><Button type="button" disabled={!allowed('archive')} onClick={() => void request('archive')}>Archive</Button></div>
-    {refusals.length > 0 && <ul className="hl-rules-authoring__refusals" aria-label="Refusals">{refusals.map((refusal, index) => <li key={index} data-code={refusal.code} data-pointer={refusal.pointer}>{refusal.code} at {refusal.pointer}</li>)}</ul>}
+    {refusal && refusal.refusals.length > 0 && <ul className="hl-rules-authoring__refusals" aria-label="Refusals" data-stage={refusal.stage}>{refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${refusal.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && props.renderDefinitionLink && <> {props.renderDefinitionLink(item.target)}</>}</li>)}</ul>}
     {incoming && <aside role="alert">{incoming.reason}<Button type="button" onClick={() => setIncoming(undefined)}>Keep edits</Button><Button type="button" onClick={() => load(incoming.draft)}>Discard edits</Button></aside>}<aside className="hl-rules-authoring__preview" aria-live="polite"><h2>Preview ({result?.inputLabel ?? (props.previewKind === 'real' ? 'real' : 'sample')} input)</h2><p>{outcomeText(result)}</p></aside>
   </form>
 }

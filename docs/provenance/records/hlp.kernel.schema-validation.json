@@ -4,15 +4,15 @@
   "sourceExtracted": true,
   "sourceState": "Revision 1 preserves caller-backed draft-2020-12 registration, canonical content addressing, bounded validation, timed patterns, and field-addressable localizable errors. Legacy migration, lenses, upcasters, epochs, compaction, blobs, event bus, and federation are excluded from the Forms validation package.",
   "contentHashes": {
-    "projections/dotnet/kernel/hlp.kernel.schema-validation/Records/RecordReferenceEligibility.cs": "37a10eb072ad3b14d1c7cd09bd7ce938e4b523c0e9c6d93bcc8785f9407ca18c",
-    "projections/dotnet/kernel/hlp.kernel.schema-validation.tests/RecordReferenceEligibilityTests.cs": "d93ec56bbf591eab4c22b8836397652c87d7008067161405f1518d160f369b64",
+    "projections/dotnet/kernel/hlp.kernel.schema-validation/Records/RecordReferenceEligibility.cs": "30fba4ff8703dcadd96385af161ebc820130843bfd5e4cdf5a97cb6b168abbb7",
+    "projections/dotnet/kernel/hlp.kernel.schema-validation.tests/RecordReferenceEligibilityTests.cs": "bdfd126e92ffbcab9dfc7a6a2e9416c3452cf2c331789399697349df1dd3823c",
     "projections/dotnet/kernel/hlp.kernel.schema-validation/SchemaContracts.cs": "60084a052fde5c35c075e395d6b6e55261e86f40074b891b8618c35a14a3e646",
     "projections/dotnet/kernel/hlp.kernel.schema-validation/CanonicalContent.cs": "61ade55602a8f488762b7b92d484cef428903f7d62d7de5c15585523435ed834",
     "projections/dotnet/kernel/hlp.kernel.schema-validation/TimedSchemaDialect.cs": "cdab7b56d83563bcf9bd0ea1215c5c6859ac9835a66e19174b5d1388af2f9644",
     "projections/dotnet/kernel/hlp.kernel.schema-validation/InMemorySchemaRegistry.cs": "f194d3c5a7945a9dbd5273b4f44dfa1bafa7d697698635dca8a9e576d4799eb0",
     "projections/dotnet/kernel/hlp.kernel.schema-validation.tests/SchemaValidationTests.cs": "0523fc9dbb0e533cf94b3b8f96278d1ad9793a31f99faf4a497903788dd13dfb",
-    "conformance/hlp.kernel.schema-validation/fixtures.yaml": "418ee767736d44511ae063c381a841530a2d0a94716e3d24e517064f842eba13",
-    "specs/modules/kernel/hlp.kernel.schema-validation/interface.yaml": "1952c0009566f0148a90f62246ab8deb2309e2a01c680bf5338f5d6e25eef6ab"
+    "conformance/hlp.kernel.schema-validation/fixtures.yaml": "f3e5a4016fd47b5d34079ece75aa498bd884f1fd4d44bb2d9bf92a7b53a70883",
+    "specs/modules/kernel/hlp.kernel.schema-validation/interface.yaml": "45937e3f729f781b0c35d9bed687122f902022a7f1da6c3b1b3697d2a1e76415"
   },
   "nextGate": "Consume this package and the completed Rule Runtime from Forms state and Forms Engine."
 }
