@@ -61,7 +61,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         }
         if (definition.ResultLimit is <= 0)
             return [new("record_set.result_limit_invalid", "/resultLimit")];
-        if (definition.Projection.Any(projection => projection.RecordType is not null)
+        if ((definition.Source.Trait is null && definition.Projection.Any(projection => projection.RecordType is not null))
             || (definition.Source.Trait is not null && definition.Traversals.Count != 0)
             || definition.Traversals.Any(t => (t.Direction != "forward" && t.Direction != "backward")
                 || (t.Direction == "forward" && t.ReferringType is not null)
@@ -96,6 +96,22 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
                     (reference.TargetTypeId is null || reference.RequiredTraitId is not null ||
                      !RecordReferenceEligibility.Admits(reference, definition.Source.RecordType!, null, null))))
                     throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.traversal_invalid", $"/traversals/{index}/field")]);
+            }
+        }
+        else
+        {
+            var trait = definition.Source.Trait;
+            for (var index = 0; index < definition.Projection.Count; index++)
+            {
+                var projection = definition.Projection[index];
+                if (projection.RecordType is null) continue;
+                var revision = head(new(document.Key.Tenant, DefinitionKind.Records, projection.RecordType));
+                if (revision is null) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.member_unresolved", $"/projection/{index}/recordType")]);
+                var member = RecordTypeDefinitionJson.Deserialize(System.Text.Encoding.UTF8.GetBytes(revision.Document.BodyJson));
+                if (!RecordReferenceEligibility.DeclaresExact(member.Traits, trait.Id, trait.Version, trait.Digest, (_, _) => trait.Digest))
+                    throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("record_set.member_not_in_trait", $"/projection/{index}/recordType")]);
+                var refusals = ViewDefinitionCatalogue.UnknownFields(member.Fields.Select(field => field.FieldKey), [(projection.Field, $"/projection/{index}/field")]);
+                if (refusals.Count != 0) throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, refusals);
             }
         }
         return [];
