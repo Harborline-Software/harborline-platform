@@ -37,4 +37,33 @@ public sealed class RecordSetReviewTests
         Assert.Contains(result.Refusals, r => r.Code == ViewDefinitionCodes.FieldUnknown && r.Pointer == "/projection/0/field");
     }
 
+    [Theory]
+    [InlineData("projection")]
+    [InlineData("traversals")]
+    [InlineData("order")]
+    public async Task ADR0208_Decision1_NullElementsRefuseAtPublicationAndInstall(string member)
+    {
+        var valid = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));
+        var body = valid.Replace("\"" + member + "\":[]", "\"" + member + "\":[null]", StringComparison.Ordinal);
+        var store = Store();
+        var document = new DefinitionDocument(new("a", DefinitionKind.RecordSets, "set"), "1.0.0", "1.0.0", body);
+        Assert.Contains(RecordSetDefinitionCatalogue.Admission(document, DefinitionAdmissionPhase.Publish, _ => null), r => r.Code == "record_set.body_invalid" && r.Pointer == "/" + member + "/0");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.SaveDraftAsync(document, 0, "draft"));
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.body_invalid" && r.Pointer == "/" + member + "/0");
+        var report = RecordSetInstallAdmission.Check("a", [null], [new("set", "1.0.0", body)], []);
+        Assert.Contains(report.Refusals, r => r.Code == "record_set.body_invalid" && r.Pointer == "/" + member + "/0");
+        Assert.Contains(report.Refusals, r => r.Code == "record_set.pin_missing");
+    }
+    [Fact]
+    public void ADR0210_Decision2_InstallReportsMalformedRecordTypeAlongsideOtherRefusals()
+    {
+        var key = new DefinitionKey("a", DefinitionKind.Records, "orders");
+        var source = new DefinitionRevision(new(key, "1.0.0", "1.0.0", "{"), 1, DefinitionStatus.Published, "unused");
+        var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [new("title")], [], []));
+        var report = RecordSetInstallAdmission.Check("a", [null], [new("set", "1.0.0", body)], [source]);
+        Assert.Contains(report.Refusals, r => r.Code == "record_set.body_invalid");
+        Assert.Contains(report.Refusals, r => r.Code == "record_set.pin_missing");
+    }
+
 }
+

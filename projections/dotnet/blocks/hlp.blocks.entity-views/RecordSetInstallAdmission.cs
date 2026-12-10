@@ -34,6 +34,7 @@ public static class RecordSetInstallAdmission
             {
                 try { _ = RecordSetDefinitionCatalogue.Dependencies(document, Head); }
                 catch (DefinitionRefusalException error) { refusals.AddRange(error.Refusals); }
+                catch (System.Text.Json.JsonException) { refusals.Add(new("record_set.body_invalid", "")); }
             }
         }
         foreach (var pin in pins)
@@ -50,5 +51,6 @@ public static class RecordSetInstallAdmission
         return new(DefinitionAdmissionPhase.Install, refusals);
     }
 }
+
 
 

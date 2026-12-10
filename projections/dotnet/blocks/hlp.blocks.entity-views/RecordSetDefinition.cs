@@ -30,8 +30,20 @@ public static class RecordSetDefinitionJson
     public static string Serialize(RecordSetDefinition definition) => JsonSerializer.Serialize(definition, Options);
 
     /// <summary>Reads a definition body, refusing malformed JSON and unknown or duplicate members.</summary>
-    public static RecordSetDefinition Deserialize(string body) =>
-        JsonSerializer.Deserialize<RecordSetDefinition>(body, Options) ?? throw new JsonException("The record set is null.");
+    public static RecordSetDefinition Deserialize(string body)
+    {
+        var definition = JsonSerializer.Deserialize<RecordSetDefinition>(body, Options) ?? throw new JsonException("The record set is null.");
+        CheckElements(definition.Projection, "projection");
+        CheckElements(definition.Traversals, "traversals");
+        CheckElements(definition.Order, "order");
+        return definition;
+    }
+
+    private static void CheckElements<T>(IReadOnlyList<T> items, string name)
+    {
+        for (var i = 0; i < items.Count; i++)
+            if (items[i] is null) throw new JsonException("Null collection element.", $"$.{name}[{i}]", null, null);
+    }
 
     private static JsonSerializerOptions CreateOptions()
     {
@@ -57,5 +69,6 @@ public static class RecordSetDefinitionJson
         return options;
     }
 }
+
 
 

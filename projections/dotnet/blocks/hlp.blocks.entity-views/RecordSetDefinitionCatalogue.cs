@@ -21,7 +21,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         try { definition = RecordSetDefinitionJson.Deserialize(document.BodyJson); }
         catch (JsonException error)
         {
-            if (error.Path != "$.resultLimit") return [new("record_set.body_invalid", "")];
+            if (error.Path != "$.resultLimit") return [new("record_set.body_invalid", error.Message.StartsWith("Null collection element.", StringComparison.Ordinal) ? "/" + error.Path![2..].Replace("[", "/", StringComparison.Ordinal).Replace("]", "", StringComparison.Ordinal) : "")];
             if (phase != DefinitionAdmissionPhase.Author) return [new("record_set.result_limit_invalid", "/resultLimit")];
             try
             {
@@ -156,5 +156,6 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>The namespace key for one record set.</summary>
     public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
 }
+
 
 
