@@ -32,7 +32,7 @@ export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts =
   if (user.startsWith('0:')) throw new Error('worker must run without root authority')
   const name = `harborline-phase4-${randomUUID()}`
   const options = ['create', '--name', name, '--read-only', '--cap-drop=ALL',
-    '--security-opt=no-new-privileges', '--user', user, '--pids-limit=512',
+    '--security-opt=no-new-privileges', '--user', user,
     '--tmpfs', '/tmp:rw,nosuid,nodev,mode=1777', '--tmpfs', '/run:rw,nosuid,nodev,mode=1777',
     '--workdir', cwd, ...bind(inputRoot, '/workspace', true), ...bind(outputRoot, '/outputs', false)]
   for (const mount of mounts) options.push(...bind(mount.source, mount.target, mount.readOnly))
