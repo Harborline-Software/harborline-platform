@@ -41,6 +41,7 @@ public static class RecordSetInstallAdmission
             if (pin is null || string.IsNullOrWhiteSpace(pin.Id)) { refusals.Add(new("record_set.pin_missing", "/pin")); continue; }
             if (string.IsNullOrWhiteSpace(pin.Version)) { refusals.Add(new("record_set.pin_version_required", "/pin/version")); continue; }
             if (string.IsNullOrWhiteSpace(pin.Digest)) { refusals.Add(new("record_set.pin_digest_required", "/pin/digest")); continue; }
+            if (!entries.Any(entry => entry.Id == pin.Id)) { refusals.Add(new("record_set.cross_package_pin", "/pin")); continue; }
             var matches = entries.Where(entry => entry.Id == pin.Id && entry.Version == pin.Version).ToArray();
             if (matches.Length != 1) { refusals.Add(new("record_set.pin_unresolved", "/pin/version")); continue; }
             var digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(matches[0].BodyJson)));
@@ -49,3 +50,4 @@ public static class RecordSetInstallAdmission
         return new(DefinitionAdmissionPhase.Install, refusals);
     }
 }
+

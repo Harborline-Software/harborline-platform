@@ -58,7 +58,7 @@ public sealed class RecordSetInstallTests
         await store.PublishAsync(setKey, entry.Version, 1, "publish");
         Assert.NotNull(await store.ResolvePublishedAsync(new(setKey, entry.Version)));
         var result = RecordSetInstallAdmission.Check("a", [Pin(entry)], [], [Source()]);
-        Assert.Contains(result.Refusals, refusal => refusal.Code == "record_set.pin_unresolved");
+        Assert.Contains(result.Refusals, refusal => refusal.Code == "record_set.cross_package_pin");
     }
 
     [Fact]
@@ -69,4 +69,15 @@ public sealed class RecordSetInstallTests
         Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
         Assert.Contains(result.Refusals, refusal => refusal.Code == "record_set.admission_incomplete");
     }
-}
+    [Fact]
+    public void ADR0210_Consequences_records_ck_41_CrossPackagePinRefusesWithoutWrites()
+    {
+        var entry = Entry();
+        var pin = Pin(entry) with { Id = "other-package-set" };
+        var result = RecordSetInstallAdmission.Check("a", [pin], [entry], [Source()]);
+        Assert.Equal(DefinitionAdmissionPhase.Install, result.Stage);
+        Assert.Contains(result.Refusals, r => r.Code == "record_set.cross_package_pin" && r.Pointer == "/pin");
+        Assert.Equal("set", entry.Id);
+    }}
+
+
