@@ -20,7 +20,7 @@ public static class CatalogueSnapshotEncoding
         foreach (var item in supplied)
         {
             if (item is null || !validKinds.Contains(item.Kind)) throw new InvalidOperationException("catalogue-snapshot-unknown-kind");
-            if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.Version) || string.IsNullOrWhiteSpace(item.Digest))
+            if (string.IsNullOrWhiteSpace(item.Kind) || string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.Version) || string.IsNullOrWhiteSpace(item.Digest))
                 throw new InvalidOperationException("catalogue-snapshot-invalid-tuple");
         }
         var sorted = supplied.OrderBy(t => t.Kind, StringComparer.Ordinal)

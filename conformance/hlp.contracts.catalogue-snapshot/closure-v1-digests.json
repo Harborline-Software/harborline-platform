@@ -267,5 +267,20 @@
     ],
     "canonical": "[\"closure-v1\",[[\"ViewDefinition\",\"﻿\",\"1\",\"x\"]]]",
     "digest": "f8345c03c7face418941a641022156e9644e2e8a655dd910969556f1ec222626"
+  },
+  {
+    "name": "blank-kind-even-if-allowed",
+    "kinds": [
+      " "
+    ],
+    "tuples": [
+      [
+        " ",
+        "id",
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
   }
 ]

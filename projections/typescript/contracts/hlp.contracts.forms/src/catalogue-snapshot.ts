@@ -9,7 +9,7 @@ export interface CatalogueSnapshotTuple {
 export function encodeCatalogueSnapshot(tuples: readonly CatalogueSnapshotTuple[], validKinds: ReadonlySet<string>): string {
   for (const item of tuples) {
     if (!item || typeof item.kind !== 'string' || !validKinds.has(item.kind)) throw new Error('catalogue-snapshot-unknown-kind')
-    for (const value of [item.id, item.version, item.digest]) {
+    for (const value of [item.kind, item.id, item.version, item.digest]) {
       if (typeof value !== 'string' || /^\p{White_Space}*$/u.test(value)) throw new Error('catalogue-snapshot-invalid-tuple')
     }
   }

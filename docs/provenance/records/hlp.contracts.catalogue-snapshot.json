@@ -4,14 +4,14 @@
   "sourceExtracted": true,
   "sourceState": "Closure encoding and activation receipt contract for T-615; seed body digests use the Q66 and Q67 rulings.",
   "contentHashes": {
-    "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json": "389ea2202c86a8e7ebd2760166e07432a947d5012dada0a8dfa28858f8ec2c90",
+    "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json": "150627dd1630b88af91ebd43627ba7db9cb3eb4fea86b893fcf1c73d31f12a89",
     "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json": "b3712e546b40dbc47bd169c82c49a93f689407847777c348746ad0cfa34d3f2b",
-    "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "8199f06519d6657de7f47b6dc98fe4c85df2cd185256b71c9642f3e8f8245e9e",
+    "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/CatalogueSnapshotEncoding.cs": "d3932f8e3188eff21e49006a1a1f77040a43f823e9cfae67517e302ace33fa3d",
     "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot/ActivationReceipt.cs": "8018e4852cb72a4ca4a2a724512d600e945d5a2be911e39556f716fc9e9cba92",
-    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "6f82a9acb1e7c03596fd043ff5abd448285d2390da1dd7e14845bb6081add101",
-    "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "72a9bf7c71fa8d24b3a1bd34440a6ff6a203e9f57ab170078f60cc30bf98b53e",
+    "projections/dotnet/contracts/hlp.contracts.identities.tests/CatalogueSnapshotTests.cs": "4717d8ed8da69e56b4ada13a3ce361f908ec418cf4111a88bd64d3f7cfbc86ed",
+    "projections/typescript/contracts/hlp.contracts.forms/src/catalogue-snapshot.ts": "7b681df3be7951a99db7a00013b1dd05be47384d7bd108c9e018a0ae885ddc37",
     "projections/typescript/contracts/hlp.contracts.forms/tests/catalogue-snapshot.test.mjs": "19aa33f3fe4366c12f152653a6bdbe5258f41a2fd629f774bbb32f10b2a789b0",
-    "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "1ae2f7e9e86dd308a628818a5448a4a56c96fee806339489b0c5818bb1562e0d",
+    "specs/modules/contracts/hlp.contracts.catalogue-snapshot/interface.yaml": "5db2b4c3a7fa949c85dd07516cf0030490746810c774b64abcc1c0db4ca9d6bb",
     "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json": "de70a11db3a58673c54abbcf3bca4d91872df91afe956b39400e9824ab70c247"
   },
   "nextGate": "Install receipt integration, host retention and reader confidentiality."
