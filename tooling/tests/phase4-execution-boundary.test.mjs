@@ -66,7 +66,7 @@ test('generated cleanup preserves the output root and removes stale nested outpu
   assert.equal(readFileSync(resolve(output, 'current.js'), 'utf8'), 'fresh output\n')
 })
 
-test('exact execution receipt requires the current tree, source and full ordered inventory', async () => {
+test('exact execution receipt refuses wrong tree, source, inventory and absent NuGet setup', async () => {
   const {assertPhase4ExecutionReceipt} = await import('../phase4-execution-boundary.mjs')
   const expected = {testedTree: '1'.repeat(40), revision: '2'.repeat(40),
     requiredStepIds: ['ui-gate-model', 'catalog-final']}
@@ -74,12 +74,12 @@ test('exact execution receipt requires the current tree, source and full ordered
     image: 'sha256:' + 'a'.repeat(64), dockerfileSha256: 'b'.repeat(64),
     steps: [{id: 'ui-gate-model', status: 0, completed: true, outputSha256: 'c'.repeat(64)},
       {id: 'catalog-final', status: 0, completed: true, outputSha256: 'd'.repeat(64)}]}
-  assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, expected))
   assert.throws(() => assertPhase4ExecutionReceipt({...receipt, testedTree: '3'.repeat(40)}, expected), /exact-tree/)
   assert.throws(() => assertPhase4ExecutionReceipt({...receipt, steps: receipt.steps.slice(0, 1)}, expected), /exact-tree/)
   assert.throws(() => assertPhase4ExecutionReceipt({...receipt, steps: [...receipt.steps].reverse()}, expected), /exact-tree/)
   assert.throws(() => assertPhase4ExecutionReceipt(undefined, expected), /exact-tree/)
   assert.throws(() => assertPhase4ExecutionReceipt({...receipt, completed: false}, expected), /exact-tree/)
+  assert.throws(() => assertPhase4ExecutionReceipt({...receipt, nugetSetup: undefined}, expected), /NuGet setup/)
 })
 
 test('runtime configuration refuses mutable images and overlapping source/output roots before work', async t => {
@@ -174,6 +174,9 @@ if (process.argv.includes('--source-conformance')) test('source-built worker dis
     stdio: ['ignore', 'pipe', 'pipe']}).trim()
   git(root, 'init', '-b', 'main')
   put(root, 'input.txt', 'fixture input A\n')
+  put(root, 'Directory.Packages.props', '<Project />\n')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
   put(root, 'fixture-selftest.test.mjs', `import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
 test('fixed input stays readable',()=>assert.equal(readFileSync('/workspace/input.txt','utf8'),'fixture input A\\n'));`)
   put(root, 'fixture-tooling.mjs', `import{spawnSync}from'node:child_process';
@@ -215,6 +218,12 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
   const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports,
     executionBoundary: worker, revision: null, env: {},
     hostSelftests: () => runPhase4HostReceiptProof({sourceRoot: source})})
+  assert.throws(() => worker.execute({id: 'fixture-producer', executable: 'node', args: ['--version']}), /complete NuGet setup/)
+  const setup = worker.prepareNuget()
+  assert.equal(setup.completed, true)
+  assert.equal(setup.initiallyEmpty, true)
+  assert.equal(worker.receipt().steps.length, 0)
+  assert.throws(() => worker.prepareNuget(), /fresh invocation/)
   run('fixture-producer', process.execPath, ['-e',
     "if(require('child_process').execFileSync('git',['ls-files','--error-unmatch','input.txt'],{encoding:'utf8'}).trim()!=='input.txt')throw Error('measured Git input differs');if(process.env.PNPM_CONFIG_STORE_DIR!=='/home/worker/.local/share/pnpm/store')throw Error('pnpm store is not in owned output');if(process.env.HARBORLINE_CI_GALLERY!=='1'||process.env.HARBORLINE_SHARED_SCHEDULE!=='exclusive-tail'||process.env.HARBORLINE_GATE_COVERAGE!=='1')throw Error('configuration differs');require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   run('fixture-consumer', process.execPath, ['-e',
@@ -233,8 +242,18 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
     ['ui-gate-model', true], ['catalog-final', true]])
   const receipt = worker.receipt()
   assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
-  assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, {testedTree, revision,
-    requiredStepIds: ['fixture-producer', 'fixture-consumer', 'tooling-selftests', 'ui-gate-model', 'catalog-final']}))
+  const expected = {testedTree, revision,
+    requiredStepIds: ['fixture-producer', 'fixture-consumer', 'tooling-selftests', 'ui-gate-model', 'catalog-final'],
+    nugetSetupInputs: {'Directory.Packages.props': digest('<Project />\n'),
+      'NuGet.Config': digest('<configuration><packageSources><clear /></packageSources></configuration>\n'),
+      'global.json': digest('{"sdk":{"version":"11.0.100"}}\n')}}
+  assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, expected))
+  assert.equal(receipt.nugetSetup.outputSha256, receipt.nugetSetup.successorInputSha256)
+  assert.equal(receipt.nugetSetup.consumedBy, 'fixture-producer')
+  for (const change of [{completed: false}, {initiallyEmpty: false}, {image: 'sha256:' + '0'.repeat(64)},
+    {testedTree: '0'.repeat(40)}, {sourceRevision: '0'.repeat(40)}, {command: []},
+    {outputSha256: '0'.repeat(64)}, {successorInputSha256: '0'.repeat(64)}, {inputs: {}}])
+    assert.throws(() => assertPhase4ExecutionReceipt({...receipt, nugetSetup: {...receipt.nugetSetup, ...change}}, expected), /NuGet setup/)
   t.diagnostic(JSON.stringify({kind: 'synthetic-storage-conformance', ...receipt,
     trustedHostTests: reports.get('tooling-selftests').trustedHostTests}))
 })

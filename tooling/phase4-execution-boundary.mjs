@@ -195,7 +195,48 @@ export function sealPhase4Output(directory) {
   return {sha256: sha256(JSON.stringify(entries)), entries}
 }
 
-export function assertPhase4ExecutionReceipt(receipt, {testedTree, revision, requiredStepIds}) {
+const nugetInputPaths = ['Directory.Packages.props', 'NuGet.Config', 'global.json']
+const nugetRestoreCommand = ['dotnet', 'restore', '/outputs/setup/Cache.csproj',
+  '--configfile', '/workspace/NuGet.Config', '--packages', '/home/worker/.nuget/packages',
+  '--force', '--no-cache', '-v:minimal']
+const nugetSetupScript = String.raw`
+import pathlib, re, subprocess, sys, xml.etree.ElementTree as xml
+cache = pathlib.Path('/home/worker/.nuget/packages')
+if cache.exists() and any(cache.iterdir()):
+    raise RuntimeError('NuGet setup requires an empty invocation-private cache')
+source = xml.parse('/workspace/Directory.Packages.props').getroot()
+if source.tag != 'Project' or any('Condition' in row.attrib or row.tag == 'Import' for row in source.iter()):
+    raise RuntimeError('unsupported central NuGet pin layout')
+project = xml.Element('Project', Sdk='Microsoft.NET.Sdk')
+properties = xml.SubElement(project, 'PropertyGroup')
+xml.SubElement(properties, 'TargetFramework').text = 'net11.0'
+items = xml.SubElement(project, 'ItemGroup')
+seen = set()
+for row in source.iter('PackageVersion'):
+    name, version = row.get('Include', ''), row.get('Version', '')
+    if name.startswith('Harborline.'):
+        continue
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+', name) or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', version) or name.lower() in seen:
+        raise RuntimeError('NuGet setup requires unique exact central pins')
+    seen.add(name.lower())
+    xml.SubElement(items, 'PackageDownload', Include=name, Version='[' + version + ']')
+manifest = pathlib.Path('/outputs/setup/Cache.csproj')
+manifest.parent.mkdir()
+xml.ElementTree(project).write(manifest, encoding='utf-8', xml_declaration=True)
+subprocess.run(sys.argv[1:], check=True)
+for row in items:
+    name = row.get('Include')
+    version = row.get('Version')[1:-1]
+    if not (cache / name.lower() / version.lower() / (name.lower() + '.nuspec')).is_file():
+        raise RuntimeError('NuGet setup did not supply exact pin ' + name + ' ' + version)
+print('NuGet setup supplied ' + str(len(seen)) + ' exact central pins', flush=True)
+`
+
+export function measureNugetSetupInputs(root) {
+  return Object.fromEntries(nugetInputPaths.map(path => [path, sha256(regularTreeFile(root, path))]))
+}
+
+export function assertPhase4ExecutionReceipt(receipt, {testedTree, revision, requiredStepIds, nugetSetupInputs}) {
   if (receipt?.schemaVersion !== 1 || receipt.completed !== true || receipt.testedTree !== testedTree || receipt.sourceRevision !== revision
     || !immutableImage(receipt.image) || !/^[0-9a-f]{64}$/.test(receipt.dockerfileSha256 ?? '')
     || receipt.steps?.length !== requiredStepIds.length
@@ -203,6 +244,18 @@ export function assertPhase4ExecutionReceipt(receipt, {testedTree, revision, req
       && receipt.steps[index].status === 0 && receipt.steps[index].completed === true
       && /^[0-9a-f]{64}$/.test(receipt.steps[index].outputSha256 ?? '')))
     throw new Error('isolated execution receipt does not bind the complete exact-tree run')
+  const setup = receipt.nugetSetup
+  if (!setup || setup.completed !== true || setup.exitCode !== 0 || setup.initiallyEmpty !== true
+    || setup.image !== receipt.image || setup.dockerfileSha256 !== receipt.dockerfileSha256
+    || setup.testedTree !== testedTree || setup.sourceRevision !== revision
+    || JSON.stringify(setup.command) !== JSON.stringify(nugetRestoreCommand)
+    || setup.preparerSha256 !== sha256(nugetSetupScript)
+    || !/^[0-9a-f]{64}$/.test(setup.outputSha256 ?? '')
+    || setup.successorInputSha256 !== setup.outputSha256 || setup.consumedBy !== requiredStepIds[0]
+    || !nugetSetupInputs || Object.keys(setup.inputs ?? {}).length !== nugetInputPaths.length
+    || nugetInputPaths.some(path => !/^[0-9a-f]{64}$/.test(nugetSetupInputs[path] ?? '')
+      || setup.inputs[path] !== nugetSetupInputs[path]))
+    throw new Error('NuGet setup does not bind the exact invocation and checked successor')
 }
 
 export function preparePhase4WorkerImage({sourceRoot, revision, scratch}) {
@@ -249,7 +302,7 @@ function inputView(repositoryRoot, destination, files, objectTarget = '/git-obje
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
   const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
-  let state, model, sharedSchedule, failed = false
+  let state, model, sharedSchedule, nugetSetup, setupLog, failed = false
   try {
     const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})
     const files = [...new Set([...git(repositoryRoot, 'ls-files').split('\n'), ...inventory.files.map(file => file.path)])].sort()
@@ -330,10 +383,16 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     }
     function execute({id, executable, args, cwd = repositoryRoot, stepEnvironment = {}, auxiliary = false}) {
       if (failed) throw new Error('isolated execution already failed')
+      if (id !== 'nuget-setup' && !nugetSetup?.completed) throw new Error('complete NuGet setup required before checked execution')
+      if (nugetSetup && steps.length === 0 && auxiliary) throw new Error('checked execution must consume NuGet setup first')
       let result
       try {
         if (state && sealPhase4Output(state.directory).sha256 !== state.seal.sha256)
           throw new Error('sealed predecessor output changed')
+        if (nugetSetup && steps.length === 0) {
+          nugetSetup.successorInputSha256 = state.seal.sha256
+          nugetSetup.consumedBy = id
+        }
         const directory = resolve(scratch, `output-${steps.length}-${id}`)
         if (state) cpSync(state.directory, directory, {recursive: true, mode: constants.COPYFILE_FICLONE,
           verbatimSymlinks: true, filter: file => {
@@ -379,8 +438,26 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       }
     }
     return {execute,
-      receipt: () => ({schemaVersion: 1, completed: !failed, testedTree: inventory.testedTree, ...provenance, steps}),
+      prepareNuget: () => {
+        if (state || nugetSetup) throw new Error('NuGet setup must start from fresh invocation state')
+        const inputs = measureNugetSetupInputs(view)
+        const result = execute({id: 'nuget-setup', executable: 'python3',
+          args: ['-c', nugetSetupScript, ...nugetRestoreCommand], auxiliary: true})
+        setupLog = (result.stdout ?? '') + (result.stderr ?? '')
+        nugetSetup = {command: nugetRestoreCommand, preparerSha256: sha256(nugetSetupScript), inputs,
+          ...provenance, testedTree: inventory.testedTree, initiallyEmpty: true,
+          completed: result.status === 0 && result.completed === true && !result.error,
+          exitCode: result.status, outputSha256: state?.seal.sha256}
+        if (!nugetSetup.completed) throw new Error('isolated NuGet setup failed')
+        return nugetSetup
+      },
+      receipt: () => ({schemaVersion: 1, completed: !failed && nugetSetup?.completed === true,
+        testedTree: inventory.testedTree, ...provenance, steps, nugetSetup}),
       exportReports: directory => {
+        if (setupLog !== undefined) {
+          mkdirSync(directory, {recursive: true})
+          writeFileSync(resolve(directory, 'nuget-setup.log'), setupLog)
+        }
         if (sharedSchedule) {
           mkdirSync(directory, {recursive: true})
           writeFileSync(resolve(directory, 'ui-shared-schedule.json'), sharedSchedule)

@@ -314,7 +314,7 @@ if(import.meta.main)process.once('message',()=>{
   const results=[],reports=new Map();
   const dispatch=mainLogic.createPhase4StepDispatcher({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,results,reports,executionBoundary:worker});
   let status='PASS';
-  try{for(const id of requiredStepIds){appendFileSync(process.env.ORCHESTRATION_LOG,id+'\\n');dispatch(id,process.execPath,['tooling/ledger-fixture.mjs',id],root,true)}}
+  try{worker.prepareNuget();for(const id of requiredStepIds){appendFileSync(process.env.ORCHESTRATION_LOG,id+'\\n');dispatch(id,process.execPath,['tooling/ledger-fixture.mjs',id],root,true)}}
   catch(error){status='FAIL';process.stderr.write(error.message+'\\n')}
   console.log(JSON.stringify({schemaVersion:3,phase:4,status,requiredStepIds,results,
     subject:{repository:'harborline-platform',baseHead:process.env.HARBORLINE_BASE_HEAD,testedTree:process.env.HARBORLINE_TESTED_TREE,mode:'exact-staged-tree'},
@@ -348,6 +348,8 @@ process.stdout.write(JSON.stringify(report));`)
     put('tooling/phase4-execution.Dockerfile', readFileSync(new URL('../phase4-execution.Dockerfile', import.meta.url)))
     put('projections/fixture/Fixture.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>\n')
     put('projections/fixture/Program.cs', 'System.Console.WriteLine(42);\n')
+    put('Directory.Packages.props', '<Project />\n')
+    put('NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
   }
   put('package.json', realLedger ? '{"packageManager":"pnpm@11.1.3"}' : '{"packageManager":"pnpm@10.0.0"}')
   put('pnpm-lock.yaml', 'lockfileVersion: 9.0\n')

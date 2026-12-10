@@ -426,6 +426,7 @@ async function launchGate(inputAttempt) {
     let caughtGateError
     inputAttempt?.recheck()
     try {
+      executionBoundary?.prepareNuget()
       // The root has its own devDependency (typescript, the parser tooling/gates/render-digest.mjs
       // uses) and nothing installed it: the five sub-project installs below all target
       // subdirectories. A lane worktree has a root node_modules left over from earlier work, so the
