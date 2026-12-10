@@ -32,6 +32,8 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
             catch (Exception invalid) when (invalid is JsonException or InvalidOperationException or ArgumentException)
             { return [new("record_set.body_invalid", "")]; }
         }
+        if (phase == DefinitionAdmissionPhase.Publish && !StringComparer.Ordinal.Equals(document.VersionId, document.Version))
+            return [new("record_set.version_mismatch", "/version")];
         if (definition.Tenant != document.Key.Tenant || definition.Id != document.Key.DefinitionId)
             return [new("definition.catalogue_mismatch", "/")];
         if (phase != DefinitionAdmissionPhase.Publish && phase != DefinitionAdmissionPhase.Install) return [];
@@ -164,6 +166,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>The namespace key for one record set.</summary>
     public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
 }
+
 
 
 

@@ -115,4 +115,18 @@ public sealed class RecordSetReviewTests
         Assert.Contains(result.Refusals, r => r.Code == "record_set.shipped_entry_conflict" && r.Target == "entry:1:set@1.0.0");
     }
 
+    [Fact]
+    public async Task ADR0210_Decision1_ExportIdentityRefusesDifferentVersionLabelAndId()
+    {
+        var store = Store();
+        var source = new DefinitionKey("a", DefinitionKind.Records, "orders");
+        await store.SaveDraftAsync(new(source, "1.0.0", "1.0.0", "{}"), 0, "source");
+        await store.PublishAsync(source, "1.0.0", 1, "source-publish");
+        var key = RecordSetDefinitionCatalogue.KeyOf("a", "set");
+        var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], []));
+        await store.SaveDraftAsync(new(key, "1.0.0", "2.0.0", body), 0, "draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await store.PublishAsync(key, "1.0.0", 1, "publish"));
+        Assert.Contains(error.Refusals, r => r.Code == "record_set.version_mismatch");
+    }
+
 }
