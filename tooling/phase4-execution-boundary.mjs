@@ -284,6 +284,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     const baseEnv = {...selectedEnv}
     Object.assign(baseEnv, {CI: '1', NO_COLOR: '1', HOME: '/home/worker', TMPDIR: '/tmp',
       GIT_OPTIONAL_LOCKS: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_CLI_HOME: '/home/worker',
+      PNPM_CONFIG_STORE_DIR: '/home/worker/.local/share/pnpm/store',
       NUGET_PACKAGES: '/home/worker/.nuget/packages', PLAYWRIGHT_BROWSERS_PATH: '/home/worker/.cache/ms-playwright',
       HARBORLINE_TEST_SYFT: '/usr/local/bin/syft'})
     baseEnv.HARBORLINE_PHASE4_WORKER = '1'
