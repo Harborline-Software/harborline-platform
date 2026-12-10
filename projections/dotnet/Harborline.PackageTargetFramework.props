@@ -6,7 +6,8 @@
     <TargetFramework>$(HarborlineLibraryTargetFramework)</TargetFramework>
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' == 'true' and $(PackageId.StartsWith('Harborline.'))">
-    <PackageVersion Update="Microsoft.AspNetCore.Components.Web;Microsoft.Extensions.DependencyInjection;Microsoft.Extensions.DependencyInjection.Abstractions"
+    <PackageVersion Update="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+    <PackageVersion Update="Microsoft.Extensions.DependencyInjection;Microsoft.Extensions.DependencyInjection.Abstractions"
                     Version="$(HarborlineReleasedMicrosoftPackageVersion)" />
     <!-- These libraries expose DI registrations. net11 supplies the abstractions in the shared
          framework; net10 requires the package. Keep the dependency on its actual callers. -->
