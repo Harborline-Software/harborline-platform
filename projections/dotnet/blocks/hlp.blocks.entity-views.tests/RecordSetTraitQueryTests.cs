@@ -77,7 +77,7 @@ public sealed class RecordSetTraitQueryTests
         var catalogue = new RecordSetDefinitionCatalogue(store);
         await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [], [new("forward", "site")], []), "1.0.0", 0, "set-draft");
         var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "set-publish"));
-        Assert.Contains(error.Refusals, refusal => refusal.Code == "record_set.admission_incomplete");
+        Assert.Contains(error.Refusals, refusal => refusal.Code == "record_set.admission_incomplete" && refusal.Pointer == "/traversals/0/direction");
     }
     [Theory]
     [InlineData("1.0.0", true, false)]
@@ -161,3 +161,4 @@ public sealed class RecordSetTraitQueryTests
     }
 
 }
+

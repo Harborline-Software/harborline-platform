@@ -65,5 +65,32 @@ public sealed class RecordSetReviewTests
         Assert.Contains(report.Refusals, r => r.Code == "record_set.pin_missing");
     }
 
-}
+    [Theory]
+    [InlineData("member", "/projection/0/recordType")]
+    [InlineData("direction", "/traversals/0/direction")]
+    [InlineData("forward", "/traversals/0/referringType")]
+    [InlineData("backward", "/traversals/0/referringType")]
+    public void ADR0208_Decisions4And5_IncompleteShapesNameTheirMember(string shape, string pointer)
+    {
+        var projection = shape == "member" ? new[] { new RecordSetProjection("title", "member") } : [];
+        var traversal = shape == "direction" ? new[] { new RecordSetTraversal("sideways", "link") } : shape == "forward" ? [new("forward", "link", "other")] : shape == "backward" ? [new("backward", "link")] : Array.Empty<RecordSetTraversal>();
+        var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), projection, traversal, []));
+        var document = new DefinitionDocument(new("a", DefinitionKind.RecordSets, "set"), "1.0.0", "1.0.0", body);
+        Assert.Contains(RecordSetDefinitionCatalogue.Admission(document, DefinitionAdmissionPhase.Publish, _ => null), r => r.Code == "record_set.admission_incomplete" && r.Pointer == pointer);
+    }
+    [Fact]
+    public void ADR0208_Decision3_rules_ck_22_BlankFilterNameRefuses()
+    {
+        var body = RecordSetDefinitionJson.Serialize(new("a", "set", "Set", new("orders"), [], [], [], Filter: new("", "1.0.0", "digest")));
+        var document = new DefinitionDocument(new("a", DefinitionKind.RecordSets, "set"), "1.0.0", "1.0.0", body);
+        Assert.Contains(RecordSetDefinitionCatalogue.Admission(document, DefinitionAdmissionPhase.Publish, _ => null), r => r.Code == "rule.reference.malformed" && r.Pointer == "/filter");
+    }
+    [Fact]
+    public void ADR0208_Decision1_CatalogueIdMismatchRefuses()
+    {
+        var body = RecordSetDefinitionJson.Serialize(new("a", "other", "Set", new("orders"), [], [], []));
+        var document = new DefinitionDocument(new("a", DefinitionKind.RecordSets, "set"), "1.0.0", "1.0.0", body);
+        Assert.Contains(RecordSetDefinitionCatalogue.Admission(document, DefinitionAdmissionPhase.Publish, _ => null), r => r.Code == "definition.catalogue_mismatch" && r.Pointer == "/");
+    }
 
+}

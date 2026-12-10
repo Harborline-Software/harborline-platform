@@ -61,12 +61,20 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
         }
         if (definition.ResultLimit is <= 0)
             return [new("record_set.result_limit_invalid", "/resultLimit")];
-        if ((definition.Source.Trait is null && definition.Projection.Any(projection => projection.RecordType is not null))
-            || (definition.Source.Trait is not null && definition.Traversals.Any(t => t.Direction == "forward"))
-            || definition.Traversals.Any(t => (t.Direction != "forward" && t.Direction != "backward")
-                || (t.Direction == "forward" && t.ReferringType is not null)
-                || (t.Direction == "backward" && string.IsNullOrWhiteSpace(t.ReferringType))))
-            return [new("record_set.admission_incomplete", "/")];
+        for (var index = 0; index < definition.Projection.Count; index++)
+            if (trait is null && definition.Projection[index].RecordType is not null)
+                return [new("record_set.admission_incomplete", $"/projection/{index}/recordType")];
+        for (var index = 0; index < definition.Traversals.Count; index++)
+        {
+            var traversal = definition.Traversals[index];
+            if (traversal.Direction != "forward" && traversal.Direction != "backward")
+                return [new("record_set.admission_incomplete", $"/traversals/{index}/direction")];
+            if (trait is not null && traversal.Direction == "forward")
+                return [new("record_set.admission_incomplete", $"/traversals/{index}/direction")];
+            if ((traversal.Direction == "forward" && traversal.ReferringType is not null)
+                || (traversal.Direction == "backward" && string.IsNullOrWhiteSpace(traversal.ReferringType)))
+                return [new("record_set.admission_incomplete", $"/traversals/{index}/referringType")];
+        }
         return [];
     };
 
@@ -156,6 +164,7 @@ public sealed class RecordSetDefinitionCatalogue(IVersionedDefinitionStore store
     /// <summary>The namespace key for one record set.</summary>
     public static DefinitionKey KeyOf(string tenant, string id) => new(tenant, DefinitionKind.RecordSets, id);
 }
+
 
 
 
