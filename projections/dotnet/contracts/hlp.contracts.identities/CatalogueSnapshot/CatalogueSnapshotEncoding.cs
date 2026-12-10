@@ -57,6 +57,7 @@ public static class CatalogueSnapshotEncoding
     {
         string canonical;
         try { canonical = CanonicalBody(body); }
+        catch (ObjectDisposedException error) { throw new JsonException("catalogue-snapshot-invalid-body", error); }
         catch (InvalidOperationException error) { throw new JsonException("catalogue-snapshot-invalid-string", error); }
         var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
         if (publishedVersion is not null && string.IsNullOrWhiteSpace(publishedVersion))

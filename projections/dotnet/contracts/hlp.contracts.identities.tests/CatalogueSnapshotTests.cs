@@ -77,6 +77,15 @@ public sealed class CatalogueSnapshotTests
 
     }
 
+    [Fact]
+    public void T615_views_eng_18_disposed_json_body_is_refused_as_invalid_body()
+    {
+        var document = JsonDocument.Parse("{}");
+        var body = document.RootElement;
+        document.Dispose();
+        Assert.StartsWith("catalogue-snapshot-invalid-body", Assert.Throws<JsonException>(() => CatalogueSnapshotEncoding.Definition("FormDefinition", "seed", body)).Message);
+    }
+
     [Theory]
     [InlineData("{\"a\":1,\"a\":2}")]
     [InlineData("{\"nested\":{\"a\":1,\"a\":2}}")]
