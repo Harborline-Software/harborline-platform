@@ -188,6 +188,26 @@ public sealed class CatalogueSnapshotTests
     }
 
     [Fact]
+    public void T615_ADR0212_views_eng_18_catalogue_snapshot_types_are_not_reader_responses()
+    {
+        var exported = typeof(ActivationReceipt).Assembly.GetExportedTypes()
+            .Where(type => type.Namespace == "Harborline.Contracts.CatalogueSnapshot")
+            .Select(type => type.Name).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "ActivationReceipt", "ActivationReceiptDocument", "CatalogueSnapshotEncoding", "CatalogueSnapshotTuple" }, exported);
+        Assert.DoesNotContain(exported, name => name.EndsWith("Response", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void T615_ADR0211_views_eng_18_catalogue_snapshot_surface_has_no_delete_or_expiry()
+    {
+        var operations = new[] { typeof(ActivationReceiptDocument), typeof(CatalogueSnapshotEncoding) }
+            .SelectMany(type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
+                .Select(method => $"{type.Name}.{method.Name}"))
+            .Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[] { "ActivationReceiptDocument.Export", "ActivationReceiptDocument.Parse", "CatalogueSnapshotEncoding.Definition", "CatalogueSnapshotEncoding.Digest", "CatalogueSnapshotEncoding.Encode" }, operations);
+    }
+
+    [Fact]
     public void T615_ADR0211_decision10_acceptance15_receipt_codec_exposes_no_deletion_or_expiry_operation()
     {
         var operations = typeof(ActivationReceiptDocument).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static).Select(method => method.Name).Order(StringComparer.Ordinal).ToArray();
