@@ -118,7 +118,35 @@ public sealed class RecordSetTraitQueryTests
             var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "publish"));
             Assert.Contains(error.Refusals, r => r.Code == "record_set.traversal_invalid" && r.Pointer == "/traversals/0/field");
         }
+    }    [Fact]
+    public async Task ADR0208_Decision4_ADR0212_Decision17_MissingMemberRefusesAtRecordTypePointer()
+        => await AssertMemberRefusal(false, "record_set.member_unresolved");
+
+    [Fact]
+    public async Task ADR0208_Decision4_ADR0212_Decision17_NonMemberRefusesAtRecordTypePointer()
+        => await AssertMemberRefusal(true, "record_set.member_not_in_trait");
+
+    private static async Task AssertMemberRefusal(bool publishMember, string expectedCode)
+    {
+        var store = new InMemoryVersionedDefinitionStore(new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = TraitDefinitionStore.Admission(new(1, 0, 1)) },
+            new Dictionary<DefinitionKind, DefinitionDependencyDerivation> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Dependencies }, null,
+            new Dictionary<DefinitionKind, DefinitionCatalogueAdmission> { [DefinitionKind.RecordSets] = RecordSetDefinitionCatalogue.Admission, [DefinitionKind.Records] = (_, _, _) => [] });
+        var traits = new TraitDefinitionStore(store);
+        await traits.CreateDraftAsync(new("tenant-a", "eam", "Locatable", "1.0.0", new(1, 0), [], "eam-core"), "trait-draft");
+        var trait = await traits.PublishAsync("tenant-a", "eam.locatable", "1.0.0", 1, "trait-publish");
+        if (publishMember)
+        {
+            var member = new RecordTypeDocument(new("tenant-a", "operations", new(1, 0)), "Pump", "pump", [new("extra", "Extra")], []);
+            var key = RecordTypeDefinitionStore.KeyOf("tenant-a", "pump");
+            await store.SaveDraftAsync(new(key, "1.0.0", "1.0.0", System.Text.Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(member))), 0, "member-draft");
+            await store.PublishAsync(key, "1.0.0", 1, "member-publish");
+        }
+        var catalogue = new RecordSetDefinitionCatalogue(store);
+        await catalogue.SaveDraftAsync(new("tenant-a", "set", "Set", new(Trait: new("eam.locatable", "1.0.0", CatalogueFieldSource.DigestOf(trait))), [new("extra", "pump")], [], []), "1.0.0", 0, "set-draft");
+        var error = await Assert.ThrowsAsync<DefinitionRefusalException>(async () => await catalogue.PublishAsync("tenant-a", "set", "1.0.0", 1, "set-publish"));
+        Assert.Contains(error.Refusals, refusal => refusal.Code == expectedCode && refusal.Pointer == "/projection/0/recordType");
     }}
+
 
 
 
