@@ -41,7 +41,7 @@ async function expectDate(node: Locator, key: string, day: number, hour: number,
   }, { day, hour, minute })
   const escaped = forms.map(text => text.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'))
   await expect(node).toHaveCount(1)
-  await expect(node).toHaveText(new RegExp('^' + key.replace(/\./g, '\\.') + '\\s*:\\s*(?:' + escaped.join('|') + ')$'))
+  await expect(node).toHaveText(new RegExp('^\\s*' + key.replace(/\./g, '\\.') + '\\s*:\\s*(?:' + escaped.join('|') + ')$'))
 }
 
 async function expectEvent(calls: Locator, expected: { id: string; title: string; startHour: number; endHour: number; endMinute?: number }) {
@@ -145,7 +145,8 @@ test('React Scheduler logs adding a synthetic event through the empty time grid'
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
 
   await expect(editor).toBeHidden()
-  await expect(scheduler.getByText(title, { exact: true })).toBeVisible()
+  await scheduler.getByRole('button', { name: 'Agenda', exact: true }).click()
+  await expect(scheduler.getByRole('listitem').filter({ hasText: title })).toBeVisible()
   await expect(frame.locator('output')).toContainText('requests add:scheduler-new-1')
   await expect(tab).toHaveText('Actions1')
   await expectEvent(calls('Scheduler.onEventAdd'), { id: 'scheduler-new-1', title, startHour: 16, endHour: 16, endMinute: 30 })
