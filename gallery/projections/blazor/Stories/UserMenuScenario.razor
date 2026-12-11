@@ -42,6 +42,7 @@
     [Parameter] public EventCallback OnSignOut { get; set; }
 
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public EventCallback ActivateAsync { get; set; }
 
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "user-menu.identity";
   private bool compact;
@@ -111,8 +112,8 @@
         builder.CloseElement();
       }, CloseOnSelect: false)]
     : [
-      new UserMenuEntry("profile", UserMenuEntryKind.Action, IsArabic ? "الملف الشخصي" : IsPseudo ? "⟦ Þřøƒîļë ··· ⟧" : "Profile", ActivateAsync: () => Task.CompletedTask),
-      new UserMenuEntry("pin", UserMenuEntryKind.Action, IsArabic ? "تثبيت الشريط" : "Pin navigation", ActivateAsync: () => Task.CompletedTask, CloseOnSelect: false),
+      new UserMenuEntry("profile", UserMenuEntryKind.Action, IsArabic ? "الملف الشخصي" : IsPseudo ? "⟦ Þřøƒîļë ··· ⟧" : "Profile", ActivateAsync: () => ActivateAsync.InvokeAsync()),
+      new UserMenuEntry("pin", UserMenuEntryKind.Action, IsArabic ? "تثبيت الشريط" : "Pin navigation", ActivateAsync: () => ActivateAsync.InvokeAsync(), CloseOnSelect: false),
       new UserMenuEntry("separator-1", UserMenuEntryKind.Separator),
       new UserMenuEntry("billing", UserMenuEntryKind.Link, IsArabic ? "الفوترة" : "Billing", Destination: "/billing", Disabled: true),
     ];

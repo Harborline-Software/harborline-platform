@@ -16,14 +16,14 @@
     }
     else if (ScenarioId == "layers-rail.content")
     {
-      <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" ScenarioId="layers-rail.content" />
+      <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" Select="Select" ScenarioId="layers-rail.content" />
     }
     else
     {
-      <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" ScenarioId="@ScenarioId" />
+      <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" Select="Select" ScenarioId="@ScenarioId" />
       @if (ScenarioId == "layers-rail.locale-pseudo")
       {
-        <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" ScenarioId="@ScenarioId" Compact />
+        <RailFixture StateChanged="StateChanged" OnInsert="OnInsert" Select="Select" ScenarioId="@ScenarioId" Compact />
       }
     }
   </div>
@@ -38,6 +38,7 @@
 
     [Parameter] public EventCallback<LayersState> StateChanged { get; set; }
     [Parameter] public EventCallback OnInsert { get; set; }
+    [Parameter] public EventCallback<string> Select { get; set; }
 
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "layers-rail.structure";
   // A composed overlay starts open: reset when the story shows another scenario.

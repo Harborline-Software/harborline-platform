@@ -11,6 +11,7 @@
 @code {
   [Parameter] public EventCallback<LayersState> StateChanged { get; set; }
   [Parameter] public EventCallback OnInsert { get; set; }
+  [Parameter] public EventCallback<string> Select { get; set; }
 
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "layers-rail.structure";
   [Parameter] public bool Compact { get; set; }
@@ -47,7 +48,14 @@
     new("access", "Access", LensTone.Danger, AspectLensKind.Colorize, id => new(true, id == "structure" ? "tenant" : null))
   ];
 
-  private CanvasModel Canvas => new(IsContent ? ContentNodes : BaseNodes, selectedId, id => { selectedId = id; InvokeAsync(StateHasChanged); });
+  private CanvasModel Canvas => new(IsContent ? ContentNodes : BaseNodes, selectedId, SelectNode);
+
+  private void SelectNode(string id)
+  {
+    selectedId = id;
+    _ = InvokeAsync(StateHasChanged);
+    _ = Select.InvokeAsync(id);
+  }
 
   private static IReadOnlyList<CanvasNode> BaseNodes { get; } =
   [
