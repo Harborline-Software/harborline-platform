@@ -10,7 +10,7 @@
     <PackageVersion Include="Google.OrTools" Version="9.15.6755" Justification="R-0139" />
     <PackageVersion Include="Ical.Net" Version="5.2.4" Justification="R-0146" />
     <PackageVersion Include="Harborline.UIAdapters.Blazor" Version="$(HarborlinePackedVersion)" Justification="platform" />
-    <PackageVersion Include="JsonSchema.Net" Version="9.6.0" Justification="R-0068" />
+    <PackageVersion Include="JsonSchema.Net" Version="9.7.1" Justification="R-0068" />
     <PackageVersion Include="MD2RazorGenerator" Version="1.3.1" Justification="R-0059" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Web" Version="11.0.0" Justification="R-0054" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" Justification="R-0055" />
