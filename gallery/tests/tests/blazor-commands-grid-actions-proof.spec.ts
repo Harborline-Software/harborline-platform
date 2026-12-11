@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { storyReadyTimeoutMs } from './navigation-resilience.ts'
+
 const base = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openStory(page: Page, story: string) {
@@ -48,6 +50,8 @@ test('Blazor Data Export Button requests the JSON format once and closes its men
 
 test('Blazor Data Grid publishes one selection change for asset-0-1', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-data-grid--harborline-grid-dump')
+  // Opening Actions does not mean the separate WASM story has mounted.
+  await expect(frame.locator('[data-gallery-scenario="data-grid.app-grid-dump"]')).toBeVisible({ timeout: storyReadyTimeoutMs })
   const grid = frame.getByRole('grid', { name: 'Asset inventory', exact: true })
   const row = grid.locator('[data-row-id="asset-0-1"]')
   await expect(row).toHaveAttribute('aria-selected', 'false')
