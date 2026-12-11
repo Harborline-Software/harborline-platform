@@ -55,6 +55,7 @@ public sealed class AppShellRev7EndDockTests
     public void Mounts_the_admitted_panels_and_reports_native_close_once()
     {
         using var context = new BunitContext();
+        context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app-shell-rev7-geometry-cases.json")!;
         using var document = JsonDocument.Parse(stream);
@@ -103,6 +104,7 @@ public sealed class AppShellRev7EndDockTests
     public void Removing_a_preceding_panel_and_reordering_keep_the_surviving_body_instances()
     {
         using var context = new BunitContext();
+        context.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         var panels = new[] { "a", "b", "c" }.Select(id =>
             new AppShellRev7EndPanelContent(id, id, 100, body =>

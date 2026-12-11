@@ -34,6 +34,7 @@ public sealed class AppShellRev7Tests : BunitContext
     [Fact]
     public async Task Only_shell_created_buttons_are_registered_and_disappearing_controls_are_removed()
     {
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js");
         var observer = module.SetupModule("observeShell", _ => true);
         observer.Mode = JSRuntimeMode.Loose;

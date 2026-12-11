@@ -157,6 +157,7 @@ public sealed class AppShellRev7ResizeTests : BunitContext
     [Fact]
     public void Structured_end_panel_resizes_and_resets_the_primary_width_not_the_capped_dock()
     {
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var panels = Enumerable.Range(1, 5).Select(id =>
             new AppShellRev7EndPanelContent($"p{id}", $"Panel {id}", 100, Text($"Body {id}"))).ToArray();
         var cut = Shell(p => p.Add(x => x.PanelWidth, 560).Add(x => x.OpenEndPanels, panels[..3]));
