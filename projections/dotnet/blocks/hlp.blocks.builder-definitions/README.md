@@ -886,6 +886,8 @@ Explicit temporal reads distinguish `NoEffectiveRevision` and `UnsupportedLegacy
 current read retains its public miss semantics. Direct untimed journal `FindAsync` on a temporal
 identity requires an explicit authority clock; effective/history reads need no implicit clock.
 
+Interface revision 46 adds hidden-reference-target redaction. Every one of those reads redacts a reference value whose target the reader may not read now (records-eng-35, ADR-0207 decisions 7 and 8). Each distinct target is looked up once, at the revision the same read selects (current effective for `ReadAsync` and `ReadHistoryAsync`, `AsOf` for `ReadAtAsync`), and asked about once through `records:read` at the read's current instant: `AsOf` picks the revision, never the grants. A hidden cardinality-one value is omitted, a many value keeps only readable targets in stored order, and a Structured List row whose reference part is hidden is dropped whole. Per T-617/hidden-reference-target, an array emptied by redaction is omitted like a never-set field regardless of requiredness; an array stored empty remains unchanged. When the published schema requires a value, omission remains the accepted disclosure that a target is hidden. A missing target, one the read cannot serve, a type mismatch and any target-side fault redact the same way, so hidden and absent are byte-identical; none throws or refuses the read. Where the published schema requires a value, omission still shows that some target is hidden, never which. The returned `Decision`, refusal, miss and `schema_unknown` stay the referring record's. A reader who may read every target gets the stored bytes; otherwise the redacted body is re-serialized in stored member order. An editor must not send a redacted body back as a whole-record amend. Each distinct target costs one store lookup and one gate question; an allowed target also costs one publication resolution, without per-type memoization, and up to two schema registrations. A target allowed by the gate whose publication cannot be served is redacted for permitted readers too. On the file journal each lookup loads the journal and takes its mutation lock. A many-valued reference has no item bound, so a writer can make a read cost N lookups once a host enables it; a batch target-lookup port is the upgrade path when that cost matters. A temporal result's `BindingHash` still commits to the unredacted stored body mixed with writer-side audit inputs a reader does not hold, so a reader can neither recompute it nor check a redacted body against it.
+
 All current/effective/history/target, constructor, receipt and commit routes validate the whole
 local journal before returning data. Missing owned members, malformed unrelated entries and broken
 receipt/binding/chain evidence refuse as existing journal corruption; dependency, I/O and
@@ -895,3 +897,12 @@ This is an additive producer library, with no host enablement/cutover, accepted-
 temporal adoption, broad queries/paging, historical grants, retention/legal hold, offline policy,
 cross-process/power-loss durability or full T-617/M11 qualification. T-616 literal defaults remain
 outside this implementation slice.
+
+`DefinitionKind.RecordSets` (17) reserves a distinct namespace for record sets. The in-memory store requires both a catalogue admission and dependency derivation when admitting it. RecordSetPinResolver resolves an exact published version and checks its body digest; it never resolves a head.
+`RecordSetPinResolver` compares the consumer package id to the published body packageId using ordinal equality with null treated as empty, refusing `record_set.cross_package_pin` when they differ.
+
+`InMemoryVersionedDefinitionStore.SelectPublishedHead` applies the store semantic-version head rule to a supplied closure.
+
+The published-head selector and version validation use the same semantic-version grammar as the store.
+
+Interface revision 47 adds an optional activation receipt to schema-version 2 install receipts. A catalogue constructed with a caller-supplied tenant and operation identity records the closure digest in the apply that commits. Existing constructors supply neither value and emit no activation receipt. The caller supplies both identities; this module chooses no default tenant.

@@ -21,6 +21,19 @@ public static class RecordReferenceEligibility
         return reference.RequiredTraitId is null || Declares(targetTraits, reference.RequiredTraitId);
     }
 
+    /// <summary>Checks a membership against an exact published Trait identity and digest supplied by the caller's closure.</summary>
+    public static bool DeclaresExact(IReadOnlyList<TraitReference>? traits, string traitId, string version, string digest,
+        Func<string, string, string?> publishedDigest)
+    {
+        ArgumentNullException.ThrowIfNull(publishedDigest);
+        if (string.IsNullOrWhiteSpace(traitId) || string.IsNullOrWhiteSpace(version) || string.IsNullOrWhiteSpace(digest)) return false;
+        return traits?.Any(trait => StringComparer.Ordinal.Equals(trait.TraitId, traitId)
+            && StringComparer.Ordinal.Equals(trait.Version, version)
+            && StringComparer.Ordinal.Equals(publishedDigest(traitId, version), digest)
+            && (trait.Pin is null || (StringComparer.Ordinal.Equals(trait.Pin.DefinitionId, traitId)
+                && StringComparer.Ordinal.Equals(trait.Pin.Version, version) && StringComparer.Ordinal.Equals(trait.Pin.Digest, digest)))) == true;
+    }
+
     /// <summary>How many of the type, Class and Trait targets a reference names; exactly one is admitted (records-ck-46).</summary>
     public static int TargetKinds(RecordReferenceDefinition reference)
     {
