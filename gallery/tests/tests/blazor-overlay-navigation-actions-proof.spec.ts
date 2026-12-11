@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openActions(page: Page, story: string) {
@@ -55,6 +57,7 @@ for (const { component, story, title, close, action } of closeCases) {
   test('Blazor ' + component + ' logs one close request from its own control', async ({ page }) => {
     const { frame, rows } = await openActions(page, story)
     const surface = frame.getByRole('dialog', { name: title, exact: true })
+    await expectStoryMounted(surface)
     await expect(surface).toBeVisible()
     await surface.getByRole('button', { name: close, exact: true }).click()
     await expect(surface).toBeHidden()

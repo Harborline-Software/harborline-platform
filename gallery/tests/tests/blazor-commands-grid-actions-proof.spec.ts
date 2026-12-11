@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { storyReadyTimeoutMs } from './navigation-resilience.ts'
+import { expectStoryMounted, storyReadyTimeoutMs } from './navigation-resilience.ts'
 
 const base = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
@@ -90,6 +90,7 @@ test('Blazor Layers Rail requests insertion once and retains its fixture outline
   const { frame, rows } = await openStory(page, railStory)
   const rail = frame.getByRole('complementary', { name: 'Layers', exact: true })
   const selected = rail.getByRole('treeitem', { name: /Placement/ })
+  await expectStoryMounted(selected)
   await expect(selected).toHaveAttribute('aria-selected', 'true')
   const items = rail.getByRole('treeitem')
   await expect(items).toHaveCount(3)

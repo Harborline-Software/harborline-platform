@@ -1,7 +1,12 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 // Story startup (including Blazor WASM boot) has a separate budget from assertions after mount.
 export const storyReadyTimeoutMs = 40_000
+
+// The Actions shell can be ready before its separate story iframe mounts.
+export async function expectStoryMounted(control: Locator): Promise<void> {
+  await expect(control).toBeVisible({ timeout: storyReadyTimeoutMs })
+}
 
 export type NavigationPage = {
   goto(url: string): Promise<unknown>

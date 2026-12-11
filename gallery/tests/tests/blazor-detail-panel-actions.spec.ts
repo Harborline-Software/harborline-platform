@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openDetailPanelActions(page: Page, story: 'asset-details' | 'related-inspection') {
@@ -9,6 +11,7 @@ async function openDetailPanelActions(page: Page, story: 'asset-details' | 'rela
   const panel = page.frameLocator('iframe[src*="iframe.html"]').getByRole('complementary', {
     name: 'Asset and inspection details',
   })
+  await expectStoryMounted(panel)
   await expect(panel).toBeVisible()
   const rows = page.locator('.actions-panel .action-log-line')
   await expect(rows).toHaveCount(0)

@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openActions(page: Page, story: string) {
@@ -104,6 +106,7 @@ test('Blazor Waffle Chart logs the selected key and highlights its three cells',
   const cells = field.locator('.hl-waffle-chart__cell')
   const selected = field.locator('.hl-waffle-chart__cell[data-selected="true"]')
 
+  await expectStoryMounted(segment)
   await expect(segment).toHaveAttribute('aria-pressed', 'false')
   await expect(cells).toHaveCount(11)
   await expect(selected).toHaveCount(0)

@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 const schedulerEditing = 'platform-scheduler--editing-and-recurrence-workflow'
 const windowStates = 'platform-window--window-states'
@@ -55,6 +57,7 @@ test('Blazor Scheduler logs one view selection and renders the day view', async 
   const scheduler = frame.getByRole('region', { name: 'Agenda', exact: true })
   const day = scheduler.getByRole('button', { name: 'Day', exact: true })
 
+  await expectStoryMounted(scheduler)
   await expect(scheduler).toHaveAttribute('data-hl-view', 'week')
   await expect(day).toHaveAttribute('aria-pressed', 'false')
   await day.click()
@@ -70,6 +73,7 @@ test('Blazor Scheduler logs the exact next-week anchor and changes the displayed
   const scheduler = frame.getByRole('region', { name: 'Agenda', exact: true })
   const range = scheduler.locator('.hl-scheduler__range')
 
+  await expectStoryMounted(scheduler)
   await expect(scheduler).toHaveAttribute('data-hl-view', 'week')
   await expect(range).toHaveText('Aug 9 – Aug 15, 2026')
   await scheduler.getByRole('button', { name: 'Next', exact: true }).click()
