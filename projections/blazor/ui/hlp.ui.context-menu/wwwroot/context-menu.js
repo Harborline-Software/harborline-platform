@@ -28,6 +28,20 @@ export function rememberOpener(trigger) {
   remember(trigger)
 }
 
+// Blazor handles the keydown itself. Cancel the browser's default contextmenu dispatch
+// synchronously without stopping keydown propagation to Blazor.
+const keyboardOpenBound = new WeakSet()
+
+function preventDuplicateKeyboardOpen(event) {
+  if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) event.preventDefault()
+}
+
+export function bindKeyboardOpen(trigger) {
+  if (keyboardOpenBound.has(trigger)) return
+  trigger.addEventListener('keydown', preventDuplicateKeyboardOpen)
+  keyboardOpenBound.add(trigger)
+}
+
 // Tab and Shift+Tab close the menu and move on in the tab sequence from the opener (APG menu pattern).
 // Blazor's keydown handler runs asynchronously and cannot decide preventDefault per key, so this real DOM
 // listener does the focus half in the same keydown: it hands focus back to the opener under the rule every
