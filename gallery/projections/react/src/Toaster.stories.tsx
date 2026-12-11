@@ -1,4 +1,5 @@
 import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import { useEffect, useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { createToastService, HarborlineLocaleProvider, Toaster, type ToastService } from '@harborline-software/ui-react'
@@ -61,7 +62,7 @@ function seedToasts(service: ToastService, scenarioId: ScenarioId) {
 
 const positions = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const
 
-function ToastFixture({ scenarioId, position = 'bottom-right', onPositionChange }: { scenarioId: ScenarioId; position?: typeof positions[number]; onPositionChange?: (position: typeof positions[number]) => void }) {
+function ToastFixture({ scenarioId, position = 'bottom-right', onPositionChange, defaultDismissAction = false }: { scenarioId: ScenarioId; defaultDismissAction?: boolean; position?: typeof positions[number]; onPositionChange?: (position: typeof positions[number]) => void }) {
   const [seed, setSeed] = useState(0)
   const service = useMemo(() => createToastService(), [])
   useEffect(() => {
@@ -79,6 +80,9 @@ function ToastFixture({ scenarioId, position = 'bottom-right', onPositionChange 
     </div>
     <Toaster
       service={service}
+      defaults={defaultDismissAction ? {
+        action: { label: 'Dismiss all notifications', onActivate: withAction('Toaster.defaults.action.onActivate', service.dismiss) },
+      } : undefined}
       position={position}
       duration={null}
       maximumVisible={scenarioId === 'toaster.queue-lifecycle' ? 2 : 6}
@@ -91,7 +95,7 @@ function ToastFixture({ scenarioId, position = 'bottom-right', onPositionChange 
   </div>
 }
 
-function ToasterScenario({ scenarioId }: { scenarioId: ScenarioId }) {
+function ToasterScenario({ scenarioId, defaultDismissAction = false }: { scenarioId: ScenarioId; defaultDismissAction?: boolean }) {
   const [position, setPosition] = useState<typeof positions[number]>('bottom-right')
   const [title, description] = copy[scenarioId]
   const pseudo = scenarioId === 'toaster.locale-pseudo'
@@ -102,7 +106,7 @@ function ToasterScenario({ scenarioId }: { scenarioId: ScenarioId }) {
     <header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header>
     <div className="hl-gallery-stage hl-gallery-feedback-stack">
       <HarborlineLocaleProvider locale={locale}>
-        <ToastFixture scenarioId={scenarioId} position={position} onPositionChange={scenarioId === 'toaster.positions' ? setPosition : undefined} />
+        <ToastFixture scenarioId={scenarioId} defaultDismissAction={defaultDismissAction} position={position} onPositionChange={scenarioId === 'toaster.positions' ? setPosition : undefined} />
       </HarborlineLocaleProvider>
     </div>
   </section>
@@ -122,3 +126,7 @@ export const LightTheme: Story = { name: 'Light theme', args: { scenarioId: 'toa
 export const DarkTheme: Story = { name: 'Dark theme', args: { scenarioId: 'toaster.theme-dark' } }
 ;export const Content: Story = { name: 'Content resilience', args: { scenarioId: 'toaster.content' } }
 ;export const ErrorState: Story = { name: 'Error state', args: { scenarioId: 'toaster.error-state' } }
+
+export const DefaultDismissAction: Story = {
+  args: { scenarioId: 'toaster.error-state', defaultDismissAction: true },
+}

@@ -93,6 +93,7 @@ function RailFixture({ scenarioId, compact = false }: { scenarioId: ScenarioId; 
     lenses={fixtureLenses}
     layers={{
       ...layers,
+      clearActive: withAction('LayersRail.layers.clearActive', layers.clearActive),
       setActive: withAction('LayersRail.layers.setActive', layers.setActive),
       toggleEnabled: withAction('LayersRail.layers.toggleEnabled', layers.toggleEnabled),
     }}
