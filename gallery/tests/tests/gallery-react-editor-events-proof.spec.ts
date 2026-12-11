@@ -138,7 +138,7 @@ test('React Rules Authoring Editor adds one required amount rule to the catalogu
   await expect(required).not.toBeChecked()
   await required.check()
   const rules = await property(call('RulesAuthoringEditor.onCatalogueChange'), 'rules')
-  await expect(rules.locator(':scope > div')).toHaveText('rules: Array(1)')
+  await expect(rules.locator(':scope > div')).toHaveText(/^(?:▶\s*)?rules: Array\(1\)$/)
   const rule = await property(rules, '0')
   await expect(await property(rule, 'identity')).toHaveText('identity: "field.amount.required"')
   await expect(await property(rule, 'name')).toHaveText('name: "Amount Required"')

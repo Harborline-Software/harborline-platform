@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const reactBase = process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106'
-const chipStory = 'platform-chip--selection-and-removal'
+const chipStory = 'platform-chip--interactions'
 
 async function openActions(page: Page, story: string) {
   await page.goto(new URL('/?path=/story/' + story, reactBase).href)
@@ -63,7 +63,7 @@ test('React Input logs the controlled structure name once', async ({ page }) => 
 })
 
 test('React Number Field logs the exact raw decimal string', async ({ page }) => {
-  const { tab, frame, calls } = await openActions(page, 'platform-number-field--raw-values-and-constraints')
+  const { tab, frame, calls } = await openActions(page, 'platform-number-field--defaults')
   const input = frame.getByRole('spinbutton', { name: 'Quantity', exact: true })
 
   await expect(input).toHaveValue('42.50')
@@ -75,7 +75,7 @@ test('React Number Field logs the exact raw decimal string', async ({ page }) =>
 })
 
 test('React Numeric Text Box logs focus, one numeric commit, and blur', async ({ page }) => {
-  const { tab, frame, calls } = await openActions(page, 'platform-numeric-text-box--editing-and-commit-order')
+  const { tab, frame, calls } = await openActions(page, 'platform-numeric-text-box--editing-and-commit')
   const input = frame.getByRole('textbox', { name: 'Replacement cost', exact: true })
   const focus = calls('NumericTextBox.onFocus')
   const change = calls('NumericTextBox.onChange')
@@ -110,7 +110,7 @@ test('React Numeric Text Box logs focus, one numeric commit, and blur', async ({
 })
 
 test('React Radio Group logs one change and one reselect', async ({ page }) => {
-  const { tab, frame, calls } = await openActions(page, 'platform-radio-group--selection-and-descriptions')
+  const { tab, frame, calls } = await openActions(page, 'platform-radio-group--defaults')
   const group = frame.getByRole('radiogroup', { name: 'Billing cycle', exact: true })
   const monthly = group.getByRole('radio', { name: 'Monthly', exact: true })
   const quarterly = group.getByRole('radio', { name: 'Quarterly', exact: true })
@@ -166,7 +166,7 @@ test('React Switch Field logs one controlled Boolean request', async ({ page }) 
 })
 
 test('React Text Area logs the notes and updates the character counter', async ({ page }) => {
-  const { tab, frame, calls } = await openActions(page, 'platform-text-area--editing-and-metadata')
+  const { tab, frame, calls } = await openActions(page, 'platform-text-area--editing')
   const notes = frame.getByRole('textbox', { name: 'Inspection notes', exact: true })
 
   await expect(notes).toHaveValue('Observed surface corrosion near the north joint.')
