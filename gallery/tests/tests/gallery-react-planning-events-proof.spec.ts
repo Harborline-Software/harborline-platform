@@ -54,7 +54,7 @@ async function expectEvent(calls: Locator, expected: { id: string; title: string
 }
 
 test('React Date Field logs the native calendar date once', async ({ page }) => {
-  const { tab, frame, calls } = await openActions(page, 'platform-date-field--value-and-bounds')
+  const { tab, frame, calls } = await openActions(page, 'platform-date-field--defaults')
   const issued = frame.getByLabel('Issue date', { exact: true })
 
   await expect(issued).toHaveValue('2026-08-09')
@@ -67,7 +67,7 @@ test('React Date Field logs the native calendar date once', async ({ page }) => 
 })
 
 test('React Date Time Field logs the exact local wall-clock value once', async ({ page }) => {
-  const { tab, frame, calls } = await openActions(page, 'platform-date-time-field--local-time-and-constraints')
+  const { tab, frame, calls } = await openActions(page, 'platform-date-time-field--defaults')
   const starts = frame.getByLabel('Start time', { exact: true })
 
   await expect(starts).toHaveValue('2026-08-09T14:30')
@@ -130,12 +130,13 @@ test('React Scheduler logs adding a synthetic event through the empty time grid'
   const editor = frame.getByRole('dialog', { name: 'New event', exact: true })
   const title = 'Fixture follow-up'
 
+  await scheduler.getByRole('button', { name: 'Week', exact: true }).click()
   await expect(scheduler).toHaveAttribute('data-view', 'week')
   await emptyHour.scrollIntoViewIfNeeded()
   const slot = await emptyHour.boundingBox()
   if (!slot) throw new Error('Expected the empty fixture hour to have a visible bounding box')
   // The painted hour span leaves pointer events to its day column.
-  await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height / 6)
+  await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height / 12)
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Start', { exact: true })).toHaveValue('2026-08-11T16:00')
   await expect(editor.getByLabel('End', { exact: true })).toHaveValue('2026-08-11T16:30')
@@ -157,7 +158,9 @@ test('React Scheduler logs updating the fixture handoff once', async ({ page }) 
   const editor = frame.getByRole('dialog', { name: 'Edit event', exact: true })
   const title = 'Inspection handoff revised'
 
-  await original.click()
+  await scheduler.getByRole('button', { name: 'Agenda', exact: true }).click()
+  const row = scheduler.getByRole('listitem').filter({ hasText: 'Inspection handoff' })
+  await row.getByRole('button', { name: 'Edit event', exact: true }).click()
   const field = editor.getByRole('textbox', { name: 'Event title', exact: true })
   await expect(field).toHaveValue('Inspection handoff')
   await field.fill(title)
@@ -177,8 +180,10 @@ test('React Scheduler logs deletion of the fixture handoff and only removes that
   const scheduler = frame.getByRole('region', { name: 'Agenda', exact: true })
   const handoff = scheduler.getByText('Inspection handoff', { exact: true })
 
+  await scheduler.getByRole('button', { name: 'Agenda', exact: true }).click()
   await expect(handoff).toBeVisible()
-  await scheduler.getByRole('button', { name: 'Delete event: Inspection handoff', exact: true }).click()
+  const row = scheduler.getByRole('listitem').filter({ hasText: 'Inspection handoff' })
+  await row.getByRole('button', { name: 'Delete event', exact: true }).click()
 
   await expect(handoff).toHaveCount(0)
   await expect(scheduler.getByText('Blueprint placement', { exact: true })).toBeVisible()
