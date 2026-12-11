@@ -156,6 +156,9 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+            await (await ModuleAsync()).InvokeVoidAsync("bindKeyboardOpen", TriggerElement);
+
         if (FocusActiveAfterRender)
         {
             FocusActiveAfterRender = false;
