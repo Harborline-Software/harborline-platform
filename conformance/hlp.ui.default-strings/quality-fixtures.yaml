@@ -7,7 +7,7 @@
     {"id": "default-strings.quality.placeholder-visibility", "expected": {"missingVariablesRemainVisible": true}}
   ],
   "internationalizationCases": [
-    {"id": "default-strings.quality.closed-keys", "expected": {"count": 742, "digest": "cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f"}},
+    {"id": "default-strings.quality.closed-keys", "expected": {"count": 828, "digest": "269cae8ce4dae3d67c7fb2d11507788347eb7d263e09823795fdb38a0d734539"}},
     {"id": "default-strings.quality.partial-catalog", "expected": {"partialOverridesAllowed": true, "emptyOverridePreserved": true}},
     {"id": "default-strings.quality.placeholder-parity", "expected": {"defaultAndOverrideNamesEqual": true}},
     {"id": "default-strings.quality.runtime-neutral", "expected": {"applicationI18nDependency": false, "providerBehaviorOwnedElsewhere": true}},

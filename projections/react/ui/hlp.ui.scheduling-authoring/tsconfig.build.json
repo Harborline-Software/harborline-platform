@@ -21,6 +21,12 @@
       ],
       "react/jsx-runtime": [
         "../hlp.ui.button/node_modules/@types/react/jsx-runtime.d.ts"
+      ],
+      "@harborline-platform/hlp.ui.default-strings": [
+        "../hlp.ui.default-strings/dist/index.d.ts"
+      ],
+      "@harborline-platform/hlp.ui.locale-provider": [
+        "../hlp.ui.locale-provider/dist/index.d.ts"
       ]
     }
   },
