@@ -7,7 +7,7 @@
       @if (ScenarioId is "select-field.search" or "select-field.multiple" or "select-field.multiple-search")
       {
         <HarborlineSelectField Blurred="Blurred" Focused="Focused" OpenChanged="OpenChanged" TrailingAction="TrailingAction" Name="extended-status" Multiple="@(ScenarioId != "select-field.search")"
-          Searchable="@(ScenarioId != "select-field.multiple")" Value="@value" ValueChanged="SetValue"
+          Searchable="@(ScenarioId != "select-field.multiple")" Value="@value" ValueChanged="SetValue" TrailingActionLabel="@ActionLabel"
           Values="@values" ValuesChanged="SetValues" Options="@ExtendedOptions" AccessibleName="Structure status" />
       }
       else if (ScenarioId == "select-field.error-state")
@@ -44,6 +44,9 @@
     [Parameter] public EventCallback<GalleryActionItems<string>> ValuesChanged { get; set; }
 
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "select-field.states";
+  [Parameter] public bool ShowTrailingAction { get; set; }
+
+  private Func<string, string>? ActionLabel => ShowTrailingAction ? query => $"Request status \"{query}\"" : null;
   private string value = string.Empty;
   private IReadOnlyList<string> values = ["active"];
   private async Task SetValues(IReadOnlyList<string> next)
