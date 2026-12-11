@@ -151,6 +151,44 @@ for (const host of ['React', 'Blazor'] as const) {
     await assertLogCount(a, 1)
   })
 
+  test(host + ' Segmented Control logs Day once and keeps disabled Month silent', async ({ page }) => {
+    const a = await openActions(page, host, 'platform-segmented-control--activation-and-disabled-options')
+    const group = a.frame.getByRole('radiogroup', { name: 'Schedule range' })
+    const month = group.getByRole('radio', { name: 'Month', exact: true })
+    const day = group.getByRole('radio', { name: 'Day', exact: true })
+    const name = a.react ? 'SegmentedControl.onValueChange' : 'ValueChanged'
+    await expect(group.getByRole('radio', { name: 'Week view' })).toBeChecked()
+    await expect(month).toBeDisabled()
+    await month.scrollIntoViewIfNeeded()
+    await clickEvenIfInert(page, month)
+    await expectNoAction(a.panel, name)
+    await assertLogCount(a, 0)
+
+    await day.click()
+    await expect(day).toBeChecked()
+    await expectSingleCallback(page, a, name, '"day"')
+    await assertLogCount(a, 1)
+  })
+
+  test(host + ' Text Box logs Escape once without changing the value', async ({ page }) => {
+    const a = await openActions(page, host, 'platform-text-box--input-attributes-and-keyboard-handler')
+    const input = a.frame.getByRole('textbox', { name: a.react ? 'Structure display name' : 'Structure name', exact: true })
+    await expect(input).toHaveValue('Blueprint C-14')
+    await assertLogCount(a, 0)
+    await input.press('Escape')
+    if (a.react) {
+      await expectSingleCallback(page, a, 'TextBox.onKeyDown', '"Escape"')
+      await expect(a.frame.locator('output')).toContainText('Keys: Escape')
+    } else {
+      const row = a.panel.locator('.actions-panel-scroll-window > .action-log-line')
+      await expect(row.locator('.action-name')).toHaveText('KeyDown')
+      await expect(row.locator('.action-value').first()).toContainText(/(?:\{|,)Key:"Escape"(?=,|\})/)
+    }
+    await expectNoAction(a.panel, a.react ? 'TextBox.onChange' : 'ValueChanged')
+    await assertLogCount(a, 1)
+    await expect(input).toHaveValue('Blueprint C-14')
+  })
+
   test(host + ' Switch logs true then false and ignores the disabled large switch', async ({ page }) => {
     const a = await openActions(page, host, 'platform-switch--controlled-state-and-stable-naming')
     const small = a.frame.locator('#inspection-alerts-sm')

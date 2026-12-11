@@ -1,6 +1,6 @@
 import { withAction } from './gallery-actions'
 import { useState } from 'react'
-import type { ComponentProps, KeyboardEvent } from 'react'
+import type { ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { FormField, HarborlineLocaleProvider, TextBox } from '@harborline-software/ui-react'
 
@@ -66,6 +66,7 @@ function TextBoxFixture({ scenarioId }: { scenarioId: ScenarioId }) {
   const replacement = scenarioId === 'text-box.replacement'
   const [value, setValue] = useState(arabic ? 'الهيكل ألف' : pseudo ? '⟦ Šţřûçţûřë Åļþhå ······ ⟧' : replacement ? 'Revision 1' : 'Blueprint C-14')
   const [keys, setKeys] = useState<string[]>([])
+  const recordKey = withAction('TextBox.onKeyDown', (key: string) => setKeys(current => [...current.slice(-3), key]))
   const label = arabic ? 'اسم الهيكل' : pseudo ? '⟦ Šţřûçţûřë đîšþļåÿ ñåmë ······ ⟧' : 'Structure display name'
 
   if (scenarioId === 'text-box.ownership-form') return <OwnershipFixture />
@@ -98,7 +99,7 @@ function TextBoxFixture({ scenarioId }: { scenarioId: ScenarioId }) {
         id="structure-display-name"
         name="structureDisplayName"
         onChange={withAction('TextBox.onChange', (next: string) => { if (!replacement) setValue(next) })}
-        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => setKeys(current => [...current.slice(-3), event.key])}
+        onKeyDown={event => recordKey(event.key)}
         placeholder={pseudo ? '⟦ Ëñţëř å ļøñĝ šţřûçţûřë ñåmë ········ ⟧' : arabic ? 'أدخل اسم الهيكل' : 'Enter structure name'}
         prefix={<span aria-hidden="true">⌂</span>}
         showReveal={replacement}
