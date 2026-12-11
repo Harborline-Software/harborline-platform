@@ -94,7 +94,7 @@ test('React Window emits one onClose when Escape dismisses the window', async ({
 })
 
 test('React Data Grid emits one onListStateChange for the clicked fixture row', async ({ page }) => {
-  const { frame, calls } = await openActions(page, 'platform-data-grid--complete-replacement')
+  const { frame, tab, calls } = await openActions(page, 'platform-data-grid--complete-replacement')
   const grid = frame.getByRole('grid', { name: 'Asset inventory', exact: true })
   await expect(grid.getByRole('columnheader')).toHaveText(['Structure', 'Area', 'Inspection'])
   const cell = grid.getByRole('gridcell', { name: 'INS-0002', exact: true })
@@ -105,6 +105,8 @@ test('React Data Grid emits one onListStateChange for the clicked fixture row', 
   const changes = calls('DataGrid.onListStateChange')
   // The grid reports measured column widths on mount. Count selection separately.
   await expect(changes.filter({ hasText: /selectedRowId:\s*null/ }).first()).toBeVisible()
+  await expect(changes).toHaveCount(1)
+  await expect(tab).toHaveText('Actions1')
   const chosen = changes.filter({ hasText: /selectedRowId:\s*"asset-0-2"/ })
   await expect(chosen).toHaveCount(0)
   await cell.click()
@@ -121,6 +123,8 @@ test('React Data Grid emits one onListStateChange for the clicked fixture row', 
   for (const column of ['structure', 'area', 'inspection']) {
     await expect(widths.getByText(column + ': ' + equalShare, { exact: true })).toBeVisible()
   }
-  // Storybook groups repeated identical calls under a numeric counter.
-  await expect(chosen.locator('../..').getByText(/^\d+$/)).toHaveCount(0)
+  // One mount measurement plus one selection, with no additional action recorded.
+  await expect(chosen).toHaveCount(1)
+  await expect(changes).toHaveCount(2)
+  await expect(tab).toHaveText('Actions2')
 })
