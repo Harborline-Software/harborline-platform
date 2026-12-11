@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 
+// Story startup (including Blazor WASM boot) has a separate budget from assertions after mount.
+export const storyReadyTimeoutMs = 40_000
+
 export type NavigationPage = {
   goto(url: string): Promise<unknown>
   waitForTimeout(milliseconds: number): Promise<void>

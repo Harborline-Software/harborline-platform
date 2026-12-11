@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { storyReadyTimeoutMs } from './navigation-resilience.ts'
+
 const reactBase = process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106'
 
 // Alert's public interface requires at most one close callback per activation.
@@ -237,6 +239,10 @@ for (const host of ['React', 'Blazor'] as const) {
     const story = host === 'React' ? 'platform-data-grid--app-grid-dump' : 'platform-data-grid--harborline-grid-dump'
     const a = await openActions(page, host, story)
     const name = a.react ? 'DataGrid.onRowActivate' : 'OnRowActivate'
+    if (!a.react) {
+      // The Actions panel can open while the separate WASM preview is still mounting.
+      await expect(a.frame.locator('[data-gallery-scenario="data-grid.app-grid-dump"]')).toBeVisible({ timeout: storyReadyTimeoutMs })
+    }
     const grid = a.frame.getByRole('grid', { name: 'Asset inventory', exact: true })
     const cell = grid.locator('[data-row-id="asset-0-1"]').getByRole('gridcell').first()
     await expect(cell).toBeVisible()
