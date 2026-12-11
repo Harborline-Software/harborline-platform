@@ -32,16 +32,19 @@ async function property(node: Locator, key: string) {
   return node.locator(':scope > [role="group"] > [role="treeitem"]').filter({ has: label })
 }
 
-async function expectDate(node: Locator, key: string, day: number, hour: number, minute = 0) {
+async function expectDate(node: Locator, key: 'start' | 'end' | 'Scheduler.onDateChange', day: number, hour: number, minute = 0) {
   // The fixture constructs local dates. Derive their exact inspector representations in the same
   // browser timezone from the known fixture wall-clock components.
   const forms = await node.page().evaluate(({ day, hour, minute }) => {
     const date = new Date(2026, 7, day, hour, minute, 0)
     return [date.toString(), JSON.stringify(date.toISOString())]
   }, { day, hour, minute })
-  const escaped = forms.map(text => text.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&'))
   await expect(node).toHaveCount(1)
-  await expect(node).toHaveText(new RegExp('^\\s*' + key.replace(/\./g, '\\.') + '\\s*:\\s*(?:' + escaped.join('|') + ')$'))
+  await expect(async () => {
+    const actual = (await node.innerText()).match(/^\s*(start|end|Scheduler\.onDateChange)\s*:\s*([\s\S]*)$/)
+    expect(actual?.[1]).toBe(key)
+    expect(forms).toContain(actual?.[2].trim())
+  }).toPass({ timeout: 5_000 })
 }
 
 async function expectEvent(calls: Locator, expected: { id: string; title: string; startHour: number; endHour: number; endMinute?: number }) {

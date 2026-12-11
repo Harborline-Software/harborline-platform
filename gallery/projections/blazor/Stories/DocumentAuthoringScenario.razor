@@ -21,9 +21,7 @@
 </section>
 @code {
     [Parameter] public EventCallback<DocumentDraftChange> DraftChanged { get; set; }
-    [Parameter] public EventCallback<DocumentPreviewAction> Preview { get; set; }
-
-  public sealed record DocumentPreviewAction(string Mode, string TemplateName, string TargetKind, string TargetId);
+    [Parameter] public EventCallback<DocumentPreviewRequest> Preview { get; set; }
 
   [Parameter] public string ScenarioId { get; set; } = "document-authoring.draft";
   [Parameter] public bool UseScreen { get; set; }
@@ -35,7 +33,7 @@
   private static readonly DocumentDenial Denial = new("", null, 0, [new("documents.preview.denied", "/style")]);
   private async Task<DocumentPreviewResult> RenderPreview(DocumentPreviewRequest request)
   {
-    await Preview.InvokeAsync(new DocumentPreviewAction(request.Mode, request.Draft.Name, request.Target.Kind, request.Target.Id));
+    await Preview.InvokeAsync(request);
     return new DocumentPreviewResult(false, "fr-FR", [new("block-1", "Total: Not supplied")]);
   }
 }
