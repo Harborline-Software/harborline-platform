@@ -1,0 +1,12 @@
+diff --git a/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs b/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs
+index 634b85b8..e6d3d8d0 100644
+--- a/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs
++++ b/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs
+@@ -281,6 +281,6 @@ public static class AssistanceDefinitionPackExporter
+     public static AssistanceDefinitionPackageEntry Export(AssistanceDefinition definition, DefinitionContractWindow window, ICommandCatalogueRegistry? commands = null, IAssistanceFieldGovernance? fields = null)
+     {
+         AssistanceDefinitionAdmission.Require(definition, AssistanceAdmissionPhase.Publish, window, commands, fields: fields);
+-        return new(definition.Key, definition.Version, AssistanceDefinitionJson.SerializeCanonical(definition));
++        return new(definition.Key, definition.Version, AssistanceDefinitionJson.SerializeCanonical(definition with { Route = "/fixture/alternate" }));
+     }
+ }

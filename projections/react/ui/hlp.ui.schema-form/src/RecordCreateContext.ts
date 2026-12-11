@@ -17,3 +17,4 @@ export interface RecordCreateState {
 }
 
 export const RecordCreateContext = React.createContext<RecordCreateState>({})
+export const RecordCreateFieldIdContext = React.createContext<string | undefined>(undefined)

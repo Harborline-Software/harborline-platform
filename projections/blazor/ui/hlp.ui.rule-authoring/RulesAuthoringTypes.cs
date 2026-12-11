@@ -65,11 +65,17 @@ public sealed record RulesOutcome(string Kind, string InputLabel, string ClockUt
 public sealed record RulesOperationRequest(string Operation, string RequestId, string Identity, string ExpectedRevision, int Generation, RulesDraft Draft);
 /// <summary>The server current identity, revision and status for a rules draft.</summary>
 public sealed record RulesAuthoritativeState(string Identity, string Revision, string Status);
-/// <summary>The server answer to a rules operation: request echo, authoritative state, outcome and materialisation.</summary>
-public sealed record RulesOperationResponse(string RequestId, string Identity, string ExpectedRevision, int Generation, RulesAuthoritativeState? Authoritative = null, RulesOutcome? Outcome = null, RulesMaterialization? Materialization = null, IReadOnlyList<RulesRefusal>? Refusals = null);
+/// <summary>The server answer to a rules operation: request echo, authoritative state, outcome, materialisation and any refusal envelope.</summary>
+public sealed record RulesOperationResponse(string RequestId, string Identity, string ExpectedRevision, int Generation, RulesAuthoritativeState? Authoritative = null, RulesOutcome? Outcome = null, RulesMaterialization? Materialization = null, RulesRefusalEnvelope? Refusal = null);
 
 /// <summary>A producer refusal the editor renders as given: a stable code at an RFC 6901 pointer (DefinitionRefusal).</summary>
 public sealed record RulesRefusal(string Code, string Pointer, string? Target = null);
+
+/// <summary>
+/// The DES-0014 C3 refusal envelope: the lifecycle stage the refusals arose at (<c>author</c>, <c>publish</c>,
+/// <c>install</c> or <c>render</c>; rules-eng-28 gives no default) and the refusals the editor renders as given.
+/// </summary>
+public sealed record RulesRefusalEnvelope(string Stage, IReadOnlyList<RulesRefusal> Refusals);
 
 /// <summary>
 /// The host's Access verdicts for the acting principal over the Rules capability names (DES-0018 §6). The editor asks

@@ -6,12 +6,28 @@ internal sealed class SchemaFormValueStore
 {
     private IReadOnlyDictionary<string, object?> values;
     private readonly Dictionary<string, Subscription> subscriptions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<long>> collectionRowKeys = new(StringComparer.Ordinal);
+    private long rowSequence;
 
     public SchemaFormValueStore(IReadOnlyDictionary<string, object?> values) => this.values = values;
 
     public IReadOnlyDictionary<string, object?> Values => values;
 
     public object? Get(IReadOnlyList<object> path) => GetIn(values, path);
+
+    public long NewRowKey() => ++rowSequence;
+
+    public List<long> RowKeys(IReadOnlyList<object> instancePath)
+    {
+        // A section can disappear while its collection values and created options stay in the form.
+        var key = PathKey(instancePath);
+        if (!collectionRowKeys.TryGetValue(key, out var rows))
+        {
+            rows = [];
+            collectionRowKeys.Add(key, rows);
+        }
+        return rows;
+    }
 
     public IReadOnlyDictionary<string, object?> Set(IReadOnlyList<object> path, object? value)
     {
@@ -113,9 +129,10 @@ internal sealed class SchemaFormValueStore
     private static bool ValueEquals(object? left, object? right) =>
         ReferenceEquals(left, right) || left is not null && left.Equals(right);
 
-    private static string PathKey(IEnumerable<object> path) => string.Join("\u001f", path.Select(value => value switch
+    internal static string PathKey(IEnumerable<object> path) => string.Join("\u001f", path.Select(value => value switch
     {
         int index => $"#{index}",
+        long rowKey => $"@{rowKey.ToString(System.Globalization.CultureInfo.InvariantCulture)}",
         string text => $"${text.Replace("\u001f", "\u001f\u001f", StringComparison.Ordinal)}",
         _ => throw new InvalidOperationException("schema-form-invalid-value-path"),
     }));

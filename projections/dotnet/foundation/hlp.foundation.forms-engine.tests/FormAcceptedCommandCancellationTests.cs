@@ -472,6 +472,9 @@ public sealed class FormAcceptedCommandCancellationTests
             inner.LeasePendingProjectionAsync(tenant, outboxId, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> RecordBindingFailureAsync(string commandId, string code, CancellationToken cancellationToken = default) =>
             inner.RecordBindingFailureAsync(commandId, code, cancellationToken);
+        public ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code,
+            Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) =>
+            inner.RecordFenceLookupFailureAsync(commandId, code, audit, cancellationToken);
         public ValueTask<FormAcceptedCommandTransition?> QuarantineAcceptedCommandAsync(string commandId, string code,
             Harborline.Kernel.Core.KernelAuditEvidence audit, CancellationToken cancellationToken = default) =>
             inner.QuarantineAcceptedCommandAsync(commandId, code, audit, cancellationToken);

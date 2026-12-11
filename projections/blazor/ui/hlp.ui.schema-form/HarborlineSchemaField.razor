@@ -62,6 +62,7 @@ else
     [CascadingParameter(Name = "SchemaFormPlacement")] private SchemaFormPlacement? Placement { get; set; }
     [Parameter, EditorRequired] public SchemaFormField Field { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<object> Path { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<object> InstancePath { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<string> LocaleChain { get; set; } = [];
     [Parameter, EditorRequired] public SchemaFormStrings Strings { get; set; } = new();
     [Parameter, EditorRequired] public SchemaFormControlRegistry Registry { get; set; } = default!;
@@ -78,6 +79,7 @@ else
     private bool parametersChanged = true;
     private SchemaFormField? previousField;
     private IReadOnlyList<object>? previousPath;
+    private IReadOnlyList<object>? previousInstancePath;
     private IReadOnlyList<string>? previousLocaleChain;
     private SchemaFormStrings? previousStrings;
     private SchemaFormControlRegistry? previousRegistry;
@@ -127,6 +129,8 @@ else
                 Field, LocaleChain, value, StringValue, !string.IsNullOrEmpty(EffectiveError), Field.Required,
                 EffectiveDisabled, Strings, EventCallback.Factory.Create<object?>(this, HandleValueChangedAsync),
                 $"{Field.Name}-label", DescribedBy));
+            if (hint == "recordpicker")
+                builder.AddAttribute(2, nameof(HarborlineSchemaDomainControl.InstanceKey), SchemaFormValueStore.PathKey(InstancePath));
             builder.CloseComponent();
             return;
         }
@@ -168,6 +172,7 @@ else
         parametersChanged = firstRender
             || !ReferenceEquals(Field, previousField)
             || !PathsEqual(Path, previousPath)
+            || !PathsEqual(InstancePath, previousInstancePath)
             || !ReferenceEquals(LocaleChain, previousLocaleChain)
             || !ReferenceEquals(Strings, previousStrings)
             || !ReferenceEquals(Registry, previousRegistry)
@@ -176,6 +181,7 @@ else
             || Disabled != previousDisabled || ReadOnly != previousReadOnly;
         previousField = Field;
         previousPath = Path.ToArray();
+        previousInstancePath = InstancePath.ToArray();
         previousLocaleChain = LocaleChain;
         previousStrings = Strings;
         previousRegistry = Registry;

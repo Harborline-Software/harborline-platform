@@ -15,7 +15,7 @@ import { TextBox } from '@harborline-platform/hlp.ui.text-box'
 import { resolveText } from '@harborline-platform/hlp.ui.form-view'
 
 import type { ControlArgs, ControlRegistry } from './SchemaForm.types'
-import { RecordCreateContext } from './RecordCreateContext'
+import { RecordCreateContext, RecordCreateFieldIdContext } from './RecordCreateContext'
 
 function fieldConfig(args: ControlArgs): Record<string, unknown> {
   return args.field.config ?? {}
@@ -35,14 +35,14 @@ function selectOptions(args: ControlArgs): SelectOption[] {
 
 function DomainPickerControl({ args }: { args: ControlArgs }) {
   const host = React.useContext(RecordCreateContext)
-  const fieldId = React.useId()
+  const fieldId = React.useContext(RecordCreateFieldIdContext)
   const onChange = React.useRef<ControlArgs['onChange'] | null>(null)
   React.useLayoutEffect(() => {
     // Collection row keys preserve the picker as its index changes. Use the committed path until it unmounts.
     onChange.current = args.onChange
     return () => { onChange.current = null }
   }, [args.onChange])
-  const created = host.created?.[fieldId]
+  const created = fieldId === undefined ? undefined : host.created?.[fieldId]
   const options = React.useMemo(() => {
     const listed = selectOptions(args)
     // ADR-0176 decision 7: a created target is selectable before the host lists it.
@@ -60,7 +60,7 @@ function DomainPickerControl({ args }: { args: ControlArgs }) {
     : undefined
   return <>
     <SelectField searchable name={args.field.name} value={args.strValue}
-      trailingAction={capability?.canCreate ? {
+      trailingAction={fieldId !== undefined && capability?.canCreate ? {
         label: text => format(args.strings.recordCreate, text),
         invoke: text => {
           if (!args.disabled && capability.canCreate) host.requestRecordCreate?.(

@@ -71,13 +71,14 @@ function revision2Keys(): Set<string> {
   return new Set(fixtureEntries('default-strings.revision-2-additions').map(([key]) => key))
 }
 
-// Every key added after revision 1 (revisions 2 and 3), read from the fixture; revision 1 is every other
+// Every key added after revision 1 (revisions 2 to 5), read from the fixture; revision 1 is every other
 // entry, in catalog order.
 function laterKeys(): Set<string> {
   return new Set([
     ...revision2Keys(),
     ...fixtureEntries('default-strings.translator-notes').map(([key]) => key),
     ...fixtureEntries('default-strings.revision-4-additions').map(([key]) => key),
+    ...fixtureEntries('default-strings.revision-5-additions').map(([key]) => key),
   ])
 }
 
@@ -134,7 +135,7 @@ function runCase(fixtureCase: FixtureCase): void {
       const families = input.families as string[]
       expect({
         allPresent: families.every(family => Object.keys(defaultStrings).some(key => key.startsWith(`${family}.`))),
-        exactValuesCoveredByDigest: digestCatalog() === 'cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f',
+        exactValuesCoveredByDigest: digestCatalog() === '269cae8ce4dae3d67c7fb2d11507788347eb7d263e09823795fdb38a0d734539',
       }).toEqual(fixtureCase.expected)
       return
     }
@@ -185,21 +186,25 @@ function runCase(fixtureCase: FixtureCase): void {
       }).toEqual(fixtureCase.expected)
       return
     }
-    case 'default-strings.revision-4-additions': {
-      // The revision-4 entries are the catalog's tail, so dropping them leaves revision 3 byte for byte; each
-      // has a non-empty note, no note names a missing key, and the .NET catalog and notes carry the same.
+    case 'default-strings.revision-4-additions':
+    case 'default-strings.revision-5-additions': {
+      // Each revision's entries are one contiguous block, located by its first key, so dropping the block and
+      // everything after it leaves the prior revision byte for byte; each entry has a non-empty note, no note
+      // names a missing key, and the .NET catalog and notes carry the same block at the same position.
       const expected = fixtureCase.expected as { entries: Array<[string, string]> }
+      const priorDigestName = fixtureCase.id === 'default-strings.revision-4-additions' ? 'revision3Sha256' : 'revision4Sha256'
       const entries = Object.entries(defaultStrings)
-      const tail = entries.slice(entries.length - expected.entries.length)
+      const start = entries.findIndex(([key]) => key === expected.entries[0]?.[0])
+      const block = entries.slice(start, start + expected.entries.length)
       const notes = readJson(notesUrl)
       const dotnetEntries = Object.entries(readJson(dotnetCatalogUrl))
       expect({
-        entries: tail,
-        revision3Sha256: digestEntries(entries.slice(0, entries.length - expected.entries.length)),
+        entries: block,
+        [priorDigestName]: digestEntries(entries.slice(0, start)),
         everyKeyNoted: expected.entries.every(([key]) => (notes[key] ?? '').trim().length > 0),
         noOrphanNotes: Object.keys(notes).every(key => key in defaultStrings),
         lanesEqual:
-          JSON.stringify(dotnetEntries.slice(dotnetEntries.length - expected.entries.length)) === JSON.stringify(tail) &&
+          JSON.stringify(dotnetEntries.slice(start, start + expected.entries.length)) === JSON.stringify(block) &&
           JSON.stringify(readJson(dotnetNotesUrl)) === JSON.stringify(notes),
       }).toEqual(fixtureCase.expected)
       return
@@ -209,9 +214,9 @@ function runCase(fixtureCase: FixtureCase): void {
   }
 }
 
-describe('hlp.ui.default-strings shared fixture revision 4', () => {
+describe('hlp.ui.default-strings shared fixture revision 5', () => {
   const fixture = readFixture(fixtureUrl)
-  expect(fixture.fixtureRevision).toBe(4)
+  expect(fixture.fixtureRevision).toBe(5)
 
   for (const fixtureCase of fixture.cases ?? []) {
     it(fixtureCase.id, () => runCase(fixtureCase))
@@ -225,7 +230,7 @@ describe('hlp.ui.default-strings shared quality fixtures', () => {
     const fixtureCase = qualityFixture.accessibilityCases?.find(value => value.id.endsWith('accessible-families'))
     const expected = fixtureCase?.expected as { families: string[]; exactValuesCoveredByDigest: boolean }
     expect(expected.families.every(family => Object.keys(defaultStrings).some(key => key.startsWith(`${family}.`)))).toBe(true)
-    expect(digestCatalog()).toBe('cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f')
+    expect(digestCatalog()).toBe('269cae8ce4dae3d67c7fb2d11507788347eb7d263e09823795fdb38a0d734539')
   })
 
   it('keeps every English fallback nonempty', () => {

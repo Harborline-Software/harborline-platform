@@ -246,7 +246,7 @@ test('candidate orchestration edits are replaced by the actual main-copy step', 
   put(f.root, '.trusted-orchestration/tooling/collect-gallery-shards.mjs', 'main count')
   put(f.root, '.trusted-orchestration/tooling/gate-contract.mjs', 'main recorder')
   put(f.root, '.trusted-orchestration/tooling/tests/candidate.test.mjs', 'old test')
-  execFileSync('python3', ['-c', script], {cwd: f.root})
+  execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', script], {cwd: f.root})
   assert.equal(readFileSync(resolve(f.root, 'tooling/run-phase-4-gate.mjs'), 'utf8'), 'main gate')
   assert.equal(readFileSync(resolve(f.root, 'tooling/collect-gallery-shards.mjs'), 'utf8'), 'main count')
   assert.equal(readFileSync(resolve(f.root, 'tooling/gate-contract.mjs'), 'utf8'), 'main recorder')
@@ -407,14 +407,18 @@ function runReceiptCli(f, mode, {durable = f.gate, queueHead = f.head, before = 
       [`${base}/labels?per_page=100`]: [{name: 'phase-4-rerecord-failure'}],
     }})
   const cli = resolve(import.meta.dirname, '../gates/scan-evidence-provenance.mjs')
+  // The changed-scope path runs multiple real Git commands; full-suite contention has exceeded 15s.
+  const timeout = 60_000
   const result = spawnSync(process.execPath, ['--import', pathToFileURL(resolve(f.root, 'receipt-cli/gh-boundary.mjs')).href,
-    cli, '--receipt', mode], {cwd: f.root, encoding: 'utf8', timeout: 15000, env: {
+    cli, '--receipt', mode], {cwd: f.root, encoding: 'utf8', timeout, env: {
       ...process.env, RECEIPT_CLI_FIXTURE: fixturePath, GITHUB_EVENT_PATH: resolve(f.root, 'receipt-cli/event.json'),
       GITHUB_EVENT_NAME: mode === 'refresh-alert' ? 'push' : 'workflow_run', GITHUB_REF: 'refs/heads/main',
       GITHUB_REPOSITORY: REPO, GITHUB_SHA: f.head, GITHUB_RUN_ID: '202', GITHUB_RUN_ATTEMPT: '1',
       RECEIPT_DIRECTORY: f.directory, RECEIPT_VERIFIED: 'true', RECEIPT_ARTIFACT_ID: '404',
       GITHUB_STEP_SUMMARY: resolve(f.root, 'receipt-cli/summary.md'), ...env,
     }})
+  assert.equal(result.error, undefined, `receipt CLI failed: signal=${result.signal}, timeout=${timeout}ms, error=${result.error?.stack}\n${result.stderr}`)
+  assert.equal(result.signal, null, `receipt CLI terminated: signal=${result.signal}, timeout=${timeout}ms\n${result.stderr}`)
   const requests = readFileSync(resolve(f.root, 'receipt-cli/requests.jsonl'), 'utf8').trim()
     .split('\n').filter(Boolean).map(line => JSON.parse(line))
   return {...result, requests}

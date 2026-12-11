@@ -1,0 +1,18 @@
+  Harborline.Contracts -> /workspace/t610-platform-prep/projections/dotnet/contracts/hlp.contracts.identities/bin/Release/net10.0/Harborline.Contracts.dll
+  Harborline.Foundation.Definitions -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.definitions/bin/Release/net10.0/Harborline.Foundation.Definitions.dll
+  Harborline.Foundation.Assistance -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/bin/Release/net10.0/Harborline.Foundation.Assistance.dll
+  Harborline.Foundation.Assistance.Tests -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/bin/Release/net11.0/Harborline.Foundation.Assistance.Tests.dll
+Test run for /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/bin/Release/net11.0/Harborline.Foundation.Assistance.Tests.dll (.NETCoreApp,Version=v11.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.12]   Discovering: Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.24]   Discovered:  Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.27]   Starting:    Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.40]   Finished:    Harborline.Foundation.Assistance.Tests
+  Passed pilot-ck-2: the exported binding retains its identity and canonical bytes through re-export [73 ms]
+
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 0.8224 Seconds
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.

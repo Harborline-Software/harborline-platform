@@ -28,7 +28,7 @@ import type {
   SchemaFormStrings,
 } from './SchemaForm.types'
 import { useFormRuleGraph } from './useFormRuleGraph'
-import { RecordCreateContext, type CreatedTarget, type RecordCreateState } from './RecordCreateContext'
+import { RecordCreateContext, RecordCreateFieldIdContext, type CreatedTarget, type RecordCreateState } from './RecordCreateContext'
 
 const DEFAULT_STRINGS: SchemaFormStrings = {
   recordCreate: "Create {kind} '{text}'",
@@ -84,6 +84,8 @@ function pathKey(path: ValuePath): string {
 class FormValueStore {
   private values: FormValues
   private readonly subscriptions = new Map<string, { path: ValuePath; listeners: Set<() => void> }>()
+  private readonly collectionRowKeys = new Map<string, number[]>()
+  private rowSequence = 0
 
   constructor(values: FormValues) {
     this.values = values
@@ -91,6 +93,23 @@ class FormValueStore {
 
   get(path: ValuePath): unknown {
     return getIn(this.values, path)
+  }
+
+  newRowKey(): number {
+    return ++this.rowSequence
+  }
+
+  rowKeys(instancePath: ValuePath, rowCount: number): number[] {
+    // Keep row identity with the form values when a rule temporarily hides a collection's section.
+    const key = pathKey(instancePath)
+    let rows = this.collectionRowKeys.get(key)
+    if (!rows) {
+      rows = []
+      this.collectionRowKeys.set(key, rows)
+    }
+    while (rows.length < rowCount) rows.push(this.newRowKey())
+    if (rows.length > rowCount) rows.length = rowCount
+    return rows
   }
 
   replace(values: FormValues): void {
@@ -130,9 +149,13 @@ class FormValueStore {
 
 const FormValueStoreContext = React.createContext<FormValueStore | null>(null)
 
-function useValueAtPath(path: ValuePath): unknown {
+function useFormValueStore(): FormValueStore {
   const store = React.useContext(FormValueStoreContext)
   if (!store) throw new Error('schema-form-value-store-missing')
+  return store
+}
+
+function useValueAtPath(store: FormValueStore, path: ValuePath): unknown {
   const subscribe = React.useCallback((listener: () => void) => store.subscribe(path, listener), [path, store])
   const getSnapshot = React.useCallback(() => store.get(path), [path, store])
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
@@ -355,6 +378,7 @@ interface SchemaFieldProps {
   field: FormViewField
   chain: readonly string[]
   path: readonly (string | number)[]
+  instancePath: ValuePath
   disabled: boolean
   strings: SchemaFormStrings
   onSet: (path: readonly (string | number)[], value: unknown) => void
@@ -368,6 +392,7 @@ function equalSchemaFieldProps(previous: SchemaFieldProps, next: SchemaFieldProp
   return previous.field === next.field
     && previous.chain === next.chain
     && equalPath(previous.path, next.path)
+    && equalPath(previous.instancePath, next.instancePath)
     && previous.disabled === next.disabled
     && previous.strings === next.strings
     && previous.onSet === next.onSet
@@ -377,6 +402,7 @@ const SchemaField = React.memo(function SchemaField({
   field,
   chain,
   path,
+  instancePath,
   disabled,
   strings,
   onSet,
@@ -384,7 +410,7 @@ const SchemaField = React.memo(function SchemaField({
   const notePrefix = React.useId()
   const readOnly = React.useContext(ReadOnlyContext)
   const { error, notes } = usePlacedNotes(path)
-  const value = useValueAtPath(path)
+  const value = useValueAtPath(useFormValueStore(), path)
   const label = resolveText(field.label, chain)
   const hint = resolveText(field.helpText, chain) || undefined
   const required = field.required ?? false
@@ -444,7 +470,11 @@ const SchemaField = React.memo(function SchemaField({
       name={field.name}
       required={required}
     >
-      <DescribedByNotes count={notes.length} name={notePrefix}>{control}</DescribedByNotes>
+      <DescribedByNotes count={notes.length} name={notePrefix}>
+        {controlHint === 'recordpicker'
+          ? <RecordCreateFieldIdContext.Provider value={pathKey([...instancePath, field.name])}>{control}</RecordCreateFieldIdContext.Provider>
+          : control}
+      </DescribedByNotes>
       {field.presentation ? <Presentation chain={chain} value={field.presentation} /> : null}
       <Notes describes={notePrefix} notes={notes} />
     </FormField>
@@ -464,6 +494,7 @@ function ContentBlock({ content, chain }: { content: readonly ContentNode[]; cha
 interface SchemaItemsProps {
   items: readonly FormViewItem[]
   path: readonly (string | number)[]
+  instancePath: ValuePath
   chain: readonly string[]
   disabled: boolean
   strings: SchemaFormStrings
@@ -493,7 +524,7 @@ function ActionItem({ config, chain, disabled, onAction }: {
   )
 }
 
-function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }: SchemaItemsProps) {
+function SchemaItems({ items, path, instancePath, chain, disabled, strings, onSet, onAction }: SchemaItemsProps) {
   return (
     <div className="hl-schema-form__items">
       {items.map(item => {
@@ -504,6 +535,7 @@ function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }:
               chain={chain}
               disabled={disabled}
               field={item.field}
+              instancePath={[...instancePath, item.key]}
               key={item.key}
               onSet={onSet}
               path={fieldPath}
@@ -522,6 +554,7 @@ function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }:
               <SchemaItems
                 chain={chain}
                 disabled={disabled}
+                instancePath={[...instancePath, item.key]}
                 items={item.items}
                 onAction={onAction}
                 onSet={onSet}
@@ -535,6 +568,7 @@ function SchemaItems({ items, path, chain, disabled, strings, onSet, onAction }:
           <CollectionField
             chain={chain}
             disabled={disabled}
+            instancePath={[...instancePath, item.key]}
             item={item}
             key={item.key}
             onAction={onAction}
@@ -552,27 +586,25 @@ interface CollectionFieldProps extends Omit<SchemaItemsProps, 'items'> {
   item: Extract<FormViewItem, { kind: 'collection' }>
 }
 
-function CollectionField({ item, path, chain, disabled, strings, onSet, onAction }: CollectionFieldProps) {
+function CollectionField({ item, path, instancePath, chain, disabled, strings, onSet, onAction }: CollectionFieldProps) {
   const collectionPath = [...path, item.key]
-  const current = useValueAtPath(collectionPath)
+  const store = useFormValueStore()
+  const current = useValueAtPath(store, collectionPath)
   const rows = Array.isArray(current) ? current : []
   const minimum = item.cardinality?.min ?? 0
   const maximum = item.cardinality?.max ?? null
   const canAdd = maximum === null || maximum === undefined || rows.length < maximum
   const canRemove = rows.length > minimum
-  const rowKeys = React.useRef<string[]>([])
-  const sequence = React.useRef(0)
-  while (rowKeys.current.length < rows.length) rowKeys.current.push(`row-${sequence.current += 1}`)
-  if (rowKeys.current.length > rows.length) rowKeys.current.length = rows.length
+  const rowKeys = store.rowKeys(instancePath, rows.length)
 
   const add = () => {
     if (disabled || !canAdd) return
-    rowKeys.current.push(`row-${sequence.current += 1}`)
+    rowKeys.push(store.newRowKey())
     onSet(collectionPath, [...rows, {}])
   }
   const remove = (index: number) => {
     if (disabled || !canRemove) return
-    rowKeys.current.splice(index, 1)
+    rowKeys.splice(index, 1)
     onSet(collectionPath, rows.filter((_, candidate) => candidate !== index))
   }
 
@@ -582,11 +614,12 @@ function CollectionField({ item, path, chain, disabled, strings, onSet, onAction
       <div className="hl-schema-form__collection-rows">
         {rows.map((_, index) => {
           const itemText = strings.itemLabel.replace('{n}', String(index + 1))
+          const rowKey = rowKeys[index]!
           return (
             <fieldset
               className="hl-schema-form__collection-row"
               data-testid={`collection-${item.key}-instance`}
-              key={rowKeys.current[index]}
+              key={rowKey}
             >
               <legend>{itemText}</legend>
               <RowNotes path={[...collectionPath, index]} />
@@ -602,6 +635,7 @@ function CollectionField({ item, path, chain, disabled, strings, onSet, onAction
               <SchemaItems
                 chain={chain}
                 disabled={disabled}
+                instancePath={[...instancePath, rowKey]}
                 items={item.items}
                 onAction={onAction}
                 onSet={onSet}
@@ -663,6 +697,7 @@ const SchemaSection = React.memo(function SchemaSection({
         <SchemaItems
           chain={chain}
           disabled={disabled}
+          instancePath={[section.id]}
           items={section.items}
           onAction={onAction}
           onSet={onSet}
@@ -676,6 +711,7 @@ const SchemaSection = React.memo(function SchemaSection({
               chain={chain}
               disabled={disabled}
               field={field}
+              instancePath={[section.id]}
               key={field.name}
               onSet={onSet}
               path={[field.name]}

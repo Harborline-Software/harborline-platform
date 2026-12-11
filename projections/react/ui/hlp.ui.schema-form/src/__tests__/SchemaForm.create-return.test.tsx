@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { FormView } from '@harborline-platform/hlp.ui.form-view'
 import { SchemaForm } from '../SchemaForm'
 import type { RecordCreateOutcome } from '../SchemaForm.types'
-import { field, form, section } from './fixtures'
+import { evaluation, field, form, section } from './fixtures'
 
 // T-1228/create-and-return. Oracles: ADR-0176 decisions 6 to 9 for the behaviour; hand-written
 // values, ids and display text below for every expected value; never values read back from the form.
@@ -330,4 +330,48 @@ it('CR-4 repeated pickers keep each created option with its own row', async () =
   fireEvent.click(screen.getByRole('option', { name: 'Pump 7 (north)' }))
   removeRow(1)
   expect(rowPicker(1).value).toBe('Pump 8 (south)')
+})
+
+it('CR-3/4 a created option and its unsaved note survive temporarily hiding its field or section', async () => {
+  const pending = deferred()
+  const pickerField = field('asset', 'Asset', { controlHint: 'RecordPicker', permittedValues: ['Alpha', 'Beta'] })
+  const props = {
+    view: FormView.normalize(form([
+      section('details', [field('notes', 'Notes')]),
+      section('assets', [], { items: [{
+        kind: 'collection', key: 'lines', items: [{ kind: 'field', key: 'asset', field: pickerField }],
+      }] }),
+    ])),
+    initialValues: { lines: [{ asset: 'Alpha' }, { asset: 'Beta' }, { asset: 'Alpha' }] },
+    recordCreateCapabilities: { asset: capability },
+    onRecordCreate: () => pending.promise,
+    onSubmit: vi.fn(() => ({ isValid: false, errors: [] })),
+  } satisfies React.ComponentProps<typeof SchemaForm>
+  const { rerender } = render(<SchemaForm {...props} />)
+  chooseCreate(rowPicker(2), 'Pump 7')
+  await act(async () => { pending.resolve(created) })
+  removeRow(1)
+  await act(async () => { fireEvent.submit(formElement()) })
+
+  const note = "Created asset 'Pump 7 (north)'. This record is not saved yet."
+  expect(rowPicker(1).value).toBe('Pump 7 (north)')
+  expect(row(1).getByRole('status').textContent).toBe(note)
+  for (const target of ['field:asset', 'section:assets']) {
+    const ruleGraph = { evaluateInstance: () => evaluation({ visibility: [[target, {
+      visible: false, readOnly: false, required: false,
+    }]] }) }
+    rerender(<SchemaForm {...props} ruleGraph={ruleGraph} />)
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByText(note)).toBeNull()
+    rerender(<SchemaForm {...props} />)
+    expect(rowPicker(1).value).toBe('Pump 7 (north)')
+    expect(row(1).getByRole('status').textContent).toBe(note)
+    expect(rowPicker(2).value).toBe('Alpha')
+    expect(row(2).queryByRole('status')).toBeNull()
+  }
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(props.onSubmit.mock.calls).toEqual([
+    [{ lines: [{ asset: 'asset-7' }, { asset: 'Alpha' }] }],
+    [{ lines: [{ asset: 'asset-7' }, { asset: 'Alpha' }] }],
+  ])
 })

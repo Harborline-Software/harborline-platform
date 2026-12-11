@@ -288,22 +288,24 @@
 
     // ADR-0176 decisions 6 to 9: one outstanding request; a created target is selected and kept until the record saves.
     private readonly Dictionary<string, CreatedRecordTarget> createdTargets = new(StringComparer.Ordinal);
-    internal RecordCreateRequest? PendingRecordCreate { get; private set; }
+    internal (string InstanceKey, string Text)? PendingRecordCreate { get; private set; }
     internal bool SubmitFailed { get; private set; }
     // A request settling after the form is disposed reports nothing: the host never hears from a closed form.
     private bool disposed;
-    internal CreatedRecordTarget? CreatedTargetFor(string fieldName) => createdTargets.GetValueOrDefault(fieldName);
+    internal CreatedRecordTarget? CreatedTargetFor(string instanceKey) => createdTargets.GetValueOrDefault(instanceKey);
 
-    internal Task RequestRecordCreateAsync(RecordCreateRequest request, string kindName, Func<string, Task> select)
+    internal Task RequestRecordCreateAsync(RecordCreateRequest request, string instanceKey, string kindName,
+        Func<Func<string, Task>?> resolveSelection)
     {
         if (PendingRecordCreate is not null || OnRecordCreate is null) return Task.CompletedTask;
-        PendingRecordCreate = request;
-        _ = AwaitRecordCreateAsync(request, kindName, select);
+        PendingRecordCreate = (instanceKey, request.Text);
+        _ = AwaitRecordCreateAsync(request, instanceKey, kindName, resolveSelection);
         StateHasChanged();
         return Task.CompletedTask;
     }
 
-    private async Task AwaitRecordCreateAsync(RecordCreateRequest request, string kindName, Func<string, Task> select)
+    private async Task AwaitRecordCreateAsync(RecordCreateRequest request, string instanceKey, string kindName,
+        Func<Func<string, Task>?> resolveSelection)
     {
         RecordCreateOutcome outcome;
         try
@@ -316,9 +318,9 @@
         }
         PendingRecordCreate = null;
         if (disposed) return;
-        if (outcome is { Status: RecordCreateStatus.Created, Id: { } id })
+        if (outcome is { Status: RecordCreateStatus.Created, Id: { } id } && resolveSelection() is { } select)
         {
-            createdTargets[request.FieldName] = new CreatedRecordTarget(id, outcome.DisplayText ?? id, kindName, true);
+            createdTargets[instanceKey] = new CreatedRecordTarget(id, outcome.DisplayText ?? id, kindName, true);
             SubmitFailed = false;
             await select(id);
         }

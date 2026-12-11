@@ -217,6 +217,91 @@ public sealed class CreateReturnTests : BunitContext
         form.Find("[data-hl-action]").Click();
     }
 
+    private sealed class PickerVisibilityRule(string? hiddenTarget) : ISchemaFormRuleGraph
+    {
+        public SchemaFormRuleEvaluation EvaluateInstance(SchemaFormRuleInstance instance) => new()
+        {
+            Visibility = hiddenTarget is null
+                ? new Dictionary<string, SchemaFormVisibility>()
+                : new Dictionary<string, SchemaFormVisibility> { [hiddenTarget] = new(Visible: false) },
+        };
+    }
+
+    [Fact]
+    public async Task CR3_CR4_Collection_pickers_keep_their_own_options_after_row_and_visibility_changes()
+    {
+        var first = new TaskCompletionSource<RecordCreateOutcome>();
+        var second = new TaskCompletionSource<RecordCreateOutcome>();
+        var outcomes = new Queue<TaskCompletionSource<RecordCreateOutcome>>([first, second]);
+        var submitted = new List<string?[]>();
+        var pickerField = new SchemaFormField
+        {
+            Name = "asset", Label = SchemaFormText.From("Asset"),
+            ControlHint = "RecordPicker", PermittedValues = ["Alpha", "Beta"],
+        };
+        var form = Render<HarborlineSchemaForm>(p => p
+            .Add(c => c.View, new SchemaFormView { FormId = "collection-pickers", Version = "1", Sections = [
+                new() { Id = "details", Title = SchemaFormText.From("Details"), Fields = [
+                    new() { Name = "notes", Label = SchemaFormText.From("Notes") }] },
+                new() { Id = "assets", Title = SchemaFormText.From("Assets"), Items = [
+                    new SchemaFormCollectionItem("lines", [new SchemaFormFieldItem("asset", pickerField)])] },
+            ] })
+            .Add(c => c.InitialValues, new Dictionary<string, object?> { ["lines"] = new object?[]
+            {
+                new Dictionary<string, object?> { ["asset"] = "Alpha" },
+                new Dictionary<string, object?> { ["asset"] = "Beta" },
+                new Dictionary<string, object?> { ["asset"] = "Alpha" },
+            } })
+            .Add(c => c.RecordCreateCapabilities, new Dictionary<string, RecordCreateCapability> { ["asset"] = Granted })
+            .Add(c => c.OnRecordCreate, _ => outcomes.Dequeue().Task)
+            .Add(c => c.OnSubmit, values =>
+            {
+                var rows = Assert.IsAssignableFrom<IEnumerable<object?>>(values["lines"]);
+                submitted.Add(rows.Select(row => Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(row)["asset"] as string).ToArray());
+                return ValueTask.FromResult<SchemaFormValidationResult?>(
+                    new(false, [new SchemaFormValidationError("/notes", "Notes are required")]));
+            }));
+
+        IElement Row(int index) => form.FindAll("[data-testid='collection-lines-instance']")[index];
+        string? PickerValue(int index) => Row(index).QuerySelector("[role=combobox]")?.GetAttribute("value");
+        void AssertSelections()
+        {
+            Assert.Equal("Pump 7 (north)", PickerValue(0));
+            Assert.Equal("Pump 8 (south)", PickerValue(1));
+        }
+
+        ChooseCreateAt(form, 1, "Pump 7");
+        await form.InvokeAsync(() => first.SetResult(RecordCreateOutcome.Created("asset-7", "Pump 7 (north)")));
+        form.WaitForAssertion(() => Assert.Equal("Pump 7 (north)", PickerValue(1)));
+
+        ChooseCreateAt(form, 2, "Pump 8");
+        form.Find("button[aria-label='Remove Item 1']").Click();
+        Assert.Equal("Creating asset 'Pump 8'…", Row(1).QuerySelector("[role=status]")?.TextContent.Trim());
+        Assert.Null(Row(0).QuerySelector("[role=status]"));
+        await form.InvokeAsync(() => second.SetResult(RecordCreateOutcome.Created("asset-8", "Pump 8 (south)")));
+        form.WaitForAssertion(AssertSelections);
+        form.Find("form").Submit();
+
+        foreach (var target in new[] { "field:asset", "section:assets" })
+        {
+            form.Render(p => p.Add(c => c.RuleGraph, new PickerVisibilityRule(target)));
+            Assert.Empty(form.FindAll("[role=combobox]"));
+            Assert.Equal("Notes are required", form.Find("#notes-error").TextContent.Trim());
+            form.Render(p => p.Add(c => c.RuleGraph, new PickerVisibilityRule(null)));
+            AssertSelections();
+            Assert.Equal("Created asset 'Pump 7 (north)'. This record is not saved yet.",
+                Row(0).QuerySelector("[role=status]")?.TextContent.Trim());
+            Assert.Equal("Created asset 'Pump 8 (south)'. This record is not saved yet.",
+                Row(1).QuerySelector("[role=status]")?.TextContent.Trim());
+        }
+
+        form.Find("form").Submit();
+        Assert.Equal(2, submitted.Count);
+        Assert.All(submitted, ids => Assert.Collection(ids,
+            firstId => Assert.Equal("asset-7", firstId),
+            secondId => Assert.Equal("asset-8", secondId)));
+    }
+
     [Fact]
     public void CR5_The_pending_note_shows_on_the_field_that_raised_the_request_and_on_no_other()
     {

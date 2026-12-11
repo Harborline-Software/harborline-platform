@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
+import { useHarborlineStrings } from '@harborline-platform/hlp.ui.locale-provider'
 
 // This adapter edits the producer's JSON body. Admission remains server-owned;
 // unknown members are preserved, including host-owned envelope metadata.
@@ -137,16 +138,22 @@ const parseNumber = (value: string, integer: boolean): number | undefined => {
   return parsed === 0 ? 0 : parsed
 }
 
+type Message = (localize: (key: string, vars?: Record<string, string | number>) => string) => string
+
 /** Controlled Schedule body editor. The host supplies authoritative refusals for this value before publishing. */
 export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}, refusals = [], readOnly, onChange, onCreate }: SchedulingAuthoringEditorProps) {
   const value = typeof suppliedValue === 'string' ? parseBody(suppliedValue) : suppliedValue
+  // Every label, message and action resolves through the locale provider; option words are keyed by their wire id.
+  const { t } = useHarborlineStrings()
+  const L = (key: string, vars?: Record<string, string | number>) => t(`schedulingAuthoring.${key}`, vars)
   const id = useId()
   const fieldId = (key: string) => `${id}-field-${encodeURIComponent(key)}`
   const errorId = (key: string) => `${id}-error-${encodeURIComponent(key)}`
   const latest = useRef(value)
   useLayoutEffect(() => { latest.current = value })
-  const [errors, setErrors] = useState<Readonly<Record<string, { message: string, canonical: string | undefined }>>>({})
-  const setError = (controlKey: string, message: string, canonical?: string) => setErrors(previous => ({ ...previous, [controlKey]: { message, canonical } }))
+  // An error keeps how to say it, not the words: it re-resolves through the current locale on every render.
+  const [errors, setErrors] = useState<Readonly<Record<string, { message: Message | undefined, canonical: string | undefined }>>>({})
+  const setError = (controlKey: string, message?: Message, canonical?: string) => setErrors(previous => ({ ...previous, [controlKey]: { message, canonical } }))
   const change = (member: string, next: ScheduleJson | undefined) => {
     const body = { ...latest.current }
     if (next === undefined) delete body[member]
@@ -159,25 +166,33 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     // Clearing both fields drops the group only when it holds nothing else; host members leave through Remove escalation.
     change(member, member === 'escalation' && !text(group.after) && !text(group.to) && Object.keys(group).every(key => key === 'after' || key === 'to') ? undefined : group)
   }
-  const input = (label: string, current: ScheduleJson | undefined, update: (next: string) => void) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} aria-label={label} value={text(current)} onChange={event => update(event.currentTarget.value)} /></label>
-  const numberInput = (label: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => <label htmlFor={fieldId(label)}>{label}<input id={fieldId(label)} key={`${label === 'Work budget' && Object.hasOwn(value, 'solver')}:${numberText(current)}`} aria-label={label} aria-invalid={errors[label]?.message ? true : undefined} aria-describedby={errors[label]?.message ? errorId(label) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
+  // Controls are identified by their catalog key (plus the node index), never by their translated label.
+  const input = (key: string, current: ScheduleJson | undefined, update: (next: string) => void, index?: number) => {
+    const label = index === undefined ? L(key) : L(key, { index: index + 1 })
+    const control = index === undefined ? key : `${key}.${index}`
+    return <label htmlFor={fieldId(control)}>{label}<input id={fieldId(control)} aria-label={label} value={text(current)} onChange={event => update(event.currentTarget.value)} /></label>
+  }
+  const numberInput = (key: string, current: ScheduleJson | undefined, update: (next: number | null) => void, integer = false) => { const label = L(key); return <label htmlFor={fieldId(key)}>{label}<input id={fieldId(key)} key={`${key === 'workBudget' && Object.hasOwn(value, 'solver')}:${numberText(current)}`} aria-label={label} aria-invalid={errors[key]?.message ? true : undefined} aria-describedby={errors[key]?.message ? errorId(key) : undefined} inputMode="decimal" defaultValue={numberText(current)} onBlur={event => {
     const raw = event.currentTarget.value
     const trimmed = raw.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '')
-    if (trimmed === numberText(current)) { setError(label, ''); return }
+    if (trimmed === numberText(current)) { setError(key); return }
     const parsed = trimmed === '' ? null : parseNumber(trimmed, integer)
-    if (parsed === undefined) { setError(label, integer ? `${label} must be a 32-bit integer in plain decimal notation.` : `${label} must be an exact decimal with at most 15 significant digits and scale 28.`, errorValues[label]); return }
+    if (parsed === undefined) { setError(key, l => l(integer ? 'integerInvalid' : 'decimalInvalid', { label: l(key) }), errorValues[key]); return }
     event.currentTarget.value = numberText(parsed)
-    setError(label, ''); update(parsed)
-  }} /></label>
-  const pick = (label: string, current: string, options: readonly ScheduleOption[], update: (next: string) => void) => <label htmlFor={fieldId(label)}>{label}<select id={fieldId(label)} aria-label={label} value={current} onChange={event => update(event.currentTarget.value)}><option value="">Choose…</option>{current && !options.some(option => option.id === current) && <option value={current}>{current} (not offered)</option>}{options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
-  const words = (values: readonly string[]): ScheduleOption[] => values.map(word => ({ id: word, label: word }))
+    setError(key); update(parsed)
+  }} /></label> }
+  const pick = (key: string, current: string, options: readonly ScheduleOption[], update: (next: string) => void) => { const label = L(key); return <label htmlFor={fieldId(key)}>{label}<select id={fieldId(key)} aria-label={label} value={current} onChange={event => update(event.currentTarget.value)}><option value="">{L('choose')}</option>{current && !options.some(option => option.id === current) && <option value={current}>{L('notOffered', { value: current })}</option>}{options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label> }
+  // Producer vocabulary: the stored value stays the wire id; only the displayed word is localized.
+  const words = (values: readonly string[]): ScheduleOption[] => values.map(word => ({ id: word, label: L(`option.${word}`) }))
+  // Host data: guarantees are the backend's own terms and display as supplied.
+  const hostWords = (values: readonly string[]): ScheduleOption[] => values.map(word => ({ id: word, label: word }))
   const basis = object(value.basis)
   const starts = object(value.starts)
   const solver = object(value.solver)
   const nodes = list(basis.nodes)
   const modules = list(value.modules)
-  const errorValues: Record<string, string | undefined> = { 'Backend parameters': `${Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(solver.parameters)}`, 'Work budget': `${Object.hasOwn(value, 'solver')}:${numberText(solver.work_budget)}`,
-    ...(basis.kind === 'threshold' ? { Threshold: numberText(basis.value) } : {}),
+  const errorValues: Record<string, string | undefined> = { backendParameters: `${Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(solver.parameters)}`, workBudget: `${Object.hasOwn(value, 'solver')}:${numberText(solver.work_budget)}`,
+    ...(basis.kind === 'threshold' ? { threshold: numberText(basis.value) } : {}),
     ...Object.fromEntries((catalogue.modules ?? []).flatMap(module => { const entry = modules.find(entry => object(entry).module === module.id); return entry ? [[`module.parameters.${module.id}`, stringifyScheduleBody(object(entry).parameters)]] : [] })) }
   const errorControls = new Set(Object.keys(errorValues))
   useEffect(() => {
@@ -191,71 +206,73 @@ export function SchedulingAuthoringEditor({ value: suppliedValue, catalogue = {}
     else updated[key] = next
     return updated
   }))
-  const parameters = (label: string, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey = label) => <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey]?.message ? true : undefined} aria-describedby={errors[controlKey]?.message ? errorId(controlKey) : undefined} key={`${controlKey === 'Backend parameters' && Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(current)}`} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
-    if (event.currentTarget.value === event.currentTarget.defaultValue) { setError(controlKey, ''); return }
+  const parameters = (labelled: Message, current: ScheduleJson | undefined, update: (next: ScheduleBody) => void, controlKey: string) => { const label = labelled(L); return <label htmlFor={fieldId(controlKey)}>{label}<textarea id={fieldId(controlKey)} aria-label={label} aria-invalid={errors[controlKey]?.message ? true : undefined} aria-describedby={errors[controlKey]?.message ? errorId(controlKey) : undefined} key={`${controlKey === 'backendParameters' && Object.hasOwn(value, 'solver')}:${stringifyScheduleBody(current)}`} defaultValue={stringifyScheduleBody(current ?? {}, 2)} onBlur={event => {
+    if (event.currentTarget.value === event.currentTarget.defaultValue) { setError(controlKey); return }
     let parsed: ScheduleBody
     try { parsed = parseBody(event.currentTarget.value) }
-    catch { setError(controlKey, `${label} must be a JSON object.`, errorValues[controlKey]); return }
-    setError(controlKey, ''); update(parsed)
-  }} /></label>
-  return <form className="hl-scheduling-authoring" aria-label="Schedule editor" onSubmit={event => event.preventDefault()}>
-    <fieldset disabled={readOnly}><legend>Schedule</legend>
-      {onCreate && <button type="button" onClick={() => onCreate(emptyScheduleDraft())}>Create Schedule</button>}
-      {input('Schedule name', value.name, next => change('name', next))}
-      {pick('Record type', text(value.on_type_id), catalogue.types ?? [], next => change('on_type_id', next || undefined))}
-      {pick('Starts kind', text(starts.kind), words(['form', 'workflow', 'work_item']), next => nested('starts', 'kind', next))}
-      {catalogue.starts ? pick('Starts target', text(starts.target_id), catalogue.starts, next => nested('starts', 'target_id', next)) : input('Starts target', starts.target_id, next => nested('starts', 'target_id', next))}
-      {pick('Basis', text(basis.kind), words(['fixed_calendar', 'completion_offset', 'threshold', 'event_anchored_chain']), next => {
+    catch { setError(controlKey, l => l('jsonObjectInvalid', { label: labelled(l) }), errorValues[controlKey]); return }
+    setError(controlKey); update(parsed)
+  }} /></label> }
+  const refusalAt = (refusal: ScheduleRefusal) => L('refusalAt').split(/\{(\w+)\}/).map((part, index) => index % 2 === 0 ? part
+    : part === 'code' ? <code key={index}>{refusal.code}</code> : part === 'pointer' ? <code key={index}>{refusal.pointer}</code> : `{${part}}`)
+  return <form className="hl-scheduling-authoring" aria-label={L('editor')} onSubmit={event => event.preventDefault()}>
+    <fieldset disabled={readOnly}><legend>{L('schedule')}</legend>
+      {onCreate && <button type="button" onClick={() => onCreate(emptyScheduleDraft())}>{L('createSchedule')}</button>}
+      {input('scheduleName', value.name, next => change('name', next))}
+      {pick('recordType', text(value.on_type_id), catalogue.types ?? [], next => change('on_type_id', next || undefined))}
+      {pick('startsKind', text(starts.kind), words(['form', 'workflow', 'work_item']), next => nested('starts', 'kind', next))}
+      {catalogue.starts ? pick('startsTarget', text(starts.target_id), catalogue.starts, next => nested('starts', 'target_id', next)) : input('startsTarget', starts.target_id, next => nested('starts', 'target_id', next))}
+      {pick('basis', text(basis.kind), words(['fixed_calendar', 'completion_offset', 'threshold', 'event_anchored_chain']), next => {
         const body = { ...latest.current }
         if (next) { body.basis = { kind: next }; delete body.due_date }
         else delete body.basis
         onChange(body)
       })}
-      {!basis.kind && input('Due date', value.due_date, next => change('due_date', next))}
-      {basis.kind === 'fixed_calendar' && input('Recurrence rule', basis.rrule, next => nested('basis', 'rrule', next))}
-      {basis.kind === 'completion_offset' && input('Completion offset', basis.offset, next => nested('basis', 'offset', next))}
-      {basis.kind === 'threshold' && <>{input('Reading', basis.reading, next => nested('basis', 'reading', next))}{pick('Crossing', text(basis.crossing), words(['above', 'below']), next => nested('basis', 'crossing', next))}{numberInput('Threshold', basis.value, next => nested('basis', 'value', next))}</>}
-      {basis.kind === 'event_anchored_chain' && <fieldset><legend>Event-anchored chain</legend>
-        {input('Chain anchor', basis.anchor, next => nested('basis', 'anchor', next))}
-        {nodes.map((entry, index) => { const node = object(entry); return <fieldset key={index}><legend>Node {index + 1}</legend>
-          {input(`Node ${index + 1} id`, node.node_id, next => updateNode(index, 'node_id', next))}
-          {input(`Node ${index + 1} follows`, node.after_node_id, next => updateNode(index, 'after_node_id', next || null))}
-          {input(`Node ${index + 1} offset`, node.offset, next => updateNode(index, 'offset', next))}
-          {['early', 'late'].map(side => <Fragment key={side}>{input(`Node ${index + 1} tolerance ${side}`, object(node.tolerance)[side], next => updateNode(index, 'tolerance', { ...object(node.tolerance), [side]: next }))}</Fragment>)}
-          {['earliest', 'latest'].map(side => <Fragment key={side}>{input(`Node ${index + 1} ${side}`, object(node.window)[side], next => updateNode(index, 'window', { ...object(node.window), [side]: next }))}</Fragment>)}
-          {Object.hasOwn(node, 'window') && <button type="button" onClick={() => updateNode(index, 'window', undefined)}>Remove node {index + 1} window</button>}
-          <button type="button" onClick={() => nested('basis', 'nodes', nodes.filter((_, position) => position !== index))}>Remove node {index + 1}</button>
+      {!basis.kind && input('dueDate', value.due_date, next => change('due_date', next))}
+      {basis.kind === 'fixed_calendar' && input('recurrenceRule', basis.rrule, next => nested('basis', 'rrule', next))}
+      {basis.kind === 'completion_offset' && input('completionOffset', basis.offset, next => nested('basis', 'offset', next))}
+      {basis.kind === 'threshold' && <>{input('reading', basis.reading, next => nested('basis', 'reading', next))}{pick('crossing', text(basis.crossing), words(['above', 'below']), next => nested('basis', 'crossing', next))}{numberInput('threshold', basis.value, next => nested('basis', 'value', next))}</>}
+      {basis.kind === 'event_anchored_chain' && <fieldset><legend>{L('chain')}</legend>
+        {input('chainAnchor', basis.anchor, next => nested('basis', 'anchor', next))}
+        {nodes.map((entry, index) => { const node = object(entry); return <fieldset key={index}><legend>{L('node', { index: index + 1 })}</legend>
+          {input('nodeId', node.node_id, next => updateNode(index, 'node_id', next), index)}
+          {input('nodeFollows', node.after_node_id, next => updateNode(index, 'after_node_id', next || null), index)}
+          {input('nodeOffset', node.offset, next => updateNode(index, 'offset', next), index)}
+          {([['early', 'nodeToleranceEarly'], ['late', 'nodeToleranceLate']] as const).map(([side, key]) => <Fragment key={side}>{input(key, object(node.tolerance)[side], next => updateNode(index, 'tolerance', { ...object(node.tolerance), [side]: next }), index)}</Fragment>)}
+          {([['earliest', 'nodeEarliest'], ['latest', 'nodeLatest']] as const).map(([side, key]) => <Fragment key={side}>{input(key, object(node.window)[side], next => updateNode(index, 'window', { ...object(node.window), [side]: next }), index)}</Fragment>)}
+          {Object.hasOwn(node, 'window') && <button type="button" onClick={() => updateNode(index, 'window', undefined)}>{L('removeNodeWindow', { index: index + 1 })}</button>}
+          <button type="button" onClick={() => nested('basis', 'nodes', nodes.filter((_, position) => position !== index))}>{L('removeNode', { index: index + 1 })}</button>
         </fieldset> })}
-        <button type="button" onClick={() => nested('basis', 'nodes', [...nodes, { node_id: '', after_node_id: null, offset: '', tolerance: { early: '', late: '' } }])}>Add node</button>
+        <button type="button" onClick={() => nested('basis', 'nodes', [...nodes, { node_id: '', after_node_id: null, offset: '', tolerance: { early: '', late: '' } }])}>{L('addNode')}</button>
       </fieldset>}
-      <fieldset><legend>Validity window</legend>{['earliest', 'latest'].map(side => <Fragment key={side}>{input(`Window ${side}`, object(value.window)[side], next => nested('window', side, next))}</Fragment>)}{Object.hasOwn(value, 'window') && <button type="button" onClick={() => change('window', undefined)}>Remove validity window</button>}</fieldset>
-      <fieldset><legend>On-time tolerance</legend>{['early', 'late'].map(side => <Fragment key={side}>{input(`Tolerance ${side}`, object(value.tolerance)[side], next => nested('tolerance', side, next))}</Fragment>)}{Object.hasOwn(value, 'tolerance') && <button type="button" onClick={() => change('tolerance', undefined)}>Remove tolerance</button>}</fieldset>
-      {input('Grace', value.grace, next => change('grace', next || undefined))}
-      {pick('Missed behaviour', text(value.missed_behaviour), words(['record_and_replan', 'window_closed']), next => change('missed_behaviour', next || undefined))}
-      {input('Escalation after', object(value.escalation).after, next => nested('escalation', 'after', next))}
-      {input('Escalation to', object(value.escalation).to, next => nested('escalation', 'to', next))}
-      {Object.hasOwn(value, 'escalation') && <button type="button" onClick={() => change('escalation', undefined)}>Remove escalation</button>}
-      {pick('Problem class', text(value.problem_class) || 'None', words(classes), next => change('problem_class', next))}
-      {pick('Legality citation', text(value.legality_ref), catalogue.legality ?? [], next => change('legality_ref', next || undefined))}
-      <fieldset><legend>Solver binding</legend>
-        {Object.hasOwn(value, 'solver') && <button type="button" onClick={() => change('solver', undefined)}>Remove solver binding</button>}
-        {pick('Backend', text(solver.backend_id), catalogue.backends ?? [], next => nested('solver', 'backend_id', next))}
-        {pick('Guarantee', text(solver.guarantee), words(catalogue.backends?.find(backend => backend.id === solver.backend_id)?.guarantees ?? []), next => nested('solver', 'guarantee', next))}
-        {numberInput('Work budget', solver.work_budget, next => nested('solver', 'work_budget', next), true)}
-        {parameters('Backend parameters', solver.parameters, next => nested('solver', 'parameters', next))}
+      <fieldset><legend>{L('validityWindow')}</legend>{([['earliest', 'windowEarliest'], ['latest', 'windowLatest']] as const).map(([side, key]) => <Fragment key={side}>{input(key, object(value.window)[side], next => nested('window', side, next))}</Fragment>)}{Object.hasOwn(value, 'window') && <button type="button" onClick={() => change('window', undefined)}>{L('removeValidityWindow')}</button>}</fieldset>
+      <fieldset><legend>{L('tolerance')}</legend>{([['early', 'toleranceEarly'], ['late', 'toleranceLate']] as const).map(([side, key]) => <Fragment key={side}>{input(key, object(value.tolerance)[side], next => nested('tolerance', side, next))}</Fragment>)}{Object.hasOwn(value, 'tolerance') && <button type="button" onClick={() => change('tolerance', undefined)}>{L('removeTolerance')}</button>}</fieldset>
+      {input('grace', value.grace, next => change('grace', next || undefined))}
+      {pick('missedBehaviour', text(value.missed_behaviour), words(['record_and_replan', 'window_closed']), next => change('missed_behaviour', next || undefined))}
+      {input('escalationAfter', object(value.escalation).after, next => nested('escalation', 'after', next))}
+      {input('escalationTo', object(value.escalation).to, next => nested('escalation', 'to', next))}
+      {Object.hasOwn(value, 'escalation') && <button type="button" onClick={() => change('escalation', undefined)}>{L('removeEscalation')}</button>}
+      {pick('problemClass', text(value.problem_class) || 'None', words(classes), next => change('problem_class', next))}
+      {pick('legalityCitation', text(value.legality_ref), catalogue.legality ?? [], next => change('legality_ref', next || undefined))}
+      <fieldset><legend>{L('solverBinding')}</legend>
+        {Object.hasOwn(value, 'solver') && <button type="button" onClick={() => change('solver', undefined)}>{L('removeSolverBinding')}</button>}
+        {pick('backend', text(solver.backend_id), catalogue.backends ?? [], next => nested('solver', 'backend_id', next))}
+        {pick('guarantee', text(solver.guarantee), hostWords(catalogue.backends?.find(backend => backend.id === solver.backend_id)?.guarantees ?? []), next => nested('solver', 'guarantee', next))}
+        {numberInput('workBudget', solver.work_budget, next => nested('solver', 'work_budget', next), true)}
+        {parameters(l => l('backendParameters'), solver.parameters, next => nested('solver', 'parameters', next), 'backendParameters')}
       </fieldset>
-      <fieldset><legend>Admitted modules</legend><p>Naming a module does not certify it or confer backend support.</p>
+      <fieldset><legend>{L('admittedModules')}</legend><p>{L('modulesNotice')}</p>
         {(catalogue.modules ?? []).map(module => { const entry = modules.find(candidate => object(candidate).module === module.id); return <div key={module.id} data-scope={module.scope}>
-          <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => object(candidate).module !== module.id))} />{module.label} — {module.scope} scope{module.scope === 'chain' ? ' (explicit opt-in)' : ''}</label>
-          {entry && parameters(`${module.label} parameters`, object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
+          <label htmlFor={fieldId(`module.selected.${module.id}`)}><input id={fieldId(`module.selected.${module.id}`)} type="checkbox" checked={entry !== undefined} onChange={event => change('modules', event.currentTarget.checked ? [...modules, { module: module.id, parameters: {} }] : modules.filter(candidate => object(candidate).module !== module.id))} />{L(module.scope === 'chain' ? 'moduleOptionOptIn' : 'moduleOption', { label: module.label, scope: L(`option.${module.scope}`) })}</label>
+          {entry && parameters(l => l('moduleParameters', { label: module.label }), object(entry).parameters, next => change('modules', modules.map(candidate => object(candidate).module === module.id ? { ...object(candidate), parameters: next } : candidate)), `module.parameters.${module.id}`)}
         </div> })}
-        {modules.map((entry, index) => { const moduleId = text(object(entry).module); return catalogue.modules?.some(module => object(entry).module === module.id) ? null : <div key={`${moduleId}-${index}`}><span>Unavailable module: {moduleId}</span> <button type="button" aria-label={`Remove unavailable module ${moduleId}`} onClick={() => change('modules', modules.filter((_, position) => position !== index))}>Remove</button></div> })}
+        {modules.map((entry, index) => { const moduleId = text(object(entry).module); return catalogue.modules?.some(module => object(entry).module === module.id) ? null : <div key={`${moduleId}-${index}`}><span>{L('unavailableModule', { module: moduleId })}</span> <button type="button" aria-label={L('removeUnavailableModule', { module: moduleId })} onClick={() => change('modules', modules.filter((_, position) => position !== index))}>{t('common.remove')}</button></div> })}
       </fieldset>
     </fieldset>
-    <p>Supply is read from the shared availability runtime, from each Resource's own availability source. Configure that source in Booking, per Resource.</p>
-    {Object.entries(errors).map(([key, error]) => errorControls.has(key) && error.message && <p key={key} id={errorId(key)} role="alert">{error.message}</p>)}
-    <section aria-labelledby={`${id}-refusals`} aria-live="polite" aria-atomic="true"><h2 id={`${id}-refusals`}>Refusal list</h2>
-      {refusals.length === 0 ? <p>No refusals supplied. The server must validate before publish.</p> : <ul>{refusals.map((refusal, index) => <li key={index}><code>{refusal.code}</code> at <code>{refusal.pointer}</code>{refusal.target && <span> {refusal.target}</span>}{refusal.detail != null && <pre>{stringifyScheduleBody(refusal.detail, 2)}</pre>}</li>)}</ul>}
+    <p>{L('availabilityNotice')}</p>
+    {Object.entries(errors).map(([key, error]) => errorControls.has(key) && error.message && <p key={key} id={errorId(key)} role="alert">{error.message(L)}</p>)}
+    <section aria-labelledby={`${id}-refusals`} aria-live="polite" aria-atomic="true"><h2 id={`${id}-refusals`}>{L('refusalList')}</h2>
+      {refusals.length === 0 ? <p>{L('refusalsEmpty')}</p> : <ul>{refusals.map((refusal, index) => <li key={index}>{refusalAt(refusal)}{refusal.target && <span> {refusal.target}</span>}{refusal.detail != null && <pre>{stringifyScheduleBody(refusal.detail, 2)}</pre>}</li>)}</ul>}
     </section>
   </form>
 }
