@@ -12,6 +12,8 @@ import type {
 export interface SchemaFormStrings {
   recordCreate: string
   recordCreatePrerequisite: string
+  recordCreatePending: string
+  recordCreateUnsaved: string
   submit: string
   submitting: string
   errorSummaryTitle: string
@@ -46,7 +48,8 @@ export type ControlRegistry = Record<string, ControlRenderer> & { text: ControlR
 
 export interface SchemaFormProps {
   recordCreateCapabilities?: Readonly<Record<string, RecordCreateCapability>>
-  onRecordCreate?: (request: RecordCreateRequest) => void
+  /** Raised by a RecordPicker's create entry. Return a promise of the host's outcome to have the form select a created target; a rejected promise counts as failed. */
+  onRecordCreate?: (request: RecordCreateRequest) => PromiseLike<RecordCreateOutcome> | void
   view: FormView
   ruleGraph?: RuleGraphLike | null
   initialValues?: FormValues
@@ -85,3 +88,9 @@ export interface RecordCreateCapability {
 }
 
 export interface RecordCreateRequest { fieldName: string; targetKind: string; text: string }
+
+/** How the host's target form ended: saved with this id and display text, cancelled, or not saved. */
+export type RecordCreateOutcome =
+  | { status: 'created'; id: string; displayText: string }
+  | { status: 'cancelled' }
+  | { status: 'failed' }

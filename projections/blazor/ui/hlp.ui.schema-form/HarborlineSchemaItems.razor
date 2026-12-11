@@ -9,8 +9,10 @@
         {
             case SchemaFormFieldItem fieldItem:
                 var fieldPath = Path.Append<object>(fieldItem.Field.Name).ToArray();
+                var fieldInstancePath = InstancePath.Append<object>(fieldItem.Key).Append(fieldItem.Field.Name).ToArray();
                 <HarborlineSchemaField @key="fieldItem.Key" Disabled="@Disabled"
-                                     Field="@fieldItem.Field" Focused="@FieldFocused" LocaleChain="@LocaleChain" Path="@fieldPath"
+                                     Field="@fieldItem.Field" Focused="@FieldFocused" InstancePath="@fieldInstancePath"
+                                     LocaleChain="@LocaleChain" Path="@fieldPath"
                                      Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
                 break;
             case SchemaFormContentItem contentItem:
@@ -41,20 +43,22 @@
                 break;
             case SchemaFormGroupItem group:
                 var groupPath = Path.Append<object>(group.Key).ToArray();
+                var groupInstancePath = InstancePath.Append<object>(group.Key).ToArray();
                 <fieldset @key="group.Key" class="hl-schema-form__group" data-testid="@($"group-{group.Key}")">
                     @if (group.Title is not null)
                     {
                         <legend>@Resolve(group.Title)</legend>
                     }
                     <HarborlineSchemaItems Action="@Action" Disabled="@Disabled" FieldFocused="@FieldFocused"
-                                         Items="@group.Items" LocaleChain="@LocaleChain"
+                                         InstancePath="@groupInstancePath" Items="@group.Items" LocaleChain="@LocaleChain"
                                          Path="@groupPath" Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
                 </fieldset>
                 break;
             case SchemaFormCollectionItem collection:
+                var collectionInstancePath = InstancePath.Append<object>(collection.Key).ToArray();
                 <HarborlineSchemaCollection @key="collection.Key" Action="@Action"
                                           Disabled="@Disabled" Item="@collection"
-                                          FieldFocused="@FieldFocused"
+                                          FieldFocused="@FieldFocused" InstancePath="@collectionInstancePath"
                                           LocaleChain="@LocaleChain" ParentPath="@Path" Registry="@Registry"
                                           SetValue="@SetValue" Strings="@Strings" />
                 break;
@@ -65,6 +69,7 @@
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<SchemaFormItem> Items { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<object> Path { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<object> InstancePath { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<string> LocaleChain { get; set; } = [];
     [Parameter, EditorRequired] public SchemaFormStrings Strings { get; set; } = new();
     [Parameter, EditorRequired] public SchemaFormControlRegistry Registry { get; set; } = default!;
