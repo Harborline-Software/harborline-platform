@@ -4,7 +4,7 @@
     @if (ScenarioId == "schema-form.domain-editors")
     {
       <div style="min-width: 0; width: 100%">
-        <HarborlineSchemaForm InitialValues="DomainValues" OnValuesChange="DomainChanged" OnSubmit="DomainSubmit"
+        <HarborlineSchemaForm InitialValues="DomainValues" ValuesChanged="LogValuesChanged" OnValuesChange="DomainChanged" OnSubmit="DomainSubmit"
                             Strings="EnglishStrings" View="DomainView" />
         <section aria-label="Selected candidate" style="overflow-wrap: anywhere">
           <h3>Selected candidate</h3>
@@ -72,10 +72,14 @@
   public sealed record SchemaValuesAction(IReadOnlyDictionary<string, object?> Values);
   private Task LogValues(IReadOnlyDictionary<string, object?> values) =>
       OnValuesChange.InvokeAsync(new SchemaValuesAction(values));
+  private Task LogValuesChanged(IReadOnlyDictionary<string, object?> values) =>
+      ValuesChanged.InvokeAsync(new SchemaValuesAction(values));
 
     [Parameter] public EventCallback<SchemaFormAction> OnBlockAction { get; set; }
 
     [Parameter] public EventCallback<SchemaValuesAction> OnValuesChange { get; set; }
+    [Parameter] public EventCallback<SchemaValuesAction> ValuesChanged { get; set; }
+    [Parameter] public EventCallback<SchemaValuesAction> OnSubmit { get; set; }
 
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "schema-form.controls-structure";
 
@@ -178,14 +182,15 @@
     return LogValues(values);
   }
 
-  private ValueTask<SchemaFormValidationResult?> DomainSubmit(IReadOnlyDictionary<string, object?> values)
+  private async ValueTask<SchemaFormValidationResult?> DomainSubmit(IReadOnlyDictionary<string, object?> values)
   {
     var isValid = values.GetValueOrDefault("record") is string { Length: > 0 };
     domainSaveStatus = isValid ? "Saved selected candidate." : "Choose a record before saving.";
+    await OnSubmit.InvokeAsync(new SchemaValuesAction(values));
     StateHasChanged();
-    return ValueTask.FromResult<SchemaFormValidationResult?>(isValid
+    return isValid
       ? SchemaFormValidationResult.Valid
-      : new(false, [new("/record", "Choose a record before saving.")]));
+      : new(false, [new("/record", "Choose a record before saving.")]);
   }
 
   private static readonly SchemaFormView ControlsView = new()
