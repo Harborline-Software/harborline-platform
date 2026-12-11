@@ -5,12 +5,18 @@
     </header>
     <div class="hl-gallery-stage">
         <HarborlineSchemaForm View="View" InitialValues="InitialValues" OnSubmit="IgnoreSubmit"
-                              RecordCreateCapabilities="Capabilities" OnRecordCreate="OnRecordCreate" />
+                              RecordCreateCapabilities="Capabilities" OnRecordCreate="HandleRecordCreate" />
     </div>
 </section>
 
 @code {
     [Parameter] public EventCallback<RecordCreateRequest> OnRecordCreate { get; set; }
+
+    private async Task<RecordCreateOutcome> HandleRecordCreate(RecordCreateRequest request)
+    {
+        await OnRecordCreate.InvokeAsync(request);
+        return RecordCreateOutcome.Cancelled;
+    }
 
     private static readonly SchemaFormView View = new()
     {
