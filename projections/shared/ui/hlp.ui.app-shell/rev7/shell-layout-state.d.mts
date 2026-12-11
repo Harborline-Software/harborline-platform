@@ -85,3 +85,12 @@ export function resolveRev7ShellGeometry(input: Rev7ShellGeometryInput): Rev7She
 export function setRev7PaneSize(pane: Rev7ResizablePane, size: number, railLabels?: boolean): Rev7PaneResize | null
 export function resetRev7PaneSize(pane: Rev7ResizablePane): Rev7PaneResize
 export function keyRev7PaneSize(pane: Rev7ResizablePane, input: Rev7PaneResizeKey): Rev7PaneResize | null
+
+export function resolveRev7EndDock(
+  openPanels: readonly { readonly id: string; readonly minHeight: number }[],
+  availableHeight: number,
+): { panels: string[]; equalShares: number[]; scrolls: boolean }[]
+
+export function resolveRev7EndDockWidth(
+  panelCount: number, primaryWidth?: number,
+): { primary: number; width: number; extra: number }

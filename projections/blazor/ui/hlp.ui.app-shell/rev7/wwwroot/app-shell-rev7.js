@@ -1,3 +1,5 @@
+export { syncEndDockColumns } from './app-shell-rev7-dock.js'
+
 // The browser side of the rev7 pane resize handle (AppShellRev7Split.razor). Blazor cannot capture the pointer, and its
 // :preventDefault directive is a render-time flag that cannot vary per key, so both happen here, where the React
 // AppShellRev7 PaneSplit does them inline. Bare keys only: a Mod chord belongs to the shell.
@@ -31,8 +33,36 @@ export function splitStart(element, pane) {
   return [getComputedStyle(element).direction === 'rtl' ? -1 : 1, (pane === 'bottom-panel' ? box?.height : box?.width) || 0]
 }
 
+// Keep shortcut capture on this frame; Blazor's delegated keyboard events cannot selectively prevent browser defaults.
+export function attachShellShortcuts(element, receiver, controls) {
+  let owned = new WeakSet(controls.filter(Boolean))
+  const key = event => {
+    const path = event.composedPath()
+    const target = path[0]
+    if (event.defaultPrevented || !owned.has(target) || target.getRootNode().activeElement !== target ||
+      path.find(node => node.matches?.('[data-shell-id][data-revision="7"]')) !== element ||
+      !(event.ctrlKey || event.metaKey) || event.shiftKey || event.repeat || event.isComposing) return
+    const editable = target.closest('[contenteditable]')
+    if (target.closest('input, textarea, select, [role="textbox"]') ||
+      (editable && editable.getAttribute('contenteditable')?.toLowerCase() !== 'false')) return
+    // Capture the ID from this rendered frame before crossing the asynchronous .NET boundary.
+    const dock = event.altKey && event.code === 'KeyB' && element.dataset.endDockShortcut === 'true'
+    const workspaceId = !event.altKey && /^[1-9]$/.test(event.key)
+      ? element.getAttribute(`data-workspace-shortcut-${event.key}`) : null
+    if (!dock && workspaceId === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    void receiver.invokeMethodAsync('RouteShellShortcut', workspaceId)
+  }
+  element.addEventListener('keydown', key)
+  return {
+    setControls(next) { owned = new WeakSet(next.filter(Boolean)) },
+    dispose() { element.removeEventListener('keydown', key) },
+  }
+}
+
 // The frame may be mounted in a narrow host even when the viewport is wide.
-export function observeShell(element, receiver) {
+export function observeShell(element, receiver, controls) {
   const observer = new ResizeObserver(([entry]) => {
     if (!element.isConnected || !entry) return
     const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
@@ -51,5 +81,17 @@ export function observeShell(element, receiver) {
     void receiver.invokeMethodAsync('SetFrameWidth', width, focusedPane)
   })
   observer.observe(element, { box: 'border-box' })
-  return { dispose() { observer.disconnect() } }
+  const keys = attachShellShortcuts(element, receiver, controls)
+  return { setControls: keys.setControls, dispose() { observer.disconnect(); keys.dispose() } }
+}
+
+
+// Move lost focus only after the host removes a panel. Never take focus back from another control or nested shell.
+export function focusAfterDockClose(element) {
+  const doc = element.ownerDocument
+  if (doc.activeElement && doc.activeElement !== doc.body) return
+  const owned = [...element.querySelectorAll('[data-end-dock-close], main[data-pane="main"]')]
+    .filter(node => node.closest('[data-shell-id][data-revision="7"]') === element)
+  const target = owned.find(node => node.hasAttribute('data-end-dock-close')) ?? owned[0]
+  target?.focus({ preventScroll: true })
 }
