@@ -81,7 +81,7 @@ function RailFixture({ scenarioId, compact = false }: { scenarioId: ScenarioId; 
   const layers = useLayers(fixtureLenses, scenarioId === 'layers-rail.provenance' ? null : 'layout')
   const pseudo = scenarioId === 'layers-rail.locale-pseudo'
   const arabic = scenarioId === 'layers-rail.locale-ar'
-  const model = useMemo(() => ({ nodes: fixtureNodes, selectedId, select: setSelectedId }), [fixtureNodes, selectedId])
+  const model = useMemo(() => ({ nodes: fixtureNodes, selectedId, select: withAction('LayersRail.model.select', setSelectedId) }), [fixtureNodes, selectedId])
   const provenance = useMemo(() => ({ resolve: (id: string) => id === 'pose'
     ? { source: 'unknown' as const, chain: [], overridden: false, locked: true, resolved: false }
     : { source: 'tenant' as const, chain: ['base' as const, 'tenant' as const], overridden: true, locked: false, resolved: true } }), [])
@@ -91,7 +91,11 @@ function RailFixture({ scenarioId, compact = false }: { scenarioId: ScenarioId; 
   return <LayersRail
     model={model}
     lenses={fixtureLenses}
-    layers={layers}
+    layers={{
+      ...layers,
+      setActive: withAction('LayersRail.layers.setActive', layers.setActive),
+      toggleEnabled: withAction('LayersRail.layers.toggleEnabled', layers.toggleEnabled),
+    }}
     provenance={provenance}
     labels={labels}
     compact={compact}

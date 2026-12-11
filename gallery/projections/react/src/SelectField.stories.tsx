@@ -51,7 +51,16 @@ function SelectFixture({ scenarioId, size = 'md', disabled = false, error = fals
   const multiple = scenarioId === 'select-field.multiple' || scenarioId === 'select-field.multiple-search'
   const searchable = scenarioId === 'select-field.search' || scenarioId === 'select-field.multiple-search'
   if (multiple) return <SelectField onOpenChange={action('SelectField.onOpenChange')} multiple searchable={searchable} name="extended-status" accessibleName="Structure status" value={values} onValueChange={withAction('SelectField.onValueChange', setValues)} options={extendedOptions} />
-  if (searchable) return <SelectField onOpenChange={action('SelectField.onOpenChange')} searchable name="extended-status" accessibleName="Structure status" value={value} onValueChange={withAction('SelectField.onValueChange', setValue)} options={extendedOptions} />
+  if (searchable) return <SelectField
+    searchable
+    name="extended-status"
+    accessibleName="Structure status"
+    value={value}
+    options={extendedOptions}
+    onOpenChange={action('SelectField.onOpenChange')}
+    onValueChange={withAction('SelectField.onValueChange', setValue)}
+    trailingAction={{ label: query => `Request status "${query}"`, invoke: action('SelectField.trailingAction.invoke') }}
+  />
   const options = arabic
     ? [{ value: 'active', label: 'نشط' }, { value: 'pending', label: 'في انتظار المراجعة' }, { value: 'archived', label: 'مؤرشف' }]
     : pseudo
