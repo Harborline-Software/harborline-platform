@@ -19,7 +19,9 @@ async function property(node: Locator, key: string) {
   await expect(node).toHaveCount(1)
   if (await node.getAttribute('aria-expanded') !== 'true') await node.locator(':scope > div').click()
   await expect(node).toHaveAttribute('aria-expanded', 'true')
-  return node.locator(':scope > [role="group"] > [role="treeitem"]').filter({ hasText: new RegExp('^\\s*' + key + ':') })
+  const ownName = node.page().locator(':scope > div > span:last-child > span:first-child')
+    .and(node.page().getByText(key, { exact: true }))
+  return node.locator(':scope > [role="group"] > [role="treeitem"]').filter({ has: ownName })
 }
 
 test('React Document Authoring Screen emits the edited template and its local generation', async ({ page }) => {
