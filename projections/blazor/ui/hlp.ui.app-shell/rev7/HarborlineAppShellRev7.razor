@@ -114,6 +114,7 @@
                     <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EffectiveEndPanelOverlay ? "true" : null)">
                         @if (OpenEndPanels is { } panels)
                         {
+                            <div @ref="endDockColumnSource" hidden><div><slot></slot></div></div>
                             <div @ref="endDock" class="hl-app-shell__end-dock" style="@FormattableString.Invariant($"--hl-end-dock-primary-size:{DockWidth!.Value.Primary}px")">
                                 @for (var i = 0; i < panels.Count; i++)
                                 {
@@ -243,7 +244,7 @@
     /// <summary>The main region, for focus moves.</summary>
     public ElementReference MainElement { get; private set; }
 
-    private ElementReference root, endDock;
+    private ElementReference root, endDock, endDockColumnSource;
     private (ElementReference Dock, int Columns)? installedDock;
     private ElementReference startSidebarTrigger, startSidebarElement, endSidebarTrigger, endSidebarElement;
     // Only refs captured from our native buttons can own a shortcut. Slotted content cannot opt itself in.
@@ -330,7 +331,7 @@
         else if (module is not null && (installedDock is not { } prior || !prior.Dock.Equals(endDock) || prior.Columns != columns))
         {
             installedDock = (endDock, columns);
-            await module.InvokeVoidAsync("syncEndDockColumns", endDock);
+            await module.InvokeVoidAsync("syncEndDockColumns", endDock, endDockColumnSource);
         }
 
         if (observer is not null)
