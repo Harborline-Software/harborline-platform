@@ -753,5 +753,125 @@
         "size": 220
       }
     }
-  ]
+  ],
+  "endDock": {
+    "widthCases": [
+      { "openPanelCount": 1, "width": 480, "primary": 480, "extra": 0 },
+      { "openPanelCount": 2, "width": 480, "primary": 480, "extra": 0 },
+      { "openPanelCount": 3, "width": 781, "primary": 480, "extra": 301 },
+      { "openPanelCount": 3, "primaryPreference": 360, "width": 661, "primary": 360, "extra": 301 },
+      { "openPanelCount": 5, "width": 900, "primary": 480, "extra": 602 }
+    ],
+    "oracle": "DES-0008 Right dock rules and T-1306/rev7-shell-controls: full height, then evenly split, then open a second pane; scroll when minima exceed the available height.",
+    "declaredPanels": [
+      {
+        "id": "a",
+        "heading": "Panel A",
+        "minHeight": 300
+      },
+      {
+        "id": "b",
+        "heading": "Panel B",
+        "minHeight": 260
+      },
+      {
+        "id": "c",
+        "heading": "Panel C",
+        "minHeight": 220
+      }
+    ],
+    "cases": [
+      {
+        "id": "first-panel-takes-the-full-height",
+        "availableHeight": 800,
+        "openedInOrder": [
+          "a"
+        ],
+        "expectedPanes": [
+          {
+            "panels": [
+              "a"
+            ],
+            "equalShares": [
+              1
+            ],
+            "scrolls": false
+          }
+        ]
+      },
+      {
+        "id": "second-panel-splits-the-first-pane-evenly",
+        "availableHeight": 800,
+        "openedInOrder": [
+          "a",
+          "b"
+        ],
+        "expectedPanes": [
+          {
+            "panels": [
+              "a",
+              "b"
+            ],
+            "equalShares": [
+              1,
+              1
+            ],
+            "scrolls": false
+          }
+        ]
+      },
+      {
+        "id": "third-panel-adds-a-pane-without-eviction",
+        "availableHeight": 800,
+        "openedInOrder": [
+          "a",
+          "b",
+          "c"
+        ],
+        "expectedPanes": [
+          {
+            "panels": [
+              "a",
+              "b"
+            ],
+            "equalShares": [
+              1,
+              1
+            ],
+            "scrolls": false
+          },
+          {
+            "panels": [
+              "c"
+            ],
+            "equalShares": [
+              1
+            ],
+            "scrolls": false
+          }
+        ]
+      },
+      {
+        "id": "insufficient-height-scrolls-the-pane-without-eviction",
+        "availableHeight": 500,
+        "openedInOrder": [
+          "a",
+          "b"
+        ],
+        "expectedPanes": [
+          {
+            "panels": [
+              "a",
+              "b"
+            ],
+            "equalShares": [
+              1,
+              1
+            ],
+            "scrolls": true
+          }
+        ]
+      }
+    ]
+  }
 }
