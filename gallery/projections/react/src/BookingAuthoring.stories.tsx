@@ -1,6 +1,8 @@
+import { useState } from 'react'
+import { withAction } from './gallery-actions'
 import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { BookingAuthoringEditor, type BookingCatalogue, type BookingDiagnosticSet, type BookingDraft } from '@harborline-software/ui-react'
+import { BookingAuthoringEditor, BookingAuthoringScreen, type BookingDraftChange, type BookingCatalogue, type BookingDiagnosticSet, type BookingDraft } from '@harborline-software/ui-react'
 
 type ScenarioId = 'booking-authoring.resource' | 'booking-authoring.refusals'
 // Copies of conformance/hlp.ui.booking-authoring/fixtures.yaml (catalogue, the Resource case's expected body and the refusals case),
@@ -24,3 +26,15 @@ export default meta
 type Story = StoryObj<typeof meta>
 export const PooledResource: Story = { name: 'Pooled Resource', args: { scenarioId: 'booking-authoring.resource' } }
 export const RefusalsByField: Story = { name: 'Refusals by field', args: { scenarioId: 'booking-authoring.refusals' } }
+
+function ResourceScreen() {
+  const [value, setValue] = useState(resource)
+  return <BookingAuthoringScreen
+    shell={{ render: body => <section aria-label="Training room booking">{body}</section> }}
+    value={value}
+    catalogue={catalogue}
+    onDraftChange={withAction('BookingAuthoringScreen.onDraftChange', (change: BookingDraftChange) => setValue(change.draft))}
+  />
+}
+
+export const PooledResourceScreen: Story = { args: { scenarioId: 'booking-authoring.resource' }, render: () => <ResourceScreen /> }
