@@ -134,9 +134,11 @@
   display: grid;
   grid-template-columns: minmax(min(100%, var(--hl-end-dock-primary-size, 480px)), 1fr);
   grid-auto-columns: minmax(min(100%, 301px), 1fr);
-  grid-template-rows: minmax(min-content, 1fr) minmax(min-content, 1fr);
+  grid-auto-flow: var(--hl-end-dock-flow, row);
+  grid-template-rows: var(--hl-end-dock-rows, minmax(min-content, 1fr) minmax(min-content, 1fr));
   min-block-size: 0;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: var(--hl-end-dock-overflow-y, auto);
 }
 /* Once native slots are attached, each column sizes and scrolls its own two panels. */
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-dock[data-end-dock-columns] {

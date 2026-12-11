@@ -441,6 +441,15 @@ function EndDock({ panels, primaryWidth, onClose, shortcutControl }: {
       <div ref={dock} className="hl-app-shell__end-dock" style={{
         '--hl-end-dock-primary-size': `${primaryWidth}px`,
       } as CSSProperties}>
+        {typeof document === 'undefined' ? (
+          // The response parser moves this chrome into the shadow root before React hydrates the light DOM.
+          <template {...{ shadowrootmode: 'open' }}>
+            <style>{':host{--hl-end-dock-flow:column;--hl-end-dock-rows:minmax(0,1fr);--hl-end-dock-overflow-y:hidden}'}</style>
+            {stacks.map((_, index) => (
+              <div key={index} part="column"><slot name={`end-column-${index + 1}`} /></div>
+            ))}
+          </template>
+        ) : null}
         {stacks.flatMap((stack, col) => stack.panels.map((id, row) => {
           const panel = byId.get(id)!
           // Only placement changes when a close regroups panels. The keyed editor itself stays mounted.

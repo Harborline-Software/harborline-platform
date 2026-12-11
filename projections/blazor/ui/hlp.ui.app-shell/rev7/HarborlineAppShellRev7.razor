@@ -116,6 +116,16 @@
                         {
                             <div @ref="endDockColumnSource" hidden><div><slot></slot></div></div>
                             <div @ref="endDock" class="hl-app-shell__end-dock" style="@FormattableString.Invariant($"--hl-end-dock-primary-size:{DockWidth!.Value.Primary}px")">
+                                @if (!RendererInfo.IsInteractive)
+                                {
+                                    <template shadowrootmode="open">
+                                        <style>:host{--hl-end-dock-flow:column;--hl-end-dock-rows:minmax(0,1fr);--hl-end-dock-overflow-y:hidden}</style>
+                                        @for (var column = 1; column <= (panels.Count + 1) / 2; column++)
+                                        {
+                                            <div part="column"><slot name="@($"end-column-{column}")"></slot></div>
+                                        }
+                                    </template>
+                                }
                                 @for (var i = 0; i < panels.Count; i++)
                                 {
                                     var panel = panels[i];
