@@ -115,7 +115,7 @@ test('React Data Grid emits one onListStateChange for the clicked fixture row', 
   await expect(fields).toHaveCount(3)
   await expect(fields.getByText('selectedRowId: "asset-0-2"', { exact: true })).toBeVisible()
   await expect(fields.getByText('scrollTop: 0', { exact: true })).toBeVisible()
-  const widths = await properties(fields.filter({ hasText: /^columnWidths:/ }))
+  const widths = await properties(fields.and(page.getByRole('treeitem', { name: /^\s*(?:[▶▼]\s*)?columnWidths:\s*Object\s*$/ })))
   const equalShare = (await grid.evaluate(element => element.clientWidth)) / 3
   await expect(widths).toHaveCount(3)
   for (const column of ['structure', 'area', 'inspection']) {
