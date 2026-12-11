@@ -19,12 +19,14 @@ async function expectCall(calls: Locator, payload: string) {
   await expect(calls.getByText(payload, { exact: true })).toHaveCount(1)
 }
 
-async function expectEmptyArgs(calls: Locator, inspectorText: RegExp) {
+async function expectEmptyArgs(calls: Locator, name: string) {
   await expect(calls).toHaveCount(1)
   const entry = calls.locator(':scope > [role="treeitem"]')
   await expect(entry).toHaveCount(1)
-  await expect(entry).toHaveText(inspectorText)
-  await expect(entry.locator(':scope > [role="group"]')).toHaveCount(0)
+  const properties = entry.locator(':scope > [role="group"] > [role="treeitem"]')
+  await expect(properties).toHaveCount(2)
+  await expect(properties.getByText('args: undefined', { exact: true })).toHaveCount(1)
+  await expect(properties.getByText(`name: "${name}"`, { exact: true })).toHaveCount(1)
 }
 
 test('React Chip logs selection and the separate removal request', async ({ page }) => {
@@ -47,7 +49,7 @@ test('React Chip logs selection and the separate removal request', async ({ page
   await expect(chip).toHaveAttribute('aria-pressed', 'true')
   await expect(tab).toHaveText('Actions2')
   await expectCall(selections, 'true')
-  await expectEmptyArgs(removals, /^Chip\.onRemove\s*:\s*\[\s*\]$/)
+  await expectEmptyArgs(removals, 'Chip.onRemove')
 })
 
 test('React Input logs the controlled structure name once', async ({ page }) => {
@@ -86,7 +88,7 @@ test('React Numeric Text Box logs focus, one numeric commit, and blur', async ({
   await expect(input).toBeFocused()
   await expect(input).toHaveValue('1234.5')
   await expect(tab).toHaveText('Actions1')
-  await expectEmptyArgs(focus, /^NumericTextBox\.onFocus\s*:\s*\[\s*\]$/)
+  await expectEmptyArgs(focus, 'NumericTextBox.onFocus')
   await input.fill('87.25')
   await expect(input).toHaveValue('87.25')
   await expect(change).toHaveCount(0)
@@ -104,9 +106,9 @@ test('React Numeric Text Box logs focus, one numeric commit, and blur', async ({
   await expect(input).toHaveValue('$87.25')
   await expect(frame.getByText('Requests: 87.25', { exact: true })).toBeVisible()
   await expect(tab).toHaveText('Actions3')
-  await expectEmptyArgs(focus, /^NumericTextBox\.onFocus\s*:\s*\[\s*\]$/)
+  await expectEmptyArgs(focus, 'NumericTextBox.onFocus')
   await expectCall(change, '87.25')
-  await expectEmptyArgs(blur, /^NumericTextBox\.onBlur\s*:\s*\[\s*\]$/)
+  await expectEmptyArgs(blur, 'NumericTextBox.onBlur')
 })
 
 test('React Radio Group logs one change and one reselect', async ({ page }) => {
