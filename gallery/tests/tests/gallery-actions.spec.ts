@@ -58,6 +58,7 @@ test('React logs the Accordion public selection exactly once', async ({ page }) 
   await details.press('Enter')
   await expect(details).toHaveAttribute('aria-expanded', 'true')
   await expect(a.panel.getByText('Accordion.onValueChange', { exact: true })).toHaveCount(1)
+  await expect(a.panel.getByText('["details"]', { exact: true })).toBeVisible()
   await expect(a.tab).toHaveText('Actions1')
 })
 
@@ -88,6 +89,22 @@ async function clickEvenIfInert(page: Page, target: Locator) {
   const box = await target.boundingBox()
   if (!box) throw new Error('Expected the example control to have a bounding box')
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+}
+
+async function expectSingleCallback(page: Page, action: Awaited<ReturnType<typeof openActions>>, name: string, payload: string) {
+  const event = page.getByText(name, { exact: true })
+  if (action.react) {
+    const tree = action.panel.getByRole('tree').filter({ has: event })
+    await expect(tree).toHaveCount(1)
+    await expect(tree.getByText(payload, { exact: true }).first()).toBeVisible()
+    // Storybook puts its repeated-call counter beside the inspector container.
+    await expect(tree.locator('../..').getByText(/^\d+$/)).toHaveCount(0)
+  } else {
+    const row = action.panel.locator('.actions-panel-scroll-window > .action-log-line').filter({ has: event })
+    await expect(row).toHaveCount(1)
+    await expect(row.locator('.action-value').first()).toHaveText(payload)
+    await expect(row.locator('.action-repeat')).toHaveCount(0)
+  }
 }
 
 // Native panels receive callbacks asynchronously from their preview frames.
@@ -132,6 +149,62 @@ for (const host of ['React', 'Blazor'] as const) {
     await button.press('Enter')
     await expect(a.panel.getByText(event, { exact: true })).toHaveCount(1)
     await assertLogCount(a, 1)
+  })
+
+  test(host + ' Switch logs true then false and ignores the disabled large switch', async ({ page }) => {
+    const a = await openActions(page, host, 'platform-switch--controlled-state-and-stable-naming')
+    const small = a.frame.locator('#inspection-alerts-sm')
+    const large = a.frame.locator('#inspection-alerts-lg')
+    const event = a.react ? 'Switch.onCheckedChange' : 'CheckedChanged'
+
+    await expect(large).toBeDisabled()
+    await assertLogCount(a, 0)
+    await large.scrollIntoViewIfNeeded()
+    await clickEvenIfInert(page, large)
+    await expectNoAction(a.panel, event)
+    await assertLogCount(a, 0)
+
+    await expect(small).toBeEnabled()
+    await expect(small).not.toBeChecked()
+    for (const checked of [true, false]) {
+      await small.click()
+      await expect(small).toBeChecked({ checked })
+      const count = checked ? 1 : 2
+      await assertLogCount(a, count)
+      await expect(a.panel.getByText(event, { exact: true })).toHaveCount(count)
+      await expect(a.panel.getByText(String(checked), { exact: true })).toBeVisible()
+    }
+  })
+
+  test(host + ' Tabs logs selecting tasks and closing the unselected meeting tab', async ({ page }) => {
+    const story = host === 'React' ? 'platform-tabs--strip' : 'platform-tabs--end-panel-strip'
+    const a = await openActions(page, host, story)
+    const tasks = a.frame.getByRole('tab', { name: 'Tasks', exact: true })
+    const meeting = a.frame.getByRole('tab', { name: 'Meeting notes', exact: true })
+    const selection = a.react ? 'Tabs.onValueChange' : 'ValueChanged'
+    await assertLogCount(a, 0)
+    await tasks.click()
+    await expect(tasks).toHaveAttribute('aria-selected', 'true')
+    await assertLogCount(a, 1)
+    await expectSingleCallback(page, a, selection, '"tasks"')
+
+    await expect(meeting).toHaveAttribute('aria-selected', 'false')
+    await a.frame.getByRole('button', { name: 'Close Meeting notes', exact: true }).click()
+    await assertLogCount(a, 2)
+    await expectSingleCallback(page, a, a.react ? 'Tabs.onClose' : 'OnClose', '"meeting"')
+    await expectSingleCallback(page, a, selection, '"tasks"')
+  })
+
+  test(host + ' Data Grid logs activation of asset-0-1', async ({ page }) => {
+    const story = host === 'React' ? 'platform-data-grid--app-grid-dump' : 'platform-data-grid--harborline-grid-dump'
+    const a = await openActions(page, host, story)
+    const name = a.react ? 'DataGrid.onRowActivate' : 'OnRowActivate'
+    const grid = a.frame.getByRole('grid', { name: 'Asset inventory', exact: true })
+    const cell = grid.locator('[data-row-id="asset-0-1"]').getByRole('gridcell').first()
+    await expect(cell).toBeVisible()
+    await expect(a.panel.getByText(name, { exact: true })).toHaveCount(0)
+    await cell.press('Enter')
+    await expectSingleCallback(page, a, name, a.react ? '{rowId: "asset-0-1"}' : '{RowId:"asset-0-1"}')
   })
 
   test(host + ' Activity Log exposes the bounded disclosure callback', async ({ page }) => {
