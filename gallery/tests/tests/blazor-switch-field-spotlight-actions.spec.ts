@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openActions(page: Page, story: string) {
@@ -17,6 +19,7 @@ test('Blazor Switch Field logs one controlled publication change', async ({ page
   const toggle = frame.getByRole('switch', { name: 'Published', exact: true })
   const formValue = frame.locator('input[type="hidden"][name="published"]')
 
+  await expectStoryMounted(toggle)
   await expect(toggle).toBeChecked()
   await expect(formValue).toHaveValue('on')
   await expect(frame.getByText('On', { exact: true })).toBeVisible()
@@ -34,6 +37,7 @@ test('Blazor Switch Field logs one controlled publication change', async ({ page
 test('Blazor Spotlight logs selecting a result and closing the palette', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'platform-spotlight--ranked-results')
   const dialog = frame.getByRole('dialog', { name: 'Search structures', exact: true })
+  await expectStoryMounted(dialog)
   await expect(dialog).toBeVisible()
   await dialog.getByRole('option', { name: /^Pump House\b/ }).click()
   await expect(dialog).toBeHidden()

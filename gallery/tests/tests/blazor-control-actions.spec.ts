@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openActions(page: Page, story: string) {
@@ -29,6 +31,7 @@ test('Blazor Select Field logs the trailing request and retains the selected val
   const trailing = namedAction(page, rows, 'TrailingAction')
   const open = namedAction(page, rows, 'OpenChanged')
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('Active')
   await input.focus()
   await expect(input).toHaveAttribute('aria-expanded', 'true')
@@ -51,6 +54,7 @@ test('Blazor View Runtime logs the action declared in the view plan', async ({ p
   const { frame, rows } = await openActions(page, 'actions-view-runtime--grid-definition-with-a-review-action')
   const actions = frame.getByRole('group', { name: 'View results', exact: true })
 
+  await expectStoryMounted(actions.getByRole('button', { name: 'Request asset review', exact: true }))
   await actions.getByRole('button', { name: 'Request asset review', exact: true }).click()
   await expectAction(rows, 'OnAction', '"request-asset-review"')
 })
@@ -59,6 +63,7 @@ test('Blazor View Runtime logs the activated view row ID', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'actions-view-runtime--grid-definition-with-a-review-action')
   const grid = frame.getByRole('grid', { name: 'View results', exact: true })
 
+  await expectStoryMounted(grid.getByRole('gridcell', { name: 'Pier', exact: true }))
   await grid.getByRole('gridcell', { name: 'Pier', exact: true }).press('Enter')
   await expectAction(rows, 'OnRowActivate', '"a1"')
 })
@@ -67,6 +72,7 @@ test('Blazor Collapsible logs closing the disclosure', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'platform-collapsible--defaults-and-relationships')
   const trigger = frame.getByRole('button', { name: 'Application settings', exact: true })
 
+  await expectStoryMounted(trigger)
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await trigger.press('Enter')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')

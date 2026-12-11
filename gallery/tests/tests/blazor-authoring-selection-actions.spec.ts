@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 const documentDraftStory = 'platform-document-authoring--template-draft'
 const boundScheduleStory = 'platform-scheduling-authoring--bound-solver-and-module'
@@ -45,6 +47,7 @@ test('Blazor Booking authoring logs the edited resource draft', async ({ page })
   const form = frame.getByRole('form', { name: 'Booking definition draft', exact: true })
   const name = form.getByRole('textbox', { name: 'Name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('Training room')
   await name.fill('Training room east')
   await name.press('Tab')
@@ -68,6 +71,7 @@ test('Blazor Document authoring logs the edited template name', async ({ page })
   const { frame, rows } = await openActions(page, documentDraftStory)
   const name = frame.getByRole('textbox', { name: 'Template name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('template.invoice')
   await name.fill('template.inspection')
   await expect(name).toHaveValue('template.inspection')
@@ -83,6 +87,7 @@ test('Blazor Document authoring logs the sample preview request and renders its 
   const { frame, rows } = await openActions(page, documentDraftStory)
   const form = frame.getByRole('form', { name: 'Document template draft', exact: true })
 
+  await expectStoryMounted(form.getByRole('combobox', { name: 'Preview source', exact: true }))
   await expect(form.getByRole('combobox', { name: 'Preview source', exact: true })).toHaveValue('sample')
   await form.getByRole('combobox', { name: 'Preview target', exact: true }).selectOption({ label: 'Example invoice (sample)' })
   await expect(rows).toHaveCount(0)
@@ -128,6 +133,7 @@ test('Blazor Scheduling authoring logs the edited schedule and retained solver',
   const { frame, rows } = await openActions(page, boundScheduleStory)
   const name = frame.getByRole('textbox', { name: 'Schedule name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('Inspection')
   await name.fill('Inspection follow-up')
   await name.press('Tab')
@@ -145,6 +151,7 @@ test('Blazor Scheduling authoring logs the request for an empty draft', async ({
   const { frame, rows } = await openActions(page, boundScheduleStory)
   const name = frame.getByRole('textbox', { name: 'Schedule name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('Inspection')
   await frame.getByRole('button', { name: 'Create Schedule', exact: true }).click()
   await expect(name).toHaveValue('')
@@ -155,6 +162,7 @@ test('Blazor Scheduling authoring logs the request for an empty draft', async ({
 test('Blazor Radio Group logs a new selection request', async ({ page }) => {
   const { frame, rows } = await openActions(page, radioStory)
   const group = frame.getByRole('radiogroup', { name: 'Billing cycle', exact: true })
+  await expectStoryMounted(group.getByRole('radio', { name: 'Quarterly', exact: true }))
   await expect(group.getByRole('radio', { name: 'Quarterly', exact: true })).toBeChecked()
 
   await group.getByRole('radio', { name: 'Monthly', exact: true }).click()
@@ -166,6 +174,7 @@ test('Blazor Radio Group logs activating the already selected option', async ({ 
   const { frame, rows } = await openActions(page, radioStory)
   const item = frame.getByRole('radiogroup', { name: 'Billing cycle', exact: true })
     .getByRole('radio', { name: 'Quarterly', exact: true })
+  await expectStoryMounted(item)
   await expect(item).toBeChecked()
 
   await item.click()

@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const reactBase = process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106'
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
@@ -82,6 +84,7 @@ test('Blazor Check Box logs named false and true calls and leaves the disabled e
   const toggle = defaults.frame.getByRole('checkbox', { name: 'Include record', exact: true })
   const changes = defaults.rows.filter({ has: page.locator('.action-name').getByText('CheckedChanged', { exact: true }) })
 
+  await expectStoryMounted(toggle)
   await expect(toggle).toBeChecked()
   await toggle.click()
   await expect(toggle).not.toBeChecked()
@@ -98,6 +101,7 @@ test('Blazor Check Box logs named false and true calls and leaves the disabled e
   await expect(defaults.rows.locator('.action-repeat')).toHaveCount(0)
 
   const states = await openBlazor(page, 'platform-check-box--states-and-sizes')
+  await expectStoryMounted(states.frame.getByRole('checkbox', { name: 'Disabled', exact: true }))
   await activateDisabled(page, states.frame.getByRole('checkbox', { name: 'Disabled', exact: true }))
   await expect(states.rows.first().waitFor({ state: 'attached', timeout: 500 })).rejects.toThrow(/Timeout/)
   await expect(states.rows).toHaveCount(0)

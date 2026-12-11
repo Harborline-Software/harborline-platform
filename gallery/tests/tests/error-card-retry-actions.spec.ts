@@ -1,5 +1,7 @@
 import { expect, test, type FrameLocator } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const story = '/?path=/story/platform-error-card--retry-action'
 
 async function retryOnce(frame: FrameLocator) {
@@ -24,6 +26,7 @@ test('Blazor Error Card logs one Retry callback on Enter', async ({ page }) => {
   await page.getByText('Action', { exact: true }).click()
   const rows = page.locator('.actions-panel-scroll-window > .action-log-line')
   await expect(rows).toHaveCount(0)
+  await expectStoryMounted(page.frameLocator('iframe[src*="iframe.html"]').getByRole('button', { name: 'Retry', exact: true }))
   await retryOnce(page.frameLocator('iframe[src*="iframe.html"]'))
   await expect(rows).toHaveCount(1)
   await expect(rows.locator('.action-name')).toHaveText('OnRetry')

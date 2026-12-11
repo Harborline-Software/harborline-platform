@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 const documentStory = 'actions-document-authoring--screen-template-draft'
 
@@ -45,6 +47,7 @@ test('Blazor Booking screen forwards the resource draft edit once', async ({ pag
   const form = frame.getByRole('form', { name: 'Booking definition draft', exact: true })
   const name = form.getByRole('textbox', { name: 'Name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('Training room')
   await name.fill('Training room west')
   await name.press('Tab')
@@ -64,6 +67,7 @@ test('Blazor Document screen forwards a template edit once', async ({ page }) =>
   const { frame, rows } = await openActions(page, documentStory)
   const name = frame.getByRole('textbox', { name: 'Template name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('template.invoice')
   await name.fill('template.harbor-invoice')
 
@@ -80,6 +84,7 @@ test('Blazor Document screen forwards the sample preview and renders the reply',
   const { frame, rows } = await openActions(page, documentStory)
   const form = frame.getByRole('form', { name: 'Document template draft', exact: true })
 
+  await expectStoryMounted(form.getByRole('combobox', { name: 'Preview source', exact: true }))
   await expect(form.getByRole('combobox', { name: 'Preview source', exact: true })).toHaveValue('sample')
   await form.getByRole('combobox', { name: 'Preview target', exact: true }).selectOption({ label: 'Example invoice (sample)' })
   await expect(rows).toHaveCount(0)
@@ -125,6 +130,7 @@ test('Blazor Report screen forwards creation and opens an empty draft', async ({
   const { frame, rows } = await openActions(page, 'actions-report-authoring--screen-from-empty')
   const create = frame.getByRole('button', { name: 'Create report', exact: true })
 
+  await expectStoryMounted(create)
   await create.click()
 
   await expect(create).toHaveCount(0)
@@ -144,6 +150,7 @@ test('Blazor Report screen forwards an edited report key once', async ({ page })
   const report = frame.getByRole('region', { name: 'Report authoring', exact: true })
   const key = report.getByRole('textbox', { name: 'Report key', exact: true })
 
+  await expectStoryMounted(key)
   await expect(key).toHaveValue('report-a')
   await key.fill('report-inspection')
   await key.press('Tab')
@@ -166,6 +173,7 @@ for (const [surface, story] of [
     const medium = frame.getByRole('combobox', { name: 'Layout medium', exact: true })
     const addRun = frame.getByRole('button', { name: 'Add page run', exact: true })
 
+    await expectStoryMounted(medium)
     await expect(medium).toHaveValue('screen')
     await expect(addRun).toHaveCount(0)
     await medium.selectOption('page')
@@ -183,6 +191,7 @@ test('Blazor Records editor logs the renamed type and preserves its revision', a
   const { frame, rows } = await openActions(page, 'platform-records-authoring--record-type-draft')
   const name = frame.getByRole('textbox', { name: 'Record type name', exact: true })
 
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('Inspection')
   await name.fill('Harbor inspection')
   await name.press('Tab')
@@ -202,6 +211,7 @@ test('Blazor View editor logs the grid density change once', async ({ page }) =>
   const { frame, rows } = await openActions(page, 'platform-view-authoring--inspection-grid')
   const density = frame.getByRole('combobox', { name: 'Density', exact: true })
 
+  await expectStoryMounted(density)
   await expect(density).toHaveValue('standard')
   await density.selectOption('compact')
 
@@ -219,6 +229,7 @@ test('Blazor Layout Runtime logs one submit request from the inspection plan', a
   const { frame, rows } = await openActions(page, 'platform-layout-runtime--inspection-submit-request')
   const layout = frame.locator('[data-fragmentainer="screen"]')
 
+  await expectStoryMounted(layout)
   await expect(layout).toHaveAttribute('data-definition-source', '{"definitionId":"inspection","definitionVersionId":"version-7"}')
   await expect(frame.getByRole('status')).toHaveCount(0)
   await layout.getByRole('button', { name: 'Submit', exact: true }).click()

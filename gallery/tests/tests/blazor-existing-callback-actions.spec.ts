@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openActions(page: Page, story: string) {
@@ -32,6 +34,7 @@ test('Blazor Layers Rail logs the selected canvas node once', async ({ page }) =
   const placement = frame.getByRole('treeitem', { name: 'Placement', exact: true })
   const pose = frame.getByRole('treeitem', { name: 'Photo pose', exact: true })
 
+  await expectStoryMounted(placement)
   await expect(placement).toHaveAttribute('aria-selected', 'true')
   await expect(pose).toHaveAttribute('aria-selected', 'false')
   await pose.press('Enter')
@@ -48,6 +51,7 @@ test('Blazor Toaster logs the Retry callback and leaves the toast visible', asyn
     .getByRole('status').filter({ hasText: 'Blueprint placement needs review' })
   const retry = toast.getByRole('button', { name: 'Retry', exact: true })
 
+  await expectStoryMounted(retry)
   await expect(toast.getByText('Bay 4, grid C-7', { exact: true })).toBeVisible()
   await retry.click()
 
@@ -61,6 +65,7 @@ test('Blazor User Menu logs Profile once and closes after activation', async ({ 
   const trigger = frame.getByRole('button', { name: 'Account for Ada Lovelace', exact: true })
   const menu = frame.getByRole('menu', { name: 'Account', exact: true })
 
+  await expectStoryMounted(trigger)
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
@@ -84,6 +89,7 @@ test('Blazor Guided Expression logs the declared reference selected by the shape
   const shape = frame.getByRole('combobox', { name: 'Rule expression shape', exact: true })
   const reference = frame.getByRole('combobox', { name: 'Rule reference', exact: true })
 
+  await expectStoryMounted(shape)
   await expect(shape).toHaveValue('Literal')
   await expect(reference).toHaveCount(0)
   await shape.selectOption({ label: 'Declared reference' })

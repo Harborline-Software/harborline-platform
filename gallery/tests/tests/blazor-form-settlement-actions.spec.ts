@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openActions(page: Page, story: string) {
@@ -25,6 +27,7 @@ test('Blazor Capture Surface awaits its Submit result and accepts the saved revi
   const note = form.getByRole('textbox', { name: 'Note', exact: true })
   const payload = '{Identity:"inspection-17",Revision:"7",Generation:1,Values:{note:"West pier"}}'
 
+  await expectStoryMounted(note)
   await expect(note).toHaveValue('North pier')
   await expect(surface).toHaveAttribute('data-generation', '0')
   await note.fill('West pier')
@@ -58,6 +61,7 @@ test('Blazor Schema Form logs the selected candidate once per public callback', 
   const selected = frame.getByRole('region', { name: 'Selected candidate', exact: true })
   const payload = '{Values:{readOnlyStatus:"Approved",record:"39999"}}'
 
+  await expectStoryMounted(record)
   await record.fill('3999')
   await expect(rows).toHaveCount(0)
   await frame.getByRole('option', { name: '39999', exact: true }).click()

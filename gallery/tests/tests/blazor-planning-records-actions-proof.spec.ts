@@ -89,6 +89,7 @@ test('Blazor Scheduler logs the updated handoff and closes the editor', async ({
   const handoff = scheduler.locator('[data-event-chip]').filter({ hasText: 'Inspection handoff' })
   const editor = frame.getByRole('dialog', { name: 'Edit event', exact: true })
 
+  await expectStoryMounted(handoff.getByRole('button'))
   await handoff.getByRole('button').click()
   const title = editor.getByRole('textbox', { name: 'Event title', exact: true })
   await expect(title).toHaveValue('Inspection handoff')
@@ -108,6 +109,7 @@ test('Blazor Scheduler logs one delete request for the handoff in agenda view', 
   const scheduler = frame.getByRole('region', { name: 'Agenda', exact: true })
   const handoff = scheduler.getByRole('listitem').filter({ hasText: 'Inspection handoff' })
 
+  await expectStoryMounted(scheduler.getByRole('button', { name: 'Agenda', exact: true }))
   await scheduler.getByRole('button', { name: 'Agenda', exact: true }).click()
   await expect(scheduler).toHaveAttribute('data-hl-view', 'agenda')
   await expect(rows).toHaveCount(1)
@@ -125,6 +127,7 @@ test('Blazor Date Field logs one native date string', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'platform-date-field--value-and-bounds')
   const issued = frame.getByLabel('Issue date', { exact: true })
 
+  await expectStoryMounted(issued)
   await expect(issued).toHaveValue('2026-08-09')
   await issued.fill('2026-08-13')
 
@@ -138,6 +141,7 @@ test('Blazor Date Time Field logs the wall-clock string without a timezone conve
   const { frame, rows } = await openActions(page, 'platform-date-time-field--local-time-and-constraints')
   const starts = frame.getByLabel('Start time', { exact: true })
 
+  await expectStoryMounted(starts)
   await expect(starts).toHaveValue('2026-08-09T14:30')
   await starts.fill('2026-08-09T14:45')
 
@@ -152,6 +156,7 @@ test('Blazor Gantt logs the requested week scale while the controlled chart stay
   const gantt = frame.getByRole('region', { name: 'Structure work schedule', exact: true })
   const zoom = gantt.getByRole('combobox', { name: 'Zoom', exact: true })
 
+  await expectStoryMounted(gantt)
   await expect(gantt).toHaveAttribute('data-zoom', 'day')
   await zoom.selectOption('week')
 
@@ -166,6 +171,7 @@ test('Blazor Window logs one minimize state transition', async ({ page }) => {
   const window = frame.getByRole('dialog', { name: 'Structure inspection', exact: true })
   const start = window.getByRole('button', { name: 'Start capture', exact: true })
 
+  await expectStoryMounted(window)
   await expect(window).toHaveAttribute('data-window-state', 'default')
   await expect(start).toBeVisible()
   await window.getByRole('button', { name: 'Minimize', exact: true }).click()
@@ -181,6 +187,7 @@ test('Blazor Window emits a parameterless close and is removed from the story', 
   const { frame, rows } = await openActions(page, windowStates)
   const window = frame.getByRole('dialog', { name: 'Structure inspection', exact: true })
 
+  await expectStoryMounted(window.getByRole('button', { name: 'Close', exact: true }))
   await window.getByRole('button', { name: 'Close', exact: true }).click()
 
   await expect(window).toHaveCount(0)
@@ -195,6 +202,7 @@ test('Blazor Window logs one keyboard movement with the new coordinates', async 
   const window = frame.getByRole('dialog', { name: 'Structure inspection', exact: true })
   const title = window.getByRole('group', { name: 'Move window', exact: true })
 
+  await expectStoryMounted(window)
   await expect(window).toHaveCSS('top', '120px')
   await expect(window).toHaveCSS('left', '120px')
   await title.press('ArrowRight')
@@ -210,6 +218,7 @@ test('Blazor Window logs one keyboard resize with the new dimensions', async ({ 
   const window = frame.getByRole('dialog', { name: 'Structure inspection', exact: true })
   const right = window.getByRole('separator', { name: 'Resize width from right edge', exact: true })
 
+  await expectStoryMounted(right)
   await expect(right).toHaveAttribute('aria-valuenow', '440')
   await right.press('ArrowRight')
 

@@ -35,6 +35,7 @@ async function fieldsOf(row: Locator) {
 test('Blazor Data Export Button requests the JSON format once and closes its menu', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-data-export-button--formats')
   const trigger = frame.getByRole('button', { name: 'Export data', exact: true })
+  await expectStoryMounted(trigger)
   await trigger.click()
   const menu = frame.getByRole('menu')
   const json = menu.getByRole('menuitem', { name: 'JSON (.json)', exact: true })
@@ -75,6 +76,7 @@ test('Blazor Layers Rail activates the Rules lens and publishes its enabled memb
   const { frame, rows } = await openStory(page, railStory)
   const rail = frame.getByRole('complementary', { name: 'Layers', exact: true })
   const rules = rail.getByRole('button', { name: 'Show Rules lens on the canvas', exact: true })
+  await expectStoryMounted(rules)
   await expect(rules).toHaveAttribute('aria-pressed', 'false')
   await expect(rows).toHaveCount(0)
   await rules.click()
@@ -105,6 +107,7 @@ test('Blazor Layers Rail requests insertion once and retains its fixture outline
 test('Blazor User Menu emits its gallery sign-out callback and restores trigger focus', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-user-menu--simple-menu-and-selection')
   const trigger = frame.getByRole('button', { name: 'Account for Ada Lovelace', exact: true })
+  await expectStoryMounted(trigger)
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(rows).toHaveCount(0)
   await trigger.click()
@@ -126,6 +129,7 @@ test('Blazor User Menu emits its gallery sign-out callback and restores trigger 
 test('Blazor Guarded Control reports arming and ordinary Escape recovery', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-guarded-control--arm-and-commit')
   const button = frame.getByRole('button', { name: 'Sign and save package', exact: true })
+  await expectStoryMounted(button)
   await expect(button).toHaveAttribute('data-guard-state', 'covered')
   await expect(rows).toHaveCount(0)
   await button.click()

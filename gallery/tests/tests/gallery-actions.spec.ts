@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { storyReadyTimeoutMs } from './navigation-resilience.ts'
+import { expectStoryMounted, storyReadyTimeoutMs } from './navigation-resilience.ts'
 
 const reactBase = process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106'
 
@@ -29,6 +29,7 @@ for (const activation of ['pointer', 'keyboard'] as const) {
     await page.getByText('Action', { exact: true }).click()
     const close = page.frameLocator('iframe[src*="iframe.html"]').getByRole('button', { name: 'Close notice' })
 
+    await expectStoryMounted(close)
     if (activation === 'pointer') await close.click()
     else await close.press('Enter')
 
@@ -44,6 +45,7 @@ test('Blazor logs the toggled checkbox value', async ({ page }) => {
   await page.getByText('Action', { exact: true }).click()
   const checkbox = page.frameLocator('iframe[src*="iframe.html"]').getByRole('checkbox', { name: 'Include record' })
 
+  await expectStoryMounted(checkbox)
   await checkbox.click()
 
   const rows = page.locator('.actions-panel .action-log-line')
@@ -67,6 +69,7 @@ test('React logs the Accordion public selection exactly once', async ({ page }) 
 test('Blazor logs all values in the Accordion callback', async ({ page }) => {
   await page.goto(new URL('/?path=/story/platform-accordion--defaults', blazorBase).href)
   await page.getByText('Action', { exact: true }).click()
+  await expectStoryMounted(page.frameLocator('iframe[src*="iframe.html"]').getByRole('button', { name: 'Details', exact: true }))
   await page.frameLocator('iframe[src*="iframe.html"]').getByRole('button', { name: 'Details', exact: true }).click()
 
   const rows = page.locator('.actions-panel .action-log-line')
@@ -130,6 +133,7 @@ for (const host of ['React', 'Blazor'] as const) {
     test(host + ' Button logs only an enabled activation: ' + story, async ({ page }) => {
       const a = await openActions(page, host, 'platform-button--' + story)
       await assertLogCount(a, 0)
+      if (!a.react) await expectStoryMounted(a.frame.getByRole('button', { name: label, exact: true }))
       await clickEvenIfInert(page, a.frame.getByRole('button', { name: label, exact: true }))
       await assertLogCount(a, count)
       const event = a.react ? 'Button.onClick' : 'OnClick'
@@ -142,6 +146,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const a = await openActions(page, host, 'platform-icon-button--states-and-sizes')
     const event = a.react ? 'IconButton.onClick' : 'OnClick'
     await assertLogCount(a, 0)
+    if (!a.react) await expectStoryMounted(a.frame.getByRole('button', { name: 'Default action', exact: true }))
     for (const label of ['Disabled action', 'Loading action']) {
       await clickEvenIfInert(page, a.frame.getByRole('button', { name: label, exact: true }))
       await expectNoAction(a.panel, event)
@@ -159,6 +164,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const month = group.getByRole('radio', { name: 'Month', exact: true })
     const day = group.getByRole('radio', { name: 'Day', exact: true })
     const name = a.react ? 'SegmentedControl.onValueChange' : 'ValueChanged'
+    if (!a.react) await expectStoryMounted(day)
     await expect(group.getByRole('radio', { name: 'Week view' })).toBeChecked()
     await expect(month).toBeDisabled()
     await month.scrollIntoViewIfNeeded()
@@ -175,6 +181,7 @@ for (const host of ['React', 'Blazor'] as const) {
   test(host + ' Text Box logs Escape once without changing the value', async ({ page }) => {
     const a = await openActions(page, host, 'platform-text-box--input-attributes-and-keyboard-handler')
     const input = a.frame.getByRole('textbox', { name: a.react ? 'Structure display name' : 'Structure name', exact: true })
+    if (!a.react) await expectStoryMounted(input)
     await expect(input).toHaveValue('Blueprint C-14')
     await assertLogCount(a, 0)
     await input.press('Escape')
@@ -197,6 +204,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const large = a.frame.locator('#inspection-alerts-lg')
     const event = a.react ? 'Switch.onCheckedChange' : 'CheckedChanged'
 
+    if (!a.react) await expectStoryMounted(large)
     await expect(large).toBeDisabled()
     await assertLogCount(a, 0)
     await large.scrollIntoViewIfNeeded()
@@ -223,6 +231,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const meeting = a.frame.getByRole('tab', { name: 'Meeting notes', exact: true })
     const selection = a.react ? 'Tabs.onValueChange' : 'ValueChanged'
     await assertLogCount(a, 0)
+    if (!a.react) await expectStoryMounted(tasks)
     await tasks.click()
     await expect(tasks).toHaveAttribute('aria-selected', 'true')
     await assertLogCount(a, 1)
@@ -255,6 +264,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const a = await openActions(page, host, host === 'React' ? 'platform-activity-log--disclosure' : 'platform-activity-log--bounded-disclosure')
     const showMore = a.frame.getByRole('button', { name: 'Show more', exact: true })
     await assertLogCount(a, 0)
+    if (!a.react) await expectStoryMounted(showMore)
     await showMore.focus()
     await showMore.press('Enter')
     await assertLogCount(a, 1)
@@ -268,6 +278,7 @@ for (const host of ['React', 'Blazor'] as const) {
       const openChanged = a.react ? 'ConfirmDialog.onOpenChange' : 'OpenChanged'
       const confirm = a.react ? 'ConfirmDialog.onConfirm' : 'OnConfirm'
       await assertLogCount(a, 0)
+      if (!a.react) await expectStoryMounted(a.frame.getByRole('button', { name: choice, exact: true }))
       await a.frame.getByRole('button', { name: choice, exact: true }).press('Enter')
       await assertLogCount(a, choice === 'Confirm' ? 2 : 1)
       await expect(a.panel.getByText(openChanged, { exact: true })).toHaveCount(1)
@@ -279,6 +290,7 @@ for (const host of ['React', 'Blazor'] as const) {
 
   test(host + ' Empty State keeps its count and logs the public action', async ({ page }) => {
     const a = await openActions(page, host, 'platform-empty-state--actionable')
+    if (!a.react) await expectStoryMounted(a.frame.getByRole('button', { name: 'Record the first payment' }))
     await expect(a.frame.getByText('Action activations: 0')).toBeVisible()
     await assertLogCount(a, 0)
     await a.frame.getByRole('button', { name: 'Record the first payment' }).click()
@@ -290,6 +302,7 @@ for (const host of ['React', 'Blazor'] as const) {
   test(host + ' Check Box logs both Boolean values while the disabled example is silent', async ({ page }) => {
     const defaults = await openActions(page, host, host === 'React' ? 'platform-check-box--defaults' : 'platform-check-box--defaults-and-labels')
     const toggle = defaults.frame.getByRole('checkbox', { name: 'Include record', exact: true })
+    if (!defaults.react) await expectStoryMounted(toggle)
     await expect(toggle).toBeChecked()
     await assertLogCount(defaults, 0)
     await toggle.click()
@@ -302,6 +315,7 @@ for (const host of ['React', 'Blazor'] as const) {
 
     const states = await openActions(page, host, host === 'React' ? 'platform-check-box--states' : 'platform-check-box--states-and-sizes')
     const disabled = states.frame.getByRole('checkbox', { name: 'Disabled', exact: true })
+    if (!states.react) await expectStoryMounted(disabled)
     await expect(disabled).toBeDisabled()
     await assertLogCount(states, 0)
     await clickEvenIfInert(page, disabled)
@@ -341,6 +355,7 @@ test('Blazor Data Grid logs one lazy child request and reuses the supplied rows'
   const parent = a.frame.locator('.hl-data-grid__group-cell')
   const child = a.frame.getByText('Synthetic inspection step', { exact: true })
   const rows = a.panel.locator('.actions-panel-scroll-window > .action-log-line')
+  await expectStoryMounted(parent)
   await expect(parent).toHaveAttribute('aria-expanded', 'false')
   await expect(child).toHaveCount(0)
   await expect(rows).toHaveCount(0)
@@ -386,6 +401,7 @@ for (const host of ['React', 'Blazor'] as const) {
   test(host + ' Schema Form logs a create intent without replacing the selection', async ({ page }) => {
     const a = await openActions(page, host, 'actions-schema-form--request-record-creation')
     const picker = a.frame.getByRole('form', { name: 'Synthetic inspection' }).getByRole('combobox')
+    if (!a.react) await expectStoryMounted(picker)
     await expect(picker).toHaveValue('Beta')
     await picker.fill('Al')
     await a.frame.getByRole('option', { name: "Create asset 'Al'", exact: true }).click()
@@ -416,6 +432,7 @@ for (const host of ['React', 'Blazor'] as const) {
       const commit = a.frame.getByRole('button', { name: 'Commit reviewed run', exact: true })
       const rows = a.panel.locator('.actions-panel-scroll-window > .action-log-line')
       const name = 'DataExchangeAuthoringEditor.onPublish'
+      if (!a.react) await expectStoryMounted(commit)
       await expect(commit).toBeDisabled()
       if (refused) {
         await expect(publish).toBeDisabled()
@@ -448,6 +465,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const commits = react
       ? panel.getByText('GuardedControl.onCommit', { exact: true })
       : panel.locator('.action-log-line').filter({ has: page.locator('.action-name').getByText('OnCommit', { exact: true }) })
+    if (!react) await expectStoryMounted(button)
     await expect(button).toBeEnabled()
     await button.click()
     await expect(button).toHaveAttribute('data-guard-state', 'armed')
@@ -465,6 +483,7 @@ for (const host of ['React', 'Blazor'] as const) {
     const { react, tab, frame, panel } = await openActions(page, host, 'platform-side-nav--activation-disclosure-and-disabled-state')
     const scene = frame.locator('[data-gallery-scenario="side-nav.activation-states"]')
     const activation = scene.locator('output')
+    if (!react) await expectStoryMounted(scene.getByRole('button', { name: /Team access/ }))
     await expect(activation).toHaveText('Last activation: none')
     await scene.getByRole('button', { name: /Team access/ }).press('Enter')
     await expect(activation).toHaveText('Last activation: Team access')

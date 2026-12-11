@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openCapture(page: Page) {
@@ -10,6 +12,7 @@ async function openCapture(page: Page) {
   const form = frame.getByRole('form', { name: 'Inspection note', exact: true })
   const input = form.getByRole('textbox', { name: 'Note', exact: true })
   const rows = page.locator('.actions-panel-scroll-window > .action-log-line')
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('North pier')
   await expect(rows).toHaveCount(0)
   return { frame, form, input, rows }

@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 const proposal = '{Id:"proposal-1",Title:"Approve blueprint placement",Timestamp:"2 min ago",Kind:"proposal",Read:false,Body:"Bay 4 matches the captured pose.",Preview:"Place photo marker at grid C-7",Actor:"Avery"}'
 const result = '{Id:"result-1",Title:"Pose calculation complete",Timestamp:"10 min ago",Kind:"result",Read:false,Body:"Orientation confidence is 97%.",Preview:null,Actor:null}'
@@ -37,6 +39,7 @@ async function openNotifications(page: Page) {
   const { frame, rows } = await openActions(page, 'platform-notification-center--item-actions')
   const bell = frame.getByRole('button', { name: 'Notifications, 1 approvals pending', exact: true })
   const dialog = frame.getByRole('dialog', { name: 'Notifications', exact: true })
+  await expectStoryMounted(bell)
   await expect(bell).toHaveAttribute('aria-expanded', 'false')
   await bell.click()
   await expect(dialog).toBeVisible()
@@ -120,6 +123,7 @@ test('Blazor Context Menu logs opening, Copy inspection, and closing', async ({ 
   const menu = frame.getByRole('menu', { name: 'Inspection actions', exact: true })
   const copy = menu.getByRole('menuitem', { name: 'Copy inspection', exact: true })
 
+  await expectStoryMounted(trigger)
   await expect(menu).toHaveCount(0)
   await trigger.press('Shift+F10')
   await expect(copy).toBeFocused()
@@ -139,6 +143,7 @@ test('Blazor Select Field logs the chosen scalar and closes the listbox', async 
   const { frame, rows } = await openActions(page, 'platform-select-field--searchable-single-selection')
   const field = frame.getByRole('combobox', { name: 'Structure status', exact: true })
   const list = frame.getByRole('listbox', { name: 'Structure status', exact: true })
+  await expectStoryMounted(field)
   await expect(field).toHaveValue('Active')
 
   await field.focus()
@@ -161,6 +166,7 @@ test('Blazor Select Field logs the complete list and retains both checked option
   const active = list.getByRole('option', { name: 'Active', exact: true })
   const pending = list.getByRole('option', { name: 'Pending review', exact: true })
 
+  await expectStoryMounted(trigger)
   await trigger.click()
   await expect(list).toHaveAttribute('aria-multiselectable', 'true')
   await expect(active).toHaveAttribute('aria-selected', 'true')
@@ -179,6 +185,7 @@ test('Blazor Select Field logs one focus and one blur on leaving a closed field'
   const { frame, rows } = await openActions(page, 'platform-select-field--open-and-select')
   const field = frame.getByRole('combobox', { name: 'Structure status', exact: true })
 
+  await expectStoryMounted(field)
   await field.focus()
   await expect(field).toBeFocused()
   await expect(rows).toHaveCount(1)

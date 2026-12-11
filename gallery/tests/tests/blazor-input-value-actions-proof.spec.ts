@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 const chipStory = 'platform-chip--selection-and-removal'
 
@@ -29,6 +31,7 @@ test('Blazor Chip logs selecting Priority once', async ({ page }) => {
   const { frame, rows } = await openActions(page, chipStory)
   const chip = frame.getByRole('button', { name: 'Priority', exact: true })
 
+  await expectStoryMounted(chip)
   await expect(chip).toHaveAttribute('aria-pressed', 'false')
   await chip.click()
 
@@ -42,6 +45,7 @@ test('Blazor Chip logs the separate Priority removal request once', async ({ pag
   const chip = frame.getByRole('button', { name: 'Priority', exact: true })
   const remove = frame.getByRole('button', { name: 'Remove Priority', exact: true })
 
+  await expectStoryMounted(chip)
   await expect(chip).toHaveAttribute('aria-pressed', 'false')
   await remove.click()
 
@@ -55,6 +59,7 @@ test('Blazor Input logs the edited structure name once', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'platform-input--defaults-and-host-attributes')
   const input = frame.getByRole('textbox', { name: 'Structure name', exact: true })
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('')
   await input.fill('Pier inspection')
 
@@ -67,6 +72,7 @@ test('Blazor Number Field logs raw decimal text as a string', async ({ page }) =
   const { frame, rows } = await openActions(page, 'platform-number-field--raw-values-and-constraints')
   const input = frame.getByRole('spinbutton', { name: 'Quantity', exact: true })
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('42.50')
   await input.fill('37.5')
 
@@ -81,6 +87,7 @@ test('Blazor Numeric Text Box logs focus, a single commit, and blur', async ({ p
   const focused = /^\{\s*Type\s*:\s*"focus"\s*\}$/
   const amount = /^\{\s*Value\s*:\s*87\.25\s*\}$/
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('$1,234.50')
   await input.focus()
   await expect(input).toBeFocused()
@@ -113,6 +120,7 @@ test('Blazor Search Input publishes the edited query once', async ({ page }) => 
   const input = frame.getByRole('searchbox', { name: 'Large number', exact: true })
   const search = input.locator('..')
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('1,284,905')
   await input.fill('1,285,000')
 
@@ -127,6 +135,7 @@ test('Blazor Text Area logs the notes and updates the character counter', async 
   const input = frame.getByRole('textbox', { name: 'Inspection notes', exact: true })
   const counter = frame.locator('.hl-text-area__counter')
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('Observed surface corrosion near the north joint.')
   await input.fill('Joint checked.')
 
@@ -140,6 +149,7 @@ test('Blazor Text Box logs the updated value through its controlled story', asyn
   const { frame, rows } = await openActions(page, 'platform-text-box--value-ownership-and-form-state')
   const input = frame.getByRole('textbox', { name: 'Structure name', exact: true })
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('Blueprint C-14')
   await input.fill('Blueprint C-15')
 

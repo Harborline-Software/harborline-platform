@@ -37,6 +37,7 @@ async function expectSelectedItem(page: Page, rows: Locator, name: string, id: s
 test('Blazor Action Menu logs the selected Edit item and closes', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'platform-action-menu--trigger-and-entries')
   const trigger = frame.getByRole('button', { name: 'More actions', exact: true })
+  await expectStoryMounted(trigger)
   await trigger.click()
   const menu = frame.getByRole('menu')
   await menu.getByRole('menuitem', { name: 'Edit', exact: true }).click()
@@ -69,6 +70,7 @@ for (const { component, story, title, close, action } of closeCases) {
 test('Blazor Tooltip logs one dismissal on Escape', async ({ page }) => {
   const { frame, rows } = await openActions(page, 'platform-tooltip--focus-and-dismissal')
   const tooltip = frame.getByRole('tooltip')
+  await expectStoryMounted(tooltip)
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toHaveText('View structure details')
   await frame.getByRole('button', { name: 'Details', exact: true }).press('Escape')
@@ -81,6 +83,7 @@ test('Blazor Spotlight logs the entered query once and retains it in the open se
   const { frame, rows } = await openActions(page, 'platform-spotlight--ranked-results')
   const dialog = frame.getByRole('dialog', { name: 'Search structures', exact: true })
   const input = dialog.getByRole('combobox', { name: 'Type to search', exact: true })
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('')
   await input.fill('Pump House')
   await expect(input).toHaveValue('Pump House')
@@ -93,6 +96,7 @@ test('Blazor Side Nav logs the activated Team access item identity and label', a
   const { frame, rows } = await openActions(page, 'platform-side-nav--activation-disclosure-and-disabled-state')
   const scene = frame.locator('[data-gallery-scenario="side-nav.activation-states"]')
   const output = scene.locator('output')
+  await expectStoryMounted(scene.getByRole('button', { name: /Team access/ }))
   await expect(output).toHaveText('Last activation: none')
   await scene.getByRole('button', { name: /Team access/ }).press('Enter')
   await expect(output).toHaveText('Last activation: Team access')

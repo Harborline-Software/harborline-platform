@@ -42,6 +42,7 @@ test('Blazor Chat logs the draft, submitted fixture message, and cleared input',
   const payload = JSON.stringify(message)
   const edits = named(rows, 'InputValueChanged')
 
+  await expectStoryMounted(input)
   await expect(input).toHaveValue('Review grid C-7')
   await expect(log.getByText(message, { exact: true })).toHaveCount(0)
   await input.fill(message)
@@ -70,6 +71,7 @@ test('Blazor Conversation List logs opening the Settled group', async ({ page })
   const pump = group.getByText('P-04 · Chilled water pump 4', { exact: true })
   const barrier = group.getByText('Gate 2 barrier', { exact: true })
 
+  await expectStoryMounted(trigger)
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(pump).toBeHidden()
   await expect(barrier).toBeHidden()
@@ -87,6 +89,7 @@ test('Blazor Conversation List logs one parameterless selection of the fixture t
   const thread = frame.locator('button.hl-conversation-list__select')
   const title = thread.getByText('AHU-03 · Air handling unit 3', { exact: true })
 
+  await expectStoryMounted(thread)
   await expect(title).toBeVisible()
   await expect(thread).toHaveAttribute('aria-current', 'true')
   await thread.click()

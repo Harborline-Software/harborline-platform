@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { expectStoryMounted } from './navigation-resilience.ts'
+
 const base = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
 
 async function openStory(page: Page, story: string) {
@@ -38,6 +40,7 @@ const currentReview = 'platform-data-exchange--current-review'
 test('Blazor Data Exchange logs the changed definition with its source and replay policy', async ({ page }) => {
   const { frame, rows } = await openStory(page, currentReview)
   const name = frame.getByRole('textbox', { name: 'Definition name', exact: true })
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('Customer intake')
   await name.fill('December customer intake')
   await name.press('Tab')
@@ -52,6 +55,7 @@ test('Blazor Data Exchange logs the changed definition with its source and repla
 
 test('Blazor Data Exchange discovers the two local customer columns', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-data-exchange--from-empty')
+  await expectStoryMounted(frame.getByRole('button', { name: 'Discover source', exact: true }))
   await expect(frame.getByText('No source columns discovered.', { exact: true })).toBeVisible()
   await frame.getByRole('button', { name: 'Discover source', exact: true }).click()
   await expect(frame.getByRole('checkbox', { name: 'Include CustomerNumber', exact: true })).toBeChecked()
@@ -68,6 +72,7 @@ for (const [button, callback] of [
   test('Blazor Data Exchange logs ' + callback + ' once for the current review', async ({ page }) => {
     const { frame, rows } = await openStory(page, currentReview)
     const evidence = frame.getByRole('group', { name: 'Persisted run evidence', exact: true })
+    await expectStoryMounted(frame.getByRole('button', { name: button, exact: true }))
     await expect(evidence.getByText('dry-42', { exact: true })).toBeVisible()
     await frame.getByRole('button', { name: button, exact: true }).click()
     await expectSingleAction(rows, callback)
@@ -83,6 +88,7 @@ const emptyList = /^\(0\)\s*\[\]$/
 test('Blazor Report editor logs the removed parameter and preserves the report measure', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-report-authoring--report-draft')
   const remove = frame.getByRole('button', { name: 'Remove parameter count', exact: true })
+  await expectStoryMounted(remove)
   await remove.click()
   await expect(remove).toHaveCount(0)
   await expect(frame.getByRole('button', { name: 'Remove measure finance.rent', exact: true })).toBeVisible()
@@ -97,6 +103,7 @@ test('Blazor Report editor logs the removed parameter and preserves the report m
 test('Blazor Report editor requests creation of an empty report', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-report-authoring--from-empty')
   const create = frame.getByRole('button', { name: 'Create report', exact: true })
+  await expectStoryMounted(create)
   await create.click()
   await expectSingleAction(rows, 'Created')
   const fields = await expand(rows)
@@ -109,6 +116,7 @@ test('Blazor Report editor requests creation of an empty report', async ({ page 
 test('Blazor Rules editor logs the name of a new local draft', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-rule-authoring--author-from-empty')
   const name = frame.getByRole('textbox', { name: 'Rule name', exact: true })
+  await expectStoryMounted(name)
   await expect(name).toHaveValue('')
   await name.fill('Inspection amount')
   await name.press('Tab')
@@ -122,6 +130,7 @@ test('Blazor Rules editor logs the name of a new local draft', async ({ page }) 
 
 test('Blazor Rules editor requests a preview of the stored amount check', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-rule-authoring--field-check-promotion')
+  await expectStoryMounted(frame.getByRole('button', { name: 'Preview', exact: true }))
   await frame.getByRole('button', { name: 'Preview', exact: true }).click()
   await expectSingleAction(rows, 'OperationRequested')
   const fields = await expand(rows)
@@ -138,6 +147,7 @@ test('Blazor Rules editor requests a preview of the stored amount check', async 
 test('Blazor Rules editor adds one required amount check to the field catalogue', async ({ page }) => {
   const { frame, rows } = await openStory(page, 'platform-rule-authoring--field-presets')
   const required = frame.getByRole('checkbox', { name: 'Amount is required', exact: true })
+  await expectStoryMounted(required)
   await expect(required).not.toBeChecked()
   await required.check()
   await expect(required).toBeChecked()
@@ -156,6 +166,7 @@ test('Blazor Schema Form emits the enabled Preview block intent for the berth dr
   const { frame, rows } = await openStory(page, 'platform-schema-form--host-refusals-and-intents')
   const form = frame.getByRole('form', { name: 'Berth booking draft', exact: true })
   const preview = form.getByRole('button', { name: 'Preview', exact: true })
+  await expectStoryMounted(preview)
   await expect(preview).toBeEnabled()
   await preview.click()
   await expectSingleAction(rows, 'OnBlockAction')
