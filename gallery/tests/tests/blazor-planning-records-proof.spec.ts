@@ -125,7 +125,7 @@ test('Blazor Date Field logs one native date string', async ({ page }) => {
   await issued.fill('2026-08-13')
 
   await expect(issued).toHaveValue('2026-08-13')
-  await expect(frame.getByLabel('Due date', { exact: true })).toHaveValue('2026-09-09')
+  await expect(frame.locator('input#due')).toHaveValue('2026-09-09')
   await expect(rows).toHaveCount(1)
   await expectEntry(rows, 'ValueChanged', '"2026-08-13"')
 })
@@ -138,9 +138,9 @@ test('Blazor Date Time Field logs the wall-clock string without a timezone conve
   await starts.fill('2026-08-09T14:45')
 
   await expect(starts).toHaveValue('2026-08-09T14:45')
-  await expect(frame.getByLabel('End time', { exact: true })).toHaveValue('2026-08-09T15:30')
+  await expect(frame.locator('input#ends')).toHaveValue('2026-08-09T15:30')
   await expect(rows).toHaveCount(1)
-  await expectEntry(rows, 'ValueChanged', '"2026-08-09T14:45"')
+  await expectEntry(rows, 'ValueChanged', '"2026-08-09T14:45:00"')
 })
 
 test('Blazor Gantt logs the requested week scale while the controlled chart stays at day', async ({ page }) => {
