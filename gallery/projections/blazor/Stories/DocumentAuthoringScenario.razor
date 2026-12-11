@@ -6,9 +6,17 @@
     <p>A local template with Layout text runs and page controls. Preview uses a labelled host contract fixture; native integration tests use DocumentRuntime.</p>
   </header>
   <div class="hl-gallery-stage">
-    <HarborlineDocumentAuthoringEditor DraftChanged="DraftChanged" Value='@(Kind == "empty" ? DocumentDraft.Empty : Draft)'
-                                     PageFlow="@Flow" Catalogue="@Catalogue" ReadOnly='@(Kind == "read-only")'
-                                     CanPreview="true" Denial='@(Kind == "refusals" ? Denial : null)' Preview="@RenderPreview" />
+    @if (UseScreen)
+    {
+      <HarborlineDocumentAuthoringScreen DraftChanged="DraftChanged" Value="@Draft" PageFlow="@Flow"
+                                       Catalogue="@Catalogue" CanPreview="true" Preview="@RenderPreview" />
+    }
+    else
+    {
+      <HarborlineDocumentAuthoringEditor DraftChanged="DraftChanged" Value='@(Kind == "empty" ? DocumentDraft.Empty : Draft)'
+                                       PageFlow="@Flow" Catalogue="@Catalogue" ReadOnly='@(Kind == "read-only")'
+                                       CanPreview="true" Denial='@(Kind == "refusals" ? Denial : null)' Preview="@RenderPreview" />
+    }
   </div>
 </section>
 @code {
@@ -18,6 +26,7 @@
   public sealed record DocumentPreviewAction(string Mode, string TemplateName, string TargetKind, string TargetId);
 
   [Parameter] public string ScenarioId { get; set; } = "document-authoring.draft";
+  [Parameter] public bool UseScreen { get; set; }
   private string Kind => ScenarioId switch { "document-authoring.refusals" => "refusals", "document-authoring.read-only" => "read-only", "document-authoring.empty" => "empty", _ => "draft" };
   private string Title => Kind switch { "refusals" => "Admission refusals", "read-only" => "Read only", "empty" => "From empty", _ => "Template draft" };
   private static readonly DocumentDraft Draft = JsonSerializer.Deserialize<DocumentDraft>("""{"identity":"","revision":null,"name":"template.invoice","documentType":"invoice","locale":{"kind":"fixed","tag":"fr-FR"},"style":{"brandName":"Harborline","logoAssetRef":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},"blocks":[{"id":"block-1","collapseBelow":"md","breakBefore":true,"breakAfter":true,"breakInside":"avoid_page","lines":[{"runs":[{"text":"Total: "},{"fieldPath":"record.total","fallback":"Not supplied"}]}]}],"masters":{"first":{"centerRegion":"masthead"},"left":{"leftRegion":"folio"},"right":{"rightRegion":"folio"}}}""", new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;

@@ -1,0 +1,20 @@
+@using Harborline.UIAdapters.Blazor.Components.RecordsAuthoring
+@using System.Text.Json.Nodes
+
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        <HarborlineRecordTypeDraftEditor Value="draft" DraftChanged="Change" />
+    </div>
+</section>
+
+@code {
+    public sealed record RecordDraftAction(string Identity, string VersionId, string? ExpectedRevision, string BodyJson, int Generation);
+
+    [Parameter] public EventCallback<RecordDraftAction> DraftChanged { get; set; }
+
+    private readonly RecordsDraft draft = new("eam.inspection", "1.0.0", "7", "Records",
+        new JsonObject { ["name"] = "Inspection", ["fields"] = new JsonArray() });
+
+    private Task Change(RecordsDraftChange change) => DraftChanged.InvokeAsync(new RecordDraftAction(
+        change.Draft.Identity, change.Draft.VersionId, change.Draft.ExpectedRevision, change.Draft.Body.ToJsonString(), change.Generation));
+}

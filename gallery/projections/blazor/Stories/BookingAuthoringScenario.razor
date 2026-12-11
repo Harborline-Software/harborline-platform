@@ -2,7 +2,16 @@
 @using System.Text.Json.Nodes
 <section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId">
   <header class="hl-gallery-heading"><h2>@Copy.Title</h2><p>@Copy.Description</p></header>
-  <div class="hl-gallery-stage"><HarborlineBookingAuthoringEditor DraftChanged="LogDraftChange" Value="@(Refusing ? Refused : Resource)" Catalogue="@Catalogue" Diagnostics="@(Refusing ? Refusals : null)" /></div>
+  <div class="hl-gallery-stage">
+    @if (UseScreen)
+    {
+      <HarborlineBookingAuthoringScreen DraftChanged="LogDraftChange" Value="@Resource" Catalogue="@Catalogue" />
+    }
+    else
+    {
+      <HarborlineBookingAuthoringEditor DraftChanged="LogDraftChange" Value="@(Refusing ? Refused : Resource)" Catalogue="@Catalogue" Diagnostics="@(Refusing ? Refusals : null)" />
+    }
+  </div>
 </section>
 @code {
   public sealed record BookingDraftAction(string Identity, string VersionId, string? ExpectedRevision, string BodyJson, int Generation);
@@ -13,6 +22,7 @@
     [Parameter] public EventCallback<BookingDraftAction> DraftChanged { get; set; }
 
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "booking-authoring.resource";
+  [Parameter] public bool UseScreen { get; set; }
   private bool Refusing => ScenarioId == "booking-authoring.refusals";
   // Copies of conformance/hlp.ui.booking-authoring/fixtures.yaml, written out identically in BookingAuthoring.stories.tsx; the
   // gallery's ARIA parity check holds the two lanes together.
