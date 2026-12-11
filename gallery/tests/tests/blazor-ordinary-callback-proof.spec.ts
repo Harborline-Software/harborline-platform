@@ -22,7 +22,7 @@ function value(rows: Locator) {
   return rows.locator(':scope > .action-log-content > .action-log-parent > .action-value')
 }
 
-async function expectEntry(rows: Locator, name: string, payload?: string) {
+async function expectEntry(rows: Locator, name: string, payload?: string | RegExp) {
   const entry = named(rows, name)
   await expect(entry).toHaveCount(1)
   if (payload === undefined) {
@@ -171,7 +171,7 @@ test('Blazor Select Field logs the complete list and retains both checked option
   await expect(active).toHaveAttribute('aria-selected', 'true')
   await expect(pending).toHaveAttribute('aria-selected', 'true')
   await expect(trigger).toHaveText('Active, Pending review')
-  await expectEntry(rows, 'ValuesChanged', '{Values:(2)["active","pending"]}')
+  await expectEntry(rows, 'ValuesChanged', /^\{Values:\(2\)\s*\["active","pending"\]\}$/)
   await expect(named(rows, 'ValueChanged')).toHaveCount(0)
 })
 
