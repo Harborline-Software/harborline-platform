@@ -130,7 +130,10 @@ else
                 EffectiveDisabled, Strings, EventCallback.Factory.Create<object?>(this, HandleValueChangedAsync),
                 $"{Field.Name}-label", DescribedBy));
             if (hint == "recordpicker")
+            {
                 builder.AddAttribute(2, nameof(HarborlineSchemaDomainControl.InstanceKey), SchemaFormValueStore.PathKey(InstancePath));
+                builder.AddAttribute(3, nameof(HarborlineSchemaDomainControl.InstancePath), InstancePath);
+            }
             builder.CloseComponent();
             return;
         }

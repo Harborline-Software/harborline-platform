@@ -332,6 +332,96 @@ const row = (index: number) => within(screen.getByRole('group', { name: `Item ${
 const rowPicker = (index: number) => row(index).getByRole('combobox') as HTMLInputElement
 const removeRow = (index: number) => fireEvent.click(row(index).getByRole('button', { name: `Remove Item ${index}` }))
 
+it('CR-1 controlled collection replacements keep a create only for a retained row', async () => {
+  const removed = deferred()
+  const retained = deferred()
+  const requests = vi.fn().mockReturnValueOnce(removed.promise).mockReturnValueOnce(retained.promise)
+  const changed = vi.fn()
+  const original = { asset: 'Alpha' }
+  const survivor = { asset: 'Beta' }
+  const added = { asset: 'Alpha' }
+  const picker = field('asset', 'Asset', { controlHint: 'RecordPicker', permittedValues: ['Alpha', 'Beta'] })
+  const props = {
+    view: FormView.normalize(form([section('assets', [], { items: [{
+      kind: 'collection', key: 'lines', items: [{ kind: 'field', key: 'asset', field: picker }],
+    }] })])),
+    recordCreateCapabilities: { asset: capability },
+    onRecordCreate: requests, onChange: changed, onSubmit: vi.fn(),
+  } satisfies React.ComponentProps<typeof SchemaForm>
+  const hidden = { evaluateInstance: () => evaluation({ visibility: [
+    ['section:assets', { visible: false, readOnly: false, required: false }],
+  ] }) }
+  const { rerender } = render(<SchemaForm {...props} values={{ lines: [original, survivor] }} />)
+  chooseCreate(rowPicker(1), 'Sample seven')
+  rerender(<SchemaForm {...props} values={{ lines: [survivor] }} ruleGraph={hidden} />)
+  rerender(<SchemaForm {...props} values={{ lines: [survivor] }} />)
+  await act(async () => { removed.resolve(created) })
+  expect(changed).not.toHaveBeenCalled()
+  expect(rowPicker(1).value).toBe('Beta')
+
+  chooseCreate(rowPicker(1), 'Pump 8')
+  rerender(<SchemaForm {...props} values={{ lines: [added, survivor] }} />)
+  expect(row(1).queryByRole('status')).toBeNull()
+  expect(row(2).getByRole('status').textContent).toBe("Creating asset 'Pump 8'…")
+  await act(async () => { retained.resolve({ status: 'created', id: 'asset-8', displayText: 'Pump 8 (south)' }) })
+  expect(changed).toHaveBeenCalledExactlyOnceWith({ lines: [{ asset: 'Alpha' }, { asset: 'asset-8' }] })
+  rerender(<SchemaForm {...props} values={changed.mock.calls[0]![0]} />)
+  expect(rowPicker(1).value).toBe('Alpha')
+  expect(rowPicker(2).value).toBe('Pump 8 (south)')
+})
+
+it('CR-3 save outcomes update only the created targets in the attempted values', async () => {
+  const first = deferred()
+  const second = deferred()
+  const create = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+  const invalid = { isValid: false, errors: [] }
+  const submit = vi.fn().mockReturnValueOnce(invalid).mockReturnValueOnce(undefined).mockReturnValueOnce(invalid)
+  render(<SchemaForm view={twoPickerView()} initialValues={{ primaryAsset: 'Beta', backupAsset: 'Alpha' }}
+    recordCreateCapabilities={{ primaryAsset: capability, backupAsset: capability }}
+    onRecordCreate={create} onSubmit={submit} />)
+  const primary = screen.getByRole('combobox', { name: 'Asset' })
+  const backup = screen.getByRole('combobox', { name: 'Backup asset' })
+  const firstNote = "Created asset 'Pump 7 (north)'. This record is not saved yet."
+  const secondNote = "Created asset 'Pump 8 (south)'. This record is not saved yet."
+  chooseCreate(primary, 'Pump 7')
+  await act(async () => { first.resolve(created) })
+  await act(async () => { fireEvent.submit(formElement()) })
+  chooseCreate(backup, 'Pump 8')
+  await act(async () => { second.resolve({ status: 'created', id: 'asset-8', displayText: 'Pump 8 (south)' }) })
+  expect(screen.getByText(firstNote)).toBeTruthy()
+  expect(screen.queryByText(secondNote)).toBeNull()
+
+  fireEvent.change(backup, { target: { value: 'Al' } })
+  fireEvent.click(screen.getByRole('option', { name: 'Alpha' }))
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(screen.queryByText(firstNote)).toBeNull()
+  fireEvent.change(backup, { target: { value: 'Pump' } })
+  fireEvent.click(screen.getByRole('option', { name: 'Pump 8 (south)' }))
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(screen.queryByText(firstNote)).toBeNull()
+  expect(screen.getByText(secondNote)).toBeTruthy()
+  expect(submit.mock.calls).toEqual([
+    [{ primaryAsset: 'asset-7', backupAsset: 'Alpha' }],
+    [{ primaryAsset: 'asset-7', backupAsset: 'Alpha' }],
+    [{ primaryAsset: 'asset-7', backupAsset: 'asset-8' }],
+  ])
+})
+
+it('CR-1 submit waits for a pending create and sends the new selection on explicit submit', async () => {
+  const { pending, changed, submit, picker } = setUp()
+  chooseCreate(picker, 'Pump 7')
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+  fireEvent.submit(formElement())
+  expect(submit).not.toHaveBeenCalled()
+  await act(async () => { pending.resolve(created) })
+  expect(changed).toHaveBeenLastCalledWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
+  expect(picker.value).toBe('Pump 7 (north)')
+  expect(submit).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled()
+  await act(async () => { fireEvent.submit(formElement()) })
+  expect(submit).toHaveBeenCalledExactlyOnceWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
+})
+
 it('CR-1 a completed create leaves the remaining row alone when its originating row was removed', async () => {
   const { outcomes, changed } = collectionPickers('Alpha', 'Beta')
   chooseCreate(rowPicker(1), 'Sample seven')

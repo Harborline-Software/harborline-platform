@@ -28,6 +28,7 @@
     [CascadingParameter] private HarborlineSchemaForm? FormHost { get; set; }
     [Parameter, EditorRequired] public SchemaFormControlArgs Args { get; set; } = default!;
     [Parameter] public string? InstanceKey { get; set; }
+    [Parameter] public IReadOnlyList<object> InstancePath { get; set; } = [];
     private bool disposed;
     private (HarborlineSchemaForm Host, string Key)? registration;
     private string Editor => Args.Field.ControlHint?.ToLowerInvariant() ?? "none";
@@ -37,7 +38,7 @@
     private CreatedRecordTarget? Created => InstanceKey is { } key ? FormHost?.CreatedTargetFor(key) : null;
     private string? Note => FormHost?.PendingRecordCreate is { } pending && pending.InstanceKey == InstanceKey
         ? Format(Args.Strings.RecordCreatePending, pending.Text)
-        : Created is { AwaitingSave: true } created && FormHost!.SubmitFailed && Args.Value is string value && value == created.Id
+        : Created is { SaveStatus: CreatedTargetSaveStatus.Failed } created && Args.Value is string value && value == created.Id
             ? Format(Args.Strings.RecordCreateUnsaved, created.DisplayText, created.KindName)
             : null;
     private string CreateLabel(string text) => Format(Args.Strings.RecordCreate, text);

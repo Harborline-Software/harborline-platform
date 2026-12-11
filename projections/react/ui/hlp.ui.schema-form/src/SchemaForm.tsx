@@ -76,6 +76,7 @@ function setIn(node: unknown, path: readonly (string | number)[], value: unknown
 }
 
 type ValuePath = readonly (string | number)[]
+const EMPTY_ROWS: readonly unknown[] = []
 
 function pathKey(path: ValuePath): string {
   return JSON.stringify(path)
@@ -84,7 +85,8 @@ function pathKey(path: ValuePath): string {
 class FormValueStore {
   private values: FormValues
   private readonly subscriptions = new Map<string, { path: ValuePath; listeners: Set<() => void> }>()
-  private readonly collectionRowKeys = new Map<string, number[]>()
+  private readonly collections = new Map<string, { path: ValuePath; rows: readonly unknown[]; keys: readonly number[] }>()
+  private readonly rowEdits = new WeakMap<readonly unknown[], { before: unknown; keys?: readonly number[]; owner?: readonly number[] }>()
   private rowSequence = 0
 
   constructor(values: FormValues) {
@@ -99,22 +101,82 @@ class FormValueStore {
     return ++this.rowSequence
   }
 
-  rowKeys(instancePath: ValuePath, rowCount: number): number[] {
-    // Keep row identity with the form values when a rule temporarily hides a collection's section.
+  rowKeys(instancePath: ValuePath, rows: readonly unknown[]): readonly number[] {
     const key = pathKey(instancePath)
-    let rows = this.collectionRowKeys.get(key)
-    if (!rows) {
-      rows = []
-      this.collectionRowKeys.set(key, rows)
+    let collection = this.collections.get(key)
+    if (!collection) {
+      collection = { path: instancePath, rows, keys: rows.map(() => this.newRowKey()) }
+      this.collections.set(key, collection)
     }
-    while (rows.length < rowCount) rows.push(this.newRowKey())
-    if (rows.length > rowCount) rows.length = rowCount
-    return rows
+    return collection.keys
+  }
+
+  proposeRows(before: unknown, after: readonly unknown[], keys: readonly number[], owner: readonly number[]): void {
+    this.rowEdits.set(after, { before: before ?? EMPTY_ROWS, keys, owner })
+  }
+
+  proposeFieldEdit(path: ValuePath, next: FormValues): void {
+    for (let index = 0; index < path.length; index += 1) {
+      if (typeof path[index] !== 'number') continue
+      const prefix = path.slice(0, index)
+      const before = this.get(prefix)
+      const after = getIn(next, prefix)
+      if (Array.isArray(before) && Array.isArray(after)) this.rowEdits.set(after, { before })
+    }
+  }
+
+  private valuePath(instancePath: ValuePath): ValuePath | undefined {
+    const path: (string | number)[] = []
+    for (let index = 1; index < instancePath.length; index += 1) {
+      const segment = instancePath[index]!
+      if (typeof segment === 'string') {
+        path.push(segment)
+      } else {
+        const row = this.collections.get(pathKey(instancePath.slice(0, index)))?.keys.indexOf(segment) ?? -1
+        if (row < 0) return undefined
+        path.push(row)
+      }
+    }
+    return path
+  }
+
+  fieldValue(fieldId: string, values: FormValues): unknown {
+    const instancePath: ValuePath = JSON.parse(fieldId)
+    // Structured items include the item key immediately before the field name.
+    const fieldPath = instancePath.length === 2 ? instancePath : [...instancePath.slice(0, -2), instancePath.at(-1)!]
+    const path = this.valuePath(fieldPath)
+    return path && getIn(values, path)
+  }
+
+  private reconcileRows(values: FormValues): void {
+    // Parents are registered before their descendants, so a nested path follows the parent's new index.
+    for (const [key, collection] of this.collections) {
+      const path = this.valuePath(collection.path)
+      if (!path) {
+        this.collections.delete(key)
+        continue
+      }
+      const next = getIn(values, path)
+      const rows = Array.isArray(next) ? next : EMPTY_ROWS
+      if (rows === collection.rows) continue
+      const proposal = this.rowEdits.get(rows)
+      const oldIndexes = uniqueRowIndexes(collection.rows)
+      const nextIndexes = uniqueRowIndexes(rows)
+      const keys = proposal?.before === collection.rows && (!proposal.owner || proposal.owner === collection.keys)
+        ? proposal.keys ?? collection.keys
+        : rows.map(row => {
+          const previous = oldIndexes.get(row)
+          return previous !== undefined && nextIndexes.has(row) ? collection.keys[previous]! : this.newRowKey()
+        })
+      collection.rows = rows
+      collection.keys = keys
+    }
   }
 
   replace(values: FormValues): void {
     if (values === this.values) return
     const previous = this.values
+    this.reconcileRows(values)
     this.values = values
     for (const { path, listeners } of this.subscriptions.values()) {
       if (Object.is(getIn(previous, path), getIn(values, path))) continue
@@ -125,6 +187,7 @@ class FormValueStore {
   replaceAtPath(values: FormValues, changedPath: ValuePath): void {
     if (values === this.values) return
     const previous = this.values
+    this.reconcileRows(values)
     this.values = values
     for (let length = 1; length <= changedPath.length; length += 1) {
       const path = changedPath.slice(0, length)
@@ -145,6 +208,17 @@ class FormValueStore {
       if (subscription.listeners.size === 0) this.subscriptions.delete(key)
     }
   }
+}
+
+function uniqueRowIndexes(rows: readonly unknown[]): Map<unknown, number> {
+  const indexes = new Map<unknown, number>()
+  const repeated = new Set<unknown>()
+  rows.forEach((row, index) => {
+    if (row === null || typeof row !== 'object' || repeated.has(row)) return
+    if (indexes.delete(row)) repeated.add(row)
+    else indexes.set(row, index)
+  })
+  return indexes
 }
 
 const FormValueStoreContext = React.createContext<FormValueStore | null>(null)
@@ -590,22 +664,24 @@ function CollectionField({ item, path, instancePath, chain, disabled, strings, o
   const collectionPath = [...path, item.key]
   const store = useFormValueStore()
   const current = useValueAtPath(store, collectionPath)
-  const rows = Array.isArray(current) ? current : []
+  const rows = Array.isArray(current) ? current : EMPTY_ROWS
   const minimum = item.cardinality?.min ?? 0
   const maximum = item.cardinality?.max ?? null
   const canAdd = maximum === null || maximum === undefined || rows.length < maximum
   const canRemove = rows.length > minimum
-  const rowKeys = store.rowKeys(instancePath, rows.length)
+  const rowKeys = store.rowKeys(instancePath, rows)
 
   const add = () => {
     if (disabled || !canAdd) return
-    rowKeys.push(store.newRowKey())
-    onSet(collectionPath, [...rows, {}])
+    const next = [...rows, {}]
+    store.proposeRows(rows, next, [...rowKeys, store.newRowKey()], rowKeys)
+    onSet(collectionPath, next)
   }
   const remove = (index: number) => {
     if (disabled || !canRemove) return
-    rowKeys.splice(index, 1)
-    onSet(collectionPath, rows.filter((_, candidate) => candidate !== index))
+    const next = rows.filter((_, candidate) => candidate !== index)
+    store.proposeRows(rows, next, rowKeys.filter((_, candidate) => candidate !== index), rowKeys)
+    onSet(collectionPath, next)
   }
 
   return (
@@ -749,7 +825,7 @@ export function SchemaForm({
   const [pendingCreate, setPendingCreate] = React.useState<RecordCreateState['pending']>(null)
   const pendingCreateRef = React.useRef(false)
   const [createdTargets, setCreatedTargets] = React.useState<Readonly<Record<string, CreatedTarget>>>({})
-  const [submitFailed, setSubmitFailed] = React.useState(false)
+  const submittingRef = React.useRef(false)
   const livePickers = React.useRef(new Map<string, (id: string) => void>())
   const registerPicker = React.useCallback<NonNullable<RecordCreateState['registerPicker']>>((fieldId, select) => {
     livePickers.current.set(fieldId, select)
@@ -764,29 +840,33 @@ export function SchemaForm({
     return () => { mountedRef.current = false }
   }, [])
   const requestRecordCreate = React.useCallback<NonNullable<RecordCreateState['requestRecordCreate']>>((request, kindName, fieldId) => {
-    if (pendingCreateRef.current || !onRecordCreate) return
+    if (pendingCreateRef.current || submittingRef.current || !onRecordCreate) return
     let result: ReturnType<typeof onRecordCreate>
-    // A handler that throws before returning has failed, as a rejected one has (and as Blazor maps it): nothing is selected.
-    try { result = onRecordCreate(request) } catch { return }
-    if (!result || typeof result.then !== 'function') return
     pendingCreateRef.current = true
+    // A handler that throws before returning has failed, as a rejected one has (and as Blazor maps it): nothing is selected.
+    try { result = onRecordCreate(request) } catch { result = undefined }
+    if (!result || typeof result.then !== 'function') {
+      pendingCreateRef.current = false
+      return
+    }
     setPendingCreate({ fieldId, text: request.text })
     const settle = (outcome: RecordCreateOutcome | undefined) => {
-      pendingCreateRef.current = false
-      if (!mountedRef.current) return
-      setPendingCreate(null)
-      if (outcome?.status !== 'created') return
-      const select = livePickers.current.get(fieldId)
-      if (!select) return
-      setCreatedTargets(previous => ({ ...previous, [fieldId]: { id: outcome.id, displayText: outcome.displayText, kindName, awaitingSave: true } }))
-      setSubmitFailed(false)
-      select(outcome.id)
+      try {
+        if (!mountedRef.current || outcome?.status !== 'created') return
+        const select = livePickers.current.get(fieldId)
+        if (!select) return
+        setCreatedTargets(previous => ({ ...previous, [fieldId]: { id: outcome.id, displayText: outcome.displayText, kindName, saveStatus: 'unsubmitted' } }))
+        select(outcome.id)
+      } finally {
+        pendingCreateRef.current = false
+        if (mountedRef.current) setPendingCreate(null)
+      }
     }
     result.then(settle, () => settle({ status: 'failed' }))
   }, [onRecordCreate])
   const recordCreate = React.useMemo(() => ({
-    recordCreateCapabilities, registerPicker, requestRecordCreate, pending: pendingCreate, created: createdTargets, submitFailed,
-  }), [recordCreateCapabilities, registerPicker, requestRecordCreate, pendingCreate, createdTargets, submitFailed])
+    recordCreateCapabilities, registerPicker, requestRecordCreate, pending: pendingCreate, created: createdTargets,
+  }), [recordCreateCapabilities, registerPicker, requestRecordCreate, pendingCreate, createdTargets])
   const registry = React.useMemo<ControlRegistry>(() => ({
     ...DEFAULT_CONTROLS,
     ...controls,
@@ -803,7 +883,6 @@ export function SchemaForm({
   if (valueStoreRef.current === null) valueStoreRef.current = new FormValueStore(values)
   const valueStore = valueStoreRef.current
   const valuesRef = React.useRef(values)
-  valuesRef.current = values
   const [validation, setValidation] = React.useState<ValidationResult | null>(null)
   const [submitting, setSubmitting] = React.useState(false)
   const [blockedAttempt, setBlockedAttempt] = React.useState(false)
@@ -837,6 +916,7 @@ export function SchemaForm({
   }, [view, shown, hasPlaceable, values])
 
   React.useLayoutEffect(() => {
+    valuesRef.current = values
     valueStore.replace(values)
   }, [valueStore, values])
 
@@ -866,6 +946,7 @@ export function SchemaForm({
 
   const commit = React.useCallback((next: FormValues, changedPath: ValuePath) => {
     if (readOnly) return
+    valueStore.proposeFieldEdit(changedPath, next)
     const active = document.activeElement
     focusBeforeChange.current = active instanceof HTMLElement && formRef.current?.contains(active) ? active : null
     if (controlledValues === undefined) {
@@ -880,30 +961,38 @@ export function SchemaForm({
   }, [commit])
 
   const handleSubmit = React.useCallback(async () => {
-    if (disabled || readOnly || submitting) return
+    if (disabled || readOnly || submittingRef.current || pendingCreateRef.current || pendingCreate) return
     if (saveBlocked) {
       setBlockedAttempt(true)
       setSummaryFocus(count => count + 1)
       return
     }
     setBlockedAttempt(false)
+    const snapshot = valuesRef.current
+    const attempted = Object.entries(createdTargets).filter(([key, target]) =>
+      target.saveStatus !== 'saved' && valueStore.fieldValue(key, snapshot) === target.id)
+    submittingRef.current = true
     setSubmitting(true)
     let failed = true
     try {
-      const result = await onSubmit(valuesRef.current)
+      const result = await onSubmit(snapshot)
       const next = result && typeof result === 'object' ? result : null
       setValidation(next)
       failed = next?.isValid === false || hostValidationRef.current?.isValid === false
       if (failed) setSummaryFocus(count => count + 1)
     } finally {
+      const saveStatus = failed ? 'failed' : 'saved'
+      if (attempted.length > 0) setCreatedTargets(previous => {
+        const next = { ...previous }
+        for (const [key, target] of attempted) {
+          if (next[key] === target) next[key] = { ...target, saveStatus }
+        }
+        return next
+      })
+      submittingRef.current = false
       setSubmitting(false)
-      setSubmitFailed(failed)
-      // A saved record no longer waits on its created targets (ADR-0176 decision 9).
-      if (!failed) setCreatedTargets(previous => Object.values(previous).some(target => target.awaitingSave)
-        ? Object.fromEntries(Object.entries(previous).map(([name, target]) => [name, { ...target, awaitingSave: false }]))
-        : previous)
     }
-  }, [disabled, readOnly, onSubmit, saveBlocked, submitting])
+  }, [disabled, readOnly, onSubmit, saveBlocked, pendingCreate, createdTargets, valueStore])
 
   const handleAction = React.useCallback((action: FormActionConfig) => {
     if (readOnly) return
@@ -991,7 +1080,7 @@ export function SchemaForm({
             className="hl-schema-form__submit"
             variant="primary"
             loading={submitting}
-            disabled={disabled || submitting || saveBlocked}
+            disabled={disabled || submitting || saveBlocked || Boolean(pendingCreate)}
             type="submit"
           >
             {submitting ? copy.submitting : copy.submit}

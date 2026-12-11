@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.CompilerServices;
 
 namespace Harborline.UIAdapters.Blazor.Components.Forms;
 
@@ -6,7 +7,9 @@ internal sealed class SchemaFormValueStore
 {
     private IReadOnlyDictionary<string, object?> values;
     private readonly Dictionary<string, Subscription> subscriptions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, List<long>> collectionRowKeys = new(StringComparer.Ordinal);
+    private static readonly IList EmptyRows = Array.Empty<object?>();
+    private readonly Dictionary<string, CollectionRows> collections = new(StringComparer.Ordinal);
+    private readonly ConditionalWeakTable<IList, RowEdit> rowEdits = new();
     private long rowSequence;
 
     public SchemaFormValueStore(IReadOnlyDictionary<string, object?> values) => this.values = values;
@@ -17,22 +20,112 @@ internal sealed class SchemaFormValueStore
 
     public long NewRowKey() => ++rowSequence;
 
-    public List<long> RowKeys(IReadOnlyList<object> instancePath)
+    public long[] RowKeys(IReadOnlyList<object> instancePath, IReadOnlyList<object> path)
     {
-        // A section can disappear while its collection values and created options stay in the form.
         var key = PathKey(instancePath);
-        if (!collectionRowKeys.TryGetValue(key, out var rows))
+        if (!collections.TryGetValue(key, out var collection))
         {
-            rows = [];
-            collectionRowKeys.Add(key, rows);
+            var rows = Get(path) as IList ?? EmptyRows;
+            collection = new(instancePath, rows, rows.Cast<object?>().Select(_ => NewRowKey()).ToArray());
+            collections.Add(key, collection);
         }
-        return rows;
+        return collection.Keys;
+    }
+
+    public void ProposeRows(IReadOnlyList<object> path, IList after, long[] keys, long[] owner) =>
+        rowEdits.Add(after, new(Get(path) as IList ?? EmptyRows, keys, owner));
+
+    public void ProposeFieldEdit(IReadOnlyList<object> path, IReadOnlyDictionary<string, object?> next)
+    {
+        for (var index = 0; index < path.Count; index++)
+        {
+            if (path[index] is not int) continue;
+            var prefix = path.Take(index).ToArray();
+            if (Get(prefix) is IList before && GetIn(next, prefix) is IList after)
+            {
+                rowEdits.Remove(after);
+                rowEdits.Add(after, new(before));
+            }
+        }
+    }
+
+    private List<object>? ResolveValuePath(IReadOnlyList<object> instancePath)
+    {
+        var path = new List<object>();
+        for (var index = 1; index < instancePath.Count; index++)
+        {
+            if (instancePath[index] is string name)
+            {
+                path.Add(name);
+                continue;
+            }
+            var key = PathKey(instancePath.Take(index));
+            if (!collections.TryGetValue(key, out var collection)) return null;
+            var row = Array.IndexOf(collection.Keys, (long)instancePath[index]);
+            if (row < 0) return null;
+            path.Add(row);
+        }
+        return path;
+    }
+
+    public object? FieldValue(IReadOnlyList<object> instancePath, IReadOnlyDictionary<string, object?> snapshot)
+    {
+        // Structured items include the item key immediately before the field name.
+        var fieldPath = instancePath.Count == 2
+            ? instancePath
+            : instancePath.Take(instancePath.Count - 2).Append(instancePath[^1]).ToArray();
+        return ResolveValuePath(fieldPath) is { } path ? GetIn(snapshot, path) : null;
+    }
+
+    private void ReconcileRows(IReadOnlyDictionary<string, object?> next)
+    {
+        foreach (var (key, collection) in collections.OrderBy(entry => entry.Value.Path.Count).ToArray())
+        {
+            if (ResolveValuePath(collection.Path) is not { } path)
+            {
+                collections.Remove(key);
+                continue;
+            }
+            var rows = GetIn(next, path) as IList ?? EmptyRows;
+            if (ReferenceEquals(collection.Rows, rows)) continue;
+            if (rowEdits.TryGetValue(rows, out var proposal) && ReferenceEquals(proposal.Before, collection.Rows)
+                && (proposal.Owner is null || ReferenceEquals(proposal.Owner, collection.Keys)))
+            {
+                collection.Keys = proposal.Keys ?? collection.Keys;
+            }
+            else
+            {
+                var previousIndexes = UniqueRowIndexes(collection.Rows);
+                var nextIndexes = UniqueRowIndexes(rows);
+                collection.Keys = rows.Cast<object?>().Select(row =>
+                    row is not null && nextIndexes.ContainsKey(row) && previousIndexes.TryGetValue(row, out var index)
+                        ? collection.Keys[index] : NewRowKey()).ToArray();
+            }
+            collection.Rows = rows;
+        }
+    }
+
+    private static Dictionary<object, int> UniqueRowIndexes(IList rows)
+    {
+        var indexes = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
+        var repeated = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        for (var index = 0; index < rows.Count; index++)
+        {
+            if (rows[index] is not { } row || row is string || row.GetType().IsValueType || repeated.Contains(row)) continue;
+            if (!indexes.TryAdd(row, index))
+            {
+                indexes.Remove(row);
+                repeated.Add(row);
+            }
+        }
+        return indexes;
     }
 
     public IReadOnlyDictionary<string, object?> Set(IReadOnlyList<object> path, object? value)
     {
         var previous = values;
         values = (IReadOnlyDictionary<string, object?>)SetIn(values, path, value)!;
+        ReconcileRows(values);
         NotifyChanged(previous, values, path);
         return values;
     }
@@ -44,6 +137,7 @@ internal sealed class SchemaFormValueStore
     {
         if (ReferenceEquals(values, next)) return;
         var previous = values;
+        ReconcileRows(next);
         values = next;
         foreach (var subscription in subscriptions.Values.ToArray())
         {
@@ -141,6 +235,15 @@ internal sealed class SchemaFormValueStore
     {
         public IReadOnlyList<object> Path { get; } = path;
         public HashSet<Action> Listeners { get; } = [];
+    }
+
+    private sealed record RowEdit(IList Before, long[]? Keys = null, long[]? Owner = null);
+
+    private sealed class CollectionRows(IReadOnlyList<object> path, IList rows, long[] keys)
+    {
+        public IReadOnlyList<object> Path { get; } = path;
+        public IList Rows { get; set; } = rows;
+        public long[] Keys { get; set; } = keys;
     }
 
     private sealed class CallbackDisposable(Action callback) : IDisposable

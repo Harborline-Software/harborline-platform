@@ -40,7 +40,7 @@ function DomainPickerControl({ args }: { args: ControlArgs }) {
   const { onChange } = args
   React.useLayoutEffect(() => {
     // The field key survives a visibility change. Register the currently mounted picker and its committed path.
-    if (fieldId !== undefined) return registerPicker?.(fieldId, id => onChange(id))
+    return fieldId === undefined ? undefined : registerPicker?.(fieldId, id => onChange(id))
   }, [fieldId, onChange, registerPicker])
   const created = fieldId === undefined ? undefined : host.created?.[fieldId]
   const options = React.useMemo(() => {
@@ -56,7 +56,7 @@ function DomainPickerControl({ args }: { args: ControlArgs }) {
   if (args.field.permittedValues?.length === 0 && !capability && !created) return <></>
   const pending = host.pending?.fieldId === fieldId ? host.pending : undefined
   const note = pending ? format(args.strings.recordCreatePending, pending.text)
-    : created?.awaitingSave && host.submitFailed && args.strValue === created.id ? format(args.strings.recordCreateUnsaved, created.displayText, created.kindName)
+    : created?.saveStatus === 'failed' && args.strValue === created.id ? format(args.strings.recordCreateUnsaved, created.displayText, created.kindName)
     : undefined
   return <>
     <SelectField searchable name={args.field.name} value={args.strValue}

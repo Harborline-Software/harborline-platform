@@ -57,7 +57,7 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public Action<string>? FieldFocused { get; set; }
 
-    private List<long> RowKeys => Store.RowKeys(InstancePath);
+    private long[] RowKeys => Store.RowKeys(InstancePath, CollectionPath);
     private IDisposable? subscription;
     private IReadOnlyList<object>? subscribedPath;
     private IReadOnlyList<object> CollectionPath => ParentPath.Append<object>(Item.Key).ToArray();
@@ -77,33 +77,26 @@
             subscription = Store.Subscribe(CollectionPath, StoreChanged);
             subscribedPath = CollectionPath.ToArray();
         }
-        SynchronizeKeys();
-    }
-
-    protected override void OnAfterRender(bool firstRender) => SynchronizeKeys();
-
-    private void SynchronizeKeys()
-    {
-        var rowKeys = RowKeys;
-        var count = Rows.Count;
-        while (rowKeys.Count < count) rowKeys.Add(Store.NewRowKey());
-        if (rowKeys.Count > count) rowKeys.RemoveRange(count, rowKeys.Count - count);
     }
 
     private async Task AddAsync()
     {
         var rows = Rows;
         if (Disabled || !CanAdd) return;
-        RowKeys.Add(Store.NewRowKey());
-        await SetValue(CollectionPath, rows.Append<object?>(new Dictionary<string, object?>(StringComparer.Ordinal)).ToList());
+        var keys = RowKeys;
+        var next = rows.Append<object?>(new Dictionary<string, object?>(StringComparer.Ordinal)).ToList();
+        Store.ProposeRows(CollectionPath, next, [.. keys, Store.NewRowKey()], keys);
+        await SetValue(CollectionPath, next);
     }
 
     private async Task RemoveAsync(int index)
     {
         var rows = Rows;
         if (Disabled || !CanRemove || index < 0 || index >= rows.Count) return;
-        RowKeys.RemoveAt(index);
-        await SetValue(CollectionPath, rows.Where((_, candidate) => candidate != index).ToList());
+        var keys = RowKeys;
+        var next = rows.Where((_, candidate) => candidate != index).ToList();
+        Store.ProposeRows(CollectionPath, next, keys.Where((_, candidate) => candidate != index).ToArray(), keys);
+        await SetValue(CollectionPath, next);
     }
 
     private string Resolve(SchemaFormText text) => SchemaFormTextResolver.Resolve(text, LocaleChain);

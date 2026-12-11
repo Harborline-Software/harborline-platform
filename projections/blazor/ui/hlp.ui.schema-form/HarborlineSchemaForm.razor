@@ -71,7 +71,7 @@
                 }
                 @if (!ReadOnly)
                 {
-                <HarborlineButton Class="hl-schema-form__submit" Enabled="@(!Disabled && !submitting && !saveBlocked)" Loading="@submitting" Variant="ButtonVariant.Primary" ButtonType="ButtonType.Submit">
+                <HarborlineButton Class="hl-schema-form__submit" Enabled="@(!Disabled && !submitting && !saveBlocked && PendingRecordCreate is null)" Loading="@submitting" Variant="ButtonVariant.Primary" ButtonType="ButtonType.Submit">
                     @(submitting ? Copy.Submitting : Copy.Submit)
                 </HarborlineButton>
                 }
@@ -237,7 +237,10 @@
         if (ReadOnly) return;
         var controlled = Values is not null;
         var nextCandidate = controlled ? candidateStore!.With(path, value) : candidateStore!.Set(path, value);
-        var callbackCandidate = store!.With(path, value);
+        var currentStore = store!;
+        var callbackCandidate = currentStore.With(path, value);
+        currentStore.ProposeFieldEdit(path, nextCandidate);
+        currentStore.ProposeFieldEdit(path, callbackCandidate);
         await ValuesChanged.InvokeAsync(callbackCandidate);
         await OnValuesChange.InvokeAsync(callbackCandidate);
         if (!controlled)
@@ -290,7 +293,6 @@
     private readonly Dictionary<string, CreatedRecordTarget> createdTargets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HarborlineSchemaDomainControl> livePickers = new(StringComparer.Ordinal);
     internal (string InstanceKey, string Text)? PendingRecordCreate { get; private set; }
-    internal bool SubmitFailed { get; private set; }
     // A request settling after the form is disposed reports nothing: the host never hears from a closed form.
     private bool disposed;
     internal CreatedRecordTarget? CreatedTargetFor(string instanceKey) => createdTargets.GetValueOrDefault(instanceKey);
@@ -306,7 +308,7 @@
 
     internal Task RequestRecordCreateAsync(RecordCreateRequest request, string instanceKey, string kindName)
     {
-        if (PendingRecordCreate is not null || OnRecordCreate is null) return Task.CompletedTask;
+        if (PendingRecordCreate is not null || submitting || OnRecordCreate is null) return Task.CompletedTask;
         PendingRecordCreate = (instanceKey, request.Text);
         _ = AwaitRecordCreateAsync(request, instanceKey, kindName);
         StateHasChanged();
@@ -324,21 +326,28 @@
         {
             outcome = RecordCreateOutcome.Failed;
         }
-        PendingRecordCreate = null;
-        if (disposed) return;
-        if (outcome is { Status: RecordCreateStatus.Created, Id: { } id }
-            && livePickers.GetValueOrDefault(instanceKey)?.CurrentSelection(instanceKey) is { } select)
+        try
         {
-            createdTargets[instanceKey] = new CreatedRecordTarget(id, outcome.DisplayText ?? id, kindName, true);
-            SubmitFailed = false;
-            await select(id);
+            if (disposed) return;
+            if (outcome is { Status: RecordCreateStatus.Created, Id: { } id }
+                && livePickers.GetValueOrDefault(instanceKey) is { } picker
+                && picker.CurrentSelection(instanceKey) is { } select)
+            {
+                createdTargets[instanceKey] = new(id, outcome.DisplayText ?? id, kindName, picker.InstancePath,
+                    CreatedTargetSaveStatus.Unsubmitted);
+                await select(id);
+            }
         }
-        await InvokeAsync(StateHasChanged);
+        finally
+        {
+            PendingRecordCreate = null;
+            if (!disposed) await InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task HandleSubmitAsync()
     {
-        if (Disabled || ReadOnly || submitting) return;
+        if (Disabled || ReadOnly || submitting || PendingRecordCreate is not null) return;
         if (saveBlocked)
         {
             blockedAttempt = true;
@@ -347,11 +356,15 @@
         }
 
         blockedAttempt = false;
+        var currentStore = store!;
+        var snapshot = currentStore.Values;
+        var attempted = createdTargets.Where(entry => entry.Value.SaveStatus != CreatedTargetSaveStatus.Saved
+            && Equals(currentStore.FieldValue(entry.Value.InstancePath, snapshot), entry.Value.Id)).ToArray();
         submitting = true;
         var failed = true;
         try
         {
-            validation = await OnSubmit(store!.Values);
+            validation = await OnSubmit(snapshot);
             PlaceErrors();
             failed = Shown is { IsValid: false };
             if (failed) focusSummary = true;
@@ -359,10 +372,12 @@
         finally
         {
             submitting = false;
-            SubmitFailed = failed;
-            // A saved record no longer waits on its created targets (ADR-0176 decision 9).
-            if (!failed)
-                foreach (var (name, target) in createdTargets.ToArray()) createdTargets[name] = target with { AwaitingSave = false };
+            var saveStatus = failed ? CreatedTargetSaveStatus.Failed : CreatedTargetSaveStatus.Saved;
+            foreach (var (key, target) in attempted)
+            {
+                if (ReferenceEquals(createdTargets.GetValueOrDefault(key), target))
+                    createdTargets[key] = target with { SaveStatus = saveStatus };
+            }
         }
     }
 

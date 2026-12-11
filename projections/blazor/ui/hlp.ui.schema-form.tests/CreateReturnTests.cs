@@ -228,6 +228,113 @@ public sealed class CreateReturnTests : BunitContext
     }
 
     [Fact]
+    public async Task CR1_Controlled_collection_replacements_keep_a_create_only_for_a_retained_row()
+    {
+        var removed = new TaskCompletionSource<RecordCreateOutcome>();
+        var retained = new TaskCompletionSource<RecordCreateOutcome>();
+        var outcomes = new Queue<TaskCompletionSource<RecordCreateOutcome>>([removed, retained]);
+        var changes = new List<IReadOnlyDictionary<string, object?>>();
+        var original = new Dictionary<string, object?> { ["asset"] = "Alpha" };
+        var survivor = new Dictionary<string, object?> { ["asset"] = "Beta" };
+        var added = new Dictionary<string, object?> { ["asset"] = "Alpha" };
+        static IReadOnlyDictionary<string, object?> Values(params object?[] rows) =>
+            new Dictionary<string, object?> { ["lines"] = rows };
+        var picker = new SchemaFormField
+        {
+            Name = "asset", Label = SchemaFormText.From("Asset"),
+            ControlHint = "RecordPicker", PermittedValues = ["Alpha", "Beta"],
+        };
+        var form = Render<HarborlineSchemaForm>(p => p
+            .Add(c => c.View, new SchemaFormView { FormId = "controlled-rows", Version = "1", Sections = [
+                new() { Id = "assets", Title = SchemaFormText.From("Assets"), Items = [
+                    new SchemaFormCollectionItem("lines", [new SchemaFormFieldItem("asset", picker)])] },
+            ] })
+            .Add(c => c.Values, Values(original, survivor))
+            .Add(c => c.RecordCreateCapabilities, new Dictionary<string, RecordCreateCapability> { ["asset"] = Granted })
+            .Add(c => c.OnRecordCreate, _ => outcomes.Dequeue().Task)
+            .Add(c => c.OnValuesChange, EventCallback.Factory.Create<IReadOnlyDictionary<string, object?>>(this, changes.Add))
+            .Add(c => c.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
+
+        ChooseCreateAt(form, 0, "Pump 7");
+        form.Render(p => p.Add(c => c.Values, Values(survivor)).Add(c => c.RuleGraph, new PickerVisibilityRule("section:assets")));
+        form.Render(p => p.Add(c => c.RuleGraph, new PickerVisibilityRule(null)));
+        await form.InvokeAsync(() => removed.SetResult(RecordCreateOutcome.Created("asset-7", "Pump 7 (north)")));
+        form.WaitForAssertion(() =>
+        {
+            Assert.Empty(changes);
+            Assert.Equal("Beta", form.Find("[role=combobox]").GetAttribute("value"));
+            Assert.Empty(form.FindAll("[role=status]"));
+        });
+
+        ChooseCreateAt(form, 0, "Pump 8");
+        form.Render(p => p.Add(c => c.Values, Values(added, survivor)));
+        var rows = form.FindAll("[data-testid='collection-lines-instance']");
+        Assert.Null(rows[0].QuerySelector("[role=status]"));
+        Assert.Equal("Creating asset 'Pump 8'…", rows[1].QuerySelector("[role=status]")?.TextContent.Trim());
+        await form.InvokeAsync(() => retained.SetResult(RecordCreateOutcome.Created("asset-8", "Pump 8 (south)")));
+        form.WaitForAssertion(() => Assert.Single(changes));
+        var accepted = Assert.Single(changes);
+        Assert.Collection(Assert.IsAssignableFrom<IEnumerable<object?>>(accepted["lines"]),
+            first => Assert.Equal("Alpha", Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(first)["asset"] as string),
+            second => Assert.Equal("asset-8", Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(second)["asset"] as string));
+        form.Render(p => p.Add(c => c.Values, accepted));
+        Assert.Equal("Alpha", form.FindAll("[role=combobox]")[0].GetAttribute("value"));
+        Assert.Equal("Pump 8 (south)", form.FindAll("[role=combobox]")[1].GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task CR3_Save_outcomes_update_only_created_targets_in_the_attempted_values()
+    {
+        var first = new TaskCompletionSource<RecordCreateOutcome>();
+        var second = new TaskCompletionSource<RecordCreateOutcome>();
+        var outcomes = new Queue<TaskCompletionSource<RecordCreateOutcome>>([first, second]);
+        var invalid = new SchemaFormValidationResult(false, []);
+        var submits = new Queue<SchemaFormValidationResult?>([invalid, null, invalid]);
+        var form = RenderTwoPickers(_ => outcomes.Dequeue().Task, submits.Dequeue);
+        const string firstNote = "Created asset 'Pump 7 (north)'. This record is not saved yet.";
+        const string secondNote = "Created asset 'Pump 8 (south)'. This record is not saved yet.";
+        string[] Statuses() => form.FindAll("[role=status]").Select(e => e.TextContent.Trim()).ToArray();
+
+        ChooseCreateAt(form, 0, "Pump 7");
+        await form.InvokeAsync(() => first.SetResult(RecordCreateOutcome.Created("asset-7", "Pump 7 (north)")));
+        form.WaitForAssertion(() => Assert.Equal("Pump 7 (north)", form.FindAll("[role=combobox]")[0].GetAttribute("value")));
+        form.Find("form").Submit();
+        ChooseCreateAt(form, 1, "Pump 8");
+        await form.InvokeAsync(() => second.SetResult(RecordCreateOutcome.Created("asset-8", "Pump 8 (south)")));
+        form.WaitForAssertion(() => Assert.Equal("Pump 8 (south)", form.FindAll("[role=combobox]")[1].GetAttribute("value")));
+        Assert.Equal(firstNote, Assert.Single(Statuses()));
+
+        form.FindAll("[role=combobox]")[1].Input("Al");
+        Assert.Single(form.FindAll("[role=option]"), option => option.TextContent.Trim() == "Alpha").Click();
+        form.Find("form").Submit();
+        Assert.Empty(Statuses());
+        form.FindAll("[role=combobox]")[1].Input("Pump");
+        Assert.Single(form.FindAll("[role=option]"), option => option.TextContent.Trim() == "Pump 8 (south)").Click();
+        form.Find("form").Submit();
+        Assert.Equal(secondNote, Assert.Single(Statuses()));
+        Assert.Empty(submits);
+    }
+
+    [Fact]
+    public async Task CR1_Submit_waits_for_a_pending_create_and_sends_the_new_selection_on_explicit_submit()
+    {
+        var host = SetUp();
+        ChooseCreate(host, "Pump 7");
+        Assert.True(host.Form.Find("button[type=submit]").HasAttribute("disabled"));
+        host.Form.Find("form").Submit();
+        Assert.Empty(host.Submits);
+        await CompleteAsync(host, RecordCreateOutcome.Created("asset-7", "Pump 7 (north)"));
+        host.Form.WaitForAssertion(() =>
+        {
+            Assert.Equal("Pump 7 (north)", host.Picker.GetAttribute("value"));
+            Assert.False(host.Form.Find("button[type=submit]").HasAttribute("disabled"));
+        });
+        Assert.Empty(host.Submits);
+        host.Form.Find("form").Submit();
+        Assert.Equal(EditedWithCreated, Assert.Single(host.Submits));
+    }
+
+    [Fact]
     public async Task CR3_CR4_Collection_pickers_keep_their_own_options_after_row_and_visibility_changes()
     {
         var first = new TaskCompletionSource<RecordCreateOutcome>();

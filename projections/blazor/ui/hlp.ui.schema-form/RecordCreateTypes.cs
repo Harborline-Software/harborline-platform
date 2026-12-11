@@ -37,4 +37,7 @@ public sealed record RecordCreateOutcome
 }
 
 /// <summary>A target created from a field, kept so the field shows it before the host lists it.</summary>
-internal sealed record CreatedRecordTarget(string Id, string DisplayText, string KindName, bool AwaitingSave);
+internal enum CreatedTargetSaveStatus { Unsubmitted, Failed, Saved }
+
+internal sealed record CreatedRecordTarget(
+    string Id, string DisplayText, string KindName, IReadOnlyList<object> InstancePath, CreatedTargetSaveStatus SaveStatus);
