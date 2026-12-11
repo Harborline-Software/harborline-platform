@@ -98,7 +98,7 @@ test('React Data Grid emits one onListStateChange for the clicked fixture row', 
   const grid = frame.getByRole('grid', { name: 'Asset inventory', exact: true })
   await expect(grid.getByRole('columnheader')).toHaveText(['Structure', 'Area', 'Inspection'])
   const cell = grid.getByRole('gridcell', { name: 'INS-0002', exact: true })
-  const row = grid.getByRole('row').filter({ has: cell })
+  const row = cell.locator('..')
   await expect(cell).toBeInViewport()
   await expect(row).toHaveAttribute('aria-selected', 'false')
 
