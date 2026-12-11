@@ -1,5 +1,9 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Tabs, type TabItem } from '@harborline-software/ui-react'
+
+const logClose = action('Tabs.onClose')
+const logValueChange = action('Tabs.onValueChange')
 
 type ScenarioId = 'tabs.strip' | 'tabs.content' | 'tabs.rtl-theme' | 'tabs.icons' | 'tabs.shrinking' | 'tabs.too-many' | 'tabs.vertical-strip'
 
@@ -37,13 +41,13 @@ const verticalItems: TabItem[] = [
 
 function Scenario({ scenarioId }: { scenarioId: ScenarioId }) {
   switch (scenarioId) {
-    case 'tabs.content': return <Tabs activation="manual" items={[{ id: 'review', label: 'Awaiting third-party structural certification review', closable: true }, { id: 'count', label: '1,284,905' }, { id: 'grid', label: 'Bay 4 <grid C-7> & 8', closable: true }, { id: 'name', label: 'Ordnance Survey — Niño Ångström' }]} label="Open tabs"><p>Review</p></Tabs>
-    case 'tabs.rtl-theme': return <Tabs items={[{ id: 'tasks', label: 'المهام' }, { id: 'pilot', label: 'المساعد', closable: true }]} label="علامات التبويب المفتوحة" closeLabel={label => `إغلاق ${label}`}><p>المهام</p></Tabs>
-    case 'tabs.icons': return <Tabs defaultValue="pilot" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle />, trailingIcon: <Incognito />, closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label="Open tabs"><p>Pilot</p></Tabs>
-    case 'tabs.shrinking': return <div style={{ inlineSize: '320px' }}><Tabs items={[{ id: 'platform', label: 'harborline-platform', closable: true }, { id: 'control', label: 'harborline-control', closable: true }, { id: 'meeting', label: 'Meeting notes' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle /> }]} label="Open tabs"><p>harborline-platform</p></Tabs></div>
-    case 'tabs.too-many': return <div style={{ inlineSize: '480px' }}><Tabs defaultValue="handover" items={manyItems} label="Open tabs" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Handover</p></Tabs></div>
-    case 'tabs.vertical-strip': return <div style={{ inlineSize: '480px', blockSize: '320px' }}><Tabs defaultValue="handover" items={verticalItems} label="Open tabs" orientation="vertical" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Handover</p></Tabs></div>
-    default: return <Tabs defaultValue="pilot" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label="Open tabs" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Pilot</p></Tabs>
+    case 'tabs.content': return <Tabs onClose={logClose} onValueChange={logValueChange} activation="manual" items={[{ id: 'review', label: 'Awaiting third-party structural certification review', closable: true }, { id: 'count', label: '1,284,905' }, { id: 'grid', label: 'Bay 4 <grid C-7> & 8', closable: true }, { id: 'name', label: 'Ordnance Survey — Niño Ångström' }]} label="Open tabs"><p>Review</p></Tabs>
+    case 'tabs.rtl-theme': return <Tabs onClose={logClose} onValueChange={logValueChange} items={[{ id: 'tasks', label: 'المهام' }, { id: 'pilot', label: 'المساعد', closable: true }]} label="علامات التبويب المفتوحة" closeLabel={label => `إغلاق ${label}`}><p>المهام</p></Tabs>
+    case 'tabs.icons': return <Tabs onClose={logClose} onValueChange={logValueChange} defaultValue="pilot" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle />, trailingIcon: <Incognito />, closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label="Open tabs"><p>Pilot</p></Tabs>
+    case 'tabs.shrinking': return <div style={{ inlineSize: '320px' }}><Tabs onClose={logClose} onValueChange={logValueChange} items={[{ id: 'platform', label: 'harborline-platform', closable: true }, { id: 'control', label: 'harborline-control', closable: true }, { id: 'meeting', label: 'Meeting notes' }, { id: 'pilot', label: 'Pilot', icon: <Sparkle /> }]} label="Open tabs"><p>harborline-platform</p></Tabs></div>
+    case 'tabs.too-many': return <div style={{ inlineSize: '480px' }}><Tabs onClose={logClose} onValueChange={logValueChange} defaultValue="handover" items={manyItems} label="Open tabs" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Handover</p></Tabs></div>
+    case 'tabs.vertical-strip': return <div style={{ inlineSize: '480px', blockSize: '320px' }}><Tabs onClose={logClose} onValueChange={logValueChange} defaultValue="handover" items={verticalItems} label="Open tabs" orientation="vertical" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Handover</p></Tabs></div>
+    default: return <Tabs onClose={logClose} onValueChange={logValueChange} defaultValue="pilot" items={[{ id: 'tasks', label: 'Tasks' }, { id: 'pilot', label: 'Pilot', closable: true }, { id: 'meeting', label: 'Meeting notes', closable: true }]} label="Open tabs" leading={<button aria-label="Open a surface" className="hl-tooltip__button" type="button">+</button>} trailing={<button aria-label="Close the end panel" className="hl-tooltip__button" type="button">×</button>}><p>Pilot</p></Tabs>
   }
 }
 

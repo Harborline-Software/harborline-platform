@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HarborlineLocaleProvider, Scheduler, type SchedulerEvent, type SchedulerProps, type SchedulerViewType } from '@harborline-software/ui-react'
@@ -63,15 +64,15 @@ type LiveProps = Omit<SchedulerProps, 'view' | 'selectedDate' | 'onViewChange' |
 function Live({ initialView, data = baseEvents, ...props }: LiveProps) {
   const [view, setView] = useState(initialView)
   const [date, setDate] = useState(selectedDate)
-  return <Scheduler data={data} now={frozenNow} onDateChange={setDate} onViewChange={setView} selectedDate={date} view={view} {...props} />
+  return <Scheduler data={data} now={frozenNow} onDateChange={withAction('Scheduler.onDateChange', setDate)} onViewChange={withAction('Scheduler.onViewChange', setView)} selectedDate={date} view={view} {...props} />
 }
 // Editable specimens keep their own events, so add, move, edit and delete requests show their result.
 function Editable({ initialView, initialData }: { initialView: SchedulerViewType; initialData: readonly SchedulerEvent[] }) {
   const [events, setEvents] = useState<readonly SchedulerEvent[]>(initialData)
   return <Live data={events} initialView={initialView}
-    onEventAdd={event => setEvents(current => [...current, event])}
-    onEventDelete={event => setEvents(current => current.filter(candidate => candidate.id !== event.id && candidate.recurrenceId !== event.id))}
-    onEventUpdate={event => setEvents(current => upsert(current, event))} />
+    onEventAdd={withAction('Scheduler.onEventAdd', event => setEvents(current => [...current, event]))}
+    onEventDelete={withAction('Scheduler.onEventDelete', event => setEvents(current => current.filter(candidate => candidate.id !== event.id && candidate.recurrenceId !== event.id)))}
+    onEventUpdate={withAction('Scheduler.onEventUpdate', event => setEvents(current => upsert(current, event)))} />
 }
 // An occurrence edit arrives with the series id and an originalStart. Keep the master and store the edit as an
 // exception with its own id, replacing any earlier exception for the same occurrence. Anything else replaces by id;

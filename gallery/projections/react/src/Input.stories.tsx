@@ -1,3 +1,4 @@
+import { action } from 'storybook/actions'
 import { useState, type ChangeEvent, type ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Input } from '@harborline-software/ui-react'
@@ -29,9 +30,16 @@ const copy: Record<ScenarioId, [string, string]> = {
   'input.error-state': ['Error state', 'The input renders its declared invalid state with an accessible name.'],
 }
 
+const logInputChange = action('Input.onChange')
+function recordInputChange(event: ChangeEvent<HTMLInputElement>) {
+  const value = event.currentTarget.value
+  logInputChange(value)
+  return value
+}
+
 function ControlledInput(props: ComponentProps<typeof Input>) {
   const [value, setValue] = useState(String(props.value ?? ''))
-  return <Input {...props} value={value} onChange={(event: ChangeEvent<HTMLInputElement>) => setValue(event.currentTarget.value)} />
+  return <Input {...props} value={value} onChange={(event: ChangeEvent<HTMLInputElement>) => setValue(recordInputChange(event))} />
 }
 
 function AppearanceGrid() {
@@ -58,12 +66,12 @@ function InputScenario({ scenarioId }: { scenarioId: ScenarioId }) {
     <Input aria-label="Escaped content" value={'Bay 4 <grid C-7> & 8'} readOnly />
     <Input aria-label="Unusual name" value="Ordnance Survey — Niño Ångström" readOnly />
   </div>
-  else if (scenarioId === 'input.error-state') content = <Input aria-label="Structure identifier" aria-invalid="true" defaultValue="Unrecognized structure" invalid />
+  else if (scenarioId === 'input.error-state') content = <Input onChange={recordInputChange} aria-label="Structure identifier" aria-invalid="true" defaultValue="Unrecognized structure" invalid />
   else if (scenarioId === 'input.appearance' || theme) content = <AppearanceGrid />
   else if (scenarioId === 'input.states') content = <div className="hl-gallery-feedback-grid">
-    <Input aria-label="Disabled input" value="Disabled" disabled readOnly />
+    <Input onChange={recordInputChange} aria-label="Disabled input" value="Disabled" disabled readOnly />
     <Input aria-label="Readonly input" value="Read only" readOnly />
-    <Input aria-label="Invalid input" defaultValue="Needs review" invalid aria-invalid="true" aria-describedby="input-error" />
+    <Input onChange={recordInputChange} aria-label="Invalid input" defaultValue="Needs review" invalid aria-invalid="true" aria-describedby="input-error" />
     <p id="input-error">Enter a recognized structure identifier.</p>
   </div>
   else if (scenarioId === 'input.adornments') content = <div className="hl-gallery-feedback-grid">

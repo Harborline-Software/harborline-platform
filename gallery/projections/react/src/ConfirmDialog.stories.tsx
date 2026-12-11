@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ConfirmDialog, HarborlineLocaleProvider } from '@harborline-software/ui-react'
@@ -67,16 +68,16 @@ function ConfirmFixture({ scenarioId }: { scenarioId: ScenarioId }) {
         <output aria-live="polite">Confirms: {confirms} · Open-change requests: {requests}</output>
         {scenarioId === 'confirm-dialog.content' ? <ConfirmDialog
           open={open}
-          onOpenChange={(next: boolean) => { setRequests(current => current + 1); setOpen(next) }}
-          onConfirm={() => setConfirms(current => current + 1)}
+          onOpenChange={withAction('ConfirmDialog.onOpenChange', (next: boolean) => { setRequests(current => current + 1); setOpen(next) })}
+          onConfirm={withAction('ConfirmDialog.onConfirm', () => setConfirms(current => current + 1))}
           title={'Awaiting third-party structural certification review'}
           description={'Bay 4 <grid C-7> & 8'}
           cancelLabel={'1,284,905'}
           confirmLabel={'Ordnance Survey — Niño Ångström'}
         /> : <ConfirmDialog
           open={open}
-          onOpenChange={(next: boolean) => { setRequests(current => current + 1); setOpen(next) }}
-          onConfirm={() => setConfirms(current => current + 1)}
+          onOpenChange={withAction('ConfirmDialog.onOpenChange', (next: boolean) => { setRequests(current => current + 1); setOpen(next) })}
+          onConfirm={withAction('ConfirmDialog.onConfirm', () => setConfirms(current => current + 1))}
           title={title}
           description={description}
           confirmLabel={arabic ? undefined : destructive ? longLabel : undefined}

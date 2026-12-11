@@ -1,0 +1,51 @@
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        <HarborlineDetailPanel Label="Asset and inspection details" RailCapable="true" DefaultOpen="true"
+                               Subject="Lift" Pushed="pushed"
+                               ActiveFacetIdChanged="ActiveFacetIdChanged" OnFollowRelation="FollowRelation"
+                               OnBack="Back" OnOpenAsPage="OnOpenAsPage">
+            <p>@(pushed is null
+                ? "The pier lift is available for service."
+                : "The quarterly inspection found no issues.")</p>
+        </HarborlineDetailPanel>
+    </div>
+</section>
+
+@code {
+    [Parameter] public bool StartWithInspection { get; set; }
+    [Parameter] public EventCallback<string> ActiveFacetIdChanged { get; set; }
+    [Parameter] public EventCallback<DetailPanelRelation> OnFollowRelation { get; set; }
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public EventCallback<string> OnOpenAsPage { get; set; }
+
+    private static readonly DetailPanelSubject Inspection = new(
+        "inspection-quarterly", "Quarterly inspection", "/inspections/inspection-quarterly",
+        [new("findings", "Findings", 0)]);
+
+    private static readonly DetailPanelSubject Lift = new(
+        "pier-lift", "Pier lift", "/assets/pier-lift",
+        [new("overview", "Overview", 1), new("maintenance", "Maintenance", 2)],
+        [new("quarterly", "View quarterly inspection", Inspection.Id)]);
+
+    private DetailPanelSubject? pushed;
+
+    protected override void OnInitialized()
+    {
+        if (StartWithInspection)
+            pushed = Inspection;
+    }
+
+    private Task FollowRelation(DetailPanelRelation relation)
+    {
+        if (relation.TargetId == Inspection.Id)
+            pushed = Inspection;
+
+        return OnFollowRelation.InvokeAsync(relation);
+    }
+
+    private Task Back()
+    {
+        pushed = null;
+        return OnBack.InvokeAsync();
+    }
+}

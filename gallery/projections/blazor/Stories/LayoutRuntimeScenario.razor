@@ -1,0 +1,24 @@
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        <HarborlineLayoutRuntime Plan="Inspection" OnSubmit="RequestSubmit" />
+        @if (requested)
+        {
+            <p role="status">Inspection submission requested.</p>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    // A pre-resolved, local gallery plan. The handler reports a request and performs no write.
+    private static readonly LayoutRuntimePlan Inspection = new("inspection", "version-7", "screen",
+        [new("note", "layout.text", 0)], [], Authority: new(CanSubmit: true));
+    private bool requested;
+
+    private Task RequestSubmit()
+    {
+        requested = true;
+        return OnSubmit.InvokeAsync();
+    }
+}

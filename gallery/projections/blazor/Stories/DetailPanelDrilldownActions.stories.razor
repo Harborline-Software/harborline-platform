@@ -1,0 +1,10 @@
+@attribute [Stories("Actions/Detail Panel")]
+
+<Stories TComponent="DetailPanelDrilldownScenario">
+    <Story Name="Asset details">
+        <Template><DetailPanelDrilldownScenario @attributes="context.Args" /></Template>
+    </Story>
+    <Story Name="Related inspection">
+        <Template><DetailPanelDrilldownScenario @attributes="context.Args" StartWithInspection="true" /></Template>
+    </Story>
+</Stories>

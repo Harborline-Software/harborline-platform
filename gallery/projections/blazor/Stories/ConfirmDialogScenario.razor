@@ -27,6 +27,10 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "confirm-dialog.action-pair";
 
   private bool open = true;
@@ -76,6 +80,15 @@
     };
   private (string Title, string Description) Copy => CopyByScenario[ScenarioId];
 
-  private void SetOpen(bool next) { requests++; open = next; }
-  private void Confirm() => confirms++;
+  private async Task SetOpen(bool next)
+  {
+    requests++;
+    open = next;
+    await OpenChanged.InvokeAsync(next);
+  }
+  private async Task Confirm()
+  {
+    confirms++;
+    await OnConfirm.InvokeAsync();
+  }
 }

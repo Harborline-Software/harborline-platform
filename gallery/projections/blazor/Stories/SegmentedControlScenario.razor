@@ -24,8 +24,19 @@
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "segmented-control.structure";
   private string value = "week";
   private string contentValue = "large-number";
-  private void SetValue(string next) => value = next;
-  private void SetContentValue(string next) => contentValue = next;
+  [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+  private Task SetValue(string next)
+  {
+    value = next;
+    return ValueChanged.InvokeAsync(next);
+  }
+
+  private Task SetContentValue(string next)
+  {
+    contentValue = next;
+    return ValueChanged.InvokeAsync(next);
+  }
 
   private (string Title, string Description) Copy => ScenarioId switch
   {

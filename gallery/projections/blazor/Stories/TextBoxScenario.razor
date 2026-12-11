@@ -5,21 +5,21 @@
       @if(ScenarioId=="text-box.content")
       {
         <div class="hl-gallery-feedback-grid">
-          <HarborlineTextBox AccessibleName="Long content" DefaultValue="Awaiting third-party structural certification review" />
-          <HarborlineTextBox AccessibleName="Large number" DefaultValue="1,284,905" />
-          <HarborlineTextBox AccessibleName="Escaped content" DefaultValue="@("Bay 4 <grid C-7> & 8")" />
-          <HarborlineTextBox AccessibleName="Unusual name" DefaultValue="Ordnance Survey — Niño Ångström" />
+          <HarborlineTextBox KeyDown="KeyDown" AccessibleName="Long content" DefaultValue="Awaiting third-party structural certification review" />
+          <HarborlineTextBox KeyDown="KeyDown" AccessibleName="Large number" DefaultValue="1,284,905" />
+          <HarborlineTextBox KeyDown="KeyDown" AccessibleName="Escaped content" DefaultValue="@("Bay 4 <grid C-7> & 8")" />
+          <HarborlineTextBox KeyDown="KeyDown" AccessibleName="Unusual name" DefaultValue="Ordnance Survey — Niño Ångström" />
         </div>
       }
       else if (ScenarioId == "text-box.error-state")
       {
-        <HarborlineTextBox AccessibleName="Vessel name" DefaultValue="Invalid berth assignment" Error="true" Name="vessel-name" />
+        <HarborlineTextBox KeyDown="KeyDown" AccessibleName="Vessel name" DefaultValue="Invalid berth assignment" Error="true" Name="vessel-name" />
       }
       else if (IsTheme)
       {
         <div class="hl-gallery-feedback-stack" style="max-inline-size:520px">
           <label>Structure display name
-            <HarborlineTextBox Value="@value" ValueChanged="@(next => value = next)" Name="structureDisplayName"
+            <HarborlineTextBox KeyDown="KeyDown" Value="@value" ValueChanged="SetValue" Name="structureDisplayName"
                              AccessibleName="Structure display name" Placeholder="Enter structure name" ClearButton="true"
                              Prefix="@HomePrefix" Suffix="@VerifiedSuffix" />
           </label>
@@ -29,10 +29,10 @@
       else
       {
         <div style="max-inline-size:560px">
-          <HarborlineTextBox Value="@value" ValueChanged="@(next => value = next)" Name="structure-name" AccessibleName="@Label"
+          <HarborlineTextBox KeyDown="KeyDown" Value="@value" ValueChanged="SetValue" Name="structure-name" AccessibleName="@Label"
                            Placeholder="@Placeholder" ClearButton="true" Error="@(ScenarioId == "text-box.ownership-form")"
                            Required="@(ScenarioId == "text-box.ownership-form")" />
-          <HarborlineTextBox DefaultValue="secret" Type="password" ShowReveal="true" AccessibleName="Password" Prefix="@HashPrefix" Suffix="@IdSuffix" />
+          <HarborlineTextBox KeyDown="KeyDown" DefaultValue="secret" Type="password" ShowReveal="true" AccessibleName="Password" Prefix="@HashPrefix" Suffix="@IdSuffix" />
         </div>
       }
     </HarborlineLocaleProvider>
@@ -40,6 +40,16 @@
 </section>
 
 @code {
+  private async Task SetValue(string next)
+  {
+    value = next;
+    await ValueChanged.InvokeAsync(next);
+  }
+
+    [Parameter] public EventCallback<KeyboardEventArgs> KeyDown { get; set; }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "text-box.ownership-form";
   private string value = "Blueprint C-14";
   private bool IsArabic => ScenarioId == "text-box.locale-ar";

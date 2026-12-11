@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
@@ -127,9 +128,9 @@ function EditingScheduler() {
       defaultDate={selectedDate}
       defaultView="week"
       now={frozenNow}
-      onEventAdd={(event: SchedulerEvent) => { setEvents(current => [...current, event]); remember(`add:${event.id}`) }}
-      onEventDelete={(event: SchedulerEvent) => { setEvents(current => current.filter(candidate => candidate.id !== event.id)); remember(`delete:${event.id}`) }}
-      onEventUpdate={(event: SchedulerEvent) => { setEvents(current => current.map(candidate => candidate.id === event.id ? event : candidate)); remember(`update:${event.id}`) }}
+      onEventAdd={withAction('Scheduler.onEventAdd', (event: SchedulerEvent) => { setEvents(current => [...current, event]); remember(`add:${event.id}`) })}
+      onEventDelete={withAction('Scheduler.onEventDelete', (event: SchedulerEvent) => { setEvents(current => current.filter(candidate => candidate.id !== event.id)); remember(`delete:${event.id}`) })}
+      onEventUpdate={withAction('Scheduler.onEventUpdate', (event: SchedulerEvent) => { setEvents(current => current.map(candidate => candidate.id === event.id ? event : candidate)); remember(`update:${event.id}`) })}
     /></div>
     <output aria-live="polite">RRULE {parsed ? 'parsed' : 'invalid'} · {occurrences.length} bounded occurrences · requests {requests.length ? requests.join(', ') : 'none'}</output>
   </div>
@@ -144,8 +145,8 @@ function ControlledScheduler({ scenarioId }: { scenarioId: ScenarioId }) {
     <div style={{ height: 560 }}><Scheduler
       data={baseEvents}
       now={frozenNow}
-      onDateChange={(next: Date) => { setDate(next); remember(`date:${next.toISOString().slice(0, 10)}`) }}
-      onViewChange={(next: SchedulerViewType) => { setView(next); remember(`view:${next}`) }}
+      onDateChange={withAction('Scheduler.onDateChange', (next: Date) => { setDate(next); remember(`date:${next.toISOString().slice(0, 10)}`) })}
+      onViewChange={withAction('Scheduler.onViewChange', (next: SchedulerViewType) => { setView(next); remember(`view:${next}`) })}
       selectedDate={date}
       view={view}
       views={scenarioId === 'scheduler.views-state' ? [{ type: 'day', title: 'Day' }, { type: 'agenda', title: 'Agenda' }] : undefined}
@@ -184,7 +185,7 @@ function StandardScheduler({ scenarioId }: { scenarioId: ScenarioId }) {
     : arabic
       ? baseEvents.map((event, index) => ({ ...event, title: ['مراجعة سلامة الهيكل', 'التقاط صورة مع الوضعية', 'موضع المخطط', 'تسليم الفحص', 'التحقق الميداني'][index] }))
       : baseEvents
-  return <div style={{ height: 560, inlineSize: '100%' }}><Scheduler data={events} now={frozenNow} onDateChange={setDate} onViewChange={setView} readOnly={readonly} selectedDate={date} view={view} /></div>
+  return <div style={{ height: 560, inlineSize: '100%' }}><Scheduler data={events} now={frozenNow} onDateChange={withAction('Scheduler.onDateChange', setDate)} onViewChange={withAction('Scheduler.onViewChange', setView)} readOnly={readonly} selectedDate={date} view={view} /></div>
 }
 
 function SchedulerFixture({ scenarioId }: { scenarioId: ScenarioId }) {
