@@ -36,6 +36,7 @@
 
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public EventCallback<string> QueryChanged { get; set; }
+    [Parameter] public EventCallback OnSelect { get; set; }
 
     [Parameter, EditorRequired] public string ScenarioId { get; set; } = "spotlight.results";
     private bool open = true;
@@ -48,7 +49,7 @@
     private SpotlightItem PinnedAction => new("new", Localized ? "هيكل جديد" : "Create structure", () => Task.CompletedTask, KeepOpen: true);
     private IReadOnlyList<SpotlightSection> Sections => [new("structures", Localized ? "الهياكل" : "Structures", [
         new("north-pier", Localized ? "الرصيف الشمالي" : "North Pier", () => Task.CompletedTask, Localized ? "آخر فحص اليوم" : "Inspected today", Shortcut: "↵", Badge: Localized ? "نشط" : "Active", KeepOpen: ScenarioId == "spotlight.interaction"),
-        new("pump-house", Localized ? "بيت المضخة" : "Pump House", () => Task.CompletedTask, Localized ? "مراجعة مطلوبة" : "Review required")
+        new("pump-house", Localized ? "بيت المضخة" : "Pump House", () => OnSelect.InvokeAsync(), Localized ? "مراجعة مطلوبة" : "Review required")
     ])];
     private IReadOnlyList<SpotlightSection> ContentSections => [new("content", "Content resilience", [
         new("long", "Awaiting third-party structural certification review", () => Task.CompletedTask),
