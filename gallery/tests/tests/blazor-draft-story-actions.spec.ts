@@ -105,8 +105,8 @@ test('Blazor Report screen forwards creation and opens an empty draft', async ({
   await expectProperty(fields, 'Tenant', '""')
   await expectProperty(fields, 'Key', '""')
   await expectProperty(fields, 'Version', '""')
-  await expectProperty(fields, 'Measures', '(0)[]')
-  await expectProperty(fields, 'Parameters', '(0)[]')
+  await expect(actionValue(property(fields, 'Measures'))).toHaveText(/^\(0\)\s*\[\]$/)
+  await expect(actionValue(property(fields, 'Parameters'))).toHaveText(/^\(0\)\s*\[\]$/)
 })
 
 test('Blazor Report screen forwards an edited report key once', async ({ page }) => {
