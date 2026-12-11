@@ -25,7 +25,7 @@ async function property(node: Locator, key: string) {
 }
 
 test('React Document Authoring Screen emits the edited template and its local generation', async ({ page }) => {
-  const { tab, frame, call } = await openStory(page, 'platform-document-authoring--invoice-template-screen')
+  const { tab, frame, call } = await openStory(page, 'actions-document-authoring--invoice-template-screen')
   const name = frame.getByRole('textbox', { name: 'Template name', exact: true })
   await expect(name).toHaveValue('template.invoice')
   await name.fill('template.receipt')
@@ -37,7 +37,7 @@ test('React Document Authoring Screen emits the edited template and its local ge
 })
 
 test('React Document Authoring Screen requests one sample preview and shows the fixture result', async ({ page }) => {
-  const { tab, frame, call } = await openStory(page, 'platform-document-authoring--invoice-template-screen')
+  const { tab, frame, call } = await openStory(page, 'actions-document-authoring--invoice-template-screen')
   await frame.getByRole('combobox', { name: 'Preview target', exact: true }).selectOption('example')
   await frame.getByRole('button', { name: 'Render preview', exact: true }).click()
   const request = call('DocumentAuthoringScreen.onPreview')
@@ -50,7 +50,7 @@ test('React Document Authoring Screen requests one sample preview and shows the 
 })
 
 test('React Report Authoring Screen creates a local draft and emits its edited key', async ({ page }) => {
-  const { tab, frame, call } = await openStory(page, 'platform-report-authoring--create-and-edit-screen')
+  const { tab, frame, call } = await openStory(page, 'actions-report-authoring--create-and-edit-screen')
   await frame.getByRole('button', { name: 'Create report', exact: true }).click()
   const created = call('ReportAuthoringScreen.onCreate')
   await expect(await property(created, 'key')).toHaveText('key: ""')
@@ -67,7 +67,7 @@ test('React Report Authoring Screen creates a local draft and emits its edited k
 })
 
 test('React Booking Authoring Screen preserves the resource revision when changing its name', async ({ page }) => {
-  const { tab, frame, call } = await openStory(page, 'platform-booking-authoring--pooled-resource-screen')
+  const { tab, frame, call } = await openStory(page, 'actions-booking-authoring--pooled-resource-screen')
   const name = frame.getByRole('textbox', { name: 'Name', exact: true })
   await expect(name).toHaveValue('Training room')
   await name.fill('Inspection room')

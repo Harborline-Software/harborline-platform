@@ -1,0 +1,6 @@
+@namespace Harborline.Gallery.Blazor.Stories
+@attribute [Stories("Actions/Report authoring")]
+<Stories TComponent="ReportAuthoringScenario">
+  <Story Name="Screen report draft"><Template><ReportAuthoringScenario @attributes="context.Args" ScenarioId="report-authoring.screen-draft" UseScreen="true" /></Template></Story>
+  <Story Name="Screen from empty"><Template><ReportAuthoringScenario @attributes="context.Args" ScenarioId="report-authoring.screen-empty" UseScreen="true" /></Template></Story>
+</Stories>

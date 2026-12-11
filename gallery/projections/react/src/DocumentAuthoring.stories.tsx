@@ -1,12 +1,8 @@
-import { useState } from 'react'
 import { action } from 'storybook/actions'
-import { withAction } from './gallery-actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { DocumentAuthoringEditor, DocumentAuthoringScreen, emptyDocumentDraft, type DocumentDraft } from '@harborline-software/ui-react'
-const draft: DocumentDraft = {"identity":"","revision":null,"name":"template.invoice","documentType":"invoice","locale":{"kind":"fixed","tag":"fr-FR"},"style":{"brandName":"Harborline","logoAssetRef":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},"blocks":[{"id":"block-1","collapseBelow":"md","breakBefore":true,"breakAfter":true,"breakInside":"avoid_page","lines":[{"runs":[{"text":"Total: "},{"fieldPath":"record.total","fallback":"Not supplied"}]}]}],"masters":{"first":{"centerRegion":"masthead"},"left":{"leftRegion":"folio"},"right":{"rightRegion":"folio"}}}
-const catalogue = { fields: ['record.total'], regions: [{ id: 'masthead', label: 'Masthead' }, 'folio'], samples: [{ id: 'example', label: 'Example invoice (sample)' }], records: ['record.1'] }
-const pageFlow = { blocks: [{ id: 'block-1', pageVariant: 'first' as const, content: 'Host contract fixture' }] }
-const previewInvoice = async () => ({ minted: false as const, localeTag: 'fr-FR', blocks: [{ id: 'block-1', content: 'Total: Not supplied' }] })
+import { DocumentAuthoringEditor, emptyDocumentDraft } from '@harborline-software/ui-react'
+import { withAction } from './gallery-actions'
+import { draft, catalogue, pageFlow, previewInvoice } from './document-authoring-fixture'
 const names: Record<string, string> = { draft: 'Template draft', refusals: 'Admission refusals', 'read-only': 'Read only', empty: 'From empty' }
 const scenarioIds: Record<string, string> = { draft: 'document-authoring.draft', refusals: 'document-authoring.refusals', 'read-only': 'document-authoring.read-only', empty: 'document-authoring.empty' }
 function DocumentAuthoringScenario({ kind }: { kind: string }) {
@@ -19,18 +15,3 @@ export const TemplateDraft: Story = { name: 'Template draft', args: { kind: 'dra
 export const AdmissionRefusals: Story = { name: 'Admission refusals', args: { kind: 'refusals' } }
 export const ReadOnly: Story = { name: 'Read only', args: { kind: 'read-only' } }
 export const FromEmpty: Story = { name: 'From empty', args: { kind: 'empty' } }
-
-function InvoiceScreen() {
-  const [value, setValue] = useState(draft)
-  return <DocumentAuthoringScreen
-    shell={{ render: body => <section aria-label="Invoice template">{body}</section> }}
-    value={value}
-    catalogue={catalogue}
-    pageFlow={pageFlow}
-    canPreview
-    onDraftChange={withAction('DocumentAuthoringScreen.onDraftChange', (next: DocumentDraft) => setValue(next))}
-    onPreview={withAction('DocumentAuthoringScreen.onPreview', previewInvoice)}
-  />
-}
-
-export const InvoiceTemplateScreen: Story = { args: { kind: 'draft' }, render: () => <InvoiceScreen /> }

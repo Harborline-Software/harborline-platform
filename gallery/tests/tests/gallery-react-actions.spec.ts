@@ -33,7 +33,7 @@ test('React Guarded Control observes Escape recovery without committing', async 
 })
 
 test('React Select Field passes the query to the trailing action and retains the selected value', async ({ page }) => {
-  const { tab, calls, frame } = await openActions(page, 'platform-select-field--searchable-single-selection')
+  const { tab, calls, frame } = await openActions(page, 'actions-select-field--request-a-status')
   const input = frame.getByRole('combobox', { name: 'Structure status' })
   await expect(input).toHaveValue('Active')
   await input.fill('Review hold')

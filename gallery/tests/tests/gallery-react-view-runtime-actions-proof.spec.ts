@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const reactBase = process.env.REACT_GALLERY_URL ?? 'http://127.0.0.1:6106'
 
 test('React View Runtime logs the declared review action once', async ({ page }) => {
-  const story = '/?path=/story/platform-view-runtime--grid-definition-with-review-action'
+  const story = '/?path=/story/actions-view-runtime--grid-definition-with-review-action'
   await page.goto(new URL(story, reactBase).href)
   const tab = page.getByRole('tab', { name: /^Actions/ })
   await tab.click()

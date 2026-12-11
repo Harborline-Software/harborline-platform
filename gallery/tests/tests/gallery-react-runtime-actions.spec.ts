@@ -39,7 +39,7 @@ test('React Layers Rail clears the active lens and restores focus', async ({ pag
 })
 
 test('React Toaster activates its default dismiss action on an existing notification', async ({ page }) => {
-  const { frame, expectOneCall } = await openStory(page, 'platform-toaster--default-dismiss-action')
+  const { frame, expectOneCall } = await openStory(page, 'actions-toaster--default-dismiss-action')
   const message = frame.getByText('Unable to save changes', { exact: true })
   await expect(message).toBeVisible()
   await frame.getByRole('button', { name: 'Dismiss all notifications', exact: true }).click()

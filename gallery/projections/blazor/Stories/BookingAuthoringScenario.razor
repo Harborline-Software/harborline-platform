@@ -24,7 +24,7 @@
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "booking-authoring.resource";
   [Parameter] public bool UseScreen { get; set; }
   private bool Refusing => ScenarioId == "booking-authoring.refusals";
-  // Copies of conformance/hlp.ui.booking-authoring/fixtures.yaml, written out identically in BookingAuthoring.stories.tsx; the
+  // Copies of conformance/hlp.ui.booking-authoring/fixtures.yaml, written out identically in booking-authoring-fixtures.ts; the
   // gallery's ARIA parity check holds the two lanes together.
   private const string Envelope = """{"cascade_layer":"domain_package","provenance":{"kind":"package","package":"training"},"retention_class":"definition","legal_hold":false,"requires":[],"contract":{"major":1,"minor":0}}""";
   private static readonly BookingCatalogue Catalogue = new()

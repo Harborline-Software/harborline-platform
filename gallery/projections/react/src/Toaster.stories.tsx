@@ -95,7 +95,7 @@ function ToastFixture({ scenarioId, position = 'bottom-right', onPositionChange,
   </div>
 }
 
-function ToasterScenario({ scenarioId, defaultDismissAction = false }: { scenarioId: ScenarioId; defaultDismissAction?: boolean }) {
+export function ToasterScenario({ scenarioId, defaultDismissAction = false }: { scenarioId: ScenarioId; defaultDismissAction?: boolean }) {
   const [position, setPosition] = useState<typeof positions[number]>('bottom-right')
   const [title, description] = copy[scenarioId]
   const pseudo = scenarioId === 'toaster.locale-pseudo'
@@ -112,7 +112,7 @@ function ToasterScenario({ scenarioId, defaultDismissAction = false }: { scenari
   </section>
 }
 
-const meta = { title: 'Platform/Toaster', component: ToasterScenario, tags: ['autodocs'], parameters: { layout: 'padded', controls: { disable: true } } } satisfies Meta<typeof ToasterScenario>
+const meta = { title: 'Platform/Toaster', component: ToasterScenario, excludeStories: ['ToasterScenario'], tags: ['autodocs'], parameters: { layout: 'padded', controls: { disable: true } } } satisfies Meta<typeof ToasterScenario>
 export default meta
 type Story = StoryObj<typeof meta>
 export const VariantsAndLiveRegionRoles: Story = { name: 'Variants and live-region roles', args: { scenarioId: 'toaster.variants-roles' } }
@@ -126,7 +126,3 @@ export const LightTheme: Story = { name: 'Light theme', args: { scenarioId: 'toa
 export const DarkTheme: Story = { name: 'Dark theme', args: { scenarioId: 'toaster.theme-dark' } }
 ;export const Content: Story = { name: 'Content resilience', args: { scenarioId: 'toaster.content' } }
 ;export const ErrorState: Story = { name: 'Error state', args: { scenarioId: 'toaster.error-state' } }
-
-export const DefaultDismissAction: Story = {
-  args: { scenarioId: 'toaster.error-state', defaultDismissAction: true },
-}

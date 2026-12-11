@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const blazorBase = process.env.BLAZOR_GALLERY_URL ?? 'http://127.0.0.1:6107'
-const documentStory = 'platform-document-authoring--screen-template-draft'
+const documentStory = 'actions-document-authoring--screen-template-draft'
 
 async function openActions(page: Page, story: string) {
   await page.goto(new URL('/?path=/story/' + story, blazorBase).href)
@@ -41,7 +41,7 @@ async function readBody(fields: Locator): Promise<unknown> {
 }
 
 test('Blazor Booking screen forwards the resource draft edit once', async ({ page }) => {
-  const { frame, rows } = await openActions(page, 'platform-booking-authoring--screen-pooled-resource')
+  const { frame, rows } = await openActions(page, 'actions-booking-authoring--pooled-resource-screen')
   const form = frame.getByRole('form', { name: 'Booking definition draft', exact: true })
   const name = form.getByRole('textbox', { name: 'Name', exact: true })
 
@@ -122,7 +122,7 @@ test('Blazor Document screen forwards the sample preview and renders the reply',
 })
 
 test('Blazor Report screen forwards creation and opens an empty draft', async ({ page }) => {
-  const { frame, rows } = await openActions(page, 'platform-report-authoring--screen-from-empty')
+  const { frame, rows } = await openActions(page, 'actions-report-authoring--screen-from-empty')
   const create = frame.getByRole('button', { name: 'Create report', exact: true })
 
   await create.click()
@@ -140,7 +140,7 @@ test('Blazor Report screen forwards creation and opens an empty draft', async ({
 })
 
 test('Blazor Report screen forwards an edited report key once', async ({ page }) => {
-  const { frame, rows } = await openActions(page, 'platform-report-authoring--screen-report-draft')
+  const { frame, rows } = await openActions(page, 'actions-report-authoring--screen-report-draft')
   const report = frame.getByRole('region', { name: 'Report authoring', exact: true })
   const key = report.getByRole('textbox', { name: 'Report key', exact: true })
 
