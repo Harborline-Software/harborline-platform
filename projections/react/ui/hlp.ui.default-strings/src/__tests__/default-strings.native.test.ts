@@ -9,15 +9,31 @@ function digestCatalog(): string {
 }
 
 describe('default strings native behavior', () => {
-  it('preserves the canonical 742-key revision-4 catalog and insertion-order digest', () => {
-    expect(Object.keys(defaultStrings)).toHaveLength(742)
-    expect(digestCatalog()).toBe('cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f')
+  it('preserves the canonical 828-key revision-5 catalog and insertion-order digest', () => {
+    expect(Object.keys(defaultStrings)).toHaveLength(828)
+    expect(digestCatalog()).toBe('269cae8ce4dae3d67c7fb2d11507788347eb7d263e09823795fdb38a0d734539')
+  })
+
+  it('keeps revision 4 exactly as the first 742 entries and appends the 86 Schedule editor keys', () => {
+    const entries = Object.entries(defaultStrings)
+    expect(createHash('sha256').update(JSON.stringify(entries.slice(0, 742))).digest('hex')).toBe('cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f')
+    const additions = entries.slice(742)
+    expect(additions).toHaveLength(86)
+    expect(additions.every(([key]) => key.startsWith('schedulingAuthoring.'))).toBe(true)
+    expect(additions.at(0)).toEqual(['schedulingAuthoring.addNode', 'Add node'])
+    expect(additions.at(-1)).toEqual(['schedulingAuthoring.workBudget', 'Work budget'])
+    expect(Object.fromEntries(additions)).toMatchObject({
+      'schedulingAuthoring.integerInvalid': '{label} must be a 32-bit integer in plain decimal notation.',
+      'schedulingAuthoring.nodeId': 'Node {index} id',
+      'schedulingAuthoring.option.event_anchored_chain': 'event_anchored_chain',
+      'schedulingAuthoring.refusalAt': '{code} at {pointer}',
+    })
   })
 
   it('keeps revision 3 exactly as the first 737 entries and appends the five Scheduler templates', () => {
     const entries = Object.entries(defaultStrings)
     expect(createHash('sha256').update(JSON.stringify(entries.slice(0, 737))).digest('hex')).toBe('46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6')
-    expect(entries.slice(737)).toEqual([
+    expect(entries.slice(737, 742)).toEqual([
       ['scheduler.agendaWhen', '{date} · {start} – {end}'],
       ['scheduler.deleteEventNamed', 'Delete event: {title}'],
       ['scheduler.eventLabel', '{title}: {start} – {end}'],
