@@ -15,7 +15,7 @@ import { TextBox } from '@harborline-platform/hlp.ui.text-box'
 import { resolveText } from '@harborline-platform/hlp.ui.form-view'
 
 import type { ControlArgs, ControlRegistry } from './SchemaForm.types'
-import { RecordCreateContext } from './RecordCreateContext'
+import { RecordCreateContext, RecordCreateFieldIdContext } from './RecordCreateContext'
 
 function fieldConfig(args: ControlArgs): Record<string, unknown> {
   return args.field.config ?? {}
@@ -34,22 +34,47 @@ function selectOptions(args: ControlArgs): SelectOption[] {
 }
 
 function DomainPickerControl({ args }: { args: ControlArgs }) {
-  const options = React.useMemo(() => selectOptions(args), [args.chain, args.field])
   const host = React.useContext(RecordCreateContext)
+  const { registerPicker } = host
+  const fieldId = React.useContext(RecordCreateFieldIdContext)
+  const { onChange } = args
+  React.useLayoutEffect(() => {
+    // The field key survives a visibility change. Register the currently mounted picker and its committed path.
+    return fieldId === undefined ? undefined : registerPicker?.(fieldId, id => onChange(id))
+  }, [fieldId, onChange, registerPicker])
+  const created = fieldId === undefined ? undefined : host.created?.[fieldId]
+  const options = React.useMemo(() => {
+    const listed = selectOptions(args)
+    // ADR-0176 decision 7: a created target is selectable before the host lists it.
+    return created && !listed.some(option => option.value === created.id)
+      ? [...listed, { value: created.id, label: created.displayText }]
+      : listed
+  }, [args.chain, args.field, created])
   const capability = args.field.controlHint?.toLowerCase() === 'recordpicker' ? host.recordCreateCapabilities?.[args.field.name] : undefined
-  const format = (template: string, text: string) => template.replace(/\{kind\}|\{text\}|\{indefiniteKind\}/g,
-    token => token === '{kind}' ? capability?.displayName ?? '' : token === '{text}' ? text : capability?.indefiniteName ?? '')
-  if (args.field.permittedValues?.length === 0 && !capability) return <></>
-  return <SelectField searchable name={args.field.name} value={args.strValue}
-    trailingAction={capability?.canCreate ? {
-      label: text => format(args.strings.recordCreate, text),
-      invoke: text => { if (!args.disabled && capability.canCreate) host.onRecordCreate?.({ fieldName: args.field.name, targetKind: capability.targetKind, text }) },
-    } : undefined}
-    noMatchesMessage={capability && !capability.canCreate ? text => format(args.strings.recordCreatePrerequisite, text) : undefined}
-    options={options} disabled={args.disabled} required={args.required} error={args.hasError}
-    onValueChange={value => {
-      if (!args.disabled && args.field.permittedValues?.includes(value)) args.onChange(value)
-    }} />
+  const format = (template: string, text: string, kind = capability?.displayName ?? '') => template.replace(/\{kind\}|\{text\}|\{indefiniteKind\}/g,
+    token => token === '{kind}' ? kind : token === '{text}' ? text : capability?.indefiniteName ?? '')
+  if (args.field.permittedValues?.length === 0 && !capability && !created) return <></>
+  const pending = host.pending?.fieldId === fieldId ? host.pending : undefined
+  const note = pending ? format(args.strings.recordCreatePending, pending.text)
+    : created?.saveStatus === 'failed' && args.strValue === created.id ? format(args.strings.recordCreateUnsaved, created.displayText, created.kindName)
+    : undefined
+  return <>
+    <SelectField searchable name={args.field.name} value={args.strValue}
+      trailingAction={fieldId !== undefined && capability?.canCreate ? {
+        label: text => format(args.strings.recordCreate, text),
+        invoke: text => {
+          if (!args.disabled && capability.canCreate) host.requestRecordCreate?.(
+            { fieldName: args.field.name, targetKind: capability.targetKind, text },
+            capability.displayName, fieldId)
+        },
+      } : undefined}
+      noMatchesMessage={capability && !capability.canCreate ? text => format(args.strings.recordCreatePrerequisite, text) : undefined}
+      options={options} disabled={args.disabled} required={args.required} error={args.hasError}
+      onValueChange={value => {
+        if (!args.disabled && (args.field.permittedValues?.includes(value) || value === created?.id)) args.onChange(value)
+      }} />
+    {note !== undefined && <p role="status">{note}</p>}
+  </>
 }
 
 const textControl = ({ field, strValue, hasError, disabled, onChange }: ControlArgs) => (
@@ -198,7 +223,7 @@ export const DEFAULT_CONTROLS: ControlRegistry = {
       value={args.strValue}
     />
   ),
-  recordpicker: args => <DomainPickerControl args={args} />,
+  recordpicker: args => <DomainPickerControl args={args} key={args.field.name} />,
   taxonomypicker: args => <DomainPickerControl args={args} />,
   text: textControl,
   textarea: args => (
