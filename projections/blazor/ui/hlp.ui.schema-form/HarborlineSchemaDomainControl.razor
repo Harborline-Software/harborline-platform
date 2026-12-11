@@ -29,6 +29,7 @@
     [Parameter, EditorRequired] public SchemaFormControlArgs Args { get; set; } = default!;
     [Parameter] public string? InstanceKey { get; set; }
     private bool disposed;
+    private (HarborlineSchemaForm Host, string Key)? registration;
     private string Editor => Args.Field.ControlHint?.ToLowerInvariant() ?? "none";
     private RecordCreateCapability? Capability => Editor == "recordpicker" && FormHost?.RecordCreateCapabilities?.TryGetValue(Args.Field.Name, out var capability) == true ? capability : null;
     private string Format(string template, string text, string? kind = null) => System.Text.RegularExpressions.Regex.Replace(template, "\\{kind\\}|\\{text\\}|\\{indefiniteKind\\}",
@@ -47,14 +48,24 @@
             return Task.CompletedTask;
 
         return FormHost.RequestRecordCreateAsync(new RecordCreateRequest(Args.Field.Name, capability.TargetKind, text),
-            key, capability.DisplayName, () => CurrentSelection(key));
+            key, capability.DisplayName);
     }
 
-    // Resolve the current callback after a row moves, and ignore a picker that has gone away.
-    private Func<string, Task>? CurrentSelection(string key) =>
+    // The live picker can have moved to a new row index or mounted again under the same key.
+    internal Func<string, Task>? CurrentSelection(string key) =>
         disposed || InstanceKey != key ? null : id => Args.ValueChanged.InvokeAsync(id);
 
-    public void Dispose() => disposed = true;
+    private void UnregisterPicker()
+    {
+        if (registration is { } previous) previous.Host.UnregisterPicker(previous.Key, this);
+        registration = null;
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        UnregisterPicker();
+    }
     private IReadOnlyList<string> Members => Args.Field.PermittedValues ?? [];
     private bool Selectable(string value) => Members.Contains(value, StringComparer.Ordinal) || value == Created?.Id;
     private string SelectedValue => Args.Value is string value && Selectable(value) ? value : "";
@@ -64,6 +75,16 @@
     private IReadOnlyList<SelectOption> selectOptions = [];
     protected override void OnParametersSet()
     {
+        if (registration is not { } previous || !ReferenceEquals(previous.Host, FormHost) || previous.Key != InstanceKey)
+        {
+            UnregisterPicker();
+            if (FormHost is { } host && InstanceKey is { } key)
+            {
+                host.RegisterPicker(key, this);
+                registration = (host, key);
+            }
+        }
+
         if (!ReferenceEquals(previousMembers, Members) || previousCreated?.Id != Created?.Id)
         {
             previousMembers = Members;

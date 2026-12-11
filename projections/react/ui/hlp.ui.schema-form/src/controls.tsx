@@ -35,13 +35,13 @@ function selectOptions(args: ControlArgs): SelectOption[] {
 
 function DomainPickerControl({ args }: { args: ControlArgs }) {
   const host = React.useContext(RecordCreateContext)
+  const { registerPicker } = host
   const fieldId = React.useContext(RecordCreateFieldIdContext)
-  const onChange = React.useRef<ControlArgs['onChange'] | null>(null)
+  const { onChange } = args
   React.useLayoutEffect(() => {
-    // Collection row keys preserve the picker as its index changes. Use the committed path until it unmounts.
-    onChange.current = args.onChange
-    return () => { onChange.current = null }
-  }, [args.onChange])
+    // The field key survives a visibility change. Register the currently mounted picker and its committed path.
+    if (fieldId !== undefined) return registerPicker?.(fieldId, id => onChange(id))
+  }, [fieldId, onChange, registerPicker])
   const created = fieldId === undefined ? undefined : host.created?.[fieldId]
   const options = React.useMemo(() => {
     const listed = selectOptions(args)
@@ -65,7 +65,7 @@ function DomainPickerControl({ args }: { args: ControlArgs }) {
         invoke: text => {
           if (!args.disabled && capability.canCreate) host.requestRecordCreate?.(
             { fieldName: args.field.name, targetKind: capability.targetKind, text },
-            capability.displayName, fieldId, () => onChange.current)
+            capability.displayName, fieldId)
         },
       } : undefined}
       noMatchesMessage={capability && !capability.canCreate ? text => format(args.strings.recordCreatePrerequisite, text) : undefined}

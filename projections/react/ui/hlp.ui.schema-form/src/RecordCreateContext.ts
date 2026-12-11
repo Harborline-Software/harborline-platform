@@ -6,10 +6,10 @@ export interface CreatedTarget { id: string; displayText: string; kindName: stri
 
 export interface RecordCreateState {
   recordCreateCapabilities?: Readonly<Record<string, RecordCreateCapability>>
+  /** Registers the live picker for this field instance and returns its cleanup. */
+  registerPicker?: (fieldId: string, select: (id: string) => void) => () => void
   /** Resolves the originating picker's current change callback when the host reports a created target. */
-  requestRecordCreate?: (
-    request: RecordCreateRequest, kindName: string, fieldId: string, getOnChange: () => ((id: string) => void) | null,
-  ) => void
+  requestRecordCreate?: (request: RecordCreateRequest, kindName: string, fieldId: string) => void
   pending?: { fieldId: string; text: string } | null
   created?: Readonly<Record<string, CreatedTarget>>
   /** The last submit failed; a created target still awaiting the referencing record's save says so. */

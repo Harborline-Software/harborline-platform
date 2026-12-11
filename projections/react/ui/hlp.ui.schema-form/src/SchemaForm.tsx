@@ -750,13 +750,20 @@ export function SchemaForm({
   const pendingCreateRef = React.useRef(false)
   const [createdTargets, setCreatedTargets] = React.useState<Readonly<Record<string, CreatedTarget>>>({})
   const [submitFailed, setSubmitFailed] = React.useState(false)
+  const livePickers = React.useRef(new Map<string, (id: string) => void>())
+  const registerPicker = React.useCallback<NonNullable<RecordCreateState['registerPicker']>>((fieldId, select) => {
+    livePickers.current.set(fieldId, select)
+    return () => {
+      if (livePickers.current.get(fieldId) === select) livePickers.current.delete(fieldId)
+    }
+  }, [])
   // A request settling after the form unmounts reports nothing: the host's onChange never hears from a closed form.
   const mountedRef = React.useRef(true)
   React.useEffect(() => {
     mountedRef.current = true
     return () => { mountedRef.current = false }
   }, [])
-  const requestRecordCreate = React.useCallback<NonNullable<RecordCreateState['requestRecordCreate']>>((request, kindName, fieldId, getOnChange) => {
+  const requestRecordCreate = React.useCallback<NonNullable<RecordCreateState['requestRecordCreate']>>((request, kindName, fieldId) => {
     if (pendingCreateRef.current || !onRecordCreate) return
     let result: ReturnType<typeof onRecordCreate>
     // A handler that throws before returning has failed, as a rejected one has (and as Blazor maps it): nothing is selected.
@@ -769,7 +776,7 @@ export function SchemaForm({
       if (!mountedRef.current) return
       setPendingCreate(null)
       if (outcome?.status !== 'created') return
-      const select = getOnChange()
+      const select = livePickers.current.get(fieldId)
       if (!select) return
       setCreatedTargets(previous => ({ ...previous, [fieldId]: { id: outcome.id, displayText: outcome.displayText, kindName, awaitingSave: true } }))
       setSubmitFailed(false)
@@ -778,8 +785,8 @@ export function SchemaForm({
     result.then(settle, () => settle({ status: 'failed' }))
   }, [onRecordCreate])
   const recordCreate = React.useMemo(() => ({
-    recordCreateCapabilities, requestRecordCreate, pending: pendingCreate, created: createdTargets, submitFailed,
-  }), [recordCreateCapabilities, requestRecordCreate, pendingCreate, createdTargets, submitFailed])
+    recordCreateCapabilities, registerPicker, requestRecordCreate, pending: pendingCreate, created: createdTargets, submitFailed,
+  }), [recordCreateCapabilities, registerPicker, requestRecordCreate, pendingCreate, createdTargets, submitFailed])
   const registry = React.useMemo<ControlRegistry>(() => ({
     ...DEFAULT_CONTROLS,
     ...controls,

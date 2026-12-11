@@ -272,6 +272,44 @@ it('CR-1 a request that settles after the form unmounts reports no change to the
   expect(changed).not.toHaveBeenCalledWith({ title: 'Pump overheats', primaryAsset: 'asset-7', notes: 'Check bearings' })
 })
 
+it('CR-1 a pending create selects in the same picker after it hides and returns', async () => {
+  const pending = deferred()
+  const changed = vi.fn()
+  const request = vi.fn(() => pending.promise)
+  const props = {
+    view: twoPickerView(),
+    initialValues: { primaryAsset: 'Beta', backupAsset: 'Alpha' },
+    recordCreateCapabilities: { primaryAsset: capability, backupAsset: capability },
+    onRecordCreate: request,
+    onChange: changed,
+    onSubmit: vi.fn(),
+  } satisfies React.ComponentProps<typeof SchemaForm>
+  const { rerender } = render(<SchemaForm {...props} />)
+  const picker = () => screen.getByRole('combobox', { name: 'Asset' }) as HTMLInputElement
+  const note = "Creating asset 'Pump 7'…"
+  chooseCreate(picker(), 'Pump 7')
+
+  for (const target of ['field:primaryAsset', 'section:main']) {
+    const ruleGraph = { evaluateInstance: () => evaluation({ visibility: [[target, {
+      visible: false, readOnly: false, required: false,
+    }]] }) }
+    rerender(<SchemaForm {...props} ruleGraph={ruleGraph} />)
+    expect(screen.queryByRole('combobox', { name: 'Asset' })).toBeNull()
+    expect(screen.queryByText(note)).toBeNull()
+    rerender(<SchemaForm {...props} />)
+    expect(picker().value).toBe('Beta')
+    expect(screen.getByRole('status').textContent).toBe(note)
+  }
+
+  await act(async () => { pending.resolve(created) })
+  expect(picker().value).toBe('Pump 7 (north)')
+  expect(screen.getByRole('combobox', { name: 'Backup asset' })).toHaveValue('Alpha')
+  expect(changed).toHaveBeenCalledExactlyOnceWith({ primaryAsset: 'asset-7', backupAsset: 'Alpha' })
+  expect(request).toHaveBeenCalledExactlyOnceWith({ fieldName: 'primaryAsset', targetKind: 'facility.asset', text: 'Pump 7' })
+  expect(screen.queryByText(note)).toBeNull()
+  expect(props.onSubmit).not.toHaveBeenCalled()
+})
+
 function collectionPickers(...initialAssets: string[]) {
   const outcomes = [deferred(), deferred()]
   const request = vi.fn()

@@ -302,6 +302,38 @@ public sealed class CreateReturnTests : BunitContext
             secondId => Assert.Equal("asset-8", secondId)));
     }
 
+    [Theory]
+    [InlineData("field:primaryAsset")]
+    [InlineData("section:main")]
+    public async Task CR1_Pending_create_selects_in_the_picker_that_returns_after_temporary_visibility_change(string hiddenTarget)
+    {
+        var outcome = new TaskCompletionSource<RecordCreateOutcome>();
+        var requests = new List<RecordCreateRequest>();
+        var form = RenderTwoPickers(request =>
+        {
+            requests.Add(request);
+            return outcome.Task;
+        }, () => null);
+        const string primary = "[role=combobox][name=primaryAsset]";
+        const string backup = "[role=combobox][name=backupAsset]";
+        const string pending = "Creating asset 'Pump 7'…";
+
+        ChooseCreateAt(form, 0, "Pump 7");
+        Assert.Equal(pending, form.Find("[role=status]").TextContent.Trim());
+        form.Render(p => p.Add(c => c.RuleGraph, new PickerVisibilityRule(hiddenTarget)));
+        Assert.Empty(form.FindAll(primary));
+        Assert.DoesNotContain(form.FindAll("[role=status]"), status => status.TextContent.Trim() == pending);
+        form.Render(p => p.Add(c => c.RuleGraph, new PickerVisibilityRule(null)));
+        Assert.Equal("Beta", form.Find(primary).GetAttribute("value"));
+        Assert.Equal(pending, form.Find("[role=status]").TextContent.Trim());
+
+        await form.InvokeAsync(() => outcome.SetResult(RecordCreateOutcome.Created("asset-7", "Pump 7 (north)")));
+        form.WaitForAssertion(() => Assert.Equal("Pump 7 (north)", form.Find(primary).GetAttribute("value")));
+        Assert.Equal("Alpha", form.Find(backup).GetAttribute("value"));
+        Assert.Equal(new RecordCreateRequest("primaryAsset", "facility.asset", "Pump 7"), Assert.Single(requests));
+        Assert.DoesNotContain(form.FindAll("[role=status]"), status => status.TextContent.Trim() == pending);
+    }
+
     [Fact]
     public void CR5_The_pending_note_shows_on_the_field_that_raised_the_request_and_on_no_other()
     {
