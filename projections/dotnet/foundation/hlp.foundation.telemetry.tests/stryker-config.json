@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/stryker-config",
+  "stryker-config": {
+    "project": "Harborline.Foundation.Telemetry.csproj",
+    "since": {
+      "enabled": true,
+      "target": "origin/main"
+    },
+    "thresholds": {
+      "high": 91,
+      "low": 91,
+      "break": 91
+    },
+    "reporters": [
+      "json"
+    ]
+  }
+}

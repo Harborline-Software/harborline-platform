@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <HarborlinePublicDistributionAuthorized>false</HarborlinePublicDistributionAuthorized>
+    <PackageId>Harborline.Foundation.Telemetry</PackageId>
+    <AssemblyName>Harborline.Foundation.Telemetry</AssemblyName>
+    <RootNamespace>Harborline.Foundation.Telemetry</RootNamespace>
+    <Description>The built-in telemetry store contract for Harborline Platform (ADR-0191, DES-0013 section 4): a separate, bounded local channel whose samples are dropped and counted, never blocking or failing the caller, with an in-memory reference store.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>Internal-only projection; public distribution is not authorized.</PackageReleaseNotes>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../../../LICENSE" Link="LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
