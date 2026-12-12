@@ -8,5 +8,12 @@ through Access's role vocabulary and the standing arm through the standings inst
 register the host did not supply.
 Executable render/validate/submit orchestration remains in the separate Forms Engine module.
 
+Only the Forms Engine's authoring publisher writes a definition's content to `IFormDefinitionStore` (ADR-0071 decision 3, T-1187). The seven
+content-writing members (`RegisterAsync`, `RegisterAndPublishAsync`, `CreateAsync`, `PublishAsync`, `SaveNextAsync`, `RestoreAsDraftAsync`,
+`RestorePackProjectionAsync`) stay public: the publisher calls them from the Forms Engine assembly, and declared package consumers implement
+the interface. The fence is therefore the architecture test `FormDefinitionStoreCallerArchitectureTests`, which fails and names any other
+production caller. The submit-gate seed migration (`SubmitGateSeedMigration`) moved to the Forms Engine beside the publisher and publishes
+through it.
+
 Revision 11 gives System-owned draft restoration and illegal transitions a typed
 `FormDefinitionLifecycleException`, retaining `InvalidOperationException` compatibility and the original message.

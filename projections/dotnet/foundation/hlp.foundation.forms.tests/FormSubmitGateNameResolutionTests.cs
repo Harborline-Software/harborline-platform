@@ -11,7 +11,9 @@ namespace Harborline.Foundation.Forms.Tests;
 /// through Access's role vocabulary and its standing arm through the standings installed standing rules declare (L356).
 /// Publication refuses an arm whose register is absent, and a supplied register is honoured at every stage, which is
 /// Layout's rule for the same shared gate (layout-auth-23). Oracle: the codes and pointers are the slice record's
-/// literals (<c>/submit_gate/role</c>, <c>/submit_gate/standing/name</c>), not this code's output.
+/// literals (<c>/submit_gate/role</c>, <c>/submit_gate/standing/name</c>), not this code's output. The submit-gate seed
+/// migration's path now publishes through the authoring publisher, so its cases live with it in the Forms engine tests
+/// (T-1187/forms-store-written-only-through-the-publisher).
 /// </summary>
 public sealed class FormSubmitGateNameResolutionTests
 {
@@ -24,8 +26,8 @@ public sealed class FormSubmitGateNameResolutionTests
 
     public static TheoryData<string, string> UnknownNamesOnEveryPath => new()
     {
-        { "role", "atomic" }, { "role", "direct" }, { "role", "transition" }, { "role", "migration" },
-        { "standing", "atomic" }, { "standing", "direct" }, { "standing", "transition" }, { "standing", "migration" },
+        { "role", "atomic" }, { "role", "direct" }, { "role", "transition" },
+        { "standing", "atomic" }, { "standing", "direct" }, { "standing", "transition" },
     };
 
     [Theory(DisplayName = "T-485 gate names: a role or standing no register declares is refused by name on every path to Published, and nothing is published")]
@@ -39,16 +41,13 @@ public sealed class FormSubmitGateNameResolutionTests
         var refusal = await Assert.ThrowsAsync<FormDefinitionValidationException>(async () => await PublishAsync(store, definition, path));
 
         Assert.Equal(Expected(arm), (refusal.Code, refusal.Target));
-        // Nothing gated was published: either nothing is Published, or (migration) only the legacy ungated revision is.
-        var current = await store.GetCurrentPublishedAsync(Tenant, definition.Id);
-        Assert.True(current is null || current.SubmitGate is null);
+        Assert.Null(await store.GetCurrentPublishedAsync(Tenant, definition.Id));
     }
 
     [Theory(DisplayName = "T-485 gate names: a role and a standing the registers declare publish on every path")]
     [InlineData("atomic")]
     [InlineData("direct")]
     [InlineData("transition")]
-    [InlineData("migration")]
     public async Task DeclaredNamesPublishOnEveryPath(string path)
     {
         using var store = FormGateRegisters.Store(new FixedClock(Now));
@@ -149,11 +148,7 @@ public sealed class FormSubmitGateNameResolutionTests
                 await store.PublishAsync(definition.Tenant, definition.Id, definition.Version);
                 break;
             default:
-                // A legacy ungated Published revision the seed migration gates and republishes (T-756).
-                store.SeedLegacyRevisionForTesting(definition with { Status = FormDefinitionStatus.Published, SubmitGate = null });
-                await new SubmitGateSeedMigration(store).ApplyAsync(
-                    definition.Tenant, new Dictionary<FormDefinitionId, SubmitGate> { [definition.Id] = definition.SubmitGate! });
-                break;
+                throw new ArgumentOutOfRangeException(nameof(path), path, "Unknown publication path.");
         }
     }
 

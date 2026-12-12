@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.foundation.forms",
-  "interfaceRevision": 12,
+  "interfaceRevision": 13,
   "status": "frozen",
   "purpose": "Own complete caller-backed Dynamic Forms definition, immutable version, bounded reuse, authenticated draft, and pre-auth capture state without exposing persistence choreography or executable engine behavior.",
   "dependencies": [
@@ -17,6 +17,7 @@
     "preAuth": ["short-TTL capture", "promote after identification", "retain on failed identification", "discard", "sweep expired"]
   },
   "invariants": [
+    "Revision 13 (breaking; T-1187/forms-store-written-only-through-the-publisher; ADR-0071 decisions 3 and 5, DES-0016 forms-eng-16): only the Forms Engine authoring publisher writes a definition's content to IFormDefinitionStore. The seven content-writing members (RegisterAsync, RegisterAndPublishAsync, CreateAsync, PublishAsync, SaveNextAsync, RestoreAsDraftAsync, RestorePackProjectionAsync) stay public, because the publisher calls them from another assembly and package consumers implement the interface; the architecture test FormDefinitionStoreCallerArchitectureTests fails, naming the caller, when any other production type calls one. SubmitGateSeedMigration and SubmitGateSeedMigrationResult leave this module for hlp.foundation.forms-engine revision 25 (namespace Harborline.Foundation.Forms.Engine.Authoring), where the migration publishes through the authoring publisher. Affected dependents: none; hlp.foundation.forms-engine (minimum 11) and hlp.blocks.inspection-review (minimum 3) do not use the migration, so their minimum revisions stay.",
     "Revision 12 (T-1317) admits the intent action kind: it names a non-blank host intent id (form.blocks.action_missing_intent otherwise) and carries no url or sectionId; any other kind carrying an intentId is refused as form.blocks.action_extraneous_target.",
     "Every definition and reusable unit is isolated by exact TenantId and immutable by (tenant,id,version).",
     "Lifecycle transitions are explicit and fail closed; ordinary withdrawn revisions cannot be republished.",
