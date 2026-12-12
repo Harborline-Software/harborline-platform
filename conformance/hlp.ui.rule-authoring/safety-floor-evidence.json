@@ -1,0 +1,716 @@
+{
+  "slice": "T-740/safety-floor-authoring",
+  "claimCommit": "603f91a744f880c704753adb60ff5c21c8667b86",
+  "testedBase": "616e35d2a2e5589b44d9086344427681289bf952",
+  "oracle": "Literal values from DES-0018 rules-auth-8 and the producer refusal contract; safety-floor.json supplies the same host input to both lanes.",
+  "tests": {
+    "react": {
+      "path": "projections/react/ui/hlp.ui.rule-authoring/src/RulesAuthoringEditor.test.tsx",
+      "name": "rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering",
+      "passed": 49,
+      "surfaceRemovalLogSha256": "624bb7844f009f62549361f2cef7d7a21ca77f578ba87b83b4bf15993593eaf5",
+      "guardRemovalLogSha256": "28309f570f9f4539fedbef68e490a642f830b9e2f79cffba6a5c5ef2160f55e1",
+      "guardRestoredLogSha256": "fdf41fd34190d771fdaa0d4873c8b669d3720a5904061f953b991a3e50fc7f44"
+    },
+    "blazor": {
+      "path": "projections/blazor/ui/hlp.ui.rule-authoring.tests/RulesAuthoringTests.cs",
+      "name": "SafetyFloorUsesSealedBindingAndProducer",
+      "passed": 51,
+      "preImplementationRedLogSha256": "0ed8b8a9a081784e5cf4e9b613c955c6cd422580a30ddf45f7902ff1673f9808",
+      "guardRemovalLogSha256": "b635a0c2c85b7b5a6b7e82d53d0ca7f997e5d9ea5961a4a26d0834125e952a8c",
+      "guardRestoredLogSha256": "8fd01690ae91ebaf8fabfd799c5156551205fdab98ffc72422d95cfcae570192",
+      "missingFloorRedLogSha256": "6278b7e92408f8d18d117c92f69e957a19cb4645aa9c02b5032f26e1c3aba84f",
+      "missingFloorGuardRemovalLogSha256": "cb742a94233c2a4bdef873fbe39b75aa44128cfcfa3a61873fd62ad87a2548af",
+      "missingFloorGuardRestoredLogSha256": "543f3c11ad9f22b15f99fcd64dc661e47481641683f8c01c4a1925e74465a7a6"
+    },
+    "shared": {
+      "interfaceCases": 7,
+      "reportedResults": 8,
+      "passed": 8,
+      "logSha256": "68517df52e4c65b09dbc3a471e6fc44cebf5f9567ed2bed7f49610444bc28a66"
+    }
+  },
+  "mutations": {
+    "react": {
+      "scope": "full rule-authoring package, repository-selected files, two workers",
+      "score": 65.77,
+      "counts": {
+        "NoCoverage": 94,
+        "Killed": 829,
+        "Survived": 339,
+        "Timeout": 3
+      },
+      "namedStrykerMutation": {
+        "file": "src/RulesAuthoringEditor.tsx",
+        "line": 176,
+        "mutator": "ConditionalExpression",
+        "replacement": "false",
+        "test": "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+      },
+      "handMutation": "Remove the live binding guard; the rules-auth-8 React test fails and passes after restoration.",
+      "changedLineSurvivors": [
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 176,
+          "status": "Survived",
+          "mutator": "OptionalChaining",
+          "replacement": "props.authority.granted"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 184,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 184,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "content.bindings || Object.hasOwn(content.bindings, content.requirementId)"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' || content.requirementId !== ''"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "OptionalChaining",
+          "replacement": "entries[0].requirementId"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].floor > -2147483648"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 185,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].floor < 2147483647"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 189,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 190,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 194,
+          "status": "Survived",
+          "mutator": "UpdateOperator",
+          "replacement": "--sequence.current"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 195,
+          "status": "Survived",
+          "mutator": "CallExpression",
+          "replacement": ";"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "!/^-?\\d+$/.test(candidate) && !Number.isInteger(value)"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "Regex",
+          "replacement": "/-?\\d+$/"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "Regex",
+          "replacement": "/^-?\\d+/"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "Regex",
+          "replacement": "/^-?\\d$/"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "false"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "value <= -2147483648"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "value >= 2147483647"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 197,
+          "status": "Survived",
+          "mutator": "CallExpression",
+          "replacement": ";"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 198,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 198,
+          "status": "Survived",
+          "mutator": "CallExpression",
+          "replacement": ";"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 201,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 201,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "version === sequence.current && snapshot === JSON.stringify(content) || authority.granted.includes('rules:author-floor')"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 201,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 201,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "version === sequence.current || snapshot === JSON.stringify(content)"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 201,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 201,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "``"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "UpdateOperator",
+          "replacement": "sequence.current--"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "CallExpression",
+          "replacement": ";"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "false"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "item.target !== undefined || renderDefinitionLink"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true"
+        },
+        {
+          "file": "src/RulesAuthoringEditor.tsx",
+          "line": 203,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "item.target === undefined"
+        }
+      ]
+    },
+    "blazor": {
+      "scope": "changed files selected by tooling/stryker.mjs",
+      "tested": 147,
+      "score": 61.22,
+      "break": 38,
+      "counts": {
+        "Ignored": 1053,
+        "Survived": 57,
+        "CompileError": 50,
+        "Killed": 90
+      },
+      "survivors": [
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"\""
+        },
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 33,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "projections/blazor/ui/hlp.ui.rule-authoring/RulesAuthoringTypes.cs",
+          "line": 36,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 14,
+          "mutator": "Equality mutation",
+          "replacement": "Current.VersionSelection != \"Pinned\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 15,
+          "mutator": "Conditional (false) mutation",
+          "replacement": "(false?\"New rule\" :Current.Identity\n)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 15,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 15,
+          "mutator": "String mutation",
+          "replacement": "\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 16,
+          "mutator": "Conditional (false) mutation",
+          "replacement": "(false?\"New revision\" :Current.ExpectedRevision\n)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 16,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 16,
+          "mutator": "String mutation",
+          "replacement": "\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 17,
+          "mutator": "String mutation",
+          "replacement": "\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 19,
+          "mutator": "Equality mutation",
+          "replacement": "Formula is null"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 19,
+          "mutator": "Equality mutation",
+          "replacement": "Table is null"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "Arithmetic mutation",
+          "replacement": "current - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "Logical mutation",
+          "replacement": "input.Ref != \"\" || !(RuleContract?.Palette.Any(item => item.Id == input.Ref) ?? false)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "Null coalescing mutation (remove left)",
+          "replacement": "false"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "Equality mutation",
+          "replacement": "item.Id != input.Ref"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "Arithmetic mutation",
+          "replacement": "current - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "String mutation",
+          "replacement": "$\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 22,
+          "mutator": "Arithmetic mutation",
+          "replacement": "current - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 29,
+          "mutator": "Arithmetic mutation",
+          "replacement": "current - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 29,
+          "mutator": "Null coalescing mutation (remove right)",
+          "replacement": "RuleContract?.Palette"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 29,
+          "mutator": "Arithmetic mutation",
+          "replacement": "current - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 29,
+          "mutator": "String mutation",
+          "replacement": "$\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 29,
+          "mutator": "Arithmetic mutation",
+          "replacement": "current - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "Conditional (false) mutation",
+          "replacement": "(false?column.Id :column.Input\n)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "Conditional (true) mutation",
+          "replacement": "(true?\"\" :null\n)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "$\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "$\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "Arithmetic mutation",
+          "replacement": "currentRow - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "String mutation",
+          "replacement": "$\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 30,
+          "mutator": "Arithmetic mutation",
+          "replacement": "currentRow - 1"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 45,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 46,
+          "mutator": "Linq method mutation (FirstOrDefault() to First())",
+          "replacement": "Catalogue.Rules.First"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 46,
+          "mutator": "Null coalescing mutation (remove left)",
+          "replacement": "entry.Key"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 46,
+          "mutator": "Conditional (true) mutation",
+          "replacement": "(true?\" \u2014 unreferenced calculation\" :\"\"\n)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 46,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 46,
+          "mutator": "Linq method mutation (FirstOrDefault() to First())",
+          "replacement": "Catalogue.Rules.First"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 47,
+          "mutator": "Conditional (true) mutation",
+          "replacement": "(true?Current.Identity :Current.Name\n)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 47,
+          "mutator": "Equality mutation",
+          "replacement": "Current.Name != \"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 47,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 47,
+          "mutator": "Null coalescing mutation (remove right)",
+          "replacement": "Lineage.CalculationsReadBy.GetValueOrDefault(Current.Identity)"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 50,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 50,
+          "mutator": "Boolean mutation",
+          "replacement": "false"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 54,
+          "mutator": "String mutation",
+          "replacement": "\"Stryker was here!\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 54,
+          "mutator": "String mutation",
+          "replacement": "$\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 54,
+          "mutator": "Equality mutation",
+          "replacement": "DefinitionLink is null"
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 56,
+          "mutator": "String mutation",
+          "replacement": "\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 56,
+          "mutator": "String mutation",
+          "replacement": "\"\""
+        },
+        {
+          "file": "generated/HarborlineRulesAuthoringEditor_razor.cs",
+          "line": 59,
+          "mutator": "Null coalescing mutation (remove left)",
+          "replacement": "PreviewKind"
+        }
+      ],
+      "ignoredMutantsNearFloorMethods": 13,
+      "limitation": "The configured generated Razor filter ignored mutants in the new floor methods; no selection was changed.",
+      "handMutation": "Remove the binding-is-null guard; SafetyFloorUsesSealedBindingAndProducer fails and passes after restoration.",
+      "missingFloorHandMutation": "Remove the null-floor binding check; SafetyFloorUsesSealedBindingAndProducer fails and passes after restoration."
+    }
+  }
+}

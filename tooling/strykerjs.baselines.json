@@ -559,14 +559,14 @@
       "measured": "2026-10-14, Mac validation lane, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 7 workers"
     },
     "projections/react/ui/hlp.ui.rule-authoring": {
-      "baseline": 57,
-      "break": 57,
-      "score": 57.83,
-      "tested": 623,
+      "baseline": 65,
+      "break": 65,
+      "score": 65.77,
+      "tested": 1171,
       "observed": [
         57.83
       ],
-      "report": "C:/hl-ab/wt-strykerjs/platform-reports/hlp.ui.rule-authoring/mutation.json",
+      "report": "conformance/hlp.ui.rule-authoring/safety-floor-evidence.json",
       "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
     "projections/react/ui/hlp.ui.scheduler": {

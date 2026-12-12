@@ -18,6 +18,65 @@ const contracts = [{ site: 'rule', returnContract: 'typed value', executionTimeC
 const props = (overrides: Partial<React.ComponentProps<typeof RulesAuthoringEditor>> = {}) => ({ value: emptyRulesDraft(), expressionContracts: contracts, previewKind: 'real' as const, onChange: vi.fn(), onOperation: vi.fn(), ...overrides })
 
 describe('Rules authoring React projection', () => {
+  it('rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering', async () => {
+    const packageContent = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.ui.rule-authoring/safety-floor.json'), 'utf8')) as { requirementId: string; sealedVersion: string; bindings: { retention: { requirementId: string; packageVersion: string; floor: number }[] } }
+    const authorFloor = vi.fn(async (request: { candidate: number }) => request.candidate < 3 ? { accepted: false, refusal: { stage: 'author', refusals: [{ code: 'rules.floor.lowered', pointer: '/safetyFloors/retention' }] } } : { accepted: true })
+    const floorProps = { authority: { granted: ['rules:author-floor'] } }
+    const view = render(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent, authorFloor } as object)} />)
+    const input = screen.getByLabelText('Floor for retention')
+    expect(input).toHaveValue(3)
+    fireEvent.change(input, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(authorFloor).toHaveBeenCalledWith(expect.objectContaining({ requirementId: 'retention', packageVersion: 'package-v1', candidate: 5 }))
+    expect(await screen.findByText('Floor accepted.')).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(authorFloor).toHaveBeenLastCalledWith(expect.objectContaining({ requirementId: 'retention', packageVersion: 'package-v1', candidate: 2 }))
+    expect(await screen.findByText('author: rules.floor.lowered at /safetyFloors/retention')).toBeInTheDocument()
+    for (const bindings of [{}, { retention: [packageContent.bindings.retention[0], packageContent.bindings.retention[0]] }, { retention: [{ requirementId: 'retention', packageVersion: 'other-version', floor: 3 }] }, { retention: [{ requirementId: 'other', packageVersion: 'package-v1', floor: 3 }] }]) {
+      authorFloor.mockClear()
+      view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings }, authorFloor } as object)} />)
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('retention')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    const missingVersion = { ...packageContent, sealedVersion: null, bindings: { retention: [{ requirementId: 'retention', packageVersion: null, floor: 3 }] } }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: missingVersion, authorFloor } as object)} />)
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+    authorFloor.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    expect(authorFloor).not.toHaveBeenCalled()
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1' }] } }, authorFloor } as object)} />)
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    expect(authorFloor).not.toHaveBeenCalled()
+    for (const floor of [3.5, 2147483648]) {
+      view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1', floor }] } }, authorFloor } as object)} />)
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('retention')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent, authorFloor } as object)} />)
+    for (const value of ['1.5', '2147483648']) {
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('retention')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    const mutableBindings = { retention: [...packageContent.bindings.retention] }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings: mutableBindings }, authorFloor } as object)} />)
+    mutableBindings.retention.length = 0
+    authorFloor.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    expect(authorFloor).not.toHaveBeenCalled()
+    view.rerender(<RulesAuthoringEditor {...props({ authority: { granted: ['rules:author'] } })} {...({ packageContent, authorFloor } as object)} />)
+    expect(screen.queryByLabelText('Floor for retention')).not.toBeInTheDocument()
+  })
   it.each([['Number', 'NonNegative', 0], ['Text', 'NotBlank', 1], ['Boolean', 'MustBeTrue', 2]] as const)('rules-auth-17 applies %s preset as an editable catalogue rule', (kind, preset, index) => {
     const expected = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.foundation.rule-authoring/field-presets.json'), 'utf8')).cases[index].source
     const changed = vi.fn()

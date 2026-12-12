@@ -28,7 +28,10 @@ export type RulesRefusalStage = 'author' | 'publish' | 'install' | 'render'
 export interface RulesRefusalEnvelope { readonly stage: RulesRefusalStage; readonly refusals: readonly RulesRefusal[] }
 /** The host's Access verdicts over the Rules capability names (DES-0018 §6). The editor asks and never decides: a name absent from `granted` is denied. */
 export interface RulesEditorAuthority { readonly granted: readonly string[] }
-export interface RulesAuthoringEditorProps { readonly value: RulesDraft; readonly expressionContracts: readonly RulesExpressionContract[]; readonly previewKind: 'sample' | 'real'; readonly outcome?: RulesOutcome; readonly response?: RulesOperationResponse; readonly authority?: RulesEditorAuthority; readonly fieldBindings?: readonly RulesFieldBinding[]; readonly catalogue?: RulesRuleCatalogue; readonly lineage?: RulesLineage; readonly onCatalogueChange?: (catalogue: RulesRuleCatalogue) => void; /** Renders the definition link for a refusal's `target`; the host derives the link (C3). Called only when a refusal carries a target. */ readonly renderDefinitionLink?: (target: string) => ReactNode; readonly onChange: (value: RulesDraft) => void; readonly onOperation: (request: RulesOperationRequest) => void | RulesOperationResponse | Promise<void | RulesOperationResponse> }
+/** Host-supplied floor bindings for the exact sealed package content being edited. */
+export interface RulesFloorPackageContent { readonly requirementId: string; readonly sealedVersion: string; readonly bindings: Readonly<Record<string, readonly { readonly requirementId: string; readonly packageVersion: string; readonly floor: number }[]>> }
+export interface RulesFloorRequest { readonly requirementId: string; readonly packageVersion: string; readonly candidate: number }
+export interface RulesAuthoringEditorProps { readonly value: RulesDraft; readonly expressionContracts: readonly RulesExpressionContract[]; readonly previewKind: 'sample' | 'real'; readonly outcome?: RulesOutcome; readonly response?: RulesOperationResponse; readonly authority?: RulesEditorAuthority; readonly packageContent?: RulesFloorPackageContent; readonly authorFloor?: (request: RulesFloorRequest) => Promise<{ readonly accepted: boolean; readonly refusal?: RulesRefusalEnvelope }>; readonly fieldBindings?: readonly RulesFieldBinding[]; readonly catalogue?: RulesRuleCatalogue; readonly lineage?: RulesLineage; readonly onCatalogueChange?: (catalogue: RulesRuleCatalogue) => void; /** Renders the definition link for a refusal's `target`; the host derives the link (C3). Called only when a refusal carries a target. */ readonly renderDefinitionLink?: (target: string) => ReactNode; readonly onChange: (value: RulesDraft) => void; readonly onOperation: (request: RulesOperationRequest) => void | RulesOperationResponse | Promise<void | RulesOperationResponse> }
 export interface GuidedExpressionEditorProps { readonly site: ExpressionSite; readonly value: RulesExpression | null; readonly contract?: RulesExpressionContract; readonly onChange: (expression: RulesExpression) => void; readonly label?: string }
 
 // Generated from the R1 built-in register (rules-eng-27), never a hand list.
@@ -170,10 +173,34 @@ export function RulesAuthoringEditor(props: RulesAuthoringEditorProps) {
   </>
   return <form className="hl-rules-authoring" data-read-only={readOnly ? '' : undefined} onSubmit={event => event.preventDefault()}>
     {readOnly ? <fieldset className="hl-rules-authoring__read-only" disabled>{body}</fieldset> : body}
+    {props.packageContent && props.authority?.granted.includes('rules:author-floor') && <FloorEditor key={JSON.stringify(props.packageContent)} content={props.packageContent} authority={props.authority} authorFloor={props.authorFloor} renderDefinitionLink={props.renderDefinitionLink} />}
     <div className="hl-rules-authoring__actions" role="group" aria-label="Rule lifecycle"><Button type="button" disabled={!allowed('save-draft')} onClick={() => void request('save-draft')}>Save draft</Button><Button type="button" disabled={!allowed('preview')} onClick={() => void request('preview')}>Preview</Button><Button type="button" disabled={!allowed('publish')} onClick={() => void request('publish')}>Publish</Button><Button type="button" disabled={!allowed('archive')} onClick={() => void request('archive')}>Archive</Button></div>
     {refusal && refusal.refusals.length > 0 && <ul className="hl-rules-authoring__refusals" aria-label="Refusals" data-stage={refusal.stage}>{refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${refusal.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && props.renderDefinitionLink && <> {props.renderDefinitionLink(item.target)}</>}</li>)}</ul>}
     {incoming && <aside role="alert">{incoming.reason}<Button type="button" onClick={() => setIncoming(undefined)}>Keep edits</Button><Button type="button" onClick={() => load(incoming.draft)}>Discard edits</Button></aside>}<aside className="hl-rules-authoring__preview" aria-live="polite"><h2>Preview ({result?.inputLabel ?? (props.previewKind === 'real' ? 'real' : 'sample')} input)</h2><p>{outcomeText(result)}</p></aside>
   </form>
+}
+
+function findFloorBinding(content: RulesFloorPackageContent) {
+  const entries = content.bindings && Object.hasOwn(content.bindings, content.requirementId) ? content.bindings[content.requirementId] : undefined
+  return typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) && entries.length === 1 && entries[0]?.requirementId === content.requirementId && entries[0].packageVersion === content.sealedVersion && Number.isInteger(entries[0].floor) && entries[0].floor >= -2147483648 && entries[0].floor <= 2147483647 ? entries[0] : undefined
+}
+function FloorEditor({ content, authority, authorFloor, renderDefinitionLink }: { content: RulesFloorPackageContent; authority: RulesEditorAuthority; authorFloor?: RulesAuthoringEditorProps['authorFloor']; renderDefinitionLink?: RulesAuthoringEditorProps['renderDefinitionLink'] }) {
+  const binding = findFloorBinding(content)
+  const [candidate, setCandidate] = useState(binding ? String(binding.floor) : '')
+  const [error, setError] = useState('')
+  const [result, setResult] = useState<{ readonly accepted: boolean; readonly refusal?: RulesRefusalEnvelope }>()
+  const sequence = useRef(0)
+  const submit = async () => {
+    const version = ++sequence.current
+    if (!findFloorBinding(content) || !content.requirementId || !authorFloor || !authority.granted.includes('rules:author-floor')) { setError(`Cannot author floor for ${content.requirementId}: binding unavailable.`); setResult(undefined); return }
+    const value = Number(candidate)
+    if (!/^-?\d+$/.test(candidate) || !Number.isInteger(value) || value < -2147483648 || value > 2147483647) { setError(`Invalid floor for ${content.requirementId}.`); setResult(undefined); return }
+    setError(''); setResult(undefined)
+    const snapshot = JSON.stringify(content)
+    const response = await authorFloor({ requirementId: content.requirementId, packageVersion: content.sealedVersion, candidate: value })
+    if (version === sequence.current && snapshot === JSON.stringify(content) && authority.granted.includes('rules:author-floor')) setResult(response)
+  }
+  return <fieldset><legend>Safety floor</legend><label>Floor for {content.requirementId}<input aria-label={`Floor for ${content.requirementId}`} type="number" step="1" value={candidate} onChange={event => { sequence.current++; setCandidate(event.currentTarget.value); setResult(undefined) }} /></label><Button type="button" onClick={() => void submit()}>Set floor for {content.requirementId}</Button>{error && <p role="alert">{error}</p>}{result?.accepted && !result.refusal && <p role="status">Floor accepted.</p>}{result?.refusal && <ul className="hl-rules-authoring__refusals" aria-label="Refusals" data-stage={result.refusal.stage}>{result.refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${result.refusal!.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && renderDefinitionLink && <> {renderDefinitionLink(item.target)}</>}</li>)}</ul>}</fieldset>
 }
 
 function FormulaEditor({ value, contract, onChange }: { value: RuleDefinitionFormula; contract?: RulesExpressionContract; onChange: (value: RuleDefinitionFormula) => void }) {
