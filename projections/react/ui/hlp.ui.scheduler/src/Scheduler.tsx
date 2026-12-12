@@ -225,7 +225,9 @@ function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragSta
   if (!event.allDay) {
     const startMarker = '\uE000scheduler-start\uE001'
     const endMarker = '\uE000scheduler-end\uE001'
-    const marked = t(key, { ...values, start: startMarker, end: endMarker })
+    const titleMarker = '\uE000scheduler-title\uE001'
+    const noteMarker = '\uE000scheduler-note\uE001'
+    const marked = t(key, { title: titleMarker, start: startMarker, end: endMarker, note: noteMarker })
     const startIndex = marked.indexOf(startMarker)
     const endIndex = marked.indexOf(endMarker)
     if (startIndex >= 0 && endIndex >= 0) {
@@ -233,9 +235,12 @@ function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragSta
       const last = Math.max(startIndex, endIndex)
       const firstMarker = startIndex < endIndex ? startMarker : endMarker
       const separator = marked.slice(first + firstMarker.length, last)
-      range = startIndex < endIndex ? `${start}${separator}${end}` : `${end}${separator}${start}`
+      // A title or note between the times is not a time separator; keep the name and append a clean range.
+      if (!separator.includes(titleMarker) && !separator.includes(noteMarker)) {
+        range = startIndex < endIndex ? `${start}${separator}${end}` : `${end}${separator}${start}`
+      }
     }
-    if (!label) label = interpolate(defaultStrings[key], values)
+    if (!label.trim()) label = interpolate(defaultStrings[key], values)
     if (!label.includes(range)) label = `${label} ${range}`
   }
   return (

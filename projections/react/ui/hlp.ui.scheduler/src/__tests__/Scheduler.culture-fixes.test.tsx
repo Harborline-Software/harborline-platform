@@ -39,6 +39,28 @@ describe('Scheduler culture defect fixes', () => {
     }
   })
 
+  it.each([false, true])('does not place an interpolated title inside the visible range (readOnly=%s)', (readOnly) => {
+    const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': '{start} {title} {end}' }}><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    expect(chip.querySelector('.hl-scheduler__event-time')?.textContent).toBe('9:00 AM – 10:00 AM')
+    expect(chip).toHaveAccessibleName('9:00 AM Inspection 10:00 AM 9:00 AM – 10:00 AM')
+  })
+
+  it.each([false, true])('uses the normal localized label for a whitespace-only timed override (readOnly=%s)', (readOnly) => {
+    const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': '  \t ' }}><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    expect(chip.querySelector('.hl-scheduler__event-time')?.textContent).toBe('9:00 AM – 10:00 AM')
+    expect(chip).toHaveAccessibleName('Inspection: 9:00 AM – 10:00 AM')
+  })
+
+  it('does not put a recurrence note between the visible times', () => {
+    const recurring = { ...event, recurrenceId: 'series', originalStart: event.start }
+    const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabelWithNote': '{title}: {start} {note} {end}' }}><Scheduler data={[recurring]} defaultDate={date} defaultView="week" now={date} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    expect(chip.querySelector('.hl-scheduler__event-time')?.textContent).toBe('9:00 AM – 10:00 AM')
+    expect(chip).toHaveAccessibleName('Inspection: 9:00 AM Recurring event (modified) 10:00 AM 9:00 AM – 10:00 AM')
+  })
+
   it('keeps all-day overrides without adding a time', () => {
     const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': '{title}' }}><Scheduler data={[{ ...event, allDay: true }]} defaultDate={date} defaultView="week" now={date} /></HarborlineLocaleProvider>)
     const chip = container.querySelector('.hl-scheduler__event-main')!
