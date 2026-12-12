@@ -68,7 +68,11 @@ export function connect(tablist) {
   const layer = tablist.nextElementSibling
   const onCloseFocus = event => {
     const button = event.target.closest('.hl-tabs__close')
-    if (button) reveal(tablist.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+    if (button) {
+      reveal(tablist.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+      // Focus scrolling moves the tabs before the deferred scroll event positions their closes.
+      update()
+    }
   }
   const changes = new MutationObserver(records => {
     if (records.some(record => record.type === 'childList' && record.target === tablist)) {
