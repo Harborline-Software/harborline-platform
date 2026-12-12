@@ -1,0 +1,48 @@
+{
+  "roots": [
+    {
+      "path": "Engine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "Rules.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "Workflow.csproj",
+      "kind": "engine",
+      "production": true
+    }
+  ],
+  "productionBrowserApplicationCount": 0,
+  "endpointPackageCount": 1,
+  "discoveryComplete": true,
+  "engineInventoryScope": "Catalogue-authorized Forms Engine, Rules Runtime and Workflow Interpreter; other engine roots have not been exhaustively classified.",
+  "endpointPackages": [
+    "Endpoint.csproj"
+  ],
+  "violations": [
+    {
+      "root": "Rules.csproj",
+      "kind": "engine",
+      "production": true,
+      "dependency": "Example.Endpoints",
+      "path": [
+        "Rules.csproj",
+        "Endpoint.csproj"
+      ]
+    }
+  ],
+  "unexamined": [
+    {
+      "root": "Harborline.UIAdapters.Blazor",
+      "kind": "browser-adapter",
+      "production": false,
+      "reasons": [
+        "adapter project not found or not evaluated"
+      ]
+    }
+  ]
+}

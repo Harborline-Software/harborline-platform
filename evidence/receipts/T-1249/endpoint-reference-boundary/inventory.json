@@ -1,0 +1,36 @@
+{
+  "roots": [
+    {
+      "path": "projections/dotnet/foundation/hlp.foundation.forms-engine/Harborline.Foundation.Forms.Engine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Harborline.Foundation.RuleEngine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "projections/dotnet/blocks/hlp.blocks.workflow-interpreter/Harborline.Blocks.Workflow.Interpreter.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "gallery/projections/blazor/Harborline.Gallery.Blazor.csproj",
+      "kind": "browser-wasm",
+      "production": false
+    },
+    {
+      "path": "projections/blazor/ui/hlp.ui.button/Harborline.UIAdapters.Blazor.csproj",
+      "kind": "browser-adapter",
+      "production": false
+    }
+  ],
+  "productionBrowserApplicationCount": 0,
+  "endpointPackageCount": 0,
+  "discoveryComplete": true,
+  "engineInventoryScope": "Catalogue-authorized Forms Engine, Rules Runtime and Workflow Interpreter; other engine roots have not been exhaustively classified.",
+  "endpointPackages": [],
+  "violations": [],
+  "unexamined": []
+}

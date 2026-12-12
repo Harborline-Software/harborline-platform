@@ -1,0 +1,3 @@
+RESTORE projections/dotnet/foundation/hlp.foundation.forms-engine/Harborline.Foundation.Forms.Engine.csproj
+RESTORE projections/blazor/ui/hlp.ui.button/Harborline.UIAdapters.Blazor.csproj
+RESTORE gallery/projections/blazor/Harborline.Gallery.Blazor.csproj
