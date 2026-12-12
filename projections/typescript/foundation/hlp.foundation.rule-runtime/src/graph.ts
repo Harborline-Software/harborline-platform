@@ -73,6 +73,7 @@ class CellResolver implements ValueResolver {
       return this.rawRowField(this.rowSection, this.rowId, field)
     }
     const name = path.startsWith('field.') ? path.slice('field.'.length) : path
+    if (name.includes('.')) return refResolved(null)
     const key = cell.field(name)
     const cv = this.computed.get(key)
     if (cv) return fromComputed(cv, key)
@@ -251,6 +252,7 @@ class DemandResolver implements ValueResolver {
       return this.resolve(key, () => this.fallback.resolveVar(path))
     }
     const name = path.startsWith('field.') ? path.slice('field.'.length) : path
+    if (name.includes('.')) return refResolved(null)
     const key = cell.field(name)
     return this.resolve(key, () => this.fallback.resolveVar(path))
   }
