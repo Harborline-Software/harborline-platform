@@ -214,7 +214,8 @@ public sealed class RadioGroupTests : BunitContext
                 var expectedCase = fixture.RootElement.GetProperty("expected");
                 var value = inputCase.TryGetProperty("value", out var selected) ? selected.GetString()! : "monthly";
                 var disabledOption = inputCase.TryGetProperty("disabledOption", out var disabled) ? disabled.GetString() : "annual";
-                var fixtureOptions = new[] { new HarborlineRadioOption("monthly", "Monthly"), new HarborlineRadioOption("quarterly", "Quarterly"), new HarborlineRadioOption("annual", "Annual", Disabled: disabledOption == "annual") };
+                var fixtureOptions = new[] { "monthly", "quarterly", "annual" }
+                    .Select(option => new HarborlineRadioOption(option, option, Disabled: disabledOption == option)).ToArray();
                 var changes = new List<string>();
                 var reselections = new List<string>();
                 var group = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, value)
@@ -223,8 +224,10 @@ public sealed class RadioGroupTests : BunitContext
                     .Add(x => x.OnReselect, item => reselections.Add(item)));
                 if (id == "radio-group.controlled")
                 {
-                    Assert.True(group.Find($"input[value={expectedCase.GetProperty("checked").GetString()}]").HasAttribute("checked"));
-                    Assert.Equal(expectedCase.GetProperty("otherChecked").GetBoolean(), group.Find("input[value=monthly]").HasAttribute("checked"));
+                    var checkedValue = expectedCase.GetProperty("checked").GetString();
+                    Assert.True(group.Find($"input[value={checkedValue}]").HasAttribute("checked"));
+                    foreach (var other in group.FindAll("input[type=radio]").Where(control => control.GetAttribute("value") != checkedValue))
+                        Assert.Equal(expectedCase.GetProperty("otherChecked").GetBoolean(), other.HasAttribute("checked"));
                 }
                 else if (id == "radio-group.select")
                 {
