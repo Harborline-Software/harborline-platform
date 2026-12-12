@@ -16,6 +16,43 @@ const date = new Date(2026, 7, 11, 9, 30)
 const event: SchedulerEvent = { id: 'a', title: 'Inspection', start: new Date(2026, 7, 11, 9), end: new Date(2026, 7, 11, 10) }
 
 describe('Scheduler culture defect fixes', () => {
+  it.each([false, true])('shares the visible timed range with its accessible name (readOnly=%s)', (readOnly) => {
+    const { container } = render(<HarborlineLocaleProvider locale="en-US"><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    expect(chip.querySelector('.hl-scheduler__event-time')).toHaveTextContent('9:00 AM – 10:00 AM')
+    expect(chip).toHaveAccessibleName('Inspection: 9:00 AM – 10:00 AM')
+    expect(chip.getAttribute('aria-label')).toContain('9:00 AM – 10:00 AM')
+  })
+
+  it.each([false, true])('preserves legacy names and supplies omitted time (readOnly=%s)', (readOnly) => {
+    for (const [template, expectedName, expectedRange] of [
+      ['{title} [{end}|{start}]', 'Inspection [10:00 AM|9:00 AM]', '10:00 AM|9:00 AM'],
+      ['{title}', 'Inspection 9:00 AM – 10:00 AM', '9:00 AM – 10:00 AM'],
+      ['', 'Inspection: 9:00 AM – 10:00 AM', '9:00 AM – 10:00 AM'],
+    ]) {
+      const { container, unmount } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': template }}><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
+      const chip = container.querySelector('.hl-scheduler__event-main')!
+      expect(chip.querySelector('.hl-scheduler__event-time')).toHaveTextContent(expectedRange)
+      expect(chip).toHaveAccessibleName(expectedName)
+      expect(chip.getAttribute('aria-label')).toContain(expectedRange)
+      unmount()
+    }
+  })
+
+  it('keeps all-day overrides without adding a time', () => {
+    const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': '{title}' }}><Scheduler data={[{ ...event, allDay: true }]} defaultDate={date} defaultView="week" now={date} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    expect(chip).toHaveAccessibleName('Inspection')
+    expect(chip.querySelector('.hl-scheduler__event-time')).toBeNull()
+  })
+
+  it('keeps a localized RTL range in the visible text and name', () => {
+    const { container } = render(<HarborlineLocaleProvider locale="ar-SA" direction="rtl"><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    expect(chip.querySelector('.hl-scheduler__event-time')).toHaveTextContent('٩:٠٠ ص – ١٠:٠٠ ص')
+    expect(chip).toHaveAccessibleName('Inspection: ٩:٠٠ ص – ١٠:٠٠ ص')
+  })
+
   it('keys week columns by the local calendar date east of UTC', () => {
     const { container } = render(<Scheduler data={[]} defaultDate={date} defaultView="week" now={date} />)
     expect(Array.from(container.querySelectorAll('[data-day]'), node => node.getAttribute('data-day')))

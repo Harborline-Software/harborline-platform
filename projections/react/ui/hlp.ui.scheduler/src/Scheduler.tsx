@@ -1,5 +1,6 @@
 import * as React from 'react'
 
+import { defaultStrings, interpolate } from '@harborline-platform/hlp.ui.default-strings'
 import { useHarborlineStrings } from '@harborline-platform/hlp.ui.locale-provider'
 
 import type {
@@ -216,9 +217,27 @@ interface EventChipProps {
 function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragStart, t }: EventChipProps) {
   const start = safeFormat(locale, event.start, { hour: 'numeric', minute: '2-digit' })
   const end = safeFormat(locale, event.end, { hour: 'numeric', minute: '2-digit' })
-  const label = event.recurrenceId === undefined
-    ? t('scheduler.eventLabel', { title: event.title, start, end })
-    : t('scheduler.eventLabelWithNote', { title: event.title, start, end, note: t(event.originalStart ? 'scheduler.recurringEventModified' : 'scheduler.recurringEvent') })
+  const key = event.recurrenceId === undefined ? 'scheduler.eventLabel' : 'scheduler.eventLabelWithNote'
+  const note = event.recurrenceId === undefined ? '' : t(event.originalStart ? 'scheduler.recurringEventModified' : 'scheduler.recurringEvent')
+  const values = { title: event.title, start, end, note }
+  let label = t(key, values)
+  let range = `${start} – ${end}`
+  if (!event.allDay) {
+    const startMarker = '\uE000scheduler-start\uE001'
+    const endMarker = '\uE000scheduler-end\uE001'
+    const marked = t(key, { ...values, start: startMarker, end: endMarker })
+    const startIndex = marked.indexOf(startMarker)
+    const endIndex = marked.indexOf(endMarker)
+    if (startIndex >= 0 && endIndex >= 0) {
+      const first = Math.min(startIndex, endIndex)
+      const last = Math.max(startIndex, endIndex)
+      const firstMarker = startIndex < endIndex ? startMarker : endMarker
+      const separator = marked.slice(first + firstMarker.length, last)
+      range = startIndex < endIndex ? `${start}${separator}${end}` : `${end}${separator}${start}`
+    }
+    if (!label) label = interpolate(defaultStrings[key], values)
+    if (!label.includes(range)) label = `${label} ${range}`
+  }
   return (
     <div
       className="hl-scheduler__event"
@@ -231,13 +250,13 @@ function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragSta
       {readOnly ? (
         <div aria-label={label} className="hl-scheduler__event-main" role="img">
           <span className="hl-scheduler__event-title">{event.title}</span>
-          {!event.allDay ? <span className="hl-scheduler__event-time">{start}–{end}</span> : null}
+          {!event.allDay ? <span className="hl-scheduler__event-time">{range}</span> : null}
           {event.recurrenceId !== undefined ? <span aria-hidden="true" className="hl-scheduler__recurrence">↻</span> : null}
         </div>
       ) : (
         <button aria-label={label} className="hl-scheduler__event-main" onClick={() => onEdit(event)} type="button">
           <span className="hl-scheduler__event-title">{event.title}</span>
-          {!event.allDay ? <span className="hl-scheduler__event-time">{start}–{end}</span> : null}
+          {!event.allDay ? <span className="hl-scheduler__event-time">{range}</span> : null}
           {event.recurrenceId !== undefined ? <span aria-hidden="true" className="hl-scheduler__recurrence">↻</span> : null}
         </button>
       )}
