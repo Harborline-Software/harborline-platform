@@ -88,7 +88,15 @@ for (const projection of ['react', 'blazor'] as const) {
       const list = layer.previousElementSibling!
       const tab = list.querySelectorAll('.hl-tabs__tab')[Number((button as HTMLElement).dataset.tabIndex)]!
       const a = button.getBoundingClientRect(), b = tab.getBoundingClientRect(), view = list.getBoundingClientRect()
-      return { layerScroll: layer.scrollLeft, inset: b.right - a.right, visible: a.left >= view.left && a.right <= view.right, outline: getComputedStyle(button).outlineStyle }
+      return {
+        layerScroll: layer.scrollLeft, inset: b.right - a.right,
+        visible: a.left >= view.left && a.right <= view.right, outline: getComputedStyle(button).outlineStyle,
+        listScroll: list.scrollLeft, focusedName: document.activeElement?.getAttribute('aria-label'),
+        buttonRect: a.toJSON(), tabRect: b.toJSON(), viewRect: view.toJSON(),
+      }
+    })
+    await test.info().attach(`${projection}-focused-close-geometry`, {
+      body: JSON.stringify(geometry), contentType: 'application/json',
     })
     expect(geometry.layerScroll).toBe(0)
     expect(geometry.inset).toBeCloseTo(4, 1)
