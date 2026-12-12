@@ -235,8 +235,8 @@ function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragSta
       const last = Math.max(startIndex, endIndex)
       const firstMarker = startIndex < endIndex ? startMarker : endMarker
       const separator = marked.slice(first + firstMarker.length, last)
-      // A title or note between the times is not a time separator; keep the name and append a clean range.
-      if (!separator.includes(titleMarker) && !separator.includes(noteMarker)) {
+      // Interpolated values between the times are not a separator; retain the name and append a clean range.
+      if (![startMarker, endMarker, titleMarker, noteMarker].some(marker => separator.includes(marker))) {
         range = startIndex < endIndex ? `${start}${separator}${end}` : `${end}${separator}${start}`
       }
     }

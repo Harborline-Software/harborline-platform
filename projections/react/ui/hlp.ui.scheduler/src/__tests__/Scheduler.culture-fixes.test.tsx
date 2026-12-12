@@ -50,6 +50,22 @@ describe('Scheduler culture defect fixes', () => {
     }
   })
 
+  it.each([
+    [false, '{title}: {start} then {start}–{end}', 'Inspection: 9:00 AM then 9:00 AM–10:00 AM 9:00 AM – 10:00 AM'],
+    [true, '{title}: {start} then {start}–{end}', 'Inspection: 9:00 AM then 9:00 AM–10:00 AM 9:00 AM – 10:00 AM'],
+    [false, '{title}: {end} then {end}–{start}', 'Inspection: 10:00 AM then 10:00 AM–9:00 AM 9:00 AM – 10:00 AM'],
+    [true, '{title}: {end} then {end}–{start}', 'Inspection: 10:00 AM then 10:00 AM–9:00 AM 9:00 AM – 10:00 AM'],
+  ])('keeps repeated time placeholders out of the shared range (readOnly=%s, template=%s)', (readOnly, template, expectedName) => {
+    const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': template }}><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    const range = chip.querySelector('.hl-scheduler__event-time')!
+    expect(range.textContent).toBe('9:00 AM – 10:00 AM')
+    expect(chip).toHaveAccessibleName(expectedName)
+    expect(chip.getAttribute('aria-label')).toContain('9:00 AM – 10:00 AM')
+    expect(chip.textContent).not.toMatch(/[\uE000\uE001]/)
+    expect(chip.getAttribute('aria-label')).not.toMatch(/[\uE000\uE001]/)
+  })
+
   it.each([false, true])('does not place an interpolated title inside the visible range (readOnly=%s)', (readOnly) => {
     const { container } = render(<HarborlineLocaleProvider locale="en-US" catalog={{ 'scheduler.eventLabel': '{start} {title} {end}' }}><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
     const chip = container.querySelector('.hl-scheduler__event-main')!
