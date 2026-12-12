@@ -46,6 +46,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback OnRetry { get; set; }
+
     [Parameter, EditorRequired] public string ScenarioId { get; set; } = "error-card.default";
 
     private int RetryCount { get; set; }
@@ -65,7 +67,11 @@
         _ => null,
     };
 
-    private void HandleRetry() => RetryCount++;
+    private async Task HandleRetry()
+    {
+        RetryCount++;
+        await OnRetry.InvokeAsync();
+    }
 
     private static IReadOnlyDictionary<string, (string Title, string Description)> Copy { get; } =
         new Dictionary<string, (string, string)>

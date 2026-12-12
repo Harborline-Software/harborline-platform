@@ -1,3 +1,5 @@
+import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import * as React from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SchemaForm } from '@harborline-software/ui-react'
@@ -16,6 +18,8 @@ type ScenarioId =
 type SchemaFormProps = React.ComponentProps<typeof SchemaForm>
 type FormView = SchemaFormProps['view']
 type FormField = FormView['sections'][number]['fields'][number]
+const logSchemaValuesChange = action('SchemaForm.onValuesChange')
+
 type ControlRenderer = NonNullable<SchemaFormProps['controls']>[string]
 type GalleryControlArgs = {
   field: FormField
@@ -432,7 +436,7 @@ function DomainEditorsExample() {
   }
   return (
     <div style={{ minWidth: 0, width: '100%' }}>
-      <SchemaForm initialValues={DOMAIN_VALUES} onChange={setCandidate} onSubmit={submit} strings={ENGLISH_STRINGS} view={DOMAIN_VIEW} />
+      <SchemaForm initialValues={DOMAIN_VALUES} onChange={withAction('SchemaForm.onChange', setCandidate)} onSubmit={withAction('SchemaForm.onSubmit', submit)} strings={ENGLISH_STRINGS} view={DOMAIN_VIEW} />
       <section aria-label="Selected candidate" style={{ overflowWrap: 'anywhere' }}>
         <h3>Selected candidate</h3>
         <p>Typing a query leaves these values unchanged. Select a result to update them.</p>
@@ -479,10 +483,11 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
         {scenarioId === 'schema-form.domain-editors' ? (
           <DomainEditorsExample />
         ) : scenarioId === 'schema-form.host-readonly' ? (
-          <SchemaForm readOnly initialValues={READ_ONLY_INSPECTION_VALUES} onSubmit={validSubmit} strings={ENGLISH_STRINGS} view={READ_ONLY_INSPECTION_VIEW} />
+          <SchemaForm readOnly initialValues={READ_ONLY_INSPECTION_VALUES} onSubmit={withAction('SchemaForm.onSubmit', validSubmit)} strings={ENGLISH_STRINGS} view={READ_ONLY_INSPECTION_VIEW} />
         ) : scenarioId === 'schema-form.controls-structure' ? (
           <SchemaForm
             controls={{ bespoke: bespokeControl }}
+            onValuesChange={logSchemaValuesChange}
             initialValues={{
               berthCode: 'D-14',
               arrivalWindow: '04:00–06:00',
@@ -490,7 +495,7 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
               agent: { name: 'North Harbor Agency', sibling: 'preserved' },
               charges: [{ description: 'Pilotage' }],
             }}
-            onSubmit={validSubmit}
+            onSubmit={withAction('SchemaForm.onSubmit', validSubmit)}
             strings={ENGLISH_STRINGS}
             view={CONTROLS_VIEW}
           />
@@ -503,7 +508,7 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
               status: 'Awaiting review',
               internalNote: 'Retained in the submitted candidate',
             }}
-            onSubmit={validSubmit}
+            onSubmit={withAction('SchemaForm.onSubmit', validSubmit)}
             ruleGraph={RULE_GRAPH}
             strings={ENGLISH_STRINGS}
             view={RULES_VIEW}
@@ -511,30 +516,30 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
         ) : scenarioId === 'schema-form.validation' ? (
           <SchemaForm
             initialValues={{ name: '', email: 'ops@example.test' }}
-            onSubmit={validationSubmit}
+            onSubmit={withAction('SchemaForm.onSubmit', validationSubmit)}
             strings={ENGLISH_STRINGS}
             view={VALIDATION_VIEW}
           />
         ) : scenarioId === 'schema-form.error-state' ? (
           <SchemaForm
             initialValues={{ name: '', email: 'ops@example.test' }}
-            onSubmit={validationSubmit}
+            onSubmit={withAction('SchemaForm.onSubmit', validationSubmit)}
             strings={ENGLISH_STRINGS}
             view={VALIDATION_VIEW}
           />
         ) : scenarioId === 'schema-form.capture-refusals' ? (
-          <SchemaForm actionState={CAPTURE_ACTION_STATE} initialValues={CAPTURE_VALUES} onBlockAction={noAction} onSubmit={validSubmit} strings={ENGLISH_STRINGS} validation={CAPTURE_VALIDATION} view={CAPTURE_VIEW} />
+          <SchemaForm actionState={CAPTURE_ACTION_STATE} initialValues={CAPTURE_VALUES} onBlockAction={withAction('SchemaForm.onBlockAction', noAction)} onSubmit={withAction('SchemaForm.onSubmit', validSubmit)} strings={ENGLISH_STRINGS} validation={CAPTURE_VALIDATION} view={CAPTURE_VIEW} />
         ) : scenarioId === 'schema-form.empty-state' ? (
           <SchemaForm
             initialValues={{}}
-            onSubmit={validSubmit}
+            onSubmit={withAction('SchemaForm.onSubmit', validSubmit)}
             strings={ENGLISH_STRINGS}
             view={EMPTY_VIEW}
           />
         ) : scenarioId === 'schema-form.content' ? (
           <SchemaForm
             initialValues={{ longLabel: 'Certified', largeNumber: '1,284,905', escapedText: 'Bay 4 <grid C-7> & 8', surveyor: 'Ordnance Survey — Niño Ångström' }}
-            onSubmit={validSubmit}
+            onSubmit={withAction('SchemaForm.onSubmit', validSubmit)}
             strings={ENGLISH_STRINGS}
             view={CONTENT_VIEW}
           />
@@ -543,14 +548,14 @@ function SchemaFormScenario({ scenarioId }: { scenarioId: ScenarioId }) {
             <SchemaForm
               initialValues={{ replacementCost: 1234567.89, completion: 62.5, inspectionDate: '2026-08-13' }}
               localeChain={['en-XA']}
-              onSubmit={validSubmit}
+              onSubmit={withAction('SchemaForm.onSubmit', validSubmit)}
               strings={PSEUDO_STRINGS}
               view={PSEUDO_VIEW}
             />
             <SchemaForm
               initialValues={{ amount: 1234567.89, date: '2026-08-13' }}
               localeChain={['ar']}
-              onSubmit={validSubmit}
+              onSubmit={withAction('SchemaForm.onSubmit', validSubmit)}
               strings={ARABIC_STRINGS}
               view={ARABIC_VIEW}
             />

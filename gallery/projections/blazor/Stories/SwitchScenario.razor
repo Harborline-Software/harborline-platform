@@ -6,23 +6,23 @@
     <HarborlineLocaleProvider Locale="@Locale">
       @if (ScenarioId == "switch.error-state")
       {
-        <HarborlineSwitch Checked="false" Label="Inspection alerts" AccessibleName="Inspection alerts" Description="Resolve the validation error" OffText="Off" Error="true" Required="true" />
+        <HarborlineSwitch CheckedChanged="CheckedChanged" Checked="false" Label="Inspection alerts" AccessibleName="Inspection alerts" Description="Resolve the validation error" OffText="Off" Error="true" Required="true" />
       }
       else if (ScenarioId == "switch.content")
       {
-        <HarborlineSwitch Checked="true" Label="@("Awaiting third-party structural certification review")" AccessibleName="@("Awaiting third-party structural certification review")" Description="@("Bay 4 <grid C-7> & 8")" OnText="@("1,284,905")" />
-        <HarborlineSwitch Checked="false" Label="@("Ordnance Survey — Niño Ångström")" AccessibleName="@("Ordnance Survey — Niño Ångström")" />
+        <HarborlineSwitch CheckedChanged="CheckedChanged" Checked="true" Label="@("Awaiting third-party structural certification review")" AccessibleName="@("Awaiting third-party structural certification review")" Description="@("Bay 4 <grid C-7> & 8")" OnText="@("1,284,905")" />
+        <HarborlineSwitch CheckedChanged="CheckedChanged" Checked="false" Label="@("Ordnance Survey — Niño Ångström")" AccessibleName="@("Ordnance Survey — Niño Ångström")" />
       }
       else
       {
-        <HarborlineSwitch Id="inspection-alerts-sm" Name="inspectionAlertsSm" Checked="@small" CheckedChanged="@(next => small = next)"
+        <HarborlineSwitch Id="inspection-alerts-sm" Name="inspectionAlertsSm" Checked="@small" CheckedChanged="next => SetSmall(next)"
                         Label="@Label" AccessibleName="@AccessibleName" Description="@Description" OnText="@OnText" OffText="@OffText" Size="SwitchSize.Sm" />
         @if (ScenarioId is "switch.sizing" or "switch.activation-validation" or "switch.states" || Theme is not null)
         {
-          <HarborlineSwitch Id="inspection-alerts-md" Name="inspectionAlertsMd" Checked="@medium" CheckedChanged="@(next => medium = next)"
+          <HarborlineSwitch Id="inspection-alerts-md" Name="inspectionAlertsMd" Checked="@medium" CheckedChanged="next => SetMedium(next)"
                           Label="@Label" AccessibleName="@AccessibleName" Description="@Description" OnText="@OnText" OffText="@OffText"
                           Size="SwitchSize.Md" Error="@(ScenarioId == "switch.activation-validation")" Required="@(ScenarioId == "switch.activation-validation")" />
-          <HarborlineSwitch Id="inspection-alerts-lg" Name="inspectionAlertsLg" Checked="@large" CheckedChanged="@(next => large = next)"
+          <HarborlineSwitch Id="inspection-alerts-lg" Name="inspectionAlertsLg" Checked="@large" CheckedChanged="next => SetLarge(next)"
                           Label="@Label" AccessibleName="@AccessibleName" Description="@Description" OnText="@OnText" OffText="@OffText"
                           Size="SwitchSize.Lg" Disabled="@(ScenarioId is "switch.activation-validation" or "switch.states")" />
         }
@@ -32,6 +32,27 @@
 </section>
 
 @code {
+  private async Task SetSmall(bool next)
+  {
+    small = next;
+    await CheckedChanged.InvokeAsync(next);
+  }
+
+  private async Task SetMedium(bool next)
+  {
+    medium = next;
+    await CheckedChanged.InvokeAsync(next);
+  }
+
+  private async Task SetLarge(bool next)
+  {
+    large = next;
+    await CheckedChanged.InvokeAsync(next);
+  }
+
+    [Parameter] public EventCallback<bool> CheckedChanged { get; set; }
+
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "switch.states";
   private bool small;
   private bool medium = true;

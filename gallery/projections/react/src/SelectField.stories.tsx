@@ -1,14 +1,8 @@
-import { useState } from 'react'
+import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SelectField, HarborlineLocaleProvider } from '@harborline-software/ui-react'
-
-type ScenarioId =
-  | 'select-field.search' | 'select-field.multiple' | 'select-field.multiple-search'
-  | 'select-field.states' | 'select-field.selection' | 'select-field.keyboard-dismissal'
-  | 'select-field.locale-en' | 'select-field.locale-pseudo' | 'select-field.locale-ar'
-  | 'select-field.theme-light' | 'select-field.theme-dark'
-  | 'select-field.content'
-  | 'select-field.error-state'
+import { defaultOptions, SelectFixture, type ScenarioId } from './SelectField.fixture'
 
 const copy: Record<ScenarioId, [string, string]> = {
   'select-field.search': ['Searchable single selection', 'Type to filter labels; only explicit selection changes the value.'],
@@ -33,43 +27,6 @@ const contentOptions = [
   { value: 'name', label: 'Ordnance Survey — Niño Ångström' },
 ]
 
-const defaultOptions = [
-  { value: 'active', label: 'Active' },
-  { value: 'pending', label: 'Pending review' },
-  { value: 'archived', label: 'Archived' },
-]
-
-const extendedOptions = [...defaultOptions, { value: 'blocked', label: 'Blocked', disabled: true }]
-
-function SelectFixture({ scenarioId, size = 'md', disabled = false, error = false }: { scenarioId: ScenarioId; size?: 'sm' | 'md' | 'lg'; disabled?: boolean; error?: boolean }) {
-  const pseudo = scenarioId === 'select-field.locale-pseudo'
-  const arabic = scenarioId === 'select-field.locale-ar'
-  const [value, setValue] = useState(scenarioId === 'select-field.states' && !error && !disabled ? '' : 'active')
-  const [values, setValues] = useState<string[]>(['active'])
-  const multiple = scenarioId === 'select-field.multiple' || scenarioId === 'select-field.multiple-search'
-  const searchable = scenarioId === 'select-field.search' || scenarioId === 'select-field.multiple-search'
-  if (multiple) return <SelectField multiple searchable={searchable} name="extended-status" accessibleName="Structure status" value={values} onValueChange={setValues} options={extendedOptions} />
-  if (searchable) return <SelectField searchable name="extended-status" accessibleName="Structure status" value={value} onValueChange={setValue} options={extendedOptions} />
-  const options = arabic
-    ? [{ value: 'active', label: 'نشط' }, { value: 'pending', label: 'في انتظار المراجعة' }, { value: 'archived', label: 'مؤرشف' }]
-    : pseudo
-      ? defaultOptions.map(option => ({ ...option, label: `⟦ ${option.label} ······ ⟧` }))
-      : defaultOptions
-  return <SelectField
-    name={`status-${size}-${disabled ? 'disabled' : error ? 'invalid' : 'default'}`}
-    value={value}
-    onValueChange={setValue}
-    options={options}
-    placeholder={pseudo ? '⟦ Çhøøšë å šţřûçţûřë šţåţûš ······ ⟧' : arabic ? 'اختر الحالة' : undefined}
-    disabled={disabled}
-    error={error}
-    required={error}
-    size={size}
-    aria-label={arabic ? 'حالة الهيكل' : 'Structure status'}
-    data-case="structure-status"
-  />
-}
-
 function SelectFieldScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const [title, description] = copy[scenarioId]
   const pseudo = scenarioId === 'select-field.locale-pseudo'
@@ -80,7 +37,7 @@ function SelectFieldScenario({ scenarioId }: { scenarioId: ScenarioId }) {
     <header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header>
     <div className="hl-gallery-stage hl-gallery-feedback-grid">
       <HarborlineLocaleProvider locale={locale}>
-        {scenarioId === 'select-field.error-state' ? <SelectField aria-label="Inspection status" error name="inspection-status" onValueChange={() => {}} options={defaultOptions} value="pending" /> : scenarioId === 'select-field.content' ? <SelectField name="content-resilience" value="long" onValueChange={() => {}} open options={contentOptions} aria-label="Content resilience options" /> : <SelectFixture scenarioId={scenarioId} size={scenarioId === 'select-field.states' || theme ? 'sm' : 'md'} />}
+        {scenarioId === 'select-field.error-state' ? <SelectField onOpenChange={action('SelectField.onOpenChange')} aria-label="Inspection status" error name="inspection-status" onValueChange={withAction('SelectField.onValueChange', () => {})} options={defaultOptions} value="pending" /> : scenarioId === 'select-field.content' ? <SelectField onOpenChange={action('SelectField.onOpenChange')} name="content-resilience" value="long" onValueChange={withAction('SelectField.onValueChange', () => {})} open options={contentOptions} aria-label="Content resilience options" /> : <SelectFixture scenarioId={scenarioId} size={scenarioId === 'select-field.states' || theme ? 'sm' : 'md'} />}
         {scenarioId !== 'select-field.content' && scenarioId !== 'select-field.error-state' && (scenarioId === 'select-field.states' || theme) && <>
           <SelectFixture scenarioId={scenarioId} size="md" error />
           <SelectFixture scenarioId={scenarioId} size="lg" disabled />

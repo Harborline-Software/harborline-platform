@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import type { Meta, StoryObj } from '@storybook/react'
 import { useState } from 'react'
 import { SchedulingAuthoringEditor, type ScheduleBody, type ScheduleCatalogue } from '@harborline-software/ui-react'
@@ -9,7 +10,7 @@ const copy: Record<string, readonly [string,string]> = {"scheduling-authoring.fr
 function SchedulingAuthoringScenario({ scenarioId }: { scenarioId: string }) {
  const [body, setBody] = useState<ScheduleBody>(scenarioId === 'scheduling-authoring.bound' ? bound : scenarioId === 'scheduling-authoring.long-content' ? {modules:[{module:'precedence',parameters:{}}]} : {})
  const [title,description] = copy[scenarioId]
- return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><SchedulingAuthoringEditor value={body} onChange={setBody} onCreate={setBody} catalogue={scenarioId === 'scheduling-authoring.long-content' ? longCatalogue : catalogue} refusals={scenarioId === 'scheduling-authoring.long-content' ? [{code:'scheduling.definition.name_required',pointer:'/name',target:'ResourceTargetABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ'}] : scenarioId === 'scheduling-authoring.refusals' ? [{code:'scheduling.definition.name_required',pointer:'/name'}] : []} /></div></section>
+ return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><SchedulingAuthoringEditor value={body} onChange={withAction('SchedulingAuthoringEditor.onChange', setBody)} onCreate={withAction('SchedulingAuthoringEditor.onCreate', setBody)} catalogue={scenarioId === 'scheduling-authoring.long-content' ? longCatalogue : catalogue} refusals={scenarioId === 'scheduling-authoring.long-content' ? [{code:'scheduling.definition.name_required',pointer:'/name',target:'ResourceTargetABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJKLMNOPQRSTUVWXYZ'}] : scenarioId === 'scheduling-authoring.refusals' ? [{code:'scheduling.definition.name_required',pointer:'/name'}] : []} /></div></section>
 }
 const meta = {title:'Platform/Scheduling authoring',component:SchedulingAuthoringScenario,tags:['autodocs'],parameters:{layout:'padded',controls:{disable:true}}} satisfies Meta<typeof SchedulingAuthoringScenario>
 export default meta

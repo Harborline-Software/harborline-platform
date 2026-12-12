@@ -1,5 +1,8 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { CheckBox } from '@harborline-software/ui-react'
+
+const logChange = action('CheckBox.onChange')
 
 type ScenarioId = 'check-box.defaults' | 'check-box.states' | 'check-box.rtl-theme' | 'check-box.content' | 'check-box.error-state'
 
@@ -13,20 +16,20 @@ function CheckBoxScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId} data-theme={rtl ? 'dark' : undefined} dir={rtl ? 'rtl' : undefined}>
     <header className="hl-gallery-heading"><h2>{title}</h2><p>Native state, labels, validation, and logical placement remain equivalent.</p></header>
     <div className="hl-gallery-stage hl-gallery-feedback-grid">
-      {errorState ? <CheckBox error required label="Accept inspection terms" /> : content ? <>
-        <CheckBox label={'Awaiting third-party structural certification review'} />
-        <CheckBox label={'1,284,905'} />
-        <CheckBox label={'Bay 4 <grid C-7> & 8'} />
-        <CheckBox label={'Ordnance Survey — Niño Ångström'} />
+      {errorState ? <CheckBox onChange={logChange} error required label="Accept inspection terms" /> : content ? <>
+        <CheckBox onChange={logChange} label={'Awaiting third-party structural certification review'} />
+        <CheckBox onChange={logChange} label={'1,284,905'} />
+        <CheckBox onChange={logChange} label={'Bay 4 <grid C-7> & 8'} />
+        <CheckBox onChange={logChange} label={'Ordnance Survey — Niño Ångström'} />
       </> : states ? <>
-        <CheckBox checked={false} label="Unchecked" size="sm" />
-        <CheckBox checked label="Checked" size="md" />
-        <CheckBox checked="mixed" label="Mixed" size="lg" />
-        <CheckBox checked disabled label="Disabled" />
-        <CheckBox error label="Required with error" required />
+        <CheckBox onChange={logChange} checked={false} label="Unchecked" size="sm" />
+        <CheckBox onChange={logChange} checked label="Checked" size="md" />
+        <CheckBox onChange={logChange} checked="mixed" label="Mixed" size="lg" />
+        <CheckBox onChange={logChange} checked disabled label="Disabled" />
+        <CheckBox onChange={logChange} error label="Required with error" required />
       </> : <>
-        <CheckBox defaultChecked label={rtl ? 'تضمين السجل' : 'Include record'} />
-        <CheckBox label={rtl ? 'إرسال إشعار' : 'Send notification'} labelPlacement="before" />
+        <CheckBox onChange={logChange} defaultChecked label={rtl ? 'تضمين السجل' : 'Include record'} />
+        <CheckBox onChange={logChange} label={rtl ? 'إرسال إشعار' : 'Send notification'} labelPlacement="before" />
       </>}
     </div>
   </section>

@@ -1,5 +1,8 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ContextMenu, type ContextMenuGroup } from '@harborline-software/ui-react'
+
+const logSelection = action('ContextMenuItem.onSelect')
 
 type ContextMenuScenarioId =
   | 'context-menu.closed'
@@ -36,15 +39,15 @@ function ContextMenuScenario({scenarioId}: {scenarioId: ContextMenuScenarioId}) 
   const arabic = scenarioId === 'context-menu.locale-ar'
   const content = scenarioId === 'context-menu.content'
   const groups: ContextMenuGroup[] = content ? [{items: [
-    {id: 'long', label: 'Awaiting third-party structural certification review', onSelect() {}},
-    {id: 'number', label: '1,284,905', onSelect() {}},
-    {id: 'hostile', label: 'Bay 4 <grid C-7> & 8', onSelect() {}},
-    {id: 'name', label: 'Ordnance Survey — Niño Ångström', onSelect() {}},
+    {id: 'long', label: 'Awaiting third-party structural certification review', onSelect: logSelection},
+    {id: 'number', label: '1,284,905', onSelect: logSelection},
+    {id: 'hostile', label: 'Bay 4 <grid C-7> & 8', onSelect: logSelection},
+    {id: 'name', label: 'Ordnance Survey — Niño Ångström', onSelect: logSelection},
   ]}] : [{items: [
-    {id: 'copy', label: pseudo ? '⟦ Çøþÿ îñšþëçţîøñ ···· ⟧' : arabic ? 'نسخ الفحص' : 'Copy inspection', icon: <MenuIcon>⧉</MenuIcon>, onSelect() {}},
-    {id: 'paste-disabled', label: pseudo ? '⟦ Þåšţë ···· ⟧' : arabic ? 'لصق' : 'Paste', disabled: true, onSelect() {}},
+    {id: 'copy', label: pseudo ? '⟦ Çøþÿ îñšþëçţîøñ ···· ⟧' : arabic ? 'نسخ الفحص' : 'Copy inspection', icon: <MenuIcon>⧉</MenuIcon>, onSelect: logSelection},
+    {id: 'paste-disabled', label: pseudo ? '⟦ Þåšţë ···· ⟧' : arabic ? 'لصق' : 'Paste', disabled: true, onSelect: logSelection},
   ]}, {items: [
-    {id: 'delete', label: pseudo ? '⟦ Đëlëţë îñšþëçţîøñ ···· ⟧' : arabic ? 'حذف الفحص' : 'Delete inspection', icon: <MenuIcon>×</MenuIcon>, danger: true, onSelect() {}},
+    {id: 'delete', label: pseudo ? '⟦ Đëlëţë îñšþëçţîøñ ···· ⟧' : arabic ? 'حذف الفحص' : 'Delete inspection', icon: <MenuIcon>×</MenuIcon>, danger: true, onSelect: logSelection},
   ]}]
   const locale = arabic ? 'ar-SA' : pseudo ? 'en-XA' : 'en-US'
   const direction = arabic ? 'rtl' : 'ltr'

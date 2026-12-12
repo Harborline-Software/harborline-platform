@@ -8,24 +8,24 @@
       }
       @if (ScenarioId == "data-grid.column-alignment")
       {
-        <HarborlineDataGrid TRow="LargeRow" AccessibleLabel="Column alignment" Columns="@AlignmentColumns" GetRowId="@(row => row.Id)" Rows="@AlignmentRows" />
+        <HarborlineDataGrid OnRowActivate="OnRowActivate" ListStateChanged="ListStateChanged" TRow="LargeRow" AccessibleLabel="Column alignment" Columns="@AlignmentColumns" GetRowId="@(row => row.Id)" Rows="@AlignmentRows" />
       }
       else if (IsLarge)
       {
-        <HarborlineDataGrid TRow="LargeRow" AccessibleLabel="Large asset inventory" Columns="@LargeColumns" GetRowId="@(row => row.Id)" Rows="@LargeRows" Zebra />
+        <HarborlineDataGrid OnRowActivate="OnRowActivate" ListStateChanged="ListStateChanged" TRow="LargeRow" AccessibleLabel="Large asset inventory" Columns="@LargeColumns" GetRowId="@(row => row.Id)" Rows="@LargeRows" Zebra />
       }
       else if (IsGrouped)
       {
-        <HarborlineDataGrid TRow="ReportRow" AccessibleLabel="Grouped analytical report" Columns="@ReportColumns" GetRowId="@(row => row.Id)" Grouping="@PropertyGrouping" Rows="@GroupedReportRows" Zebra />
+        <HarborlineDataGrid OnRowActivate="OnRowActivate" ListStateChanged="ListStateChanged" TRow="ReportRow" AccessibleLabel="Grouped analytical report" Columns="@ReportColumns" GetRowId="@(row => row.Id)" Grouping="@PropertyGrouping" Rows="@GroupedReportRows" Zebra />
       }
       else if (IsEmpty)
       {
-        <HarborlineDataGrid TRow="AssetRow" AccessibleLabel="Empty asset inventory" Columns="@CompactColumns" Empty="No assets found."
+        <HarborlineDataGrid OnRowActivate="OnRowActivate" ListStateChanged="ListStateChanged" TRow="AssetRow" AccessibleLabel="Empty asset inventory" Columns="@CompactColumns" Empty="No assets found."
                           GetRowId="@(row => row.Id)" Rows="@EmptyAssetRows" />
       }
       else
       {
-        <HarborlineDataGrid TRow="AssetRow" AccessibleLabel="@AccessibleLabel" Columns="@AssetColumnsForScenario" Empty="@Empty"
+        <HarborlineDataGrid OnRowActivate="OnRowActivate" ListStateChanged="ListStateChanged" TRow="AssetRow" AccessibleLabel="@AccessibleLabel" Columns="@AssetColumnsForScenario" Empty="@Empty"
                           GetRowId="@(row => row.Id)" Grouping="@AssetGrouping" Rows="@AssetRows" Zebra />
       }
     </HarborlineLocaleProvider>
@@ -33,6 +33,9 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<DataGridListState> ListStateChanged { get; set; }
+    [Parameter] public EventCallback<DataGridRowActivation> OnRowActivate { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "data-grid.app-grid-dump";
   private int replacementRevision;
 

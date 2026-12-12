@@ -10,7 +10,7 @@
           <HarborlineChat Messages="@EmptyMessages" User="@CurrentUser" Style="block-size:320px;border:1px solid var(--hl-border, #64748b)">
             <Empty><span>No inspection conversation yet.</span></Empty>
           </HarborlineChat>
-          <HarborlineChat Messages="@EmptyMessages" User="@CurrentUser" OnSubmit="NoopSubmit" Suggestions="@Suggestions" Style="block-size:320px;border:1px solid var(--hl-border, #64748b)">
+          <HarborlineChat Messages="@EmptyMessages" User="@CurrentUser" OnSubmit="LogSubmission" InputValueChanged="LogInput" Suggestions="@Suggestions" Style="block-size:320px;border:1px solid var(--hl-border, #64748b)">
             <Empty><span>Choose a prompt or describe the placement question.</span></Empty>
           </HarborlineChat>
         </div>
@@ -29,7 +29,7 @@
         </div>
         break;
       case "chat.streaming-keyboard":
-        <HarborlineChat Messages="@StreamingMessages" User="@CurrentUser" InputValue="Waiting for the current response" InputValueChanged="NoopInput" OnSubmit="NoopSubmit" ComposerDisabled ShowTypingIndicator ShowAvatar="false" Style="block-size:420px;border:1px solid var(--hl-border, #64748b)" />
+        <HarborlineChat Messages="@StreamingMessages" User="@CurrentUser" InputValue="Waiting for the current response" OnSubmit="LogSubmission" InputValueChanged="LogInput" ComposerDisabled ShowTypingIndicator ShowAvatar="false" Style="block-size:420px;border:1px solid var(--hl-border, #64748b)" />
         break;
       case "chat.replacement-validation":
         <div style="display:grid;gap:1rem">
@@ -46,25 +46,28 @@
         break;
       case "chat.locale-pseudo":
         <HarborlineLocaleProvider Locale="en-XA" Catalog="@PseudoCatalog">
-          <HarborlineChat Messages="@PseudoMessages" User="@PseudoUser" OnSubmit="NoopSubmit" MessageContentTemplate="@EvidenceMessage" Style="block-size:420px;border:1px solid var(--hl-border, #64748b)" />
+          <HarborlineChat Messages="@PseudoMessages" User="@PseudoUser" OnSubmit="LogSubmission" InputValueChanged="LogInput" MessageContentTemplate="@EvidenceMessage" Style="block-size:420px;border:1px solid var(--hl-border, #64748b)" />
         </HarborlineLocaleProvider>
         break;
       case "chat.locale-ar":
         <HarborlineLocaleProvider Locale="ar-SA">
-          <HarborlineChat Messages="@ArabicMessages" User="@ArabicUser" Direction="rtl" OnSubmit="NoopSubmit" Style="block-size:420px;border:1px solid var(--hl-border, #64748b)" />
+          <HarborlineChat Messages="@ArabicMessages" User="@ArabicUser" Direction="rtl" OnSubmit="LogSubmission" InputValueChanged="LogInput" Style="block-size:420px;border:1px solid var(--hl-border, #64748b)" />
         </HarborlineLocaleProvider>
         break;
       case "chat.theme-light":
-        <HarborlineChat Messages="@Conversation" User="@CurrentUser" OnSubmit="NoopSubmit" MessageContentTemplate="@EvidenceMessage" data-theme="light" Style="block-size:440px;border:1px solid var(--hl-border, #64748b)" />
+        <HarborlineChat Messages="@Conversation" User="@CurrentUser" OnSubmit="LogSubmission" InputValueChanged="LogInput" MessageContentTemplate="@EvidenceMessage" data-theme="light" Style="block-size:440px;border:1px solid var(--hl-border, #64748b)" />
         break;
       case "chat.theme-dark":
-        <HarborlineChat Messages="@Conversation" User="@CurrentUser" OnSubmit="NoopSubmit" MessageContentTemplate="@EvidenceMessage" data-theme="dark" Style="block-size:440px;border:1px solid var(--hl-border, #64748b)" />
+        <HarborlineChat Messages="@Conversation" User="@CurrentUser" OnSubmit="LogSubmission" InputValueChanged="LogInput" MessageContentTemplate="@EvidenceMessage" data-theme="dark" Style="block-size:440px;border:1px solid var(--hl-border, #64748b)" />
         break;
     }
   </div>
 </section>
 
 @code {
+    [Parameter] public EventCallback<string> OnSubmit { get; set; }
+    [Parameter] public EventCallback<string> InputValueChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "chat.empty-suggestions";
 
   private static readonly ChatParticipant CurrentUser = new("Casey Morgan");
@@ -163,14 +166,14 @@
   };
 
   private static DateTimeOffset ParseInstant(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
-  private Task NoopSubmit(string _) => Task.CompletedTask;
-  private Task NoopInput(string _) => Task.CompletedTask;
-  private Task SetControlledInput(string value) { controlledInput = value; return Task.CompletedTask; }
+  private Task LogSubmission(string text) => OnSubmit.InvokeAsync(text);
+  private Task LogInput(string text) => InputValueChanged.InvokeAsync(text);
+  private Task SetControlledInput(string value) { controlledInput = value; return InputValueChanged.InvokeAsync(value); }
   private Task SubmitControlled(string text)
   {
     lastSubmission = $"Submitted once: {text}";
     controlledMessages.Add(new ChatMessage($"submitted-{controlledMessages.Count + 1}", CurrentUser, ChatMessageRole.User, text, ChatMessageStatus.Complete, ParseInstant("2026-01-02T15:06:00Z")));
-    return Task.CompletedTask;
+    return OnSubmit.InvokeAsync(text);
   }
   private void ToggleRevision() => revision = revision == 1 ? 2 : 1;
 }

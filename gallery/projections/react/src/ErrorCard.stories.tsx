@@ -1,6 +1,9 @@
+import { action } from 'storybook/actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { ErrorCard } from '@harborline-software/ui-react'
+
+const logRetry = action('ErrorCard.onRetry')
 
 type ErrorCardScenarioId =
   | 'error-card.default'
@@ -37,7 +40,7 @@ function RetryableErrorCard(props: { retryLabel?: string; lang?: string; dir?: '
     <ErrorCard
       title={props.lang === 'ar-SA' ? 'تعذر تحميل عمليات الفحص' : props.lang === 'en-XA' ? '⟦ Ûñåɓļë ţø ļøåđ îñšþëçţîøñš ······ ⟧' : 'Unable to load inspections'}
       message={props.lang === 'ar-SA' ? 'تحقق من اتصالك ثم حاول مرة أخرى.' : props.lang === 'en-XA' ? '⟦ Çhëçķ ÿøûř çøññëçţîøñ åñđ ţřÿ åĝåîñ ········ ⟧' : 'Check your connection and try again.'}
-      onRetry={() => setCount(value => value + 1)}
+      onRetry={() => { logRetry(); setCount(value => value + 1) }}
       retryLabel={props.retryLabel}
       lang={props.lang}
       dir={props.dir}
@@ -53,7 +56,7 @@ function ErrorCardScenario({ scenarioId }: { scenarioId: ErrorCardScenarioId }) 
 
   switch (scenarioId) {
     case 'error-card.content':
-      content = <><ErrorCard title={'Ordnance Survey — Niño Ångström'} message={'1,284,905 records affected at Bay 4 <grid C-7> & 8'} onRetry={() => {}} retryLabel={'Review affected inspection records and retry import'} /><ErrorCard title={'Awaiting third-party structural certification review'} /></>
+      content = <><ErrorCard title={'Ordnance Survey — Niño Ångström'} message={'1,284,905 records affected at Bay 4 <grid C-7> & 8'} onRetry={logRetry} retryLabel={'Review affected inspection records and retry import'} /><ErrorCard title={'Awaiting third-party structural certification review'} /></>
       break
     case 'error-card.variants':
       content = <div className="hl-gallery-feedback-grid">
@@ -82,7 +85,7 @@ function ErrorCardScenario({ scenarioId }: { scenarioId: ErrorCardScenarioId }) 
       break
     case 'error-card.theme-light':
     case 'error-card.theme-dark':
-      content = <ErrorCard title="Page unavailable" message="Check your connection and try again." variant="page" onRetry={() => {}} />
+      content = <ErrorCard title="Page unavailable" message="Check your connection and try again." variant="page" onRetry={logRetry} />
       break
     case 'error-card.default':
     case 'error-card.no-retry':

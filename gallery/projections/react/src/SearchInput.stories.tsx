@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { ComponentProps } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -26,7 +27,7 @@ const copy: Record<ScenarioId, [string, string]> = {
   'search-input.content': ['Content resilience', 'Real content spans an overlong label, a grouped large number, escaped markup characters, and a diacritic-rich name.'],
 }
 
-function LiveSearchInput({ initial, ...rest }: Omit<ComponentProps<typeof SearchInput>, 'value' | 'onChange'> & { initial: string }) { const [value, setValue] = useState(initial); return <SearchInput {...rest} value={value} onChange={setValue} /> }
+function LiveSearchInput({ initial, ...rest }: Omit<ComponentProps<typeof SearchInput>, 'value' | 'onChange'> & { initial: string }) { const [value, setValue] = useState(initial); return <SearchInput {...rest} value={value} onChange={withAction('SearchInput.onChange', setValue)} /> }
 
 function SearchFixture({ initialValue, placeholder, debounceMs = 200 }: { initialValue: string; placeholder?: string; debounceMs?: number }) {
   const [value, setValue] = useState(initialValue)
@@ -36,7 +37,7 @@ function SearchFixture({ initialValue, placeholder, debounceMs = 200 }: { initia
     setPublications(current => [...current, next])
   }
   return <div className="hl-gallery-feedback-stack">
-    <SearchInput value={value} onChange={publish} placeholder={placeholder} debounceMs={debounceMs} />
+    <SearchInput value={value} onChange={withAction('SearchInput.onChange', publish)} placeholder={placeholder} debounceMs={debounceMs} />
     <output className="hl-gallery-activation" aria-live="polite">Published: {publications.length ? publications.join(' → ') || '(empty)' : 'none'}</output>
   </div>
 }

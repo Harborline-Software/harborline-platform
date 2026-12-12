@@ -1,3 +1,4 @@
+import { action } from 'storybook/actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
@@ -165,6 +166,8 @@ function DataGridFixture({ scenarioId }: { scenarioId: ScenarioId }) {
   return <>
     {isReplacement && <button type="button" onClick={() => setReplacementRevision(value => value + 1)}>Replace rows and columns</button>}
     <DataGrid
+      onListStateChange={action('DataGrid.onListStateChange')}
+      onRowActivate={action('DataGrid.onRowActivate')}
       accessibleName={isArabic ? 'مخزون الأصول' : isPseudo ? '⟦ Åššëţ îñṽëñţøřÿ ······ ⟧' : 'Asset inventory'}
       columns={columns}
       empty={isArabic ? 'لا توجد نتائج.' : undefined}

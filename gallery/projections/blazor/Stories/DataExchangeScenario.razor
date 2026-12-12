@@ -2,9 +2,16 @@
 <link rel="stylesheet" href="./_content/Harborline.UIAdapters.Blazor/data-exchange.css" />
 <section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId">
   <header class="hl-gallery-heading"><h2>@Copy.Title</h2><p>@Copy.Description</p></header>
-  <div class="hl-gallery-stage"><HarborlineDataExchangeAuthoringEditor Value="@Current" Catalogue="@Catalogue" Run="@Run" CanCommit="true" ValueChanged="value => Current = value" DiscoverSource="Discover" /></div>
+  <div class="hl-gallery-stage"><HarborlineDataExchangeAuthoringEditor SaveDraft="SaveDraft" CommitReviewedRun="CommitReviewedRun" CreateDryRun="CreateDryRun" Value="@Current" Catalogue="@Catalogue" Run="@Run" CanCommit="true" ValueChanged="SetValue" DiscoverSource="Discover" /></div>
 </section>
 @code {
+    [Parameter] public EventCallback CreateDryRun { get; set; }
+    [Parameter] public EventCallback CommitReviewedRun { get; set; }
+    [Parameter] public EventCallback SaveDraft { get; set; }
+
+    [Parameter] public EventCallback<DataExchangeAuthoringDraft> ValueChanged { get; set; }
+    [Parameter] public EventCallback DiscoverSource { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "data-exchange.authoring";
   private static readonly DataExchangeAuthoringCatalogue Catalogue = new(
     [new("files.csv", "CSV file")], [new("records.customer/v1", "Customer record v1")], [new("string", "String")], [new("trimToNull", "Trim to null")], [new("schedule.daily", "Daily")]);
@@ -35,7 +42,17 @@
     _loadedScenario = ScenarioId;
     Current = ScenarioId == "data-exchange.from-empty" ? DataExchangeAuthoringDraft.Empty : Draft;
   }
-  private void Discover() => Current = Current with { DiscoveredColumns = Draft.DiscoveredColumns };
+  private Task SetValue(DataExchangeAuthoringDraft value)
+  {
+    Current = value;
+    return ValueChanged.InvokeAsync(value);
+  }
+
+  private Task Discover()
+  {
+    Current = Current with { DiscoveredColumns = Draft.DiscoveredColumns };
+    return DiscoverSource.InvokeAsync();
+  }
   private (string Title, string Description) Copy => ScenarioId switch {
     "data-exchange.stale-review" => ("Stale review", "A proposal-affecting mapping change leaves the persisted review visible while commit fails closed."),
     "data-exchange.partial-failure" => ("Partial failure", "Server review evidence retains its CompletedWithRefusals result, census, staleness, retention class and separate identity scopes as read-only text."),

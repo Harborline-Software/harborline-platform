@@ -1,0 +1,23 @@
+@using Harborline.Foundation.RuleAuthoring
+
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        <HarborlineGuidedExpressionEditor Site="rule" Value="expression" Contract="RuleContract" ValueChanged="ChangeExpression" />
+    </div>
+</section>
+
+@code {
+    public sealed record ExpressionAction(FormulaExpr Expression);
+
+    [Parameter] public EventCallback<ExpressionAction> ValueChanged { get; set; }
+
+    private static readonly RulesExpressionContract RuleContract =
+        new("rule", "typed value", "preview", [new("amount", "Amount", ColumnValueType.Number)]);
+    private FormulaExpr expression = new FormulaExpr.Literal("", ColumnValueType.Text);
+
+    private Task ChangeExpression(FormulaExpr next)
+    {
+        expression = next;
+        return ValueChanged.InvokeAsync(new ExpressionAction(next));
+    }
+}
