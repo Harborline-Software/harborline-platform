@@ -24,6 +24,17 @@ describe('Scheduler culture defect fixes', () => {
     expect(chip.getAttribute('aria-label')).toContain('9:00 AM – 10:00 AM')
   })
 
+  it.each([false, true])('separates the title and timed range in the DOM (readOnly=%s)', (readOnly) => {
+    const { container } = render(<HarborlineLocaleProvider locale="en-US"><Scheduler data={[event]} defaultDate={date} defaultView="week" now={date} readOnly={readOnly} /></HarborlineLocaleProvider>)
+    const chip = container.querySelector('.hl-scheduler__event-main')!
+    const title = chip.querySelector('.hl-scheduler__event-title')!
+    const time = chip.querySelector('.hl-scheduler__event-time')!
+    expect(title.nextSibling?.nodeType).toBe(Node.TEXT_NODE)
+    expect(title.nextSibling?.textContent).toBe(' ')
+    expect(title.nextSibling?.nextSibling).toBe(time)
+    expect(chip).toHaveAccessibleName('Inspection: 9:00 AM – 10:00 AM')
+  })
+
   it.each([false, true])('preserves legacy names and supplies omitted time (readOnly=%s)', (readOnly) => {
     for (const [template, expectedName, expectedRange] of [
       ['{title} [{end}|{start}]', 'Inspection [10:00 AM|9:00 AM]', '10:00 AM|9:00 AM'],

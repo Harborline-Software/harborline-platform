@@ -255,13 +255,13 @@ function EventChip({ event, locale, readOnly, style, onEdit, onDelete, onDragSta
       {readOnly ? (
         <div aria-label={label} className="hl-scheduler__event-main" role="img">
           <span className="hl-scheduler__event-title">{event.title}</span>
-          {!event.allDay ? <span className="hl-scheduler__event-time">{range}</span> : null}
+          {!event.allDay ? <>{' '}<span className="hl-scheduler__event-time">{range}</span></> : null}
           {event.recurrenceId !== undefined ? <span aria-hidden="true" className="hl-scheduler__recurrence">↻</span> : null}
         </div>
       ) : (
         <button aria-label={label} className="hl-scheduler__event-main" onClick={() => onEdit(event)} type="button">
           <span className="hl-scheduler__event-title">{event.title}</span>
-          {!event.allDay ? <span className="hl-scheduler__event-time">{range}</span> : null}
+          {!event.allDay ? <>{' '}<span className="hl-scheduler__event-time">{range}</span></> : null}
           {event.recurrenceId !== undefined ? <span aria-hidden="true" className="hl-scheduler__recurrence">↻</span> : null}
         </button>
       )}
