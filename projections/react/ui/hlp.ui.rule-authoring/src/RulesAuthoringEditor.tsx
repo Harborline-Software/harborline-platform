@@ -190,7 +190,9 @@ function FloorEditor({ content, authority, authorFloor, renderDefinitionLink }: 
   const [error, setError] = useState('')
   const [result, setResult] = useState<{ readonly accepted: boolean; readonly refusal?: RulesRefusalEnvelope }>()
   const sequence = useRef(0)
-  const submit = async () => {
+  const current = useRef({ content, authority })
+  current.current = { content, authority }
+  const submitFloor = async () => {
     const version = ++sequence.current
     if (!findFloorBinding(content) || !content.requirementId || !authorFloor || !authority.granted.includes('rules:author-floor')) { setError(`Cannot author floor for ${content.requirementId}: binding unavailable.`); setResult(undefined); return }
     const value = Number(candidate)
@@ -198,9 +200,9 @@ function FloorEditor({ content, authority, authorFloor, renderDefinitionLink }: 
     setError(''); setResult(undefined)
     const snapshot = JSON.stringify(content)
     const response = await authorFloor({ requirementId: content.requirementId, packageVersion: content.sealedVersion, candidate: value })
-    if (version === sequence.current && snapshot === JSON.stringify(content) && authority.granted.includes('rules:author-floor')) setResult(response)
+    if (version === sequence.current && snapshot === JSON.stringify(current.current.content) && current.current.authority.granted.includes('rules:author-floor')) setResult(response)
   }
-  return <fieldset><legend>Safety floor</legend><label>Floor for {content.requirementId}<input aria-label={`Floor for ${content.requirementId}`} type="number" step="1" value={candidate} onChange={event => { sequence.current++; setCandidate(event.currentTarget.value); setResult(undefined) }} /></label><Button type="button" onClick={() => void submit()}>Set floor for {content.requirementId}</Button>{error && <p role="alert">{error}</p>}{result?.accepted && !result.refusal && <p role="status">Floor accepted.</p>}{result?.refusal && <ul className="hl-rules-authoring__refusals" aria-label="Refusals" data-stage={result.refusal.stage}>{result.refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${result.refusal!.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && renderDefinitionLink && <> {renderDefinitionLink(item.target)}</>}</li>)}</ul>}</fieldset>
+  return <fieldset><legend>Safety floor</legend><label>Floor for {content.requirementId}<input aria-label={`Floor for ${content.requirementId}`} type="number" step="1" value={candidate} onChange={event => { sequence.current++; setCandidate(event.currentTarget.value); setResult(undefined) }} /></label><Button type="button" onClick={() => void submitFloor()}>Set floor for {content.requirementId}</Button>{error && <p role="alert">{error}</p>}{result?.accepted && !result.refusal && <p role="status">Floor accepted.</p>}{result?.refusal && <ul className="hl-rules-authoring__refusals" aria-label="Refusals" data-stage={result.refusal.stage}>{result.refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${result.refusal!.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && renderDefinitionLink && <> {renderDefinitionLink(item.target)}</>}</li>)}</ul>}</fieldset>
 }
 
 function FormulaEditor({ value, contract, onChange }: { value: RuleDefinitionFormula; contract?: RulesExpressionContract; onChange: (value: RuleDefinitionFormula) => void }) {

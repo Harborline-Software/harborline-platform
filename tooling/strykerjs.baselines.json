@@ -564,10 +564,10 @@
       "score": 65.77,
       "tested": 1171,
       "observed": [
-        57.83
+        65.77
       ],
-      "report": "conformance/hlp.ui.rule-authoring/safety-floor-evidence.json",
-      "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
+      "report": "conformance/hlp.ui.rule-authoring/strykerjs-baseline-report.json.gz",
+      "measured": "2026-12-12, Node 24, MacBook, full rule-authoring package, two workers; single pre-commit run of source and tests later committed in 4eeebc0c. Paired full nightlies and flip review required by T-724 ruling 98 remain outstanding."
     },
     "projections/react/ui/hlp.ui.scheduler": {
       "baseline": 41,

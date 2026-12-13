@@ -712,5 +712,1646 @@
       "handMutation": "Remove the binding-is-null guard; SafetyFloorUsesSealedBindingAndProducer fails and passes after restoration.",
       "missingFloorHandMutation": "Remove the null-floor binding check; SafetyFloorUsesSealedBindingAndProducer fails and passes after restoration."
     }
+  },
+  "fixRound1": {
+    "tests": {
+      "react": 50,
+      "blazor": 52,
+      "sharedReportedResults": 8,
+      "telemetryArchitecture": 1,
+      "independentOracles": "DES-0018 rules-auth-8; literal refusal code, stage, pointer and values; shared safety-floor fixture inputs."
+    },
+    "reactOverlapMutations": [
+      {
+        "mutation": "submit-sequence",
+        "test": "rules-auth-8 renders target links and rejects stale floor responses"
+      },
+      {
+        "mutation": "edit-sequence",
+        "test": "rules-auth-8 renders target links and rejects stale floor responses"
+      }
+    ],
+    "reactNumericMutations": [
+      {
+        "mutation": "regex-no-start",
+        "test": "rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+      },
+      {
+        "mutation": "regex-no-end",
+        "test": "rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+      },
+      {
+        "mutation": "lower-bound",
+        "test": "rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+      },
+      {
+        "mutation": "floor-aria-label",
+        "test": "rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+      }
+    ],
+    "blazorNamedMutations": [
+      {
+        "mutation": "refusal-text",
+        "test": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutation": "alert-guard",
+        "test": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutation": "target-link",
+        "test": "SafetyFloorRefusalTargetAndStaleResponses"
+      },
+      {
+        "mutation": "empty-version",
+        "test": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutation": "empty-id",
+        "test": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutation": "numeric-guard",
+        "test": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutation": "callback-guard",
+        "test": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutation": "response-sequence",
+        "test": "SafetyFloorRefusalTargetAndStaleResponses"
+      },
+      {
+        "mutation": "live-grant",
+        "test": "SafetyFloorRefusalTargetAndStaleResponses"
+      },
+      {
+        "mutation": "unrelated-grant-reset",
+        "test": "SafetyFloorRefusalTargetAndStaleResponses"
+      }
+    ],
+    "reviewedRazorMutations": [
+      {
+        "mutator": "String mutation",
+        "replacement": "$\"\"",
+        "status": "Killed",
+        "location": {
+          "start": {
+            "line": 54,
+            "column": 108
+          },
+          "end": {
+            "line": 54,
+            "column": 144
+          }
+        },
+        "killingTest": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutator": "Equality mutation",
+        "replacement": "_floorError == \"\"",
+        "status": "Killed",
+        "location": {
+          "start": {
+            "line": 54,
+            "column": 360
+          },
+          "end": {
+            "line": 54,
+            "column": 377
+          }
+        },
+        "killingTest": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutator": "String mutation",
+        "replacement": "$\"\"",
+        "status": "Killed",
+        "location": {
+          "start": {
+            "line": 54,
+            "column": 789
+          },
+          "end": {
+            "line": 54,
+            "column": 843
+          }
+        },
+        "killingTest": "SafetyFloorUsesSealedBindingAndProducer"
+      },
+      {
+        "mutator": "Equality mutation",
+        "replacement": "DefinitionLink is null",
+        "status": "Killed",
+        "location": {
+          "start": {
+            "line": 54,
+            "column": 878
+          },
+          "end": {
+            "line": 54,
+            "column": 904
+          }
+        },
+        "killingTest": "SafetyFloorRefusalTargetAndStaleResponses"
+      },
+      {
+        "mutator": "String mutation",
+        "replacement": "\"\"",
+        "status": "Survived",
+        "location": {
+          "start": {
+            "line": 54,
+            "column": 910
+          },
+          "end": {
+            "line": 54,
+            "column": 913
+          }
+        },
+        "killingTest": null
+      }
+    ],
+    "strykerNet": {
+      "scope": "changed files",
+      "tested": 147,
+      "score": 60.54,
+      "break": 38,
+      "counts": {
+        "Ignored": 1053,
+        "Survived": 58,
+        "CompileError": 50,
+        "Killed": 89
+      },
+      "ignoredFloorMethodMutants": 13,
+      "report": "conformance/hlp.ui.rule-authoring/strykernet-review-report.json.gz",
+      "rawReportSha256": "02075be7fc583a0bb66e685414a7bc665a3be5e78731af02d4a97bdef14b3141"
+    },
+    "strykerJs": {
+      "scope": "rule-authoring package; exact repository-selected changed files",
+      "verdict": "1173 tested, score 68.27, break 65 {\"NoCoverage\":94,\"Killed\":862,\"Survived\":308,\"Timeout\":3}",
+      "counts": {
+        "NoCoverage": 94,
+        "Killed": 862,
+        "Survived": 308,
+        "Timeout": 3
+      },
+      "floorMutants": [
+        {
+          "line": 177,
+          "status": "NoCoverage",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": []
+        },
+        {
+          "line": 179,
+          "status": "NoCoverage",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": []
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "props.packageContent && props.authority?.granted.includes('rules:author-floor') || <FloorEditor key={JSON.stringify(props.packageContent)} content={props.packageContent} authority={props.authority} authorFloor={props.authorFloor} renderDefinitionLink={props.renderDefinitionLink} />",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "props.packageContent || props.authority?.granted.includes('rules:author-floor')",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 176,
+          "status": "Killed",
+          "mutator": "OptionalChaining",
+          "replacement": "props.authority.granted",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 177,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 177,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 177,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": []
+        },
+        {
+          "line": 177,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 177,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 177,
+          "status": "Survived",
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "killingTests": []
+        },
+        {
+          "line": 178,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "refusal && refusal.refusals.length > 0 || <ul className=\"hl-rules-authoring__refusals\" aria-label=\"Refusals\" data-stage={refusal.stage}>{refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${refusal.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && props.renderDefinitionLink && <> {props.renderDefinitionLink(item.target)}</>}</li>)}</ul>",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 178,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 178,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "refusal || refusal.refusals.length > 0",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 179,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "incoming || <aside role=\"alert\">{incoming.reason}<Button type=\"button\" onClick={() => setIncoming(undefined)}>Keep edits</Button><Button type=\"button\" onClick={() => load(incoming.draft)}>Discard edits</Button></aside>",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 179,
+          "status": "Killed",
+          "mutator": "OptionalChaining",
+          "replacement": "result.inputLabel",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 179,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": []
+        },
+        {
+          "line": 179,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": []
+        },
+        {
+          "line": 179,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "props.previewKind !== 'real'",
+          "killingTests": []
+        },
+        {
+          "line": 179,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": []
+        },
+        {
+          "line": 183,
+          "status": "Killed",
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 179,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": []
+        },
+        {
+          "line": 184,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 184,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 184,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "content.bindings || Object.hasOwn(content.bindings, content.requirementId)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) && entries.length === 1 && entries[0]?.requirementId === content.requirementId && entries[0].packageVersion === content.sealedVersion && Number.isInteger(entries[0].floor) && entries[0].floor >= -2147483648 || entries[0].floor <= 2147483647",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) && entries.length === 1 && entries[0]?.requirementId === content.requirementId && entries[0].packageVersion === content.sealedVersion && Number.isInteger(entries[0].floor) || entries[0].floor >= -2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) && entries.length === 1 && entries[0]?.requirementId === content.requirementId && entries[0].packageVersion === content.sealedVersion || Number.isInteger(entries[0].floor)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) && entries.length === 1 && entries[0]?.requirementId === content.requirementId || entries[0].packageVersion === content.sealedVersion",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) && entries.length === 1 || entries[0]?.requirementId === content.requirementId",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' && Array.isArray(entries) || entries.length === 1",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' && content.sealedVersion !== '' || Array.isArray(entries)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' && typeof content.sealedVersion === 'string' || content.sealedVersion !== ''",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' && content.requirementId !== '' || typeof content.sealedVersion === 'string'",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "LogicalOperator",
+          "replacement": "typeof content.requirementId === 'string' || content.requirementId !== ''",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "typeof content.requirementId !== 'string'",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "content.requirementId === ''",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "typeof content.sealedVersion !== 'string'",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "content.sealedVersion === ''",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "entries.length !== 1",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0]?.requirementId !== content.requirementId",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "OptionalChaining",
+          "replacement": "entries[0].requirementId",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].packageVersion !== content.sealedVersion",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].floor > -2147483648",
+          "killingTests": []
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].floor < -2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "UnaryOperator",
+          "replacement": "+2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].floor > 2147483647",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 185,
+          "status": "Survived",
+          "mutator": "EqualityOperator",
+          "replacement": "entries[0].floor < 2147483647",
+          "killingTests": []
+        },
+        {
+          "line": 187,
+          "status": "Killed",
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 190,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 189,
+          "status": "Survived",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "killingTests": []
+        },
+        {
+          "line": 194,
+          "status": "Killed",
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 193,
+          "status": "Survived",
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "killingTests": []
+        },
+        {
+          "line": 195,
+          "status": "Killed",
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 196,
+          "status": "Killed",
+          "mutator": "UpdateOperator",
+          "replacement": "--sequence.current",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "(!findFloorBinding(content) || !content.requirementId || !authorFloor) && !authority.granted.includes('rules:author-floor')",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "(!findFloorBinding(content) || !content.requirementId) && !authorFloor",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "!findFloorBinding(content) && !content.requirementId",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "findFloorBinding(content)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "content.requirementId",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "authorFloor",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "authority.granted.includes('rules:author-floor')",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 197,
+          "status": "Killed",
+          "mutator": "CallExpression",
+          "replacement": ";",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "(!/^-?\\d+$/.test(candidate) || !Number.isInteger(value) || value < -2147483648) && value > 2147483647",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "(!/^-?\\d+$/.test(candidate) || !Number.isInteger(value)) && value < -2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "!/^-?\\d+$/.test(candidate) && !Number.isInteger(value)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "/^-?\\d+$/.test(candidate)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "Regex",
+          "replacement": "/-?\\d+$/",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "Regex",
+          "replacement": "/^-?\\d+/",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "Regex",
+          "replacement": "/^-\\d+$/",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "Regex",
+          "replacement": "/^-?\\D+$/",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "Regex",
+          "replacement": "/^-?\\d$/",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "Number.isInteger(value)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "value <= -2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "value >= -2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "UnaryOperator",
+          "replacement": "+2147483648",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "value >= 2147483647",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "value <= 2147483647",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 200,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"Stryker was here!\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 199,
+          "status": "Survived",
+          "mutator": "CallExpression",
+          "replacement": ";",
+          "killingTests": []
+        },
+        {
+          "line": 202,
+          "status": "Killed",
+          "mutator": "ObjectLiteral",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 200,
+          "status": "Killed",
+          "mutator": "CallExpression",
+          "replacement": ";",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "version === sequence.current && snapshot === JSON.stringify(current.current.content) || current.current.authority.granted.includes('rules:author-floor')",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "version === sequence.current || snapshot === JSON.stringify(current.current.content)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "version !== sequence.current",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "snapshot !== JSON.stringify(current.current.content)",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "\"\"",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 203,
+          "status": "Killed",
+          "mutator": "CallExpression",
+          "replacement": ";",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "BlockStatement",
+          "replacement": "{}",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "CallExpression",
+          "replacement": ";",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "UpdateOperator",
+          "replacement": "sequence.current--",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "CallExpression",
+          "replacement": ";",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "error || <p role=\"alert\">{error}</p>",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "result?.accepted && !result.refusal || <p role=\"status\">Floor accepted.</p>",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "result?.accepted || !result.refusal",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "OptionalChaining",
+          "replacement": "result.accepted",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "BooleanLiteral",
+          "replacement": "result.refusal",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "result?.refusal || <ul className=\"hl-rules-authoring__refusals\" aria-label=\"Refusals\" data-stage={result.refusal.stage}>{result.refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${result.refusal!.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && renderDefinitionLink && <> {renderDefinitionLink(item.target)}</>}</li>)}</ul>",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "OptionalChaining",
+          "replacement": "result.refusal",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ArrowFunction",
+          "replacement": "() => undefined",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "StringLiteral",
+          "replacement": "``",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "false",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "item.target !== undefined && renderDefinitionLink || <> {renderDefinitionLink(item.target)}</>",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "LogicalOperator",
+          "replacement": "item.target !== undefined || renderDefinitionLink",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "ConditionalExpression",
+          "replacement": "true",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        },
+        {
+          "line": 205,
+          "status": "Killed",
+          "mutator": "EqualityOperator",
+          "replacement": "item.target === undefined",
+          "killingTests": [
+            "Rules authoring React projection rules-auth-8 renders target links and rejects stale floor responses"
+          ]
+        }
+      ],
+      "report": "conformance/hlp.ui.rule-authoring/strykerjs-review-report.json.gz",
+      "rawReportSha256": "2e16b0367676f1d452abae1bd352be35cea800f30d1bbb4028905643b7e1f04e"
+    },
+    "priorBaseline": {
+      "score": 65.77,
+      "baseline": 65,
+      "break": 65,
+      "rawReportSha256": "a61163a3a16f69ea37ead5e3f835dfa3aeac5878e491e99ec1c1e82395f0c7f8",
+      "report": "conformance/hlp.ui.rule-authoring/strykerjs-baseline-report.json.gz",
+      "limitation": "Single pre-commit MacBook run, not paired full nightlies; T-724 ruling 98 and T-928 remain outstanding."
+    }
   }
 }

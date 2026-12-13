@@ -110,7 +110,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var floorKey = System.Text.Json.JsonSerializer.Serialize(new { PackageContent, Authority });
+        var floorKey = System.Text.Json.JsonSerializer.Serialize(new { PackageContent, FloorGrant = Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true });
         if (_floorKey != floorKey) { _floorKey = floorKey; _floorSequence++; _floorCandidate = FloorBinding?.Floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""; _floorError = ""; _floorResult = null; }
         var key = RevisionKey(Value);
         if (_revision != key) { if (_dirty) { _incoming = Value; _incomingReason = "Revision changed."; } else { Current = Value; _generation++; _outcome = null; _refusal = null; _outstanding.Clear(); _intentIds.Clear(); } _revision = key; }
