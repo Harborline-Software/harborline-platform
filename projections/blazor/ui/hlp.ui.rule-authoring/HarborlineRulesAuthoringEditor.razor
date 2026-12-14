@@ -83,6 +83,7 @@
 
     private RulesDraft Current = RulesDraft.Empty; private RulesDraft? _incoming; private string _incomingReason = ""; private RulesRefusalEnvelope? _refusal; private RulesOutcome? _outcome; private RulesOutcome? _lastOutcome; private string _revision = ""; private bool _dirty; private int _generation; private static int _intent;
     private string _floorKey = "", _floorCandidate = "", _floorError = ""; private int _floorSequence; private RulesFloorResult? _floorResult;
+    private string FloorKey => System.Text.Json.JsonSerializer.Serialize(new { PackageContent, FloorGrant = Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true });
     private RulesFloorBinding? FloorBinding
     {
         get
@@ -95,12 +96,12 @@
     private void ChangeFloor(ChangeEventArgs args) { _floorSequence++; _floorCandidate = args.Value?.ToString() ?? ""; _floorResult = null; }
     private async Task SubmitFloor()
     {
-        var package = PackageContent; var binding = FloorBinding; var sequence = ++_floorSequence;
+        var package = PackageContent; var binding = FloorBinding; var floorKey = FloorKey; var sequence = ++_floorSequence;
         if (package is null || binding is null || AuthorFloor is null || Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) != true) { _floorError = $"Cannot author floor for {package?.RequirementId}: binding unavailable."; _floorResult = null; return; }
         if (!int.TryParse(_floorCandidate, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var value)) { _floorError = $"Invalid floor for {package.RequirementId}."; _floorResult = null; return; }
         _floorError = ""; _floorResult = null;
         var result = await AuthorFloor(new(package.RequirementId, package.SealedVersion, value));
-        if (sequence == _floorSequence && ReferenceEquals(PackageContent, package) && Equals(FloorBinding, binding) && Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true) _floorResult = result;
+        if (sequence == _floorSequence && floorKey == FloorKey && Equals(FloorBinding, binding) && Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true) _floorResult = result;
     }
     private readonly Dictionary<string, string> _intentIds = new(StringComparer.Ordinal); private readonly HashSet<string> _outstanding = new(StringComparer.Ordinal);
     private FormulaDraft? Formula => Current.Draft as FormulaDraft; private DecisionTableDraft? Table => Current.Draft as DecisionTableDraft; private RulesExpressionContract? RuleContract => ExpressionContracts.FirstOrDefault(item => item.Site == "rule");
@@ -110,7 +111,7 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        var floorKey = System.Text.Json.JsonSerializer.Serialize(new { PackageContent, FloorGrant = Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true });
+        var floorKey = FloorKey;
         if (_floorKey != floorKey) { _floorKey = floorKey; _floorSequence++; _floorCandidate = FloorBinding?.Floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""; _floorError = ""; _floorResult = null; }
         var key = RevisionKey(Value);
         if (_revision != key) { if (_dirty) { _incoming = Value; _incomingReason = "Revision changed."; } else { Current = Value; _generation++; _outcome = null; _refusal = null; _outstanding.Clear(); _intentIds.Clear(); } _revision = key; }

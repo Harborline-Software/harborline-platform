@@ -107,6 +107,21 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.Render(p => p.Add(x => x.Authority, new RulesEditorAuthority(["rules:author"])));
         Assert.Empty(cut.FindAll("[aria-label='Floor for retention']"));
     }
+    [Fact(DisplayName = "rules-auth-8: equivalent package content retains an in-flight refusal")]
+    public async Task SafetyFloorEquivalentPackageRetainsPendingRefusal()
+    {
+        var original = new RulesFloorPackageContent("retention", "package-v1", new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [new("retention", "package-v1", 3)] });
+        var equivalent = new RulesFloorPackageContent("retention", "package-v1", new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [new("retention", "package-v1", 3)] });
+        var pending = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.PackageContent, original).Add(x => x.Authority, new RulesEditorAuthority(["rules:author-floor"])).Add(x => x.AuthorFloor, _ => pending.Task));
+        var click = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Render(p => p.Add(x => x.PackageContent, equivalent));
+        pending.SetResult(new RulesFloorResult(false, new RulesRefusalEnvelope("author", [new("rules.floor.lowered", "/safetyFloors/retention")])));
+        await click;
+        cut.WaitForAssertion(() => Assert.Equal("author: rules.floor.lowered at /safetyFloors/retention", cut.Find("[aria-label='Refusals'] li").TextContent));
+        Assert.Equal("author", cut.Find("[aria-label='Refusals']").GetAttribute("data-stage"));
+    }
+
     [Fact(DisplayName = "rules-auth-8: floor refusal target and stale response fencing")]
     public async Task SafetyFloorRefusalTargetAndStaleResponses()
     {
