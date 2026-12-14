@@ -1,0 +1,130 @@
+{
+  "envelope": {
+    "tenant": "conformance",
+    "section": "measuring",
+    "contract": {
+      "major": 1,
+      "minor": 0
+    },
+    "package_id": "harborline.measuring-and-estimating"
+  },
+  "name": "Site measurement",
+  "record_type_id": "measuring.site-measurement",
+  "class_id": "measuring.records",
+  "record_class": "transactional",
+  "fields": [
+    {
+      "field_key": "title",
+      "display_name": "Title",
+      "binding": {
+        "kind": {
+          "kind_id": "text",
+          "version": "1.0.0",
+          "parameters": {}
+        },
+        "constraints": {
+          "required": true,
+          "minimum_count": 1,
+          "maximum_count": 1,
+          "read_role_ids": []
+        }
+      }
+    },
+    {
+      "field_key": "site",
+      "display_name": "Site",
+      "binding": {
+        "kind": {
+          "kind_id": "text",
+          "version": "1.0.0",
+          "parameters": {}
+        },
+        "constraints": {
+          "required": true,
+          "minimum_count": 1,
+          "maximum_count": 1,
+          "read_role_ids": []
+        }
+      }
+    },
+    {
+      "field_key": "take_off_lines",
+      "display_name": "Take-off lines",
+      "structured_list": {
+        "constraints": {
+          "required": true,
+          "minimum_count": 1,
+          "maximum_count": 1000,
+          "read_role_ids": []
+        },
+        "parts": [
+          {
+            "field_key": "subject",
+            "display_name": "What was measured",
+            "binding": {
+              "kind": {
+                "kind_id": "text",
+                "version": "1.0.0",
+                "parameters": {}
+              },
+              "constraints": {
+                "required": true,
+                "minimum_count": 1,
+                "maximum_count": 1,
+                "read_role_ids": []
+              }
+            }
+          },
+          {
+            "field_key": "quantity",
+            "display_name": "Measured quantity",
+            "binding": {
+              "kind": {
+                "kind_id": "decimal",
+                "version": "1.0.0",
+                "parameters": {
+                  "total_digits": "28",
+                  "fraction_digits": "10",
+                  "minimum": "0"
+                }
+              },
+              "constraints": {
+                "required": true,
+                "minimum_count": 1,
+                "maximum_count": 1,
+                "read_role_ids": []
+              }
+            }
+          },
+          {
+            "field_key": "unit",
+            "display_name": "Unit",
+            "binding": {
+              "kind": {
+                "kind_id": "text",
+                "version": "1.0.0",
+                "parameters": {}
+              },
+              "constraints": {
+                "required": true,
+                "minimum_count": 1,
+                "maximum_count": 1,
+                "read_role_ids": [],
+                "value_domain": {
+                  "literal_values": [
+                    "each",
+                    "m",
+                    "m2",
+                    "m3",
+                    "kg",
+                    "L"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

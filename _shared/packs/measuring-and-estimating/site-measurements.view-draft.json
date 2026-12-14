@@ -1,0 +1,45 @@
+{
+  "definition": {
+    "envelope": {
+      "identity": "measuring.list.site-measurements",
+      "version": "1.0.0",
+      "tenant": "conformance",
+      "cascadeLayer": "pack",
+      "provenance": {
+        "kind": "platform"
+      },
+      "requires": [],
+      "contract": {
+        "major": 1,
+        "minor": 0
+      }
+    },
+    "schemaVersion": 1,
+    "title": "Site measurements",
+    "recordType": "measuring.site-measurement",
+    "ownership": "public",
+    "openPermission": "records:read",
+    "parameters": {
+      "columns": [
+        {
+          "field": "title",
+          "width": 240,
+          "presentation": "text"
+        },
+        {
+          "field": "site",
+          "width": 200,
+          "presentation": "text"
+        }
+      ],
+      "sort": []
+    }
+  },
+  "binding": {
+    "kind": "layout.table",
+    "shapeRoles": {
+      "title": "title"
+    },
+    "density": "standard"
+  }
+}

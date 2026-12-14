@@ -1,0 +1,58 @@
+{
+  "record_type_id": "measuring.site-measurement",
+  "overlay": {
+    "title": {
+      "defaultLocale": "en",
+      "values": {
+        "en": "New site measurement"
+      }
+    },
+    "fields": {
+      "title": {
+        "label": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Title"
+          }
+        }
+      },
+      "site": {
+        "label": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Site"
+          }
+        }
+      },
+      "take_off_lines": {
+        "label": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Take-off lines"
+          }
+        }
+      }
+    },
+    "sections": [
+      {
+        "id": "measurement",
+        "title": {
+          "defaultLocale": "en",
+          "values": {
+            "en": "Measurement"
+          }
+        },
+        "fields": [
+          "title",
+          "site",
+          "take_off_lines"
+        ],
+        "access": {
+          "readRoles": [],
+          "writeRoles": []
+        }
+      }
+    ],
+    "rules": []
+  }
+}

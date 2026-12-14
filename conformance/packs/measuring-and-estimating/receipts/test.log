@@ -1,0 +1,27 @@
+  Harborline.Contracts -> /workspace/harborline-platform/projections/dotnet/contracts/hlp.contracts.identities/bin/Debug/net10.0/Harborline.Contracts.dll
+  Harborline.Blocks.Aggregates -> /workspace/harborline-platform/projections/dotnet/blocks/hlp.blocks.aggregates/bin/Debug/net10.0/Harborline.Blocks.Aggregates.dll
+  Harborline.Foundation.Definitions -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.definitions/bin/Debug/net10.0/Harborline.Foundation.Definitions.dll
+  Harborline.Kernel.Core -> /workspace/harborline-platform/projections/dotnet/kernel/hlp.kernel.core/bin/Debug/net10.0/Harborline.Kernel.Core.dll
+  Harborline.Kernel.SchemaValidation -> /workspace/harborline-platform/projections/dotnet/kernel/hlp.kernel.schema-validation/bin/Debug/net10.0/Harborline.Kernel.SchemaValidation.dll
+  Harborline.Foundation.MultiTenancy -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.tenancy/bin/Debug/net10.0/Harborline.Foundation.MultiTenancy.dll
+  Harborline.Foundation.Authorization -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.actor/bin/Debug/net10.0/Harborline.Foundation.Authorization.dll
+  Harborline.Foundation.RuleEngine -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.rule-runtime/bin/Debug/net10.0/Harborline.Foundation.RuleEngine.dll
+  Harborline.Blocks.MeasureCatalogue -> /workspace/harborline-platform/projections/dotnet/blocks/hlp.blocks.measure-catalogue/bin/Debug/net10.0/Harborline.Blocks.MeasureCatalogue.dll
+  Harborline.Foundation.Taxonomy -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.taxonomy/bin/Debug/net10.0/Harborline.Foundation.Taxonomy.dll
+  Harborline.Foundation.ExecutionRuntime -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.execution-runtime/bin/Debug/net10.0/Harborline.Foundation.ExecutionRuntime.dll
+  Harborline.Foundation.RuleAuthoring -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.rule-authoring/bin/Debug/net10.0/Harborline.Foundation.RuleAuthoring.dll
+  Harborline.Foundation.ContentStore -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.content-store/bin/Debug/net10.0/Harborline.Foundation.ContentStore.dll
+  Harborline.Foundation.FieldRuntime -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.field-runtime/bin/Debug/net10.0/Harborline.Foundation.FieldRuntime.dll
+  Harborline.Foundation.Forms -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.forms/bin/Debug/net10.0/Harborline.Foundation.Forms.dll
+  Harborline.Blocks.BuilderDefinitions -> /workspace/harborline-platform/projections/dotnet/blocks/hlp.blocks.builder-definitions/bin/Debug/net10.0/Harborline.Blocks.BuilderDefinitions.dll
+  Harborline.Foundation.Forms.Engine -> /workspace/harborline-platform/projections/dotnet/foundation/hlp.foundation.forms-engine/bin/Debug/net10.0/Harborline.Foundation.Forms.Engine.dll
+  Harborline.Blocks.EntityViews -> /workspace/harborline-platform/projections/dotnet/blocks/hlp.blocks.entity-views/bin/Debug/net10.0/Harborline.Blocks.EntityViews.dll
+CSC : warning CA1014: Mark assemblies with CLSCompliant (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1014) [/workspace/harborline-platform/conformance/packs/measuring-and-estimating/AdmissionProbes.csproj]
+  AdmissionProbes -> /workspace/harborline-platform/conformance/packs/measuring-and-estimating/bin/Debug/net11.0/AdmissionProbes.dll
+Test run for /workspace/harborline-platform/conformance/packs/measuring-and-estimating/bin/Debug/net11.0/AdmissionProbes.dll (.NETCoreApp,Version=v11.0)
+A total of 1 test files matched the specified pattern.
+WARNING: Overwriting results file: /tmp/t1300-results/admission-probes.trx
+Results File: /tmp/t1300-results/admission-probes.trx
+
+Passed!  - Failed:     0, Passed:    12, Skipped:     0, Total:    12, Duration: 978 ms - AdmissionProbes.dll (net11.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.
