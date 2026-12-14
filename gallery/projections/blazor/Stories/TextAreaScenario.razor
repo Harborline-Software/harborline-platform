@@ -3,26 +3,34 @@
     <div class="hl-gallery-stage">
         @if (ErrorState)
         {
-            <HarborlineTextArea aria-label="Inspection notes" DefaultValue="Invalid inspection notes" Error="true" Rows="4" />
+            <HarborlineTextArea ValueChanged="ValueChanged" aria-label="Inspection notes" DefaultValue="Invalid inspection notes" Error="true" Rows="4" />
         }
         else if(ScenarioId=="text-area.content")
         {
             <div class="hl-gallery-feedback-grid">
-                <HarborlineTextArea aria-label="Long content" DefaultValue="Awaiting third-party structural certification review" Rows="2" />
-                <HarborlineTextArea aria-label="Large number" DefaultValue="1,284,905" Rows="2" />
-                <HarborlineTextArea aria-label="Escaped content" DefaultValue="@("Bay 4 <grid C-7> & 8")" Rows="2" />
-                <HarborlineTextArea aria-label="Unusual name" DefaultValue="Ordnance Survey — Niño Ångström" Rows="2" />
+                <HarborlineTextArea ValueChanged="ValueChanged" aria-label="Long content" DefaultValue="Awaiting third-party structural certification review" Rows="2" />
+                <HarborlineTextArea ValueChanged="ValueChanged" aria-label="Large number" DefaultValue="1,284,905" Rows="2" />
+                <HarborlineTextArea ValueChanged="ValueChanged" aria-label="Escaped content" DefaultValue="@("Bay 4 <grid C-7> & 8")" Rows="2" />
+                <HarborlineTextArea ValueChanged="ValueChanged" aria-label="Unusual name" DefaultValue="Ordnance Survey — Niño Ångström" Rows="2" />
             </div>
         }
         else
         {
             <label for="@FieldId">@(Localized ? "ملاحظات" : "Inspection notes")</label>
-            <HarborlineTextArea Id="@FieldId" @bind-Value="value" Rows="4" Resize="@Resize" ShowCounter="true" MaxLength="160" Error="@Variants" FillMode="@FillMode" DescribedBy="@HelpId" />
+            <HarborlineTextArea Id="@FieldId" Value="@value" ValueChanged="SetValue" Rows="4" Resize="@Resize" ShowCounter="true" MaxLength="160" Error="@Variants" FillMode="@FillMode" DescribedBy="@HelpId" />
             <p id="@HelpId">@(Localized ? "صف حالة الهيكل." : "Describe the condition of the structure.")</p>
         }
     </div>
 </section>
 @code {
+    private async Task SetValue(string next)
+    {
+        value = next;
+        await ValueChanged.InvokeAsync(next);
+    }
+
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
     [Parameter, EditorRequired] public string ScenarioId { get; set; } = "text-area.editing";
     private string value = "Observed surface corrosion near the north joint.";
     private bool Localized => ScenarioId == "text-area.locale-theme";

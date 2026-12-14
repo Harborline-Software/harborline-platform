@@ -3,12 +3,12 @@
   <div class="hl-gallery-stage" style="overflow:auto">
     <HarborlineLocaleProvider Locale="@Locale" Direction="@Direction">
       <div style="@SchedulerFixtureStyle">
-        <HarborlineScheduler AccessibleName="Agenda" Data="@Events" DefaultDate="@SelectedDate" DefaultView="@InitialView"
+        <HarborlineScheduler DateChanged="DateChanged" ViewChanged="ViewChanged" AccessibleName="Agenda" Data="@Events" DefaultDate="@SelectedDate" DefaultView="@InitialView"
                          Now="@FrozenNow" Narrow="@(ScenarioId == "scheduler.narrow-reflow")" ReadOnly="@ReadOnly"
                          WorkDayStart="8" WorkDayEnd="18"
-                         EventAdded="@(item => last = $"Added {item.Title}")"
-                         EventUpdated="@(item => last = $"Updated {item.Title}")"
-                         EventDeleted="@(item => last = $"Deleted {item.Title}")" />
+                         EventAdded="OnEventAdded"
+                         EventUpdated="OnEventUpdated"
+                         EventDeleted="OnEventDeleted" />
       </div>
       @if (last is not null)
       {
@@ -19,6 +19,31 @@
 </section>
 
 @code {
+  private Task OnEventAdded(SchedulerEvent item)
+  {
+    last = $"Added {item.Title}";
+    return EventAdded.InvokeAsync(item);
+  }
+
+  private Task OnEventUpdated(SchedulerEvent item)
+  {
+    last = $"Updated {item.Title}";
+    return EventUpdated.InvokeAsync(item);
+  }
+
+  private Task OnEventDeleted(SchedulerEvent item)
+  {
+    last = $"Deleted {item.Title}";
+    return EventDeleted.InvokeAsync(item);
+  }
+
+    [Parameter] public EventCallback<SchedulerEvent> EventAdded { get; set; }
+    [Parameter] public EventCallback<SchedulerEvent> EventUpdated { get; set; }
+    [Parameter] public EventCallback<SchedulerEvent> EventDeleted { get; set; }
+
+    [Parameter] public EventCallback<SchedulerViewType> ViewChanged { get; set; }
+    [Parameter] public EventCallback<DateTimeOffset> DateChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "scheduler.views-state";
   private string? last;
 

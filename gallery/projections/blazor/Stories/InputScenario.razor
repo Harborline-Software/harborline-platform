@@ -7,53 +7,53 @@
     @if(ScenarioId=="input.content")
     {
       <div class="hl-gallery-feedback-grid">
-        <HarborlineInput AccessibleLabel="Long content" Value="Awaiting third-party structural certification review" ReadOnly />
-        <HarborlineInput AccessibleLabel="Large number" Value="1,284,905" ReadOnly />
-        <HarborlineInput AccessibleLabel="Escaped content" Value="@("Bay 4 <grid C-7> & 8")" ReadOnly />
-        <HarborlineInput AccessibleLabel="Unusual name" Value="Ordnance Survey — Niño Ångström" ReadOnly />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Long content" Value="Awaiting third-party structural certification review" ReadOnly />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Large number" Value="1,284,905" ReadOnly />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Escaped content" Value="@("Bay 4 <grid C-7> & 8")" ReadOnly />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Unusual name" Value="Ordnance Survey — Niño Ångström" ReadOnly />
       </div>
     }
     else if (ScenarioId == "input.error-state")
     {
-      <HarborlineInput AccessibleLabel="Structure identifier" aria-invalid="true" Invalid="true" Value="Unrecognized structure" />
+      <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Structure identifier" aria-invalid="true" Invalid="true" Value="Unrecognized structure" />
     }
     else if (ScenarioId == "input.appearance" || Theme is not null)
     {
       <div class="hl-gallery-feedback-grid">
-        <GalleryControlledInput AccessibleLabel="Small solid input" Placeholder="Small solid" Size="InputSize.Sm" FillMode="InputFillMode.Solid" Rounded="InputRounded.Small" />
-        <GalleryControlledInput AccessibleLabel="Medium outline input" Placeholder="Medium outline" Size="InputSize.Md" FillMode="InputFillMode.Outline" Rounded="InputRounded.Medium" />
-        <GalleryControlledInput AccessibleLabel="Large flat input" Placeholder="Large flat" Size="InputSize.Lg" FillMode="InputFillMode.Flat" Rounded="InputRounded.Large" />
-        <GalleryControlledInput AccessibleLabel="Full rounded input" Placeholder="Full rounded" Size="InputSize.Medium" FillMode="InputFillMode.Outline" Rounded="InputRounded.Full" />
+        <GalleryControlledInput ValueChanged="ValueChanged" AccessibleLabel="Small solid input" Placeholder="Small solid" Size="InputSize.Sm" FillMode="InputFillMode.Solid" Rounded="InputRounded.Small" />
+        <GalleryControlledInput ValueChanged="ValueChanged" AccessibleLabel="Medium outline input" Placeholder="Medium outline" Size="InputSize.Md" FillMode="InputFillMode.Outline" Rounded="InputRounded.Medium" />
+        <GalleryControlledInput ValueChanged="ValueChanged" AccessibleLabel="Large flat input" Placeholder="Large flat" Size="InputSize.Lg" FillMode="InputFillMode.Flat" Rounded="InputRounded.Large" />
+        <GalleryControlledInput ValueChanged="ValueChanged" AccessibleLabel="Full rounded input" Placeholder="Full rounded" Size="InputSize.Medium" FillMode="InputFillMode.Outline" Rounded="InputRounded.Full" />
       </div>
     }
     else if (ScenarioId == "input.states")
     {
       <div class="hl-gallery-feedback-grid">
-        <HarborlineInput AccessibleLabel="Disabled input" Value="Disabled" Disabled ReadOnly />
-        <HarborlineInput AccessibleLabel="Readonly input" Value="Read only" ReadOnly />
-        <HarborlineInput AccessibleLabel="Invalid input" Value="Needs review" Invalid DescribedBy="input-error" aria-invalid="true" />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Disabled input" Value="Disabled" Disabled ReadOnly />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Readonly input" Value="Read only" ReadOnly />
+        <HarborlineInput ValueChanged="ValueChanged" AccessibleLabel="Invalid input" Value="Needs review" Invalid DescribedBy="input-error" aria-invalid="true" />
         <p id="input-error">Enter a recognized structure identifier.</p>
       </div>
     }
     else if (ScenarioId == "input.adornments")
     {
       <div class="hl-gallery-feedback-grid">
-        <GalleryControlledInput AccessibleLabel="Cost" InitialValue="125" InputMode="decimal"><Prefix>$</Prefix><Suffix>USD</Suffix></GalleryControlledInput>
-        <GalleryControlledInput AccessibleLabel="Weight" InitialValue="40" InputMode="decimal"><Suffix>kg</Suffix></GalleryControlledInput>
+        <GalleryControlledInput ValueChanged="ValueChanged" AccessibleLabel="Cost" InitialValue="125" InputMode="decimal"><Prefix>$</Prefix><Suffix>USD</Suffix></GalleryControlledInput>
+        <GalleryControlledInput ValueChanged="ValueChanged" AccessibleLabel="Weight" InitialValue="40" InputMode="decimal"><Suffix>kg</Suffix></GalleryControlledInput>
       </div>
     }
     else
     {
       @if (IsArabic)
       {
-        <GalleryControlledInput Id="structure-name" Name="structureName" Type="text" AccessibleLabel="@AccessibleLabel"
+        <GalleryControlledInput ValueChanged="ValueChanged" Id="structure-name" Name="structureName" Type="text" AccessibleLabel="@AccessibleLabel"
                                 Placeholder="@Placeholder" InitialValue="@InitialValue" Direction="@Direction" data-case="structure-intake">
           <Prefix>₪</Prefix><Suffix>ILS</Suffix>
         </GalleryControlledInput>
       }
       else
       {
-        <GalleryControlledInput Id="structure-name" Name="structureName" Type="text" AccessibleLabel="@AccessibleLabel"
+        <GalleryControlledInput ValueChanged="ValueChanged" Id="structure-name" Name="structureName" Type="text" AccessibleLabel="@AccessibleLabel"
                                 Placeholder="@Placeholder" InitialValue="@InitialValue" Direction="@Direction" data-case="structure-intake" />
       }
     }
@@ -61,6 +61,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "input.defaults";
 
   private (string Title, string Description) Copy => ScenarioId switch

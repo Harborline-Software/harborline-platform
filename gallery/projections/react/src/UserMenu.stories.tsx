@@ -1,6 +1,10 @@
+import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Dialog, HarborlineLocaleProvider, Sheet, SheetContent, SheetTitle, UserMenu } from '@harborline-software/ui-react'
+
+const logOpenChange = action('UserMenu.onOpenChange')
 
 type ScenarioId =
   | 'user-menu.identity' | 'user-menu.simple-menu' | 'user-menu.custom-dialog' | 'user-menu.placement-dismissal'
@@ -39,22 +43,23 @@ function MenuFixture({ scenarioId, placement = 'bottom', defaultOpen = false }: 
   const items = scenarioId === 'user-menu.custom-dialog'
     ? [{ id: 'density', kind: 'custom' as const, label: 'Display density', closeOnSelect: false, content: <label><input type="checkbox" checked={compact} onChange={event => setCompact(event.currentTarget.checked)} /> Compact rows</label> }]
     : content ? [
-      { id: 'long', kind: 'action' as const, label: 'Awaiting third-party structural certification review', onActivate: () => {} },
-      { id: 'number', kind: 'action' as const, label: '1,284,905', onActivate: () => {} },
-      { id: 'hostile', kind: 'action' as const, label: 'Bay 4 <grid C-7> & 8', onActivate: () => {} },
-      { id: 'name', kind: 'action' as const, label: 'Ordnance Survey — Niño Ångström', onActivate: () => {} },
+      { id: 'long', kind: 'action' as const, label: 'Awaiting third-party structural certification review', onActivate: action('UserMenuItem.onActivate') },
+      { id: 'number', kind: 'action' as const, label: '1,284,905', onActivate: action('UserMenuItem.onActivate') },
+      { id: 'hostile', kind: 'action' as const, label: 'Bay 4 <grid C-7> & 8', onActivate: action('UserMenuItem.onActivate') },
+      { id: 'name', kind: 'action' as const, label: 'Ordnance Survey — Niño Ångström', onActivate: action('UserMenuItem.onActivate') },
     ]
     : [
-      { id: 'profile', kind: 'action' as const, label: arabic ? 'الملف الشخصي' : pseudo ? '⟦ Þřøƒîļë ··· ⟧' : 'Profile', onActivate: () => {} },
-      { id: 'pin', kind: 'action' as const, label: arabic ? 'تثبيت الشريط' : 'Pin navigation', closeOnSelect: false, onActivate: () => {} },
+      { id: 'profile', kind: 'action' as const, label: arabic ? 'الملف الشخصي' : pseudo ? '⟦ Þřøƒîļë ··· ⟧' : 'Profile', onActivate: action('UserMenuItem.onActivate') },
+      { id: 'pin', kind: 'action' as const, label: arabic ? 'تثبيت الشريط' : 'Pin navigation', closeOnSelect: false, onActivate: action('UserMenuItem.onActivate') },
       { id: 'separator-1', kind: 'separator' as const },
       { id: 'billing', kind: 'link' as const, label: arabic ? 'الفوترة' : 'Billing', destination: '/billing', disabled: true },
     ]
-  return content ? <UserMenu identity={identity} items={items} labels={{trigger: name => `Account for ${name}`, panel: 'Content resilience account', signOut: 'Sign out'}} /> : <UserMenu
+  return content ? <UserMenu onOpenChange={logOpenChange} identity={identity} items={items} labels={{trigger: name => `Account for ${name}`, panel: 'Content resilience account', signOut: 'Sign out'}} /> : <UserMenu
+    onOpenChange={logOpenChange}
     identity={identity}
     items={items}
     defaultOpen={defaultOpen}
-    onSignOut={() => {}}
+    onSignOut={withAction('UserMenu.onSignOut', () => {})}
     placement={placement}
     alignment={arabic ? 'inline-start' : 'inline-end'}
     direction={arabic ? 'rtl' : 'ltr'}
@@ -71,7 +76,7 @@ function MenuFixture({ scenarioId, placement = 'bottom', defaultOpen = false }: 
 // focus to its trigger; the next closes the outer layer.
 function InsideOverlay({ host }: { host: 'dialog' | 'sheet' }) {
   const [open, setOpen] = useState(true)
-  const menu = <UserMenu identity={{ name: 'Ada Lovelace' }} items={[{ id: 'profile', kind: 'action', label: 'Profile', onActivate: () => {} }, { id: 'settings', kind: 'action', label: 'Settings page', onActivate: () => {} }]} />
+  const menu = <UserMenu onOpenChange={logOpenChange} identity={{ name: 'Ada Lovelace' }} items={[{ id: 'profile', kind: 'action', label: 'Profile', onActivate: action('UserMenuItem.onActivate') }, { id: 'settings', kind: 'action', label: 'Settings page', onActivate: action('UserMenuItem.onActivate') }]} />
   return host === 'dialog'
     ? <Dialog open={open} onOpenChange={setOpen} title="Settings">{menu}</Dialog>
     : <Sheet open={open} onOpenChange={setOpen}><SheetContent closeLabel="Close panel"><SheetTitle>Panel</SheetTitle>{menu}</SheetContent></Sheet>

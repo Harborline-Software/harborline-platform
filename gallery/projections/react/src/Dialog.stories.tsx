@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Dialog, HarborlineLocaleProvider } from '@harborline-software/ui-react'
@@ -53,7 +54,7 @@ function DialogFixture({ scenarioId }: { scenarioId: ScenarioId }) {
     <output aria-live="polite">Open-change requests: {requests}</output>
     <Dialog
       open={open}
-      onOpenChange={requestOpen}
+      onOpenChange={withAction('Dialog.onOpenChange', requestOpen)}
       {...{ theme }}
       title={title}
       description={description}

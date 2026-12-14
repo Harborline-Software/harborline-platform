@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Dialog, NotificationCenter, HarborlineLocaleProvider, Sheet, SheetContent, SheetTitle } from '@harborline-software/ui-react'
@@ -81,12 +82,12 @@ function NotificationFixture({ scenarioId, items = englishItems, badgeMode = 'un
       : pseudo
         ? `⟦ Ñøţîƒîçåţîøñš, ${mode === 'decisions' ? pending : unread} ···· ⟧`
         : `Notifications, ${mode === 'decisions' ? pending + ' approvals pending' : unread + ' unread'}`}
-    onConfirm={() => {}}
-    onDeny={() => {}}
-    onAction={() => {}}
-    onMarkAllRead={() => {}}
-    onDismiss={() => {}}
-    onViewAll={() => {}}
+    onConfirm={withAction('NotificationCenter.onConfirm', () => {})}
+    onDeny={withAction('NotificationCenter.onDeny', () => {})}
+    onAction={withAction('NotificationCenter.onAction', () => {})}
+    onMarkAllRead={withAction('NotificationCenter.onMarkAllRead', () => {})}
+    onDismiss={withAction('NotificationCenter.onDismiss', () => {})}
+    onViewAll={withAction('NotificationCenter.onViewAll', () => {})}
   />
 }
 

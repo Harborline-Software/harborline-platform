@@ -21,6 +21,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<SideNavNavigationItem> ItemActivated { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "side-nav.structure-active";
   private string active = "calendar";
   private string lastActivation = "none";
@@ -64,6 +66,11 @@
     ["side-nav.content"] = ("Content resilience", "Hostile-but-valid labels remain text across a real navigation collection."),
   };
   private (string Title, string Description) Copy => CopyByScenario[ScenarioId];
-  private void Activate(SideNavNavigationItem item) { active = item.Id; lastActivation = item.Label; }
+  private async Task Activate(SideNavNavigationItem item)
+  {
+    active = item.Id;
+    lastActivation = item.Label;
+    await ItemActivated.InvokeAsync(item);
+  }
   private string? Theme => ScenarioId switch { "side-nav.theme-light" => "light", "side-nav.theme-dark" => "dark", _ => null };
 }

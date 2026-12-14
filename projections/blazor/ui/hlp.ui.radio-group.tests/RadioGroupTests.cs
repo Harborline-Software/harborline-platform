@@ -55,6 +55,23 @@ public sealed class RadioGroupTests : BunitContext
     }
 
     [Fact]
+    public void SelectedDisabledOptionDoesNotInvokeEitherCallback()
+    {
+        var changes = new List<string>();
+        var reselections = new List<string>();
+        var cut = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, "annual")
+            .Add(x => x.Options, Options).Add(x => x.ValueChanged, value => changes.Add(value))
+            .Add(x => x.OnReselect, value => reselections.Add(value)));
+        var annual = cut.Find("input[value=annual]");
+        Assert.True(annual.HasAttribute("checked"));
+        Assert.True(annual.HasAttribute("disabled"));
+        annual.Click();
+        annual.Change(true);
+        Assert.Empty(changes);
+        Assert.Empty(reselections);
+    }
+
+    [Fact]
     public void MarkupAssociatesDistinctOptionsAndDescriptionsAcrossGroups()
     {
         var first = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Options, Options));
@@ -191,6 +208,46 @@ public sealed class RadioGroupTests : BunitContext
             Assert.StartsWith("radio-group.", id);
             Assert.Equal(3, Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, "").Add(x => x.Options, Options)).FindAll("input").Count);
 
+            if (id is "radio-group.controlled" or "radio-group.select" or "radio-group.option-disabled" or "radio-group.group-disabled")
+            {
+                var inputCase = fixture.RootElement.GetProperty("input");
+                var expectedCase = fixture.RootElement.GetProperty("expected");
+                var value = inputCase.TryGetProperty("value", out var selected) ? selected.GetString()! : "monthly";
+                var disabledOption = inputCase.TryGetProperty("disabledOption", out var disabled) ? disabled.GetString() : "annual";
+                var fixtureOptions = new[] { "monthly", "quarterly", "annual" }
+                    .Select(option => new HarborlineRadioOption(option, option, Disabled: disabledOption == option)).ToArray();
+                var changes = new List<string>();
+                var reselections = new List<string>();
+                var group = Render<HarborlineRadioGroup>(p => p.Add(x => x.Name, "billing").Add(x => x.Value, value)
+                    .Add(x => x.Disabled, inputCase.TryGetProperty("disabled", out var groupDisabled) && groupDisabled.GetBoolean())
+                    .Add(x => x.Options, fixtureOptions).Add(x => x.ValueChanged, item => changes.Add(item))
+                    .Add(x => x.OnReselect, item => reselections.Add(item)));
+                if (id == "radio-group.controlled")
+                {
+                    var checkedValue = expectedCase.GetProperty("checked").GetString();
+                    Assert.True(group.Find($"input[value={checkedValue}]").HasAttribute("checked"));
+                    foreach (var other in group.FindAll("input[type=radio]").Where(control => control.GetAttribute("value") != checkedValue))
+                        Assert.Equal(expectedCase.GetProperty("otherChecked").GetBoolean(), other.HasAttribute("checked"));
+                }
+                else if (id == "radio-group.select")
+                {
+                    group.Find($"input[value={inputCase.GetProperty("activate").GetString()}]").Change(true);
+                    Assert.Equal(expectedCase.GetProperty("emitted").GetString(), Assert.Single(changes));
+                    Assert.Equal(expectedCase.GetProperty("callbacks").GetInt32(), changes.Count);
+                }
+                else
+                {
+                    if (id == "radio-group.group-disabled")
+                        Assert.Equal(expectedCase.GetProperty("allOptionsDisabled").GetBoolean(), group.FindAll("input[type=radio]").All(element => element.HasAttribute("disabled")));
+                    var activate = id == "radio-group.option-disabled" ? inputCase.GetProperty("activate").GetString() : "quarterly";
+                    var control = group.Find($"input[value={activate}]");
+                    Assert.True(control.HasAttribute("disabled"));
+                    control.Click();
+                    control.Change(true);
+                    Assert.Equal(expectedCase.GetProperty("callbacks").GetInt32(), changes.Count + reselections.Count);
+                }
+                return;
+            }
             if (id == "radio-group.reselect")
             {
                 var expectedReselect = fixture.RootElement.GetProperty("expected");

@@ -1,7 +1,8 @@
 @namespace Harborline.UIAdapters.Blazor.Components.Forms
 @using Harborline.UIAdapters.Blazor.Components.Forms.Inputs
+@implements IDisposable
 
-@if (Editor != "none" && (Members.Count > 0 || Capability is not null))
+@if (Editor != "none" && (Members.Count > 0 || Capability is not null || Created is not null))
 {
     @if (Editor == "radiogroup")
     {
@@ -17,32 +18,84 @@
           NoMatchesMessage="@(Capability?.CanCreate == false ? Prerequisite : null)"
           ValueChanged="@SelectAsync" Disabled="@Args.Disabled" Required="@Args.Required" Error="@Args.HasError" />
     }
+    @if (Note is { } note)
+    {
+        <p role="status">@note</p>
+    }
 }
 
 @code {
     [CascadingParameter] private HarborlineSchemaForm? FormHost { get; set; }
     [Parameter, EditorRequired] public SchemaFormControlArgs Args { get; set; } = default!;
+    [Parameter] public string? InstanceKey { get; set; }
+    [Parameter] public IReadOnlyList<object> InstancePath { get; set; } = [];
+    private bool disposed;
+    private (HarborlineSchemaForm Host, string Key)? registration;
     private string Editor => Args.Field.ControlHint?.ToLowerInvariant() ?? "none";
     private RecordCreateCapability? Capability => Editor == "recordpicker" && FormHost?.RecordCreateCapabilities?.TryGetValue(Args.Field.Name, out var capability) == true ? capability : null;
-    private string Format(string template, string text) => System.Text.RegularExpressions.Regex.Replace(template, "\\{kind\\}|\\{text\\}|\\{indefiniteKind\\}",
-        match => match.Value == "{kind}" ? Capability?.DisplayName ?? "" : match.Value == "{text}" ? text : Capability?.IndefiniteName ?? "");
+    private string Format(string template, string text, string? kind = null) => System.Text.RegularExpressions.Regex.Replace(template, "\\{kind\\}|\\{text\\}|\\{indefiniteKind\\}",
+        match => match.Value == "{kind}" ? kind ?? Capability?.DisplayName ?? "" : match.Value == "{text}" ? text : Capability?.IndefiniteName ?? "");
+    private CreatedRecordTarget? Created => InstanceKey is { } key ? FormHost?.CreatedTargetFor(key) : null;
+    private string? Note => FormHost?.PendingRecordCreate is { } pending && pending.InstanceKey == InstanceKey
+        ? Format(Args.Strings.RecordCreatePending, pending.Text)
+        : Created is { SaveStatus: CreatedTargetSaveStatus.Failed } created && Args.Value is string value && value == created.Id
+            ? Format(Args.Strings.RecordCreateUnsaved, created.DisplayText, created.KindName)
+            : null;
     private string CreateLabel(string text) => Format(Args.Strings.RecordCreate, text);
     private string Prerequisite(string text) => Format(Args.Strings.RecordCreatePrerequisite, text);
-    private Task CreateAsync(string text) => !Args.Disabled && Capability is { CanCreate: true } capability && FormHost is not null
-        ? FormHost.OnRecordCreate.InvokeAsync(new RecordCreateRequest(Args.Field.Name, capability.TargetKind, text)) : Task.CompletedTask;
+    private Task CreateAsync(string text)
+    {
+        if (Args.Disabled || Capability is not { CanCreate: true } capability || FormHost is null || InstanceKey is not { } key)
+            return Task.CompletedTask;
+
+        return FormHost.RequestRecordCreateAsync(new RecordCreateRequest(Args.Field.Name, capability.TargetKind, text),
+            key, capability.DisplayName);
+    }
+
+    // The live picker can have moved to a new row index or mounted again under the same key.
+    internal Func<string, Task>? CurrentSelection(string key) =>
+        disposed || InstanceKey != key ? null : id => Args.ValueChanged.InvokeAsync(id);
+
+    private void UnregisterPicker()
+    {
+        if (registration is { } previous) previous.Host.UnregisterPicker(previous.Key, this);
+        registration = null;
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        UnregisterPicker();
+    }
     private IReadOnlyList<string> Members => Args.Field.PermittedValues ?? [];
-    private string SelectedValue => Args.Value is string value && Members.Contains(value, StringComparer.Ordinal) ? value : "";
+    private bool Selectable(string value) => Members.Contains(value, StringComparer.Ordinal) || value == Created?.Id;
+    private string SelectedValue => Args.Value is string value && Selectable(value) ? value : "";
     private IReadOnlyList<HarborlineRadioOption> RadioOptions => Members.Select(value => new HarborlineRadioOption(value, value)).ToArray();
     private IReadOnlyList<string>? previousMembers;
+    private CreatedRecordTarget? previousCreated;
     private IReadOnlyList<SelectOption> selectOptions = [];
     protected override void OnParametersSet()
     {
-        if (!ReferenceEquals(previousMembers, Members))
+        if (registration is not { } previous || !ReferenceEquals(previous.Host, FormHost) || previous.Key != InstanceKey)
+        {
+            UnregisterPicker();
+            if (FormHost is { } host && InstanceKey is { } key)
+            {
+                host.RegisterPicker(key, this);
+                registration = (host, key);
+            }
+        }
+
+        if (!ReferenceEquals(previousMembers, Members) || previousCreated?.Id != Created?.Id)
         {
             previousMembers = Members;
-            selectOptions = Members.Select(value => new SelectOption(value, value)).ToArray();
+            previousCreated = Created;
+            var listed = Members.Select(value => new SelectOption(value, value));
+            // ADR-0176 decision 7: a created target is selectable before the host lists it.
+            selectOptions = (Created is { } created && !Members.Contains(created.Id, StringComparer.Ordinal)
+                ? listed.Append(new SelectOption(created.Id, created.DisplayText)) : listed).ToArray();
         }
     }
-    private Task SelectAsync(string member) => Args.Disabled || !Members.Contains(member, StringComparer.Ordinal)
+    private Task SelectAsync(string member) => Args.Disabled || !Selectable(member)
         ? Task.CompletedTask : Args.ValueChanged.InvokeAsync(member);
 }

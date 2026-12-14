@@ -34,6 +34,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "dialog.lifecycle-content";
   private bool open = true;
   private int requests;
@@ -61,6 +63,11 @@
     ["dialog.content"] = ("Content resilience", "Hostile-but-valid copy remains text across the dialog title, description, body, and footer."),
   };
   private (string Title, string Description) Copy => CopyByScenario[ScenarioId];
-  private void SetOpen(bool next) { requests++; open = next; }
+  private async Task SetOpen(bool next)
+  {
+    requests++;
+    open = next;
+    await OpenChanged.InvokeAsync(next);
+  }
   private string Theme => ScenarioId == "dialog.theme-dark" ? "dark" : "light";
 }

@@ -155,6 +155,25 @@ public sealed class AppShellRev7ResizeTests : BunitContext
     }
 
     [Fact]
+    public void Structured_end_panel_resizes_and_resets_the_primary_width_not_the_capped_dock()
+    {
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        var panels = Enumerable.Range(1, 5).Select(id =>
+            new AppShellRev7EndPanelContent($"p{id}", $"Panel {id}", 100, Text($"Body {id}"))).ToArray();
+        var cut = Shell(p => p.Add(x => x.PanelWidth, 560).Add(x => x.OpenEndPanels, panels[..3]));
+        Split(cut, "end-panel").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Split(cut, "end-panel").DoubleClick();
+        Assert.Equal(new[] { ("end-panel", 480.0), ("end-panel", 480.0) }, resizes);
+
+        cut.Render(p => p.Add(x => x.PanelWidth, 480).Add(x => x.OpenEndPanels, panels));
+        resizes.Clear();
+        Drag(cut, "end-panel", 50, 50, 40);
+        Split(cut, "end-panel").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft" });
+        Assert.Equal(new[] { ("end-panel", 480.0), ("end-panel", 490.0), ("end-panel", 496.0) }, resizes);
+        Assert.Equal("480", Split(cut, "end-panel").GetAttribute("aria-valuenow"));
+    }
+
+    [Fact]
     public void Inline_drags_mirror_in_right_to_left()
     {
         var cut = Shell(p => p.Add(x => x.Dir, "rtl"));

@@ -1,18 +1,20 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.ui.default-strings",
-  "interfaceRevision": 4,
+  "interfaceRevision": 5,
   "semantics": {
     "operation": "provide the complete application-essential UI string-key catalog, English fallback values, partial host overrides, and bounded runtime interpolation",
     "observableOutput": "A deterministic resolved string for a known key without coupling the UI package to an application i18n runtime."
   },
   "invariants": [
-    "Revision 4 contains exactly 742 unique dot-namespaced keys: the 737 revision-3 keys, unchanged in identity, value and order, followed by five Scheduler label templates (scheduler.agendaWhen, scheduler.deleteEventNamed, scheduler.eventLabel, scheduler.eventLabelWithNote, scheduler.weekRange) that let translators control word order in labels the Scheduler previously joined from pieces (T-1319).",
+    "Revision 5 contains exactly 828 unique dot-namespaced keys: the 742 revision-4 keys, unchanged in identity, value and order, followed by 86 schedulingAuthoring.* keys that carry every label, message, action, option word and Refusal-list phrase the Schedule editor renders, so a host localizes the editor through hlp.ui.locale-provider in both projections (T-1321). Option words are keyed by their stable wire id as schedulingAuthoring.option.<id>, with the id itself as the English value (DES-0035 cc-1).",
+    "Revision 4 is preserved as evidence: the first 742 entries of the revision-5 catalog reproduce revision 4 exactly (SHA-256 cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f over JSON.stringify(Object.entries(...))).",
+    "Revision 4 contained exactly 742 unique dot-namespaced keys: the 737 revision-3 keys, unchanged in identity, value and order, followed by five Scheduler label templates (scheduler.agendaWhen, scheduler.deleteEventNamed, scheduler.eventLabel, scheduler.eventLabelWithNote, scheduler.weekRange) that let translators control word order in labels the Scheduler previously joined from pieces (T-1319).",
     "Revision 3 is preserved as evidence: the first 737 entries of the revision-4 catalog reproduce revision 3 exactly (SHA-256 46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6 over JSON.stringify(Object.entries(...))).",
     "Revision 3 contained exactly 737 unique dot-namespaced keys: the 713 revision-1 keys from the pinned Harborline App source, unchanged in identity, value and order, followed by the 20 revision-2 platform keys (forms.switch.*, navigation.notifications.*, navigation.userMenu.*, structural.spotlight.empty) that give Switch, NotificationCenter, UserMenu and Spotlight catalog-backed default copy, followed by the 4 revision-3 keys navigation.notifications.group.other, .proposal, .result and .system that label NotificationCenter's derived group tabs (T-1137).",
     "Revision 2 is preserved as evidence: the first 733 entries of the revision-3 catalog reproduce revision 2 exactly (SHA-256 ca8ea96dbf3bf6ee98766ccbfd3352122cafbf9bb60cd52cf1a0f0612daa564a over JSON.stringify(Object.entries(...))).",
-    "Every revision-3 and revision-4 key carries a non-empty translator note saying where the text appears and what it means, in default-strings.notes.json beside each projection's catalog (a flat key-to-note map; every note names a catalog key). The notes are source metadata for translators, like a .resx comment or an ARB description: they are not part of the shipped string map, which keeps its flat key-to-English shape. Both projections carry the same entries and notes.",
-    "Revision 1 is preserved as evidence: selecting the revision-1 keys from the revision-4 catalog, in catalog order, reproduces revision 1 exactly (713 keys, SHA-256 73c7cec0b07f0058d0a48784e76fe8aa86f8e421f85716ff2ea9cc53975c3f7c over JSON.stringify(Object.entries(...))).",
+    "Every revision-3, revision-4 and revision-5 key carries a non-empty translator note saying where the text appears and what it means, in default-strings.notes.json beside each projection's catalog (a flat key-to-note map; every note names a catalog key). The notes are source metadata for translators, like a .resx comment or an ARB description: they are not part of the shipped string map, which keeps its flat key-to-English shape. Both projections carry the same entries and notes.",
+    "Revision 1 is preserved as evidence: selecting the revision-1 keys from the revision-5 catalog, in catalog order, reproduces revision 1 exactly (713 keys, SHA-256 73c7cec0b07f0058d0a48784e76fe8aa86f8e421f85716ff2ea9cc53975c3f7c over JSON.stringify(Object.entries(...))).",
     "The default catalog is the sole source of the closed HarborlineStringKey vocabulary.",
     "A host catalog may override any known key and may omit all other keys.",
     "The module owns catalog data and interpolation only; runtime locale, direction, plural selection, formatter selection, and provider precedence belong to hlp.ui.locale-provider.",
@@ -22,7 +24,7 @@
     "Catalog resolution performs no network access, persistent I/O, or dependency on react-i18next, FormatJS, Telerik, or Blazor localization services."
   ],
   "errors": [{"code": "unknown-key", "when": "A statically typed caller requests a key outside the frozen catalog vocabulary."}],
-  "performance": {"operation": "O(p) interpolation for template length p and O(1) catalog lookup", "catalogKeyCount": 742},
+  "performance": {"operation": "O(p) interpolation for template length p and O(1) catalog lookup", "catalogKeyCount": 828},
   "presentation": {"disposition": "not-applicable", "rationale": "The catalog supplies localized text but renders no visual element itself."},
   "cases": [
     {"id": "default-strings.keyset"},
@@ -40,6 +42,7 @@
     {"id": "default-strings.app-en-us-closure"},
     {"id": "default-strings.runtime-neutral"},
     {"id": "default-strings.translator-notes"},
-    {"id": "default-strings.revision-4-additions"}
+    {"id": "default-strings.revision-4-additions"},
+    {"id": "default-strings.revision-5-additions"}
   ]
 }

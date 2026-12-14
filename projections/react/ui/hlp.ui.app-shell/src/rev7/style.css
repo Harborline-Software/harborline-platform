@@ -129,6 +129,53 @@
   box-shadow: -8px 0 24px color-mix(in srgb, #000 32%, transparent);
 }
 
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(min(100%, var(--hl-end-dock-primary-size, 480px)), 1fr);
+  grid-auto-columns: minmax(min(100%, 301px), 1fr);
+  grid-auto-flow: var(--hl-end-dock-flow, row);
+  grid-template-rows: var(--hl-end-dock-rows, minmax(min-content, 1fr) minmax(min-content, 1fr));
+  min-block-size: 0;
+  overflow-x: auto;
+  overflow-y: var(--hl-end-dock-overflow-y, auto);
+}
+/* Once native slots are attached, each column sizes and scrolls its own two panels. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock[data-end-dock-columns] {
+  grid-auto-flow: column;
+  grid-template-rows: minmax(0, 1fr);
+  overflow-y: hidden;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock::part(column) {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel {
+  box-sizing: border-box;
+  flex: 1 0 0px;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel:not([data-end-dock-column="1"]) {
+  border-inline-start: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel[data-end-dock-row="2"] {
+  border-block-start: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-heading {
+  display: flex;
+  align-items: center;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
 .hl-app-shell[data-revision="7"] .hl-app-shell__bottom-panel {
   flex: none;
   border-block-start: 1px solid var(--hl-border);
