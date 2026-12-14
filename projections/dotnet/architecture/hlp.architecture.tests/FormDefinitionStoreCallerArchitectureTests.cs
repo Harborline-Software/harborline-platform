@@ -641,6 +641,157 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         }
     }
 
+    [Fact(DisplayName = "T-1187 store fence: project discovery reads a HintPath wherever MSBuild reads one on the reference that declares it, and refuses one an Update or an item definition supplies to references declared elsewhere")]
+    public void ProjectScanRefusesAHintPathSuppliedFromElsewhere()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t1187-fence-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            void Project(string path, string body)
+            {
+                var file = Path.Combine(root, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+            }
+
+            // Acme.Other is built here and does not reach Forms; the prebuilt file of the same name uses the store. A reference
+            // that resolves to the file must be read as the file, and one the scan cannot place must be refused.
+            Project("forms/Acme.Forms.csproj", "");
+            Project("unrelated/Acme.Other.csproj", "");
+            var prebuilt = Path.Combine(root, "fixtures/Acme.Other.dll");
+            Directory.CreateDirectory(Path.GetDirectoryName(prebuilt)!);
+            var builder = new PersistedAssemblyBuilder(new AssemblyName("Acme.Other"), typeof(object).Assembly);
+            var type = builder.DefineDynamicModule("Acme.Other").DefineType("Probe", TypeAttributes.Public | TypeAttributes.Class);
+            type.DefineField("Store", typeof(IFormDefinitionStore), FieldAttributes.Public);
+            type.CreateType();
+            builder.Save(prebuilt);
+            const string ByName = "<ItemGroup><Reference Include=\"Acme.Other\" /></ItemGroup>";
+            const string Hint = "<HintPath>../fixtures/Acme.Other.dll</HintPath>";
+
+            // A HintPath given as an attribute is read as one given as an element is.
+            Project("attribute/Acme.Attribute.csproj", "<ItemGroup><Reference Include=\"Acme.Other\" HintPath=\"../fixtures/Acme.Other.dll\" /></ItemGroup>");
+
+            // An Update or an item definition that supplies a HintPath retargets a reference declared elsewhere, in any case.
+            Project("update/Acme.Update.csproj", ByName + $"<ItemGroup><Reference Update=\"Acme.Other\">{Hint}</Reference></ItemGroup>");
+            Project("lowerupdate/Acme.LowerUpdate.csproj", ByName
+                + "<itemgroup><reference update=\"Acme.Other\"><hintpath>../fixtures/Acme.Other.dll</hintpath></reference></itemgroup>");
+            Project("definition/Acme.Definition.csproj", $"<ItemDefinitionGroup><Reference>{Hint}</Reference></ItemDefinitionGroup>" + ByName);
+
+            // An Update or an item definition that sets only metadata that cannot retarget the reference is read.
+            Project("quiet/Acme.Quiet.csproj", "<ItemDefinitionGroup><Reference><Private>false</Private></Reference></ItemDefinitionGroup>" + ByName
+                + "<ItemGroup><Reference Update=\"Acme.Other\" Private=\"false\" /></ItemGroup>");
+            Project("loader/Acme.Loader.csproj", "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" />"
+                + "<ProjectReference Include=\"../forms/Acme.Forms.csproj\" /></ItemGroup>");
+
+            var scan = ScanProjects(root, "forms/Acme.Forms.csproj", "loader/Acme.Loader.csproj", new Dictionary<string, string>());
+
+            Assert.Equal(["forms/Acme.Forms.csproj"], scan.Production.Select(production => production.Project));
+            string[] refused =
+            [
+                "attribute/Acme.Attribute.csproj: Reference Acme.Other",
+                "update/Acme.Update.csproj: Reference Update=Acme.Other",
+                "lowerupdate/Acme.LowerUpdate.csproj: reference Update=Acme.Other",
+                "definition/Acme.Definition.csproj: Reference definition",
+            ];
+            Assert.Equal(
+                refused.Order(StringComparer.Ordinal),
+                scan.Problems.Select(problem => string.Join(' ', problem.Split(' ').Take(3))).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact(DisplayName = "T-1187 store fence: project discovery refuses any property that changes where MSBuild looks for an assembly reference, and reads every candidate assembly file MSBuild offers a reference before its HintPath")]
+    public void ProjectScanReadsWhereAReferenceResolves()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t1187-fence-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            void Project(string path, string body)
+            {
+                var file = Path.Combine(root, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, $"<Project Sdk=\"Microsoft.NET.Sdk\">{body}</Project>");
+            }
+
+            // A real assembly file, named in its own metadata, optionally referencing the assembly that declares a field type.
+            void Binary(string path, string name, Type? field)
+            {
+                var file = Path.Combine(root, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                var builder = new PersistedAssemblyBuilder(new AssemblyName(name), typeof(object).Assembly);
+                var type = builder.DefineDynamicModule(name).DefineType("Probe", TypeAttributes.Public | TypeAttributes.Class);
+                if (field is not null) type.DefineField("Store", field, FieldAttributes.Public);
+                type.CreateType();
+                builder.Save(file);
+            }
+
+            static string ByName(string name) => $"<ItemGroup><Reference Include=\"{name}\" /></ItemGroup>";
+            Project("forms/Acme.Forms.csproj", "");
+            Project("unrelated/Acme.Other.csproj", "");
+
+            // The search list, the switches the SDK builds it from, the extensions taken as assemblies, the framework directories
+            // searched and the references added by name, in any case and whether set in a property group or by a task.
+            Project("searchpaths/Acme.SearchPaths.csproj", "<PropertyGroup><AssemblySearchPaths>../fixtures;$(AssemblySearchPaths)</AssemblySearchPaths></PropertyGroup>");
+            Project("switch/Acme.Switch.csproj",
+                "<PropertyGroup><assemblysearchpath_usecandidateassemblyfiles>false</assemblysearchpath_usecandidateassemblyfiles></PropertyGroup>");
+            Project("frameworkdir/Acme.FrameworkDir.csproj", "<PropertyGroup><TargetFrameworkDirectory>../fixtures</TargetFrameworkDirectory>"
+                + "<AllowedReferenceAssemblyFileExtensions>.bin</AllowedReferenceAssemblyFileExtensions></PropertyGroup>");
+            Project("explicit/Acme.Explicit.csproj", "<PropertyGroup><AdditionalExplicitAssemblyReferences>Acme.Forms</AdditionalExplicitAssemblyReferences></PropertyGroup>");
+            Project("facades/Acme.Facades.csproj", "<ItemGroup><DesignTimeFacadeDirectories Include=\"../fixtures/\" /></ItemGroup>");
+            Project("output/Acme.Output.csproj", "<Target Name=\"Steer\"><CreateProperty Value=\"../fixtures\"><Output TaskParameter=\"Value\" "
+                + "PropertyName=\"AssemblySearchPaths\" /></CreateProperty><CreateItem Include=\"../fixtures/Acme.Other.dll\"><Output "
+                + "TaskParameter=\"Include\" ItemName=\"None\" /></CreateItem></Target>");
+
+            // Content and None items are offered to a reference before its HintPath, and the SDK's default items take every file
+            // under the project's folder: an assembly file of the reference's name there, or one a None item names, is read as
+            // a prebuilt file, and a wildcard or expanded item that could name an assembly file is refused.
+            Binary("candidate/lib/Acme.Other.dll", "Acme.Other", typeof(IFormDefinitionStore));
+            Project("candidate/Acme.Candidate.csproj", ByName("Acme.Other"));
+            Binary("fixtures/Acme.Other.dll", "Acme.Other", typeof(IFormDefinitionStore));
+            Project("explicitnone/Acme.ExplicitNone.csproj", ByName("Acme.Other") + "<ItemGroup><None Include=\"../fixtures/Acme.Other.dll\" /></ItemGroup>");
+            Project("wildcontent/Acme.WildContent.csproj", ByName("System.Xml") + "<ItemGroup><Content Include=\"../fixtures/**\" /></ItemGroup>");
+
+            // The reference's own HintPath file, an assembly file of another name, an item that cannot name an assembly file and
+            // a project without assembly references are read without refusal.
+            Binary("hinted/lib/Acme.Kept.dll", "Acme.Kept", null);
+            Binary("hinted/bin/Acme.Stray.dll", "Acme.Stray", typeof(IFormDefinitionStore));
+            Project("hinted/Acme.Hinted.csproj", "<ItemGroup><Reference Include=\"Acme.Kept\"><HintPath>lib/Acme.Kept.dll</HintPath></Reference>"
+                + "<None Include=\"data/*.json\" /></ItemGroup>");
+            Project("noreference/Acme.NoReference.csproj", "<ItemGroup><Content Include=\"../fixtures/**\" /></ItemGroup>");
+            Project("loader/Acme.Loader.csproj", "<ItemGroup><PackageReference Include=\"Microsoft.NET.Test.Sdk\" />"
+                + "<ProjectReference Include=\"../forms/Acme.Forms.csproj\" /></ItemGroup>");
+
+            var scan = ScanProjects(root, "forms/Acme.Forms.csproj", "loader/Acme.Loader.csproj", new Dictionary<string, string>());
+
+            Assert.Equal(["forms/Acme.Forms.csproj"], scan.Production.Select(production => production.Project));
+            string[] refused =
+            [
+                "searchpaths/Acme.SearchPaths.csproj: AssemblySearchPaths ../fixtures;$(AssemblySearchPaths)",
+                "switch/Acme.Switch.csproj: assemblysearchpath_usecandidateassemblyfiles false",
+                "frameworkdir/Acme.FrameworkDir.csproj: TargetFrameworkDirectory ../fixtures",
+                "frameworkdir/Acme.FrameworkDir.csproj: AllowedReferenceAssemblyFileExtensions .bin",
+                "explicit/Acme.Explicit.csproj: AdditionalExplicitAssemblyReferences Acme.Forms",
+                "facades/Acme.Facades.csproj: DesignTimeFacadeDirectories ../fixtures/",
+                "output/Acme.Output.csproj: Output AssemblySearchPaths",
+                "output/Acme.Output.csproj: Output None",
+                "candidate/Acme.Candidate.csproj: Reference Acme.Other",
+                "explicitnone/Acme.ExplicitNone.csproj: Reference Acme.Other",
+                "wildcontent/Acme.WildContent.csproj: Content ../fixtures/**",
+            ];
+            Assert.Equal(
+                refused.Order(StringComparer.Ordinal),
+                scan.Problems.Select(problem => string.Join(' ', problem.Split(' ').Take(3))).Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+
     // Every kernel, foundation and blocks assembly (the tier loader fails if one is not loaded), and every production
     // project anywhere in the repository that reaches Forms, whatever its name or folder. A project that could call the
     // store but cannot be loaded, or that the scan cannot resolve, fails the test rather than going unscanned.
@@ -692,29 +843,37 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
     //  - a project reference names a project file the scan reads, from a project file (a shared file's paths resolve against
     //    each importing project);
     //  - a package reference names a project the repository packs, or a package that is not Harborline's;
-    //  - an assembly reference resolves to one file in the repository (a path Include or a single HintPath, in a project
-    //    file, whose assembly carries the Include's name), or by name to an assembly the repository builds or the shared
-    //    framework ships. A prebuilt file is read for its name and references, since its code is not scanned: it may not be
-    //    a copy of something that reaches Forms, and everything it references must be built here without reaching Forms,
-    //    ship with the shared framework, or be a third-party package the repository pins;
+    //  - an assembly reference resolves to one file in the repository (a path Include or a single HintPath, read as an
+    //    element or an attribute on the item that declares it, in a project file, whose assembly carries the Include's
+    //    name), or by name to an assembly the repository builds or the shared framework ships. A HintPath that an Update or
+    //    an item definition supplies to references declared elsewhere is refused. A prebuilt file is read for its name and
+    //    references, since its code is not scanned: it may not be a copy of something that reaches Forms, and everything it
+    //    references must be built here without reaching Forms, ship with the shared framework, or be a third-party package
+    //    the repository pins;
+    //  - where MSBuild looks for a reference is the SDK's default (Microsoft.NET.Sdk.props: candidate files, then the
+    //    HintPath, then the framework directory, then the raw name): a property that changes the search paths, their
+    //    switches, the framework directories, the allowed extensions, or adds a reference by name (SteersReferences) is
+    //    refused, and so is a DesignTimeFacadeDirectories item. Candidate files come first, so in a project that declares
+    //    an assembly reference every assembly file under its folder, and every file a Content or None item names, that
+    //    carries the reference's name is read as a prebuilt file; a Content or None item that is expanded, listed or a
+    //    wildcard and could name an assembly is refused;
     //  - a framework reference names a shared framework the runtime ships;
     //  - IsTestProject is literally true or false, wherever it is set; AssemblyName and PackageId are literal, unconditional
     //    and set in the project's own file;
     //  - an Import, or a property that names a file to import (NamesImport), resolves to an existing file in the repository:
     //    not expanded, listed or a wildcard, a property's path anchored to the file that sets it, and an Import on a missing
     //    file only under an Exists condition on that same path, which imports nothing;
-    //  - no task Output sets a reference item or one of those properties while the build runs.
+    //  - no task Output sets a reference item, a Content, None or DesignTimeFacadeDirectories item, or one of those
+    //    properties while the build runs.
     // Beyond the rule, the fence also refuses a reference in a shared file (any .props or .targets in the repository, or any
     // file an import reaches) that reaches Forms, since such a file applies to projects the scan cannot list; a production
     // project the loader project does not reference, or whose assembly name another project in the loader's references also
     // builds, so the loaded file could be either; and a listed test host that no longer exists or no longer reaches Forms.
     // Reachability is the set of projects from which Forms can be reached along the edges, walked backwards from Forms to a
     // fixpoint before any project is asked about, so no answer depends on the order of the questions or on a cycle.
-    // Open: a Reference Update that supplies a HintPath to a reference declared elsewhere is not followed, and
-    // AssemblySearchPaths, which changes where a reference by name resolves, is not read.
     // Out of reach: a condition on a reference is not evaluated, so the reference is followed whether or not it applies,
-    // which errs towards scanning. An Sdk import, and an MSBuild SDK or NuGet package that injects references from its own
-    // build files, resolve outside the repository and are not read. A reference added by a command-line property, and an
+    // which errs towards scanning. An Sdk import, and an MSBuild SDK or NuGet package that injects references, search
+    // paths or Content and None items from its own build files, resolve outside the repository and are not read. A reference added by a command-line property, and an
     // unconditional test marker added to production code to leave the scan, are not seen.
     private static ProjectScan ScanProjects(string root, string formsProject, string loaderProject, IReadOnlyDictionary<string, string> hosts)
     {
@@ -776,6 +935,9 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         // Prebuilt assembly files a reference resolves to; their code is not scanned, so they are checked once edges are known.
         var binaries = new List<(string Subject, string Name, string[] References)>();
 
+        // Every assembly reference the scan placed, by the file that declares it, with the file it names, if any.
+        var assemblyReferences = new List<(string File, string Subject, string Name, string? Named)>();
+
         List<(string Subject, string[] Targets)> References(string file, XDocument document, bool shared)
         {
             var found = new List<(string, string[])>();
@@ -784,7 +946,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                 && element.Name.LocalName.Contains("Reference", StringComparison.OrdinalIgnoreCase)))
             {
                 var include = AttributeOf(item, "Include")?.Value.Trim();
-                var written = include ?? string.Join(" ", itemAttributes
+                var written = include ?? (ElementIs(item.Parent, "ItemDefinitionGroup") ? "definition" : null) ?? string.Join(" ", itemAttributes
                     .Where(attribute => attribute != "Include" && AttributeOf(item, attribute) is not null).Select(attribute => $"{attribute}={AttributeOf(item, attribute)!.Value.Trim()}"));
                 var subject = $"{Relative(file)}: {item.Name.LocalName} {written}";
                 var kind = referenceKinds.FirstOrDefault(known => ElementIs(item, known));
@@ -813,7 +975,14 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                         + "the reference resolves to");
 
                 // Update and Remove change an item already declared, and an item definition only sets metadata; only Include adds one.
-                if (include is null || ElementIs(item.Parent, "ItemDefinitionGroup")) continue;
+                // A HintPath decides which file a reference resolves to, so one supplied to references declared elsewhere is refused.
+                if (include is null || ElementIs(item.Parent, "ItemDefinitionGroup"))
+                {
+                    if (kind == "Reference" && Metadata(item, "HintPath").Length > 0)
+                        problems.Add(subject + " supplies a HintPath to references declared elsewhere, so the store fence cannot place what they "
+                            + "resolve to");
+                    continue;
+                }
 
                 switch (kind)
                 {
@@ -856,8 +1025,8 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                             }
                         }
 
-                        string[] files = [.. byPath ? [include] : Array.Empty<string>(),
-                            .. item.Elements().Where(element => ElementIs(element, "HintPath")).Select(hint => hint.Value.Trim())];
+                        string[] files = [.. byPath ? [include] : Array.Empty<string>(), .. Metadata(item, "HintPath")];
+                        string? named = null;
                         if (files.Length > 0)
                         {
                             var reason = files.Length > 1 ? " names more than one file, so the store fence cannot tell which one MSBuild takes"
@@ -879,8 +1048,11 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                             }
 
                             name = binary!.Value.Name;
+                            named = full;
                             binaries.Add((subject, name, binary.Value.References));
                         }
+
+                        assemblyReferences.Add((file, subject, name!, named));
 
                         var matched = projects.Keys.Where(project => string.Equals(names[project], name, StringComparison.OrdinalIgnoreCase)).ToArray();
                         if (matched.Length == 0 && files.Length == 0 && !FrameworkAssembly(name!))
@@ -911,6 +1083,18 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             || property.Contains("Targets", StringComparison.OrdinalIgnoreCase) || property.Contains("ExtensionsPath", StringComparison.OrdinalIgnoreCase)
             || property.StartsWith("Import", StringComparison.OrdinalIgnoreCase);
 
+        // The properties that steer where ResolveAssemblyReference looks for an assembly reference, or that add one by name: the
+        // search list and the switches the SDK builds it from (Microsoft.NET.Sdk.props), the extensions it takes as assemblies,
+        // the framework directories it searches (GetReferenceAssemblyPaths) and the references it adds by name
+        // (ResolveAssemblyReferences, both in Microsoft.Common.CurrentVersion.targets). The scan reads the SDK's default search
+        // list, so any of them, set anywhere, is refused.
+        static bool SteersReferences(string property) => property.StartsWith("AssemblySearchPath", StringComparison.OrdinalIgnoreCase)
+            || new[]
+            {
+                "AllowedReferenceAssemblyFileExtensions", "TargetFrameworkDirectory", "TargetFrameworkRootPath", "TargetFrameworkFallbackSearchPaths",
+                "TargetPlatformWinMDLocation", "WinFXAssemblyDirectory", "AdditionalExplicitAssemblyReferences",
+            }.Contains(property, StringComparer.OrdinalIgnoreCase);
+
         // The properties that name the build, classify a test project or set a reference from a task are read only when literal
         // and set where the scan can see them; anything else is refused.
         void Properties(string file, XDocument document, bool shared)
@@ -935,13 +1119,20 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                         problems.Add(subject + " is set in a shared MSBuild file, so it names projects the store fence cannot list");
                     else if (names && (Conditional(element) || !Literal(value)))
                         problems.Add(subject + " is conditional, expanded, listed or a wildcard, so the store fence cannot tell what the project builds");
+                    else if (SteersReferences(name))
+                        problems.Add(subject + " changes where MSBuild looks for an assembly reference, or adds one by name, so the store fence "
+                            + "cannot place what a reference resolves to");
                 }
+                else if (ElementIs(element.Parent, "ItemGroup") && ElementIs(element, "DesignTimeFacadeDirectories"))
+                    problems.Add($"{Relative(file)}: {name} {AttributeOf(element, "Include")?.Value.Trim()} adds a framework directory MSBuild searches "
+                        + "for an assembly reference, so the store fence cannot place what a reference resolves to");
                 else if (ElementIs(element, "Output"))
                 {
                     var target = AttributeOf(element, "ItemName")?.Value ?? AttributeOf(element, "PropertyName")?.Value ?? string.Empty;
                     if (target.Contains("Reference", StringComparison.OrdinalIgnoreCase)
-                        || new[] { "IsTestProject", "AssemblyName", "PackageId" }.Contains(target, StringComparer.OrdinalIgnoreCase)
-                        || NamesImport(target))
+                        || new[] { "IsTestProject", "AssemblyName", "PackageId", "None", "Content", "DesignTimeFacadeDirectories" }
+                            .Contains(target, StringComparer.OrdinalIgnoreCase)
+                        || NamesImport(target) || SteersReferences(target))
                         problems.Add($"{Relative(file)}: Output {target} is set by a task while the build runs, which the store fence cannot read");
                 }
             }
@@ -1067,6 +1258,54 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             .Select(element => AttributeOf(element, "Include")?.Value.Trim() ?? string.Empty)
             .Where(id => Literal(id) && Plain(id)), StringComparer.OrdinalIgnoreCase);
 
+        // ResolveAssemblyReference offers each reference every Content and None item before its HintPath or the framework
+        // ({CandidateAssemblyFiles} leads the SDK's search list), and takes an assembly file that carries the reference's name.
+        // The SDK's default items take files under the project's folder, so every assembly file there, whatever the default
+        // items leave out, and every assembly file a Content or None item names, is read as a prebuilt file when it carries the
+        // name of one of the project's assembly references and is not the file that reference names. An item that could name an
+        // assembly file but is expanded, listed or a wildcard is refused.
+        string[] assemblyExtensions = [".dll", ".exe", ".winmd"];
+        bool AssemblyFile(string path) => assemblyExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+        var everyFile = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false };
+        foreach (var project in projects.Keys)
+        {
+            var read = Reads(project);
+            var declared = assemblyReferences.Where(reference => read.Contains(reference.File)).ToArray();
+            if (declared.Length == 0) continue;
+            var directory = Path.GetDirectoryName(project)!;
+            var candidates = new HashSet<string>(Directory.EnumerateFiles(directory, "*", everyFile).Where(AssemblyFile).Select(Path.GetFullPath),
+                StringComparer.Ordinal);
+            foreach (var file in read.Order(StringComparer.Ordinal))
+            {
+                foreach (var item in Document(file)?.Descendants().Where(element => ElementIs(element.Parent, "ItemGroup")
+                    && ElementIs(element, "Content", "None")) ?? [])
+                {
+                    var subject = $"{Relative(file)}: {item.Name.LocalName} {AttributeOf(item, "Include")?.Value.Trim()}";
+                    foreach (var entry in Entries(AttributeOf(item, "Include")?.Value))
+                    {
+                        var extension = Path.GetExtension(entry);
+                        if (!Expanded(entry) && extension.Length > 0 && extension.IndexOfAny(['*', '?']) < 0 && !AssemblyFile(entry)) continue;
+                        var full = Literal(entry) ? Path.GetFullPath(Path.Combine(directory, entry.Replace('\\', '/'))) : null;
+                        var reason = full is null ? " is expanded, listed or a wildcard"
+                            : File.Exists(full) && !InRepository(full) ? " names a file outside the repository"
+                            : null;
+                        if (reason is not null)
+                            problems.Add(subject + reason + $" and could name an assembly file MSBuild offers the assembly references of {Relative(project)}, "
+                                + "so the store fence cannot place what they resolve to");
+                        else if (File.Exists(full)) candidates.Add(full!);
+                    }
+                }
+            }
+
+            foreach (var candidate in candidates.Order(StringComparer.Ordinal))
+            {
+                if (ReadAssembly(candidate) is not { } binary) continue;
+                foreach (var reference in declared.Where(reference => string.Equals(reference.Name, binary.Name, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(reference.Named, candidate, StringComparison.Ordinal)))
+                    binaries.Add(($"{reference.Subject} (in {Relative(project)}, offered {Relative(candidate)})", binary.Name, binary.References));
+            }
+        }
+
         // A prebuilt assembly is not built from the repository, so the fence does not scan its code. It passes only when it is
         // not a copy of something that reaches Forms and every assembly it references is built here without reaching Forms,
         // ships with the shared framework, or is a pinned third-party package.
@@ -1110,6 +1349,12 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             return null;
         }
 
+        // The files a project reads: its own, the nearest Directory.Build.props and Directory.Build.targets, and their imports.
+        HashSet<string> Reads(string project) => new[] { project, Nearest(project, "Directory.Build.props"), Nearest(project, "Directory.Build.targets") }
+            .OfType<string>()
+            .SelectMany(Closure)
+            .ToHashSet(StringComparer.Ordinal);
+
         static bool Conditional(XElement element) => element.AncestorsAndSelf().Any(ancestor =>
             AttributeOf(ancestor, "Condition") is not null || ElementIs(ancestor, "Choose", "Target"));
         static bool IsTrue(XElement element) => string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
@@ -1120,11 +1365,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             var marked = projects[project].Descendants().Any(element => !Conditional(element)
                 && (NamesTestSdk(element, "Include", StringComparer.Ordinal) || (ElementIs(element, "IsTestProject") && IsTrue(element))));
             if (!marked) return false;
-            var read = new[] { project, Nearest(project, "Directory.Build.props"), Nearest(project, "Directory.Build.targets") }
-                .OfType<string>()
-                .SelectMany(Closure)
-                .Distinct(StringComparer.Ordinal);
-            return !read.SelectMany(file => Document(file)?.Descendants() ?? []).Any(element =>
+            return !Reads(project).SelectMany(file => Document(file)?.Descendants() ?? []).Any(element =>
                 (ElementIs(element, "IsTestProject") && !IsTrue(element))
                 || NamesTestSdk(element, "Remove", StringComparer.OrdinalIgnoreCase));
         }
@@ -1188,6 +1429,11 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
     private static XAttribute? AttributeOf(XElement element, string name)
         => element.Attributes().FirstOrDefault(attribute => string.Equals(attribute.Name.LocalName, name, StringComparison.OrdinalIgnoreCase));
+
+    // An item's metadata of one name, as MSBuild reads it: from child elements and from an attribute of that name.
+    private static string[] Metadata(XElement item, string name)
+        => [.. item.Elements().Where(element => ElementIs(element, name)).Select(element => element.Value.Trim()),
+            .. AttributeOf(item, name) is { } attribute ? [attribute.Value.Trim()] : Array.Empty<string>()];
 
     private static IEnumerable<string> MsBuildFiles(string directory, string pattern)
     {
