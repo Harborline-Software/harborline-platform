@@ -236,6 +236,44 @@
         ],
         "footer": []
       }
+    },
+    {
+      "id": "rule-authoring.safety-floor",
+      "name": "Safety floor",
+      "surface": "authoring",
+      "sourceCaseIds": [
+        "rule-authoring.safety-floor"
+      ],
+      "sourceQualityCaseIds": [
+        "rule-authoring.quality.labels",
+        "rule-authoring.quality.reflow",
+        "rule-authoring.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "Author a sealed requirement floor and receive the producer refusal for a lowering.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "preview": "sample"
+        },
+        "state": {
+          "keyboard": true,
+          "narrow": true
+        },
+        "body": [
+          {
+            "control": "rule-editor",
+            "react": "<RulesAuthoringEditor />",
+            "blazor": "<HarborlineRulesAuthoringEditor />",
+            "rationale": "Uses the host-supplied sealed package mapping and producer refusal."
+          }
+        ],
+        "footer": []
+      }
     }
   ]
 }

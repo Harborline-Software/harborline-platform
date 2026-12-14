@@ -49,6 +49,10 @@
 </text>; }
 <form class="hl-rules-authoring" data-read-only="@(ReadOnly ? "" : null)" @onsubmit:preventDefault="true">
     @if (ReadOnly) { <fieldset class="hl-rules-authoring__read-only" disabled>@body</fieldset> } else { @body }
+    @if (PackageContent is { } package && Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true)
+    {
+        <fieldset><legend>Safety floor</legend><label>Floor for @package.RequirementId<input aria-label="@($"Floor for {package.RequirementId}")" type="number" step="1" value="@_floorCandidate" @onchange="ChangeFloor" /></label><HarborlineButton ButtonType="ButtonType.Button" OnClick="SubmitFloor">Set floor for @package.RequirementId</HarborlineButton>@if (_floorError != "") { <p role="alert">@_floorError</p> }@if (_floorResult is { Accepted: true, Refusal: null }) { <p role="status">Floor accepted.</p> }@if (_floorResult?.Refusal is { } floorRefusal) { <ul class="hl-rules-authoring__refusals" aria-label="Refusals" data-stage="@floorRefusal.Stage">@foreach (var item in floorRefusal.Refusals) { <li data-code="@item.Code" data-pointer="@item.Pointer" data-target="@item.Target">@($"{floorRefusal.Stage}: {item.Code} at {item.Pointer}")@if (item.Target is { } target && DefinitionLink is not null) { @(" ")@DefinitionLink(target) }</li> }</ul> }</fieldset>
+    }
     <div role="group" aria-label="Rule lifecycle" class="hl-rules-authoring__actions"><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("save-draft")" OnClick="Save">Save draft</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("preview")" OnClick="Preview">Preview</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("publish")" OnClick="Publish">Publish</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" Enabled="@Allowed("archive")" OnClick="Archive">Archive</HarborlineButton></div>
     @if (_refusal is { Refusals.Count: > 0 } envelope) { <ul class="hl-rules-authoring__refusals" aria-label="Refusals" data-stage="@envelope.Stage">@foreach (var refusal in envelope.Refusals) { <li data-code="@refusal.Code" data-pointer="@refusal.Pointer" data-target="@refusal.Target">@($"{envelope.Stage}: {refusal.Code} at {refusal.Pointer}")@if (refusal.Target is { } target && DefinitionLink is not null) { @(" ")@DefinitionLink(target) }</li> }</ul> }
     @if (_incoming is not null) { <aside role="alert">@_incomingReason<HarborlineButton ButtonType="ButtonType.Button" OnClick="Keep">Keep edits</HarborlineButton><HarborlineButton ButtonType="ButtonType.Button" OnClick="Discard">Discard edits</HarborlineButton></aside> }
@@ -64,6 +68,8 @@
     [Parameter] public EventCallback<RulesDraft> ValueChanged { get; set; }
     [Parameter] public EventCallback<RulesOperationRequest> OperationRequested { get; set; }
     [Parameter] public RulesEditorAuthority? Authority { get; set; }
+    [Parameter] public RulesFloorPackageContent? PackageContent { get; set; }
+    [Parameter] public Func<RulesFloorRequest, Task<RulesFloorResult>>? AuthorFloor { get; set; }
     /// <summary>Renders the definition link for a refusal's target; the host derives the link (DES-0014 C3). Called only when a refusal carries a target.</summary>
     [Parameter] public RenderFragment<string>? DefinitionLink { get; set; }
     /// <summary>Fields whose ordinary Rules can be authored through property checkboxes.</summary>
@@ -76,6 +82,30 @@
     [Parameter] public EventCallback<RulesRuleCatalogue> CatalogueChanged { get; set; }
 
     private RulesDraft Current = RulesDraft.Empty; private RulesDraft? _incoming; private string _incomingReason = ""; private RulesRefusalEnvelope? _refusal; private RulesOutcome? _outcome; private RulesOutcome? _lastOutcome; private string _revision = ""; private bool _dirty; private int _generation; private static int _intent;
+    private string _floorKey = "", _floorCandidate = "", _floorError = ""; private int _floorSequence; private RulesFloorResult? _floorResult;
+    private string FloorKey => System.Text.Json.JsonSerializer.Serialize(new { PackageContent, FloorGrant = Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true });
+    private RulesFloorBinding? FloorBinding
+    {
+        get
+        {
+            if (PackageContent is not { } p || string.IsNullOrEmpty(p.RequirementId) || string.IsNullOrEmpty(p.SealedVersion) || p.Bindings is null) return null;
+            var matches = p.Bindings.Where(pair => string.Equals(pair.Key, p.RequirementId, StringComparison.Ordinal)).Select(pair => pair.Value).ToArray();
+            return matches.Length == 1 && matches[0] is { Count: 1 } && matches[0][0] is { Floor: not null } binding && binding.RequirementId == p.RequirementId && binding.PackageVersion == p.SealedVersion ? binding : null;
+        }
+    }
+    private void ChangeFloor(ChangeEventArgs args) { _floorSequence++; _floorCandidate = args.Value?.ToString() ?? ""; _floorResult = null; }
+    private async Task SubmitFloor()
+    {
+        var package = PackageContent; var binding = FloorBinding; var floorKey = FloorKey; var sequence = ++_floorSequence;
+        if (package is null || binding is null || AuthorFloor is null || Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) != true) { _floorError = $"Cannot author floor for {package?.RequirementId}: binding unavailable."; _floorResult = null; return; }
+        if (!int.TryParse(_floorCandidate, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var value)) { _floorError = $"Invalid floor for {package.RequirementId}."; _floorResult = null; return; }
+        _floorError = ""; _floorResult = null;
+        bool IsCurrent() => sequence == _floorSequence && floorKey == FloorKey && Equals(FloorBinding, binding) && Authority?.Granted.Contains("rules:author-floor", StringComparer.Ordinal) == true;
+        RulesFloorResult result;
+        try { result = await AuthorFloor(new(package.RequirementId, package.SealedVersion, value)); }
+        catch (Exception) { if (IsCurrent()) _floorError = $"Floor authoring failed for {package.RequirementId}. Try again."; return; }
+        if (IsCurrent()) _floorResult = result;
+    }
     private readonly Dictionary<string, string> _intentIds = new(StringComparer.Ordinal); private readonly HashSet<string> _outstanding = new(StringComparer.Ordinal);
     private FormulaDraft? Formula => Current.Draft as FormulaDraft; private DecisionTableDraft? Table => Current.Draft as DecisionTableDraft; private RulesExpressionContract? RuleContract => ExpressionContracts.FirstOrDefault(item => item.Site == "rule");
     private static readonly string[] CompareOperators = ["==", "!=", ">", ">=", "<", "<="];
@@ -84,6 +114,8 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        var floorKey = FloorKey;
+        if (_floorKey != floorKey) { _floorKey = floorKey; _floorSequence++; _floorCandidate = FloorBinding?.Floor?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? ""; _floorError = ""; _floorResult = null; }
         var key = RevisionKey(Value);
         if (_revision != key) { if (_dirty) { _incoming = Value; _incomingReason = "Revision changed."; } else { Current = Value; _generation++; _outcome = null; _refusal = null; _outstanding.Clear(); _intentIds.Clear(); } _revision = key; }
         if (Outcome is not null && !ReferenceEquals(Outcome, _lastOutcome)) { _lastOutcome = Outcome; if (Outcome.RequestId is null && _outstanding.Count == 0) _outcome = Outcome; else if (Matches(Outcome.RequestId, Outcome.Identity, Outcome.ExpectedRevision, Outcome.Generation)) { _outstanding.Remove(Outcome.RequestId!); foreach (var item in _intentIds.Where(item => item.Value == Outcome.RequestId).ToArray()) _intentIds.Remove(item.Key); _outcome = Outcome; } }

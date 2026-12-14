@@ -52,6 +52,15 @@ public sealed record RulesFieldBinding(string Key, string Label)
 /// <summary>The shared catalogue of ordinary editable Rules drafts.</summary>
 public sealed record RulesRuleCatalogue(IReadOnlyList<RulesDraft> Rules);
 
+/// <summary>A requirement binding supplied from the exact sealed package version.</summary>
+public sealed record RulesFloorBinding(string RequirementId, string PackageVersion, int? Floor = null);
+/// <summary>Host-supplied package content and its requirement-to-floor mapping.</summary>
+public sealed record RulesFloorPackageContent(string RequirementId, string SealedVersion, IReadOnlyDictionary<string, IReadOnlyList<RulesFloorBinding>> Bindings);
+/// <summary>A floor candidate for the host's producer.</summary>
+public sealed record RulesFloorRequest(string RequirementId, string PackageVersion, int Candidate);
+/// <summary>The host's producer result.</summary>
+public sealed record RulesFloorResult(bool Accepted, RulesRefusalEnvelope? Refusal = null);
+
 /// <summary>A host-supplied producer lineage result, refreshed when drafts change.</summary>
 public sealed record RulesLineageView(IReadOnlyDictionary<string, IReadOnlyList<string>> ConsumersOf, IReadOnlyDictionary<string, IReadOnlyList<string>> CalculationsReadBy, IReadOnlyList<string> DeadWeight)
 {
