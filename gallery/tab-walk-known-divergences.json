@@ -65,21 +65,15 @@
       "kind": "findings",
       "host": "windows-11-x64",
       "ticket": "T-1126",
-      "reason": "AppShell is outside T-962's scope. AppShell row menu stays open on focus loss and covers the next stop: the scenario opens the first thread's options menu (div.hl-app-shell__row-menu), which stays open when focus leaves it and entirely covers the Pin Overview and Pin Assets buttons. React closes it only on Escape inside the menu and Blazor not on Escape at all, so Escape on the covered button does not reveal it (SC 2.4.11 Note 2), in both lanes.",
+      "reason": "AppShell is outside T-962's scope. On windows-11-x64 the first thread's options menu (div.hl-app-shell__row-menu), at (50,356)-(230,474), entirely covers Pin Overview; Pin Assets extends 5 CSS pixels below it and is reachable. Measured with Chromium 158 (Playwright 1.65.0), device pixel ratio 1 and Segoe UI, the system font used because the repository ships no Inter. The menu stays open when focus leaves it. React closes it only on Escape inside the menu and Blazor not on Escape at all, so Escape on the covered button does not reveal it (SC 2.4.11 Note 2), in both lanes.",
       "reactOnly": [
-        "2.4.11 forward obscured: button \"Pin Assets\" under div.hl-app-shell__row-menu",
         "2.4.11 forward obscured: button \"Pin Overview\" under div.hl-app-shell__row-menu",
-        "2.4.11 prepared obscured: button \"Pin Assets\" under div.hl-app-shell__row-menu",
         "2.4.11 prepared obscured: button \"Pin Overview\" under div.hl-app-shell__row-menu",
-        "2.4.11 reverse obscured: button \"Pin Assets\" under div.hl-app-shell__row-menu",
         "2.4.11 reverse obscured: button \"Pin Overview\" under div.hl-app-shell__row-menu"
       ],
       "blazorOnly": [
-        "2.4.11 forward obscured: button \"Pin Assets\" under div.hl-app-shell__row-menu",
         "2.4.11 forward obscured: button \"Pin Overview\" under div.hl-app-shell__row-menu",
-        "2.4.11 prepared obscured: button \"Pin Assets\" under div.hl-app-shell__row-menu",
         "2.4.11 prepared obscured: button \"Pin Overview\" under div.hl-app-shell__row-menu",
-        "2.4.11 reverse obscured: button \"Pin Assets\" under div.hl-app-shell__row-menu",
         "2.4.11 reverse obscured: button \"Pin Overview\" under div.hl-app-shell__row-menu"
       ]
     },

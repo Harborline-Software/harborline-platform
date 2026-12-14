@@ -273,13 +273,15 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
                 return new(FormSubmissionStoreModel.Clone(entry.Command), false);
             var code = reason == FormAcceptedCommandRevocationReason.Compromise
                 ? FormAcceptedCommandAuthority.RevokedForCompromise : FormAcceptedCommandAuthority.RevokedForTenantSuspension;
-            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code)
+            // T-1307: the decision is issued its identifier here and retained in the same frame as the refusal and its audit.
+            var decisionId = Guid.NewGuid().ToString("N");
+            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code, decisionId)
                 with { AuthoritySnapshot = snapshot };
             var envelope = AuditOf(commandId, tenant, audit, snapshotRequired: true);
             await AppendAsync(JournalRecordType.CommandRefused,
-                new RefuseDto(commandId, (int)FormAcceptedCommandState.Pending, code, ToDto(envelope)),
+                new RefuseDto(commandId, (int)FormAcceptedCommandState.Pending, code, ToDto(envelope), decisionId),
                 cancellationToken, CommandFormatVersion).ConfigureAwait(false);
-            return new(ApplyRefuse(commandId, code, envelope), true);
+            return new(ApplyRefuse(commandId, code, envelope, decisionId), true);
         }
         finally { _gate.Release(); }
     }
@@ -363,6 +365,29 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
             await AppendAsync(JournalRecordType.CommandBindingFailed, new BindingFailureDto(commandId, code), cancellationToken, CommandFormatVersion)
                 .ConfigureAwait(false);
             return new(ApplyBindingFailure(commandId, code), true);
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code, KernelAuditEvidence audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentNullException.ThrowIfNull(audit);
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_commands.TryGetValue(commandId, out var entry)) return null;
+            if (entry.Command.State != FormAcceptedCommandState.Claimed || !_pending.TryGetValue(commandId, out var row))
+                return new(FormSubmissionStoreModel.Clone(entry.Command), false);
+            if (row.Attempts == int.MaxValue) throw new InvalidOperationException("The Forms projection retry count is exhausted.");
+            var envelope = AuditOf(commandId, entry.Tenant, audit, snapshotRequired: false);
+            // T-1307: the failed attempt and its audit are one durable frame.
+            await AppendAsync(JournalRecordType.CommandFenceLookupFailed, new FenceLookupFailureDto(commandId, code, ToDto(envelope)),
+                cancellationToken, CommandFormatVersion).ConfigureAwait(false);
+            return new(ApplyFenceLookupFailure(commandId, code, envelope), true);
         }
         finally { _gate.Release(); }
     }
@@ -596,7 +621,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
             if (!Enum.IsDefined(type)) throw new InvalidDataException("The Forms submission journal record type is unsupported.");
             if (type is JournalRecordType.CommandClaimed or JournalRecordType.CommandFencedClaimed or JournalRecordType.CommandCancelled or JournalRecordType.CommandRefused
                     or JournalRecordType.CommandQuarantined or JournalRecordType.CommandBindingFailed or JournalRecordType.CommandAbandoned
-                    or JournalRecordType.CommandResolved
+                    or JournalRecordType.CommandResolved or JournalRecordType.CommandFenceLookupFailed
                 && header[4] != CommandFormatVersion)
                 throw new InvalidDataException("The Forms submission journal record type is unsupported.");
             var payloadLength = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(8, 4));
@@ -671,9 +696,22 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
                     || (int)refused.Command.State != refusal.ExpectedState
                     || refused.Command.State is not (FormAcceptedCommandState.Pending or FormAcceptedCommandState.Claimed))
                     throw new InvalidDataException("Refusal record names no open accepted command in its expected state.");
+                // T-1307: only the fence's own refusal of a pending command carries a decision identifier, never a blank one.
+                if (refusal.RevocationDecisionId is { } decision
+                    && (string.IsNullOrWhiteSpace(decision) || refusal.ExpectedState != (int)FormAcceptedCommandState.Pending))
+                    throw new InvalidDataException("Refusal record carries an invalid revocation decision.");
                 var refusalAudit = FromDto(refusal.Audit);
                 if (_audits.ContainsKey(refusalAudit.AuditId)) throw new InvalidDataException("Refusal record reuses an audit identity.");
-                ApplyRefuse(refusal.CommandId, refusal.RefusalCode, refusalAudit);
+                ApplyRefuse(refusal.CommandId, refusal.RefusalCode, refusalAudit, refusal.RevocationDecisionId);
+                break;
+            case JournalRecordType.CommandFenceLookupFailed:
+                var lookupFailure = Deserialize<FenceLookupFailureDto>(payload);
+                if (string.IsNullOrWhiteSpace(lookupFailure.Code) || !_commands.TryGetValue(lookupFailure.CommandId, out var looking)
+                    || looking.Command.State != FormAcceptedCommandState.Claimed || !_pending.ContainsKey(lookupFailure.CommandId))
+                    throw new InvalidDataException("Fence-lookup-failure record names no pending claimed accepted command.");
+                var lookupAudit = FromDto(lookupFailure.Audit);
+                if (_audits.ContainsKey(lookupAudit.AuditId)) throw new InvalidDataException("Fence-lookup-failure record reuses an audit identity.");
+                ApplyFenceLookupFailure(lookupFailure.CommandId, lookupFailure.Code, lookupAudit);
                 break;
             case JournalRecordType.CommandBindingFailed:
                 var failure = Deserialize<BindingFailureDto>(payload);
@@ -754,12 +792,13 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         return next;
     }
 
-    private FormAcceptedRecordCommand ApplyRefuse(string commandId, string refusalCode, FormMutationAuditEnvelope audit)
+    private FormAcceptedRecordCommand ApplyRefuse(string commandId, string refusalCode, FormMutationAuditEnvelope audit,
+        string? revocationDecisionId = null)
     {
         var next = ApplyTransition(commandId, command => command with
         {
             State = FormAcceptedCommandState.Refused, StateActorId = audit.ActorId, StateChangedAt = audit.RecordedAt, RefusalCode = refusalCode,
-            StateSnapshot = audit.AuthoritySnapshot.ToArray(),
+            StateSnapshot = audit.AuthoritySnapshot.ToArray(), RevocationDecisionId = revocationDecisionId,
         }, settle: true);
         _audits.Add(audit.AuditId, audit);
         return next;
@@ -775,6 +814,16 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         _queuePositions[commandId] = ++_queueSequence;
         _leased.Remove(commandId);
         return FormSubmissionStoreModel.Clone(next);
+    }
+
+    private FormAcceptedRecordCommand ApplyFenceLookupFailure(string commandId, string code, FormMutationAuditEnvelope audit)
+    {
+        var row = _pending[commandId];
+        _pending[commandId] = row with { Attempts = checked(row.Attempts + 1), LastErrorCode = code };
+        _queuePositions[commandId] = ++_queueSequence;
+        _leased.Remove(commandId);
+        _audits.Add(audit.AuditId, audit);
+        return FormSubmissionStoreModel.Clone(_commands[commandId].Command);
     }
 
     private FormAcceptedRecordCommand ApplyResolve(string commandId, FormMutationAuditEnvelope audit)
@@ -959,6 +1008,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
     {
         Commit = 1, ProjectionRetried = 2, ProjectionCompleted = 3, CommandClaimed = 4, CommandCancelled = 5, CommandRefused = 6,
         CommandQuarantined = 7, CommandBindingFailed = 8, CommandAbandoned = 9, CommandResolved = 10, CommandFencedClaimed = 11,
+        CommandFenceLookupFailed = 12,
     }
     private sealed record CommitDto(string IdempotencyKey, SubmissionDto Submission, AuditDto Audit, ProjectionDto Projection, ReceiptDto Receipt);
     private sealed record SubmissionDto(string InstanceId, string Tenant, string PartyId, string ActorId, string FormId, int VersionMajor, int VersionMinor, int VersionPatch, string RequestFingerprint, byte[] ProtectedAcceptedCandidate, string SubmittedAt, string? SchemaRef = null, string? RecordTypeId = null);
@@ -971,9 +1021,12 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         string? AcceptanceAuditId = null, string? AcceptanceDecidedAt = null, string? BodyDigestEncoding = null, string? BodyDigest = null);
     private sealed record ClaimDto(string CommandId, string WorkerId, string At);
     private sealed record CancelDto(string CommandId, string Tenant, AuditDto Audit);
-    private sealed record RefuseDto(string CommandId, int ExpectedState, string RefusalCode, AuditDto Audit);
+    // T-1307: the decision identifier is omitted when absent, so a worker refusal keeps its earlier bytes.
+    private sealed record RefuseDto(string CommandId, int ExpectedState, string RefusalCode, AuditDto Audit,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RevocationDecisionId = null);
     private sealed record QuarantineDto(string CommandId, string Code, AuditDto Audit);
     private sealed record BindingFailureDto(string CommandId, string Code);
+    private sealed record FenceLookupFailureDto(string CommandId, string Code, AuditDto Audit);
     private sealed record ReceiptDto(string InstanceId, string SubmittedAt, int ProjectionStatus, SkipDto[] Skips);
     private sealed record SkipDto(string Reason, string FieldPointer, string? Target);
     private sealed record RetryDto(string OutboxId, string StableErrorCode);

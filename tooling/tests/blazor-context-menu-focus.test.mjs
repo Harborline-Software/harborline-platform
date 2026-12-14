@@ -58,7 +58,7 @@ function openMenu() {
   return {opener, first, second, menu, trigger}
 }
 
-const {focusActive, focusTrigger, rememberOpener} = await import(pathToFileURL(resolve(root, 'projections/blazor/ui/hlp.ui.context-menu/wwwroot/context-menu.js')).href)
+const {bindKeyboardOpen, focusActive, focusTrigger, rememberOpener} = await import(pathToFileURL(resolve(root, 'projections/blazor/ui/hlp.ui.context-menu/wwwroot/context-menu.js')).href)
 
 test('a close returns focus to the opener when the closed menu left it on <body>', () => {
   const opener = element('record')
@@ -187,4 +187,23 @@ test('focusActive binds the Tab listener once per menu element', () => {
   focusActive(menu)
   focusActive(menu)
   assert.equal(menu.listeners.filter(row => row.type === 'keydown').length, 1)
+})
+
+test('the trigger cancels the duplicate browser open while preserving the keyboard open', () => {
+  const trigger = element('trigger')
+  bindKeyboardOpen(trigger)
+  bindKeyboardOpen(trigger)
+  assert.equal(trigger.listeners.length, 1)
+
+  const opened = []
+  trigger.addEventListener('keydown', () => opened.push('keyboard'))
+  for (const [key, shift] of [['F10', true], ['ContextMenu', false]]) {
+    opened.length = 0
+    const {defaultPrevented} = keydown(trigger, key, shift)
+    if (!defaultPrevented) opened.push('contextmenu')
+    assert.deepEqual(opened, ['keyboard'], key)
+  }
+
+  assert.equal(keydown(trigger, 'F10').defaultPrevented, false)
+  assert.equal(keydown(trigger, 'Tab').defaultPrevented, false)
 })

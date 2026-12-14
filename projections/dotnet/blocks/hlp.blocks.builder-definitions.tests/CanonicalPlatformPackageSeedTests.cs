@@ -50,6 +50,45 @@ public sealed class CanonicalPlatformPackageSeedTests
     }
 
     [Fact]
+    [Trait("Holds", "booking-ck-16")]
+    public void Ck_2_declares_the_seven_allocation_members_on_the_existing_sealed_allocation_type()
+    {
+        // Oracle, literal: DES-0025 booking-ck-16 as amended by ADR-0196 decision 1 (seven members, bookable_version_id
+        // required; held_resources the one list, swapped_from_id the one optional member). Both exports must carry it.
+        const string expected = """
+            [{"key":"bookable_id","kind":"text","required":true,"minimum":1,"maximum":1},
+             {"key":"bookable_version_id","kind":"text","required":true,"minimum":1,"maximum":1},
+             {"key":"subject_id","kind":"text","required":true,"minimum":1,"maximum":1},
+             {"key":"window","kind":"text","required":true,"minimum":1,"maximum":1},
+             {"key":"state","kind":"text","required":true,"minimum":1,"maximum":1},
+             {"key":"held_resources","kind":"text","required":true,"minimum":1,"maximum":null},
+             {"key":"swapped_from_id","kind":"text","required":false,"minimum":0,"maximum":1}]
+            """;
+        foreach (var export in new[] { PlatformPackageSeed.Export(), PlatformPackageSeed.LoadCheckedInExport() })
+        {
+            using var document = JsonDocument.Parse(export);
+            var members = document.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "platform-package-ck-2")
+                .GetProperty("content").GetProperty("payload").GetProperty("members").EnumerateArray().ToArray();
+            var allocation = Assert.Single(members, member => member.GetProperty("id").GetString() == "platform.definition-type.allocation");
+
+            Assert.True(allocation.GetProperty("sealedType").GetBoolean());
+            Assert.Equal("platform.allocation", allocation.GetProperty("recordTypeId").GetString());
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(allocation.GetProperty("fields").GetRawText())));
+            // Only the Allocation gains a declaration; the other 33 sealed types are unchanged.
+            Assert.All(members.Where(member => member.GetProperty("id").GetString() != "platform.definition-type.allocation"),
+                member => Assert.False(member.TryGetProperty("fields", out _)));
+        }
+
+        // The Records type a claim writes is the one the seed declares, member for member.
+        var type = PlatformPackageSeed.AllocationRecordType("tenant-a", "1.0.0", "booking.allocations", "booking-claimant");
+        var declared = JsonNode.Parse(expected)!.AsArray();
+        Assert.Equal(declared.Select(field => field!["key"]!.GetValue<string>()), type.Fields.Select(field => field.FieldKey));
+        Assert.Equal(declared.Select(field => (field!["required"]!.GetValue<bool>(), field["minimum"]!.GetValue<int>(), field["maximum"]?.GetValue<int>())),
+            type.Fields.Select(field => (field.Binding!.Constraints.Required, field.Binding.Constraints.MinimumCount, field.Binding.Constraints.MaximumCount)));
+    }
+
+    [Fact]
     public void Ck_7_carries_every_api_pillar_view_body_unchanged()
     {
         var expected = JsonNode.Parse(File.ReadAllText(

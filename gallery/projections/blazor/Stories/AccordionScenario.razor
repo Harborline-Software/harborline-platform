@@ -1,8 +1,12 @@
 <section class="hl-gallery-scene" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@Theme" dir="@Direction">
   <header class="hl-gallery-heading"><h2>@Title</h2><p>@Blurb</p></header>
-  <div class="hl-gallery-stage">@if(ScenarioId=="accordion.empty"){<HarborlineAccordion Items="@(Array.Empty<HarborlineAccordionItem>())" Empty="@EmptyText" />}else if(ScenarioId=="accordion.content"){<HarborlineAccordion Items="ContentItems" Mode="AccordionMode.Multiple" DefaultExpandedValues="ContentExpandedValues" />}else{<HarborlineAccordion Items="Items" Mode="@(ScenarioId == "accordion.states" ? AccordionMode.Multiple : AccordionMode.Single)" DefaultExpandedValues="@(ScenarioId == "accordion.states" ? new[] { "overview", "details" } : new[] { "overview" })" Collapsible="@(ScenarioId != "accordion.states")" />}</div>
+  <div class="hl-gallery-stage">@if(ScenarioId=="accordion.empty"){<HarborlineAccordion ExpandedValuesChanged="LogExpandedValues" Items="@(Array.Empty<HarborlineAccordionItem>())" Empty="@EmptyText" />}else if(ScenarioId=="accordion.content"){<HarborlineAccordion ExpandedValuesChanged="LogExpandedValues" Items="ContentItems" Mode="AccordionMode.Multiple" DefaultExpandedValues="ContentExpandedValues" />}else{<HarborlineAccordion ExpandedValuesChanged="LogExpandedValues" Items="Items" Mode="@(ScenarioId == "accordion.states" ? AccordionMode.Multiple : AccordionMode.Single)" DefaultExpandedValues="@(ScenarioId == "accordion.states" ? new[] { "overview", "details" } : new[] { "overview" })" Collapsible="@(ScenarioId != "accordion.states")" />}</div>
 </section>
 @code {
+    [Parameter] public EventCallback<GalleryActionItems<string>> ExpandedValuesChanged { get; set; }
+    private Task LogExpandedValues(IReadOnlyList<string> values) =>
+        ExpandedValuesChanged.InvokeAsync(new GalleryActionItems<string>(values));
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "accordion.defaults";
   private const string EmptyText = "No sections yet. Add one to see it here.";
   private string Blurb => ScenarioId == "accordion.empty" ? "Handed no items, the group renders the caller-owned empty content instead of an empty bordered box." : "Disclosure state, relationships, and logical layout use one neutral contract.";

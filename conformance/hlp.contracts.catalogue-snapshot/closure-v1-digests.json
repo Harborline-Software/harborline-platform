@@ -1,0 +1,286 @@
+[
+  {
+    "name": "empty",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [],
+    "canonical": "[\"closure-v1\",[]]",
+    "digest": "e494b8e396bf117609feb4f6f3046497e00c8c517adb1555653ec25756e7293c"
+  },
+  {
+    "name": "single",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "shared",
+        "1",
+        "x"
+      ]
+    ],
+    "canonical": "[\"closure-v1\",[[\"ViewDefinition\",\"shared\",\"1\",\"x\"]]]",
+    "digest": "8e2caa871d7c286ed5d23224576eabbe4bc8d433963bee94d9f6a8b1ed91330c"
+  },
+  {
+    "name": "sorted",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "b",
+        "1",
+        "z"
+      ],
+      [
+        "FormDefinition",
+        "a",
+        "2",
+        "x"
+      ],
+      [
+        "FormDefinition",
+        "a",
+        "1",
+        "y"
+      ]
+    ],
+    "canonical": "[\"closure-v1\",[[\"FormDefinition\",\"a\",\"1\",\"y\"],[\"FormDefinition\",\"a\",\"2\",\"x\"],[\"ViewDefinition\",\"b\",\"1\",\"z\"]]]",
+    "digest": "0ace78b63b2f4e98a8644ed6e01804244aacbb9184c0996b26252f5ebc17be5c"
+  },
+  {
+    "name": "utf16",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "￿",
+        "1",
+        "x"
+      ],
+      [
+        "ViewDefinition",
+        "😀",
+        "1",
+        "x"
+      ]
+    ],
+    "canonical": "[\"closure-v1\",[[\"ViewDefinition\",\"😀\",\"1\",\"x\"],[\"ViewDefinition\",\"￿\",\"1\",\"x\"]]]",
+    "digest": "baaebd02ca370af1b7a81c910bf5968ad2514c269a26b1b3e7dafdf0b8d9942a"
+  },
+  {
+    "name": "escaping",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "é<>&+'\u0001\b\t\n\f\r\"\\ ",
+        "1",
+        "x"
+      ]
+    ],
+    "canonical": "[\"closure-v1\",[[\"ViewDefinition\",\"é<>&+'\\u0001\\b\\t\\n\\f\\r\\\"\\\\ \",\"1\",\"x\"]]]",
+    "digest": "d5e2df9a55ff260786583d4eb30a3b58160cde353c6ebad159709beaab9f2a02"
+  },
+  {
+    "name": "duplicate",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "a",
+        "1",
+        "x"
+      ],
+      [
+        "ViewDefinition",
+        "a",
+        "1",
+        "y"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-duplicate-definition"
+  },
+  {
+    "name": "unknown",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "a",
+        "1",
+        "x"
+      ],
+      [
+        "UnknownKind",
+        "b",
+        "1",
+        "y"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-unknown-kind"
+  },
+  {
+    "name": "enum",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "Records",
+        "a",
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-unknown-kind"
+  },
+  {
+    "name": "ordinal",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "16",
+        "a",
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-unknown-kind"
+  },
+  {
+    "name": "unmapped-kind-null",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        null,
+        "unmapped-definition",
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-unknown-kind"
+  },
+  {
+    "name": "null-id",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        null,
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "numeric-id",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        7,
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "blank-version",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "id",
+        "  ",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "blank-digest",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "id",
+        "1",
+        ""
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  },
+  {
+    "name": "feff-id",
+    "kinds": [
+      "ViewDefinition",
+      "FormDefinition"
+    ],
+    "tuples": [
+      [
+        "ViewDefinition",
+        "﻿",
+        "1",
+        "x"
+      ]
+    ],
+    "canonical": "[\"closure-v1\",[[\"ViewDefinition\",\"﻿\",\"1\",\"x\"]]]",
+    "digest": "f8345c03c7face418941a641022156e9644e2e8a655dd910969556f1ec222626"
+  },
+  {
+    "name": "blank-kind-even-if-allowed",
+    "kinds": [
+      " "
+    ],
+    "tuples": [
+      [
+        " ",
+        "id",
+        "1",
+        "x"
+      ]
+    ],
+    "refusal": "catalogue-snapshot-invalid-tuple"
+  }
+]

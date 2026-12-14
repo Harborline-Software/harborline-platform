@@ -9,15 +9,15 @@
       {
         @foreach (var contentLabel in ContentLabels)
         {
-          <GuardFixture Label="@contentLabel" />
+          <GuardFixture OnCommit="OnCommit" OnEvent="OnEvent" Label="@contentLabel" />
         }
       }
       else
       {
-        <GuardFixture Label="@Label" />
+        <GuardFixture OnCommit="OnCommit" OnEvent="OnEvent" Label="@Label" />
         @if (ScenarioId == "guarded-control.covered" || Theme is not null)
         {
-          <GuardFixture Label="@Label" Disabled />
+          <GuardFixture OnCommit="OnCommit" OnEvent="OnEvent" Label="@Label" Disabled />
         }
       }
     </HarborlineLocaleProvider>
@@ -25,6 +25,9 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback OnCommit { get; set; }
+    [Parameter] public EventCallback<GuardFixture.GuardAction> OnEvent { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "guarded-control.covered";
 
   private string Title => Copy.Title;

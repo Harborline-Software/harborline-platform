@@ -1,5 +1,8 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Collapsible } from '@harborline-software/ui-react'
+
+const logOpenChange = action('Collapsible.onOpenChange')
 
 type ScenarioId = 'collapsible.defaults' | 'collapsible.states' | 'collapsible.rtl-theme' | 'collapsible.content'
 
@@ -12,6 +15,7 @@ function CollapsibleScenario({ scenarioId }: { scenarioId: ScenarioId }) {
     <header className="hl-gallery-heading"><h2>{heading}</h2><p>Titled disclosure state and independent header actions use one bounded Harborline contract.</p></header>
     <div className="hl-gallery-stage">
       {scenarioId === 'collapsible.content' ? <Collapsible
+        onOpenChange={logOpenChange}
         defaultOpen
         headerActions={<button className="hl-gallery-button" type="button">{'1,284,905'}</button>}
         subtitle={'Bay 4 <grid C-7> & 8'}
@@ -19,6 +23,7 @@ function CollapsibleScenario({ scenarioId }: { scenarioId: ScenarioId }) {
       >
         <p>{'Ordnance Survey — Niño Ångström'}</p>
       </Collapsible> : <Collapsible
+        onOpenChange={logOpenChange}
         defaultOpen={!states}
         disabled={states}
         headerActions={<button className="hl-gallery-button" type="button">{rtl ? 'تحرير' : 'Edit'}</button>}

@@ -3,31 +3,33 @@
   <div class="hl-gallery-stage hl-gallery-feedback-grid">
     @if (ScenarioId == "check-box.error-state")
     {
-      <HarborlineCheckBox Error="true" Required="true" Label="Accept inspection terms" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Error="true" Required="true" Label="Accept inspection terms" />
     }
     else if (ScenarioId == "check-box.content")
     {
-      <HarborlineCheckBox Label="@("Awaiting third-party structural certification review")" />
-      <HarborlineCheckBox Label="@("1,284,905")" />
-      <HarborlineCheckBox Label="@("Bay 4 <grid C-7> & 8")" />
-      <HarborlineCheckBox Label="@("Ordnance Survey — Niño Ångström")" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="@("Awaiting third-party structural certification review")" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="@("1,284,905")" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="@("Bay 4 <grid C-7> & 8")" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="@("Ordnance Survey — Niño Ångström")" />
     }
     else if (ScenarioId == "check-box.states")
     {
-      <HarborlineCheckBox Label="Unchecked" Checked="CheckBoxState.Unchecked" Size="CheckBoxSize.Small" />
-      <HarborlineCheckBox Label="Checked" Checked="CheckBoxState.Checked" Size="CheckBoxSize.Medium" />
-      <HarborlineCheckBox Label="Mixed" Checked="CheckBoxState.Mixed" Size="CheckBoxSize.Large" />
-      <HarborlineCheckBox Label="Disabled" Checked="CheckBoxState.Checked" Disabled="true" />
-      <HarborlineCheckBox Label="Required with error" Required="true" Error="true" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="Unchecked" Checked="CheckBoxState.Unchecked" Size="CheckBoxSize.Small" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="Checked" Checked="CheckBoxState.Checked" Size="CheckBoxSize.Medium" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="Mixed" Checked="CheckBoxState.Mixed" Size="CheckBoxSize.Large" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="Disabled" Checked="CheckBoxState.Checked" Disabled="true" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="Required with error" Required="true" Error="true" />
     }
     else
     {
-      <HarborlineCheckBox Label="@(ScenarioId == "check-box.rtl-theme" ? "تضمين السجل" : "Include record")" DefaultChecked="true" />
-      <HarborlineCheckBox Label="@(ScenarioId == "check-box.rtl-theme" ? "إرسال إشعار" : "Send notification")" LabelPlacement="CheckBoxLabelPlacement.Before" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="@(ScenarioId == "check-box.rtl-theme" ? "تضمين السجل" : "Include record")" DefaultChecked="true" />
+      <HarborlineCheckBox CheckedChanged="CheckedChanged" Label="@(ScenarioId == "check-box.rtl-theme" ? "إرسال إشعار" : "Send notification")" LabelPlacement="CheckBoxLabelPlacement.Before" />
     }
   </div>
 </section>
 @code {
+    [Parameter] public EventCallback<bool> CheckedChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "check-box.defaults";
   private string Title => ScenarioId == "check-box.error-state" ? "Error state" : ScenarioId == "check-box.states" ? "States and sizes" : ScenarioId == "check-box.rtl-theme" ? "RTL and theme" : ScenarioId == "check-box.content" ? "Content resilience" : "Defaults and labels";
   private string? Theme => ScenarioId == "check-box.rtl-theme" ? "dark" : null;

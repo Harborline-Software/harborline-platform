@@ -23,6 +23,10 @@ else
 }
 </div></section>
 @code{
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    [Parameter] public EventCallback OnSelect { get; set; }
+
   [Parameter,EditorRequired]public string ScenarioId{get;set;}="conversation-list.rows";
   private string? Theme=>ScenarioId=="conversation-list.theme-dark"?"dark":null;
   private string? Direction=>ScenarioId=="conversation-list.locale-ar"?"rtl":null;
@@ -45,11 +49,11 @@ else
   private static RenderFragment Text(string value)=>b=>b.AddContent(0,value);
   private static RenderFragment Svg(string d)=>@<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@d"></path></svg>;
   private RenderFragment List(bool rtl)=>@<HarborlineConversationList>@foreach(var group in Groups(rtl).SkipLast(1)){<HarborlineConversationListGroup @key="group.Heading" Heading="@Text(group.Heading)">@foreach(var row in group.Rows){@Item(row,rtl?Ar:En)}</HarborlineConversationListGroup>}@Settled(rtl?Ar:En,Groups(rtl)[^1].Rows,true)</HarborlineConversationList>;
-  private RenderFragment Settled(Words words,Row[] rows,bool open)=>@<HarborlineConversationListCollapsibleGroup DefaultOpen="open" Heading="@SettledHeading(words,rows.Length)">@foreach(var row in rows){@Item(row,words)}</HarborlineConversationListCollapsibleGroup>;
+  private RenderFragment Settled(Words words,Row[] rows,bool open)=>@<HarborlineConversationListCollapsibleGroup OpenChanged="OpenChanged" DefaultOpen="open" Heading="@SettledHeading(words,rows.Length)">@foreach(var row in rows){@Item(row,words)}</HarborlineConversationListCollapsibleGroup>;
   private static RenderFragment SettledHeading(Words words,int count)=>@<text>@words.Settled<HarborlineBadge Size="BadgeSize.Sm" Rounded="BadgeRounded.Full">@count</HarborlineBadge></text>;
   private static readonly Row PinnedRow=new("north",Place,"North Pier","9:12 AM","You: I will send the photos after the walk.",Unread:3,Pinned:true);
   private static readonly Row Crew=new("crew",Users,"Maintenance crew","Yesterday","R. Okafor: The shift rota is updated.");
   private static readonly Row[] SettledRows=[new("pump-4",Box,"P-04 · Chilled water pump 4","Mon","Replaced the drive belt.",Status:"Settled",State:ConversationState.Settled),new("gate-2",Place,"Gate 2 barrier","Nov 28","Sensor recalibrated.",Status:"Settled",State:ConversationState.Settled)];
-  private RenderFragment Item(Row row,Words words)=>@<HarborlineConversationListItem @key="row.Id" Current="row.Current" State="row.State" OnSelect="@(()=>{})" Actions="@(Action(words.More(row.Title)))"><HarborlineConversationListIcon>@Svg(row.Icon)</HarborlineConversationListIcon><HarborlineConversationListTitle>@row.Title</HarborlineConversationListTitle>@if(row.Pinned){<HarborlineConversationListPinned>@words.Pinned</HarborlineConversationListPinned>}<HarborlineConversationListTime>@row.Time</HarborlineConversationListTime><HarborlineConversationListPreview>@if(row.Status is not null){<HarborlineConversationListStatus>@row.Status</HarborlineConversationListStatus>}@row.Preview</HarborlineConversationListPreview>@if(row.Unread>0){<HarborlineConversationListUnread Count="row.Unread">@words.Unread(row.Unread)</HarborlineConversationListUnread>}</HarborlineConversationListItem>;
+  private RenderFragment Item(Row row,Words words)=>@<HarborlineConversationListItem @key="row.Id" Current="row.Current" State="row.State" OnSelect="() => OnSelect.InvokeAsync()" Actions="@(Action(words.More(row.Title)))"><HarborlineConversationListIcon>@Svg(row.Icon)</HarborlineConversationListIcon><HarborlineConversationListTitle>@row.Title</HarborlineConversationListTitle>@if(row.Pinned){<HarborlineConversationListPinned>@words.Pinned</HarborlineConversationListPinned>}<HarborlineConversationListTime>@row.Time</HarborlineConversationListTime><HarborlineConversationListPreview>@if(row.Status is not null){<HarborlineConversationListStatus>@row.Status</HarborlineConversationListStatus>}@row.Preview</HarborlineConversationListPreview>@if(row.Unread>0){<HarborlineConversationListUnread Count="row.Unread">@words.Unread(row.Unread)</HarborlineConversationListUnread>}</HarborlineConversationListItem>;
   private RenderFragment Action(string label)=>@<HarborlineIconButton AccessibleName="@label" Appearance="IconButtonAppearance.Ghost" Size="IconButtonSize.Small"><Icon>@Svg(More)</Icon></HarborlineIconButton>;
 }

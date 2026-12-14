@@ -35,7 +35,7 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     /// its derivation refuses construction (ADR 0071 decisions 1 and 4). Views refuses an incompatible shape role there
     /// (T-1177). Records joins under T-1198.
     /// </summary>
-    private static readonly DefinitionKind[] DerivationRequired = [DefinitionKind.Views];
+    private static readonly DefinitionKind[] DerivationRequired = [DefinitionKind.Views, DefinitionKind.RecordSets];
 
     /// <summary>
     /// The kinds whose versions are admitted against their published predecessor, declared once. Admitting one through the
@@ -46,6 +46,7 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
 
     private readonly IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> _admissions;
     private readonly IReadOnlyDictionary<DefinitionKind, DefinitionPredecessorAdmission> _predecessors;
+    private readonly IReadOnlyDictionary<DefinitionKind, DefinitionCatalogueAdmission> _catalogueAdmissions;
     private readonly IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation> _derivations;
     private readonly Dictionary<(DefinitionKey Key, string VersionId), DefinitionRevision> _revisions = [];
     private readonly Dictionary<DefinitionKey, List<DefinitionRevision>> _history = [];
@@ -76,9 +77,26 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     /// through exactly one of <paramref name="admissions"/> and <paramref name="predecessors"/>; each derivation's registry
     /// must be admitted through either.
     /// </summary>
+    // Kept as its own overload, not folded into an optional parameter, so binaries compiled against it still bind.
     public InMemoryVersionedDefinitionStore(IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> admissions,
         IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation>? dependencies,
         IReadOnlyDictionary<DefinitionKind, DefinitionPredecessorAdmission>? predecessors)
+        : this(admissions, dependencies, predecessors, null)
+    {
+    }
+
+    /// <summary>
+    /// Creates a store as the three-argument constructor does, plus the registries whose admission reads exact published
+    /// revisions of the same tenant (T-615/trait-definition-store). A registry is admitted through exactly one of
+    /// <paramref name="admissions"/>, <paramref name="predecessors"/> and <paramref name="catalogueAdmissions"/>; a repeat
+    /// or a null one refuses <c>definition.registry_unknown</c> at <c>/catalogueAdmissions</c>, as does a store that admits
+    /// <see cref="DefinitionKind.Traits"/> while <see cref="DefinitionKind.Records"/> sits in <paramref name="admissions"/> or
+    /// <paramref name="predecessors"/>.
+    /// </summary>
+    public InMemoryVersionedDefinitionStore(IReadOnlyDictionary<DefinitionKind, DefinitionAdmission> admissions,
+        IReadOnlyDictionary<DefinitionKind, DefinitionDependencyDerivation>? dependencies,
+        IReadOnlyDictionary<DefinitionKind, DefinitionPredecessorAdmission>? predecessors,
+        IReadOnlyDictionary<DefinitionKind, DefinitionCatalogueAdmission>? catalogueAdmissions)
     {
         ArgumentNullException.ThrowIfNull(admissions);
         // Construction-time validation, before any operation exists to name a stage. Author is the
@@ -87,18 +105,31 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
             throw Refuse("definition.registry_unknown", "/registry", DefinitionAdmissionPhase.Author);
         if (predecessors?.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value is null || admissions.ContainsKey(pair.Key)) == true)
             throw Refuse("definition.registry_unknown", "/predecessors", DefinitionAdmissionPhase.Author);
-        var admitted = admissions.Keys.Concat(predecessors?.Keys ?? []).ToArray();
+        if (catalogueAdmissions?.Any(pair => !Enum.IsDefined(pair.Key) || pair.Value is null || admissions.ContainsKey(pair.Key)
+                || predecessors?.ContainsKey(pair.Key) == true) == true)
+            throw Refuse("definition.registry_unknown", "/catalogueAdmissions", DefinitionAdmissionPhase.Author);
+        var admitted = admissions.Keys.Concat(predecessors?.Keys ?? []).Concat(catalogueAdmissions?.Keys ?? []).ToArray();
         if (dependencies?.Any(pair => !admitted.Contains(pair.Key) || pair.Value is null) == true)
             throw Refuse("definition.registry_unknown", "/dependencies", DefinitionAdmissionPhase.Author);
         // ADR 0071 decisions 1 and 4: a kind whose publish is checked by its derivation cannot be admitted without it.
         if (admitted.Any(kind => DerivationRequired.Contains(kind) && dependencies?.ContainsKey(kind) != true))
             throw Refuse("definition.registry_unknown", "/dependencies", DefinitionAdmissionPhase.Author);
         // ADR 0071 decisions 1 and 5: a kind whose versions compare with their predecessor cannot be admitted without it.
-        if (admissions.Keys.Any(PredecessorRequired.Contains))
+        // Either non-predecessor registry would skip the comparison, so both are checked.
+        if (admissions.Keys.Concat(catalogueAdmissions?.Keys ?? []).Any(PredecessorRequired.Contains))
             throw Refuse("definition.registry_unknown", "/predecessors", DefinitionAdmissionPhase.Author);
+        // records-ck-45 (ADR-0207 decision 6): once the store holds Traits, Records is admitted only through its catalogue
+        // admission, whose publish refuses a cross-package join; a plain or predecessor Records admission would skip that fence.
+        if (admitted.Contains(DefinitionKind.Traits) && admitted.Contains(DefinitionKind.Records)
+            && catalogueAdmissions?.ContainsKey(DefinitionKind.Records) != true)
+            throw Refuse("definition.registry_unknown", "/catalogueAdmissions", DefinitionAdmissionPhase.Author);
+        if (admitted.Contains(DefinitionKind.RecordSets) && catalogueAdmissions?.ContainsKey(DefinitionKind.RecordSets) != true)
+            throw Refuse("definition.registry_unknown", "/catalogueAdmissions", DefinitionAdmissionPhase.Author);
         _admissions = new Dictionary<DefinitionKind, DefinitionAdmission>(admissions);
         _predecessors = new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>(
             predecessors ?? new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>());
+        _catalogueAdmissions = new Dictionary<DefinitionKind, DefinitionCatalogueAdmission>(
+            catalogueAdmissions ?? new Dictionary<DefinitionKind, DefinitionCatalogueAdmission>());
         _derivations = new Dictionary<DefinitionKind, DefinitionDependencyDerivation>(
             dependencies ?? new Dictionary<DefinitionKind, DefinitionDependencyDerivation>());
     }
@@ -340,7 +371,13 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
             .Select(revision => (DefinitionSemanticVersion.Parse(revision.Document.Version), revision));
 
     // The highest published semantic version of a key; the caller holds the gate.
-    private DefinitionRevision? Head(DefinitionKey key) => _revisions.Values
+    private DefinitionRevision? Head(DefinitionKey key) => SelectPublishedHead(_revisions.Values, key);
+
+    /// <summary>Checks a version using the same semantic-version grammar as the store.</summary>
+    public static bool IsValidDefinitionVersion(string? version) => DefinitionSemanticVersion.TryParse(version, out _);
+
+    /// <summary>Selects the semantic-version head used by the store from published revisions.</summary>
+    public static DefinitionRevision? SelectPublishedHead(IEnumerable<DefinitionRevision> revisions, DefinitionKey key) => revisions
         .Where(revision => revision.Document.Key == key && revision.Status == DefinitionStatus.Published)
         .OrderByDescending(revision => DefinitionSemanticVersion.Parse(revision.Document.Version))
         .FirstOrDefault();
@@ -454,7 +491,9 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         catch (ArgumentNullException) { throw Refuse("definition.body_invalid", "/body", phase); }
         var refusals = _predecessors.TryGetValue(document.Key.Kind, out var compare)
             ? compare(document, phase, predecessor)
-            : _admissions[document.Key.Kind](document, phase);
+            : _catalogueAdmissions.TryGetValue(document.Key.Kind, out var catalogue)
+                ? catalogue(document, phase, binding => ResolvePublished(document.Key.Tenant, binding))
+                : _admissions[document.Key.Kind](document, phase);
         if (refusals is null) throw Refuse("definition.admission_invalid", "/body", phase);
         if (refusals.Count > 0) throw new DefinitionRefusalException(phase, refusals);
     }
@@ -466,9 +505,20 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         Require(key.DefinitionId, "definition.id_required", "/definitionId", stage);
     }
 
+    // A catalogue admission's read: one exact published revision of the admitted document's own tenant, never a draft and
+    // never another tenant's. Member code calls it outside the commit lock, so it takes the lock itself.
+    private DefinitionRevision? ResolvePublished(string tenant, DefinitionBinding? binding)
+    {
+        if (binding?.Key is null || !StringComparer.Ordinal.Equals(binding.Key.Tenant, tenant) || binding.VersionId is null)
+            return null;
+        lock (_gate)
+            return _revisions.TryGetValue((binding.Key, binding.VersionId), out var revision)
+                && revision.Status == DefinitionStatus.Published ? revision : null;
+    }
+
     private void ValidateNamespace(string tenant, DefinitionKind kind, DefinitionAdmissionPhase stage)
     {
-        if (!Enum.IsDefined(kind) || !(_admissions.ContainsKey(kind) || _predecessors.ContainsKey(kind)))
+        if (!Enum.IsDefined(kind) || !(_admissions.ContainsKey(kind) || _predecessors.ContainsKey(kind) || _catalogueAdmissions.ContainsKey(kind)))
             throw Refuse("definition.registry_unknown", "/registry", stage);
         Require(tenant, "definition.tenant_required", "/tenant", stage);
     }
