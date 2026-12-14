@@ -174,6 +174,30 @@ describe('Rules authoring React projection', () => {
     expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Refusals')).toHaveTextContent('author: rules.floor.lowered at /safetyFloors/retention')
   })
+  it('rules-auth-8 shows retryable floor failures and ignores stale failures', async () => {
+    const packageContent = { requirementId: 'retention', sealedVersion: 'package-v1', bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1', floor: 3 }] } }
+    const authority = { granted: ['rules:author-floor'] }
+    const authorFloor = vi.fn().mockRejectedValueOnce(new Error('private diagnostic')).mockResolvedValueOnce({ accepted: true })
+    const view = render(<RulesAuthoringEditor {...props()} {...({ packageContent, authority, authorFloor } as object)} />)
+    const input = screen.getByLabelText('Floor for retention')
+    fireEvent.change(input, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Floor authoring failed for retention. Try again.')
+    expect(screen.queryByText('private diagnostic')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Refusals')).not.toBeInTheDocument()
+    expect(input).toHaveValue(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(await screen.findByText('Floor accepted.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    let reject: (error: Error) => void = () => {}
+    const pending = vi.fn(() => new Promise((_resolve, fail) => { reject = fail }))
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ packageContent, authority, authorFloor: pending } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '10' } })
+    await act(async () => reject(new Error('stale diagnostic')))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('stale diagnostic')).not.toBeInTheDocument()
+  })
   it.each([['Number', 'NonNegative', 0], ['Text', 'NotBlank', 1], ['Boolean', 'MustBeTrue', 2]] as const)('rules-auth-17 applies %s preset as an editable catalogue rule', (kind, preset, index) => {
     const expected = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.foundation.rule-authoring/field-presets.json'), 'utf8')).cases[index].source
     const changed = vi.fn()

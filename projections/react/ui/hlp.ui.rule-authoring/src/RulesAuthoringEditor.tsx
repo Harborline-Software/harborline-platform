@@ -199,8 +199,13 @@ function FloorEditor({ content, authority, authorFloor, renderDefinitionLink }: 
     if (!/^-?\d+$/.test(candidate) || !Number.isInteger(value) || value < -2147483648 || value > 2147483647) { setError(`Invalid floor for ${content.requirementId}.`); setResult(undefined); return }
     setError(''); setResult(undefined)
     const snapshot = JSON.stringify(content)
-    const response = await authorFloor({ requirementId: content.requirementId, packageVersion: content.sealedVersion, candidate: value })
-    if (version === sequence.current && snapshot === JSON.stringify(current.current.content) && current.current.authority.granted.includes('rules:author-floor')) setResult(response)
+    const isCurrent = () => version === sequence.current && snapshot === JSON.stringify(current.current.content) && current.current.authority.granted.includes('rules:author-floor')
+    try {
+      const response = await authorFloor({ requirementId: content.requirementId, packageVersion: content.sealedVersion, candidate: value })
+      if (isCurrent()) setResult(response)
+    } catch {
+      if (isCurrent()) setError(`Floor authoring failed for ${content.requirementId}. Try again.`)
+    }
   }
   return <fieldset><legend>Safety floor</legend><label>Floor for {content.requirementId}<input aria-label={`Floor for ${content.requirementId}`} type="number" step="1" value={candidate} onChange={event => { sequence.current++; setCandidate(event.currentTarget.value); setResult(undefined) }} /></label><Button type="button" onClick={() => void submitFloor()}>Set floor for {content.requirementId}</Button>{error && <p role="alert">{error}</p>}{result?.accepted && !result.refusal && <p role="status">Floor accepted.</p>}{result?.refusal && <ul className="hl-rules-authoring__refusals" aria-label="Refusals" data-stage={result.refusal.stage}>{result.refusal.refusals.map((item, index) => <li key={index} data-code={item.code} data-pointer={item.pointer} data-target={item.target}>{`${result.refusal!.stage}: ${item.code} at ${item.pointer}`}{item.target !== undefined && renderDefinitionLink && <> {renderDefinitionLink(item.target)}</>}</li>)}</ul>}</fieldset>
 }

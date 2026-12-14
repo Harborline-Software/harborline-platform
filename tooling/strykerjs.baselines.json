@@ -559,15 +559,15 @@
       "measured": "2026-10-14, Mac validation lane, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 7 workers"
     },
     "projections/react/ui/hlp.ui.rule-authoring": {
-      "baseline": 65,
-      "break": 65,
-      "score": 65.77,
-      "tested": 1171,
+      "baseline": 57,
+      "break": 57,
+      "score": 57.83,
+      "tested": 623,
       "observed": [
-        65.77
+        57.83
       ],
-      "report": "conformance/hlp.ui.rule-authoring/strykerjs-baseline-report.json.gz",
-      "measured": "2026-12-12, Node 24, MacBook, full rule-authoring package, two workers; single pre-commit run of source and tests later committed in 4eeebc0c. Paired full nightlies and flip review required by T-724 ruling 98 remain outstanding."
+      "report": "C:/hl-ab/wt-strykerjs/platform-reports/hlp.ui.rule-authoring/mutation.json",
+      "measured": "2026-09-26, winbox, every mutable file (--all), StrykerJS 10.0.0 vitest-runner, 15 workers, sequential"
     },
     "projections/react/ui/hlp.ui.scheduler": {
       "baseline": 41,

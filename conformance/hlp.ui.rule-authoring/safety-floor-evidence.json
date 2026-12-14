@@ -897,7 +897,7 @@
         "Survived": 308,
         "Timeout": 3
       },
-      "floorMutants": [
+      "editorRegionMutants": [
         {
           "line": 177,
           "status": "NoCoverage",
@@ -2357,9 +2357,9 @@
   "fixRound2": {
     "testedBase": "4ee1a40d4dce39bc6843024289d36ef9d000f4b3",
     "source": "projections/blazor/ui/hlp.ui.rule-authoring/HarborlineRulesAuthoringEditor.razor",
-    "sourceSha256": "701ed4085ad84f4e913c37ad5b46550ee57b369b0cdbd0962ce05e4c8541cc28",
+    "sourceSha256": "0b92294b37306433dd1c65a024cc492f5da511815025ccb7a68e258e92d8fca1",
     "test": "projections/blazor/ui/hlp.ui.rule-authoring.tests/RulesAuthoringTests.cs",
-    "testSha256": "1a24ad3a8a4d89e3ad7bedefd401adfb7f7b83e98a4f65adead28cffb3e0d723",
+    "testSha256": "c1ec170f373b68b3798e1cabd6dad09600d88f692d4f8903978e8212eb093809",
     "testName": "SafetyFloorEquivalentPackageRetainsPendingRefusal",
     "oracle": "Literal author stage and rules.floor.lowered at /safetyFloors/retention; a new equal package is supplied by the test.",
     "blazorPassed": 53,
@@ -2370,8 +2370,45 @@
       "killingTest": "SafetyFloorEquivalentPackageRetainsPendingRefusal",
       "sourceRestored": true
     },
-    "mutantRedLogSha256": "30cdab1e36328b161e38a05f775dd95023c82c4f9136ff4d720fe0b5d6c87eeb",
-    "restoredGreenLogSha256": "96673c3194081a539c257d807ca2e425a9828a557bf62438f8cd4d3430964e23",
-    "note": "Focused fix-round checks and direct mutation only; prior full Stryker scores belong to the previous tested tree."
+    "mutantRedLogSha256": "2562a9814bad6417438a245da6ca8ba7fd89fbde715af1cef7be61bbb200e9c8",
+    "restoredGreenLogSha256": "8b8fdd250c6fcafdd250f96b84064f0685772ae0083b2e733d2db57fa90e04a4",
+    "note": "Identity-fence mutation was rerun on the combined final source and test tree; the initial pre-fix red is retained separately. Prior full Stryker scores describe earlier source and tests.",
+    "finalChecks": {
+      "sourceAndTestSha256": {
+        "projections/blazor/ui/hlp.ui.rule-authoring/HarborlineRulesAuthoringEditor.razor": "0b92294b37306433dd1c65a024cc492f5da511815025ccb7a68e258e92d8fca1",
+        "projections/blazor/ui/hlp.ui.rule-authoring.tests/RulesAuthoringTests.cs": "c1ec170f373b68b3798e1cabd6dad09600d88f692d4f8903978e8212eb093809",
+        "projections/react/ui/hlp.ui.rule-authoring/src/RulesAuthoringEditor.tsx": "42d980173822d93011cb140678376c69745787531a25ef812c26602992b5aa18",
+        "projections/react/ui/hlp.ui.rule-authoring/src/RulesAuthoringEditor.test.tsx": "22a83d0e0e99ae2f2d808fafa6f4bf3b60dec991b624ad4c6e6c3fd2dcb56c8a"
+      },
+      "reactPassed": 51,
+      "blazorPassed": 54,
+      "sharedReportedResultsPassed": 8,
+      "telemetryArchitecturePassed": 1,
+      "typecheckPassed": true,
+      "oracle": "Literal author stage, rules.floor.lowered, /safetyFloors/retention, and Floor authoring failed for retention. Try again.",
+      "reactRedLogSha256": "3a7f25193dbf8aa376a79a8ec1a8b32698512650c6c366f0374a9997192a3633",
+      "blazorRedLogSha256": "d76c7e31bb426a9d04906001d0e5a843f84859827b316904af7f817f72f9606a",
+      "faultMutations": [
+        {
+          "mutation": "react-suppress-error",
+          "killingTest": "rules-auth-8 shows retryable floor failures and ignores stale failures"
+        },
+        {
+          "mutation": "react-stale-error",
+          "killingTest": "rules-auth-8 shows retryable floor failures and ignores stale failures"
+        },
+        {
+          "mutation": "blazor-suppress-error",
+          "killingTest": "SafetyFloorFaultIsRetryableAndStaleFaultIgnored"
+        },
+        {
+          "mutation": "blazor-stale-error",
+          "killingTest": "SafetyFloorFaultIsRetryableAndStaleFaultIgnored"
+        }
+      ],
+      "baseline": "Main baseline and break restored to 57; the 65.77 single-run report remains historical evidence, not a paired floor.",
+      "mutationList": "fixRound1.strykerJs.editorRegionMutants includes the surrounding editor region, not only floor code.",
+      "scope": "Focused checks and direct mutation proofs; prior full Stryker scores are historical."
+    }
   }
 }
