@@ -17,7 +17,7 @@ public sealed class TelemetryKeeperTests
         await full.AppendAsync(Refusal(T0));
         await full.AppendAsync(Refusal(T0.AddSeconds(1)));
         var gated = new GatedStore(full);
-        var keeper = new TelemetryKeeper(gated, Options(budget: 2 * RefusalSize));
+        var keeper = new TelemetryKeeper(gated, Options(budget: 2 * RefusalSize), TimeProvider.System);
 
         var accepted = await Task.Run(() => keeper.Keep(Refusal(T0.AddSeconds(2)))).WaitAsync(Patience);
         await gated.Entered.Task.WaitAsync(Patience);
@@ -43,7 +43,7 @@ public sealed class TelemetryKeeperTests
     public async Task A_store_that_fails_has_its_sample_dropped_and_counted_and_the_next_sample_is_kept(FailingStore.Mode mode)
     {
         var inner = new InMemoryTelemetryStore(Options());
-        var keeper = new TelemetryKeeper(new FailingStore(inner, mode), Options());
+        var keeper = new TelemetryKeeper(new FailingStore(inner, mode), Options(), TimeProvider.System);
 
         Assert.True(keeper.Keep(Refusal(T0, value: 1)));
         Assert.True(keeper.Keep(Refusal(T0.AddSeconds(1), value: 2)));
@@ -57,7 +57,7 @@ public sealed class TelemetryKeeperTests
     public async Task Every_failure_counts_once()
     {
         var inner = new InMemoryTelemetryStore(Options());
-        var keeper = new TelemetryKeeper(new FailingStore(inner, FailingStore.Mode.ThrowsAsynchronously, failures: 3), Options());
+        var keeper = new TelemetryKeeper(new FailingStore(inner, FailingStore.Mode.ThrowsAsynchronously, failures: 3), Options(), TimeProvider.System);
 
         for (var n = 0; n < 5; n++) Assert.True(keeper.Keep(Refusal(T0.AddSeconds(n), value: n)));
         await keeper.DisposeAsync().AsTask().WaitAsync(Patience);
@@ -71,7 +71,7 @@ public sealed class TelemetryKeeperTests
     {
         var inner = new InMemoryTelemetryStore(Options());
         var gated = new GatedStore(inner);
-        var keeper = new TelemetryKeeper(gated, Options());
+        var keeper = new TelemetryKeeper(gated, Options(), TimeProvider.System);
 
         var accepted = await Task.Run(() => keeper.Keep(Refusal(T0))).WaitAsync(Patience);
         await gated.Entered.Task.WaitAsync(Patience);
@@ -93,7 +93,7 @@ public sealed class TelemetryKeeperTests
     {
         var inner = new InMemoryTelemetryStore(Options());
         var gated = new GatedStore(inner);
-        var keeper = new TelemetryKeeper(gated, Options(handOffCapacity: 1));
+        var keeper = new TelemetryKeeper(gated, Options(handOffCapacity: 1), TimeProvider.System);
 
         Assert.True(keeper.Keep(Refusal(T0, value: 1)));
         await gated.Entered.Task.WaitAsync(Patience);
@@ -113,7 +113,7 @@ public sealed class TelemetryKeeperTests
     public async Task A_write_after_the_keeper_is_disposed_is_dropped_and_counted()
     {
         var inner = new InMemoryTelemetryStore(Options());
-        var keeper = new TelemetryKeeper(inner, Options());
+        var keeper = new TelemetryKeeper(inner, Options(), TimeProvider.System);
         await keeper.DisposeAsync();
 
         Assert.False(keeper.Keep(Refusal(T0)));
@@ -128,7 +128,7 @@ public sealed class TelemetryKeeperTests
         const int Writers = 4;
         const int PerWriter = 2_000;
         var inner = new InMemoryTelemetryStore(Options(budget: 1_000 * RefusalSize));
-        var keeper = new TelemetryKeeper(inner, Options(budget: 1_000 * RefusalSize, handOffCapacity: 64));
+        var keeper = new TelemetryKeeper(inner, Options(budget: 1_000 * RefusalSize, handOffCapacity: 64), TimeProvider.System);
 
         await Task.WhenAll(Enumerable.Range(0, Writers).Select(writer => Task.Run(() =>
         {
@@ -225,7 +225,7 @@ public sealed class TelemetryKeeperTests
         var inner = new InMemoryTelemetryStore(Options());
         await inner.AppendAsync(Refusal(now.AddDays(-8), value: 1));
         await inner.AppendAsync(Refusal(now.AddDays(-1), value: 2));
-        var keeper = new TelemetryKeeper(inner, Options(retention: TimeSpan.FromDays(7)));
+        var keeper = new TelemetryKeeper(inner, Options(retention: TimeSpan.FromDays(7)), TimeProvider.System);
 
         Assert.Equal([2.0], (await keeper.ReadAsync("refusals", "tenant-a", now.AddDays(-30), now.AddDays(1))).Select(sample => sample.Value));
         Assert.Equal(1, await keeper.PruneAsync());
@@ -248,7 +248,7 @@ public sealed class TelemetryKeeperTests
     [Fact]
     public async Task A_null_sample_is_refused()
     {
-        await using var keeper = new TelemetryKeeper(new InMemoryTelemetryStore(Options()), Options());
+        await using var keeper = new TelemetryKeeper(new InMemoryTelemetryStore(Options()), Options(), TimeProvider.System);
         Assert.Throws<ArgumentNullException>(() => keeper.Keep(null!));
         Assert.Equal(0, keeper.DroppedSamples);
     }

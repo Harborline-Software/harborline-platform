@@ -23,7 +23,7 @@ public sealed class TelemetryKeepingOptionsTests
     [Fact]
     public void A_keeper_without_a_retention_fails_at_startup_naming_the_retention()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions { StorageBudgetBytes = 4096 }));
+        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions { StorageBudgetBytes = 4096 }, TimeProvider.System));
         Assert.Contains("Retention", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("StorageBudgetBytes", error.Message, StringComparison.Ordinal);
     }
@@ -31,7 +31,7 @@ public sealed class TelemetryKeepingOptionsTests
     [Fact]
     public void A_keeper_without_a_storage_budget_fails_at_startup_naming_the_budget()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions { Retention = TimeSpan.FromDays(15) }));
+        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions { Retention = TimeSpan.FromDays(15) }, TimeProvider.System));
         Assert.Contains("StorageBudgetBytes", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Retention", error.Message, StringComparison.Ordinal);
     }
@@ -39,7 +39,7 @@ public sealed class TelemetryKeepingOptionsTests
     [Fact]
     public void A_keeper_with_neither_names_both()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions()));
+        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, new TelemetryKeepingOptions(), TimeProvider.System));
         Assert.Contains("Retention", error.Message, StringComparison.Ordinal);
         Assert.Contains("StorageBudgetBytes", error.Message, StringComparison.Ordinal);
 
@@ -58,7 +58,7 @@ public sealed class TelemetryKeepingOptionsTests
     public void A_value_that_is_not_positive_is_refused_by_name(long retentionTicks, long budget, int capacity, string named)
     {
         var options = new TelemetryKeepingOptions { Retention = TimeSpan.FromTicks(retentionTicks), StorageBudgetBytes = budget, HandOffCapacity = capacity };
-        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, options));
+        var error = Assert.Throws<InvalidOperationException>(() => new TelemetryKeeper(Store, options, TimeProvider.System));
         Assert.Contains(named, error.Message, StringComparison.Ordinal);
     }
 
@@ -67,7 +67,7 @@ public sealed class TelemetryKeepingOptionsTests
     {
         var options = new TelemetryKeepingOptions { Retention = TimeSpan.FromTicks(1), StorageBudgetBytes = 1, HandOffCapacity = 1 };
         options.Validate();
-        await using var keeper = new TelemetryKeeper(Store, options);
+        await using var keeper = new TelemetryKeeper(Store, options, TimeProvider.System);
         Assert.Equal(0, keeper.DroppedSamples);
     }
 
@@ -79,9 +79,10 @@ public sealed class TelemetryKeepingOptionsTests
     }
 
     [Fact]
-    public void A_keeper_needs_a_store_and_options()
+    public void A_keeper_needs_a_store_options_and_a_clock()
     {
-        Assert.Throws<ArgumentNullException>(() => new TelemetryKeeper(null!, Options()));
-        Assert.Throws<ArgumentNullException>(() => new TelemetryKeeper(Store, null!));
+        Assert.Throws<ArgumentNullException>(() => new TelemetryKeeper(null!, Options(), TimeProvider.System));
+        Assert.Throws<ArgumentNullException>(() => new TelemetryKeeper(Store, null!, TimeProvider.System));
+        Assert.Throws<ArgumentNullException>(() => new TelemetryKeeper(Store, Options(), null!));
     }
 }

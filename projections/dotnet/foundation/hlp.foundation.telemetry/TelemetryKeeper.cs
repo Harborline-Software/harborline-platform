@@ -22,15 +22,16 @@ public sealed class TelemetryKeeper : IAsyncDisposable
     /// <summary>Starts a keeper over <paramref name="store"/>. Fails at once when <paramref name="options"/> do not validate.</summary>
     /// <param name="store">The telemetry channel's own store.</param>
     /// <param name="options">The host-supplied bounds; see <see cref="TelemetryKeepingOptions.Validate"/>.</param>
-    /// <param name="timeProvider">The clock retention is measured from; the system clock when omitted.</param>
-    public TelemetryKeeper(ITelemetryStore store, TelemetryKeepingOptions options, TimeProvider? timeProvider = null)
+    /// <param name="timeProvider">The clock retention is measured from, supplied by the host.</param>
+    public TelemetryKeeper(ITelemetryStore store, TelemetryKeepingOptions options, TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(timeProvider);
         options.Validate();
         _store = store;
         _retention = options.Retention!.Value;
-        _clock = timeProvider ?? TimeProvider.System;
+        _clock = timeProvider;
         _handOff = Channel.CreateBounded<TelemetrySample>(new BoundedChannelOptions(options.HandOffCapacity)
         {
             SingleReader = true,
