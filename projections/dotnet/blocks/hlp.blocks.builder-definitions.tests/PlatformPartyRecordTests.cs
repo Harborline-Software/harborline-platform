@@ -264,9 +264,11 @@ public sealed class PlatformPartyRecordTests
     [Trait("Holds", "T-1339")]
     public async Task T1339_a_reference_to_another_tenants_Party_is_refused()
     {
-        // Items 8 and 9: the Party exists only in tenant-b, written there by tenant-b's authorized host.
+        // Items 8 and 9: the Party exists only in tenant-b, written there by tenant-b's authorized host after the signed
+        // pack was installed on both tenants.
         using var world = await PartyWorld.Create();
         await world.PublishPartyAsync(TenantB);
+        Assert.Equal([Tenant, TenantB], world.InstalledTenants);
         var elsewhere = await world.ProvisionAsync("host-b", "party-7", TenantB);
         Assert.True(elsewhere.Committed, $"{elsewhere.Refusal}");
         var before = world.Bytes();
@@ -289,6 +291,7 @@ public sealed class PlatformPartyRecordTests
     {
         // Item 10 (records-ck-10): the holder's field targets platform.party.
         using var world = await PartyWorld.Create();
+        Assert.Equal([Tenant], world.InstalledTenants);
         Assert.True((await world.ProvisionAsync("host-a", "party-9")).Committed);
         var asset = await world.Writer().CreateAsync(new(Tenant, "author"),
             new("eam.asset-class", "asset-9", new() { ["asset_tag"] = "A-9" }));
@@ -608,7 +611,8 @@ public sealed class PlatformPartyRecordTests
         {
             var world = new PartyWorld { Gate = new GrantGate(grants ?? DefaultGrants) };
             var party = PlatformPackageSeed.PartyRecordType(Tenant, "1.0.0", "eam.equipment");
-            await world.PublishAsync(partyRole is null ? party : party with { CreationGate = RecordCreationGate.Role, CreationRoleId = partyRole });
+            await world.InstallAndPublishPartyAsync(Tenant,
+                partyRole is null ? party : party with { CreationGate = RecordCreationGate.Role, CreationRoleId = partyRole });
             await world.PublishAsync(RoleGatedAssetClass("1.0.0"));
             await world.PublishAsync(new(Tenant, "eam", "Party Holder", "1.0.0",
                 [new("party", "Party", Reference: new(PartyType, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block))],
@@ -617,17 +621,55 @@ public sealed class PlatformPartyRecordTests
             return world;
         }
 
-        public async Task PublishAsync(NewRecordType type)
+        /// <summary>The tenants whose node installed the signed platform pack before any Party row was written there.</summary>
+        public List<string> InstalledTenants { get; } = [];
+
+        public async Task<string> PublishAsync(NewRecordType type)
         {
             var draft = await Host.Records.CreateDraftAsync(type, "draft-" + type.Tenant + "-" + type.Name);
             await Host.Records.PublishAsync(type.Tenant, draft.RecordTypeId, type.Version, 1, "publish-" + type.Tenant + "-" + draft.RecordTypeId);
+            return draft.RecordTypeId;
         }
 
         public async Task PublishPartyAsync(string tenant)
         {
             await Host.Classes.CreateDraftAsync(new(tenant, "eam", "Equipment", "1.0.0", new(1, 0), "eam-core"), "equipment-" + tenant);
             await Host.Classes.PublishAsync(tenant, "eam.equipment", "1.0.0", 1, "equipment-publish-" + tenant);
-            await PublishAsync(PlatformPackageSeed.PartyRecordType(tenant, "1.0.0", "eam.equipment"));
+            await InstallAndPublishPartyAsync(tenant, PlatformPackageSeed.PartyRecordType(tenant, "1.0.0", "eam.equipment"));
+        }
+
+        // Item 9 (Question 60): Party rows are written only after the signed platform pack is installed on the tenant's
+        // node. The checked-in pack's stamped digest is the seed's export, the node replays it, the install receipt it
+        // writes parses with its own digest and reports the published digest, and the Party type published here is the
+        // one the installed ck-2 member names, admitted by the Records install gate.
+        private async Task InstallAndPublishPartyAsync(string tenant, NewRecordType party)
+        {
+            var signed = PlatformPackageSeed.LoadCheckedInExport();
+            Assert.True(PlatformPackageExporter.Verify(PlatformPackageSeed.Manifest, signed));
+            var node = new InstalledPlatformCatalogue(tenant, "t1339-install-" + tenant);
+            var replay = await PlatformPackageReplayer.ReplayAsync(PlatformPackageSeed.Manifest, node);
+            Assert.True(replay.Succeeded, $"{replay.RefusalCode} {replay.ItemId}");
+            var published = PublishedArtifact.FromExport(signed);
+            var (receipt, refusal) = InstallReceiptDocument.Parse(await InstallReceiptWriter.WriteAsync(published, node));
+            Assert.Null(refusal);
+            Assert.Equal(published.Digest, Assert.Single(receipt!.Installed).Digest);
+            var ck2 = PlatformPackageSeed.Manifest.Items.Single(item => item.Id == "platform-package-ck-2");
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(ck2.Content.Payload.Span)),
+                Assert.Single(receipt.Records, record => record.Id == "platform-package-ck-2").Digest);
+            using var payload = JsonDocument.Parse(ck2.Content.Payload);
+            var installedType = payload.RootElement.GetProperty("members").EnumerateArray()
+                .Single(member => member.GetProperty("id").GetString() == "platform.definition-type.party")
+                .GetProperty("recordTypeId").GetString()!;
+            Assert.Equal(PartyType, installedType);
+
+            Assert.Equal(installedType, await PublishAsync(party));
+            var publication = await Host.Records.ResolvePublishedSchemaAsync(tenant, installedType);
+            var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication!.Revision.Document.BodyJson));
+            var admitted = await Host.Records.AdmitInstallAsync(tenant, new(installedType, "1.0.0",
+                PlatformPackageContent.PresentJson(RecordTypeDefinitionJson.SerializeCanonical(document))),
+                new([new(DefinitionKind.Records, installedType)], []));
+            Assert.Empty(admitted.Refusals);
+            InstalledTenants.Add(tenant);
         }
 
         public async Task<RecordTypeDocument> PublishedAsync(string type)
