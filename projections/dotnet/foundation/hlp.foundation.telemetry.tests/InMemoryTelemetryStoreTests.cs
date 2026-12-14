@@ -10,6 +10,18 @@ public sealed class InMemoryTelemetryStoreContractTests : TelemetryStoreContract
 }
 
 /// <summary>
+/// The contract with a fill budget an adapter may choose: 90,000 fixture samples of 59 bytes each ("refusals" 8,
+/// "tenant-a" 8, "stage" 5, "submit" 6, "code" 4, "rule.refused" 12, plus 16). The fill tests store one sample a second
+/// from the first, so this fill runs past the 86,400 seconds of one day.
+/// </summary>
+public sealed class InMemoryTelemetryStoreLargeFillContractTests : TelemetryStoreContractTests
+{
+    protected override long FillTestBudgetBytes => 90_000 * 59;
+
+    protected override ITelemetryStore CreateStore(TelemetryKeepingOptions options) => new InMemoryTelemetryStore(options);
+}
+
+/// <summary>
 /// The in-memory store's own byte accounting. Expected sizes are literals worked from the size rule its documentation
 /// states: the UTF-8 bytes of the signal, the tenant id and every attribute key and value, plus 16 bytes for the value
 /// and the timestamp.

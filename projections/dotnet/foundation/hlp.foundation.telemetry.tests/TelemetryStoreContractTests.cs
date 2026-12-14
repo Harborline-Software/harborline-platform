@@ -129,10 +129,12 @@ public abstract class TelemetryStoreContractTests
         var store = Create(FillTestBudgetBytes);
         var stored = 0;
         while (stored < 100_000 && await store.AppendAsync(Sample(T0.AddSeconds(stored))) == TelemetryAppendResult.Stored) stored++;
-        Assert.Equal(TelemetryAppendResult.Full, await store.AppendAsync(Sample(T0.AddDays(1))));
+        // Every stored sample is older than the cutoff, however many the adapter's budget let in.
+        var cutoff = T0.AddSeconds(stored);
+        Assert.Equal(TelemetryAppendResult.Full, await store.AppendAsync(Sample(cutoff)));
 
-        Assert.Equal(stored, await store.PruneAsync(T0.AddDays(1)));
-        Assert.Equal(TelemetryAppendResult.Stored, await store.AppendAsync(Sample(T0.AddDays(1), value: 7)));
-        Assert.Equal(7, Assert.Single(await store.ReadAsync("refusals", "tenant-a", T0, T0.AddDays(2))).Value);
+        Assert.Equal(stored, await store.PruneAsync(cutoff));
+        Assert.Equal(TelemetryAppendResult.Stored, await store.AppendAsync(Sample(cutoff, value: 7)));
+        Assert.Equal(7, Assert.Single(await store.ReadAsync("refusals", "tenant-a", T0, cutoff.AddSeconds(1))).Value);
     }
 }
