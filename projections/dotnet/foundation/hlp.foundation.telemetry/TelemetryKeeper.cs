@@ -64,9 +64,7 @@ public sealed class TelemetryKeeper : IAsyncDisposable
         var windowStart = since > cutoff ? since : cutoff;
         var samples = await _store.ReadAsync(signal, tenantId, windowStart, until, cancellationToken).ConfigureAwait(false);
         var completionCutoff = Cutoff();
-        return completionCutoff > windowStart
-            ? samples.Where(sample => sample.Timestamp >= completionCutoff).ToArray()
-            : samples;
+        return samples.Where(sample => sample.Timestamp >= completionCutoff).ToArray();
     }
 
     /// <summary>Removes every sample older than the retention window and returns how many were removed.</summary>

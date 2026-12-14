@@ -187,6 +187,19 @@ public sealed class TelemetryKeeperTests
     }
 
     [Fact]
+    public async Task A_read_asks_the_store_only_from_the_retention_cutoff()
+    {
+        var recording = new WindowRecordingStore(new InMemoryTelemetryStore(Options()));
+        await using var keeper = new TelemetryKeeper(recording, Options(retention: TimeSpan.FromDays(7)), new TestClock(T0));
+
+        await keeper.ReadAsync("refusals", "tenant-a", T0.AddDays(-30), T0);
+        await keeper.ReadAsync("refusals", "tenant-a", T0.AddDays(-2), T0);
+
+        // An expired sample is never asked for, so an adapter need not scan what the next prune removes.
+        Assert.Equal([(T0.AddDays(-7), T0), (T0.AddDays(-2), T0)], recording.Reads);
+    }
+
+    [Fact]
     public async Task A_prune_removes_what_the_retention_window_has_passed_and_counts_it()
     {
         var clock = new TestClock(T0);
