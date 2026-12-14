@@ -14,7 +14,7 @@
     "projections/blazor/ui/hlp.ui.radio-group/HarborlineRadioGroup.razor": "ccc160b335e524515f43b0450b07c008aa7d3fb6919f03f77d236febf768c0a3",
     "projections/react/ui/hlp.ui.radio-group/src/RadioGroup.tsx": "38ba5b82cf70b59dd9323e052bfb6048ca9ff2541c5db79f058637b01653ee14",
     "projections/react/ui/hlp.ui.radio-group/src/__tests__/RadioGroup.conformance.test.tsx": "6c9c60267d766cb65a129eae2a427b1c3e5cf512b29de6d6ace2f8ef7a14833d",
-    "projections/react/ui/hlp.ui.radio-group/src/__tests__/RadioGroup.native.test.tsx": "0c7f8e2993b837ef165771a42a5d2d9490622fc9e3b829f031caa9763769408f",
+    "projections/react/ui/hlp.ui.radio-group/src/__tests__/RadioGroup.native.test.tsx": "b721e9073e10f6e68f3fdb09db7b097c58f9b4881fe6eba9c3ea3817c4804cc6",
     "projections/react/ui/hlp.ui.radio-group/src/__tests__/fixtures.ts": "84029ce4ffdbb796214c761ce6dc3c975294450d32ad568652d1307d253c40ab",
     "projections/react/ui/hlp.ui.radio-group/src/index.ts": "906860c129a2ede955248961e697796b5c2b4cb011fe9732d35c876a4a2984af",
     "projections/react/ui/hlp.ui.radio-group/src/test-setup.ts": "977afde26bba6a51325908cd7713cbfdc87d18f06b78b237c8f364c44864b7de",
