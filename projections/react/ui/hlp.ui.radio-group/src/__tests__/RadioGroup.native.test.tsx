@@ -60,6 +60,19 @@ describe('RadioGroup React projection', () => {
     expect(onReselect).not.toHaveBeenCalled()
   })
 
+  it('does not change or reselect a selected disabled option', async () => {
+    const onChange = vi.fn()
+    const onReselect = vi.fn()
+    const disabledOptions = options.map(option => option.value === 'annual' ? { ...option, disabled: true } : option)
+    render(<RadioGroup aria-label="Billing" name="billing" onChange={onChange} onReselect={onReselect} options={disabledOptions} value="annual" />)
+    const annual = screen.getByRole('radio', { name: 'Annual' })
+    expect(annual).toBeChecked()
+    expect(annual).toBeDisabled()
+    await userEvent.setup().click(annual)
+    expect(onChange).not.toHaveBeenCalled()
+    expect(onReselect).not.toHaveBeenCalled()
+  })
+
   it('associates labels and descriptions with unique option IDs', () => {
     render(<><RadioGroup aria-label="First" name="billing" onChange={vi.fn()} options={options} value="" />
       <RadioGroup aria-label="Second" name="billing" onChange={vi.fn()} options={options} value="" /></>)
