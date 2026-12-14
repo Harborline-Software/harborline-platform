@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '../../hlp.ui.button/node_modules/@testing-library/user-event/dist/esm/index.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -18,6 +18,186 @@ const contracts = [{ site: 'rule', returnContract: 'typed value', executionTimeC
 const props = (overrides: Partial<React.ComponentProps<typeof RulesAuthoringEditor>> = {}) => ({ value: emptyRulesDraft(), expressionContracts: contracts, previewKind: 'real' as const, onChange: vi.fn(), onOperation: vi.fn(), ...overrides })
 
 describe('Rules authoring React projection', () => {
+  it('rules-auth-8 raises a sealed floor and renders the producer refusal for a lowering', async () => {
+    const packageContent = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.ui.rule-authoring/safety-floor.json'), 'utf8')) as { requirementId: string; sealedVersion: string; bindings: { retention: { requirementId: string; packageVersion: string; floor: number }[] } }
+    const authorFloor = vi.fn(async (request: { candidate: number }) => request.candidate < 3 ? { accepted: false, refusal: { stage: 'author', refusals: [{ code: 'rules.floor.lowered', pointer: '/safetyFloors/retention' }] } } : { accepted: true })
+    const floorProps = { authority: { granted: ['rules:author-floor'] } }
+    const view = render(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent, authorFloor } as object)} />)
+    const input = screen.getByLabelText('Floor for retention')
+    expect(input).toHaveValue(3)
+    expect(input).toHaveAttribute('aria-label', 'Floor for retention')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(authorFloor).toHaveBeenCalledWith(expect.objectContaining({ requirementId: 'retention', packageVersion: 'package-v1', candidate: 5 }))
+    expect(await screen.findByText('Floor accepted.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '2' } })
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(authorFloor).toHaveBeenLastCalledWith(expect.objectContaining({ requirementId: 'retention', packageVersion: 'package-v1', candidate: 2 }))
+    expect(await screen.findByText('author: rules.floor.lowered at /safetyFloors/retention')).toBeInTheDocument()
+    for (const bindings of [{}, { retention: [packageContent.bindings.retention[0], packageContent.bindings.retention[0]] }, { retention: [{ requirementId: 'retention', packageVersion: 'other-version', floor: 3 }] }, { retention: [{ requirementId: 'other', packageVersion: 'package-v1', floor: 3 }] }]) {
+      authorFloor.mockClear()
+      view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings }, authorFloor } as object)} />)
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('retention')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    const missingVersion = { ...packageContent, sealedVersion: null, bindings: { retention: [{ requirementId: 'retention', packageVersion: null, floor: 3 }] } }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: missingVersion, authorFloor } as object)} />)
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+    authorFloor.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    expect(authorFloor).not.toHaveBeenCalled()
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1' }] } }, authorFloor } as object)} />)
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    expect(authorFloor).not.toHaveBeenCalled()
+    for (const floor of [3.5, 2147483648]) {
+      view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1', floor }] } }, authorFloor } as object)} />)
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('retention')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent, authorFloor } as object)} />)
+    for (const value of ['', '1.5', '1e2', '-2147483649', '2147483648']) {
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(screen.getByRole('alert')).toHaveTextContent('retention')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(authorFloor).toHaveBeenLastCalledWith(expect.objectContaining({ candidate: 10 }))
+    expect(await screen.findByText('Floor accepted.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    for (const boundary of [-2147483648, 2147483647]) {
+      fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: String(boundary) } })
+      fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+      expect(authorFloor).toHaveBeenLastCalledWith(expect.objectContaining({ candidate: boundary }))
+      await act(async () => {})
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    }
+    authorFloor.mockClear()
+    for (const invalid of [{ ...packageContent, sealedVersion: '', bindings: { retention: [{ requirementId: 'retention', packageVersion: '', floor: 3 }] } }, { ...packageContent, requirementId: '', bindings: { '': [{ requirementId: '', packageVersion: 'package-v1', floor: 3 }] } }, { ...packageContent, sealedVersion: undefined }, { ...packageContent, bindings: undefined }, { ...packageContent, bindings: null }, { ...packageContent, requirementId: '' }, { ...packageContent, requirementId: undefined }]) {
+      view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: invalid, authorFloor } as object)} />)
+      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '5' } })
+      fireEvent.click(screen.getByRole('button', { name: /Set floor for/ }))
+      expect(screen.getByRole('alert')).toHaveTextContent('binding unavailable')
+      expect(authorFloor).not.toHaveBeenCalled()
+    }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent } as object)} />)
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ packageContent, authorFloor } as object)} />)
+    expect(screen.queryByLabelText('Floor for retention')).not.toBeInTheDocument()
+    const mutableBindings = { retention: [...packageContent.bindings.retention] }
+    view.rerender(<RulesAuthoringEditor {...props(floorProps)} {...({ packageContent: { ...packageContent, bindings: mutableBindings }, authorFloor } as object)} />)
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(await screen.findByText('Floor accepted.')).toBeInTheDocument()
+    mutableBindings.retention.length = 0
+    authorFloor.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('retention')
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    expect(authorFloor).not.toHaveBeenCalled()
+    view.rerender(<RulesAuthoringEditor {...props({ authority: { granted: ['rules:author'] } })} {...({ packageContent, authorFloor } as object)} />)
+    expect(screen.queryByLabelText('Floor for retention')).not.toBeInTheDocument()
+  })
+  it('rules-auth-8 renders target links and rejects stale floor responses', async () => {
+    const content = { requirementId: 'retention', sealedVersion: 'package-v1', bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1', floor: 3 }] } }
+    const authority = { granted: ['rules:author-floor'] }
+    const target = 'requirement:retention'
+    const link = vi.fn(() => <a href="#definition">definition link</a>)
+    const authorFloor = vi.fn(async () => ({ accepted: false, refusal: { stage: 'author', refusals: [{ code: 'rules.floor.lowered', pointer: '/safetyFloors/retention', target }] } }))
+    const base = { packageContent: content, authority, authorFloor, renderDefinitionLink: link }
+    const withoutTarget = vi.fn(async () => ({ accepted: false, refusal: { stage: 'author', refusals: [{ code: 'rules.floor.lowered', pointer: '/safetyFloors/retention' }] } }))
+    const view = render(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: withoutTarget } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    await screen.findByText('author: rules.floor.lowered at /safetyFloors/retention')
+    expect(link).not.toHaveBeenCalled()
+    view.rerender(<RulesAuthoringEditor {...props()} {...(base as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    const list = await screen.findByLabelText('Refusals')
+    expect(list).toHaveAttribute('data-stage', 'author')
+    expect(list).toHaveTextContent('author: rules.floor.lowered at /safetyFloors/retention')
+    expect(screen.getByText('definition link')).toBeInTheDocument()
+    expect(link).toHaveBeenCalledWith(target)
+    let resolve: (value: { accepted: boolean }) => void = () => {}
+    const pending = vi.fn(() => new Promise<{ accepted: boolean }>(done => { resolve = done }))
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(screen.queryByLabelText('Refusals')).not.toBeInTheDocument()
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending, authority: { granted: [] } } as object)} />)
+    await act(async () => resolve({ accepted: true }))
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending } as object)} />)
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    const mutableContent = { ...content, bindings: { retention: [{ ...content.bindings.retention[0] }] } }
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending, packageContent: mutableContent } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    mutableContent.bindings.retention[0].floor = 4
+    await act(async () => resolve({ accepted: true }))
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending } as object)} />)
+    const mutableGrant = { granted: ['rules:author-floor'] }
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending, authority: mutableGrant } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    mutableGrant.granted.length = 0
+    await act(async () => resolve({ accepted: true }))
+    mutableGrant.granted.push('rules:author-floor')
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending, authority: mutableGrant } as object)} />)
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '10' } })
+    await act(async () => resolve({ accepted: true }))
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: pending, packageContent: { ...content, sealedVersion: 'package-v2' } } as object)} />)
+    await act(async () => resolve({ accepted: true }))
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    view.unmount()
+    const completions: Array<(value: { accepted: boolean; refusal?: RulesRefusalEnvelope }) => void> = []
+    const ordered = vi.fn(() => new Promise<{ accepted: boolean; refusal?: RulesRefusalEnvelope }>(done => { completions.push(done) }))
+    render(<RulesAuthoringEditor {...props()} {...({ ...base, authorFloor: ordered } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    await act(async () => completions[1]({ accepted: false, refusal: { stage: 'author', refusals: [{ code: 'rules.floor.lowered', pointer: '/safetyFloors/retention' }] } }))
+    await act(async () => completions[0]({ accepted: true }))
+    expect(screen.queryByText('Floor accepted.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Refusals')).toHaveTextContent('author: rules.floor.lowered at /safetyFloors/retention')
+  })
+  it('rules-auth-8 shows retryable floor failures and ignores stale failures', async () => {
+    const packageContent = { requirementId: 'retention', sealedVersion: 'package-v1', bindings: { retention: [{ requirementId: 'retention', packageVersion: 'package-v1', floor: 3 }] } }
+    const authority = { granted: ['rules:author-floor'] }
+    const authorFloor = vi.fn().mockRejectedValueOnce(new Error('private diagnostic')).mockResolvedValueOnce({ accepted: true })
+    const view = render(<RulesAuthoringEditor {...props()} {...({ packageContent, authority, authorFloor } as object)} />)
+    const input = screen.getByLabelText('Floor for retention')
+    fireEvent.change(input, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Floor authoring failed for retention. Try again.')
+    expect(screen.queryByText('private diagnostic')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Refusals')).not.toBeInTheDocument()
+    expect(input).toHaveValue(5)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    expect(await screen.findByText('Floor accepted.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    let reject: (error: Error) => void = () => {}
+    const pending = vi.fn(() => new Promise((_resolve, fail) => { reject = fail }))
+    view.rerender(<RulesAuthoringEditor {...props()} {...({ packageContent, authority, authorFloor: pending } as object)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Set floor for retention' }))
+    fireEvent.change(screen.getByLabelText('Floor for retention'), { target: { value: '10' } })
+    await act(async () => reject(new Error('stale diagnostic')))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('stale diagnostic')).not.toBeInTheDocument()
+  })
   it.each([['Number', 'NonNegative', 0], ['Text', 'NotBlank', 1], ['Boolean', 'MustBeTrue', 2]] as const)('rules-auth-17 applies %s preset as an editable catalogue rule', (kind, preset, index) => {
     const expected = JSON.parse(readFileSync(resolve(process.cwd(), '../../../../conformance/hlp.foundation.rule-authoring/field-presets.json'), 'utf8')).cases[index].source
     const changed = vi.fn()
