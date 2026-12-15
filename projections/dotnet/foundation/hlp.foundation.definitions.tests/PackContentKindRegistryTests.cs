@@ -63,17 +63,48 @@ public sealed class PackContentKindRegistryTests
             shipped.Order(StringComparer.Ordinal),
             PackContentKindRegistry.Kinds.Where(kind => kind.Status == PackContentKindStatus.Shipped).Select(kind => kind.Name).Order(StringComparer.Ordinal));
         Assert.Equal(
-            ["AssistanceDefinition"],
+            ["AssistanceDefinition", "RecordSetDefinition"],
             PackContentKindRegistry.Kinds.Where(kind => kind.Status == PackContentKindStatus.Reserved).Select(kind => kind.Name));
     }
 
     [Fact]
-    public void Released_navigation_takes_the_next_free_value_after_every_other_kind()
+    public void Released_navigation_took_the_next_free_value_after_every_kind_allocated_before_it()
     {
+        // Owner ruling 2026-09-29: 21 was the next free value then, so 0 through 21 are contiguous. A kind allocated
+        // later (RecordSetDefinition 22, ADR-0214 decision 6) does not move it.
         var navigation = PackContentKindRegistry.Kind("ReleasedNavigationDefinition");
         Assert.Equal(new PackContentKindEntry("ReleasedNavigationDefinition", 21, "Navigation", PackContentKindStatus.Shipped), navigation);
-        Assert.Equal(PackContentKindRegistry.Kinds.Where(kind => kind != navigation).Max(kind => kind.Value) + 1, navigation.Value);
+        Assert.Equal(Enumerable.Range(0, 22), PackContentKindRegistry.Kinds.Where(kind => kind.Value <= 21).Select(kind => kind.Value));
         Assert.Equal(new PackContentKindEntry("AssistanceDefinition", 20, "Other", PackContentKindStatus.Reserved), PackContentKindRegistry.Kind("AssistanceDefinition"));
+    }
+
+    [Fact(DisplayName = "T-486/record-set-content-kind ADR-0214 decision 6 views-ck-1: RecordSetDefinition is 22 under Views and Reserved, alone at its value")]
+    [Trait("Holds", "views-ck-1")]
+    public void T486_record_set_content_kind_ADR0214_decision6_views_ck_1_RecordSetDefinition_is_22_under_Views_and_reserved()
+    {
+        // Oracle, literal: ADR-0214 decision 6 (owner ruling 2026-12-07, question 40) names RecordSetDefinition, Views and
+        // 22; the slice derives Reserved until the kind can travel. Views is pillar 9 (api PackPillar.Views).
+        Assert.Equal(new PackContentKindEntry("RecordSetDefinition", 22, "Views", PackContentKindStatus.Reserved),
+            Assert.Single(PackContentKindRegistry.Kinds, kind => kind.Value == 22));
+        Assert.Equal(new PackPillarEntry("Views", 9), PackContentKindRegistry.PillarOf("RecordSetDefinition"));
+        Assert.Equal(["ViewDefinition", "RecordSetDefinition"],
+            PackContentKindRegistry.Kinds.Where(kind => kind.Pillar == "Views").Select(kind => kind.Name));
+
+        // The checked-in export the api consumes carries the row as the last kind, spelled as a literal here.
+        Assert.EndsWith(
+            "    {\n      \"name\": \"RecordSetDefinition\",\n      \"value\": 22,\n      \"pillar\": \"Views\",\n      \"status\": \"reserved\"\n    }\n  ]\n}\n",
+            Encoding.UTF8.GetString(PackContentKindRegistry.LoadCheckedInExport()), StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "T-486/record-set-content-kind ADR-0213 decision 5: the registry resolves the closure-v1 name RecordSetDefinition to its row")]
+    [Trait("Holds", "T-486/record-set-content-kind")]
+    public void T486_record_set_content_kind_ADR0213_decision5_the_name_RecordSetDefinition_resolves_to_its_row()
+    {
+        // Oracle, literal: ADR-0213 decision 5 makes the registry name the closure-v1 spelling; the row is ADR-0214 decision 6's.
+        Assert.Equal(new PackContentKindEntry("RecordSetDefinition", 22, "Views", PackContentKindStatus.Reserved),
+            PackContentKindRegistry.Kind("RecordSetDefinition"));
+        Assert.Throws<KeyNotFoundException>(() => PackContentKindRegistry.Kind("RecordSet"));
+        Assert.Throws<KeyNotFoundException>(() => PackContentKindRegistry.Kind("recordsetdefinition"));
     }
 
     [Fact]
@@ -96,6 +127,7 @@ public sealed class PackContentKindRegistryTests
         Assert.All(kinds, kind => Assert.Equal(kind.Pillar, PackContentKindRegistry.PillarOf(kind.Name).Name));
         Assert.Equal(new PackPillarEntry("Booking", 13), PackContentKindRegistry.PillarOf("Bookable"));
         Assert.Equal(new PackPillarEntry("Navigation", 3), PackContentKindRegistry.PillarOf("ReleasedNavigationDefinition"));
+        Assert.Equal(new PackPillarEntry("Views", 9), PackContentKindRegistry.PillarOf("RecordSetDefinition"));
     }
 
     [Fact]

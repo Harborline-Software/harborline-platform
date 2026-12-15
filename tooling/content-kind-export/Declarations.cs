@@ -51,6 +51,12 @@ Content kind 21, shipped in <c>PackContentKindRegistry</c>: the next free value 
             new("Primitive", "Views", true, """
 <summary>The Views primitive bucket.</summary>
 """),
+            new("RecordSetContentKind", "RecordSetDefinition", false, """
+<summary>
+Content kind 22, <c>RecordSetDefinition</c>: the kind a record set travels as, Views' second (ADR-0214 decision 6).
+Reserved in <c>PackContentKindRegistry</c> until it can travel.
+</summary>
+"""),
         ]),
         new("projections/dotnet/blocks/hlp.blocks.reports/Definitions/ReportPackIdentity.g.cs", "Harborline.Blocks.Reports.Definitions", "ReportPackIdentity",
         [
