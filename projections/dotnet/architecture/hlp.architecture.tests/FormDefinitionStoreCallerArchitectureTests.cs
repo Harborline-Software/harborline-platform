@@ -389,6 +389,40 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         }
     }
 
+    [Fact]
+    public void ProjectScanSeparatesMetadataAndRefusesUnmodelledBuildInputs()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "t1187-fence-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            void Write(string name, string body) => File.WriteAllText(Path.Combine(root, name), $"<Project>{body}</Project>");
+            Write("Forms.csproj", "");
+            Write("Loader.csproj", "<ItemGroup><ProjectReference Include='Writer.csproj' /></ItemGroup>");
+            Write("Writer.csproj", "<ItemGroup><ProjectReference Include='Forms.csproj' />"
+                + "<None Include='notes.txt'><IsTestProject>true</IsTestProject><AssemblyName>Other</AssemblyName></None></ItemGroup>");
+            Write("Writer.csproj.user", "");
+            Write("Other.fsproj", "");
+            Write("Build.rsp", "");
+            Write("Inputs.csproj", "<PropertyGroup><CompilerResponseFile>args</CompilerResponseFile>"
+                + "<AdditionalLibPaths>lib</AdditionalLibPaths><_TargetFrameworkDirectories>dir</_TargetFrameworkDirectories></PropertyGroup>"
+                + "<ItemGroup><AddModules Include='extra.netmodule' /><DesignTimeFacadeDirectoryRoots Include='lib' />"
+                + "<Reference Include='System.Xml' /><None Include='../absent.dll' /><Content Include='a.dll;b.dll' /></ItemGroup>"
+                + "<Target Name='T'><Task><Output ItemName=' AddModules ' TaskParameter='Items' /></Task></Target>");
+            var scan = ScanProjects(root, "Forms.csproj", "Loader.csproj", new Dictionary<string, string>());
+            Assert.Contains(("Writer.csproj", "Writer"), scan.Production);
+            foreach (var prefix in new[] { "Writer.csproj.user:", "Other.fsproj:", "Build.rsp:", "Inputs.csproj: CompilerResponseFile",
+                "Inputs.csproj: AdditionalLibPaths", "Inputs.csproj: _TargetFrameworkDirectories", "Inputs.csproj: AddModules",
+                "Inputs.csproj: DesignTimeFacadeDirectoryRoots", "Inputs.csproj: Output AddModules",
+                "Inputs.csproj: None ../absent.dll", "Inputs.csproj: Content a.dll;b.dll" })
+                Assert.Contains(scan.Problems, problem => problem.StartsWith(prefix, StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact(DisplayName = "T-1187 store fence: project discovery places every assembly reference by the file or name it resolves to, and refuses any value, item, metadata or property bearing on references, names or test classification that it cannot read positively")]
     public void ProjectScanRefusesWhatItCannotPlace()
     {
@@ -434,6 +468,8 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             Assert.NotEqual(pinned, typeof(Assert).Assembly.GetName().Name);
             Write("Directory.Packages.props", $"<Project><ItemGroup><PackageVersion Include=\"{pinned}\" Version=\"1.0.0\" /></ItemGroup></Project>");
             Binary("fixtures/Acme.Pinned.dll", "Acme.Pinned", typeof(FactAttribute));
+            var unpinned = typeof(Assert).Assembly.GetName().Name;
+            Write("Unrelated.props", $"<Project><ItemGroup><PackageVersion Include=\"{unpinned}\" Version=\"1.0.0\" /></ItemGroup></Project>");
             Binary("fixtures/Acme.Unpinned.dll", "Acme.Unpinned", typeof(Assert));
 
             // An assembly reference, by path or by name with a HintPath or without, is placed by the file's own metadata or by a
@@ -896,7 +932,13 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         Assert.True(File.Exists(forms), $"store fence could not find the Forms project at {forms}");
 
         var problems = new List<string>();
-        var projects = MsBuildFiles(root, "*.csproj").ToDictionary(project => project, project => XDocument.Load(project), StringComparer.Ordinal);
+        var inputs = MsBuildFiles(root, "*").Where(file =>
+            file.EndsWith("proj", StringComparison.OrdinalIgnoreCase) && Path.GetExtension(file).Length > 0
+            || file.EndsWith(".user", StringComparison.OrdinalIgnoreCase)
+            || file.EndsWith(".rsp", StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (var file in inputs.Where(file => !file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)))
+            problems.Add($"{Relative(file)}: unsupported project, user import or response file");
+        var projects = inputs.Where(file => file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)).ToDictionary(project => project, project => XDocument.Load(project), StringComparer.Ordinal);
         var names = projects.ToDictionary(entry => entry.Key,
             entry => Property(entry.Value, "AssemblyName") ?? Path.GetFileNameWithoutExtension(entry.Key), StringComparer.Ordinal);
         var packageIds = projects.ToDictionary(entry => entry.Key, entry => Property(entry.Value, "PackageId") ?? names[entry.Key],
@@ -1104,6 +1146,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             {
                 "AllowedReferenceAssemblyFileExtensions", "TargetFrameworkDirectory", "TargetFrameworkRootPath", "TargetFrameworkFallbackSearchPaths",
                 "TargetPlatformWinMDLocation", "WinFXAssemblyDirectory", "AdditionalExplicitAssemblyReferences",
+                "AdditionalLibPaths", "CompilerResponseFile", "_TargetFrameworkDirectories", "DesignTimeFacadeDirectoryRoots", "AddModules",
             }.Contains(property, StringComparer.OrdinalIgnoreCase);
 
         // The properties that name the build, classify a test project or set a reference from a task are read only when literal
@@ -1134,12 +1177,12 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                         problems.Add(subject + " changes where MSBuild looks for an assembly reference, or adds one by name, so the store fence "
                             + "cannot place what a reference resolves to");
                 }
-                else if (ElementIs(element.Parent, "ItemGroup") && ElementIs(element, "DesignTimeFacadeDirectories"))
-                    problems.Add($"{Relative(file)}: {name} {AttributeOf(element, "Include")?.Value.Trim()} adds a framework directory MSBuild searches "
+                else if (ElementIs(element.Parent, "ItemGroup") && ElementIs(element, "DesignTimeFacadeDirectories", "AddModules", "DesignTimeFacadeDirectoryRoots"))
+                    problems.Add($"{Relative(file)}: {name} {AttributeOf(element, "Include")?.Value.Trim()} adds a compiler input or framework directory MSBuild searches "
                         + "for an assembly reference, so the store fence cannot place what a reference resolves to");
                 else if (ElementIs(element, "Output"))
                 {
-                    var target = AttributeOf(element, "ItemName")?.Value ?? AttributeOf(element, "PropertyName")?.Value ?? string.Empty;
+                    var target = (AttributeOf(element, "ItemName")?.Value ?? AttributeOf(element, "PropertyName")?.Value ?? string.Empty).Trim();
                     if (target.Contains("Reference", StringComparison.OrdinalIgnoreCase)
                         || new[] { "IsTestProject", "AssemblyName", "PackageId", "None", "Content", "DesignTimeFacadeDirectories" }
                             .Contains(target, StringComparer.OrdinalIgnoreCase)
@@ -1264,8 +1307,10 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
         // The non-Harborline packages the repository pins by a literal PackageVersion; a third-party package is trusted here as a
         // package reference is, since only a Harborline package could carry the store.
-        var pinned = new HashSet<string>(projects.Keys.Concat(shared)
-            .SelectMany(file => Document(file)?.Descendants().Where(element => ElementIs(element, "PackageVersion")) ?? [])
+        var pinned = new HashSet<string>(shared.Where(file => file == Full("Directory.Packages.props"))
+            .SelectMany(file => Document(file)?.Descendants().Where(element => ElementIs(element, "PackageVersion")
+                && ElementIs(element.Parent, "ItemGroup") && !Conditional(element)
+                && Literal(AttributeOf(element, "Version")?.Value.Trim() ?? string.Empty)) ?? [])
             .Select(element => AttributeOf(element, "Include")?.Value.Trim() ?? string.Empty)
             .Where(id => Literal(id) && Plain(id)), StringComparer.OrdinalIgnoreCase);
 
@@ -1292,13 +1337,19 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
                     && ElementIs(element, "Content", "None")) ?? [])
                 {
                     var subject = $"{Relative(file)}: {item.Name.LocalName} {AttributeOf(item, "Include")?.Value.Trim()}";
-                    foreach (var entry in Entries(AttributeOf(item, "Include")?.Value))
+                    var include = AttributeOf(item, "Include")?.Value;
+                    if (include?.Contains(';') == true)
+                    {
+                        problems.Add(subject + " is a list of candidate files the store fence cannot place");
+                        continue;
+                    }
+                    foreach (var entry in Entries(include))
                     {
                         var extension = Path.GetExtension(entry);
                         if (!Expanded(entry) && extension.Length > 0 && extension.IndexOfAny(['*', '?']) < 0 && !AssemblyFile(entry)) continue;
                         var full = Literal(entry) ? Path.GetFullPath(Path.Combine(directory, entry.Replace('\\', '/'))) : null;
                         var reason = full is null ? " is expanded, listed or a wildcard"
-                            : File.Exists(full) && !InRepository(full) ? " names a file outside the repository"
+                            : !InRepository(full) ? " names a file outside the repository"
                             : null;
                         if (reason is not null)
                             problems.Add(subject + reason + $" and could name an assembly file MSBuild offers the assembly references of {Relative(project)}, "
@@ -1369,15 +1420,15 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         static bool Conditional(XElement element) => element.AncestorsAndSelf().Any(ancestor =>
             AttributeOf(ancestor, "Condition") is not null || ElementIs(ancestor, "Choose", "Target"));
         static bool IsTrue(XElement element) => string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase);
-        static bool NamesTestSdk(XElement element, string attribute, StringComparer comparer) => ElementIs(element, "PackageReference")
+        static bool NamesTestSdk(XElement element, string attribute, StringComparer comparer) => ElementIs(element.Parent, "ItemGroup") && ElementIs(element, "PackageReference")
             && Entries(AttributeOf(element, attribute)?.Value).Contains("Microsoft.NET.Test.Sdk", comparer);
         bool IsTestProject(string project)
         {
             var marked = projects[project].Descendants().Any(element => !Conditional(element)
-                && (NamesTestSdk(element, "Include", StringComparer.Ordinal) || (ElementIs(element, "IsTestProject") && IsTrue(element))));
+                && (NamesTestSdk(element, "Include", StringComparer.Ordinal) || (ElementIs(element.Parent, "PropertyGroup") && ElementIs(element, "IsTestProject") && IsTrue(element))));
             if (!marked) return false;
             return !Reads(project).SelectMany(file => Document(file)?.Descendants() ?? []).Any(element =>
-                (ElementIs(element, "IsTestProject") && !IsTrue(element))
+                (ElementIs(element.Parent, "PropertyGroup") && ElementIs(element, "IsTestProject") && !IsTrue(element))
                 || NamesTestSdk(element, "Remove", StringComparer.OrdinalIgnoreCase));
         }
 
@@ -1432,7 +1483,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
     }
 
     private static string? Property(XDocument document, string name)
-        => document.Descendants().Where(element => ElementIs(element, name)).Select(element => element.Value.Trim()).LastOrDefault();
+        => document.Descendants().Where(element => ElementIs(element.Parent, "PropertyGroup") && ElementIs(element, name)).Select(element => element.Value.Trim()).LastOrDefault();
 
     // MSBuild compares element, item type, metadata and property names, and attribute names, without regard to case.
     private static bool ElementIs(XElement? element, params string[] names)
