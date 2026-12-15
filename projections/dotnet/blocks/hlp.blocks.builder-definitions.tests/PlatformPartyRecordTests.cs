@@ -633,6 +633,114 @@ public sealed class PlatformPartyRecordTests
         }
     }
 
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_provisioned_row_records_the_provisioning_act_in_its_audit_and_its_authority_snapshot()
+    {
+        // Item 15 (Question 72: T-1339's dedicated provisioning action): the persisted trace of a provisioning write names
+        // the dedicated act in both the audit payload and the stored authority snapshot; an ordinary create names records:write.
+        // Oracle: the act literals, the audit payload's "act" member (D6) and the snapshot grammar's act step, whose facts
+        // carry "act:<act>" (DES-0004 authority_snapshot).
+        using var world = await PartyWorld.Create();
+        Assert.True((await world.ProvisionAsync("host-a", "party-30")).Committed);
+        Assert.True((await world.Writer().CreateAsync(new(Tenant, "author"),
+            new("eam.asset-class", "asset-30", new() { ["asset_tag"] = "A-30" }))).Committed);
+
+        var entries = JsonNode.Parse(world.Bytes())!["Entries"]!.AsArray();
+        Assert.Equal(2, entries.Count);
+        foreach (var (entry, act) in new[] { (entries[0]!, "records:provision-identity"), (entries[1]!, "records:write") })
+        {
+            var audit = entry["Audit"]!;
+            var payload = JsonNode.Parse(Convert.FromBase64String((string)audit["Payload"]!))!;
+            Assert.Equal(act, (string?)payload["act"]);
+            var snapshot = JsonNode.Parse(Convert.FromBase64String((string)audit["AuthoritySnapshot"]!))!;
+            var actStep = snapshot["steps"]!.AsArray()[0]!;
+            Assert.Equal("act", (string?)actStep["stage"]);
+            Assert.Contains("act:" + act, actStep["facts"]!.AsArray().Select(fact => (string?)fact));
+        }
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_the_gate_decision_comes_back_whenever_the_write_persisted_none()
+    {
+        // ADR-0219 decision 10: the gate authorizes every attempt, replays included. A replay, a collision, a refusal after
+        // the gate and a denial persist nothing, so the outcome's Decision is their only trace; a commit persists the decision
+        // as its audit's authority snapshot, so the outcome carries none. Oracle: the RecordWriteOutcome.Decision contract
+        // (RW-1), unchanged from the merge base f14689d, and the act literal.
+        using var world = await PartyWorld.Create();
+        var asset = await world.Writer().CreateAsync(new(Tenant, "author"),
+            new("eam.asset-class", "asset-40", new() { ["asset_tag"] = "A-40" }));
+        Assert.True(asset.Committed);
+
+        var committed = await world.ProvisionAsync("host-a", "party-40");
+        var replay = await world.ProvisionAsync("host-b", "party-40", operation: "replay-40");
+        var collision = await world.ProvisionAsync("host-a", asset.Receipt!.RecordId, operation: "collide-40");
+        var notAdmitted = await world.Writer().ProvisionHostIdentityAsync(new(Tenant, "host-a"),
+            new(PartyType, "foreign-40", []), TenantB, People, "party-41");
+        var denied = await world.ProvisionAsync("host-x", "party-42", operation: "denied-42");
+
+        Assert.True(committed.Committed);
+        Assert.Null(committed.Decision);
+        Assert.True(replay.Replayed);
+        Assert.False(collision.Committed);
+        Assert.False(notAdmitted.Committed);
+        Assert.False(denied.Committed);
+        foreach (var (outcome, principal, id, allowed) in new[]
+        {
+            (replay, "host-b", "party-40", true),
+            (collision, "host-a", asset.Receipt.RecordId, true),
+            (notAdmitted, "host-a", "party-41", true),
+            (denied, "host-x", "party-42", false),
+        })
+        {
+            var decision = Assert.IsType<AuthorizationDecisionEvidence>(outcome.Decision);
+            Assert.Equal(("records:provision-identity", principal, Tenant, id, allowed),
+                (decision.Operation, decision.Principal, decision.Tenant, decision.RecordId, decision.Allowed));
+        }
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_legacy_row_that_names_an_identity_source_gains_no_binding()
+    {
+        // Question 69: only a binding persisted on first write lets a replay settle. A format-1 journal predates bindings, so
+        // an identity source written into one of its rows is ignored on load, and provisioning that id collides. Oracle: the
+        // ticket's item 20 (a row with no stored binding collides) and the format-1 grammar (no Tag, Binding or
+        // PublicationVersionId), converted here from a journal the store wrote, as FileJournalRecordWriteStoreTests does.
+        using var world = await PartyWorld.Create();
+        const string id = "party-legacy";
+        var store = world.Store();
+        await using (var transaction = await store.BeginAsync())
+        {
+            await transaction.StageOperationAsync(new(id, new RecordWriteOperationKey(Tenant, "legacy", "legacy-op").IdempotencyKey, "intent"));
+            await transaction.StageRecordAsync(new RecordWriteRow(Tenant, id, PartyType, "1.0.0", new string('a', 64),
+                new SchemaId("schema:fixture"), "legacy", "legacy-op", null, "records-write-intent/1", "intent", "{}"u8.ToArray(),
+                new DateTimeOffset(2030, 1, 2, 3, 4, 5, TimeSpan.Zero)) { PublicationVersionId = "1.0.0" });
+            await transaction.StageAuditAsync(new("audit-legacy", "legacy", new DateTimeOffset(2030, 1, 2, 3, 4, 5, TimeSpan.Zero), "{}"u8.ToArray()));
+            Assert.Equal(RecordWriteCommitDisposition.Created, (await transaction.CommitAsync()).Disposition);
+        }
+        var journal = JsonNode.Parse(world.Bytes())!.AsObject();
+        journal["Format"] = "records-write-file-journal/1";
+        journal.Remove("LegacyEntryCount");
+        foreach (var entry in journal["Entries"]!.AsArray())
+        {
+            entry!.AsObject().Remove("Tag");
+            entry.AsObject().Remove("Binding");
+            entry["Row"]!.AsObject().Remove("PublicationVersionId");
+            entry["Row"]!["HostIdentitySource"] = People;
+        }
+        world.Write(Encoding.UTF8.GetBytes(journal.ToJsonString()));
+        var before = world.Bytes();
+
+        Assert.Null((await world.Store().FindAsync(Tenant, id))!.HostIdentitySource);
+        var outcome = await world.ProvisionAsync("host-a", id);
+
+        Assert.False(outcome.Replayed);
+        Assert.Equal(Collision, outcome.Refusal!.Code);
+        Assert.Equal(before, world.Bytes());
+    }
+
     private static string? Source(AccessRequest request)
         => request.Record.Fields.TryGetValue("identity_source", out var named) ? named?.GetValue<string>() : null;
 
@@ -806,6 +914,8 @@ public sealed class PlatformPartyRecordTests
         }
 
         public byte[] Bytes() => File.Exists(PathName) ? File.ReadAllBytes(PathName) : [];
+
+        public void Write(byte[] bytes) => File.WriteAllBytes(PathName, bytes);
 
         public Task<RecordWriteOutcome> ProvisionAsync(string host, string id, string tenant = Tenant, JsonObject? body = null,
             string operation = "provision")

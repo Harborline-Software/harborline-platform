@@ -128,11 +128,102 @@ public sealed class RecordWriteOperationTests
             Assert.Equal(("records.reference.target_unresolved", "/party"), (outcome.Refusal!.Code, Assert.Single(outcome.Refusal.Pointers)));
     }
 
+    [Theory]
+    [Trait("Holds", "T-1339")]
+    [InlineData("created, another record's receipt", true)]
+    [InlineData("replayed disposition", false)]
+    public async Task T1339_a_host_commit_that_does_not_create_exactly_the_provisioned_row_is_refused(string _, bool created)
+    {
+        // ADR-0219 decision 2: a provisioning write keeps the authoritative id, so a host commit that reports anything but
+        // the creation of that id is not a provisioning outcome. Oracle: the RecordWriteOutcome contract at the merge base
+        // f14689d (records.write.receipt_unsupported; Decision null only after a Created commit).
+        var (writer, port) = await T1339WriterAsync(null, row => created
+            ? new(RecordWriteCommitDisposition.Created, new("someone-else", row.OperationId, row.RecordTypeId, row.Version,
+                row.DefinitionDigest, row.Schema, row.RecordedAt))
+            : new(RecordWriteCommitDisposition.Replayed, new(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
+                row.DefinitionDigest, row.Schema, row.RecordedAt)));
+
+        var outcome = await writer.ProvisionHostIdentityAsync(new(Tenant, "host-a"), new("platform.party", "provision-1", []),
+            Tenant, "People", "party-1");
+
+        Assert.False(outcome.Committed);
+        Assert.False(outcome.Replayed);
+        Assert.Equal(("commit", "records.write.receipt_unsupported"), (outcome.Refusal!.Stage, outcome.Refusal.Code));
+        Assert.Equal(created, outcome.Decision is null);
+        Assert.Equal(1, port.Commits);
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_joined_create_cannot_take_the_operation_origin_a_provisioning_write_uses()
+    {
+        // A joined create's operation key must never be one a provisioning write can hold, or the two would settle against
+        // each other's receipts (records-run-3: one operation identity, one outcome). This pins the reservation of the
+        // provisioning origin as the engine spells it; the prefix is the implementation's, not a record's.
+        var (writer, port) = await T1339WriterAsync(null);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => writer.CreateJoinedAsync(new(Tenant, "host-a"),
+            new("eam.party-holder", "provision-1", []), new T1339NeverParticipant(),
+            "host-provisioning:" + RecordWriteOperationKey.Framed("party-1")).AsTask());
+        Assert.Empty(port.Lookups);
+        Assert.Equal(0, port.Commits);
+    }
+
+    [Theory]
+    [Trait("Holds", "T-1339")]
+    [InlineData("null scope")]
+    [InlineData("null request")]
+    [InlineData("null body")]
+    [InlineData("blank tenant")]
+    [InlineData("blank actor")]
+    [InlineData("blank record type")]
+    [InlineData("blank source tenant")]
+    [InlineData("blank identity source")]
+    [InlineData("blank authoritative id")]
+    public async Task T1339_a_malformed_provisioning_call_is_an_argument_error_before_the_gate_or_the_store(string malformed)
+    {
+        // A malformed host call is a programming error, reported as one before any authorization or store access, as for
+        // every public write entry point. Oracle: the .NET argument-validation contract (ArgumentException and its subtypes).
+        var gate = new T1339AllowingGate();
+        var (writer, port) = await T1339WriterAsync(null, gate: gate);
+        RecordWriteScope scope = malformed switch
+        {
+            "null scope" => null!,
+            "blank tenant" => new(" ", "host-a"),
+            "blank actor" => new(Tenant, " "),
+            _ => new(Tenant, "host-a"),
+        };
+        RecordCreateRequest request = malformed switch
+        {
+            "null request" => null!,
+            "null body" => new("platform.party", "provision-1", null!),
+            "blank record type" => new(" ", "provision-1", []),
+            _ => new("platform.party", "provision-1", []),
+        };
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => writer.ProvisionHostIdentityAsync(scope, request,
+            malformed == "blank source tenant" ? " " : Tenant, malformed == "blank identity source" ? " " : "People",
+            malformed == "blank authoritative id" ? " " : "party-1").AsTask());
+        Assert.Equal(0, gate.Asked);
+        Assert.Empty(port.Lookups);
+        Assert.Equal(0, port.Commits);
+    }
+
+    private sealed class T1339NeverParticipant : IRecordWriteParticipant
+    {
+        public ValueTask StageAsync(RecordWriteRow row, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("Nothing is staged.");
+
+        public ValueTask<RecordWriteCommit> CommitAsync(Func<CancellationToken, ValueTask<RecordWriteCommit>> commit,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("Nothing is committed.");
+    }
+
     private static RecordWriteRow T1339Row(string tenant, string type, string id, string? source)
         => new(tenant, id, type, "1.0.0", new string('a', 64), new SchemaId("schema:fixture"), "host-a", "provision-1", null,
             "records-write-intent/1", "intent", "{}"u8.ToArray(), At) { PublicationVersionId = "1.0.0", HostIdentitySource = source };
 
-    private static async Task<(RecordWriteOperation Writer, T1339Port Port)> T1339WriterAsync(RecordWriteRow prior)
+    private static async Task<(RecordWriteOperation Writer, T1339Port Port)> T1339WriterAsync(RecordWriteRow? prior,
+        Func<RecordWriteRow, RecordWriteCommit>? commitAs = null, T1339AllowingGate? gate = null)
     {
         var host = Host();
         await T1339PublishAsync(host, PlatformPackageSeed.PartyRecordType(Tenant, "1.0.0", "eam.equipment"));
@@ -140,9 +231,9 @@ public sealed class RecordWriteOperationTests
             [new("party", "Party", Reference: new("platform.party", null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block))],
             new(1, 0), ClassId: "eam.equipment", RecordClass: RecordClass.Transactional, PackageId: "harborline.platform",
             CreationGate: RecordCreationGate.Role, CreationRoleId: "asset-author"));
-        var port = new T1339Port(prior);
+        var port = new T1339Port(prior) { CommitAs = commitAs };
         var clock = TimeProvider.System;
-        return (new RecordWriteOperation(new AccessProvider(new T1339AllowingGate()), host.Records, host.Registry, port, port, clock,
+        return (new RecordWriteOperation(new AccessProvider(gate ?? new T1339AllowingGate()), host.Records, host.Registry, port, port, clock,
             RecordWriteFieldRuntimeTests.FixtureKinds(), RecordWriteFieldRuntimeTests.FixtureDomains(clock)), port);
     }
 
@@ -156,15 +247,21 @@ public sealed class RecordWriteOperationTests
     // PlatformPartyRecordTests').
     private sealed class T1339AllowingGate : IAuthorizationDecider
     {
+        public int Asked { get; private set; }
+
         public ValueTask<AuthorizationDecisionEvidence> DecideAsync(AccessRequest request, CancellationToken cancellationToken = default)
-            => ValueTask.FromResult(new AuthorizationDecisionEvidence(request, true, "None", "fixture-t1339-allow", [], []));
+        {
+            Asked++;
+            return ValueTask.FromResult(new AuthorizationDecisionEvidence(request, true, "None", "fixture-t1339-allow", [], []));
+        }
     }
 
     // A host transaction whose identity read answers every lookup with one fixed row, and which counts its commits.
-    private sealed class T1339Port(RecordWriteRow prior)
+    private sealed class T1339Port(RecordWriteRow? prior)
         : IKernelPreparedTransactionPort<RecordWriteRow, RecordWriteCommit>, IRecordWriteReceiptReader
     {
-        public RecordWriteRow Prior { get; } = prior;
+        public RecordWriteRow? Prior { get; } = prior;
+        public Func<RecordWriteRow, RecordWriteCommit>? CommitAs { get; init; }
         public List<string> Lookups { get; } = [];
         public int Commits { get; private set; }
 
@@ -184,6 +281,7 @@ public sealed class RecordWriteOperationTests
             {
                 owner.Commits++;
                 var row = _row!;
+                if (owner.CommitAs is { } commitAs) return ValueTask.FromResult(commitAs(row));
                 return ValueTask.FromResult(new RecordWriteCommit(RecordWriteCommitDisposition.Created,
                     new(row.RecordId, row.OperationId, row.RecordTypeId, row.Version, row.DefinitionDigest, row.Schema, row.RecordedAt)));
             }
