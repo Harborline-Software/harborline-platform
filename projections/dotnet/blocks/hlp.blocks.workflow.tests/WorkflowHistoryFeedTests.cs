@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Harborline.Blocks.Workflow.Durable;
 using Xunit;
 using static Harborline.Blocks.Workflow.Tests.FileJournalWorkflowStoreTests;
@@ -129,6 +132,55 @@ public sealed class WorkflowHistoryFeedTests
         Assert.Equal("two", fresh.OldestPosition);
         Assert.Equal("three", Assert.Single(fresh.Entries).Fact.InstanceId);
         Assert.Equal("three", Assert.Single((await Read(store, after: gap.OldestPosition)).Entries).Fact.InstanceId);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t")]
+    public async Task Invalid_tenant_leaves_no_frame_and_allows_retry(string? tenant)
+    {
+        using var fixture = new JournalFixture();
+        using (var store = fixture.Open())
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => CreateInstanceAsync(store, "run", tenant!));
+            Assert.Equal(0, new FileInfo(fixture.JournalPath).Length);
+            Assert.Null(await store.LoadAsync("run"));
+            await CreateInstanceAsync(store, "run", "a");
+        }
+
+        using var reopened = fixture.Open();
+        Assert.Equal("run", Assert.Single((await Read(reopened)).Entries).Fact.InstanceId);
+    }
+
+    [Theory]
+    [InlineData(1, null)]
+    [InlineData(1, " ")]
+    [InlineData(2, null)]
+    [InlineData(2, " ")]
+    public void Recovery_refuses_invalid_tenant_without_truncating_the_journal(int version, string? tenant)
+    {
+        using var fixture = new JournalFixture();
+        const string instant = "2001-02-03T04:05:06.0000000+00:00";
+        var instance = new Dictionary<string, object>
+        {
+            ["Id"] = "run", ["DefinitionKey"] = "flow", ["DefinitionVersion"] = "1.0.0",
+            ["CurrentStep"] = "A", ["Iteration"] = 0, ["Status"] = 0, ["StateJson"] = "{}",
+            ["CreatedAt"] = instant, ["UpdatedAt"] = instant,
+        };
+        if (tenant is not null) instance["TenantId"] = tenant;
+        var fact = new { InstanceId = "run", Seq = 1, Step = "A", EventType = "WorkflowStarted", DataJson = "{}", At = instant };
+        // Use the original creation layouts so the new admission check cannot affect the fixture.
+        var payload = version == 1 ? JsonSerializer.SerializeToUtf8Bytes(instance)
+            : JsonSerializer.SerializeToUtf8Bytes(new { Instance = instance, Event = fact });
+        byte[] header = [0x48, 0x4c, 0x57, 0x4a, (byte)version, 1, 0, 0, 0, 0, 0, 0];
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(8), payload.Length);
+        byte[] frame = [.. header, .. SHA256.HashData(header), .. payload, .. SHA256.HashData(header.Concat(payload).ToArray())];
+        File.WriteAllBytes(fixture.JournalPath, frame);
+
+        var error = Assert.Throws<InvalidDataException>(() => { using var store = fixture.Open(); });
+        Assert.Contains("tenant", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(frame, File.ReadAllBytes(fixture.JournalPath));
     }
 
     private sealed class ExpiringStore : IWorkflowStore

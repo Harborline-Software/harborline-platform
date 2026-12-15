@@ -141,6 +141,8 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
         try
         {
             var created = Clone(instance);
+            if (string.IsNullOrWhiteSpace(created.TenantId))
+                throw new ArgumentException("A workflow instance requires a nonblank tenant.", nameof(instance));
             if (!WorkflowLifecycleProjection.IsCanonicalDefinitionVersion(created.DefinitionVersion))
                 throw new ArgumentException("The workflow definition version must be canonical SemVer 2.0.0.", nameof(instance));
             if (_instances.ContainsKey(created.Id))
@@ -489,6 +491,8 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
             case JournalRecordType.InstanceCreated:
                 var creation = version == 1 ? null : Deserialize<CreationDto>(payload);
                 var created = version == 1 ? Deserialize<InstanceDto>(payload) : creation!.Instance;
+                if (string.IsNullOrWhiteSpace(created.TenantId))
+                    throw new InvalidDataException("Instance-created record requires a nonblank tenant.");
                 if (_instances.ContainsKey(created.Id))
                     throw new InvalidDataException("Instance-created record duplicates an existing instance.");
                 _instances.Add(created.Id, FromDto(created));

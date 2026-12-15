@@ -3,6 +3,8 @@
   "moduleId": "hlp.blocks.workflow",
   "interfaceRevision": 18,
   "durableCases": [
+    {"id": "history-feed-tenant-admission", "expect": "missing and blank tenants fail before append and a valid retry survives reopening", "test": "WorkflowHistoryFeedTests.Invalid_tenant_leaves_no_frame_and_allows_retry"},
+    {"id": "history-feed-tenant-recovery", "expect": "v1 and v2 creation records without a valid tenant fail recovery with the frame intact", "test": "WorkflowHistoryFeedTests.Recovery_refuses_invalid_tenant_without_truncating_the_journal"},
     {"id":"history-feed-restart","expect":"replay survives reopen, excludes later commits and rejects foreign checkpoints","test":"WorkflowHistoryFeedTests.Restart_and_torn_tail_preserve_replay_and_live_ranges"},
     {"id":"history-feed-concurrent","expect":"concurrent runs page once per tenant in per-run order","test":"WorkflowHistoryFeedTests.Concurrent_runs_keep_every_commit_in_sequence_for_each_tenant"},
     {"id":"history-feed-staging","expect":"aborted advances do not publish facts","test":"WorkflowHistoryFeedTests.Staging_failure_never_advances_the_checkpoint"},
