@@ -7,6 +7,7 @@ import {dirname, resolve} from 'node:path'
 import {migrateRenames} from '../gates/migrate-design-review-surface.mjs'
 import {designSurfaceInputs} from '../gates/design-surface-inputs.mjs'
 import {recordVerdict, recordsRoot} from '../gates/design-review.mjs'
+import {verifyIndexProvenance} from '../gates/design-review-provenance.mjs'
 
 // The family-rename migration (Shipyard to Harborline) re-bound these approvals to renamed files. This test checks the
 // migration: each record is filed under, names and points at its own module, its recorded surface is exactly the reviewed
@@ -20,17 +21,23 @@ const migratedCorpus = {
   'hlp.ui.tooltip': {component: 'Tooltip', pin: 'e4c44eca8918b135e2dcd36060a8e8582d336f89', status: 'EXPIRED'},
 }
 
-test('migrated corpus records keep their module identity, and a changed surface reads as expired', () => {
+test('the rename corpus retains its migrated or independently verified review identity', () => {
   const root = resolve(import.meta.dirname, '../..')
-  const migrated = readdirSync(recordsRoot)
+  const records = readdirSync(recordsRoot).filter(name => name.endsWith('.json'))
     .map(name => ({name, record: JSON.parse(readFileSync(resolve(recordsRoot, name), 'utf8'))}))
-    .filter(({record}) => record.reference.migration)
-  assert.deepEqual(migrated.map(({record}) => record.moduleId).sort(), Object.keys(migratedCorpus))
-  for (const {name, record} of migrated) {
-    const moduleId = record.moduleId
-    const expected = migratedCorpus[moduleId]
+  for (const {record} of records.filter(({record}) => record.reference.migration)) {
+    assert.ok(Object.hasOwn(migratedCorpus, record.moduleId), `${record.moduleId} is not in the rename corpus`)
+  }
+  for (const [moduleId, expected] of Object.entries(migratedCorpus)) {
+    const match = records.find(({name}) => name === `${moduleId}.json`)
+    assert.ok(match, `${moduleId} has a review record`)
+    const {record} = match
+    assert.equal(record.moduleId, moduleId, 'a record is filed under its own module')
     const {migration} = record.reference
-    assert.equal(name, `${moduleId}.json`, 'a record is filed under its own module')
+    if (!migration) {
+      assert.equal(verifyIndexProvenance(root, record), true, `${moduleId} has a verified replacement review`)
+      continue
+    }
     assert.equal(record.reference.source, `gallery/scenarios/${moduleId}.json`)
     assert.equal(migration.reviewedReference.source, `gallery/scenarios/${moduleId}.json`)
     assert.deepEqual([migration.kind, migration.from, migration.to], ['family-rename', 'Shipyard', 'Harborline'])

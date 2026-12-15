@@ -93,6 +93,15 @@ function reviewedRecord(record) {
 // manifest and are verified independently below, including in a fresh public-history clone.
 const legacyRecords = () => records().filter(record => !record.reference.provenance).map(reviewedRecord)
 
+// Keep the historical migration exercise against the pre-renewal corpus. Legitimate
+// current re-reviews replace these records; they cannot erase the historical test cases.
+const LEGACY_CORPUS = '621f1d1b84ae6eb2818e4c0ccff64a949c11ff4c'
+const legacyCorpus = () => git('ls-tree', '-r', '--name-only', LEGACY_CORPUS, '--', 'docs/evidence/design-review')
+  .trim().split('\n').filter(path => path.endsWith('.json'))
+  .map(path => JSON.parse(git('show', `${LEGACY_CORPUS}:${path}`)))
+  .filter(record => !record.reference.provenance).map(reviewedRecord)
+
+
 test('every design-review record binds a surface, so none can reach the gate on the legacy digest', () => {
   const all = records()
   assert.ok(all.length >= 59, `expected the recorded corpus, got ${all.length}`)
@@ -138,7 +147,7 @@ test('the migration is judged at the polish pin: the changed modules expire and 
   execFileSync('tar', ['-xf', '-'], {cwd: scratch, input: archive})
   const expired = new Map()
   const standing = []
-  for (const record of legacyRecords()) {
+  for (const record of legacyCorpus()) {
     // A verdict recorded after the polish cannot be judged at it -- its pin is not an ancestor, so
     // the tree here predates the files it bound. Skipped by NAME, not by a silent catch.
     let judgeable = true
@@ -172,9 +181,9 @@ test('the migration is judged at the polish pin: the changed modules expire and 
   }
 })
 
-// Acceptance line 4, read against the tree as it is now: all five are off green and each refusal
-// names a file, so the flag is actionable rather than "something changed".
-test('the five modules ticket 138 names are flagged for re-review today', () => {
+// A legacy verdict still needs a named expiry. A replacement must be a current verdict
+// with valid human review provenance, not a refreshed legacy digest.
+test('ticket 138 modules have a named expiry or a verified current replacement', () => {
   const byId = new Map(records().map(record => [record.moduleId, record]))
   for (const moduleId of TICKET_MODULES) {
     const record = byId.get(moduleId)
@@ -184,6 +193,10 @@ test('the five modules ticket 138 names are flagged for re-review today', () => 
       revision: referenceRevision(platformRoot, moduleId),
       surface: referenceSurface(platformRoot, moduleId),
     })
+    if (record.reference.provenance) {
+      assert.equal(verifyIndexProvenance(platformRoot, record), true)
+      if (status === 'PASS') continue
+    }
     assert.equal(status, 'FAIL', `${moduleId} must be flagged for re-review, got ${status}: ${note}`)
     assert.match(note, /EXPIRED/)
     assert.match(note, /\.(razor|tsx|css|json|js|cs|ts)/, `the refusal must name a file, got "${note}"`)
