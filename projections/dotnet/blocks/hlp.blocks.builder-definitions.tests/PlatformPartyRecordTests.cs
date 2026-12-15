@@ -597,7 +597,7 @@ public sealed class PlatformPartyRecordTests
     {
         // Item 13: a request-type proof, not a route proof. The exact public create surface is pinned: every public Create*
         // and Complete* method's parameters, and every public property and field of each type they take. The ticket names
-        // RecordCreateRequest's members; the rest are the declarations at the merge base f14689d, before this slice. None
+        // RecordCreateRequest's members; the rest are the declarations at the branch's fork point f14689d, before this slice. None
         // names a record id or an identity source, and any new member or parameter fails here until it is reviewed. The
         // reaction's Source is the committed event it reacts to, whose own RecordId names that source record, not the new one.
         var methods = typeof(RecordWriteOperation).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
@@ -667,7 +667,7 @@ public sealed class PlatformPartyRecordTests
         // ADR-0219 decision 10: the gate authorizes every attempt, replays included. A replay, a collision, a refusal after
         // the gate and a denial persist nothing, so the outcome's Decision is their only trace; a commit persists the decision
         // as its audit's authority snapshot, so the outcome carries none. Oracle: the RecordWriteOutcome.Decision contract
-        // (RW-1), unchanged from the merge base f14689d, and the act literal.
+        // (RW-1), unchanged from the branch's fork point f14689d, and the act literal.
         using var world = await PartyWorld.Create();
         var asset = await world.Writer().CreateAsync(new(Tenant, "author"),
             new("eam.asset-class", "asset-40", new() { ["asset_tag"] = "A-40" }));

@@ -131,17 +131,23 @@ public sealed class RecordWriteOperationTests
     [Theory]
     [Trait("Holds", "T-1339")]
     [InlineData("created, another record's receipt", true)]
-    [InlineData("replayed disposition", false)]
+    [InlineData("replayed disposition, same stored operation", false)]
     public async Task T1339_a_host_commit_that_does_not_create_exactly_the_provisioned_row_is_refused(string _, bool created)
     {
         // ADR-0219 decision 2: a provisioning write keeps the authoritative id, so a host commit that reports anything but
-        // the creation of that id is not a provisioning outcome. Oracle: the RecordWriteOutcome contract at the merge base
-        // f14689d (records.write.receipt_unsupported; Decision null only after a Created commit).
+        // the creation of that id is not a provisioning outcome. Oracle: the RecordWriteOutcome contract at the branch's
+        // fork point f14689d (records.write.receipt_unsupported; Decision null only after a Created commit).
         var (writer, port) = await T1339WriterAsync(null, row => created
             ? new(RecordWriteCommitDisposition.Created, new("someone-else", row.OperationId, row.RecordTypeId, row.Version,
                 row.DefinitionDigest, row.Schema, row.RecordedAt))
-            : new(RecordWriteCommitDisposition.Replayed, new(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
-                row.DefinitionDigest, row.Schema, row.RecordedAt)));
+            : new(RecordWriteCommitDisposition.Replayed, Receipt(row))
+            {
+                // The stored operation a replay settles from, with this write's own intent and receipt, so the generic
+                // settlement would read it as a usable replay; only the provisioning write's Created requirement refuses it.
+                Stored = new(row.IntentEncodingVersion, row.IntentDigest, Receipt(row)),
+            });
+        static RecordWriteReceipt Receipt(RecordWriteRow row) => new(row.RecordId, row.OperationId, row.RecordTypeId, row.Version,
+            row.DefinitionDigest, row.Schema, row.RecordedAt);
 
         var outcome = await writer.ProvisionHostIdentityAsync(new(Tenant, "host-a"), new("platform.party", "provision-1", []),
             Tenant, "People", "party-1");

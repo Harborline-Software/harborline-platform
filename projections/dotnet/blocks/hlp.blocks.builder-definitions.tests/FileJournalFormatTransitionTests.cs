@@ -571,6 +571,11 @@ public sealed class FileJournalFormatTransitionTests : IDisposable
     public async Task T1339_a_provisioned_entry_is_refused_in_a_journal_of_another_format(string format)
     {
         await T1339CommitAsync(new FileJournalRecordWriteStore(PathName), "party-1", "People", "platform.party");
+        // A format-3 journal is a temporal journal, so that row also carries the reference temporal event: without it a
+        // format-3 journal is refused for having no temporal entry, and the row would not isolate the provisioned tag.
+        if (format == "records-write-file-journal/3")
+            Assert.Equal(RecordTemporalCommitDisposition.Created, (await FileJournalRecordTemporalTests.AppendTemporal(
+                new FileJournalRecordWriteStore(PathName, TimeProvider.System), FileJournalRecordTemporalTests.Event("r1"))).Disposition);
         var journal = T1339Journal();
         Assert.Equal("records-write-file-journal/4", (string?)journal["Format"]);
         Assert.Equal("provisioned/4", (string?)journal["Entries"]![0]!["Tag"]);
