@@ -225,7 +225,9 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
                         RequireEffectiveIsHead(effective, head);
                     }
                     var definition = effective ?? throw new InvalidOperationException("The effective definition was not resolved.");
+                    RefuseCandidateStampOverrides(request.Candidate.RootElement);
                     var instant = _clock.GetUtcNow();
+                    var capturedAt = request.CapturedAt ?? instant;
                     using var evaluation = await EvaluateAsync(scope, definition, request.Candidate, instant, accepted, token).ConfigureAwait(false);
                     if (evaluation.Errors.Count > 0) throw new FormEngineValidationException(evaluation.Errors);
 
@@ -235,7 +237,10 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
                     var fingerprint = Fingerprint(evaluation.AcceptedCandidate.RootElement);
                     var auditPayload = BuildSubmissionAuditPayload(definition, evaluation.AcceptedCandidate, protectedResult, instant);
                     var outboxId = Guid.NewGuid().ToString("N");
-                    var receipt = new FormSubmitReceipt(instanceId, instant, FormProjectionStatus.Pending, Array.Empty<FormProjectionSkip>());
+                    var receipt = new FormSubmitReceipt(instanceId, instant, FormProjectionStatus.Pending, Array.Empty<FormProjectionSkip>())
+                    {
+                        CapturedAt = capturedAt,
+                    };
                     var auditId = Guid.NewGuid().ToString("N");
                     // ADR-0110 decision 1: the acceptance decision's own evidence is the audit's authority snapshot and the
                     // command's, so the command, its evidence and its delivery row commit in this one atomic submit.
@@ -260,7 +265,7 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
                     commit = new FormSubmissionCommit(
                         request.IdempotencyKey,
                         new(instanceId, scope.Tenant, scope.PartyId, scope.ActorId, definition.Id, definition.Version, fingerprint, protectedResult.ProtectedCandidate, instant,
-                            definition.SchemaRef, definition.RecordTypeId),
+                            definition.SchemaRef, definition.RecordTypeId) { CapturedAt = capturedAt },
                         new(auditId, instanceId, scope.Tenant, scope.ActorId, auditPayload, instant)
                         {
                             AuthoritySnapshot = acceptance ?? ReadOnlyMemory<byte>.Empty,
@@ -850,6 +855,13 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
     }
 
     private static Contract.ValidationResult Invalid(params Contract.ValidationError[] errors) => new() { IsValid = false, Errors = errors };
+
+    private static void RefuseCandidateStampOverrides(JsonElement candidate)
+    {
+        if (candidate.ValueKind != JsonValueKind.Object) return;
+        if (candidate.TryGetProperty("submitter", out _)) throw new FormEngineStampOverrideException("submitter");
+        if (candidate.TryGetProperty("submitted_at", out _)) throw new FormEngineStampOverrideException("submitted_at");
+    }
 
     private byte[] BuildSubmissionAuditPayload(
         State.FormDefinition definition,

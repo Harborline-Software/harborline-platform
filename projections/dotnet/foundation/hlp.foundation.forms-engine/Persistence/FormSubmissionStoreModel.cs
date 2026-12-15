@@ -22,6 +22,8 @@ internal static class FormSubmissionStoreModel
         if (commit.Submission.SchemaRef != commit.Projection.SchemaRef
             || !string.Equals(commit.Submission.RecordTypeId, commit.Projection.RecordTypeId, StringComparison.Ordinal))
             throw new ArgumentException("Submission and projection must name one schema reference and record type target.", nameof(commit));
+        if (!commit.Submission.CapturedAt.EqualsExact(commit.Receipt.CapturedAt))
+            throw new ArgumentException("The Forms receipt capture evidence does not match the submission.", nameof(commit));
         if (commit.Submission.SubmittedAt != commit.Audit.RecordedAt
             || commit.Submission.SubmittedAt != commit.Projection.SubmittedAt
             || commit.Submission.SubmittedAt != commit.Receipt.SubmittedAt)

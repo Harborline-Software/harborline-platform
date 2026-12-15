@@ -72,7 +72,7 @@ public sealed class FileJournalWorkflowUnitOfWork
 /// startup with <see cref="InvalidDataException"/> — fail-closed, never a silent skip.
 /// </para>
 /// </remarks>
-public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposable
+public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposable
 {
     private const uint Magic = 0x4A574C48; // HLWJ in little-endian byte order.
     private const byte FormatVersion = 2;
@@ -141,6 +141,8 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
         try
         {
             var created = Clone(instance);
+            if (string.IsNullOrWhiteSpace(created.TenantId))
+                throw new ArgumentException("A workflow instance requires a nonblank tenant.", nameof(instance));
             if (!WorkflowLifecycleProjection.IsCanonicalDefinitionVersion(created.DefinitionVersion))
                 throw new ArgumentException("The workflow definition version must be canonical SemVer 2.0.0.", nameof(instance));
             if (_instances.ContainsKey(created.Id))
@@ -154,7 +156,7 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
                 }), Format(created.CreatedAt));
             await AppendAsync(JournalRecordType.InstanceCreated, new CreationDto(ToDto(created), fact), ct).ConfigureAwait(false);
             _instances.Add(created.Id, created);
-            _events.Add(FromDto(fact));
+            RecordEvent(FromDto(fact));
         }
         finally { _gate.Release(); }
     }
@@ -408,6 +410,7 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
             await _journal.WriteAsync(payload, ct).ConfigureAwait(false);
             await _journal.WriteAsync(checksum, ct).ConfigureAwait(false);
             _journal.Flush(flushToDisk: true);
+            _frameDigest = checksum;
         }
         catch
         {
@@ -472,6 +475,7 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
             payload.CopyTo(prefix, HeaderBytes);
             if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(prefix), checksum))
                 throw new InvalidDataException("The workflow journal checksum is invalid.");
+            _frameDigest = checksum;
             try { Apply(type, payload, header[4]); }
             catch (Exception exception) when (exception is not InvalidDataException)
             {
@@ -487,10 +491,13 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
             case JournalRecordType.InstanceCreated:
                 var creation = version == 1 ? null : Deserialize<CreationDto>(payload);
                 var created = version == 1 ? Deserialize<InstanceDto>(payload) : creation!.Instance;
+                if (string.IsNullOrWhiteSpace(created.TenantId))
+                    throw new InvalidDataException("Instance-created record requires a nonblank tenant.");
                 if (_instances.ContainsKey(created.Id))
                     throw new InvalidDataException("Instance-created record duplicates an existing instance.");
+                if (creation is not null) RequireEventRecord(created.Id, creation.Event);
                 _instances.Add(created.Id, FromDto(created));
-                if (creation is not null) _events.Add(FromDto(creation.Event));
+                if (creation is not null) RecordEvent(FromDto(creation.Event));
                 break;
             case JournalRecordType.Advanced:
                 ApplyAdvance(Deserialize<AdvanceDto>(payload));
@@ -509,6 +516,7 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
 
     private void ApplyAdvance(AdvanceDto dto)
     {
+        RequireEventRecord(dto.InstanceId, dto.Event);
         if (!_instances.TryGetValue(dto.InstanceId, out var instance))
             throw new InvalidDataException("Advance record names no existing instance.");
         if (_steps.ContainsKey(dto.Key))
@@ -516,7 +524,7 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
         if (!Enum.IsDefined((WorkflowStatus)dto.NextStatus))
             throw new InvalidDataException("Advance record carries an invalid status.");
 
-        _events.Add(FromDto(dto.Event));
+        RecordEvent(FromDto(dto.Event));
         _steps.Add(dto.Key, new WorkflowStepIdempotencyRecord
         {
             Key = dto.Key,
@@ -543,9 +551,10 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
 
     private void ApplyPark(ParkDto dto)
     {
+        RequireEventRecord(dto.InstanceId, dto.Event);
         if (!_instances.TryGetValue(dto.InstanceId, out var instance))
             throw new InvalidDataException("Park record names no existing instance.");
-        _events.Add(FromDto(dto.Event));
+        RecordEvent(FromDto(dto.Event));
         instance.CurrentStep = dto.Step;
         instance.Status = WorkflowStatus.Parked;
         instance.StoreGeneration++;
@@ -557,16 +566,30 @@ public sealed class FileJournalWorkflowStore : IWorkflowMigrationStore, IDisposa
 
     private void ApplyMigration(MigrationDto dto)
     {
+        RequireEventRecord(dto.InstanceId, dto.Event);
         if (!_instances.TryGetValue(dto.InstanceId, out var instance))
             throw new InvalidDataException("Migration record names no existing instance.");
         var movedAway = MovedAwaySteps(dto.Event.DataJson);
-        _events.Add(FromDto(dto.Event));
+        RecordEvent(FromDto(dto.Event));
         instance.MovedAwaySteps.UnionWith(movedAway);
         instance.DefinitionVersion = dto.TargetVersion;
         instance.CurrentStep = dto.TargetStep;
         instance.MigrationGeneration++;
         instance.StoreGeneration++;
         instance.UpdatedAt = Parse(dto.At);
+    }
+
+    private static void RequireEventRecord(string instanceId, EventDto fact)
+    {
+        if (fact is null) throw new InvalidDataException("A workflow journal record requires a fact.");
+        RequireEventInstance(instanceId, fact.InstanceId);
+    }
+
+
+    internal static void RequireEventInstance(string instanceId, string? factInstanceId)
+    {
+        if (!StringComparer.Ordinal.Equals(instanceId, factInstanceId))
+            throw new InvalidDataException("A workflow journal fact must name the same instance as its record.");
     }
 
     private static string[] MovedAwaySteps(string eventDataJson)

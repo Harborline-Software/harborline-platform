@@ -1,8 +1,17 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.blocks.workflow",
-  "interfaceRevision": 17,
+  "interfaceRevision": 18,
   "durableCases": [
+    {"id": "history-feed-tenant-admission", "expect": "missing and blank tenants fail before append and a valid retry survives reopening", "test": "WorkflowHistoryFeedTests.Invalid_tenant_leaves_no_frame_and_allows_retry"},
+    {"id": "history-feed-tenant-recovery", "expect": "v1 and v2 creation records without a valid tenant fail recovery with the frame intact", "test": "WorkflowHistoryFeedTests.Recovery_refuses_invalid_tenant_without_truncating_the_journal"},
+    {"id":"history-feed-restart","expect":"replay survives reopen, excludes later commits and rejects foreign checkpoints","test":"WorkflowHistoryFeedTests.Restart_and_torn_tail_preserve_replay_and_live_ranges"},
+    {"id":"history-feed-advance-restart","expect":"a saved advance position remains usable after journal reopen","test":"WorkflowHistoryFeedTests.Checkpoint_at_a_committed_advance_survives_restart"},
+    {"id":"history-feed-concurrent","expect":"concurrent runs page once per tenant in per-run order","test":"WorkflowHistoryFeedTests.Concurrent_runs_keep_every_commit_in_sequence_for_each_tenant"},
+    {"id":"history-feed-fact-binding","expect":"the instance identity guard accepts the enclosing run only","test":"WorkflowHistoryFeedTests.Journal_fact_binding_requires_the_enclosing_instance"},
+    {"id":"history-feed-park-migrate","expect":"park and migration positions and facts are unchanged on journal reopen","test":"WorkflowHistoryFeedTests.Park_and_migration_facts_keep_their_live_positions_after_reopen"},
+    {"id":"history-feed-staging","expect":"aborted advances do not publish facts","test":"WorkflowHistoryFeedTests.Staging_failure_never_advances_the_checkpoint"},
+    {"id":"history-feed-removal","expect":"provider-contract fixture: fresh readers see prefix removal and expired checkpoints return gaps","test":"WorkflowHistoryFeedTests.Removal_is_visible_to_fresh_and_checkpointed_readers"},
     {"id": "lifecycle-facts-cap-task-identity", "expect": "iteration-cap TaskFaulted names /decide and workflowStatus faulted; mapper emits task.faulted then workflow.faulted while terminal position stays __escalated-max-iterations", "test": "DurableWorkflowEngineSeamTests.PathologicalSendBackLoop_TerminatesAtCap_Escalates"},
     {"id": "lifecycle-facts-interpreter-task-identity", "expect": "a dispatch beginning at A that fails internally at B records /B and maps task.faulted before workflow.faulted after reopen", "test": "DurableDeclarativeExecutionTests.Interpreter_decision_error_atomically_fails_the_run_at_the_actual_step_without_retry"},
     {"id": "lifecycle-facts-start-atomic", "expect": "start fact and pinned coordinates co-commit with instance; pre-frame fault leaves neither; restart keeps both", "test": "WorkflowLifecycleFactsTests.Start_commits_pinned_fact_with_instance_and_survives_reopen"},
