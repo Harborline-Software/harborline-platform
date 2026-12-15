@@ -4,7 +4,13 @@ using Harborline.Foundation.Definitions;
 namespace Harborline.Blocks.EntityViews;
 
 /// <summary>A shipped record-set definition and its exact published identity.</summary>
-public sealed record RecordSetExportEntry(RecordSetInstallEntry Entry, RecordSetPin Pin);
+public sealed record RecordSetExportEntry(RecordSetInstallEntry Entry, RecordSetPin Pin)
+{
+    /// <summary>Gets the transport content kind a record set travels as (ADR-0212 decision 15).</summary>
+    public int ContentKind => ViewsPackIdentity.RecordSetContentKind;
+    /// <summary>Gets the Views primitive bucket.</summary>
+    public int Primitive => ViewsPackIdentity.Primitive;
+}
 
 /// <summary>Exports published record sets in deterministic identity order.</summary>
 public static class RecordSetDefinitionExporter
