@@ -40,7 +40,7 @@ public sealed class CanonicalPlatformPackageSeedTests
         Assert.Equal(1, contract.GetProperty("major").GetInt32());
         Assert.Equal(0, contract.GetProperty("minor").GetInt32());
         Assert.Equal([1, 1], contract.GetProperty("window").EnumerateArray().Select(value => value.GetInt32()));
-        Assert.Equal(34, Members("platform-package-ck-2").GetArrayLength());
+        Assert.Equal(35, Members("platform-package-ck-2").GetArrayLength());
         Assert.Equal(4, Members("platform-package-ck-3").GetArrayLength());
         Assert.Equal(2, Members("platform-package-ck-4").GetArrayLength());
         Assert.Equal(13, Members("platform-package-ck-6").GetArrayLength());
@@ -75,8 +75,8 @@ public sealed class CanonicalPlatformPackageSeedTests
             Assert.True(allocation.GetProperty("sealedType").GetBoolean());
             Assert.Equal("platform.allocation", allocation.GetProperty("recordTypeId").GetString());
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(allocation.GetProperty("fields").GetRawText())));
-            // Only the Allocation gains a declaration; the other 33 sealed types are unchanged.
-            Assert.All(members.Where(member => member.GetProperty("id").GetString() != "platform.definition-type.allocation"),
+            Assert.All(members.Where(member => member.GetProperty("id").GetString() is
+                not ("platform.definition-type.allocation" or "platform.definition-type.party")),
                 member => Assert.False(member.TryGetProperty("fields", out _)));
         }
 
@@ -86,6 +86,25 @@ public sealed class CanonicalPlatformPackageSeedTests
         Assert.Equal(declared.Select(field => field!["key"]!.GetValue<string>()), type.Fields.Select(field => field.FieldKey));
         Assert.Equal(declared.Select(field => (field!["required"]!.GetValue<bool>(), field["minimum"]!.GetValue<int>(), field["maximum"]?.GetValue<int>())),
             type.Fields.Select(field => (field.Binding!.Constraints.Required, field.Binding.Constraints.MinimumCount, field.Binding.Constraints.MaximumCount)));
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public void T1339_ck_2_declares_the_identity_only_Party_type()
+    {
+        foreach (var export in new[] { PlatformPackageSeed.Export(), PlatformPackageSeed.LoadCheckedInExport() })
+        {
+            using var document = JsonDocument.Parse(export);
+            var members = document.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "platform-package-ck-2")
+                .GetProperty("content").GetProperty("payload").GetProperty("members").EnumerateArray();
+            var party = Assert.Single(members, member => member.GetProperty("id").GetString() == "platform.definition-type.party");
+
+            Assert.True(party.GetProperty("sealedType").GetBoolean());
+            Assert.Equal("platform.party", party.GetProperty("recordTypeId").GetString());
+            Assert.Empty(party.GetProperty("fields").EnumerateArray());
+        }
+        Assert.Empty(PlatformPackageSeed.PartyRecordType("tenant-a", "1.0.0", "eam.equipment").Fields);
     }
 
     [Fact]
