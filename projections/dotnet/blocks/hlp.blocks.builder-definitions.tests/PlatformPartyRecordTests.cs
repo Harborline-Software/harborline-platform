@@ -180,8 +180,8 @@ public sealed class PlatformPartyRecordTests
 
     // T-1339 acceptance items 3 to 23. Oracles: the ticket and ADR-0219 text for every id, act, source and outcome below
     // (written here as literals, never read from production symbols); DES-0015 records-ck-10 for the reference refusal
-    // code; the checked-in signed platform pack for the install. Every typed reference names a real platform.party row
-    // written through the Records write path after publication (item 9); none uses a resolver stub.
+    // code; the checked-in platform pack file, read from the repository, for the install digests. Every typed reference names
+    // a real platform.party row written through the Records write path after the signed install (item 9); none uses a stub.
     private const string TenantB = "tenant-b";
     private const string PartyType = "platform.party";
     private const string People = "People";
@@ -201,36 +201,14 @@ public sealed class PlatformPartyRecordTests
         const string peopleId = "PARTY:Acme/0042-Ö";
         Assert.False(Guid.TryParse(peopleId, out _));
 
-        // Signed install: the checked-in pack's stamped digest is the seed's own export, a clean node installs it, and the
-        // install receipt the node writes parses with its own digest and reports the published artifact digest.
-        var signed = PlatformPackageSeed.LoadCheckedInExport();
-        Assert.True(PlatformPackageExporter.Verify(PlatformPackageSeed.Manifest, signed));
-        var node = new InstalledPlatformCatalogue(Tenant, "t1339-install");
-        var installed = await PlatformPackageReplayer.ReplayAsync(PlatformPackageSeed.Manifest, node);
-        Assert.True(installed.Succeeded, $"{installed.RefusalCode} {installed.ItemId}");
-        var published = PublishedArtifact.FromExport(signed);
-        var (receipt, receiptRefusal) = InstallReceiptDocument.Parse(await InstallReceiptWriter.WriteAsync(published, node));
-        Assert.Null(receiptRefusal);
-        Assert.Equal(published.Digest, Assert.Single(receipt!.Installed).Digest);
-        var ck2 = PlatformPackageSeed.Manifest.Items.Single(item => item.Id == "platform-package-ck-2");
-        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(ck2.Content.Payload.Span)),
-            Assert.Single(receipt.Records, record => record.Id == "platform-package-ck-2").Digest);
-        using var payload = JsonDocument.Parse(ck2.Content.Payload);
-        var installedParty = payload.RootElement.GetProperty("members").EnumerateArray()
-            .Single(member => member.GetProperty("id").GetString() == "platform.definition-type.party");
-        var installedType = installedParty.GetProperty("recordTypeId").GetString()!;
-        Assert.Equal(PartyType, installedType);
-        Assert.Empty(installedParty.GetProperty("fields").EnumerateArray());
-
-        // Publication of the installed type, admitted by the Records install gate as a pack member.
+        // Signed install, then publication from what it carried (PartyWorld.InstallAndPublishPartyAsync, steps 1 to 4).
         using var world = await PartyWorld.Create();
+        var install = world.Installs[Tenant];
+        Assert.Equal([Tenant], world.InstalledTenants);
+        var installedType = install.PartyDeclaration.GetProperty("recordTypeId").GetString()!;
         var document = await world.PublishedAsync(installedType);
         Assert.Equal(PartyType, document.RecordTypeId);
         Assert.Empty(document.Fields);
-        var admitted = await world.Host.Records.AdmitInstallAsync(Tenant, new(installedType, "1.0.0",
-            PlatformPackageContent.PresentJson(RecordTypeDefinitionJson.SerializeCanonical(document))),
-            new([new(DefinitionKind.Records, installedType)], []));
-        Assert.Empty(admitted.Refusals);
 
         // Write through the shared Records write path.
         var written = await world.Writer().ProvisionHostIdentityAsync(new(Tenant, "host-a"),
@@ -258,6 +236,22 @@ public sealed class PlatformPartyRecordTests
             new("eam.asset-class", "asset-after-install", new() { ["asset_tag"] = "A-42" }));
         Assert.True(ordinary.Committed, $"{ordinary.Refusal}");
         Assert.Equal(7, Guid.ParseExact(ordinary.Receipt!.RecordId, "N").Version);
+    }
+
+    [RequiresControlRepositoryFact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_the_install_receipt_checker_accepts_the_install_the_Party_rows_follow()
+    {
+        // Items 3, 9 and 22: the receipt of the install every Party write in this file follows is checked against the
+        // published artifact, the installed node and DES-0007's sealed-type rows in the control checkout.
+        using var world = await PartyWorld.Create();
+        var install = world.Installs[Tenant];
+        var corpus = SealedTypeCorpus.ReadControlRepository(Environment.GetEnvironmentVariable("HARBORLINE_CONTROL_REPO")!);
+
+        var check = await InstallReceiptChecker.CheckAsync(install.Receipt, install.Published, install.Node, corpus);
+
+        Assert.True(check.Accepted, $"{check.RefusalCode} {check.Field}");
+        Assert.True((await world.ProvisionAsync("host-a", "party-after-checked-install")).Committed);
     }
 
     [Fact]
@@ -451,8 +445,9 @@ public sealed class PlatformPartyRecordTests
     [Trait("Holds", "T-1339")]
     public async Task T1339_a_source_named_in_the_request_body_or_the_pack_never_becomes_the_source()
     {
-        // Item 16: the pack this node installed declares another source on its Party member, and the request body names
-        // another; the source the gate sees and the row stores is the trusted host path's.
+        // Item 16: the pack this tenant's node installed declares another source on its Party member, and the request body
+        // names another. The write engine takes no pack input at write time; the source the gate sees and the row stores is
+        // the trusted host path's.
         var source = PlatformPackageSeed.Manifest;
         var variant = new PlatformPackageManifest(source.SchemaVersion, source.PackageKey, source.Revision, source.Items.Select(item =>
         {
@@ -462,39 +457,80 @@ public sealed class PlatformPartyRecordTests
                 if ((string?)member!["id"] == "platform.definition-type.party") member["identitySource"] = "HR";
             return new PlatformPackageItem(item.Id, item.Stage, item.Dependencies,
                 PlatformPackageContent.PresentJson(Encoding.UTF8.GetBytes(members.ToJsonString())));
-        }));
-        Assert.True((await PlatformPackageReplayer.ReplayAsync(variant, new InstalledPlatformCatalogue())).Succeeded);
-        using var world = await PartyWorld.Create();
+        }))
+        { CapabilityRequirements = source.CapabilityRequirements };
+        using var world = await PartyWorld.Create(pack: variant);
+        Assert.Equal("HR", world.Installs[Tenant].PartyDeclaration.GetProperty("identitySource").GetString());
 
         var named = await world.ProvisionAsync("host-a", "party-11",
             body: new() { ["identity_source"] = "HR", ["source"] = "HR" }, operation: "named-in-body");
         var plain = await world.ProvisionAsync("host-a", "party-12", operation: "plain");
 
+        // The identity-only type refuses a body that names a source, at validation, after the gate saw the host's source.
+        Assert.False(named.Committed);
+        Assert.Equal("validate", named.Refusal!.Stage);
+        Assert.Null(await world.Store().FindAsync(Tenant, "party-11"));
         Assert.True(plain.Committed, $"{plain.Refusal}");
         Assert.Equal(People, (await world.Store().FindAsync(Tenant, "party-12"))!.HostIdentitySource);
-        if (named.Committed) Assert.Equal(People, (await world.Store().FindAsync(Tenant, "party-11"))!.HostIdentitySource);
         Assert.Equal(2, world.Gate.Seen.Count(request => request.Operation == ProvisionAct));
         Assert.All(world.Gate.Seen.Where(request => request.Operation == ProvisionAct), request => Assert.Equal(People, Source(request)));
     }
 
     [Theory]
     [Trait("Holds", "T-1339")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task T1339_an_ordinary_create_of_platform_party_is_refused_and_mints_nothing(bool roleGated)
+    [InlineData("engine")]
+    [InlineData("role")]
+    [InlineData("form-only")]
+    public async Task T1339_an_ordinary_create_of_platform_party_is_refused_on_every_create_path_and_mints_nothing(string gate)
     {
-        // Item 17: with the seed's engine gate, and with a role gate the author holds, so only the admission refuses it.
-        using var world = await PartyWorld.Create(partyRole: roleGated ? "asset-author" : null);
+        // Item 17: every ordinary create path. With the seed's engine gate; with a role gate the author holds, so only the
+        // admission refuses a direct, joined or effective create; and with a form_only gate, so only the admission refuses
+        // an accepted command.
+        using var world = await PartyWorld.Create(
+            [.. PartyWorld.DefaultGrants, new("worker", "records:complete-accepted", Tenant)],
+            partyGate: gate switch { "role" => RecordCreationGate.Role, "form-only" => RecordCreationGate.FormOnly, _ => null });
+        var asset = await world.Writer().CreateAsync(new(Tenant, "author"),
+            new("eam.asset-class", "reaction-source", new() { ["asset_tag"] = "A-17" }));
+        Assert.True(asset.Committed, $"{asset.Refusal}");
+        var source = Assert.Single(await world.Store().ReadCommittedAsync(Tenant, 0));
+        var before = world.Bytes();
+        var at = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var acceptance = AuthoritySnapshotEncoding.Encode(new AuthorizationDecisionEvidence(
+            new AccessRequest("forms:submit-gate", "submitter", Tenant,
+                new AccessRecord(Tenant, "form", "capture@1.0.0", new Dictionary<string, JsonNode?>()), at),
+            true, "None", "grant:fixture@1", [], [], kind: "Gate"));
+        JsonObject body = [];
+        var command = new AcceptedRecordCreate(Tenant, "cmd-party", "submitter", "accepted-party", PartyType, body,
+            "records-write-intent/1", RecordWriteIntent.Digest(RecordWriteIntent.Encode(PartyType, null, body)), "capture@1.0.0",
+            "acceptance-audit-party", at, at, acceptance);
 
         var direct = await world.Writer().CreateAsync(new(Tenant, "author"), new(PartyType, "ordinary-party", []));
+        var joined = await world.Writer().CreateJoinedAsync(new(Tenant, "author"), new(PartyType, "joined-party", []),
+            new RefusingParticipant(), "fixture-joined");
         var effective = await world.Writer().CreateEffectiveAsync(new(Tenant, "author"),
-            new(PartyType, "effective-party", [], new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero), null));
+            new(PartyType, "effective-party", [], at, null));
+        var reaction = await world.Writer().CreateReactionAsync(new(Tenant, "author"), new(source,
+            new("wf.fixture", "1.0.0", "on-created"), new("run-1", 0, "make-party", "create"), PartyType, [], Executor: source.Executor));
+        var accepted = await world.Writer().CompleteAcceptedAsync(new(Tenant, "worker"), command);
 
-        Assert.False(direct.Committed);
-        Assert.Equal(HostIdentityRequired, direct.Refusal!.Code);
+        foreach (var outcome in new[] { direct, joined, reaction, accepted })
+        {
+            Assert.False(outcome.Committed);
+            Assert.Equal(("bind", HostIdentityRequired), (outcome.Refusal!.Stage, outcome.Refusal.Code));
+        }
         Assert.Equal(RecordTemporalWriteStatus.Refused, effective.Status);
         Assert.Equal(HostIdentityRequired, effective.Refusal!.Code);
-        Assert.Empty(world.Bytes());
+        Assert.Equal(before, world.Bytes());
+    }
+
+    // A joined participant that must never be reached: the create is refused before anything is staged.
+    private sealed class RefusingParticipant : IRecordWriteParticipant
+    {
+        public ValueTask StageAsync(RecordWriteRow row, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("A refused create stages nothing.");
+
+        public ValueTask<RecordWriteCommit> CommitAsync(Func<CancellationToken, ValueTask<RecordWriteCommit>> commit,
+            CancellationToken cancellationToken) => throw new InvalidOperationException("A refused create commits nothing.");
     }
 
     [Fact]
@@ -548,24 +584,42 @@ public sealed class PlatformPartyRecordTests
     [Trait("Holds", "T-1339")]
     public void T1339_no_public_create_request_carries_a_record_id_or_an_identity_source()
     {
-        // Item 13: a request-type proof, not a route proof. Every request type a public create entry point of the Records
-        // write surface accepts is checked; none has a member that names the record id or an identity source.
-        string[] forbidden = ["RecordId", "Id", "IdentitySource", "HostIdentitySource", "AuthoritativeId", "SourceTenant"];
-        var requests = typeof(RecordWriteOperation).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+        // Item 13: a request-type proof, not a route proof. The exact public create surface is pinned: every public Create*
+        // and Complete* method's parameters, and every public property and field of each type they take. The ticket names
+        // RecordCreateRequest's members; the rest are the declarations at the merge base f14689d, before this slice. None
+        // names a record id or an identity source, and any new member or parameter fails here until it is reviewed. The
+        // reaction's Source is the committed event it reacts to, whose own RecordId names that source record, not the new one.
+        var methods = typeof(RecordWriteOperation).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Where(method => method.Name.StartsWith("Create", StringComparison.Ordinal)
                 || method.Name.StartsWith("Complete", StringComparison.Ordinal))
-            .SelectMany(method => method.GetParameters())
-            .Select(parameter => parameter.ParameterType)
-            .Where(type => type.Namespace == "Harborline.Blocks.BuilderDefinitions" && type != typeof(RecordWriteScope)
-                && type != typeof(RecordWorkerScope) && !type.IsInterface && type != typeof(string))
-            .Distinct()
-            .ToArray();
+            .ToDictionary(method => method.Name, method => string.Join(", ",
+                method.GetParameters().Select(parameter => parameter.ParameterType.Name + " " + parameter.Name)));
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["CompleteAcceptedAsync"] = "RecordWorkerScope worker, AcceptedRecordCreate command, CancellationToken cancellationToken",
+            ["CreateAsync"] = "RecordWriteScope scope, RecordCreateRequest request, CancellationToken cancellationToken",
+            ["CreateEffectiveAsync"] = "RecordWriteScope scope, RecordTemporalCreateRequest request, CancellationToken cancellationToken",
+            ["CreateJoinedAsync"] = "RecordWriteScope scope, RecordCreateRequest request, IRecordWriteParticipant participant, "
+                + "String operationOrigin, CancellationToken cancellationToken",
+            ["CreateReactionAsync"] = "RecordWriteScope scope, RecordReactionCreate reaction, CancellationToken cancellationToken",
+        }, methods);
 
-        Assert.Equal(["AcceptedRecordCreate", "RecordCreateRequest", "RecordReactionCreate", "RecordTemporalCreateRequest"],
-            requests.Select(type => type.Name).Order(StringComparer.Ordinal));
-        foreach (var request in requests)
-            Assert.Empty(request.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Select(property => property.Name).Intersect(forbidden, StringComparer.Ordinal));
+        var expected = new Dictionary<Type, string[]>
+        {
+            [typeof(RecordWriteScope)] = ["ActorId", "Tenant"],
+            [typeof(RecordWorkerScope)] = ["Tenant", "WorkerId"],
+            [typeof(RecordCreateRequest)] = ["Body", "OperationId", "RecordTypeId", "Version"],
+            [typeof(RecordTemporalCreateRequest)] = ["Body", "EffectiveFrom", "EffectiveTo", "OperationId", "RecordTypeId", "Version"],
+            [typeof(AcceptedRecordCreate)] = ["AcceptanceAuditId", "AcceptanceDecidedAt", "AcceptanceSnapshot", "AcceptedAt", "Body",
+                "BodyDigest", "BodyDigestEncoding", "CommandId", "FormRevision", "OperationId", "RecordTypeId", "SubmitterId", "Tenant"],
+            [typeof(RecordReactionCreate)] = ["Body", "Effect", "Executor", "Reaction", "RecordTypeId", "Source", "Version"],
+        };
+        foreach (var (type, members) in expected)
+        {
+            Assert.Equal(members, type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Select(property => property.Name).Order(StringComparer.Ordinal));
+            Assert.Empty(type.GetFields(BindingFlags.Public | BindingFlags.Instance));
+        }
     }
 
     private static string? Source(AccessRequest request)
@@ -590,6 +644,9 @@ public sealed class PlatformPartyRecordTests
         }
     }
 
+    private sealed record PartyInstall(InstalledPlatformCatalogue Node, byte[] Receipt, PublishedArtifact Published,
+        JsonElement PartyDeclaration);
+
     private sealed class PartyWorld : IDisposable
     {
         public static readonly Grant[] DefaultGrants =
@@ -607,12 +664,19 @@ public sealed class PlatformPartyRecordTests
         public TimeProvider Clock { get; } = TimeProvider.System;
         private string PathName => Path.Combine(_directory, "records.json");
 
-        public static async Task<PartyWorld> Create(Grant[]? grants = null, string? partyRole = null)
+        // The Party type is published only through the signed install, except for item 17's creation-gate variants, which
+        // publish a changed type outside the install on purpose and record no install.
+        public static async Task<PartyWorld> Create(Grant[]? grants = null, RecordCreationGate? partyGate = null,
+            PlatformPackageManifest? pack = null)
         {
             var world = new PartyWorld { Gate = new GrantGate(grants ?? DefaultGrants) };
             var party = PlatformPackageSeed.PartyRecordType(Tenant, "1.0.0", "eam.equipment");
-            await world.InstallAndPublishPartyAsync(Tenant,
-                partyRole is null ? party : party with { CreationGate = RecordCreationGate.Role, CreationRoleId = partyRole });
+            if (partyGate is null) await world.InstallAndPublishPartyAsync(Tenant, pack);
+            else await world.PublishAsync(party with
+            {
+                CreationGate = partyGate.Value,
+                CreationRoleId = partyGate == RecordCreationGate.Role ? "asset-author" : null,
+            });
             await world.PublishAsync(RoleGatedAssetClass("1.0.0"));
             await world.PublishAsync(new(Tenant, "eam", "Party Holder", "1.0.0",
                 [new("party", "Party", Reference: new(PartyType, null, ReferenceCardinality.One, ReferenceDeleteBehavior.Block))],
@@ -635,41 +699,78 @@ public sealed class PlatformPartyRecordTests
         {
             await Host.Classes.CreateDraftAsync(new(tenant, "eam", "Equipment", "1.0.0", new(1, 0), "eam-core"), "equipment-" + tenant);
             await Host.Classes.PublishAsync(tenant, "eam.equipment", "1.0.0", 1, "equipment-publish-" + tenant);
-            await InstallAndPublishPartyAsync(tenant, PlatformPackageSeed.PartyRecordType(tenant, "1.0.0", "eam.equipment"));
+            await InstallAndPublishPartyAsync(tenant, null);
         }
 
-        // Item 9 (Question 60): Party rows are written only after the signed platform pack is installed on the tenant's
-        // node. The checked-in pack's stamped digest is the seed's export, the node replays it, the install receipt it
-        // writes parses with its own digest and reports the published digest, and the Party type published here is the
-        // one the installed ck-2 member names, admitted by the Records install gate.
-        private async Task InstallAndPublishPartyAsync(string tenant, NewRecordType party)
-        {
-            var signed = PlatformPackageSeed.LoadCheckedInExport();
-            Assert.True(PlatformPackageExporter.Verify(PlatformPackageSeed.Manifest, signed));
-            var node = new InstalledPlatformCatalogue(tenant, "t1339-install-" + tenant);
-            var replay = await PlatformPackageReplayer.ReplayAsync(PlatformPackageSeed.Manifest, node);
-            Assert.True(replay.Succeeded, $"{replay.RefusalCode} {replay.ItemId}");
-            var published = PublishedArtifact.FromExport(signed);
-            var (receipt, refusal) = InstallReceiptDocument.Parse(await InstallReceiptWriter.WriteAsync(published, node));
-            Assert.Null(refusal);
-            Assert.Equal(published.Digest, Assert.Single(receipt!.Installed).Digest);
-            var ck2 = PlatformPackageSeed.Manifest.Items.Single(item => item.Id == "platform-package-ck-2");
-            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(ck2.Content.Payload.Span)),
-                Assert.Single(receipt.Records, record => record.Id == "platform-package-ck-2").Digest);
-            using var payload = JsonDocument.Parse(ck2.Content.Payload);
-            var installedType = payload.RootElement.GetProperty("members").EnumerateArray()
-                .Single(member => member.GetProperty("id").GetString() == "platform.definition-type.party")
-                .GetProperty("recordTypeId").GetString()!;
-            Assert.Equal(PartyType, installedType);
+        /// <summary>Each tenant's install: the node, the receipt it wrote, the artifact and the Party declaration it carried.</summary>
+        public Dictionary<string, PartyInstall> Installs { get; } = new(StringComparer.Ordinal);
 
-            Assert.Equal(installedType, await PublishAsync(party));
-            var publication = await Host.Records.ResolvePublishedSchemaAsync(tenant, installedType);
-            var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(publication!.Revision.Document.BodyJson));
-            var admitted = await Host.Records.AdmitInstallAsync(tenant, new(installedType, "1.0.0",
+        // Item 9 (Question 60): Party rows are written only after the signed platform pack is installed on the tenant's node,
+        // and the Party type is published only from what that install carried:
+        // 1. the pack is the checked-in file, read here from the repository independently of the embedded resource, and its
+        //    stamped digest is checked against the seed (or, for item 16, a variant pack's own export);
+        // 2. a clean node replays it, and the receipt it writes parses with its own digest and reports, as the installed
+        //    digest the node recomputes from what it stored, the digest stamped in that file;
+        // 3. the Party declaration is read from the file's own ck-2 payload, and the node's recorded ck-2 digest must be the
+        //    sha256 of exactly those payload bytes, so the declaration is the one the node installed;
+        // 4. the type that declaration names is drafted, admitted by the Records install gate, and only then published.
+        private async Task InstallAndPublishPartyAsync(string tenant, PlatformPackageManifest? pack)
+        {
+            byte[] export;
+            var manifest = pack ?? PlatformPackageSeed.Manifest;
+            if (pack is null)
+            {
+                export = File.ReadAllBytes(CheckedInExportPath());
+                Assert.Equal(export, PlatformPackageSeed.LoadCheckedInExport());
+            }
+            else export = PlatformPackageExporter.Export(pack);
+            Assert.True(PlatformPackageExporter.Verify(manifest, export));
+            using var file = JsonDocument.Parse(export);
+            var stampedDigest = file.RootElement.GetProperty("digest").GetProperty("value").GetString();
+
+            var node = new InstalledPlatformCatalogue(tenant, "t1339-install-" + tenant);
+            var replay = await PlatformPackageReplayer.ReplayAsync(manifest, node);
+            Assert.True(replay.Succeeded, $"{replay.RefusalCode} {replay.ItemId}");
+            var published = PublishedArtifact.FromExport(export);
+            var receiptBytes = await InstallReceiptWriter.WriteAsync(published, node);
+            var (receipt, refusal) = InstallReceiptDocument.Parse(receiptBytes);
+            Assert.Null(refusal);
+            Assert.Equal(stampedDigest, Assert.Single(receipt!.Installed).Digest);
+
+            var ck2Payload = file.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "platform-package-ck-2")
+                .GetProperty("content").GetProperty("payload");
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ck2Payload.GetRawText()))),
+                Assert.Single(receipt.Records, record => record.Id == "platform-package-ck-2").Digest);
+            var declaration = ck2Payload.GetProperty("members").EnumerateArray()
+                .Single(member => member.GetProperty("id").GetString() == "platform.definition-type.party").Clone();
+            var declaredType = declaration.GetProperty("recordTypeId").GetString()!;
+            Assert.Equal(PartyType, declaredType);
+            Assert.Empty(declaration.GetProperty("fields").EnumerateArray());
+
+            var type = PlatformPackageSeed.PartyRecordType(tenant, "1.0.0", "eam.equipment");
+            Assert.Empty(type.Fields);
+            var draft = await Host.Records.CreateDraftAsync(type, "draft-" + tenant + "-party");
+            Assert.Equal(declaredType, draft.RecordTypeId);
+            var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(draft.Revision.Document.BodyJson));
+            var admitted = await Host.Records.AdmitInstallAsync(tenant, new(declaredType, "1.0.0",
                 PlatformPackageContent.PresentJson(RecordTypeDefinitionJson.SerializeCanonical(document))),
-                new([new(DefinitionKind.Records, installedType)], []));
+                new([new(DefinitionKind.Records, declaredType)], []));
             Assert.Empty(admitted.Refusals);
+            await Host.Records.PublishAsync(tenant, declaredType, "1.0.0", 1, "publish-" + tenant + "-party");
+
+            Installs[tenant] = new(node, receiptBytes, published, declaration);
             InstalledTenants.Add(tenant);
+        }
+
+        private static string CheckedInExportPath()
+        {
+            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            {
+                var candidate = Path.Combine(directory.FullName, "_shared", "packs", "platform", "platform-pack.export.json");
+                if (File.Exists(candidate)) return candidate;
+            }
+            throw new FileNotFoundException("The checked-in platform pack was not found above the test output directory.");
         }
 
         public async Task<RecordTypeDocument> PublishedAsync(string type)
