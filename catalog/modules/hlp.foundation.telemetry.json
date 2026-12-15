@@ -1,0 +1,43 @@
+{
+  "moduleId": "hlp.foundation.telemetry",
+  "module": {
+    "interface": {
+      "path": "specs/modules/foundation/hlp.foundation.telemetry/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "runtime",
+    "presentation": {
+      "disposition": "not-applicable",
+      "rationale": "The telemetry channel is a host-side store and hand-off with no presentation surface; telemetry views are separate consumers that read through it."
+    },
+    "owner": "platform-foundation",
+    "dependencies": [],
+    "status": "implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "bounded non-blocking hand-off, drop counting and store-failure containment repeated at every call site that records a measurement",
+        "retention cutoffs and storage budgets enforced differently by each telemetry reader and adapter instead of one contract suite"
+      ]
+    },
+    "projections": {
+      "dotnet": {
+        "role": "implementation",
+        "path": "projections/dotnet/foundation/hlp.foundation.telemetry",
+        "status": "preview",
+        "artifact": {
+          "type": "nuget",
+          "id": "Harborline.Foundation.Telemetry",
+          "assembly": "Harborline.Foundation.Telemetry",
+          "manifest": "projections/dotnet/foundation/hlp.foundation.telemetry/Harborline.Foundation.Telemetry.csproj",
+          "identityAuthority": "Harborline",
+          "producerRepository": "harborline-platform",
+          "distribution": "internal-only",
+          "candidateRole": "new-bounded-package",
+          "registryAvailable": false
+        }
+      }
+    }
+  }
+}
