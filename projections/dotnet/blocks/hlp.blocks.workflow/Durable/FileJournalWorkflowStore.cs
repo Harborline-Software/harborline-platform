@@ -495,7 +495,7 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
                     throw new InvalidDataException("Instance-created record requires a nonblank tenant.");
                 if (_instances.ContainsKey(created.Id))
                     throw new InvalidDataException("Instance-created record duplicates an existing instance.");
-                if (creation is not null) RequireEventInstance(created.Id, creation.Event);
+                if (creation is not null) RequireEventRecord(created.Id, creation.Event);
                 _instances.Add(created.Id, FromDto(created));
                 if (creation is not null) RecordEvent(FromDto(creation.Event));
                 break;
@@ -516,7 +516,7 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
 
     private void ApplyAdvance(AdvanceDto dto)
     {
-        RequireEventInstance(dto.InstanceId, dto.Event);
+        RequireEventRecord(dto.InstanceId, dto.Event);
         if (!_instances.TryGetValue(dto.InstanceId, out var instance))
             throw new InvalidDataException("Advance record names no existing instance.");
         if (_steps.ContainsKey(dto.Key))
@@ -551,7 +551,7 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
 
     private void ApplyPark(ParkDto dto)
     {
-        RequireEventInstance(dto.InstanceId, dto.Event);
+        RequireEventRecord(dto.InstanceId, dto.Event);
         if (!_instances.TryGetValue(dto.InstanceId, out var instance))
             throw new InvalidDataException("Park record names no existing instance.");
         RecordEvent(FromDto(dto.Event));
@@ -566,7 +566,7 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
 
     private void ApplyMigration(MigrationDto dto)
     {
-        RequireEventInstance(dto.InstanceId, dto.Event);
+        RequireEventRecord(dto.InstanceId, dto.Event);
         if (!_instances.TryGetValue(dto.InstanceId, out var instance))
             throw new InvalidDataException("Migration record names no existing instance.");
         var movedAway = MovedAwaySteps(dto.Event.DataJson);
@@ -579,9 +579,16 @@ public sealed partial class FileJournalWorkflowStore : IWorkflowMigrationStore, 
         instance.UpdatedAt = Parse(dto.At);
     }
 
-    private static void RequireEventInstance(string instanceId, EventDto fact)
+    private static void RequireEventRecord(string instanceId, EventDto fact)
     {
-        if (fact is null || !StringComparer.Ordinal.Equals(instanceId, fact.InstanceId))
+        if (fact is null) throw new InvalidDataException("A workflow journal record requires a fact.");
+        RequireEventInstance(instanceId, fact.InstanceId);
+    }
+
+
+    internal static void RequireEventInstance(string instanceId, string? factInstanceId)
+    {
+        if (!StringComparer.Ordinal.Equals(instanceId, factInstanceId))
             throw new InvalidDataException("A workflow journal fact must name the same instance as its record.");
     }
 

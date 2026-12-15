@@ -8,6 +8,8 @@
     {"id":"history-feed-restart","expect":"replay survives reopen, excludes later commits and rejects foreign checkpoints","test":"WorkflowHistoryFeedTests.Restart_and_torn_tail_preserve_replay_and_live_ranges"},
     {"id":"history-feed-advance-restart","expect":"a saved advance position remains usable after journal reopen","test":"WorkflowHistoryFeedTests.Checkpoint_at_a_committed_advance_survives_restart"},
     {"id":"history-feed-concurrent","expect":"concurrent runs page once per tenant in per-run order","test":"WorkflowHistoryFeedTests.Concurrent_runs_keep_every_commit_in_sequence_for_each_tenant"},
+    {"id":"history-feed-fact-binding","expect":"the instance identity guard accepts the enclosing run only","test":"WorkflowHistoryFeedTests.Journal_fact_binding_requires_the_enclosing_instance"},
+    {"id":"history-feed-park-migrate","expect":"park and migration positions and facts are unchanged on journal reopen","test":"WorkflowHistoryFeedTests.Park_and_migration_facts_keep_their_live_positions_after_reopen"},
     {"id":"history-feed-staging","expect":"aborted advances do not publish facts","test":"WorkflowHistoryFeedTests.Staging_failure_never_advances_the_checkpoint"},
     {"id":"history-feed-removal","expect":"provider-contract fixture: fresh readers see prefix removal and expired checkpoints return gaps","test":"WorkflowHistoryFeedTests.Removal_is_visible_to_fresh_and_checkpointed_readers"},
     {"id": "lifecycle-facts-cap-task-identity", "expect": "iteration-cap TaskFaulted names /decide and workflowStatus faulted; mapper emits task.faulted then workflow.faulted while terminal position stays __escalated-max-iterations", "test": "DurableWorkflowEngineSeamTests.PathologicalSendBackLoop_TerminatesAtCap_Escalates"},

@@ -119,6 +119,42 @@ public sealed class WorkflowHistoryFeedTests
         Assert.Equal("two", next.Fact.InstanceId);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    [InlineData("other-run")]
+    public void Journal_fact_binding_requires_the_enclosing_instance(string? factInstance)
+    {
+        FileJournalWorkflowStore.RequireEventInstance("run", "run");
+        Assert.Throws<InvalidDataException>(() => FileJournalWorkflowStore.RequireEventInstance("run", factInstance));
+    }
+
+    [Fact]
+    public async Task Park_and_migration_facts_keep_their_live_positions_after_reopen()
+    {
+        using var fixture = new JournalFixture();
+        string checkpoint;
+        WorkflowHistoryPage live;
+        using (var store = fixture.Open())
+        {
+            await CreateInstanceAsync(store, "run", "a");
+            checkpoint = (await Read(store)).NextPosition;
+            await store.ParkAsync("run", "waiting", "{}");
+            var parked = Assert.IsType<WorkflowInstanceRecord>(await store.LoadAsync("run"));
+            await store.MigrateAsync(parked, "2.0.0", "resume", """{"map":{"waiting":"resume"}}""");
+            live = await Read(store, after: checkpoint, limit: 2);
+            Assert.Equal(["Parked", "Migrated"], live.Entries.Select(entry => entry.Fact.EventType));
+            Assert.Equal(new long[] { 2, 3 }, live.Entries.Select(entry => entry.Fact.Seq));
+        }
+
+        using var reopened = fixture.Open();
+        var replay = await Read(reopened, after: checkpoint, through: live.Boundary, limit: 2);
+        Assert.True(replay.AtBoundary);
+        Assert.Equal(live.Entries.Select(entry => entry.Position), replay.Entries.Select(entry => entry.Position));
+        Assert.Equal(["Parked", "Migrated"], replay.Entries.Select(entry => entry.Fact.EventType));
+        Assert.All(replay.Entries, entry => Assert.Equal("run", entry.Fact.InstanceId));
+    }
+
     [Fact]
     public async Task Staging_failure_never_advances_the_checkpoint()
     {
