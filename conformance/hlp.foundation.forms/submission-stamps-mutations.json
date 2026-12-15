@@ -1,0 +1,77 @@
+{
+  "slice": "T-485/submission-stamps",
+  "control_source_sha": "e64fc4d9c59a990e46dbb431dfd07e2563dfca77",
+  "platform_base_sha": "cfadfd7099e367b306393487b7fe3c5a9435a922",
+  "evidence_kind": "local Windows replay; no CI pass or acceptance claimed",
+  "sdk": "11.0.100",
+  "oracle": "DES-0016 forms-ck-11 and K3, DES-0029 kernel-core-ck-9, L941 and L942; compare persisted fields and replay receipt to fixture identities and independent fixed instants.",
+  "producer_git_blobs": {
+    "form_engine": "073d723065c9ff0a48a809e945587ee022b022c6",
+    "file_journal": "c9880037da19bd315c490ff2eb4a7a30147fb514"
+  },
+  "test_git_blobs": {
+    "stamps": "c235b312d419b19fd9b3035adff644a73bb3d5c2",
+    "file_journal": "df28e2b2227f6ce3466a074957e6febb080bbf82"
+  },
+  "command": "dotnet test projections/dotnet/foundation/hlp.foundation.forms-engine.tests/Harborline.Foundation.Forms.Engine.Tests.csproj --no-restore --logger trx",
+  "focused_filter": "FullyQualifiedName~FormSubmissionStampTests|FullyQualifiedName~Submission_capture_evidence_and_replay",
+  "restored": {
+    "passed": 830,
+    "failed": 0,
+    "failed_tests": [],
+    "trx_sha256": "5fe4f6fa8626f700c3e1ee0a716bf84430a2b29de7e0be9993d715a7a1ed6528"
+  },
+  "mutants": [
+    {
+      "id": "clock-authority",
+      "change": "Let device evidence override the authoritative time.",
+      "result": {
+        "passed": 3,
+        "failed": 2,
+        "failed_tests": [
+          "Harborline.Foundation.Forms.Engine.Tests.FileJournalFormSubmissionStoreTests.Submission_capture_evidence_and_replay_survive_journal_reopen",
+          "Harborline.Foundation.Forms.Engine.Tests.FormSubmissionStampTests.Forms_ck_11_stored_submission_has_the_server_submitter_and_both_times"
+        ],
+        "trx_sha256": "0c979a3a1489834abe4b7f8c1d58f362a84b04247352a4b5bdde390aaece7cd0"
+      }
+    },
+    {
+      "id": "caller-stamp",
+      "change": "Skip the top-level stamp refusal.",
+      "result": {
+        "passed": 3,
+        "failed": 2,
+        "failed_tests": [
+          "Harborline.Foundation.Forms.Engine.Tests.FormSubmissionStampTests.K3_candidate_stamp_override_is_named_and_commits_nothing(field: \"submitter\")",
+          "Harborline.Foundation.Forms.Engine.Tests.FormSubmissionStampTests.K3_candidate_stamp_override_is_named_and_commits_nothing(field: \"submitted_at\")"
+        ],
+        "trx_sha256": "795f4604fc50b12da3b3f0d816281b82392d9a02a1ea68c0bbbfc7d28f4f247d"
+      }
+    },
+    {
+      "id": "journal-drop-capture",
+      "change": "Omit capture evidence from the persisted row.",
+      "result": {
+        "passed": 4,
+        "failed": 1,
+        "failed_tests": [
+          "Harborline.Foundation.Forms.Engine.Tests.FileJournalFormSubmissionStoreTests.Submission_capture_evidence_and_replay_survive_journal_reopen"
+        ],
+        "trx_sha256": "e5d9f84ffa9e8d03daf80d6f976998e7fb1a3b97ef029d7efcbb43e5b186a07d"
+      }
+    },
+    {
+      "id": "replay-restamp",
+      "change": "Replace the first capture stamp on retry.",
+      "result": {
+        "passed": 3,
+        "failed": 2,
+        "failed_tests": [
+          "Harborline.Foundation.Forms.Engine.Tests.FormSubmissionStampTests.Capture_defaults_to_commit_time_and_replay_keeps_the_first_stamps",
+          "Harborline.Foundation.Forms.Engine.Tests.FileJournalFormSubmissionStoreTests.Submission_capture_evidence_and_replay_survive_journal_reopen"
+        ],
+        "trx_sha256": "59abe35bfc50c796d62f7a2bccb3836a215f390a7b4c8716ac882650f6d78aec"
+      }
+    }
+  ]
+}

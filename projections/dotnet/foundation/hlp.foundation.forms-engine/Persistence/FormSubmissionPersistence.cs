@@ -44,7 +44,11 @@ public sealed record FormSubmissionRecord(
     ReadOnlyMemory<byte> ProtectedAcceptedCandidate,
     DateTimeOffset SubmittedAt,
     SchemaId? SchemaRef = null,
-    string? RecordTypeId = null);
+    string? RecordTypeId = null)
+{
+    /// <summary>The capture evidence, independent of the authoritative submission instant.</summary>
+    public DateTimeOffset CapturedAt { get; init; } = SubmittedAt;
+}
 
 /// <summary>Carries the immutable audit payload associated with a committed mutation.</summary>
 public sealed record FormMutationAuditEnvelope(
