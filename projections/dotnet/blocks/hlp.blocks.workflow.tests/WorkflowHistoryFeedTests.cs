@@ -98,6 +98,28 @@ public sealed class WorkflowHistoryFeedTests
     }
 
     [Fact]
+    public async Task Checkpoint_at_a_committed_advance_survives_restart()
+    {
+        using var fixture = new JournalFixture();
+        string checkpoint;
+        using (var store = fixture.Open())
+        {
+            await CreateInstanceAsync(store, "one", "a");
+            await store.AdvanceAsync(new WorkflowStepKey("one", 0, "decide"), null, "{}", "Decision", "{}", "done", WorkflowStatus.Completed);
+            await CreateInstanceAsync(store, "other", "b");
+            var before = await Read(store, limit: 2);
+            Assert.Equal(new long[] { 1, 2 }, before.Entries.Select(entry => entry.Fact.Seq));
+            checkpoint = before.NextPosition;
+            await CreateInstanceAsync(store, "two", "a");
+        }
+
+        using var reopened = fixture.Open();
+        var next = Assert.Single((await Read(reopened, after: checkpoint)).Entries);
+        Assert.Equal("a", next.TenantId);
+        Assert.Equal("two", next.Fact.InstanceId);
+    }
+
+    [Fact]
     public async Task Staging_failure_never_advances_the_checkpoint()
     {
         using var fixture = new JournalFixture();

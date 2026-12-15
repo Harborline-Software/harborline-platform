@@ -29,7 +29,7 @@ public abstract record WorkflowHistoryRead;
 
 public sealed partial class FileJournalWorkflowStore
 {
-    // Rebuild this index from authenticated frames on open. A token binds the journal path,
+    // Rebuild this index from validated, checksummed frames on open. A token binds the journal path,
     // tenant, preceding tenant history, committed byte boundary and frame digest. Moving the
     // journal to another path changes store identity. Indices never leave this process.
     private readonly Dictionary<string, TenantHistory> _history = new(StringComparer.Ordinal);
