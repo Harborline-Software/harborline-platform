@@ -235,7 +235,7 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
                     var protectedResult = await ProviderAsync(
                         () => _security.ProtectAsync(scope, definition, instanceId, evaluation.AcceptedCandidate, token), token).ConfigureAwait(false);
                     var fingerprint = Fingerprint(evaluation.AcceptedCandidate.RootElement);
-                    var auditPayload = BuildSubmissionAuditPayload(definition, evaluation.AcceptedCandidate, protectedResult, instant, capturedAt);
+                    var auditPayload = BuildSubmissionAuditPayload(definition, evaluation.AcceptedCandidate, protectedResult, instant);
                     var outboxId = Guid.NewGuid().ToString("N");
                     var receipt = new FormSubmitReceipt(instanceId, instant, FormProjectionStatus.Pending, Array.Empty<FormProjectionSkip>())
                     {
@@ -867,8 +867,7 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
         State.FormDefinition definition,
         JsonDocument acceptedCandidate,
         FormProtectionResult protectedResult,
-        DateTimeOffset submittedAt,
-        DateTimeOffset capturedAt)
+        DateTimeOffset submittedAt)
     {
         var acceptedNames = acceptedCandidate.RootElement.EnumerateObject()
             .Select(property => property.Name)
@@ -904,7 +903,7 @@ public sealed class FormEngine : IFormEngine, IFormCandidateAcceptance
             payload["snapshot"] = new JsonObject
             {
                 ["mode"] = "full-projection",
-                ["capturedAt"] = capturedAt,
+                ["capturedAt"] = submittedAt,
                 ["projection"] = JsonNode.Parse(protectedResult.ProtectedCandidate.AsSpan()),
             };
         }

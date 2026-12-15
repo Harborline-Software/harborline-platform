@@ -73,5 +73,16 @@
         "trx_sha256": "59abe35bfc50c796d62f7a2bccb3836a215f390a7b4c8716ac882650f6d78aec"
       }
     }
-  ]
+  ],
+  "snapshot_clock_follow_up": {
+    "before": "5300fb6faf3d3bb925c7333fcbab6d0fa39d1b76 plus the red test below",
+    "named_test": "Audit_projection_capture_uses_its_own_utc_clock_not_the_devices_capture_evidence",
+    "oracle": "SubmissionSnapshot.capturedAt is the UTC time the runtime produced its own snapshot; the typed submission retains the separately supplied evidence including its offset.",
+    "red_trx_sha256": "c639d3df4dd3680143645b89601d0f99b1491ea64355f52241f4afdca51f8d10",
+    "restored_suite_passed": 831,
+    "restored_suite_skipped": 0,
+    "restored_trx_sha256": "0a1e4a228b598f2579f8b29ed91c1471d38dc27dae94c1644e5e24ad7c8a2c65",
+    "producer_git_blob": "a0c18b20c8c61d276c8c3c943c952d3851523a8b",
+    "test_git_blob": "818646fc6417afbdcb23e9499643e0d5149dc8a8"
+  }
 }

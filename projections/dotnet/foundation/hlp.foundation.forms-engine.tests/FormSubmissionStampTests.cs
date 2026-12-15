@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Harborline.Foundation.Assets.Common;
+using Harborline.Foundation.Forms.Models;
 using Xunit;
 using static Harborline.Foundation.Forms.Engine.Tests.FormEngineOrchestrationTests;
 
@@ -48,6 +49,35 @@ public sealed class FormSubmissionStampTests
         Assert.Equal(Now, stored.CapturedAt);
         Assert.Equal((1, 1, 0, 1), await harness.Store.CountsAsync());
     }
+
+    [Fact]
+    public async Task Audit_projection_capture_uses_its_own_utc_clock_not_the_devices_capture_evidence()
+    {
+        var harness = await Harness.CreateAsync(scopeTenant: Tenant, definitionFactory: (schema, tenant) =>
+        {
+            var form = Harness.CreateDefinition(schema, tenant);
+            return form with
+            {
+                Overlay = form.Overlay with
+                {
+                    Aspects = new AspectOverlay(new ClassificationAspect(
+                        [new Tag(FormEngine.CapturePolicySystem, "capture-as-shown")])),
+                },
+            };
+        });
+        using var candidate = JsonDocument.Parse("""{"name":"Ada"}""");
+        var deviceCapture = Now.AddDays(-30).ToOffset(TimeSpan.FromHours(-5));
+        var receipt = await harness.Engine.SubmitAsync(new(harness.Definition.Id, candidate, "audit-snapshot")
+        {
+            CapturedAt = deviceCapture,
+        });
+
+        using var audit = JsonDocument.Parse(Assert.Single(harness.State.Audits.Values).Payload);
+        var snapshot = audit.RootElement.GetProperty("snapshot").GetProperty("capturedAt").GetDateTimeOffset();
+        Assert.True(Now.EqualsExact(snapshot));
+        Assert.True(deviceCapture.EqualsExact(receipt.CapturedAt));
+    }
+
 
     [Theory]
     [InlineData("submitter")]

@@ -180,4 +180,5 @@ Candidates cannot set submitter or submitted_at; the engine returns
 form.engine.stamp-override with the reserved field before staging any mutation.
 The journal preserves capture evidence, and older rows with no capture stamp read back
 as captured at their submitted instant. The result does not add device or location
-stamping or change how an API maps incoming requests.
+stamping or change how an API maps incoming requests. The full-projection audit
+snapshot keeps its own UTC generation instant, separate from device evidence.
