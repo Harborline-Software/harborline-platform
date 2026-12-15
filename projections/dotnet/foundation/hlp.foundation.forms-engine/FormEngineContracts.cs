@@ -62,7 +62,11 @@ public sealed record FormSubmitRequest(
     FormDefinitionId FormId,
     JsonDocument Candidate,
     string IdempotencyKey,
-    string? CaseReference = null);
+    string? CaseReference = null)
+{
+    /// <summary>An optional capture instant carried as evidence, never as the submission clock.</summary>
+    public DateTimeOffset? CapturedAt { get; init; }
+}
 
 /// <summary>Describes whether the post-submit projection is still pending or has completed.</summary>
 public enum FormProjectionStatus
@@ -93,7 +97,11 @@ public sealed record FormSubmitReceipt(
     DateTimeOffset SubmittedAt,
     FormProjectionStatus ProjectionStatus,
     IReadOnlyList<FormProjectionSkip> ProjectionSkips,
-    FormSubmitAuthorization? Authorization = null);
+    FormSubmitAuthorization? Authorization = null)
+{
+    /// <summary>The committed capture evidence, or the submission instant when none was supplied.</summary>
+    public DateTimeOffset CapturedAt { get; init; } = SubmittedAt;
+}
 
 /// <summary>Reports the number of projection deliveries attempted, completed, and left pending.</summary>
 public sealed record FormProjectionRecoveryResult(int Attempted, int Completed, int Pending)

@@ -32,6 +32,41 @@ public sealed class AppShellRev7Tests : BunitContext
     }).ToArray();
 
     [Fact]
+    public async Task Only_shell_created_buttons_are_registered_and_disappearing_controls_are_removed()
+    {
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/app-shell-rev7.js");
+        var observer = module.SetupModule("observeShell", _ => true);
+        observer.Mode = JSRuntimeMode.Loose;
+        RenderFragment spoof = builder => builder.AddMarkupContent(0, "<button data-v7-shell-shortcut-control>Host content</button>");
+        var cut = Render<HarborlineAppShellRev7>(p => p.Add(x => x.ShellId, "owned")
+            .Add(x => x.NavigationZones, new AppShellRev7NavigationZones { Workspaces = [new("one", "One")] })
+            .Add(x => x.OnSelectWorkspace, _ => { })
+            .Add(x => x.StartSidebar, spoof).Add(x => x.EndSidebar, spoof).Add(x => x.Main, spoof)
+            .Add(x => x.OpenEndPanels, [new AppShellRev7EndPanelContent("tools", "Tools", 110, spoof, spoof)])
+            .Add(x => x.OnCloseEndPanel, _ => { }));
+        var initial = Assert.IsType<ElementReference[]>(Assert.Single(module.Invocations["observeShell"]).Arguments[2]);
+        Assert.Collection(initial,
+            control => control.ShouldBeElementReferenceTo(cut.Find("[data-navigation-zone=workspaces] button")),
+            control => control.ShouldBeElementReferenceTo(cut.Find("[data-end-dock-close]")));
+
+        await cut.Instance.SetFrameWidth(600, null);
+        var phone = Assert.IsType<ElementReference[]>(Assert.Single(observer.Invocations["setControls"]).Arguments[0]);
+        Assert.Collection(phone,
+            control => Assert.Equal(initial[0], control),
+            control => Assert.Equal(initial[1], control),
+            control => control.ShouldBeElementReferenceTo(cut.Find("[aria-controls=owned-start-sidebar]")),
+            control => control.ShouldBeElementReferenceTo(cut.Find("[data-pane=start-sidebar] .hl-app-shell__details-close")),
+            control => control.ShouldBeElementReferenceTo(cut.Find("[aria-controls=owned-end-sidebar]")),
+            control => control.ShouldBeElementReferenceTo(cut.Find("[data-pane=end-sidebar] .hl-app-shell__details-close")));
+
+        cut.Render(p => p.Add(x => x.OpenEndPanels, Array.Empty<AppShellRev7EndPanelContent>()));
+        await cut.Instance.SetFrameWidth(2000, null);
+        var desktop = Assert.IsType<ElementReference[]>(observer.Invocations["setControls"].Last().Arguments[0]);
+        Assert.Equal(initial[0], Assert.Single(desktop));
+    }
+
+    [Fact]
     public void The_frame_owns_the_only_main_landmark_with_and_without_page_content()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("app-shell-rev7-geometry-cases.json")!;

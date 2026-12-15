@@ -200,6 +200,10 @@ public sealed record SchemaFormStrings
     public string RecordCreate { get; init; } = "Create {kind} '{text}'";
     /// <summary>Prerequisite sentence with {kind}, {text} and {indefiniteKind} placeholders.</summary>
     public string RecordCreatePrerequisite { get; init; } = "No {kind} you can see matches '{text}'. Creating {indefiniteKind} needs permission you don't have.";
+    /// <summary>Note while the host's target form is open, with {kind} and {text} placeholders.</summary>
+    public string RecordCreatePending { get; init; } = "Creating {kind} '{text}'…";
+    /// <summary>Note after a failed submit that a created target exists, with {kind} and {text} placeholders.</summary>
+    public string RecordCreateUnsaved { get; init; } = "Created {kind} '{text}'. This record is not saved yet.";
     /// <summary>Label of the submit button.</summary>
     public string Submit { get; init; } = "Submit";
     /// <summary>Label of the submit button while submitting.</summary>

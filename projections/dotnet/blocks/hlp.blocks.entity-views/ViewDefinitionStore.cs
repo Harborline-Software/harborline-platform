@@ -216,6 +216,13 @@ public sealed class ViewDefinitionCatalogue(IVersionedDefinitionStore store) : I
         return (published, publishedHead) => DeriveDependencies(published, publishedHead, fieldKinds);
     }
 
+    internal static List<DefinitionRefusal> UnknownFields(IEnumerable<string> fields, IEnumerable<(string Field, string Pointer)> references)
+    {
+        var declared = fields.ToHashSet(StringComparer.Ordinal);
+        return references.Where(reference => !declared.Contains(reference.Field))
+            .Select(reference => new DefinitionRefusal(ViewDefinitionCodes.FieldUnknown, reference.Pointer)).ToList();
+    }
+
     private static IReadOnlyList<DefinitionDependency> DeriveDependencies(DefinitionDocument published,
         Func<DefinitionKey, DefinitionRevision?> publishedHead,
         Dictionary<(string KindId, string Version), AdmittedFieldKind> fieldKinds)
@@ -235,11 +242,7 @@ public sealed class ViewDefinitionCatalogue(IVersionedDefinitionStore store) : I
             .Where(field => field.FieldKey is not null)
             .DistinctBy(field => field.FieldKey, StringComparer.Ordinal)
             .ToDictionary(field => field.FieldKey, StringComparer.Ordinal);
-        var declared = fields.Keys.ToHashSet(StringComparer.Ordinal);
-        var refusals = ViewDefinitionAdmission.ReferencedFields(definition)
-            .Where(reference => !declared.Contains(reference.Field))
-            .Select(reference => new DefinitionRefusal(ViewDefinitionCodes.FieldUnknown, reference.Pointer))
-            .ToList();
+        var refusals = UnknownFields(fields.Keys, ViewDefinitionAdmission.ReferencedFields(definition));
         foreach (var (role, field) in draft.Binding.ShapeRoles.OrderBy(role => role.Key))
         {
             var pointer = $"/binding/shapeRoles/{JsonNamingPolicy.CamelCase.ConvertName(role.ToString())}";

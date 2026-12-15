@@ -1,6 +1,9 @@
+import { action } from 'storybook/actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { EmptyState } from '@harborline-software/ui-react'
+
+const logAction = action('EmptyState.action.onClick')
 
 type EmptyStateScenarioId =
   | 'empty-state.informational'
@@ -35,7 +38,7 @@ function ActionableEmptyState(props: { variant?: 'informational' | 'positive' | 
         variant={props.variant ?? 'actionable'}
         title="No payments yet"
         description="Record a payment to begin tracking this account."
-        action={{ label, onClick: () => setActivations(value => value + 1) }}
+        action={{ label, onClick: () => { logAction(); setActivations(value => value + 1) } }}
         data-activation-count={activations}
       />
       <output className="hl-gallery-activation" aria-live="polite">Action activations: {activations}</output>
@@ -48,7 +51,7 @@ function ThemeFixture() {
     <div className="hl-gallery-feedback-grid">
       <EmptyState variant="informational" title="No search results" description="Adjust the filters and try again." />
       <EmptyState variant="positive" title="All inspections are complete" description="There is no outstanding work for this structure." />
-      <EmptyState variant="actionable" title="No saved views" description="Save a view to return to this layout." action={{ label: 'Save this view', onClick: () => {} }} />
+      <EmptyState variant="actionable" title="No saved views" description="Save a view to return to this layout." action={{ label: 'Save this view', onClick: logAction }} />
     </div>
   )
 }
@@ -59,7 +62,7 @@ function EmptyStateScenario({ scenarioId }: { scenarioId: EmptyStateScenarioId }
 
   switch (scenarioId) {
     case 'empty-state.content':
-      content = <><EmptyState variant="actionable" title={'Ordnance Survey — Niño Ångström'} description={'1,284,905 records at Bay 4 <grid C-7> & 8'} action={{ label: 'Review affected inspection records and continue', onClick: () => {} }} /><EmptyState variant="informational" title={'Awaiting third-party structural certification review'} /></>
+      content = <><EmptyState variant="actionable" title={'Ordnance Survey — Niño Ångström'} description={'1,284,905 records at Bay 4 <grid C-7> & 8'} action={{ label: 'Review affected inspection records and continue', onClick: logAction }} /><EmptyState variant="informational" title={'Awaiting third-party structural certification review'} /></>
       break
     case 'empty-state.positive':
       content = <EmptyState variant="positive" title="No outstanding receivables" description="Every posted invoice has been paid." />
@@ -71,10 +74,10 @@ function EmptyStateScenario({ scenarioId }: { scenarioId: EmptyStateScenarioId }
       content = <EmptyState variant="informational" title="No saved filters" description="Saved filters will appear here." role="region" aria-label="Saved filters empty state" />
       break
     case 'empty-state.locale-pseudo':
-      content = <EmptyState variant="actionable" title="⟦ Ñø šåṽëđ îñšþëçţîøñ ṽîëŵš ······ ⟧" description="⟦ Šåṽë å ṽîëŵ ţø řëţûřñ ţø ţhîš šţřûçţûřë ļåÿøûţ ········ ⟧" action={{ label: '⟦ Šåṽë ţhîš ṽîëŵ ···· ⟧', onClick: () => {} }} lang="en-XA" dir="ltr" />
+      content = <EmptyState variant="actionable" title="⟦ Ñø šåṽëđ îñšþëçţîøñ ṽîëŵš ······ ⟧" description="⟦ Šåṽë å ṽîëŵ ţø řëţûřñ ţø ţhîš šţřûçţûřë ļåÿøûţ ········ ⟧" action={{ label: '⟦ Šåṽë ţhîš ṽîëŵ ···· ⟧', onClick: logAction }} lang="en-XA" dir="ltr" />
       break
     case 'empty-state.locale-ar':
-      content = <EmptyState variant="actionable" title="لا توجد طرق عرض محفوظة" description="احفظ طريقة عرض للعودة إلى تخطيط هذا المبنى." action={{ label: 'حفظ طريقة العرض', onClick: () => {} }} lang="ar-SA" dir="rtl" />
+      content = <EmptyState variant="actionable" title="لا توجد طرق عرض محفوظة" description="احفظ طريقة عرض للعودة إلى تخطيط هذا المبنى." action={{ label: 'حفظ طريقة العرض', onClick: logAction }} lang="ar-SA" dir="rtl" />
       break
     case 'empty-state.theme-light':
     case 'empty-state.theme-dark':

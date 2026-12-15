@@ -937,7 +937,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         new(value.Submission.InstanceId.ToString(), value.Submission.Tenant.Value, value.Submission.PartyId.ToString("D"), value.Submission.ActorId,
             value.Submission.FormId.Value, value.Submission.DefinitionVersion.Major, value.Submission.DefinitionVersion.Minor,
             value.Submission.DefinitionVersion.Patch, value.Submission.RequestFingerprint, value.Submission.ProtectedAcceptedCandidate.ToArray(), Format(value.Submission.SubmittedAt),
-            value.Submission.SchemaRef?.Value, value.Submission.RecordTypeId),
+            value.Submission.SchemaRef?.Value, value.Submission.RecordTypeId, Format(value.Submission.CapturedAt)),
         new(value.Audit.AuditId, value.Audit.InstanceId.ToString(), value.Audit.Tenant.Value, value.Audit.ActorId, value.Audit.Payload.ToArray(), Format(value.Audit.RecordedAt),
             value.Audit.AuthoritySnapshot.IsEmpty ? null : value.Audit.AuthoritySnapshot.ToArray()),
         new(value.Projection.OutboxId, value.Projection.InstanceId.ToString(), value.Projection.Tenant.Value, value.Projection.PartyId.ToString("D"),
@@ -953,7 +953,10 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         var submission = new FormSubmissionRecord(EntityId.Parse(value.Submission.InstanceId), new(value.Submission.Tenant), Guid.Parse(value.Submission.PartyId),
             value.Submission.ActorId, new(value.Submission.FormId), new(value.Submission.VersionMajor, value.Submission.VersionMinor, value.Submission.VersionPatch),
             value.Submission.RequestFingerprint, value.Submission.ProtectedAcceptedCandidate, Parse(value.Submission.SubmittedAt),
-            SchemaOrNull(value.Submission.SchemaRef), value.Submission.RecordTypeId);
+            SchemaOrNull(value.Submission.SchemaRef), value.Submission.RecordTypeId)
+        {
+            CapturedAt = Parse(value.Submission.CapturedAt ?? value.Submission.SubmittedAt),
+        };
         var audit = new FormMutationAuditEnvelope(value.Audit.AuditId, EntityId.Parse(value.Audit.InstanceId), new(value.Audit.Tenant),
             value.Audit.ActorId, value.Audit.Payload, Parse(value.Audit.RecordedAt))
         {
@@ -970,7 +973,10 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         if (!Enum.IsDefined((FormProjectionStatus)value.Receipt.ProjectionStatus))
             throw new InvalidDataException("The Forms submission receipt status is invalid.");
         var receipt = new FormSubmitReceipt(EntityId.Parse(value.Receipt.InstanceId), Parse(value.Receipt.SubmittedAt),
-            (FormProjectionStatus)value.Receipt.ProjectionStatus, value.Receipt.Skips.Select(FromDto).ToArray());
+            (FormProjectionStatus)value.Receipt.ProjectionStatus, value.Receipt.Skips.Select(FromDto).ToArray())
+        {
+            CapturedAt = submission.CapturedAt,
+        };
         return new(value.IdempotencyKey, submission, audit, projection, receipt);
     }
 
@@ -1011,7 +1017,7 @@ public sealed class FileJournalFormSubmissionStore : IFormSubmissionTransactionS
         CommandFenceLookupFailed = 12,
     }
     private sealed record CommitDto(string IdempotencyKey, SubmissionDto Submission, AuditDto Audit, ProjectionDto Projection, ReceiptDto Receipt);
-    private sealed record SubmissionDto(string InstanceId, string Tenant, string PartyId, string ActorId, string FormId, int VersionMajor, int VersionMinor, int VersionPatch, string RequestFingerprint, byte[] ProtectedAcceptedCandidate, string SubmittedAt, string? SchemaRef = null, string? RecordTypeId = null);
+    private sealed record SubmissionDto(string InstanceId, string Tenant, string PartyId, string ActorId, string FormId, int VersionMajor, int VersionMinor, int VersionPatch, string RequestFingerprint, byte[] ProtectedAcceptedCandidate, string SubmittedAt, string? SchemaRef = null, string? RecordTypeId = null, string? CapturedAt = null);
     // The format-3 members are omitted when absent, so a frame without an accepted command keeps its format-2 bytes.
     private sealed record AuditDto(string AuditId, string InstanceId, string Tenant, string ActorId, byte[] Payload, string RecordedAt,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? AuthoritySnapshot = null);

@@ -1,0 +1,43 @@
+  Harborline.Foundation.Definitions -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.definitions/bin/Release/net10.0/Harborline.Foundation.Definitions.dll
+  Harborline.Contracts -> /workspace/t610-platform-prep/projections/dotnet/contracts/hlp.contracts.identities/bin/Release/net10.0/Harborline.Contracts.dll
+CSC : warning CA1014: Mark assemblies with CLSCompliant (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1014) [/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/Harborline.Foundation.Assistance.csproj]
+/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs(97,60): warning CA1720: Identifier 'Pointer' contains type name (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1720) [/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/Harborline.Foundation.Assistance.csproj]
+/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/AssistanceDefinition.cs(275,16): warning CA1822: Member 'ContentKind' does not access instance data and can be marked as static (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1822) [/workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/Harborline.Foundation.Assistance.csproj]
+  Harborline.Foundation.Assistance -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance/bin/Release/net10.0/Harborline.Foundation.Assistance.dll
+  Harborline.Foundation.Assistance.Tests -> /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/bin/Release/net11.0/Harborline.Foundation.Assistance.Tests.dll
+Test run for /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/bin/Release/net11.0/Harborline.Foundation.Assistance.Tests.dll (.NETCoreApp,Version=v11.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v4.0.1+0f7d528729 (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.10]   Discovering: Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.17]   Discovered:  Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.21]   Starting:    Harborline.Foundation.Assistance.Tests
+[xUnit.net 00:00:00.30]     pilot-ck-2: the exported binding retains its identity and canonical bytes through re-export [FAIL]
+[xUnit.net 00:00:00.30]       Assert.Equal() Failure: Strings differ
+[xUnit.net 00:00:00.30]                  ↓ (pos 0)
+[xUnit.net 00:00:00.30]       Expected: "assistance.sample"
+[xUnit.net 00:00:00.30]       Actual:   "2.3.1"
+[xUnit.net 00:00:00.30]                  ↑ (pos 0)
+[xUnit.net 00:00:00.30]       Stack Trace:
+[xUnit.net 00:00:00.31]         /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/AssistanceBindingPackEntryTests.cs(59,0): at Harborline.Foundation.Assistance.Tests.AssistanceBindingPackEntryTests.AssertEntry(AssistanceDefinitionPackageEntry entry)
+[xUnit.net 00:00:00.31]         /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/AssistanceBindingPackEntryTests.cs(49,0): at Harborline.Foundation.Assistance.Tests.AssistanceBindingPackEntryTests.Binding_pack_entry_preserves_identity_and_canonical_bytes_through_reexport()
+[xUnit.net 00:00:00.31]            at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+[xUnit.net 00:00:00.31]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.32]   Finished:    Harborline.Foundation.Assistance.Tests
+  Failed pilot-ck-2: the exported binding retains its identity and canonical bytes through re-export [60 ms]
+  Error Message:
+   Assert.Equal() Failure: Strings differ
+           ↓ (pos 0)
+Expected: "assistance.sample"
+Actual:   "2.3.1"
+           ↑ (pos 0)
+  Stack Trace:
+     at Harborline.Foundation.Assistance.Tests.AssistanceBindingPackEntryTests.AssertEntry(AssistanceDefinitionPackageEntry entry) in /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/AssistanceBindingPackEntryTests.cs:line 59
+   at Harborline.Foundation.Assistance.Tests.AssistanceBindingPackEntryTests.Binding_pack_entry_preserves_identity_and_canonical_bytes_through_reexport() in /workspace/t610-platform-prep/projections/dotnet/foundation/hlp.foundation.assistance.tests/AssistanceBindingPackEntryTests.cs:line 49
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+
+Test Run Failed.
+Total tests: 1
+     Failed: 1
+ Total time: 0.6500 Seconds
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.

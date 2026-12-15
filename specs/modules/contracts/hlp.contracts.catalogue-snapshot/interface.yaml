@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.contracts.catalogue-snapshot",
+  "interfaceRevision": 3,
+  "status": "preview",
+  "purpose": "Encode a tenant's activated definition closure and represent its activation receipt.",
+  "dependencies": [],
+  "exports": [
+    "CatalogueSnapshotTuple",
+    "CatalogueSnapshotEncoding",
+    "ActivationReceipt",
+    "ActivationReceiptDocument",
+    "encodeCatalogueSnapshot",
+    "digestCatalogueSnapshot",
+    "catalogueSnapshotDefinition"
+  ],
+  "invariants": [
+    "The closure digest and activation receipts are confidential to readers unless separately authorized (ADR-0211 decision 9; ADR-0212 decisions 5 and 6).",
+    "The activation receipt identifies the operation, tenant, operation identity and resulting closure digest and refuses edits.",
+    "This module has no reader-facing response, receipt store, deletion or expiration operation (ADR-0211 decision 10).",
+    "Seed body digest hashes RFC 8785 canonical UTF-8 of the body alone, including finite IEEE 754 numbers; no structural reference is dereferenced.",
+    "The closure encoder rejects malformed tuple fields and bodies deeper than 64 containers; the seed-sha256 version prefix must match the canonical body digest.",
+    "TypeScript accepts dense arrays and plain parsed JavaScript objects across realms, refuses sparse arrays and hashes only indexed array elements, ignoring extra own properties as JSON text does; callers must decode UTF-8 fatally and reject a BOM and duplicate JSON member names before parsing, since JavaScript objects cannot retain them."
+  ],
+  "notScope": [
+    "reader responses",
+    "authorization",
+    "persistence",
+    "retention policy"
+  ],
+  "projectionPolicy": {
+    "typescript": "implementation contributed to @harborline-software/contracts",
+    "dotnet": "implementation contributed to Harborline.Contracts"
+  },
+  "fixture": "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json",
+  "fixtures": [
+    "conformance/hlp.contracts.catalogue-snapshot/closure-v1-digests.json",
+    "conformance/hlp.contracts.catalogue-snapshot/seed-body-digests.json",
+    "conformance/hlp.contracts.catalogue-snapshot/seed-closure-cases.json"
+  ]
+}

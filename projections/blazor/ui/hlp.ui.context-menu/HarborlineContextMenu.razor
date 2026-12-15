@@ -64,6 +64,8 @@
     private ElementReference TriggerElement { get; set; }
     private ElementReference MenuElement { get; set; }
     private IJSObjectReference? DomModule { get; set; }
+    private Task<IJSObjectReference?>? ModuleImport { get; set; }
+    private bool Disposed { get; set; }
     private bool FocusActiveAfterRender { get; set; }
     private bool RestoreTriggerAfterRender { get; set; }
     private IReadOnlyList<ContextMenuItem> FlatItems => Groups.SelectMany(group => group.Items).ToArray();
@@ -82,7 +84,11 @@
     public async Task ShowFromKeyboardAsync(double x, double y)
     {
         if (!IsOpen)
-            await (await ModuleAsync()).InvokeVoidAsync("triggerAnchor", TriggerElement);
+        {
+            var module = await ModuleAsync();
+            if (module is null) return;
+            await module.InvokeVoidAsync("triggerAnchor", TriggerElement);
+        }
         await ShowAsync(x, y, keyboardOpened: true);
     }
 
@@ -94,7 +100,13 @@
         // triggerAnchor has already recorded the keyboard opener. A re-open while open keeps the opener.
         // Every open then focuses the first item, disabled or not, as React does and the interface requires
         // ("Opening focuses the first item"): disabled menu items stay focusable (APG menu pattern).
-        if (!keyboardOpened && !IsOpen) await (await ModuleAsync()).InvokeVoidAsync("rememberOpener", TriggerElement);
+        if (!keyboardOpened && !IsOpen)
+        {
+            var module = await ModuleAsync();
+            if (module is null) return;
+            await module.InvokeVoidAsync("rememberOpener", TriggerElement);
+        }
+        if (Disposed) return;
         IsOpen = true;
         FocusActiveAfterRender = true;
         ActiveIndex = FlatItems.Count > 0 ? 0 : -1;
@@ -133,7 +145,9 @@
     {
         if (!IsOpen && ((args.ShiftKey && args.Key == "F10") || args.Key == "ContextMenu"))
         {
-            var anchor = await (await ModuleAsync()).InvokeAsync<ContextMenuAnchor?>("triggerAnchor", TriggerElement)
+            var module = await ModuleAsync();
+            if (module is null) return;
+            var anchor = await module.InvokeAsync<ContextMenuAnchor?>("triggerAnchor", TriggerElement)
                 ?? new ContextMenuAnchor(8, 8);
             await ShowAsync(anchor.Left, anchor.Bottom, keyboardOpened: true);
             return;
@@ -156,26 +170,54 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (FocusActiveAfterRender)
+        if (!firstRender && !FocusActiveAfterRender && !RestoreTriggerAfterRender) return;
+        var module = await ModuleAsync();
+        if (module is null) return;
+
+        if (firstRender)
+            await module.InvokeVoidAsync("bindKeyboardOpen", TriggerElement);
+
+        if (!Disposed && FocusActiveAfterRender)
         {
             FocusActiveAfterRender = false;
-            await (await ModuleAsync()).InvokeVoidAsync("focusActive", MenuElement);
+            await module.InvokeVoidAsync("focusActive", MenuElement);
         }
-        if (RestoreTriggerAfterRender)
+        if (!Disposed && RestoreTriggerAfterRender)
         {
             RestoreTriggerAfterRender = false;
-            await (await ModuleAsync()).InvokeVoidAsync("focusTrigger", TriggerElement);
+            await module.InvokeVoidAsync("focusTrigger", TriggerElement);
         }
     }
 
-    private async ValueTask<IJSObjectReference> ModuleAsync() =>
-        DomModule ??= await JavaScript.InvokeAsync<IJSObjectReference>(
+    private async ValueTask<IJSObjectReference?> ModuleAsync()
+    {
+        if (Disposed) return null;
+        var module = await (ModuleImport ??= ImportModuleAsync());
+        return Disposed ? null : module;
+    }
+
+    private async Task<IJSObjectReference?> ImportModuleAsync()
+    {
+        var module = await JavaScript.InvokeAsync<IJSObjectReference>(
             "import",
             "./_content/Harborline.UIAdapters.Blazor/context-menu.js");
+        // Disposal can run while the shared import is pending.
+        if (Disposed)
+        {
+            await module.DisposeAsync();
+            return null;
+        }
+        return DomModule = module;
+    }
 
     public async ValueTask DisposeAsync()
     {
-        if (DomModule is not null) await DomModule.DisposeAsync();
+        if (Disposed) return;
+        Disposed = true;
+        ModuleImport = null;
+        if (DomModule is not { } module) return;
+        DomModule = null;
+        await module.DisposeAsync();
     }
 
     private sealed record ContextMenuAnchor(double Left, double Bottom);

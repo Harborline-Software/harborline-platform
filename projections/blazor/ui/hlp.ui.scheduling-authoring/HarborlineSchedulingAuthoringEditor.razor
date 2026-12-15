@@ -1,90 +1,91 @@
 @namespace Harborline.UIAdapters.Blazor.Components.SchedulingAuthoring
 @using System.Text.Json.Nodes
+@using Harborline.UIAdapters.Blazor.Localization
 @using Microsoft.AspNetCore.Components.Rendering
 
-<form class="hl-scheduling-authoring" aria-label="Schedule editor" @onsubmit:preventDefault>
-    <fieldset disabled="@ReadOnly"><legend>Schedule</legend>
-        @if (CreateRequested.HasDelegate) { <button type="button" @onclick="() => CreateRequested.InvokeAsync(new JsonObject())">Create Schedule</button> }
-        @Input("Schedule name", Value["name"], next => Set("name", next))
-        @Pick("Record type", Text(Value["on_type_id"]), Catalogue.Types, next => SetOptional("on_type_id", next))
-        @Pick("Starts kind", Text(Starts["kind"]), Words(["form", "workflow", "work_item"]), next => Nested("starts", "kind", next))
-        @if (Catalogue.Starts is { } targets) { @Pick("Starts target", Text(Starts["target_id"]), targets, next => Nested("starts", "target_id", next)) }
-        else { @Input("Starts target", Starts["target_id"], next => Nested("starts", "target_id", next)) }
-        @Pick("Basis", Text(Basis["kind"]), Words(["fixed_calendar", "completion_offset", "threshold", "event_anchored_chain"]), ChooseBasis)
-        @if (Basis["kind"] is null) { @Input("Due date", Value["due_date"], next => Set("due_date", next)) }
-        @if (Text(Basis["kind"]) == "fixed_calendar") { @Input("Recurrence rule", Basis["rrule"], next => Nested("basis", "rrule", next)) }
-        @if (Text(Basis["kind"]) == "completion_offset") { @Input("Completion offset", Basis["offset"], next => Nested("basis", "offset", next)) }
+<form class="hl-scheduling-authoring" aria-label="@L("editor")" @onsubmit:preventDefault>
+    <fieldset disabled="@ReadOnly"><legend>@L("schedule")</legend>
+        @if (CreateRequested.HasDelegate) { <button type="button" @onclick="() => CreateRequested.InvokeAsync(new JsonObject())">@L("createSchedule")</button> }
+        @Input("scheduleName", Value["name"], next => Set("name", next))
+        @Pick("recordType", Text(Value["on_type_id"]), Catalogue.Types, next => SetOptional("on_type_id", next))
+        @Pick("startsKind", Text(Starts["kind"]), Words(["form", "workflow", "work_item"]), next => Nested("starts", "kind", next))
+        @if (Catalogue.Starts is { } targets) { @Pick("startsTarget", Text(Starts["target_id"]), targets, next => Nested("starts", "target_id", next)) }
+        else { @Input("startsTarget", Starts["target_id"], next => Nested("starts", "target_id", next)) }
+        @Pick("basis", Text(Basis["kind"]), Words(["fixed_calendar", "completion_offset", "threshold", "event_anchored_chain"]), ChooseBasis)
+        @if (Basis["kind"] is null) { @Input("dueDate", Value["due_date"], next => Set("due_date", next)) }
+        @if (Text(Basis["kind"]) == "fixed_calendar") { @Input("recurrenceRule", Basis["rrule"], next => Nested("basis", "rrule", next)) }
+        @if (Text(Basis["kind"]) == "completion_offset") { @Input("completionOffset", Basis["offset"], next => Nested("basis", "offset", next)) }
         @if (Text(Basis["kind"]) == "threshold")
         {
-            @Input("Reading", Basis["reading"], next => Nested("basis", "reading", next))
-            @Pick("Crossing", Text(Basis["crossing"]), Words(["above", "below"]), next => Nested("basis", "crossing", next))
-            @NumberInput("Threshold", Basis["value"], next => Nested("basis", "value", next))
+            @Input("reading", Basis["reading"], next => Nested("basis", "reading", next))
+            @Pick("crossing", Text(Basis["crossing"]), Words(["above", "below"]), next => Nested("basis", "crossing", next))
+            @NumberInput("threshold", Basis["value"], next => Nested("basis", "value", next))
         }
         @if (Text(Basis["kind"]) == "event_anchored_chain")
         {
-            <fieldset><legend>Event-anchored chain</legend>
-                @Input("Chain anchor", Basis["anchor"], next => Nested("basis", "anchor", next))
+            <fieldset><legend>@L("chain")</legend>
+                @Input("chainAnchor", Basis["anchor"], next => Nested("basis", "anchor", next))
                 @for (var position = 0; position < Nodes.Count; position++)
                 {
                     var index = position;
                     var node = Object(Nodes[index]);
-                    <fieldset><legend>Node @(index + 1)</legend>
-                        @Input($"Node {index + 1} id", node["node_id"], next => UpdateNode(index, "node_id", next))
-                        @Input($"Node {index + 1} follows", node["after_node_id"], next => UpdateNode(index, "after_node_id", next.Length == 0 ? null : JsonValue.Create(next)))
-                        @Input($"Node {index + 1} offset", node["offset"], next => UpdateNode(index, "offset", next))
-                        @foreach (var side in new[] { "early", "late" }) { @Input($"Node {index + 1} tolerance {side}", Object(node["tolerance"])[side], next => UpdateNodeGroup(index, "tolerance", side, next)) }
-                        @foreach (var side in new[] { "earliest", "latest" }) { @Input($"Node {index + 1} {side}", Object(node["window"])[side], next => UpdateNodeGroup(index, "window", side, next)) }
-                        @if (node.ContainsKey("window")) { <button type="button" @onclick="() => RemoveNodeWindow(index)">Remove node @(index + 1) window</button> }
-                        <button type="button" @onclick="() => RemoveNode(index)">Remove node @(index + 1)</button>
+                    <fieldset><legend>@L("node", Vars("index", index + 1))</legend>
+                        @Input("nodeId", node["node_id"], next => UpdateNode(index, "node_id", next), index)
+                        @Input("nodeFollows", node["after_node_id"], next => UpdateNode(index, "after_node_id", next.Length == 0 ? null : JsonValue.Create(next)), index)
+                        @Input("nodeOffset", node["offset"], next => UpdateNode(index, "offset", next), index)
+                        @foreach (var (side, key) in new[] { ("early", "nodeToleranceEarly"), ("late", "nodeToleranceLate") }) { @Input(key, Object(node["tolerance"])[side], next => UpdateNodeGroup(index, "tolerance", side, next), index) }
+                        @foreach (var (side, key) in new[] { ("earliest", "nodeEarliest"), ("latest", "nodeLatest") }) { @Input(key, Object(node["window"])[side], next => UpdateNodeGroup(index, "window", side, next), index) }
+                        @if (node.ContainsKey("window")) { <button type="button" @onclick="() => RemoveNodeWindow(index)">@L("removeNodeWindow", Vars("index", index + 1))</button> }
+                        <button type="button" @onclick="() => RemoveNode(index)">@L("removeNode", Vars("index", index + 1))</button>
                     </fieldset>
                 }
-                <button type="button" @onclick="AddNode">Add node</button>
+                <button type="button" @onclick="AddNode">@L("addNode")</button>
             </fieldset>
         }
-        <fieldset><legend>Validity window</legend>
-            @foreach (var side in new[] { "earliest", "latest" }) { @Input($"Window {side}", Object(Value["window"])[side], next => Nested("window", side, next)) }
-            @if (Value.ContainsKey("window")) { <button type="button" @onclick="RemoveWindow">Remove validity window</button> }
+        <fieldset><legend>@L("validityWindow")</legend>
+            @foreach (var (side, key) in new[] { ("earliest", "windowEarliest"), ("latest", "windowLatest") }) { @Input(key, Object(Value["window"])[side], next => Nested("window", side, next)) }
+            @if (Value.ContainsKey("window")) { <button type="button" @onclick="RemoveWindow">@L("removeValidityWindow")</button> }
         </fieldset>
-        <fieldset><legend>On-time tolerance</legend>
-            @foreach (var side in new[] { "early", "late" }) { @Input($"Tolerance {side}", Object(Value["tolerance"])[side], next => Nested("tolerance", side, next)) }
-            @if (Value.ContainsKey("tolerance")) { <button type="button" @onclick='() => SetOptional("tolerance", "")'>Remove tolerance</button> }
+        <fieldset><legend>@L("tolerance")</legend>
+            @foreach (var (side, key) in new[] { ("early", "toleranceEarly"), ("late", "toleranceLate") }) { @Input(key, Object(Value["tolerance"])[side], next => Nested("tolerance", side, next)) }
+            @if (Value.ContainsKey("tolerance")) { <button type="button" @onclick='() => SetOptional("tolerance", "")'>@L("removeTolerance")</button> }
         </fieldset>
-        @Input("Grace", Value["grace"], next => SetOptional("grace", next))
-        @Pick("Missed behaviour", Text(Value["missed_behaviour"]), Words(["record_and_replan", "window_closed"]), next => SetOptional("missed_behaviour", next))
-        @Input("Escalation after", Object(Value["escalation"])["after"], next => Nested("escalation", "after", next))
-        @Input("Escalation to", Object(Value["escalation"])["to"], next => Nested("escalation", "to", next))
-        @if (Value.ContainsKey("escalation")) { <button type="button" @onclick='() => SetOptional("escalation", "")'>Remove escalation</button> }
-        @Pick("Problem class", Text(Value["problem_class"]) is "" ? "None" : Text(Value["problem_class"]), Words(["None", "Workforce", "Timetabling", "ProtocolAdmission", "Project", "JobShop", "Mobility", "CompositeRecovery"]), next => Set("problem_class", next))
-        @Pick("Legality citation", Text(Value["legality_ref"]), Catalogue.Legality, next => SetOptional("legality_ref", next))
-        <fieldset><legend>Solver binding</legend>
-            @if (Value.ContainsKey("solver")) { <button type="button" @onclick='() => SetOptional("solver", "")'>Remove solver binding</button> }
-            @Pick("Backend", Text(Solver["backend_id"]), Catalogue.Backends, next => Nested("solver", "backend_id", next))
-            @Pick("Guarantee", Text(Solver["guarantee"]), Words(Catalogue.Backends.FirstOrDefault(backend => backend.Id == Text(Solver["backend_id"]))?.Guarantees ?? []), next => Nested("solver", "guarantee", next))
-            @NumberInput("Work budget", Solver["work_budget"], next => Nested("solver", "work_budget", next), true)
-            @Parameters("Backend parameters", Solver["parameters"], next => Nested("solver", "parameters", next))
+        @Input("grace", Value["grace"], next => SetOptional("grace", next))
+        @Pick("missedBehaviour", Text(Value["missed_behaviour"]), Words(["record_and_replan", "window_closed"]), next => SetOptional("missed_behaviour", next))
+        @Input("escalationAfter", Object(Value["escalation"])["after"], next => Nested("escalation", "after", next))
+        @Input("escalationTo", Object(Value["escalation"])["to"], next => Nested("escalation", "to", next))
+        @if (Value.ContainsKey("escalation")) { <button type="button" @onclick='() => SetOptional("escalation", "")'>@L("removeEscalation")</button> }
+        @Pick("problemClass", Text(Value["problem_class"]) is "" ? "None" : Text(Value["problem_class"]), Words(["None", "Workforce", "Timetabling", "ProtocolAdmission", "Project", "JobShop", "Mobility", "CompositeRecovery"]), next => Set("problem_class", next))
+        @Pick("legalityCitation", Text(Value["legality_ref"]), Catalogue.Legality, next => SetOptional("legality_ref", next))
+        <fieldset><legend>@L("solverBinding")</legend>
+            @if (Value.ContainsKey("solver")) { <button type="button" @onclick='() => SetOptional("solver", "")'>@L("removeSolverBinding")</button> }
+            @Pick("backend", Text(Solver["backend_id"]), Catalogue.Backends, next => Nested("solver", "backend_id", next))
+            @Pick("guarantee", Text(Solver["guarantee"]), HostWords(Catalogue.Backends.FirstOrDefault(backend => backend.Id == Text(Solver["backend_id"]))?.Guarantees ?? []), next => Nested("solver", "guarantee", next))
+            @NumberInput("workBudget", Solver["work_budget"], next => Nested("solver", "work_budget", next), true)
+            @Parameters(() => L("backendParameters"), Solver["parameters"], next => Nested("solver", "parameters", next), "backendParameters")
         </fieldset>
-        <fieldset><legend>Admitted modules</legend><p>Naming a module does not certify it or confer backend support.</p>
+        <fieldset><legend>@L("admittedModules")</legend><p>@L("modulesNotice")</p>
             @foreach (var module in Catalogue.Modules)
             {
                 var entry = Modules.FirstOrDefault(candidate => ModuleId(candidate) == module.Id);
                 var controlId = FieldId("module.selected." + module.Id);
                 <div data-scope="@module.Scope">
-                    <label for="@controlId"><input id="@controlId" type="checkbox" checked="@(entry is not null)" @onchange="args => ToggleModule(module.Id, args.Value is true)" />@module.Label — @module.Scope scope@(module.Scope == "chain" ? " (explicit opt-in)" : "")</label>
-                    @if (entry is not null) { @Parameters($"{module.Label} parameters", Object(entry)["parameters"], next => ModuleParameters(module.Id, next), "module.parameters." + module.Id) }
+                    <label for="@controlId"><input id="@controlId" type="checkbox" checked="@(entry is not null)" @onchange="args => ToggleModule(module.Id, args.Value is true)" />@L(module.Scope == "chain" ? "moduleOptionOptIn" : "moduleOption", new Dictionary<string, object?> { ["label"] = module.Label, ["scope"] = L("option." + module.Scope) })</label>
+                    @if (entry is not null) { @Parameters(() => L("moduleParameters", Vars("label", module.Label)), Object(entry)["parameters"], next => ModuleParameters(module.Id, next), "module.parameters." + module.Id) }
                 </div>
             }
             @foreach (var (entry, index) in Modules.Select((entry, index) => (entry, index)).Where(item => !Catalogue.Modules.Any(module => module.Id == ModuleId(item.entry))))
             {
                 var moduleId = Text(Object(entry)["module"]);
-                <div><span>Unavailable module: @moduleId</span> <button type="button" aria-label="@($"Remove unavailable module {moduleId}")" @onclick="() => RemoveModule(index)">Remove</button></div>
+                <div><span>@L("unavailableModule", Vars("module", moduleId))</span> <button type="button" aria-label="@(L("removeUnavailableModule", Vars("module", moduleId)))" @onclick="() => RemoveModule(index)">@T("common.remove")</button></div>
             }
         </fieldset>
     </fieldset>
-    <p>Supply is read from the shared availability runtime, from each Resource's own availability source. Configure that source in Booking, per Resource.</p>
-    @foreach (var error in _errors) { @if (error.Value.Length > 0) { <p id="@ErrorId(error.Key)" role="alert">@error.Value</p> } }
-    <section aria-labelledby="@(_id + "-refusals")" aria-live="polite" aria-atomic="true"><h2 id="@(_id + "-refusals")">Refusal list</h2>
-        @if (Refusals.Count == 0) { <p>No refusals supplied. The server must validate before publish.</p> }
-        else { <ul>@foreach (var refusal in Refusals) { <li><code>@refusal.Code</code> at <code>@refusal.Pointer</code>@if (!string.IsNullOrEmpty(refusal.Target)) { <span>@(" " + refusal.Target)</span> }@if (refusal.Detail is not null) { <pre>@refusal.Detail.ToJsonString(IndentedJson)</pre> }</li> }</ul> }
+    <p>@L("availabilityNotice")</p>
+    @foreach (var error in _errors) { @if (error.Value is { } message) { <p id="@ErrorId(error.Key)" role="alert">@message()</p> } }
+    <section aria-labelledby="@(_id + "-refusals")" aria-live="polite" aria-atomic="true"><h2 id="@(_id + "-refusals")">@L("refusalList")</h2>
+        @if (Refusals.Count == 0) { <p>@L("refusalsEmpty")</p> }
+        else { <ul>@foreach (var refusal in Refusals) { <li>@RefusalAt(refusal)@if (!string.IsNullOrEmpty(refusal.Target)) { <span>@(" " + refusal.Target)</span> }@if (refusal.Detail is not null) { <pre>@refusal.Detail.ToJsonString(IndentedJson)</pre> }</li> }</ul> }
     </section>
 </form>
 
@@ -101,11 +102,21 @@
     [Parameter] public IReadOnlyList<ScheduleRefusal> Refusals { get; set; } = [];
     /// <summary>Disables editing.</summary>
     [Parameter] public bool ReadOnly { get; set; }
+    [CascadingParameter] private HarborlineLocaleContext? LocaleContext { get; set; }
+    // Every label, message and action resolves through the locale provider; option words are keyed by their wire id.
+    // Controls are identified by their catalog key (plus the node index), never by their translated label.
+    // Without a provider a key the catalog lacks (an unknown host module scope) shows visibly, as HarborlineLocaleScope.Resolve does.
+    private string T(string key, IReadOnlyDictionary<string, object?>? variables = null) => LocaleContext?.ResolveString(key, variables)
+        ?? Harborline.Foundation.Localization.HarborlineDefaultStrings.Interpolate(Harborline.Foundation.Localization.HarborlineDefaultStrings.Values.GetValueOrDefault(key, key), variables);
+    private string L(string key, IReadOnlyDictionary<string, object?>? variables = null) => T("schedulingAuthoring." + key, variables);
+    private static Dictionary<string, object?> Vars(string name, object? value) => new(StringComparer.Ordinal) { [name] = value };
     private readonly string _id = "schedule-" + Guid.NewGuid().ToString("N");
     private string FieldId(string key) => _id + "-field-" + Uri.EscapeDataString(key);
     private string ErrorId(string key) => _id + "-error-" + Uri.EscapeDataString(key);
-    private bool HasError(string key) => _errors.TryGetValue(key, out var message) && message.Length > 0;
-    private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
+    private bool HasError(string key) => _errors.TryGetValue(key, out var message) && message is not null;
+    // An error keeps how to say it, not the words: it re-resolves through the current locale on every render. Null marks
+    // a cleared control and keeps its place in the order.
+    private readonly Dictionary<string, Func<string>?> _errors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?> _parameterErrors = new(StringComparer.Ordinal);
     // Rejected textarea text, rendered as the value so that clearing it changes the attribute and Blazor updates the live control.
     private readonly Dictionary<string, string> _parameterDrafts = new(StringComparer.Ordinal);
@@ -121,19 +132,19 @@
     private static string? ModuleId(JsonNode? entry) { var node = Object(entry)["module"]; return node?.GetValueKind() == System.Text.Json.JsonValueKind.String ? Text(node) : null; }
     protected override void OnParametersSet()
     {
-        var controls = new HashSet<string>(StringComparer.Ordinal) { "Backend parameters", "Work budget" };
-        if (Text(Basis["kind"]) == "threshold") controls.Add("Threshold");
+        var controls = new HashSet<string>(StringComparer.Ordinal) { "backendParameters", "workBudget" };
+        if (Text(Basis["kind"]) == "threshold") controls.Add("threshold");
         foreach (var module in Catalogue.Modules)
             if (Modules.Any(entry => ModuleId(entry) == module.Id)) controls.Add("module.parameters." + module.Id);
         foreach (var key in _errors.Keys.Where(key => !controls.Contains(key)).ToArray()) _errors.Remove(key);
-        var parameterValues = new Dictionary<string, string?> { ["Backend parameters"] = Value.ContainsKey("solver") + ":" + Solver["parameters"]?.ToJsonString() };
+        var parameterValues = new Dictionary<string, string?> { ["backendParameters"] = Value.ContainsKey("solver") + ":" + Solver["parameters"]?.ToJsonString() };
         foreach (var module in Catalogue.Modules) { var entry = Modules.FirstOrDefault(entry => ModuleId(entry) == module.Id); if (entry is not null) parameterValues["module.parameters." + module.Id] = Object(entry)["parameters"]?.ToJsonString(); }
         foreach (var (key, canonical) in _parameterErrors.ToArray()) if (!parameterValues.TryGetValue(key, out var current) || canonical != current) { _parameterErrors.Remove(key); _parameterDrafts.Remove(key); _errors.Remove(key); }
         foreach (var key in _numberDrafts.Keys.Where(key => !controls.Contains(key)).ToArray()) _numberDrafts.Remove(key);
-        foreach (var (key, value) in new[] { ("Threshold", Basis["value"]), ("Work budget", Solver["work_budget"]) })
+        foreach (var (key, value) in new[] { ("threshold", Basis["value"]), ("workBudget", Solver["work_budget"]) })
             if (_numberDrafts.TryGetValue(key, out var draft) && draft.Canonical != NumberCanonical(key, value)) { _numberDrafts.Remove(key); _errors.Remove(key); }
     }
-    private string NumberCanonical(string label, JsonNode? node) => label == "Work budget" ? Value.ContainsKey("solver") + ":" + NumberText(node) : NumberText(node);
+    private string NumberCanonical(string key, JsonNode? node) => key == "workBudget" ? Value.ContainsKey("solver") + ":" + NumberText(node) : NumberText(node);
     private static string NumberText(JsonNode? node)
     {
         if (node is not JsonValue || node.GetValueKind() != System.Text.Json.JsonValueKind.Number) return Text(node);
@@ -183,7 +194,21 @@
         }
         return number is >= int.MinValue and <= int.MaxValue ? JsonValue.Create((int)number) : null;
     }
-    private static IReadOnlyList<ScheduleOption> Words(IEnumerable<string> values) => values.Select(value => new ScheduleOption(value, value)).ToArray();
+    // Producer vocabulary: the stored value stays the wire id; only the displayed word is localized.
+    private IReadOnlyList<ScheduleOption> Words(IEnumerable<string> values) => values.Select(value => new ScheduleOption(value, L("option." + value))).ToArray();
+    // Host data: guarantees are the backend's own terms and display as supplied.
+    private static IReadOnlyList<ScheduleOption> HostWords(IEnumerable<string> values) => values.Select(value => new ScheduleOption(value, value)).ToArray();
+    // The template decides word order; the code and pointer stay producer data in <code>.
+    private RenderFragment RefusalAt(ScheduleRefusal refusal) => builder => {
+        var parts = System.Text.RegularExpressions.Regex.Split(L("refusalAt"), @"\{(\w+)\}");
+        for (var index = 0; index < parts.Length; index++)
+        {
+            if (index % 2 == 0) { builder.AddContent(0, parts[index]); continue; }
+            var value = parts[index] switch { "code" => refusal.Code, "pointer" => refusal.Pointer, _ => null };
+            if (value is null) { builder.AddContent(1, "{" + parts[index] + "}"); continue; }
+            builder.OpenElement(2, "code"); builder.AddContent(3, value); builder.CloseElement();
+        }
+    };
     private Task Set(string member, JsonNode? next) { var body = (JsonObject)Value.DeepClone(); body[member] = next?.DeepClone(); return ValueChanged.InvokeAsync(body); }
     private Task RemoveWindow() { var body = (JsonObject)Value.DeepClone(); body.Remove("window"); return ValueChanged.InvokeAsync(body); }
     private Task SetOptional(string member, string next) { var body = (JsonObject)Value.DeepClone(); if (next.Length == 0) body.Remove(member); else body[member] = next; return ValueChanged.InvokeAsync(body); }
@@ -206,36 +231,40 @@
     private Task RemoveModule(int index) { var modules = (JsonArray)Modules.DeepClone(); modules.RemoveAt(index); return Set("modules", modules); }
     private Task ToggleModule(string id, bool selected) { var modules = new JsonArray(Modules.Where(entry => ModuleId(entry) != id).Select(entry => entry?.DeepClone()).ToArray()); if (selected) modules.Add(new JsonObject { ["module"] = id, ["parameters"] = new JsonObject() }); return Set("modules", modules); }
     private Task ModuleParameters(string id, JsonObject parameters) { var modules = (JsonArray)Modules.DeepClone(); foreach (var entry in modules) if (ModuleId(entry) == id) Object(entry)["parameters"] = parameters.DeepClone(); return Set("modules", modules); }
-    private RenderFragment NumberInput(string label, JsonNode? value, Func<JsonNode?, Task> changed, bool integer = false) => Input(label, JsonValue.Create(_numberDrafts.TryGetValue(label, out var draft) ? draft.Text : NumberText(value)), async raw => {
+    private RenderFragment NumberInput(string key, JsonNode? value, Func<JsonNode?, Task> changed, bool integer = false) => Input(key, JsonValue.Create(_numberDrafts.TryGetValue(key, out var draft) ? draft.Text : NumberText(value)), async raw => {
         var trimmed = raw.Trim(' ', '\t', '\r', '\n', '\f', '\v');
-        if (trimmed == NumberText(value)) { _numberDrafts.Remove(label); _errors[label] = ""; return; }
+        if (trimmed == NumberText(value)) { _numberDrafts.Remove(key); _errors[key] = null; return; }
         var parsed = trimmed.Length == 0 ? null : Number(trimmed, integer);
-        if (trimmed.Length != 0 && parsed is null) { _numberDrafts[label] = (raw, NumberCanonical(label, value)); _errors[label] = integer ? label + " must be a 32-bit integer in plain decimal notation." : label + " must be an exact decimal with at most 15 significant digits and scale 28."; return; }
-        _numberDrafts.Remove(label);
-        _errors[label] = "";
+        if (trimmed.Length != 0 && parsed is null) { _numberDrafts[key] = (raw, NumberCanonical(key, value)); _errors[key] = () => L(integer ? "integerInvalid" : "decimalInvalid", Vars("label", L(key))); return; }
+        _numberDrafts.Remove(key);
+        _errors[key] = null;
         await changed(parsed);
     });
-    private RenderFragment Input(string label, JsonNode? value, Func<string, Task> changed) => builder => {
-        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(label)); builder.AddContent(2, label); builder.OpenElement(3, "input"); builder.AddAttribute(4, "id", FieldId(label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", Text(value)); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, args => changed(args.Value?.ToString() ?? ""))); builder.SetUpdatesAttributeName("value"); builder.AddAttribute(8, "aria-invalid", HasError(label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(label) ? ErrorId(label) : null); builder.CloseElement(); builder.CloseElement();
+    private RenderFragment Input(string key, JsonNode? value, Func<string, Task> changed, int? index = null) => builder => {
+        var label = index is { } position ? L(key, Vars("index", position + 1)) : L(key);
+        var control = index is null ? key : key + "." + index;
+        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(control)); builder.AddContent(2, label); builder.OpenElement(3, "input"); builder.AddAttribute(4, "id", FieldId(control)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", Text(value)); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, args => changed(args.Value?.ToString() ?? ""))); builder.SetUpdatesAttributeName("value"); builder.AddAttribute(8, "aria-invalid", HasError(control) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(control) ? ErrorId(control) : null); builder.CloseElement(); builder.CloseElement();
     };
-    private RenderFragment Pick(string label, string value, IEnumerable<ScheduleOption> offered, Func<string, Task> changed) => builder => {
+    private RenderFragment Pick(string key, string value, IEnumerable<ScheduleOption> offered, Func<string, Task> changed) => builder => {
         var options = offered.ToArray();
-        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(label)); builder.AddContent(2, label); builder.OpenElement(3, "select"); builder.AddAttribute(4, "id", FieldId(label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", value); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, args => changed(args.Value?.ToString() ?? "")));
-        builder.OpenElement(8, "option"); builder.AddAttribute(9, "value", ""); builder.AddContent(10, "Choose…"); builder.CloseElement();
-        if (value.Length > 0 && !options.Any(option => option.Id == value)) { builder.OpenElement(11, "option"); builder.AddAttribute(12, "value", value); builder.AddContent(13, value + " (not offered)"); builder.CloseElement(); }
+        var label = L(key);
+        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(key)); builder.AddContent(2, label); builder.OpenElement(3, "select"); builder.AddAttribute(4, "id", FieldId(key)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", value); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, args => changed(args.Value?.ToString() ?? "")));
+        builder.OpenElement(8, "option"); builder.AddAttribute(9, "value", ""); builder.AddContent(10, L("choose")); builder.CloseElement();
+        if (value.Length > 0 && !options.Any(option => option.Id == value)) { builder.OpenElement(11, "option"); builder.AddAttribute(12, "value", value); builder.AddContent(13, L("notOffered", Vars("value", value))); builder.CloseElement(); }
         foreach (var option in options) { builder.OpenElement(14, "option"); builder.AddAttribute(15, "value", option.Id); builder.AddContent(16, option.Label); builder.CloseElement(); }
         builder.CloseElement(); builder.CloseElement();
     };
-    private RenderFragment Parameters(string label, JsonNode? value, Func<JsonObject, Task> changed, string? controlKey = null) => builder => {
-        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(controlKey ?? label)); builder.AddContent(2, label); builder.OpenElement(3, "textarea"); builder.AddAttribute(4, "id", FieldId(controlKey ?? label)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", _parameterDrafts.TryGetValue(controlKey ?? label, out var draft) ? draft : value?.ToJsonString(IndentedJson) ?? "{}"); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, async args => {
+    private RenderFragment Parameters(Func<string> labelled, JsonNode? value, Func<JsonObject, Task> changed, string controlKey) => builder => {
+        var label = labelled();
+        builder.OpenElement(0, "label"); builder.AddAttribute(1, "for", FieldId(controlKey)); builder.AddContent(2, label); builder.OpenElement(3, "textarea"); builder.AddAttribute(4, "id", FieldId(controlKey)); builder.AddAttribute(5, "aria-label", label); builder.AddAttribute(6, "value", _parameterDrafts.TryGetValue(controlKey, out var draft) ? draft : value?.ToJsonString(IndentedJson) ?? "{}"); builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, async args => {
             JsonNode? parsed;
             try { parsed = JsonNode.Parse(args.Value?.ToString() ?? ""); }
-            catch (System.Text.Json.JsonException) { _parameterErrors[controlKey ?? label] = controlKey is null && label == "Backend parameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _parameterDrafts[controlKey ?? label] = args.Value?.ToString() ?? ""; _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
-            if (parsed is not JsonObject parameters) { _parameterErrors[controlKey ?? label] = controlKey is null && label == "Backend parameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _parameterDrafts[controlKey ?? label] = args.Value?.ToString() ?? ""; _errors[controlKey ?? label] = label + " must be a JSON object."; return; }
-            _parameterErrors.Remove(controlKey ?? label);
-            _parameterDrafts.Remove(controlKey ?? label);
-            _errors[controlKey ?? label] = "";
+            catch (System.Text.Json.JsonException) { _parameterErrors[controlKey] = controlKey == "backendParameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _parameterDrafts[controlKey] = args.Value?.ToString() ?? ""; _errors[controlKey] = () => L("jsonObjectInvalid", Vars("label", labelled())); return; }
+            if (parsed is not JsonObject parameters) { _parameterErrors[controlKey] = controlKey == "backendParameters" ? Value.ContainsKey("solver") + ":" + value?.ToJsonString() : value?.ToJsonString(); _parameterDrafts[controlKey] = args.Value?.ToString() ?? ""; _errors[controlKey] = () => L("jsonObjectInvalid", Vars("label", labelled())); return; }
+            _parameterErrors.Remove(controlKey);
+            _parameterDrafts.Remove(controlKey);
+            _errors[controlKey] = null;
             await changed(parameters);
-        })); builder.AddAttribute(8, "aria-invalid", HasError(controlKey ?? label) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(controlKey ?? label) ? ErrorId(controlKey ?? label) : null); builder.CloseElement(); builder.CloseElement();
+        })); builder.AddAttribute(8, "aria-invalid", HasError(controlKey) ? "true" : null); builder.AddAttribute(9, "aria-describedby", HasError(controlKey) ? ErrorId(controlKey) : null); builder.CloseElement(); builder.CloseElement();
     };
 }

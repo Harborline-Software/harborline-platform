@@ -1,0 +1,10 @@
+{
+  "requirementId": "retention",
+  "sealedVersion": "package-v1",
+  "bindings": {
+    "retention": [{ "requirementId": "retention", "packageVersion": "package-v1", "floor": 3 }]
+  },
+  "raised": 5,
+  "lowered": 2,
+  "loweredRefusal": { "stage": "author", "code": "rules.floor.lowered", "pointer": "/safetyFloors/retention" }
+}

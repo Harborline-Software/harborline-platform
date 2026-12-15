@@ -3,7 +3,7 @@
   "module": {
     "interface": {
       "path": "specs/modules/ui/hlp.ui.rule-authoring/interface.yaml",
-      "revision": 1
+      "revision": 2
     },
     "moduleKind": "interactive-component",
     "presentation": {
@@ -25,7 +25,8 @@
       "redistributedComplexity": [
         "closed formula and decision-table drafting repeated by every Rules host",
         "dirty replacement decisions, immutable materialization, and stale lifecycle response fencing drifting between React and Blazor",
-        "field check promotion preserves the field key and rule identity across lanes"
+        "field check promotion preserves the field key and rule identity across lanes",
+        "sealed package floor binding and producer refusal handling in both lanes"
       ]
     },
     "projections": {

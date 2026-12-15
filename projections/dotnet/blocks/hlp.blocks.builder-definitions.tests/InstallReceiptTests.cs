@@ -1,6 +1,9 @@
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using Harborline.Blocks.BuilderDefinitions;
+using Harborline.Contracts.CatalogueSnapshot;
 using Xunit;
 
 namespace Harborline.Blocks.BuilderDefinitions.Tests;
@@ -11,6 +14,29 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests;
 /// </summary>
 public sealed class InstallReceiptTests
 {
+    // Literal emitted by the schema-1 writer at origin/main, with empty collections.
+    private const string Schema1Receipt = """
+        {"schemaVersion":1,"artifact":{"id":"artifact","version":"1","digest":"abc"},"installed":[],"capabilities":[],"sealedOperationalTypes":[],"sealedTraits":[],"records":[],"digest":{"algorithm":"sha256","value":"a14e0b355beb4bb6986c9f19d360b87d7efa0b40a933fe25d3fa4b4a6f2bd5f4"}}
+        """ + "\n";
+
+    [Fact]
+    public void T615_schema1_receipt_still_verifies_unchanged()
+    {
+        Assert.Null(InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(Schema1Receipt)).RefusalCode);
+        Assert.Equal("install-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(Schema1Receipt.Replace("\"id\":\"artifact\"", "\"id\":\"edited\"", StringComparison.Ordinal))).RefusalCode);
+    }
+
+    [Theory]
+    [InlineData("1.0")]
+    [InlineData("1.5")]
+    [InlineData("1e0")]
+    [InlineData("2147483648")]
+    public void T615_install_receipt_refuses_non_int32_schema_without_throwing(string version)
+    {
+        var document = Schema1Receipt.Replace("\"schemaVersion\":1", "\"schemaVersion\":" + version, StringComparison.Ordinal);
+        Assert.Equal("install-receipt-malformed", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(document)).RefusalCode);
+    }
+
     [Fact]
     public async Task An_install_on_a_clean_node_emits_a_receipt_carrying_every_field()
     {
@@ -182,6 +208,59 @@ public sealed class InstallReceiptTests
         Assert.False(check.Accepted);
         Assert.Equal("install-receipt-sealed-trait-not-in-record", check.RefusalCode);
         Assert.Equal("sealedTraits[platform.trait.inspectable]", check.Field);
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_install_receipt_carries_activation_and_refuses_edit()
+    {
+        var (_, bytes) = await InstallAsync();
+        var (receipt, refusal) = InstallReceiptDocument.Parse(bytes);
+        Assert.Null(refusal);
+        var activation = new ActivationReceipt("install", "tenant-a", "operation-a", new string('a', 64));
+        var document = InstallReceiptDocument.Export(receipt! with { Activation = activation });
+        var (parsed, parseRefusal) = InstallReceiptDocument.Parse(document);
+        Assert.Null(parseRefusal);
+        Assert.Equal(activation, parsed!.Activation);
+        var edited = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(document).Replace("tenant-a", "tenant-b", StringComparison.Ordinal));
+        Assert.Null(InstallReceiptDocument.Parse(edited).Receipt);
+        // Re-sign the outer document to ensure the nested self-check independently refuses the edit.
+        var text = Encoding.UTF8.GetString(edited);
+        var outerDigest = new Regex(",\"digest\":\\{\"algorithm\":\"sha256\",\"value\":\"[0-9a-f]{64}\"\\}\\}\\n$", RegexOptions.CultureInvariant);
+        var unsigned = outerDigest.Replace(text, "}\n");
+        Assert.NotEqual(text, unsigned);
+        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(unsigned)));
+        var resigned = outerDigest.Replace(text, $",\"digest\":{{\"algorithm\":\"sha256\",\"value\":\"{digest}\"}}}}\n");
+        Assert.Equal("activation-receipt-digest-mismatch", InstallReceiptDocument.Parse(Encoding.UTF8.GetBytes(resigned)).RefusalCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task T615_views_eng_18_resigned_activation_tenant_or_closure_must_match_installed_state(bool editTenant)
+    {
+        var manifest = PlatformPackageSeed.Manifest;
+        var node = new InstalledPlatformCatalogue("tenant-a", "operation-a");
+        Assert.True((await PlatformPackageReplayer.ReplayAsync(manifest, node)).Succeeded);
+        var published = PublishedOf(manifest);
+        var original = await InstallReceiptWriter.WriteAsync(published, node);
+        var (receipt, refusal) = InstallReceiptDocument.Parse(original);
+        Assert.Null(refusal);
+        var activation = receipt!.Activation!;
+        var edited = editTenant ? activation with { Tenant = "tenant-b" } : activation with { ClosureDigest = new string('0', 64) };
+        var resigned = InstallReceiptDocument.Export(receipt with { Activation = edited });
+        Assert.Null(InstallReceiptDocument.Parse(resigned).RefusalCode);
+        var check = await InstallReceiptChecker.CheckAsync(resigned, published, node, new SealedTypeCorpus([], []));
+        Assert.Equal("install-receipt-activation-mismatch", check.RefusalCode);
+        Assert.Equal("activation", check.Field);
+    }
+
+    [Fact]
+    public async Task T615_views_eng_18_parameterless_install_receipt_has_no_activation()
+    {
+        var (_, bytes) = await InstallAsync();
+        using var json = JsonDocument.Parse(bytes);
+        Assert.False(json.RootElement.TryGetProperty("activation", out _));
+        Assert.Null(InstallReceiptDocument.Parse(bytes).Receipt!.Activation);
     }
 
     private static async Task<(InstalledPlatformCatalogue Node, byte[] Receipt)> InstallAsync(

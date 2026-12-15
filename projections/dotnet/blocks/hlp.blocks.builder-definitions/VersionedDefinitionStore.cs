@@ -35,7 +35,7 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
     /// its derivation refuses construction (ADR 0071 decisions 1 and 4). Views refuses an incompatible shape role there
     /// (T-1177). Records joins under T-1198.
     /// </summary>
-    private static readonly DefinitionKind[] DerivationRequired = [DefinitionKind.Views];
+    private static readonly DefinitionKind[] DerivationRequired = [DefinitionKind.Views, DefinitionKind.RecordSets];
 
     /// <summary>
     /// The kinds whose versions are admitted against their published predecessor, declared once. Admitting one through the
@@ -122,6 +122,8 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         // admission, whose publish refuses a cross-package join; a plain or predecessor Records admission would skip that fence.
         if (admitted.Contains(DefinitionKind.Traits) && admitted.Contains(DefinitionKind.Records)
             && catalogueAdmissions?.ContainsKey(DefinitionKind.Records) != true)
+            throw Refuse("definition.registry_unknown", "/catalogueAdmissions", DefinitionAdmissionPhase.Author);
+        if (admitted.Contains(DefinitionKind.RecordSets) && catalogueAdmissions?.ContainsKey(DefinitionKind.RecordSets) != true)
             throw Refuse("definition.registry_unknown", "/catalogueAdmissions", DefinitionAdmissionPhase.Author);
         _admissions = new Dictionary<DefinitionKind, DefinitionAdmission>(admissions);
         _predecessors = new Dictionary<DefinitionKind, DefinitionPredecessorAdmission>(
@@ -369,7 +371,13 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
             .Select(revision => (DefinitionSemanticVersion.Parse(revision.Document.Version), revision));
 
     // The highest published semantic version of a key; the caller holds the gate.
-    private DefinitionRevision? Head(DefinitionKey key) => _revisions.Values
+    private DefinitionRevision? Head(DefinitionKey key) => SelectPublishedHead(_revisions.Values, key);
+
+    /// <summary>Checks a version using the same semantic-version grammar as the store.</summary>
+    public static bool IsValidDefinitionVersion(string? version) => DefinitionSemanticVersion.TryParse(version, out _);
+
+    /// <summary>Selects the semantic-version head used by the store from published revisions.</summary>
+    public static DefinitionRevision? SelectPublishedHead(IEnumerable<DefinitionRevision> revisions, DefinitionKey key) => revisions
         .Where(revision => revision.Document.Key == key && revision.Status == DefinitionStatus.Published)
         .OrderByDescending(revision => DefinitionSemanticVersion.Parse(revision.Document.Version))
         .FirstOrDefault();

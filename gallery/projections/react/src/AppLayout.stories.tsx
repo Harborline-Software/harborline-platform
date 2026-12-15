@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { AppLayout, HarborlineLocaleProvider } from '@harborline-software/ui-react'
@@ -53,7 +54,7 @@ function LayoutFixture({ scenarioId, collapsed = false, noNavigation = false }: 
       sideNavMode={mode}
       sideNavOpen={!collapsed}
       mobileNavOpen={mobileNavOpen}
-      onMobileNavOpenChange={setMobileNavOpen}
+      onMobileNavOpenChange={withAction('AppLayout.onMobileNavOpenChange', setMobileNavOpen)}
       mobileNavLabel={arabic ? 'التنقل' : pseudo ? '⟦ Ñåṽîĝåţîøñ ···· ⟧' : 'Navigation'}
       headerFixed={scenarioId === 'app-layout.dismissal-scroll'}
       contentScroll={scenarioId === 'app-layout.structure-modes' ? 'page' : 'main'}

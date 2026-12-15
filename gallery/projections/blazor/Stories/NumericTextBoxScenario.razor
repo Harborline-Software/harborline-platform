@@ -5,63 +5,63 @@
       @if (ScenarioId == "numeric-text-box.content")
       {
         <div class="hl-gallery-feedback-grid">
-          <LabeledNumericValue Label="Awaiting third-party structural certification review"><HarborlineNumericTextBox AccessibleLabel="Awaiting third-party structural certification review" Decimals="0" Value="1284905" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Ordnance Survey — Niño Ångström" Note="@("Bay 4 <grid C-7> & 8")"><HarborlineNumericTextBox AccessibleLabel="Ordnance Survey — Niño Ångström" Decimals="0" Value="8" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Awaiting third-party structural certification review"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Awaiting third-party structural certification review" Decimals="0" Value="1284905" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Ordnance Survey — Niño Ångström" Note="@("Bay 4 <grid C-7> & 8")"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Ordnance Survey — Niño Ångström" Decimals="0" Value="8" ValueChanged="LogValue" /></LabeledNumericValue>
         </div>
       }
       else if (ScenarioId == "numeric-text-box.error-state")
       {
-        <LabeledNumericValue Label="Total amount"><HarborlineNumericTextBox AccessibleLabel="Total amount" Error Value="125.5" /></LabeledNumericValue>
+        <LabeledNumericValue Label="Total amount"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Total amount" Error Value="125.5" ValueChanged="LogValue" /></LabeledNumericValue>
       }
       else if (ScenarioId == "numeric-text-box.formats")
       {
         <div class="hl-gallery-feedback-grid">
-          <LabeledNumericValue Label="Plain"><HarborlineNumericTextBox AccessibleLabel="Plain amount" Locale="en-US" Value="1234.5" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Currency, zero decimals"><HarborlineNumericTextBox AccessibleLabel="Replacement cost" Currency="USD" Format="c0" Locale="en-US" Value="1234.5" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Percentage"><HarborlineNumericTextBox AccessibleLabel="Completion" Format="p2" Locale="en-US" Value="0.125" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Plain"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Plain amount" Locale="en-US" Value="1234.5" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Currency, zero decimals"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Replacement cost" Currency="USD" Format="c0" Locale="en-US" Value="1234.5" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Percentage"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Completion" Format="p2" Locale="en-US" Value="0.125" ValueChanged="LogValue" /></LabeledNumericValue>
         </div>
       }
       else if (ScenarioId == "numeric-text-box.disabled-readonly")
       {
         <div class="hl-gallery-feedback-grid">
-          <LabeledNumericValue Label="Disabled"><HarborlineNumericTextBox AccessibleLabel="Disabled amount" Disabled Value="42" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Readonly"><HarborlineNumericTextBox AccessibleLabel="Readonly amount" ReadOnly Value="42" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Disabled"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Disabled amount" Disabled Value="42" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Readonly"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Readonly amount" ReadOnly Value="42" /></LabeledNumericValue>
         </div>
       }
       else if (ScenarioId == "numeric-text-box.appearance-reflow")
       {
         <div class="hl-gallery-feedback-stack" style="max-width:320px">
-          <LabeledNumericValue Label="Small · flat"><HarborlineNumericTextBox AccessibleLabel="Small amount" FillMode="NumericTextBoxFillMode.Flat" Rounded="NumericTextBoxRounded.Small" Size="NumericTextBoxSize.Small" Value="12.5" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Medium · solid"><HarborlineNumericTextBox AccessibleLabel="Medium amount" FillMode="NumericTextBoxFillMode.Solid" Rounded="NumericTextBoxRounded.Medium" Size="NumericTextBoxSize.Medium" Value="12.5" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Large · outline"><HarborlineNumericTextBox AccessibleLabel="Large amount" FillMode="NumericTextBoxFillMode.Outline" Rounded="NumericTextBoxRounded.Full" Size="NumericTextBoxSize.Large" Value="12.5" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Small · flat"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Small amount" FillMode="NumericTextBoxFillMode.Flat" Rounded="NumericTextBoxRounded.Small" Size="NumericTextBoxSize.Small" Value="12.5" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Medium · solid"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Medium amount" FillMode="NumericTextBoxFillMode.Solid" Rounded="NumericTextBoxRounded.Medium" Size="NumericTextBoxSize.Medium" Value="12.5" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Large · outline"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Large amount" FillMode="NumericTextBoxFillMode.Outline" Rounded="NumericTextBoxRounded.Full" Size="NumericTextBoxSize.Large" Value="12.5" ValueChanged="LogValue" /></LabeledNumericValue>
         </div>
       }
       else if (ScenarioId == "numeric-text-box.locale-pseudo")
       {
         <LabeledNumericValue Label="⟦ Řëþļåçëmëñţ çøšţ ······ ⟧">
-          <HarborlineNumericTextBox AccessibleLabel="⟦ Řëþļåçëmëñţ çøšţ ······ ⟧" DecrementLabel="⟦ Đëçřëåšë ṽåļûë ···· ⟧"
-                                  IncrementLabel="⟦ Îñçřëåšë ṽåļûë ···· ⟧" Placeholder="⟦ Ëñţëř åñ åmøûñţ ········ ⟧" Value="@(null)" />
+          <HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="⟦ Řëþļåçëmëñţ çøšţ ······ ⟧" DecrementLabel="⟦ Đëçřëåšë ṽåļûë ···· ⟧"
+                                  IncrementLabel="⟦ Îñçřëåšë ṽåļûë ···· ⟧" Placeholder="⟦ Ëñţëř åñ åmøûñţ ········ ⟧" Value="@(null)" ValueChanged="LogValue" />
         </LabeledNumericValue>
       }
       else if (ScenarioId == "numeric-text-box.locale-ar")
       {
         <LabeledNumericValue Label="تكلفة الاستبدال" Note="French formatting locale inside Arabic layout direction">
-          <HarborlineNumericTextBox AccessibleLabel="تكلفة الاستبدال" Currency="EUR" Format="c2" Locale="fr-FR" Value="1234.5" />
+          <HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="تكلفة الاستبدال" Currency="EUR" Format="c2" Locale="fr-FR" Value="1234.5" ValueChanged="LogValue" />
         </LabeledNumericValue>
       }
       else if (ScenarioId == "numeric-text-box.defaults")
       {
         <div class="hl-gallery-feedback-grid">
-          <LabeledNumericValue Label="Controlled value"><HarborlineNumericTextBox AccessibleLabel="Controlled amount" Id="controlled-amount" Name="controlledAmount" Required Value="42" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Controlled null"><HarborlineNumericTextBox AccessibleLabel="Nullable amount" Placeholder="Amount" Value="@(null)" /></LabeledNumericValue>
-          <LabeledNumericValue Label="Uncontrolled default"><HarborlineNumericTextBox AccessibleLabel="Initial amount" DefaultValue="99" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Controlled value"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Controlled amount" Id="controlled-amount" Name="controlledAmount" Required Value="42" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Controlled null"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Nullable amount" Placeholder="Amount" Value="@(null)" ValueChanged="LogValue" /></LabeledNumericValue>
+          <LabeledNumericValue Label="Uncontrolled default"><HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Initial amount" DefaultValue="99" ValueChanged="LogValue" /></LabeledNumericValue>
         </div>
       }
       else
       {
         <div class="hl-gallery-feedback-stack">
           <LabeledNumericValue Label="@EditorLabel" Note="@EditorNote">
-            <HarborlineNumericTextBox AccessibleLabel="Replacement cost" Currency="USD" Format="@(IsStepping ? null : "c2")"
+            <HarborlineNumericTextBox Blurred="Blurred" Focused="Focused" AccessibleLabel="Replacement cost" Currency="USD" Format="@(IsStepping ? null : "c2")"
                                     Min="@(IsStepping ? 2 : 0)" Max="@(IsStepping ? 10 : null)" Step="@(IsStepping ? 2 : 1)"
                                     Value="@value" ValueChanged="RequestValue" />
           </LabeledNumericValue>
@@ -77,6 +77,15 @@
 </section>
 
 @code {
+  public sealed record NumericAction(double? Value);
+  private Task LogValue(double? next) => ValueChanged.InvokeAsync(new NumericAction(next));
+
+
+    [Parameter] public EventCallback<FocusEventArgs> Focused { get; set; }
+    [Parameter] public EventCallback<FocusEventArgs> Blurred { get; set; }
+
+    [Parameter] public EventCallback<NumericAction> ValueChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "numeric-text-box.defaults";
   private double? value = 1234.5;
   private readonly List<double?> requests = [];
@@ -119,7 +128,7 @@
     requests.Add(next);
     if (requests.Count > 4) requests.RemoveAt(0);
     if (!IsReplacement) value = next;
-    return Task.CompletedTask;
+    return LogValue(next);
   }
 
   private void ReplaceCallerValue() => value = value == 25 ? 1234.5 : 25;

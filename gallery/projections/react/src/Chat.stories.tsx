@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
@@ -103,8 +104,8 @@ function ControlledComposer() {
       messages={messages}
       user={currentUser}
       inputValue={inputValue}
-      onInputValueChange={setInputValue}
-      onSubmit={text => {
+      onInputValueChange={withAction('Chat.onInputValueChange', setInputValue)}
+      onSubmit={withAction('Chat.onSubmit', text => {
         setLastSubmission(`Submitted once: ${text}`)
         setMessages(current => [...current, {
           id: `submitted-${current.length + 1}`,
@@ -114,7 +115,7 @@ function ControlledComposer() {
           status: 'complete',
           timestamp: new Date('2026-01-02T15:06:00Z'),
         }])
-      }}
+      })}
       suggestions={suggestions}
       empty={<span>Suggestions are available before the first user message.</span>}
       style={{ blockSize: 420, border: '1px solid var(--hl-border, #64748b)' }}

@@ -3,9 +3,9 @@
   <div class="hl-gallery-stage hl-gallery-feedback-stack">
     <HarborlineLocaleProvider Locale="@Locale">
       <div style="height: 520px; min-width: 0; border: 1px solid var(--hl-color-border, #888)">
-        <HarborlineAppLayout SideNavMode="@Mode" SideNavOpen="@sideNavOpen" SideNavOpenChanged="@(next => sideNavOpen = next)"
+        <HarborlineAppLayout SideNavMode="@Mode" SideNavOpen="@sideNavOpen" SideNavOpenChanged="SetSideNav"
                            SideNav="@(Mode == SideNavMode.Hidden ? null : Navigation)"
-                           MobileNavOpen="@mobileNavOpen" MobileNavOpenChanged="@(next => mobileNavOpen = next)"
+                           MobileNavOpen="@mobileNavOpen" MobileNavOpenChanged="SetMobileNav"
                            MobileNavLabel="@MobileNavLabel" HeaderFixed="@(ScenarioId == "app-layout.dismissal-scroll")"
                            ContentScroll="@ContentScroll" data-case="engineering-shell">
           <Header>
@@ -23,6 +23,21 @@
 </section>
 
 @code {
+  private Task SetSideNav(bool next)
+  {
+    sideNavOpen = next;
+    return SideNavOpenChanged.InvokeAsync(next);
+  }
+
+  private Task SetMobileNav(bool next)
+  {
+    mobileNavOpen = next;
+    return MobileNavOpenChanged.InvokeAsync(next);
+  }
+
+    [Parameter] public EventCallback<bool> SideNavOpenChanged { get; set; }
+    [Parameter] public EventCallback<bool> MobileNavOpenChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "app-layout.structure-modes";
   private bool sideNavOpen = true;
   private bool mobileNavOpen;

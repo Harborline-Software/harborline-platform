@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useMemo, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HarborlineLocaleProvider, SideNav } from '@harborline-software/ui-react'
@@ -82,10 +83,10 @@ function SideNavFixture({ scenarioId }: { scenarioId: ScenarioId }) {
         className="gallery-side-nav"
         collapsed={collapsed}
         items={items}
-        onItemActivate={(item: ActivatedItem) => {
+        onItemActivate={withAction('SideNav.onItemActivate', (item: ActivatedItem) => {
           setActiveId(item.id)
           setLastActivation(item.label)
-        }}
+        })}
       />}
     </div>
     <output aria-live="polite">Last activation: {lastActivation}</output>

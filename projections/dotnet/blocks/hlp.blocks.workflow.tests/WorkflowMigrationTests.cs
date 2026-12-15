@@ -146,6 +146,40 @@ public sealed class WorkflowMigrationTests
         Assert.Equal("WorkflowStarted", Assert.Single(await store.EventsAsync("run-1")).EventType);
     }
 
+    [Fact]
+    public async Task Migration_refuses_a_target_without_a_record_subject_without_recording()
+    {
+        using var fixture = new JournalFixture();
+        var subject = new WorkflowSubjectRecordReference("invoice", "invoice-1");
+        using (var store = fixture.Open())
+        {
+            await store.CreateInstanceAsync(new WorkflowInstanceRecord
+            {
+                Id = "run-1", TenantId = "tenant-1", DefinitionKey = "flow", DefinitionVersion = "1.0.0",
+                CurrentStep = "old", Status = WorkflowStatus.Running, SubjectRecord = subject,
+            });
+
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Migration(store, new Definitions())
+                .MigrateAsync("run-1", "2.0.0", new Dictionary<string, string> { ["old"] = "new" },
+                    new WorkflowMigrationAuthority("operator-1", "tenant-1", "workflow:migrate", "workflow-instance", "run-1", true)));
+            Assert.Contains("subject", error.Message, StringComparison.OrdinalIgnoreCase);
+            await AssertUnchangedAsync(store);
+        }
+
+        using var reopened = fixture.Open();
+        await AssertUnchangedAsync(reopened);
+
+        async Task AssertUnchangedAsync(FileJournalWorkflowStore store)
+        {
+            var run = Assert.IsType<WorkflowInstanceRecord>(await store.LoadAsync("run-1"));
+            Assert.Equal("1.0.0", run.DefinitionVersion);
+            Assert.Equal("old", run.CurrentStep);
+            Assert.Equal(WorkflowStatus.Running, run.Status);
+            Assert.Equal(subject, run.SubjectRecord);
+            Assert.Equal("WorkflowStarted", Assert.Single(await store.EventsAsync("run-1")).EventType);
+        }
+    }
+
     private sealed class SubjectDefinitions : IWorkflowDefinitionExecutionStore
     {
         public ValueTask<WorkflowDefinitionRecord?> GetAdmittedCurrentPublishedAsync(string tenant, string key, CancellationToken ct = default)

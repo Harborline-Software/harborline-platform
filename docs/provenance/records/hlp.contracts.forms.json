@@ -11,7 +11,7 @@
     "projections/dotnet/contracts/hlp.contracts.identities/Forms/FormsContracts.cs": "02edf56ea7ed7293b911fa6d0abe24479746196b40a813ff05a9123fb15f5899",
     "projections/dotnet/contracts/hlp.contracts.identities/Forms/FormsJson.g.cs": "8430cc27612784d7c6d64da7db6ea435c73135072c78f51063c2be51f6e877cd",
     "projections/typescript/contracts/hlp.contracts.forms/package.json": "3def684bd2ea26ecc05fe1d7d291f0c367f2a69e2ebacc9f64fca15d6a8b759e",
-    "projections/typescript/contracts/hlp.contracts.forms/projection-manifest.json": "0188f579d460e9c057a673580b447dbce60d7599cc7d861a4794daba52b29c0d",
+    "projections/typescript/contracts/hlp.contracts.forms/projection-manifest.json": "50988494644a6711b22c130ef0d457082095ca30f59c64cccfe1d927ff7aecae",
     "projections/typescript/contracts/hlp.contracts.forms/src/forms.ts": "8012c5bd907778c479fcf2f59d6377eff82dc3bb741890fe0e83318b1928c062",
     "projections/typescript/contracts/hlp.contracts.forms/src/wire.ts": "915f5b287b77bc3b50f64241949baacee279c495d732a4afec12d2c7d3566330",
     "specs/modules/contracts/hlp.contracts.forms/interface.yaml": "5f95f27f5f4a70e1904336f5c134c4315f5ef4b039bd3609fb90783ae9b2e3bc",

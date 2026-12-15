@@ -30,6 +30,42 @@ public sealed class FileJournalFormSubmissionStoreTests
     }
 
     [Fact]
+    public async Task Submission_capture_evidence_and_replay_survive_journal_reopen()
+    {
+        using var fixture = new JournalFixture();
+        using var candidate = System.Text.Json.JsonDocument.Parse("""{"name":"Ada"}""");
+        var submittedAt = FormEngineOrchestrationTests.Now;
+        var evidence = submittedAt.AddDays(-30).ToOffset(TimeSpan.FromHours(6));
+        FormSubmitReceipt first;
+
+        using (var original = fixture.Open())
+        {
+            var harness = await FormEngineOrchestrationTests.Harness.CreateAsync(storeDecorator: _ => original);
+            first = await harness.Engine.SubmitAsync(new(harness.Definition.Id, candidate, "journal-capture")
+            {
+                CapturedAt = evidence,
+            });
+        }
+
+        using var reopened = fixture.Open();
+        var saved = Assert.IsType<FormSubmissionRecord>(await reopened.GetAsync(Tenant, first.InstanceId));
+        Assert.True(evidence.EqualsExact(saved.CapturedAt));
+        Assert.Equal(submittedAt, saved.SubmittedAt);
+
+        // The schema id and accepted payload stay the same; retry metadata must not replace the first capture.
+        var restarted = await FormEngineOrchestrationTests.Harness.CreateAsync(storeDecorator: _ => reopened);
+        var replay = await restarted.Engine.SubmitAsync(new(restarted.Definition.Id, candidate, "journal-capture")
+        {
+            CapturedAt = submittedAt.AddDays(5),
+        });
+        Assert.Equal(first.InstanceId, replay.InstanceId);
+        Assert.True(evidence.EqualsExact(replay.CapturedAt));
+        Assert.Equal(submittedAt, replay.SubmittedAt);
+        Assert.Equal((1, 1, 0, 1), await reopened.CountsAsync());
+    }
+
+
+    [Fact]
     public async Task ProjectionDelivery_RestartRecoversPendingRows()
     {
         using var fixture = new JournalFixture();
