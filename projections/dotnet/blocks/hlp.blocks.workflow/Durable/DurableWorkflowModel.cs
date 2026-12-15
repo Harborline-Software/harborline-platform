@@ -122,7 +122,7 @@ public enum WorkflowStatus
 /// </summary>
 public sealed class WorkflowEventRecord
 {
-    /// <summary>Store-assigned global autoincrement (the physical append order).</summary>
+    /// <summary>Provider-specific row id, if assigned. Never a history feed checkpoint.</summary>
     public long Id { get; set; }
 
     /// <summary>The instance this event belongs to.</summary>

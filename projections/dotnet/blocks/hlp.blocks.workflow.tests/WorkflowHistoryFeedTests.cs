@@ -1,0 +1,156 @@
+using Harborline.Blocks.Workflow.Durable;
+using Xunit;
+using static Harborline.Blocks.Workflow.Tests.FileJournalWorkflowStoreTests;
+
+namespace Harborline.Blocks.Workflow.Tests;
+
+public sealed class WorkflowHistoryFeedTests
+{
+    private static async Task<WorkflowHistoryPage> Read(IWorkflowStore store, string tenant = "a",
+        string? after = null, string? through = null, int limit = 1)
+        => Assert.IsType<WorkflowHistoryPage>(await store.ReadHistoryAsync(tenant, limit, after, through));
+
+    [Fact]
+    public async Task Restart_and_torn_tail_preserve_replay_and_live_ranges()
+    {
+        using var fixture = new JournalFixture();
+        string boundary, checkpoint, empty;
+        using (var store = fixture.Open())
+        {
+            empty = (await Read(store)).Boundary;
+            await CreateInstanceAsync(store, "one", "a");
+            await CreateInstanceAsync(store, "other", "b");
+            await CreateInstanceAsync(store, "two", "a");
+            var page = await Read(store);
+            Assert.False(page.AtBoundary);
+            Assert.False(page.PrefixRemoved);
+            var first = Assert.Single(page.Entries);
+            Assert.Equal("one", first.Fact.InstanceId);
+            Assert.Equal("WorkflowStarted", first.Fact.EventType);
+            checkpoint = page.NextPosition;
+            Assert.Equal(first.Position, checkpoint);
+            boundary = page.Boundary;
+            await CreateInstanceAsync(store, "three", "a");
+        }
+        using (var file = File.Open(fixture.JournalPath, FileMode.Append))
+            file.Write([1, 2, 3]);
+        using var reopened = fixture.Open();
+        await CreateInstanceAsync(reopened, "four", "a");
+        var none = await Read(reopened, through: empty);
+        Assert.True(none.AtBoundary);
+        Assert.Empty(none.Entries);
+        Assert.Equal(empty, none.NextPosition);
+        var replay = await Read(reopened, after: checkpoint, through: boundary);
+        Assert.True(replay.AtBoundary);
+        Assert.Equal("two", Assert.Single(replay.Entries).Fact.InstanceId);
+        var live = await Read(reopened, after: replay.NextPosition, limit: 2);
+        Assert.Equal(["three", "four"], live.Entries.Select(e => e.Fact.InstanceId));
+        Assert.False(live.PrefixRemoved);
+        Assert.Empty((await Read(reopened, after: live.NextPosition)).Entries);
+        Assert.IsType<WorkflowHistoryInvalidPosition>(await reopened.ReadHistoryAsync("b", 1, checkpoint));
+        Assert.IsType<WorkflowHistoryInvalidPosition>(await reopened.ReadHistoryAsync("a", 1, through: "sqlite:1"));
+        Assert.IsType<WorkflowHistoryInvalidPosition>(await reopened.ReadHistoryAsync("a", 1, boundary, checkpoint));
+        using var second = new JournalFixture();
+        using var other = second.Open();
+        Assert.IsType<WorkflowHistoryInvalidPosition>(await other.ReadHistoryAsync("a", 1, through: empty));
+    }
+
+    [Fact]
+    public async Task Concurrent_runs_keep_every_commit_in_sequence_for_each_tenant()
+    {
+        using var fixture = new JournalFixture();
+        using var store = fixture.Open();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writers = Task.WhenAll(Enumerable.Range(0, 24).Select(async i =>
+        {
+            await start.Task;
+            var id = $"run-{i}";
+            await CreateInstanceAsync(store, id, i % 2 == 0 ? "a" : "b");
+            await store.AdvanceAsync(new WorkflowStepKey(id, 0, "decide"), null, "{}", "Outcome", "{}", "done", WorkflowStatus.Completed);
+        }));
+        async Task Drain(string tenant, int parity)
+        {
+            var entries = new List<WorkflowHistoryEntry>();
+            string? checkpoint = null;
+            while (true)
+            {
+                var finished = writers.IsCompleted;
+                var page = await Read(store, tenant, checkpoint, limit: 3);
+                Assert.InRange(page.Entries.Count, 0, 3);
+                Assert.False(page.PrefixRemoved);
+                entries.AddRange(page.Entries);
+                checkpoint = page.NextPosition;
+                if (finished && page.AtBoundary) break;
+                await Task.Yield();
+            }
+            Assert.Equal(24, entries.Count);
+            Assert.All(entries, e => Assert.Equal(tenant, e.TenantId));
+            Assert.Equal(24, entries.Select(e => e.Position).Distinct().Count());
+            for (var i = parity; i < 24; i += 2)
+                Assert.Equal(new long[] { 1, 2 }, entries.Where(e => e.Fact.InstanceId == $"run-{i}").Select(e => e.Fact.Seq));
+        }
+        var readers = Task.WhenAll(Drain("a", 0), Drain("b", 1));
+        start.SetResult();
+        await Task.WhenAll(writers, readers).WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task Staging_failure_never_advances_the_checkpoint()
+    {
+        using var fixture = new JournalFixture();
+        using var store = fixture.Open();
+        await CreateInstanceAsync(store, "one", "a");
+        var first = await Read(store);
+        Assert.Single(first.Entries).Fact.Seq = 99;
+        var effect = new WorkflowEffect((_, _) => throw new InvalidOperationException("rollback"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.AdvanceAsync(new WorkflowStepKey("one", 0, "decide"),
+            effect, "{}", "Outcome", "{}", "done", WorkflowStatus.Completed));
+        Assert.Empty((await Read(store, after: first.NextPosition)).Entries);
+        Assert.Equal(1, Assert.Single((await Read(store)).Entries).Fact.Seq);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ReadHistoryAsync("a", 0));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ReadHistoryAsync("a", 1025));
+    }
+
+    [Fact]
+    public async Task Removal_is_visible_to_fresh_and_checkpointed_readers()
+    {
+        var retention = new ExpiringStore();
+        IWorkflowStore store = retention;
+        var original = await Read(store);
+        Assert.False(original.PrefixRemoved);
+        Assert.Equal("one", Assert.Single(original.Entries).Fact.InstanceId);
+        retention.RemoveFirstTwo();
+        var gap = Assert.IsType<WorkflowHistoryGap>(await store.ReadHistoryAsync("a", 1, original.NextPosition));
+        Assert.Equal("two", gap.OldestPosition);
+        var fresh = await Read(store);
+        Assert.True(fresh.PrefixRemoved);
+        Assert.Equal("two", fresh.OldestPosition);
+        Assert.Equal("three", Assert.Single(fresh.Entries).Fact.InstanceId);
+        Assert.Equal("three", Assert.Single((await Read(store, after: gap.OldestPosition)).Entries).Fact.InstanceId);
+    }
+
+    private sealed class ExpiringStore : IWorkflowStore
+    {
+        private readonly string[] ids = ["one", "two", "three"];
+        private int removed;
+        public void RemoveFirstTwo() => removed = 2;
+        public Task<WorkflowHistoryRead> ReadHistoryAsync(string tenantId, int limit, string? after = null,
+            string? through = null, CancellationToken ct = default)
+        {
+            var oldest = removed == 0 ? "origin" : ids[removed - 1];
+            var start = after is null ? removed : Array.IndexOf(ids, after) + 1;
+            if (start < removed) return Task.FromResult<WorkflowHistoryRead>(new WorkflowHistoryGap(oldest));
+            var entries = ids.Skip(start).Take(limit).Select(id => new WorkflowHistoryEntry(tenantId,
+                new WorkflowEventRecord { InstanceId = id, Seq = 1, Step = "decide", EventType = "WorkflowStarted" }, id)).ToArray();
+            return Task.FromResult<WorkflowHistoryRead>(new WorkflowHistoryPage(entries,
+                entries.LastOrDefault()?.Position ?? oldest, ids[^1], start + entries.Length == ids.Length, removed > 0, oldest));
+        }
+
+        public Task<WorkflowInstanceRecord?> LoadAsync(string instanceId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task CreateInstanceAsync(WorkflowInstanceRecord instance, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WorkflowStepIdempotencyRecord?> FindStepResultAsync(WorkflowStepKey key, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task AdvanceAsync(WorkflowStepKey key, WorkflowEffect? effect, string resultJson, string eventType,
+            string eventDataJson, string nextStep, WorkflowStatus nextStatus, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task ParkAsync(string instanceId, string step, string reasonJson, int iteration = 0, CancellationToken ct = default) => throw new NotSupportedException();
+    }
+}

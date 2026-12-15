@@ -52,6 +52,8 @@ if (!typedInstance.IsTerminal || typedInstance.CurrentState != DemoState.Approve
 // ── 2. Compose the durable engine from the packaged seams ──
 var effectStagedCount = 0;
 var hostStore = new HostInMemoryWorkflowStore();
+if (await ((IWorkflowStore)hostStore).ReadHistoryAsync("tenant:consumer", 1) is not WorkflowHistoryUnavailable)
+    throw new InvalidOperationException("A store without a feed must decline the read.");
 var services = new ServiceCollection();
 services.AddSingleton(TimeProvider.System);
 services.AddDurableWorkflowEngine();
@@ -365,6 +367,9 @@ try
         CreatedAt = DateTimeOffset.UtcNow,
         UpdatedAt = DateTimeOffset.UtcNow,
     });
+    if (await ((IWorkflowStore)routeStore).ReadHistoryAsync("tenant:consumer", 1)
+        is not WorkflowHistoryPage { Entries: [{ Fact.InstanceId: "route-inst-1" }] })
+        throw new InvalidOperationException("Missing committed start in the journal feed.");
     var routeDispatcher = app.Services.GetRequiredService<IWorkflowTriggerDispatcher>();
     await routeDispatcher.DispatchAsync(WorkflowTrigger.For(WorkflowTriggerKind.Event, "route-inst-1", "Draft"), Authorized("route-inst-1"));
 
