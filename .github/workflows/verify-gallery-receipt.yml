@@ -300,6 +300,10 @@ jobs:
           git fetch --no-tags origin "$API_REVISION"
           git checkout --detach "$API_REVISION"
           test "$(git rev-parse HEAD)" = "$API_REVISION"
+      - name: Build pinned app-shell feed on the runner
+        run: |
+          cd "$GITHUB_WORKSPACE/.trusted-orchestration"
+          HARBORLINE_API_REPO="$RUNNER_TEMP/harborline-api" node tooling/resolve-appshell-feed.mjs
       - name: Full fresh phase-4 under main orchestration
         env:
           HARBORLINE_API_REPO: ${{ runner.temp }}/harborline-api

@@ -126,6 +126,26 @@ function assertScannerBeforeGate(text) {
   for (const gate of gates) assert.ok(exported < gate.index, `scanner must precede ${gate[0]}`)
 }
 
+// Oracle: the 2026-12-15 T-1138 hosted-feed ruling, A-D; ADR-0198 decision 9.
+test('appshell feed: hosted candidate job builds fresh pins under main orchestration before the gate', () => {
+  const text = job(workflow('verify-gallery-receipt'), 'candidate-phase-4')
+  const mirror = text.indexOf('name: Mirror the immutable public API feed input')
+  const build = text.indexOf('name: Build pinned app-shell feed on the runner')
+  const gate = text.indexOf('name: Full fresh phase-4 under main orchestration')
+  assert.ok(mirror >= 0 && build > mirror && gate > build, 'host feed build must follow the API mirror and precede the gate')
+  const step = text.split(/(?=      - )/).find(block => block.includes('name: Build pinned app-shell feed on the runner'))
+  assert.equal(step.trimEnd(), `      - name: Build pinned app-shell feed on the runner
+        run: |
+          cd "$GITHUB_WORKSPACE/.trusted-orchestration"
+          HARBORLINE_API_REPO="$RUNNER_TEMP/harborline-api" node tooling/resolve-appshell-feed.mjs`)
+  assert.equal((text.match(/node tooling\/resolve-appshell-feed\.mjs/g) ?? []).length, 1)
+  assert.doesNotMatch(text, /uses: actions\/cache|restore-keys:|cache-hit|HARBORLINE_FEED_CACHE:/)
+  for (const block of text.slice(0, build).split(/(?=      - )/).filter(block => block.includes('uses: actions/download-artifact@'))) {
+    assert.match(block, /path: \$\{\{ runner.temp \}\}\/(?:control-ledger|gallery-receipt)\n/)
+    assert.doesNotMatch(block, /feed|tarball/i)
+  }
+})
+
 for (const missing of ['setup', 'export', 'entrypoint']) test(`scanner ordering refuses absent or late ${missing} in candidate job`, () => {
   const text = job(workflow('verify-gallery-receipt'), 'candidate-phase-4')
   const blocks = text.split(/(?=      - )/)
