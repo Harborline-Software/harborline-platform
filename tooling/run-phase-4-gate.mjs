@@ -9,14 +9,13 @@ import {dirname, isAbsolute, relative, resolve, sep} from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {decideStepReuse, evaluateStepStdout, hashStepInputs, loadPreviousPassEvidence} from './gate-step-evidence.mjs'
-import { resolveAppshellFeed } from './resolve-appshell-feed.mjs'
 import { resolveCommand, runnerEnvironment } from './resolve-command.mjs'
 import { resolvePinnedDotnet } from './resolve-dotnet.mjs'
 import {galleryReconciliationFailures, headless, recordPhase4Gate, requiredStepIds} from './gate-contract.mjs'
 import {acquirePhase4GateLock} from './phase4-gate-lock.mjs'
 import {boundedReport, gateErrorDetails, interruptionDetails, reportWasTruncated, runPhase4Step} from './phase4-step-runner.mjs'
 import {loadModuleCatalog} from './module-catalog.mjs'
-import {createPhase4ExecutionBoundary, mergePhase4ToolingProof, runPhase4HostReceiptProof} from './phase4-execution-boundary.mjs'
+import {createPhase4ExecutionBoundary, preparePhase4AppshellFeed, mergePhase4ToolingProof, runPhase4HostReceiptProof} from './phase4-execution-boundary.mjs'
 
 const controllerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = process.env.HARBORLINE_ORCHESTRATION_REVISION && process.env.HARBORLINE_GATE_ROOT
@@ -362,50 +361,14 @@ async function launchGate(inputAttempt) {
     const executionBoundary = revision ? createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: controllerRoot,
       revision, inventory: trustedOrchestrationInventory({repositoryRoot: root, sourceRoot: controllerRoot, revision}),
       env: process.env}) : undefined
+    const feedEnvironment = executionBoundary ? executionBoundary.appshellFeedEnvironment()
+      : preparePhase4AppshellFeed({sourceRoot: controllerRoot}).hostEnvironment
     const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory, executionBoundary,
       hostSelftests: executionBoundary ? () => runPhase4HostReceiptProof({sourceRoot: controllerRoot,
         evidencePath: resolve(failureEvidenceDirectory, 'tooling-host-receipt.tap')}) : undefined})
 
     const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
       testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})
-
-    // The app-shell fixture stages two cross-repo tarballs from explicit environment paths and
-    // verifies their sha256 itself. Resolving them is a PRE-step, not a gate step: adding a step id
-    // would invalidate every existing receipt (requiredStepIds is asserted in run-phase-4-gate.mjs,
-    // validate-repository.mjs and verify-phase4-receipt.mjs alike). A resolution failure is recorded
-    // against the step that needs it, so the cause is named rather than surfacing as an absent step.
-    function resolveFeedForPackageConsumers() {
-      try {
-        if (executionBoundary) {
-          const result = executionBoundary.execute({id: 'appshell-feed', executable: process.execPath,
-            args: ['tooling/resolve-appshell-feed.mjs'],
-            auxiliary: true})
-          if (result.status !== 0) throw new Error('isolated app-shell feed resolution failed')
-          const allowed = new Set(JSON.parse(readFileSync(resolve(controllerRoot, 'tooling/appshell-feed-provenance.json'), 'utf8'))
-            .artifacts.map(artifact => artifact.env))
-          const environment = {}
-          for (const line of result.stdout.trim().split(/\r?\n/)) {
-            const equal = line.indexOf('='), key = line.slice(0, equal), value = line.slice(equal + 1)
-            if (equal < 1 || !allowed.has(key) || Object.hasOwn(environment, key) || !value.startsWith('/home/worker/'))
-              throw new Error('isolated app-shell feed returned an unexpected output')
-            environment[key] = value
-          }
-          if (Object.keys(environment).length !== allowed.size) throw new Error('isolated app-shell feed output is incomplete')
-          return environment
-        }
-        return resolveAppshellFeed()
-      } catch (error) {
-        results.push({
-          id: 'package-consumers',
-          command: ['tooling/resolve-appshell-feed.mjs'],
-          exitCode: 1,
-          durationMs: 0,
-          passed: false,
-          failureOutput: error instanceof Error ? error.message : String(error),
-        })
-        throw error
-      }
-    }
 
     // Ticket 098 phase 3: Playwright --shard, sized to the machine rather than pinned. Measured on this
     // sixteen-core host: unsharded 9.0 min, four shards sharing eight workers 5.6 min with 437 expected,
@@ -459,7 +422,7 @@ async function launchGate(inputAttempt) {
       // tight ceilings. Not reusable: a reused measurement is not a measurement.
       run('perf-budgets', process.execPath, ['tooling/run-perf-budgets.mjs'], root, true)
       runReusable('ui-shared-conformance', process.execPath, ['tooling/run-shared.mjs'], root, true)
-      run('package-consumers', process.execPath, ['tooling/verify-package-fixtures.mjs', '--phase-4-gate'], root, true, resolveFeedForPackageConsumers())
+      run('package-consumers', process.execPath, ['tooling/verify-package-fixtures.mjs', '--phase-4-gate'], root, true, feedEnvironment)
       // Skipped under HARBORLINE_GATE_HEADLESS: the MVP is headless, so a browser parity suite does not
       // decide whether a headless change may land. The scheduled cross-platform job still runs it.
       if (!headless) {

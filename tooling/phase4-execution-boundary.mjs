@@ -1,7 +1,7 @@
 import {createHash, randomUUID} from 'node:crypto'
 import {execFileSync, spawnSync} from 'node:child_process'
 import {constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {homedir, tmpdir} from 'node:os'
 import {basename, dirname, isAbsolute, relative, resolve, sep} from 'node:path'
 import {parseReactAggregateContributions} from './package-contribution-policy.mjs'
 
@@ -155,7 +155,7 @@ const workerSettings = ['NODE_ENV', 'HARBORLINE_GATE_HEADLESS', 'HARBORLINE_PERF
 const controllerSettings = new Set(['HARBORLINE_ORCHESTRATION_REVISION', 'HARBORLINE_GATE_ROOT',
   'HARBORLINE_SUBJECT_ROOT', 'HARBORLINE_RECEIPT_RUN', 'HARBORLINE_TEST_SYFT',
   'HARBORLINE_API_REPO', 'HARBORLINE_CONTROL_REPO', 'HARBORLINE_GALLERY_SHARD_REPORTS',
-  'HARBORLINE_GALLERY_CAPTURE_DIR'])
+  'HARBORLINE_GALLERY_CAPTURE_DIR', 'HARBORLINE_FEED_CACHE'])
 
 export function phase4WorkerEnvironment(env) {
   for (const key of Object.keys(env)) if (key.startsWith('HARBORLINE_')
@@ -170,6 +170,40 @@ export function phase4WorkerEnvironment(env) {
 function regularFile(file) {
   if (!lstatSync(file).isFile()) throw new Error('worker data must be a regular file')
   return readFileSync(file)
+}
+
+export function preparePhase4AppshellFeed({sourceRoot, env = process.env, platform = process.platform}) {
+  sourceRoot = resolve(sourceRoot)
+  const manifest = JSON.parse(regularFile(resolve(sourceRoot, 'tooling/appshell-feed-provenance.json')))
+  const configured = env[manifest.cache.pathEnv], fallback = manifest.cache.defaultPath
+  const cache = resolve(configured || (fallback.startsWith('~/') ? resolve(homedir(), fallback.slice(2)) : fallback))
+  const quote = value => "'" + value.replaceAll("'", platform === 'win32' ? "''" : "'\\''") + "'"
+  const settings = {[manifest.cache.pathEnv]: cache,
+    ...(env.HARBORLINE_API_REPO ? {HARBORLINE_API_REPO: resolve(env.HARBORLINE_API_REPO)} : {})}
+  const buildCommand = platform === 'win32'
+    ? `Set-Location -LiteralPath ${quote(sourceRoot)}; if (-not $?) { throw 'Unable to change directory' }; `
+      + Object.entries(settings).map(([key, value]) => `$env:${key}=${quote(value)}; `).join('')
+      + 'node tooling/resolve-appshell-feed.mjs'
+    : `cd ${quote(sourceRoot)} && ` + Object.entries(settings).map(([key, value]) => `${key}=${quote(value)} `).join('')
+      + 'node tooling/resolve-appshell-feed.mjs'
+  const refuse = reason => { throw new Error(`appshell feed: ${reason}\nGate prerequisite: build the pinned feed on the host, then rerun the gate.\n${buildCommand}`) }
+  const hostEnvironment = {}, workerEnvironment = {}
+  const files = manifest.artifacts.map(artifact => {
+    if (!/^[0-9a-f]{64}$/.test(artifact.sha256)) refuse(`${artifact.id} has no valid SHA-256 pin`)
+    const name = artifact.sha256 + '.tgz', file = resolve(cache, name)
+    let bytes
+    try { bytes = regularFile(file) } catch { refuse(`${artifact.id} missing or unreadable tarball: ${file}`) }
+    const actual = sha256(bytes)
+    if (actual !== artifact.sha256) refuse(`${artifact.id} SHA-256 mismatch: ${file}; expected ${artifact.sha256}, actual ${actual}`)
+    hostEnvironment[artifact.env] = file
+    workerEnvironment[artifact.env] = '/home/worker/.harborline/feed-cache/' + name
+    return {name, bytes}
+  })
+  return {hostEnvironment, workerEnvironment, stage: directory => {
+    const destination = resolve(directory, 'home/.harborline/feed-cache')
+    mkdirSync(destination, {recursive: true})
+    for (const {name, bytes} of files) writeFileSync(resolve(destination, name), bytes, {flag: 'wx'})
+  }}
 }
 
 function regularTreeFile(root, path) {
@@ -325,6 +359,8 @@ function inputView(repositoryRoot, destination, files, objectTarget = '/git-obje
 }
 
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
+  // Snapshot checked host bytes before image preparation or any worker can start.
+  const appshellFeed = preparePhase4AppshellFeed({sourceRoot, env})
   const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
   let state, model, sharedSchedule, nugetSetup, setupLog, failed = false
@@ -435,6 +471,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
           }})
         else mkdirSync(directory)
         mkdirSync(resolve(directory, 'home'), {recursive: true})
+        if (!state) appshellFeed.stage(directory)
         for (const path of paths) mkdirSync(resolve(directory, 'tree', path), {recursive: true})
         mkdirSync(resolve(directory, 'reports'), {recursive: true})
         let command = [executable === process.execPath ? 'node' : basename(executable) === 'dotnet' ? 'dotnet' : executable,
@@ -479,7 +516,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         throw error
       }
     }
-    return {execute,
+    return {execute, appshellFeedEnvironment: () => ({...appshellFeed.workerEnvironment}),
       prepareNuget: () => {
         if (state || nugetSetup) throw new Error('NuGet setup must start from fresh invocation state')
         const inputs = measureNugetSetupInputs(view)

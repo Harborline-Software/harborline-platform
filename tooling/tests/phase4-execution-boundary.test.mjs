@@ -21,6 +21,72 @@ function put(root, name, text) {
 }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
+// Oracle: independently fixed bytes and their published SHA-256 examples, stored as manifest pins.
+const feedFixturePins = [
+  ['contracts', 'HARBORLINE_CONTRACTS_TARBALL', 'abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+  ['capability-host', 'HARBORLINE_CAPABILITY_HOST_TARBALL', 'hello', '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'],
+]
+function appshellFeedFixture(t) {
+  const root = resolve(fixture(t), 'trusted checkout'), cache = resolve(fixture(t), 'feed cache')
+  const artifacts = feedFixturePins.map(([id, env, bytes, sha256]) => {
+    put(cache, sha256 + '.tgz', bytes)
+    return {id, env, sha256}
+  })
+  put(root, 'tooling/appshell-feed-provenance.json', JSON.stringify({
+    cache: {pathEnv: 'HARBORLINE_FEED_CACHE', defaultPath: '~/.harborline/feed-cache'}, artifacts}))
+  return {root, cache, env: {HARBORLINE_FEED_CACHE: cache, HARBORLINE_API_REPO: resolve(root, 'api source')}}
+}
+
+test('appshell feed: a pinned cache hit is verified by the controller and no build runs in the worker', async t => {
+  const {preparePhase4AppshellFeed} = await import('../phase4-execution-boundary.mjs')
+  const f = appshellFeedFixture(t), output = fixture(t)
+  const feed = preparePhase4AppshellFeed({sourceRoot: f.root, env: f.env})
+  // The handoff must retain the exact checked bytes without rereading a host cache later.
+  rmSync(f.cache, {recursive: true})
+  feed.stage(output)
+  for (const [, env, bytes, pin] of feedFixturePins) {
+    assert.equal(feed.hostEnvironment[env], resolve(f.cache, pin + '.tgz'))
+    assert.equal(feed.workerEnvironment[env], '/home/worker/.harborline/feed-cache/' + pin + '.tgz')
+    assert.equal(readFileSync(resolve(output, 'home/.harborline/feed-cache', pin + '.tgz'), 'utf8'), bytes)
+  }
+  assert.deepEqual(Object.keys(feed.workerEnvironment).sort(),
+    ['HARBORLINE_CAPABILITY_HOST_TARBALL', 'HARBORLINE_CONTRACTS_TARBALL'])
+  assert.deepEqual(readdirSync(output), ['home'])
+})
+
+test('appshell feed: a missing tarball refuses before the worker starts and prints the build command starting with the directory change', async t => {
+  const {createPhase4ExecutionBoundary, preparePhase4AppshellFeed} = await import('../phase4-execution-boundary.mjs')
+  const f = appshellFeedFixture(t)
+  rmSync(resolve(f.cache, feedFixturePins[0][3] + '.tgz'))
+  // This is deliberately not an image-build checkout: the cache refusal must precede that work.
+  assert.throws(() => createPhase4ExecutionBoundary({repositoryRoot: f.root, sourceRoot: f.root,
+    revision: '0'.repeat(40), inventory: {files: [], testedTree: '0'.repeat(40)}, env: f.env}), error => {
+    assert.match(error.message, /appshell feed: contracts.*missing/)
+    const command = error.message.split('\n').at(-1)
+    assert.equal(command.split(' ')[0], process.platform === 'win32' ? 'Set-Location' : 'cd')
+    assert.ok(command.includes("'" + f.root + "'"), command)
+    if (process.platform !== 'win32') assert.equal(command,
+      `cd '${f.root}' && HARBORLINE_FEED_CACHE='${f.cache}' HARBORLINE_API_REPO='${f.env.HARBORLINE_API_REPO}' node tooling/resolve-appshell-feed.mjs`)
+    return true
+  })
+  assert.throws(() => preparePhase4AppshellFeed({sourceRoot: f.root, env: f.env, platform: 'win32'}), error => {
+    assert.equal(error.message.split('\n').at(-1),
+      `Set-Location -LiteralPath '${f.root}'; if (-not $?) { throw 'Unable to change directory' }; $env:HARBORLINE_FEED_CACHE='${f.cache}'; $env:HARBORLINE_API_REPO='${f.env.HARBORLINE_API_REPO}'; node tooling/resolve-appshell-feed.mjs`)
+    return true
+  })
+})
+
+test('appshell feed: a tarball whose bytes differ from its pinned sha256 refuses', async t => {
+  const {createPhase4ExecutionBoundary, preparePhase4AppshellFeed} = await import('../phase4-execution-boundary.mjs')
+  const f = appshellFeedFixture(t)
+  put(f.cache, feedFixturePins[1][3] + '.tgz', 'ordinary different bytes')
+  assert.throws(() => preparePhase4AppshellFeed({sourceRoot: f.root, env: f.env}),
+    /appshell feed: capability-host SHA-256 mismatch.*expected 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824/)
+  assert.throws(() => createPhase4ExecutionBoundary({repositoryRoot: f.root, sourceRoot: f.root,
+    revision: '0'.repeat(40), inventory: {files: [], testedTree: '0'.repeat(40)}, env: f.env}),
+    /appshell feed: capability-host SHA-256 mismatch/)
+})
+
 test('UI model CLI writes its explicit output and preserves the committed input', t => {
   const root = fixture(t), output = resolve(fixture(t), 'model.json')
   put(root, 'catalog/modules.yaml', '{"modules":{}}\n')

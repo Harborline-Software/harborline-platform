@@ -138,6 +138,34 @@ $env:HARBORLINE_TEST_SYFT = 'C:\path\to\syft.exe'
 Confirm the reported `version` is `1.57.2`, then run your check. The tests
 fail if the executable is missing or the version differs; they do not install it.
 
+### Prepare the app-shell feed on a fresh gate host
+
+Before the gate, build the two pinned public API tarballs once on the host,
+outside any Phase 4 worker. From the trusted Platform checkout, replacing the
+absolute checkout paths below with your own:
+
+```sh
+cd /absolute/path/to/harborline-platform
+HARBORLINE_API_REPO=/absolute/path/to/harborline-api node tooling/resolve-appshell-feed.mjs
+```
+
+For PowerShell:
+
+```powershell
+Set-Location -LiteralPath 'C:\absolute\path\to\harborline-platform'
+$env:HARBORLINE_API_REPO = 'C:\absolute\path\to\harborline-api'
+node tooling/resolve-appshell-feed.mjs
+```
+
+The resolver checks both SHA-256 pins in
+[`tooling/appshell-feed-provenance.json`](tooling/appshell-feed-provenance.json)
+and caches the matching bytes in `~/.harborline/feed-cache`. If you set
+`HARBORLINE_FEED_CACHE` to another absolute directory, use the same setting for
+this prerequisite and the gate. The gate verifies both cached tarballs before
+starting a worker and prints a checkout-specific build command if either is
+missing or mismatched. Workers receive the checked bytes through their existing
+owned output handoff; they never build the feed. `/tmp` remains no-execute.
+
 ### Full gate
 
 ```sh

@@ -310,7 +310,7 @@ export {trustedOrchestrationInventory,applyTrustedOrchestration,createTrustedSte
 if(import.meta.main)process.once('message',()=>{
   const root=process.env.HARBORLINE_GATE_ROOT,sourceRoot=resolve(import.meta.dirname,'..');
   const inventory=mainLogic.trustedOrchestrationInventory({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION});
-  const worker=createPhase4ExecutionBoundary({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,inventory,env:{}});
+  const worker=createPhase4ExecutionBoundary({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,inventory,env:{HARBORLINE_FEED_CACHE:process.env.HARBORLINE_FEED_CACHE}});
   const results=[],reports=new Map();
   const dispatch=mainLogic.createPhase4StepDispatcher({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,results,reports,executionBoundary:worker});
   let status='PASS';
@@ -350,6 +350,13 @@ process.stdout.write(JSON.stringify(report));`)
     put('projections/fixture/Program.cs', 'System.Console.WriteLine(42);\n')
     put('Directory.Packages.props', '<Project />\n')
     put('NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
+    // Fixed package-free prerequisite data; the real worker and receipt ledger remain unchanged.
+    put('tooling/appshell-feed-provenance.json', JSON.stringify({
+      cache: {pathEnv: 'HARBORLINE_FEED_CACHE', defaultPath: '~/.harborline/feed-cache'},
+      artifacts: [
+        {id: 'contracts', env: 'HARBORLINE_CONTRACTS_TARBALL', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'},
+        {id: 'capability-host', env: 'HARBORLINE_CAPABILITY_HOST_TARBALL', sha256: '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824'},
+      ]}))
   }
   put('package.json', realLedger ? '{"packageManager":"pnpm@11.1.3"}' : '{"packageManager":"pnpm@10.0.0"}')
   put('pnpm-lock.yaml', 'lockfileVersion: 9.0\n')
@@ -646,6 +653,10 @@ function positiveReceiptLedgerFixture(t) {
   const log = join(f.root, 'orchestration.log'), hook = join(f.root, 'git-fixture-boundary.mjs')
   const scratch = join(f.root, 'runner-scratch')
   mkdirSync(scratch)
+  const feedCache = join(f.root, '.git', 'fixture-feed-cache')
+  mkdirSync(feedCache)
+  writeFileSync(join(feedCache, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.tgz'), 'abc')
+  writeFileSync(join(feedCache, '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824.tgz'), 'hello')
   writeFileSync(log, '')
   // Offline fetch boundary only; the receipt, image builder, worker execution and ledger stay real.
   writeFileSync(hook, `import cp from 'node:child_process';import {writeFileSync} from 'node:fs';import {syncBuiltinESMExports} from 'node:module';
@@ -663,6 +674,7 @@ cp.execFileSync=(command,args,options)=>{
     env: {PATH: process.env.PATH, HOME: process.env.HOME, CI: '1', NO_COLOR: '1',
       TEMP: scratch, TMP: scratch, TMPDIR: scratch, FIXTURE_MAIN: f.A, ORCHESTRATION_LOG: log,
       HARBORLINE_SUBJECT_ROOT: f.root, HARBORLINE_ORCHESTRATION_REVISION: f.A,
+      HARBORLINE_FEED_CACHE: feedCache,
       HARBORLINE_API_REPO: f.source, HARBORLINE_API_REVISION: f.A}})
   assert.equal(run.status, 0, run.stdout + run.stderr)
   assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), EXPECTED_RELEASE_STEPS)
