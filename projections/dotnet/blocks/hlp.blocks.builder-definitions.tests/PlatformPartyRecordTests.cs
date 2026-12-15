@@ -521,6 +521,17 @@ public sealed class PlatformPartyRecordTests
         Assert.Equal(RecordTemporalWriteStatus.Refused, effective.Status);
         Assert.Equal(HostIdentityRequired, effective.Refusal!.Code);
         Assert.Equal(before, world.Bytes());
+
+        // The pack ships platform.party engine-gated (the seed's creation gate). A Party type published with a role or
+        // form_only gate is not that type, and an authorized host cannot keep its id through it either.
+        if (gate != "engine")
+        {
+            var provisioned = await world.ProvisionAsync("host-a", "party-17", operation: "provision-on-" + gate);
+            Assert.False(provisioned.Committed);
+            Assert.False(provisioned.Replayed);
+            Assert.Equal(("bind", "records.write.host_identity_not_admitted"), (provisioned.Refusal!.Stage, provisioned.Refusal.Code));
+            Assert.Equal(before, world.Bytes());
+        }
     }
 
     // A joined participant that must never be reached: the create is refused before anything is staged.
@@ -748,8 +759,12 @@ public sealed class PlatformPartyRecordTests
             Assert.Equal(PartyType, declaredType);
             Assert.Empty(declaration.GetProperty("fields").EnumerateArray());
 
+            // The admission reads the drafted document, so the draft comes first; a draft is not a publication. The store
+            // does not itself require an admission before PublishAsync: the order here is the fixture's sequence, pinned by
+            // the asserts that nothing is published for the type until the admission has passed.
             var type = PlatformPackageSeed.PartyRecordType(tenant, "1.0.0", "eam.equipment");
             Assert.Empty(type.Fields);
+            Assert.Null(await Host.Records.ResolvePublishedSchemaAsync(tenant, PartyType));
             var draft = await Host.Records.CreateDraftAsync(type, "draft-" + tenant + "-party");
             Assert.Equal(declaredType, draft.RecordTypeId);
             var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(draft.Revision.Document.BodyJson));
@@ -757,7 +772,9 @@ public sealed class PlatformPartyRecordTests
                 PlatformPackageContent.PresentJson(RecordTypeDefinitionJson.SerializeCanonical(document))),
                 new([new(DefinitionKind.Records, declaredType)], []));
             Assert.Empty(admitted.Refusals);
+            Assert.Null(await Host.Records.ResolvePublishedSchemaAsync(tenant, PartyType));
             await Host.Records.PublishAsync(tenant, declaredType, "1.0.0", 1, "publish-" + tenant + "-party");
+            Assert.NotNull(await Host.Records.ResolvePublishedSchemaAsync(tenant, PartyType));
 
             Installs[tenant] = new(node, receiptBytes, published, declaration);
             InstalledTenants.Add(tenant);
