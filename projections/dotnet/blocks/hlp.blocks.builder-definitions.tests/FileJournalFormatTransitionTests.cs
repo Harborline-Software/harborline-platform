@@ -514,5 +514,131 @@ public sealed class FileJournalFormatTransitionTests : IDisposable
         }
     }
 
+    // T-1339 journal format 4 (ADR-0219 decision 12; Question 69: the binding is persisted with the row). Every journal here
+    // is one the store itself wrote from rows staged straight into it. Each test then edits only what the row's binding hash
+    // does not cover (the root Format, an entry's Tag, or a member that must be absent), and first shows that the same
+    // journal rewritten without that edit still loads, so only the check under test can refuse it. Oracle: the format
+    // names and tags are literals from the journal grammar; a refused journal is invalid data and is left unchanged.
+    private static readonly DateTimeOffset T1339At = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+    private static async Task T1339CommitAsync(FileJournalRecordWriteStore store, string id, string? source, string type,
+        string? operation = null)
+    {
+        var op = operation ?? "op-" + id;
+        var key = new RecordWriteOperationKey("tenant-a", "host-a", op);
+        await using var transaction = await store.BeginAsync();
+        await transaction.StageOperationAsync(new(id, key.IdempotencyKey, "intent-" + op));
+        await transaction.StageRecordAsync(new RecordWriteRow("tenant-a", id, type, "1.0.0", new string('a', 64),
+            new SchemaId("schema:fixture"), "host-a", op, null, "records-write-intent/1", "intent-" + op, "{}"u8.ToArray(), T1339At)
+        { PublicationVersionId = "1.0.0", HostIdentitySource = source });
+        await transaction.StageAuditAsync(new("audit-" + op, "host-a", T1339At, "{}"u8.ToArray()));
+        Assert.Equal(RecordWriteCommitDisposition.Created, (await transaction.CommitAsync()).Disposition);
+    }
+
+    private JsonObject T1339Journal() => JsonNode.Parse(File.ReadAllBytes(PathName))!.AsObject();
+
+    private async Task T1339LoadsAsync(JsonObject journal)
+    {
+        File.WriteAllText(PathName, journal.ToJsonString());
+        Assert.Null(await new FileJournalRecordWriteStore(PathName).FindAsync("tenant-a", "absent"));
+    }
+
+    private async Task T1339RefusedAsync(JsonObject journal)
+    {
+        File.WriteAllText(PathName, journal.ToJsonString());
+        var bytes = File.ReadAllBytes(PathName);
+        await Assert.ThrowsAsync<InvalidDataException>(() => new FileJournalRecordWriteStore(PathName).FindAsync("tenant-a", "absent").AsTask());
+        Assert.Equal(bytes, File.ReadAllBytes(PathName));
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_v4_journal_without_a_provisioned_row_is_refused()
+    {
+        await T1339CommitAsync(new FileJournalRecordWriteStore(PathName), "asset-1", null, "eam.asset-class");
+        var journal = T1339Journal();
+        Assert.Equal("records-write-file-journal/2", (string?)journal["Format"]);
+        await T1339LoadsAsync(journal);
+
+        journal["Format"] = "records-write-file-journal/4";
+        await T1339RefusedAsync(journal);
+    }
+
+    [Theory]
+    [Trait("Holds", "T-1339")]
+    [InlineData("records-write-file-journal/2")]
+    [InlineData("records-write-file-journal/3")]
+    public async Task T1339_a_provisioned_entry_is_refused_in_a_journal_of_another_format(string format)
+    {
+        await T1339CommitAsync(new FileJournalRecordWriteStore(PathName), "party-1", "People", "platform.party");
+        // A format-3 journal is a temporal journal, so that row also carries the reference temporal event: without it a
+        // format-3 journal is refused for having no temporal entry, and the row would not isolate the provisioned tag.
+        if (format == "records-write-file-journal/3")
+            Assert.Equal(RecordTemporalCommitDisposition.Created, (await FileJournalRecordTemporalTests.AppendTemporal(
+                new FileJournalRecordWriteStore(PathName, TimeProvider.System), FileJournalRecordTemporalTests.Event("r1"))).Disposition);
+        var journal = T1339Journal();
+        Assert.Equal("records-write-file-journal/4", (string?)journal["Format"]);
+        Assert.Equal("provisioned/4", (string?)journal["Entries"]![0]!["Tag"]);
+        await T1339LoadsAsync(journal);
+
+        journal["Format"] = format;
+        await T1339RefusedAsync(journal);
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_bound_v2_entry_that_carries_an_identity_source_is_refused()
+    {
+        await T1339CommitAsync(new FileJournalRecordWriteStore(PathName), "party-1", "People", "platform.party");
+        var journal = T1339Journal();
+        await T1339LoadsAsync(journal);
+
+        journal["Entries"]![0]!["Tag"] = "bound/2";
+        await T1339RefusedAsync(journal);
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_provisioned_entry_without_an_identity_source_is_refused()
+    {
+        // The first entry is an ordinary row with its ordinary binding; the second keeps the journal a format-4 journal.
+        var store = new FileJournalRecordWriteStore(PathName);
+        await T1339CommitAsync(store, "asset-1", null, "eam.asset-class");
+        await T1339CommitAsync(store, "party-1", "People", "platform.party");
+        var journal = T1339Journal();
+        Assert.Equal(["bound/2", "provisioned/4"], journal["Entries"]!.AsArray().Select(entry => (string?)entry!["Tag"]));
+        await T1339LoadsAsync(journal);
+
+        journal["Entries"]![0]!["Tag"] = "provisioned/4";
+        journal["Entries"]![0]!["Row"]!["HostIdentitySource"] = null;
+        await T1339RefusedAsync(journal);
+    }
+
+    [Theory]
+    [Trait("Holds", "T-1339")]
+    [InlineData("platform.party", "People")]
+    [InlineData("eam.asset-class", null)]
+    public async Task T1339_a_v4_journal_with_two_rows_for_one_identity_is_refused(string otherType, string? otherSource)
+    {
+        // Questions 59 and 69: one tenant and record id has one row and one binding. The store never writes a second row
+        // for a provisioned journal's identity (its commit refuses it), so a format-4 journal that holds two is not one it
+        // wrote, and it is refused at load rather than at a later read. The second entry is a valid entry the store wrote
+        // into another journal, under another operation key; the control shows that entry joins cleanly under another id.
+        await T1339CommitAsync(new FileJournalRecordWriteStore(PathName), "party-1", "People", "platform.party", "op-1");
+        var journal = T1339Journal();
+        var other = Path.Combine(_directory, "other.json");
+        await T1339CommitAsync(new FileJournalRecordWriteStore(other), "party-2", otherSource, otherType, "op-2");
+        var distinct = JsonNode.Parse(File.ReadAllBytes(other))!["Entries"]![0]!.DeepClone();
+        await T1339CommitAsync(new FileJournalRecordWriteStore(other + ".same"), "party-1", otherSource, otherType, "op-2");
+        var duplicate = JsonNode.Parse(File.ReadAllBytes(other + ".same"))!["Entries"]![0]!.DeepClone();
+
+        var control = journal.DeepClone().AsObject();
+        control["Entries"]!.AsArray().Add(distinct);
+        await T1339LoadsAsync(control);
+
+        journal["Entries"]!.AsArray().Add(duplicate);
+        await T1339RefusedAsync(journal);
+    }
+
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
 }
