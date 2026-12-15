@@ -107,6 +107,8 @@ public sealed class WorkflowHistoryFeedTests
             effect, "{}", "Outcome", "{}", "done", WorkflowStatus.Completed));
         Assert.Empty((await Read(store, after: first.NextPosition)).Entries);
         Assert.Equal(1, Assert.Single((await Read(store)).Entries).Fact.Seq);
+        await Assert.ThrowsAsync<ArgumentException>(() => store.ReadHistoryAsync(" ", 1));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ReadHistoryAsync("a", 1, ct: new CancellationToken(true)));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ReadHistoryAsync("a", 0));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.ReadHistoryAsync("a", 1025));
     }

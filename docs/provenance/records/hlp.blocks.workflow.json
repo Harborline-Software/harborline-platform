@@ -93,7 +93,7 @@
     "projections/dotnet/blocks/hlp.blocks.workflow/WorkflowsExpressionEnvironment.cs": "420836639f4d004d6fcbf366c3e17515395cd3a4bd5885f3426e917202cd71a5",
     "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowsExpressionEnvironmentTests.cs": "a19e14d6e4b6a743b27b3aca2070fe7ac83c6bdf35ce57710498307bc78b49db",
     "projections/dotnet/blocks/hlp.blocks.workflow/Durable/WorkflowHistoryFeed.cs": "97bcaa76c3978220382b55b317b0cb1324ad56fbba8dbc3766bcaa944697706f",
-    "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowHistoryFeedTests.cs": "d4012a08a0510fa3ec6135eb70ecf1faa354b20015f2d5aaafa9bc92e3054f4f"
+    "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowHistoryFeedTests.cs": "9d00a0c0d18e9c7975112fb44eb073a0326916c8bfa5e3c085821f6be1bc0dc2"
   },
   "nextGate": "Build the Workflows package-only capability vertical (ticket 074): a Carrier-derived ledger definition driven define-admit-trigger-transition-complete through packaged interfaces with the 13-pair client/server admission-mirror cross-check; do not interpret engine substrate as completion of the workflows capability gate."
 }
