@@ -109,16 +109,6 @@ export const ALLOW_LIST = [
     symbol: `${Retired}LocaleProvider`,
     reason: 'sourcePaths — same capture path, in the record of the module that reads it (HLP-0009)',
   },
-  {
-    path: 'docs/evidence/design-review/hlp.ui.button.json',
-    symbol: `${Retired}LocaleContext`,
-    reason: 'captured design-review evidence (ticket 138 slice 6): the verdict binds the surface AS IT WAS at the commit it was given against, and the file was named that then; rewriting it would be rewriting what the reviewer approved',
-  },
-  {
-    path: 'docs/evidence/design-review/hlp.ui.button.json',
-    symbol: `${Retired}LocaleProvider`,
-    reason: 'captured design-review evidence (ticket 138 slice 6) -- same bound surface',
-  },
 ]
 
 const BINARY_EXTENSIONS = new Set([
