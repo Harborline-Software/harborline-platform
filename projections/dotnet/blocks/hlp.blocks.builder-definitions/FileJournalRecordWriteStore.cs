@@ -899,6 +899,10 @@ public sealed class FileJournalRecordWriteStore : IKernelPreparedTransactionPort
         }
         var validated = ValidateJournal(new(JournalFormat, entries), cancellationToken);
         if (provisionedFormat && !validated.Any(entry => entry.Row.HostIdentitySource is not null)) throw Corrupt();
+        // One tenant and record id holds one row and one binding (ADR-0219 decision 12). Only a temporal revision chain shares an
+        // identity, and its chain is checked below; the commit refuses any other second row, so a journal holding one is refused.
+        if (provisionedFormat && validated.GroupBy(entry => (entry.Row.Tenant, entry.Row.RecordId))
+                .Any(identity => identity.Skip(1).Any() && identity.Any(entry => entry.Temporal is null))) throw Corrupt();
         if (provisionedFormat && validated.Any(entry => entry.Temporal is not null))
         {
             ValidateTemporalUnicode(bytes);

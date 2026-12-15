@@ -741,6 +741,33 @@ public sealed class PlatformPartyRecordTests
         Assert.Equal(before, world.Bytes());
     }
 
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public async Task T1339_a_provisioned_journal_keeps_a_temporal_revision_chain_that_shares_one_identity()
+    {
+        // ADR-0219 decision 12 gives one identity one row and one binding; a temporal revision chain is one record whose
+        // revisions share its identity (ADR-0162), so a format-4 journal still loads with one. The chain is written through
+        // the ordinary temporal write path after a Party row made the journal a format-4 journal.
+        using var world = await PartyWorld.Create();
+        await world.PublishAsync(new(Tenant, "eam", "Node", "1.0.0", [], new(1, 0), ClassId: "eam.equipment",
+            RecordClass: RecordClass.Master, PackageId: "eam-core", CreationGate: RecordCreationGate.Role, CreationRoleId: "asset-author")
+        { AmendmentPolicy = new(true) { Mode = RecordAmendmentMode.Supersession }, HistoryPolicy = RecordHistoryPolicy.Enabled });
+        Assert.True((await world.ProvisionAsync("host-a", "party-50")).Committed);
+        var from = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var created = await world.Writer(world.Clock).CreateEffectiveAsync(new(Tenant, "author"), new("eam.node", "node-1", [], from, null));
+        Assert.Equal(RecordTemporalWriteStatus.Created, created.Status);
+        var first = created.Receipt!;
+        var amended = await world.Writer(world.Clock).AmendAsync(new(Tenant, "author"), new(first.Receipt.RecordId, "node-2",
+            new(first.Temporal.Revision, first.BindingHash), [], from.AddDays(1), null, "correction"));
+        Assert.Equal(RecordTemporalWriteStatus.Created, amended.Status);
+
+        var journal = JsonNode.Parse(world.Bytes())!;
+        Assert.Equal("records-write-file-journal/4", (string?)journal["Format"]);
+        Assert.Equal(2, journal["Entries"]!.AsArray().Count(entry => (string?)entry!["Row"]!["RecordId"] == first.Receipt.RecordId));
+        Assert.Equal(3, (await new FileJournalRecordWriteStore(world.PathName, world.Clock).ReadCommittedAsync(Tenant, 0)).Count);
+    }
+
     private static string? Source(AccessRequest request)
         => request.Record.Fields.TryGetValue("identity_source", out var named) ? named?.GetValue<string>() : null;
 
@@ -781,7 +808,7 @@ public sealed class PlatformPartyRecordTests
         public TestHost Host { get; } = RecordTypeDefinitionStoreTests.Host();
         public GrantGate Gate { get; private init; } = null!;
         public TimeProvider Clock { get; } = TimeProvider.System;
-        private string PathName => Path.Combine(_directory, "records.json");
+        public string PathName => Path.Combine(_directory, "records.json");
 
         // The Party type is published only through the signed install, except for item 17's creation-gate variants, which
         // publish a changed type outside the install on purpose and record no install.
@@ -906,9 +933,9 @@ public sealed class PlatformPartyRecordTests
 
         public FileJournalRecordWriteStore Store() => new(PathName);
 
-        public RecordWriteOperation Writer()
+        public RecordWriteOperation Writer(TimeProvider? authorityClock = null)
         {
-            var store = Store();
+            var store = authorityClock is null ? Store() : new FileJournalRecordWriteStore(PathName, authorityClock);
             return new(new AccessProvider(Gate), Host.Records, Host.Registry, store, store, Clock,
                 RecordWriteFieldRuntimeTests.FixtureKinds(), RecordWriteFieldRuntimeTests.FixtureDomains(Clock), store, store, store);
         }
