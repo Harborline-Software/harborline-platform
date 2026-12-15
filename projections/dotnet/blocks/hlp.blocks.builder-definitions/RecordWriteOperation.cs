@@ -1108,6 +1108,8 @@ public sealed partial class RecordWriteOperation
         ArgumentException.ThrowIfNullOrWhiteSpace(scope.Tenant);
         ArgumentException.ThrowIfNullOrWhiteSpace(scope.ActorId);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.RecordTypeId);
+        ArgumentNullException.ThrowIfNull(request.OperationId);
+        if (request.Version is not null) ArgumentException.ThrowIfNullOrWhiteSpace(request.Version);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceTenant);
         ArgumentException.ThrowIfNullOrWhiteSpace(identitySource);
         ArgumentException.ThrowIfNullOrWhiteSpace(authoritativeId);
@@ -1367,6 +1369,10 @@ public sealed partial class RecordWriteOperation
         var intentDigest = string.Empty;
         RecordTypePublication? ordinaryPublication = null;
         RecordTypeDocument? ordinaryDefinition = null;
+        // A host-provisioned write validates its operation id before the identity lookup, so a replay is refused exactly
+        // as a first write is. The body is still read only after the binding check: a replay compares no content.
+        if (hostSource is not null && !IsOperationId(request.OperationId))
+            return (Refused(ValidateStage, OperationIdInvalid, [OperationIdPointer]), false);
         if (hostSource is null)
         {
             if (PrepareIntent(request, bodySnapshot, out intentDigest) is { } intentRefusal)
@@ -1901,7 +1907,8 @@ public sealed partial class RecordWriteOperation
                 if (!targetTypesById.TryGetValue(id, out var storedType))
                 {
                     var target = await reader!.FindReferenceAsync(tenant, id, ct).ConfigureAwait(false);
-                    if (target is null || !StringComparer.Ordinal.Equals(target.Tenant, tenant)) Reject("target_unresolved", at);
+                    if (target is null || !StringComparer.Ordinal.Equals(target.Tenant, tenant)
+                        || !StringComparer.Ordinal.Equals(target.RecordId, id)) Reject("target_unresolved", at);
                     targetTypesById[id] = storedType = target!.RecordTypeId;
                 }
                 if (!StringComparer.Ordinal.Equals(storedType, type)) Reject("target_unresolved", at);
