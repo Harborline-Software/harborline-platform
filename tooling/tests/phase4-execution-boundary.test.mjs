@@ -297,3 +297,128 @@ emptyDerivedDirectory(out);writeFileSync(out+'/index.d.ts','export declare const
   assert.equal(existsSync(resolve(root, 'projections/react/ui/hlp.ui.accordion/dist')), false)
   t.diagnostic(JSON.stringify({kind: 'benign-react-output-conformance', ...worker.receipt()}))
 })
+
+
+async function consumerScratchWorker(t) {
+  const {createPhase4ExecutionBoundary} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t)
+  const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim()
+  git('init', '-b', 'main')
+  put(root, 'input.txt', 'consumer input A\n')
+  put(root, 'Directory.Packages.props', '<Project />\n')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
+  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs'])
+    put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
+  git('add', '.')
+  git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixed consumer source')
+  const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
+    revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim(),
+    inventory: {files: [], testedTree: git('write-tree')}, env: {}})
+  t.after(() => worker.close())
+  worker.prepareNuget()
+  return {worker, root}
+}
+
+// Fixed package-free program; expected location and text come from T-1138's 2026-12-15 ruling.
+const consumerScratchProbe = String.raw`
+import json, os, pathlib, subprocess, tempfile, shutil
+scratch = os.environ.get('HARBORLINE_PACKAGE_CONSUMER_SCRATCH')
+location = __LOCATION__
+if scratch:
+    validator = """
+import {packageConsumerScratch,assertPackageConsumerAssets} from '/workspace/tooling/phase4-execution-boundary.mjs';
+import assert from 'node:assert/strict';
+assert.equal(packageConsumerScratch(),'/outputs/package-consumer-scratch');
+assert.equal(packageConsumerScratch({}),null);
+assert.throws(()=>packageConsumerScratch({HARBORLINE_PHASE4_WORKER:'1'}),/designated/);
+assert.throws(()=>packageConsumerScratch({HARBORLINE_PACKAGE_CONSUMER_SCRATCH:'/tmp'}),/designated/);
+assertPackageConsumerAssets({targets:{net11:{'Fixed/1':{runtime:{'lib/net11/Fixed.dll':{}}}}}});
+assert.throws(()=>assertPackageConsumerAssets({targets:{net11:{'Fixed/1':{native:{'runtimes/linux/native/fixed.so':{}}}}}}),/separate owner decision/);
+assert.throws(()=>assertPackageConsumerAssets({targets:{net11:{'Fixed/1':{runtimeTargets:{'runtimes/linux/native/fixed.so':{assetType:'native'}}}}}}),/separate owner decision/);import {rmdirSync,mkdirSync,writeFileSync,unlinkSync} from 'node:fs';
+const path='/outputs/package-consumer-scratch';
+rmdirSync(path);
+assert.throws(()=>packageConsumerScratch(),/new empty/);
+mkdirSync(path);
+writeFileSync(path+'/ordinary.txt','ordinary data A');
+assert.throws(()=>packageConsumerScratch(),/new empty/);
+unlinkSync(path+'/ordinary.txt');
+"""
+    validated = subprocess.run(['node','--input-type=module','-e',validator],text=True,capture_output=True)
+    assert validated.returncode == 0, validated.stderr
+mounts = pathlib.Path('/proc/self/mountinfo').read_text().splitlines()
+output_mount = next(line for line in mounts if line.split()[4] == '/outputs')
+report = {'scratch': scratch, 'mounts': [line for line in mounts if line.split()[4] in ['/outputs','/tmp','/run']], 'outputRoot': output_mount.split()[3]}
+root = pathlib.Path(tempfile.mkdtemp(prefix='consumer-built-', dir=location))
+try:
+    (root/'Consumer.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>')
+    (root/'Program.cs').write_text('System.Console.WriteLine("CONSUMER_REPLAY_OK"); System.Console.WriteLine(System.Environment.ProcessPath);')
+    for label,args in [('build',['dotnet','build','Consumer.csproj','-v:minimal']),('run',['dotnet','run','--project','Consumer.csproj','--no-build','--no-restore'])]:
+        child = subprocess.run(args,cwd=root,text=True,capture_output=True)
+        report[label] = {'command': args, 'cwd': str(root), 'exit': child.returncode, 'stdout': child.stdout, 'stderr': child.stderr}
+        if child.returncode != 0: break
+finally:
+    shutil.rmtree(root)
+print(json.dumps(report))
+`
+
+if (process.argv.includes('--package-consumer-conformance')) test('package-consumer scratch: a consumer built in the step runs from the approved directory', async t => {
+  const {worker, root} = await consumerScratchWorker(t)
+  const result = worker.execute({id: 'package-consumers', executable: 'python3',
+    args: ['-c', consumerScratchProbe.replace('__LOCATION__', "scratch or '/tmp'")], cwd: root})
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(result.stdout)
+  t.diagnostic(JSON.stringify({kind: 'package-consumer-location-replay', ...report}))
+  assert.equal(report.scratch, '/outputs/package-consumer-scratch')
+  assert.equal(report.build.exit, 0, report.build.stderr)
+  assert.equal(report.run.exit, 0, report.run.stderr)
+  assert.match(report.run.stdout, /^CONSUMER_REPLAY_OK\n\/outputs\/package-consumer-scratch\/consumer-built-[^/]+\/bin\/Debug\/net11\.0\/Consumer\n$/)
+  assert.equal(existsSync(resolve(report.outputRoot, 'package-consumer-scratch')), false)
+  const other = worker.execute({id: 'fixture-other-step', executable: 'python3', args: ['-c',
+    "import os,pathlib,json; print(json.dumps({'variable':os.environ.get('HARBORLINE_PACKAGE_CONSUMER_SCRATCH'),'directory':pathlib.Path('/outputs/package-consumer-scratch').exists()}))"], cwd: root})
+  assert.equal(other.status, 0, other.stderr)
+  assert.deepEqual(JSON.parse(other.stdout), {variable: null, directory: false})
+})
+
+if (process.argv.includes('--package-consumer-conformance')) test('package-consumer scratch: /tmp is noexec by its mount flags and refuses execution', async t => {
+  const {worker, root} = await consumerScratchWorker(t)
+  const result = worker.execute({id: 'package-consumers', executable: 'python3',
+    args: ['-c', consumerScratchProbe.replace('__LOCATION__', "'/tmp'")], cwd: root})
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(result.stdout)
+  t.diagnostic(JSON.stringify({kind: 'package-consumer-noexec-replay', ...report}))
+  const tmpMount = report.mounts.find(line => line.split(' ')[4] === '/tmp')
+  assert.ok(tmpMount.split(' ')[5].split(',').includes('noexec'), tmpMount)
+  assert.equal(report.build.exit, 0, report.build.stderr)
+  assert.equal(report.run.exit, 1)
+  assert.match(report.run.stderr, /Permission denied/)
+})
+
+if (process.argv.includes('--package-consumer-conformance')) test('package-consumer scratch: a forced step failure removes the approved directory', async t => {
+  const {worker, root} = await consumerScratchWorker(t)
+  const result = worker.execute({id: 'package-consumers', executable: 'python3', args: ['-c', String.raw`
+import json, os, pathlib, sys
+scratch = pathlib.Path(os.environ['HARBORLINE_PACKAGE_CONSUMER_SCRATCH'])
+assert not any(scratch.iterdir())
+(scratch/'ordinary.txt').write_text('ordinary failed-step output A')
+line = next(line for line in pathlib.Path('/proc/self/mountinfo').read_text().splitlines() if line.split()[4] == '/outputs')
+print(json.dumps({'scratch':str(scratch),'outputRoot':line.split()[3],'mount':line}),flush=True)
+sys.exit(19)
+`], cwd: root})
+  assert.equal(result.status, 19, result.stderr)
+  const report = JSON.parse(result.stdout)
+  t.diagnostic(JSON.stringify({kind: 'package-consumer-failure-cleanup-replay', ...report}))
+  assert.equal(report.scratch, '/outputs/package-consumer-scratch')
+  assert.equal(existsSync(resolve(report.outputRoot, 'package-consumer-scratch')), false)
+  assert.equal(worker.receipt().completed, false)
+  assert.deepEqual(worker.receipt().steps, [])
+})
+
+test('package-consumer sealing refuses a remaining scratch directory', async t => {
+  const {sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const output = fixture(t)
+  mkdirSync(resolve(output, 'package-consumer-scratch'))
+  assert.throws(() => sealPhase4Output(output), /must be removed before sealing/)
+  put(output, 'package-consumer-scratch/ordinary.txt', 'ordinary data A')
+  assert.throws(() => sealPhase4Output(output), /must be removed before sealing/)
+})

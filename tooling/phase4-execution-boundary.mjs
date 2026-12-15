@@ -1,6 +1,6 @@
 import {createHash, randomUUID} from 'node:crypto'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync} from 'node:fs'
+import {constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {basename, dirname, isAbsolute, relative, resolve, sep} from 'node:path'
 import {parseReactAggregateContributions} from './package-contribution-policy.mjs'
@@ -181,7 +181,28 @@ function regularTreeFile(root, path) {
   return regularFile(resolve(root, path))
 }
 
+
+// The owner-designated directory holds only this invocation's built .NET consumers and restore state.
+export function packageConsumerScratch(env = process.env) {
+  const path = env.HARBORLINE_PACKAGE_CONSUMER_SCRATCH
+  if (path === undefined && env.HARBORLINE_PHASE4_WORKER !== '1') return null
+  if (path !== '/outputs/package-consumer-scratch') throw new Error('package-consumer scratch requires the designated output path')
+  const stat = lstatSync(path, {throwIfNoEntry: false})
+  if (!stat?.isDirectory() || stat.isSymbolicLink() || realpathSync(path) !== path || readdirSync(path).length)
+    throw new Error('package-consumer scratch must exist as a new empty output directory')
+  return path
+}
+
+export function assertPackageConsumerAssets(assets) {
+  for (const target of Object.values(assets.targets)) for (const library of Object.values(target)) {
+    if (Object.keys(library.native ?? {}).length || Object.values(library.runtimeTargets ?? {}).some(asset => asset.assetType === 'native'))
+      throw new Error('native restored-package execution requires a separate owner decision')
+  }
+}
+
 export function sealPhase4Output(directory) {
+  if (lstatSync(resolve(directory, 'package-consumer-scratch'), {throwIfNoEntry: false}))
+    throw new Error('package-consumer scratch must be removed before sealing')
   const entries = []
   function walk(folder) {
     for (const name of readdirSync(folder).sort()) {
@@ -398,6 +419,8 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       if (nugetSetup && steps.length === 0 && auxiliary) throw new Error('checked execution must consume NuGet setup first')
       let result
       try {
+        if (Object.hasOwn(stepEnvironment, 'HARBORLINE_PACKAGE_CONSUMER_SCRATCH'))
+          throw new Error('package-consumer scratch is selected only by the boundary')
         if (state && sealPhase4Output(state.directory).sha256 !== state.seal.sha256)
           throw new Error('sealed predecessor output changed')
         if (nugetSetup && steps.length === 0) {
@@ -427,8 +450,16 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
           ...external,
           ...(state ? [{source: state.directory, target: '/previous', readOnly: true}] : []),
           ...(model ? [{source: model.file, target: '/sealed/ui-gate-model.json', readOnly: true}] : [])]
-        result = runPhase4Worker({image: provenance.image, inputRoot: view, outputRoot: directory, command,
-          mounts, cwd: mapPath(cwd), env: {...baseEnv, ...stepEnvironment}})
+        const consumerScratch = id === 'package-consumers' ? resolve(directory, 'package-consumer-scratch') : null
+        if (consumerScratch) mkdirSync(consumerScratch)
+        const workerEnv = {...baseEnv, ...stepEnvironment,
+          ...(consumerScratch ? {HARBORLINE_PACKAGE_CONSUMER_SCRATCH: '/outputs/package-consumer-scratch'} : {})}
+        try {
+          result = runPhase4Worker({image: provenance.image, inputRoot: view, outputRoot: directory, command,
+            mounts, cwd: mapPath(cwd), env: workerEnv})
+        } finally {
+          if (consumerScratch) rmSync(consumerScratch, {recursive: true, force: true})
+        }
         if (result.status !== 0) { failed = true; return result }
         const seal = sealPhase4Output(directory)
         if (id === 'ui-gate-model') {
