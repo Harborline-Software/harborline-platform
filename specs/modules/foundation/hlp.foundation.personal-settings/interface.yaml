@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.foundation.personal-settings",
+  "interfaceRevision": 1,
+  "status": "frozen",
+  "purpose": "Keep a person's current settings for an authenticated tenant and person, separate from package content, secrets, and history (T-1280 decisions 1, 4, 6 and 8).",
+  "dependencies": [],
+  "types": {
+    "SettingsSubject": {
+      "required": [
+        "TenantId",
+        "PersonId"
+      ]
+    },
+    "SettingDeclaration": {
+      "required": [
+        "PackageKey",
+        "SettingKey",
+        "PolicyDefault"
+      ]
+    },
+    "PersonalSettingRow": {
+      "required": [
+        "PackageKey",
+        "SettingKey",
+        "Value"
+      ]
+    },
+    "IPersonalSettingsStore": {
+      "members": [
+        "Read",
+        "Write",
+        "Delete",
+        "SetDisabled",
+        "ListSubject",
+        "EraseSubject"
+      ]
+    }
+  },
+  "bounds": {
+    "rowsPerPersonPerPackage": {
+      "maximum": 128,
+      "reason": "Bound key growth in each package while leaving room for separate preferences.",
+      "refusal": "personal_settings.row_limit"
+    },
+    "valueUtf8Bytes": {
+      "maximum": 16384,
+      "reason": "Accommodate structured preferences without turning settings into content storage.",
+      "refusal": "personal_settings.value_limit"
+    }
+  },
+  "invariants": [
+    "The host supplies verified tenant and person; the store is not an authorization boundary or a route.",
+    "Only a declared package-key pair can be addressed; the same key in another package is a different declaration.",
+    "Tenant policy returns an approved default while disabled without reading or deleting the saved value.",
+    "EraseSubject changes only one tenant-person scope. The row has no timestamp or history."
+  ]
+}

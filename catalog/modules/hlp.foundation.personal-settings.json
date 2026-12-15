@@ -1,0 +1,43 @@
+{
+  "moduleId": "hlp.foundation.personal-settings",
+  "module": {
+    "interface": {
+      "path": "specs/modules/foundation/hlp.foundation.personal-settings/interface.yaml",
+      "revision": 1
+    },
+    "moduleKind": "runtime",
+    "presentation": {
+      "disposition": "not-applicable",
+      "rationale": "A host-side settings port and reference store have no presentation; route and screen consumers are separate."
+    },
+    "owner": "platform-foundation",
+    "dependencies": [],
+    "status": "implemented",
+    "depth": {
+      "disposition": "deep-module",
+      "deletionTest": "PASS",
+      "redistributedComplexity": [
+        "Each package would implement its own declarations, bounds and tenant-person keying",
+        "Each host adapter would define a different policy-default or subject-erasure contract"
+      ]
+    },
+    "projections": {
+      "dotnet": {
+        "role": "implementation",
+        "path": "projections/dotnet/foundation/hlp.foundation.personal-settings",
+        "status": "preview",
+        "artifact": {
+          "type": "nuget",
+          "id": "Harborline.Foundation.PersonalSettings",
+          "assembly": "Harborline.Foundation.PersonalSettings",
+          "manifest": "projections/dotnet/foundation/hlp.foundation.personal-settings/Harborline.Foundation.PersonalSettings.csproj",
+          "identityAuthority": "Harborline",
+          "producerRepository": "harborline-platform",
+          "distribution": "internal-only",
+          "candidateRole": "new-bounded-package",
+          "registryAvailable": false
+        }
+      }
+    }
+  }
+}

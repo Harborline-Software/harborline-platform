@@ -1,0 +1,12 @@
+{
+  "moduleId": "hlp.foundation.personal-settings",
+  "phase4Evidence": "specs/modules/foundation/hlp.foundation.personal-settings/interface.yaml",
+  "sourceExtracted": true,
+  "sourceState": "Revision 1 adds the package declaration contract, a settings port and in-memory reference implementation. API authorization, durability and pack exclusion are separate slices.",
+  "contentHashes": {
+    "projections/dotnet/foundation/hlp.foundation.personal-settings/PersonalSettings.cs": "2e8a94ad6ee6d181873de5507a1810ad47ace54890352c08545ec139e0a16b55",
+    "projections/dotnet/foundation/hlp.foundation.personal-settings.tests/PersonalSettingsStoreTests.cs": "80ab6e6c9127507d197a6be1ea9f6dd0720550d4b5857feea7b02f058d97cefb",
+    "specs/modules/foundation/hlp.foundation.personal-settings/interface.yaml": "a9adf1d862aad4c2ac4a5c99ecbd860b04b4d62645dcc71a32d3922e24d96f47"
+  },
+  "nextGate": "T-1280/personal-settings-routes and api-personal-settings-host bind authorization and the durable adapter."
+}
