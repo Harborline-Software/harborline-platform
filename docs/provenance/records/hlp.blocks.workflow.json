@@ -8,7 +8,7 @@
     "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowStateDeclarationsTests.cs": "6def52e7e08e9e239df65fa6beb9dc57aa3feb995e466573001ac0359fbdfdb0",
     "conformance/hlp.blocks.workflow/admission-mirror-cases.json": "48b33271390ad47ba3872a47fa4292a5e2fc4f0374d034e609d4bfca6b94c4d8",
     "conformance/hlp.blocks.workflow/fixtures.yaml": "eb5b65ab0254957c545b4df29e5625ca64678ad30dc93568305d85d29aeb22e3",
-    "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowMigrationTests.cs": "d7041547dfa90941205cde402bc9bc6952be61898fc0219726183c76e77d8655",
+    "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowMigrationTests.cs": "17b00ba31003bb83ea8bcabf10f4063ed45a0a1958da2f2153473ad0a2ab8bbc",
     "projections/dotnet/blocks/hlp.blocks.workflow/Durable/WorkflowMigration.cs": "74a9c6ff396ed4444f215a2321db3e300957cb84161d2ef8c9a107e9bcdee0ae",
     "projections/dotnet/blocks/hlp.blocks.workflow.restart-probe/Program.cs": "6f4eb6bbdeb70f10bc9289ee71938df5a43400b57336099fd0be62c4a945dff7",
     "projections/dotnet/blocks/hlp.blocks.workflow.restart-probe/Harborline.Blocks.Workflow.RestartProbe.csproj": "52d44796dac092b902bb26a2e7c212fd1113eb0abec88eb7e094ad00109a5fff",
