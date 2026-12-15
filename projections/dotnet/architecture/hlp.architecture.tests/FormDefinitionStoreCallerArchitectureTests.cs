@@ -117,6 +117,11 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         foreach (var exempt in ExemptStores)
             Assert.True(stores.Contains(exempt), $"Stale exempt store, or the scan no longer loads it: {exempt}.");
 
+        // Each fenced member name is still a member of the store contract, so a misspelt name cannot pass unnoticed.
+        foreach (var member in WritingMembers)
+            Assert.True(typeof(IFormDefinitionStore).GetMethods().Any(method => method.Name == member),
+                $"Stale writing member, not a member of IFormDefinitionStore: {member}.");
+
         // And each fenced seam is still a method on a scanned type, so the name the fence matches is the seam's name.
         foreach (var (owner, member) in WriteSeams)
             Assert.True(types.Any(type => type.FullName == owner && type.GetMethod(member, Declared) is not null),
@@ -133,6 +138,7 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
             [
                 (caller, "PublishLaterAsync", "PublishAsync"),
                 (caller, "RegisterAsync", "RegisterAndPublishAsync"),
+                (caller, "RestoreDraft", "RestoreAsDraftAsync"),
                 (caller, "SaveThrough", "SaveNextAsync"),
                 (caller, "WriteConcrete", "CreateAsync"),
             ],
@@ -193,7 +199,12 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
         var caller = typeof(SeamCaller).FullName!;
         Assert.Equal(
-            [(caller, "Create", "CreateAsync"), (caller, "Seed", "InMemoryFormDefinitionStore.SeedLegacyRevisionForTesting")],
+            [
+                (caller, "Create", "CreateAsync"),
+                (caller, "CreateOnUnresolvedType", "CreateAsync"),
+                (caller, "Seed", "InMemoryFormDefinitionStore.SeedLegacyRevisionForTesting"),
+                (caller, "SeedByTypeName", "InMemoryFormDefinitionStore.SeedLegacyRevisionForTesting"),
+            ],
             calls.Select(call => (call.Caller, call.Method, call.Member)).Distinct().Order().ToArray());
     }
 
@@ -1502,7 +1513,9 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         return implementations;
     }
 
-    // The store member a call reaches. An UnsafeAccessor extern is followed to the member it names. A write seam is named
+    // The store member a call reaches. An UnsafeAccessor extern is followed to the member it names, on the type its first
+    // parameter names: the parameter's own type, or the type an UnsafeAccessorType attribute names by string (.NET 10). If
+    // that string names no loadable type, a writing member's or a write seam's name alone is enough. A write seam is named
     // with its type. Otherwise: the interface member itself, an implementation found in the index above, a class's or a
     // struct's implementation of it (the interface map covers explicit implementations), or a member of a type that
     // implements or extends the contract under a writing member's name, such as a derived interface's re-declaration. The
@@ -1513,7 +1526,19 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         if (method.GetCustomAttribute<UnsafeAccessorAttribute>() is { Kind: UnsafeAccessorKind.Method or UnsafeAccessorKind.StaticMethod } accessor)
         {
             var name = accessor.Name ?? method.Name;
-            var owner = method.GetParameters().FirstOrDefault()?.ParameterType;
+            var first = method.GetParameters().FirstOrDefault();
+            var owner = first?.ParameterType;
+            if (first?.GetCustomAttribute<UnsafeAccessorTypeAttribute>() is { } named)
+            {
+                owner = Type.GetType(named.TypeName, throwOnError: false);
+                if (owner is null)
+                {
+                    var bare = name.Split('.')[^1];
+                    return WritingMembers.Contains(bare) ? bare
+                        : WriteSeams.Where(seam => seam.Member == bare).Select(seam => $"{seam.Type.Split('.')[^1]}.{seam.Member}").FirstOrDefault();
+                }
+            }
+
             if (owner is { IsByRef: true }) owner = owner.GetElementType();
             return owner?.GetMethods(Declared & ~BindingFlags.DeclaredOnly)
                 .Where(candidate => candidate.Name == name)
@@ -1614,6 +1639,9 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
         public Func<FormDefinition, CancellationToken, ValueTask<FormDefinition>> SaveThrough() => store.SaveNextAsync;
 
         public ValueTask<FormDefinition> WriteConcrete(FormDefinition definition) => concrete.CreateAsync(definition);
+
+        public ValueTask<FormDefinition> RestoreDraft(FormDefinition definition)
+            => store.RestoreAsDraftAsync(definition.Tenant, definition.Id, definition.Version);
     }
 
     private sealed class ReadingCaller(IFormDefinitionStore store)
@@ -1751,5 +1779,20 @@ public sealed class FormDefinitionStoreCallerArchitectureTests
 
         public static ValueTask<FormDefinition> Create(InMemoryFormDefinitionStore store, FormDefinition definition)
             => CreateDefinition(store, definition, default);
+
+        // .NET 10's UnsafeAccessorType names the owner by a string, so the parameter's own type says nothing about it.
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SeedLegacyRevisionForTesting")]
+        private static extern void SeedLegacyRevisionByTypeName(
+            [UnsafeAccessorType("Harborline.Foundation.Forms.InMemoryFormDefinitionStore, Harborline.Foundation.Forms")] object store,
+            FormDefinition definition);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "CreateAsync")]
+        private static extern ValueTask<FormDefinition> CreateOnUnloadedType(
+            [UnsafeAccessorType("Acme.Unloaded.Store, Acme.Unloaded")] object store, FormDefinition schema, CancellationToken ct);
+
+        public static void SeedByTypeName(object store, FormDefinition definition) => SeedLegacyRevisionByTypeName(store, definition);
+
+        public static ValueTask<FormDefinition> CreateOnUnresolvedType(object store, FormDefinition definition)
+            => CreateOnUnloadedType(store, definition, default);
     }
 }
