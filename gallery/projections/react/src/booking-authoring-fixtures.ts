@@ -1,0 +1,9 @@
+import type { BookingCatalogue, BookingDiagnosticSet, BookingDraft } from '@harborline-software/ui-react'
+
+// Copies of conformance/hlp.ui.booking-authoring/fixtures.yaml (catalogue, the Resource case's expected body and the refusals case),
+// written out identically in BookingAuthoringScenario.razor; the gallery's ARIA parity check holds the two lanes together.
+const envelope = { cascade_layer: 'domain_package', provenance: { kind: 'package', package: 'training' }, retention_class: 'definition', legal_hold: false, requires: [], contract: { major: 1, minor: 0 } }
+export const catalogue: BookingCatalogue = { resourceTypes: [{ id: 'type.room', label: 'Room' }, 'type.nurse'], bookableTypes: [{ id: 'type.learner', label: 'Learner' }, 'type.note'], resources: [{ id: 'room', label: 'Training room' }, 'instructor'], maintenanceSources: [{ id: 'field.out_of_service', label: 'Out of service' }, 'field.under_repair'] }
+export const resource: BookingDraft = { identity: 'resource.training-room', versionId: '1.0.0', expectedRevision: '1', body: { envelope, kind: 'resource', name: 'Training room', from_type_id: 'type.room', capacity_kind: 'pool', pool_size: 2, setup_minutes: 10, cleanup_minutes: 15, maintenance_windows: ['field.out_of_service'], availability_from: 'supply.base-hours' } }
+export const refused: BookingDraft = { identity: 'resource.room', versionId: '1.0.0', expectedRevision: '3', body: { envelope, kind: 'resource', name: '', from_type_id: 'type.room', capacity_kind: 'pool', pool_size: 0, availability_from: 'supply.base-hours', extra: true } }
+export const refusals: BookingDiagnosticSet = { identity: 'resource.room', expectedRevision: '3', generation: 0, diagnostics: [{ code: 'booking.definition.member_unknown', pointer: '/extra' }, { code: 'booking.definition.name_required', pointer: '/name' }, { code: 'booking.resource.pool_size_invalid', pointer: '/pool_size' }] }

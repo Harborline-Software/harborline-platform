@@ -3,14 +3,14 @@
   <div class="hl-gallery-stage">
     @if (ScenarioId == "collapsible.content")
     {
-      <HarborlineCollapsible Title="Awaiting third-party structural certification review" Subtitle="@HostileContent" DefaultOpen>
+      <HarborlineCollapsible OpenChanged="OpenChanged" Title="Awaiting third-party structural certification review" Subtitle="@HostileContent" DefaultOpen>
         <HeaderActions><button type="button" class="hl-gallery-button">@("1,284,905")</button></HeaderActions>
         <ChildContent><p>@("Ordnance Survey — Niño Ångström")</p></ChildContent>
       </HarborlineCollapsible>
     }
     else
     {
-      <HarborlineCollapsible Title="@Title" Subtitle="@Subtitle" DefaultOpen="@(ScenarioId != "collapsible.states")" Disabled="@(ScenarioId == "collapsible.states")">
+      <HarborlineCollapsible OpenChanged="OpenChanged" Title="@Title" Subtitle="@Subtitle" DefaultOpen="@(ScenarioId != "collapsible.states")" Disabled="@(ScenarioId == "collapsible.states")">
       <HeaderActions><button type="button" class="hl-gallery-button">@ActionLabel</button></HeaderActions>
       <ChildContent><p>Caller-owned panel content remains available when the disclosure is open.</p></ChildContent>
       </HarborlineCollapsible>
@@ -18,6 +18,8 @@
   </div>
 </section>
 @code {
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "collapsible.defaults";
   private const string HostileContent = "Bay 4 <grid C-7> & 8";
   private string Heading => ScenarioId == "collapsible.content" ? "Content resilience" : ScenarioId == "collapsible.states" ? "States and interactions" : ScenarioId == "collapsible.rtl-theme" ? "RTL and theme" : "Defaults and relationships";

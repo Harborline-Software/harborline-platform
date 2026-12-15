@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { HarborlineLocaleProvider, Switch } from '@harborline-software/ui-react'
@@ -28,7 +29,9 @@ function SwitchFixture({ scenarioId, size = 'md', disabled = false, error = fals
     id={`inspection-alerts-${size}`}
     name={`inspectionAlerts${size}`}
     checked={checked}
-    onCheckedChange={setChecked}
+    {...(scenarioId === 'switch.sizing' && size === 'md'
+      ? { onChange: withAction('Switch.onChange', setChecked) }
+      : { onCheckedChange: withAction('Switch.onCheckedChange', setChecked) })}
     label={arabic ? 'تنبيهات الفحص' : pseudo ? '⟦ Îñšþëçţîøñ åļëřţš åñđ řëmîñđëřš ······ ⟧' : 'Inspection alerts'}
     accessibleName={arabic ? 'تنبيهات الفحص' : 'Inspection alerts'}
     description={arabic ? 'إعلام جميع مالكي الهيكل' : pseudo ? '⟦ Ñøţîƒÿ ëṽëřÿ šţřûçţûřë øŵñëř ······ ⟧' : 'Notify every structure owner'}

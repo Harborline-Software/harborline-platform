@@ -71,10 +71,10 @@ export function resolveRev7ShellGeometry({
   navWidth = 260,
   panelWidth = REV7_SHELL_BUDGETS.dockedPanelDefaultWidthPx,
   bottomWidth = 0,
-  detailsWidth = 280,
-  detailsGap = 12,
-  detailsClear = 24,
-  detailsLane = 520,
+  detailsWidth = 340,
+  detailsGap = 0,
+  detailsClear = 32,
+  detailsLane = 640,
 }) {
   const safeHostWidth = Number.isFinite(hostWidth) ? Math.max(0, hostWidth) : 1280
   const isPhone = isRev7PhoneWidth(safeHostWidth)
@@ -157,4 +157,25 @@ export function keyRev7PaneSize(pane, { size, railLabels = true, key, shiftKey =
   if (key === 'End') return pane === 'rail' && !railLabels ? { size: b.max, railLabels: true } : setRev7PaneSize(pane, b.max, railLabels)
   if (key === 'Enter') return resetRev7PaneSize(pane)
   return null
+}
+
+/** Derive the default End dock without evicting or reordering any open panel. */
+export function resolveRev7EndDock(openPanels, availableHeight) {
+  const panes = []
+  for (let i = 0; i < openPanels.length; i += 2) {
+    const pair = openPanels.slice(i, i + 2)
+    panes.push({
+      panels: pair.map(panel => panel.id),
+      equalShares: pair.map(() => 1),
+      scrolls: pair.reduce((height, panel) => height + panel.minHeight, 0) > availableHeight,
+    })
+  }
+  return panes
+}
+
+// DES-0008 §6: each derived additional pane starts at 300px; include its 1px divider.
+export function resolveRev7EndDockWidth(panelCount, primaryWidth) {
+  const primary = primaryWidth || B.dockedPanelDefaultWidthPx
+  const extra = Math.max(0, Math.ceil(panelCount / 2) - 1) * 301
+  return { primary, width: Math.min(B.endPanelMaxWidthPx, primary + extra), extra }
 }

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -317,6 +318,9 @@ internal static class HarborlineJsonLogic
             if (v.TryGetValue<string>(out var s)) return MoneyDecimal.Parse(s);
             if (v.TryGetValue<long>(out var l)) return MoneyDecimal.FromInteger(l);
             if (v.TryGetValue<int>(out var iv)) return MoneyDecimal.FromInteger(iv);
+            // T-588: an integer token beyond long keeps its exact digits for money; a generic
+            // result is a double and has no token, so it falls through to its exact double below.
+            if (v.TryGetValue<JsonElement>(out var token) && IsIntegerToken(token.GetRawText())) return MoneyDecimal.Parse(token.GetRawText());
             // Reject non-integer JSON numbers: float parsing cannot recover exact decimal cross-tier.
             if (v.TryGetValue<double>(out var d) && double.IsFinite(d) && d == Math.Floor(d))
             {
@@ -327,6 +331,10 @@ internal static class HarborlineJsonLogic
         }
         throw new FormatException("money operand must be a decimal string or an integer");
     }
+
+    // RFC 8259 section 6: an integer token is [ minus ] int, with no fraction or exponent.
+    internal static bool IsIntegerToken(string raw)
+        => !raw.AsSpan(raw.StartsWith('-') ? 1 : 0).ContainsAnyExceptInRange('0', '9');
 
     internal static JsonNode DateAdd(List<JsonNode?> args, EvalContext ctx)
     {
@@ -462,6 +470,55 @@ internal static class HarborlineJsonLogic
         return JsonValue.Create(d);
     }
 
+    // Leave the source tree intact for money reads. Only generic container coercion
+    // sees the nearest double, including at numeric leaves nested in arrays or objects.
+    private static string GenericJsonText(JsonNode node)
+    {
+        if (node is JsonValue) return node.ToJsonString();
+
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            WriteGenericJson(writer, node);
+        }
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static void WriteGenericJson(Utf8JsonWriter writer, JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonArray array:
+                writer.WriteStartArray();
+                foreach (var child in array) WriteGenericJson(writer, child);
+                writer.WriteEndArray();
+                break;
+            case JsonObject obj:
+                writer.WriteStartObject();
+                foreach (var (key, child) in obj)
+                {
+                    writer.WritePropertyName(key);
+                    WriteGenericJson(writer, child);
+                }
+                writer.WriteEndObject();
+                break;
+            case JsonValue value when value.TryGetValue<JsonElement>(out var token)
+                && token.ValueKind == JsonValueKind.Number
+                && token.TryGetDouble(out var number)
+                && Math.Abs(number) > 9007199254740991d
+                && IsIntegerToken(token.GetRawText()):
+                if (double.IsFinite(number)) writer.WriteRawValue(CanonicalNumber.ToJsonString(number));
+                else writer.WriteNullValue();
+                break;
+            case null:
+                writer.WriteNullValue();
+                break;
+            default:
+                node.WriteTo(writer);
+                break;
+        }
+    }
+
     internal static string? AsString(JsonNode? n)
     {
         if (n is JsonValue v)
@@ -472,7 +529,7 @@ internal static class HarborlineJsonLogic
             if (v.TryGetValue<int>(out var iv)) return CanonicalNumber.ToJsonString((long)iv);
             if (v.TryGetValue<double>(out var d)) return CanonicalNumber.ToJsonString(d);
         }
-        return n?.ToJsonString();
+        return n is null ? null : GenericJsonText(n);
     }
 
     internal static bool StrictEquals(JsonNode? a, JsonNode? b)
@@ -487,7 +544,7 @@ internal static class HarborlineJsonLogic
             if (va.TryGetValue<bool>(out _) != vb.TryGetValue<bool>(out _)) return false;
             return AsString(va) == AsString(vb);
         }
-        return a.ToJsonString() == b.ToJsonString();
+        return GenericJsonText(a) == GenericJsonText(b);
     }
 
     internal static bool LooseEquals(JsonNode? a, JsonNode? b)
@@ -502,7 +559,7 @@ internal static class HarborlineJsonLogic
             if (aCoerce && bCoerce) return an == bn;
             return AsString(va) == AsString(vb);
         }
-        return a.ToJsonString() == b.ToJsonString();
+        return GenericJsonText(a) == GenericJsonText(b);
     }
 
     internal static bool TryCoerceNumber(JsonValue v, out double d)

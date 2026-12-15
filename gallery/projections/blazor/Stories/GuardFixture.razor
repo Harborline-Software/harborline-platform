@@ -4,7 +4,7 @@
                           Label="@Label"
                           Disabled="@Disabled"
                           DescribedBy="@(Disabled ? "guard-denial" : null)"
-                          OnCommit="CommitAsync" />
+                          OnCommit="CommitAsync" OnEvent="LogEvent" />
   @if (Disabled)
   {
     <p id="guard-denial">Complete the affirmation before signing.</p>
@@ -13,14 +13,32 @@
 </div>
 
 @code {
+  [Parameter] public EventCallback OnCommit { get; set; }
+  [Parameter] public EventCallback<GuardAction> OnEvent { get; set; }
+
   [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
   [Parameter] public bool Disabled { get; set; }
+
+  // The native Actions serializer reflects the declared parameter type, so the
+  // propertyless GuardedControlEvent base would discard the concrete event data.
+  public sealed record GuardAction(
+    string Event, string? Previous = null, string? Next = null, string? Cause = null,
+    string? Reason = null, string? Outcome = null);
+
+  private Task LogEvent(GuardedControlEvent value) => OnEvent.InvokeAsync(value switch
+  {
+    GuardedControlTransition transition => new GuardAction(nameof(GuardedControlTransition),
+      transition.Previous.ToString(), transition.Next.ToString(), transition.Cause),
+    GuardedControlRecovered recovered => new GuardAction(nameof(GuardedControlRecovered), Reason: recovered.Reason.ToString()),
+    GuardedControlCommitSettled settled => new GuardAction(nameof(GuardedControlCommitSettled), Outcome: settled.Outcome.ToString()),
+    _ => new GuardAction(value.GetType().Name)
+  });
 
   private int commits;
 
   private Task CommitAsync()
   {
     commits++;
-    return Task.CompletedTask;
+    return OnCommit.InvokeAsync();
   }
 }

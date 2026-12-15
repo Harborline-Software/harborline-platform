@@ -356,7 +356,7 @@ public sealed class AvailabilityRuntimeTests
         public Task<bool> RemoveAsync(TenantId tenantId, ParticipantRef resourceRef, CancellationToken ct = default) => _inner.RemoveAsync(tenantId, resourceRef, ct);
     }
 
-    private sealed class CountingEventStore : ICalendarEventStore
+    internal sealed class CountingEventStore : ICalendarEventStore
     {
         private readonly InMemoryCalendarEventStore _inner = new();
         public int Reads;

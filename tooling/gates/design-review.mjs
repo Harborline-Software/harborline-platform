@@ -206,7 +206,7 @@ export const recordedCommit = record => record?.reference?.provenance?.baseHead 
 
 // Returns [status, note]. FAIL outranks UNBUILT deliberately: an expired verdict is a stronger
 // statement than a missing one -- somebody approved this, and then the thing they approved changed.
-export function reviewVerdict({record, revision, surface}) {
+export function reviewVerdict({record, revision, surface, compactRemovedFiles = false}) {
   if (revision === null) return ['UNBUILT', 'module has no gallery scenario catalog to review against']
   if (!record) return ['UNBUILT', 'no design-review verdict recorded for this module']
   if (record.schemaVersion !== 1) return ['FAIL', `unrecognised design-review schemaVersion ${record.schemaVersion}`]
@@ -231,8 +231,8 @@ export function reviewVerdict({record, revision, surface}) {
   if (!bound || !surface) {
     return ['FAIL', 'design-review record binds no surface: the verdict names no files, so it cannot expire when they change (ticket 138) -- re-review the module']
   }
-  // The surface is judged file by file and the refusal names the files, because "the design
-  // changed" sends a reviewer hunting and "style.css changed" sends them to the diff.
+  // The surface is judged file by file. The durable gate report counts historical removals;
+  // the detailed review diagnostics still name each file.
   //
   // A file that ARRIVED or WENT AWAY since the verdict is a change to the surface like any other,
   // not a malformed record: the module acquired a stylesheet, or its component was renamed, and
@@ -245,7 +245,7 @@ export function reviewVerdict({record, revision, surface}) {
   if (moved.length + gone.length + arrived.length > 0) {
     const parts = [
       moved.length > 0 && `changed in ${moved.join(', ')}`,
-      gone.length > 0 && `no longer has ${gone.join(', ')}`,
+      gone.length > 0 && (compactRemovedFiles ? `lost ${gone.length} ${gone.length === 1 ? 'file' : 'files'}` : `no longer has ${gone.join(', ')}`),
       arrived.length > 0 && `has gained ${arrived.join(', ')}`,
     ].filter(Boolean)
     const at = recordedCommit(record)

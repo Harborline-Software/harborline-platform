@@ -48,6 +48,12 @@ function everyEntryPoint(graph: FormRuleGraph): RuleEvaluationResult[] {
 describe('static work ceiling at compile', () => {
   const proof = compile(literal).workProof.maximumEvaluationWork
 
+  it('counts the original integer text', () => {
+    // 40 digits, two copies for Compute, with evaluation and result copy per execution.
+    const rule = { ...literal[0], expression: '1234567890123456789012345678901234567890' }
+    expect(compile([rule]).workProof.maximumEvaluationWork).toBe(162n)
+  })
+
   it('admits a program exactly at the ceiling and refuses it one unit below', () => {
     expect(proof).toBe(130n)
     expect(compile(literal, { ...DEFAULT_LIMITS, maxStaticWork: proof }).workProof.maximumEvaluationWork).toBe(proof)

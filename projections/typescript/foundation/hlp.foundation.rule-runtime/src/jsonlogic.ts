@@ -8,6 +8,7 @@
 import { codingAnswer, codingEqual, requireCodingBinding } from './coding-subsumption.js'
 import { Codes } from './codes.js'
 import { MoneyDecimal } from './money-decimal.js'
+import { isIntegerToken, nearestDouble } from './integer-token.js'
 import { dateAdd, dateDiffDays, today } from './date-math.js'
 import {
   EvalContext,
@@ -23,7 +24,7 @@ import {
 import type { Json } from './model.js'
 
 function isOp(node: Json): node is { [k: string]: Json } {
-  return typeof node === 'object' && node !== null && !Array.isArray(node) && Object.keys(node).length === 1
+  return typeof node === 'object' && node !== null && !Array.isArray(node) && !isIntegerToken(node) && Object.keys(node).length === 1
 }
 
 function argList(argNode: Json): Json[] {
@@ -185,7 +186,7 @@ class ElementResolver {
         const index = Number(part)
         if (!Number.isInteger(index) || index < 0 || String(index) !== part || index >= value.length) return { state: 'Resolved', value: null }
         value = value[index]
-      } else if (value !== null && typeof value === 'object' && Object.hasOwn(value, part)) value = value[part]
+      } else if (value !== null && typeof value === 'object' && !isIntegerToken(value) && Object.hasOwn(value, part)) value = value[part]
       else return { state: 'Resolved', value: null }
     }
     return { state: 'Resolved', value }
@@ -338,6 +339,7 @@ function money(values: Json[], op: string, ctx: EvalContext): Json {
 }
 
 function toMoney(n: Json): MoneyDecimal {
+  if (isIntegerToken(n)) return MoneyDecimal.parse(n.rawJSON)
   if (typeof n === 'string') return MoneyDecimal.parse(n)
   if (typeof n === 'number' && Number.isInteger(n)) return MoneyDecimal.fromInteger(n)
   throw new Error('money operand must be a decimal string or an integer')
@@ -399,6 +401,7 @@ function evalCodingIs(value: Json, system: string, code: string, ctx: EvalContex
 export function isTruthy(n: Json): boolean {
   if (n === null || n === undefined) return false
   if (Array.isArray(n)) return n.length > 0
+  if (isIntegerToken(n)) return nearestDouble(n) !== 0
   if (typeof n === 'object') return Object.keys(n).length > 0
   if (typeof n === 'boolean') return n
   if (typeof n === 'string') return n.length > 0
@@ -409,6 +412,7 @@ export function isTruthy(n: Json): boolean {
 export function toNumber(n: Json): number {
   if (n === null || n === undefined) throw new RuleEvalError(err(Codes.typeError, 'reason', 'null-as-number'))
   if (typeof n === 'number') return n
+  if (isIntegerToken(n)) return nearestDouble(n)
   if (typeof n === 'boolean') return n ? 1 : 0
   if (typeof n === 'string') {
     const t = n.trim()
@@ -425,12 +429,18 @@ function numResult(d: number): Json {
   return d
 }
 
+// Generic operators consume numeric values, not the decimal text reserved for money.
+function genericJsonText(value: Json): string {
+  return JSON.stringify(value, (_key, item: unknown) => isIntegerToken(item) ? nearestDouble(item) : item)
+}
+
 export function asString(n: Json): string | null {
   if (n === null || n === undefined) return null
   if (typeof n === 'string') return n
   if (typeof n === 'boolean') return n ? 'true' : 'false'
   if (typeof n === 'number') return Number.isInteger(n) ? String(n) : String(n)
-  return JSON.stringify(n)
+  if (isIntegerToken(n)) return String(nearestDouble(n))
+  return genericJsonText(n)
 }
 
 function coerceNumber(n: Json): [boolean, number] {
@@ -447,6 +457,8 @@ function coerceNumber(n: Json): [boolean, number] {
 }
 
 function strictEquals(a: Json, b: Json): boolean {
+  if (isIntegerToken(a)) return strictEquals(nearestDouble(a), b)
+  if (isIntegerToken(b)) return strictEquals(a, nearestDouble(b))
   if (a === null || b === null) return a === null && b === null
   const an = typeof a === 'number'
   const bn = typeof b === 'number'
@@ -457,10 +469,12 @@ function strictEquals(a: Json, b: Json): boolean {
   if (ab && bb) return a === b
   if (ab !== bb) return false
   if (typeof a === 'string' && typeof b === 'string') return a === b
-  return JSON.stringify(a) === JSON.stringify(b)
+  return genericJsonText(a) === genericJsonText(b)
 }
 
 function looseEquals(a: Json, b: Json): boolean {
+  if (isIntegerToken(a)) return looseEquals(nearestDouble(a), b)
+  if (isIntegerToken(b)) return looseEquals(a, nearestDouble(b))
   if (a === null || b === null) return a === null && b === null
   if (typeof a !== 'object' && typeof b !== 'object') {
     const [ac, an] = coerceNumber(a)
@@ -468,5 +482,5 @@ function looseEquals(a: Json, b: Json): boolean {
     if (ac && bc) return an === bn
     return asString(a) === asString(b)
   }
-  return JSON.stringify(a) === JSON.stringify(b)
+  return genericJsonText(a) === genericJsonText(b)
 }

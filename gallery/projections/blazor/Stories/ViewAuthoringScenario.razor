@@ -1,0 +1,25 @@
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        <HarborlineViewAuthoringEditor Value="draft" Catalogue="Catalogue" ValueChanged="Change" />
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback<ViewAuthoringDraft> ValueChanged { get; set; }
+
+    private static readonly ViewAuthoringCatalogue Catalogue = new(
+        [new("eam.inspection", "Inspection")], [new("grid", "Grid")], [new("name", "Name")], [], [], []);
+    private ViewAuthoringDraft draft = ViewAuthoringDraft.Empty with
+    {
+        Name = "Inspection grid",
+        RecordType = "eam.inspection",
+        ViewKind = "grid",
+        Columns = [new("name", 160, "text")],
+    };
+
+    private Task Change(ViewAuthoringDraft next)
+    {
+        draft = next;
+        return ValueChanged.InvokeAsync(next);
+    }
+}

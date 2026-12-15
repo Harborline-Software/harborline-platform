@@ -1,0 +1,99 @@
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        <HarborlineCaptureSurface View="NoteView" Draft="draft" Binding="Binding"
+                                  OnChange="OnChange" OnSubmit="ShowSubmitRequest" Submit="SubmitHandler" OnIntent="ShowPreview" />
+        @if (message is not null)
+        {
+            <p role="status">@message</p>
+        }
+        @if (pendingOutcome is not null)
+        {
+            <HarborlineButton OnClick="AcceptDraft">Accept draft</HarborlineButton>
+        }
+        @if (savedDraft is { } saved)
+        {
+            <HarborlineButton OnClick="@(() => LoadSavedRevision(saved))">Load saved revision</HarborlineButton>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback<CaptureChange> OnChange { get; set; }
+    [Parameter] public EventCallback<CaptureChange> OnSubmit { get; set; }
+    [Parameter] public EventCallback<CaptureIntent> OnIntent { get; set; }
+    [Parameter] public EventCallback<CaptureChange> Submit { get; set; }
+    [Parameter] public bool AwaitSubmitOutcome { get; set; }
+
+    private static readonly CaptureDraft Inspection = new(
+        "inspection-17", "7", new Dictionary<string, object?> { ["note"] = "North pier" });
+
+    private static readonly SchemaFormView NoteView = new()
+    {
+        FormId = "inspection-note",
+        Version = "1",
+        Title = SchemaFormText.From("Inspection note"),
+        Sections =
+        [
+            new()
+            {
+                Id = "inspection",
+                Title = SchemaFormText.From("Inspection"),
+                Items =
+                [
+                    new SchemaFormFieldItem("note", new() { Name = "note", Label = SchemaFormText.From("Note"), IsReadable = true }),
+                    new SchemaFormActionItem("preview",
+                        new(SchemaFormActionKind.Intent, SchemaFormText.From("Preview note"), IntentId: "preview")),
+                ],
+            },
+        ],
+    };
+
+    private CaptureDraft draft = Inspection;
+    private CaptureDraft? savedDraft;
+    private long nextRevision = 8;
+    private TaskCompletionSource<CaptureSubmitOutcome>? pendingOutcome;
+    private string? message;
+    private CaptureBinding Binding => AwaitSubmitOutcome ? CaptureBinding.Definition : CaptureBinding.Record;
+    private Func<CaptureChange, ValueTask<CaptureSubmitOutcome?>>? SubmitHandler => AwaitSubmitOutcome ? SubmitDraft : null;
+
+    private async ValueTask<CaptureSubmitOutcome?> SubmitDraft(CaptureChange change)
+    {
+        var outcome = new TaskCompletionSource<CaptureSubmitOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
+        pendingOutcome = outcome;
+        savedDraft = null;
+        message = $"Awaiting acceptance: {change.Values["note"]}";
+        await Submit.InvokeAsync(change);
+        StateHasChanged();
+
+        var result = await outcome.Task;
+        savedDraft = new(change.Identity, (nextRevision++).ToString(System.Globalization.CultureInfo.InvariantCulture), change.Values);
+        message = $"Accepted draft: {change.Values["note"]}";
+        await InvokeAsync(StateHasChanged);
+        return result;
+    }
+
+    private void AcceptDraft()
+    {
+        var outcome = pendingOutcome;
+        pendingOutcome = null;
+        outcome?.SetResult(new("accepted"));
+    }
+
+    private void LoadSavedRevision(CaptureDraft saved)
+    {
+        draft = saved;
+        savedDraft = null;
+    }
+
+    private Task ShowSubmitRequest(CaptureChange change)
+    {
+        message = $"Submit requested: {change.Values["note"]}";
+        return OnSubmit.InvokeAsync(change);
+    }
+
+    private Task ShowPreview(CaptureIntent intent)
+    {
+        message = $"Preview: {intent.Change.Values["note"]}";
+        return OnIntent.InvokeAsync(intent);
+    }
+}

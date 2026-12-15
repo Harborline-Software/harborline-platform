@@ -1,3 +1,4 @@
+import { action } from 'storybook/actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import {
   Button,
@@ -7,6 +8,8 @@ import {
   type ButtonRounded,
   type ButtonSize,
 } from '@harborline-software/ui-react'
+
+const logActivation = action('Button.onClick')
 
 type GalleryScenarioId =
   | 'button.defaults'
@@ -67,99 +70,99 @@ function ButtonScenario({ scenarioId }: { scenarioId: GalleryScenarioId }) {
 
   switch (scenarioId) {
     case 'button.defaults':
-      content = <Button>Save changes</Button>
+      content = <Button onClick={() => logActivation()}>Save changes</Button>
       break
     case 'button.variants':
-      content = intents.map(intent => <Button key={intent} intent={intent}>{intent}</Button>)
+      content = intents.map(intent => <Button onClick={() => logActivation()} key={intent} intent={intent}>{intent}</Button>)
       break
     case 'button.sizes':
       content = sizes.map(([label, size]) => (
         <div className="hl-gallery-stack" key={size}>
           <span className="hl-gallery-label">{label}</span>
-          <Button intent="primary" size={size}>{label}</Button>
+          <Button onClick={() => logActivation()} intent="primary" size={size}>{label}</Button>
         </div>
       ))
       break
     case 'button.fills':
-      content = fills.map(fillMode => <Button key={fillMode} fillMode={fillMode} themeColor="primary">{fillMode}</Button>)
+      content = fills.map(fillMode => <Button onClick={() => logActivation()} key={fillMode} fillMode={fillMode} themeColor="primary">{fillMode}</Button>)
       break
     case 'button.radii':
-      content = radii.map(rounded => <Button key={rounded} intent="primary" rounded={rounded}>{rounded}</Button>)
+      content = radii.map(rounded => <Button onClick={() => logActivation()} key={rounded} intent="primary" rounded={rounded}>{rounded}</Button>)
       break
     case 'button.loading':
-      content = <Button intent="primary" loading>Saving changes</Button>
+      content = <Button onClick={() => logActivation()} intent="primary" loading>Saving changes</Button>
       break
     case 'button.disabled':
-      content = <><Button intent="primary" disabled>Primary</Button><Button disabled>Secondary</Button></>
+      content = <><Button onClick={() => logActivation()} intent="primary" disabled>Primary</Button><Button onClick={() => logActivation()} disabled>Secondary</Button></>
       break
     case 'button.icons':
       content = <>
-        <Button intent="primary" leadingIcon={<GalleryIcon>+</GalleryIcon>}>Create</Button>
-        <Button trailingIcon={<GalleryIcon>→</GalleryIcon>}>Continue</Button>
-        <Button size="icon" intent="subtle" aria-label="Add item"><GalleryIcon>+</GalleryIcon></Button>
+        <Button onClick={() => logActivation()} intent="primary" leadingIcon={<GalleryIcon>+</GalleryIcon>}>Create</Button>
+        <Button onClick={() => logActivation()} trailingIcon={<GalleryIcon>→</GalleryIcon>}>Continue</Button>
+        <Button onClick={() => logActivation()} size="icon" intent="subtle" aria-label="Add item"><GalleryIcon>+</GalleryIcon></Button>
       </>
       break
     case 'button.accessibility':
       content = <>
-        <Button size="icon" intent="primary" aria-label="Add item"><GalleryIcon>+</GalleryIcon></Button>
-        <Button loading aria-describedby="saving-help">Saving</Button>
+        <Button onClick={() => logActivation()} size="icon" intent="primary" aria-label="Add item"><GalleryIcon>+</GalleryIcon></Button>
+        <Button onClick={() => logActivation()} loading aria-describedby="saving-help">Saving</Button>
         <span id="saving-help" className="hl-gallery-sr-only">Your changes are being saved.</span>
       </>
       break
     case 'button.host-attributes':
       content = <>
-        <Button aria-controls="settings-panel" data-case="shared" className="consumer" form="profile">Open settings</Button>
+        <Button onClick={() => logActivation()} aria-controls="settings-panel" data-case="shared" className="consumer" form="profile">Open settings</Button>
         <div id="settings-panel" hidden>Settings</div><form id="profile" hidden />
       </>
       break
     case 'button.rtl':
       content = (
         <HarborlineLocaleProvider locale="ar-SA">
-          <Button intent="primary" leadingIcon={<GalleryIcon>←</GalleryIcon>} trailingIcon={<GalleryIcon>✓</GalleryIcon>}>حفظ التغييرات</Button>
+          <Button onClick={() => logActivation()} intent="primary" leadingIcon={<GalleryIcon>←</GalleryIcon>} trailingIcon={<GalleryIcon>✓</GalleryIcon>}>حفظ التغييرات</Button>
         </HarborlineLocaleProvider>
       )
       break
     case 'button.theme-light':
     case 'button.theme-dark':
       content = <>
-        <Button intent="primary" data-theme-state="interactive">Primary</Button>
-        <Button data-theme-state="secondary">Secondary</Button>
-        <Button intent="primary" disabled data-theme-state="disabled">Disabled</Button>
-        <Button intent="primary" loading data-theme-state="loading">Loading</Button>
-        <Button size="icon" intent="primary" aria-label="Add item" data-theme-state="icon"><GalleryIcon>+</GalleryIcon></Button>
+        <Button onClick={() => logActivation()} intent="primary" data-theme-state="interactive">Primary</Button>
+        <Button onClick={() => logActivation()} data-theme-state="secondary">Secondary</Button>
+        <Button onClick={() => logActivation()} intent="primary" disabled data-theme-state="disabled">Disabled</Button>
+        <Button onClick={() => logActivation()} intent="primary" loading data-theme-state="loading">Loading</Button>
+        <Button onClick={() => logActivation()} size="icon" intent="primary" aria-label="Add item" data-theme-state="icon"><GalleryIcon>+</GalleryIcon></Button>
       </>
       break
     case 'button.locale-en':
       content = (
         <HarborlineLocaleProvider locale="en-US" catalog={{ 'common.loading': 'Loading' }}>
-          <Button intent="primary" loading>Saving changes</Button>
+          <Button onClick={() => logActivation()} intent="primary" loading>Saving changes</Button>
         </HarborlineLocaleProvider>
       )
       break
     case 'button.locale-pseudo':
       content = (
         <HarborlineLocaleProvider locale="en-XA" catalog={{ 'common.loading': '⟦ Ļøåđîñĝ ···· ⟧' }}>
-          <Button intent="primary" loading>⟦ Šåṽîñĝ çhåñĝéš ······ ⟧</Button>
+          <Button onClick={() => logActivation()} intent="primary" loading>⟦ Šåṽîñĝ çhåñĝéš ······ ⟧</Button>
         </HarborlineLocaleProvider>
       )
       break
     case 'button.locale-ar':
       content = (
         <HarborlineLocaleProvider locale="ar-SA" catalog={{ 'common.loading': 'جارٍ التحميل' }}>
-          <Button intent="primary" loading>جارٍ حفظ التغييرات <bdi dir="ltr">INV-2048</bdi></Button>
+          <Button onClick={() => logActivation()} intent="primary" loading>جارٍ حفظ التغييرات <bdi dir="ltr">INV-2048</bdi></Button>
         </HarborlineLocaleProvider>
       )
       break
     case 'button.content':
       content = <>
-        <Button>{'Awaiting third-party structural certification review'}</Button>
-        <Button intent="primary">{'1,284,905'}</Button>
-        <Button intent="danger">{'Bay 4 <grid C-7> & 8'}</Button>
-        <Button intent="success">{'Ordnance Survey — Niño Ångström'}</Button>
+        <Button onClick={() => logActivation()}>{'Awaiting third-party structural certification review'}</Button>
+        <Button onClick={() => logActivation()} intent="primary">{'1,284,905'}</Button>
+        <Button onClick={() => logActivation()} intent="danger">{'Bay 4 <grid C-7> & 8'}</Button>
+        <Button onClick={() => logActivation()} intent="success">{'Ordnance Survey — Niño Ångström'}</Button>
       </>
       break
     case 'button.error-state':
-      content = <Button themeColor="error">Delete vessel record</Button>
+      content = <Button onClick={() => logActivation()} themeColor="error">Delete vessel record</Button>
       break
   }
 

@@ -285,13 +285,15 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
                 return new(FormSubmissionStoreModel.Clone(entry.Command), false);
             var code = reason == FormAcceptedCommandRevocationReason.Compromise
                 ? FormAcceptedCommandAuthority.RevokedForCompromise : FormAcceptedCommandAuthority.RevokedForTenantSuspension;
-            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code)
+            // T-1307: the decision is issued its identifier here, in the same write as the refusal and its audit.
+            var decisionId = Guid.NewGuid().ToString("N");
+            var audit = FormAcceptedCommandAudit.Refused(entry.Command, FormAcceptedCommandState.Pending, actorId, recordedAt, code, decisionId)
                 with { AuthoritySnapshot = snapshot };
             var envelope = AuditOf(commandId, tenant, audit, snapshotRequired: true);
             var next = Transition(entry, entry.Command with
             {
                 State = FormAcceptedCommandState.Refused, StateActorId = actorId, StateChangedAt = recordedAt,
-                RefusalCode = code, StateSnapshot = snapshot,
+                RefusalCode = code, StateSnapshot = snapshot, RevocationDecisionId = decisionId,
             }, settle: true);
             _state.Audits.Add(envelope.AuditId, envelope);
             return new(next, true);
@@ -385,6 +387,29 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionTransactionStor
             _state.Enqueue(commandId);
             _state.Leased.Remove(commandId);
             return new(FormSubmissionStoreModel.Clone(next), true);
+        }
+        finally { _state.Gate.Release(); }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask<FormAcceptedCommandTransition?> RecordFenceLookupFailureAsync(string commandId, string code, KernelAuditEvidence audit,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+        ArgumentNullException.ThrowIfNull(audit);
+        await EnterAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_state.Commands.TryGetValue(commandId, out var entry)) return null;
+            if (entry.Command.State != FormAcceptedCommandState.Claimed || !_state.Pending.TryGetValue(commandId, out var row))
+                return new(FormSubmissionStoreModel.Clone(entry.Command), false);
+            var envelope = AuditOf(commandId, entry.Tenant, audit, snapshotRequired: false);
+            _state.Pending[commandId] = row with { Attempts = checked(row.Attempts + 1), LastErrorCode = code };
+            _state.Enqueue(commandId);
+            _state.Leased.Remove(commandId);
+            _state.Audits.Add(envelope.AuditId, envelope);
+            return new(FormSubmissionStoreModel.Clone(entry.Command), true);
         }
         finally { _state.Gate.Release(); }
     }

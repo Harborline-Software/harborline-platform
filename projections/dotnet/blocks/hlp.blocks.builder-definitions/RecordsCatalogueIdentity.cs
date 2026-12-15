@@ -4,10 +4,10 @@ using Harborline.Foundation.Definitions;
 namespace Harborline.Blocks.BuilderDefinitions;
 
 /// <summary>
-/// The identity rules every Records definition family shares (Record Type, Class): ids minted once from a
+/// The identity rules every Records definition family shares (Record Type, Class, Trait): ids minted once from a
 /// catalogue section and a name (L102, DES-0015 K5), an envelope naming the catalogue's tenant and a valid
 /// section, and an id that equals its catalogue key and is scoped by its section. Each family names its own id
-/// member, such as <c>record_type_id</c> or <c>class_id</c>, and the refusal codes carry that name.
+/// member, such as <c>record_type_id</c>, <c>class_id</c> or <c>trait_id</c>, and the refusal codes carry that name.
 /// </summary>
 internal static partial class RecordsCatalogueIdentity
 {

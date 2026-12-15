@@ -339,7 +339,9 @@ test('mutation diagnostics reach disk and console while the real child is alive'
   assert.match(readFileSync(path.join(output, 'diagnostics', 'progress.jsonl'), 'utf8'), /heartbeat/)
   assert.equal(readFileSync(path.join(output, 'diagnostics', 'stdout.log'), 'utf8'), 'stdout before release\0\r\n::warning::untrusted stdout\n')
   assert.equal(readFileSync(path.join(output, 'diagnostics', 'stderr.log'), 'utf8'), 'stderr before release\0\r\n::error::untrusted stderr\n')
-  assert.match(fixture.stdout(), /nativeDebug.*Session succeeded; mutant outcome unknown/)
+  await until(() => /nativeDebug.*Session succeeded; mutant outcome unknown/.test(fixture.stdout()),
+    'native debug diagnostic did not reach the console while the child was alive')
+  assert.equal(fixture.closed(), false)
   writeFileSync(path.join(fixture.control, 'release'), '')
   assert.deepEqual(await fixture.done, {code: 0, signal: null})
   assert.equal(fixture.json('result.json').outcome.kind, 'completed')

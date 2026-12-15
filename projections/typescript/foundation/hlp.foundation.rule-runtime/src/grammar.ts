@@ -9,6 +9,7 @@ import { Codes } from './codes.js'
 import type { Json, OutputType, RuleActionKind, RuleScope } from './model.js'
 import type { RuleEngineLimits } from './limits.js'
 import { aggregateFolds } from './jsonlogic.js'
+import { isIntegerToken, keepIntegerToken } from './integer-token.js'
 
 export interface LowerContext {
   scope: RuleScope
@@ -45,15 +46,16 @@ export function outputTypeFor(action: RuleActionKind): OutputType {
   }
 }
 
+/** A JSON object; an exact integer token (integer-token.ts) is a literal number, not one. */
 function isObj(n: Json): n is { [k: string]: Json } {
-  return typeof n === 'object' && n !== null && !Array.isArray(n)
+  return typeof n === 'object' && n !== null && !Array.isArray(n) && !isIntegerToken(n)
 }
 
 export function lower(expression: string | Json, ctx: LowerContext, ruleId: string): Json {
   let parsed: Json
   if (typeof expression === 'string') {
     try {
-      parsed = JSON.parse(expression)
+      parsed = JSON.parse(expression, keepIntegerToken) as Json
     } catch (e) {
       throw new CompileError(Codes.compileInvalidExpression,
         `rule '${ruleId}': expression is not valid JSON: ${(e as Error).message}`, ruleId)

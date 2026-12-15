@@ -1,6 +1,7 @@
 import type { Json } from './model.js'
 import { CompileError } from './grammar.js'
 import { Codes } from './codes.js'
+import { isIntegerToken } from './integer-token.js'
 
 /** Finite abstract JSON domain mirrored by the native core admission fence. */
 export type CoreJsonType = 'null' | 'boolean' | 'number' | 'string' | 'array' | 'object'
@@ -30,6 +31,7 @@ export function deriveCoreTypes(node: Json, ruleId: string,
     if (value === null) return result(['null'])
     if (Array.isArray(value)) return result(['array'])
     if (typeof value !== 'object') return result([typeof value as CoreJsonType])
+    if (isIntegerToken(value)) return result(['number'])
     const entries = Object.entries(value)
     if (entries.length !== 1) return result(['object'])
     const [op, raw] = entries[0]

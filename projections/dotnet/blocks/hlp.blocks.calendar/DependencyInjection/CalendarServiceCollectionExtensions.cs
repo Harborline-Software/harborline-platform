@@ -76,6 +76,14 @@ public static class CalendarServiceCollectionExtensions
         // request-bound IPartyContext (the kernel's authenticated context), which the host registers; a
         // singleton would capture one request's principal for every booking.
         services.TryAddScoped<IBookingService, BookingService>();
+        // T-606 — a claim writes its Allocation through the host's Records create (RecordWriteOperation, registered by the
+        // host with its access gate and store) with the occupancy joined to the same execution. The occupancy commit is the
+        // registered event store's own, so the claim's events and the store every reader uses cannot diverge.
+        services.TryAddSingleton<ICalendarOccupancyCommit>(sp =>
+            sp.GetRequiredService<ICalendarEventStore>() as ICalendarOccupancyCommit
+            ?? throw new InvalidOperationException(
+                "The registered ICalendarEventStore cannot commit occupancy with an Allocation; register an ICalendarOccupancyCommit for it."));
+        services.TryAddScoped<BookingAllocationWrite>();
         services.TryAddScoped<BookableClaimService>();
         services.TryAddScoped<IBookingInterpreter, BookingInterpreter>();
         return services;

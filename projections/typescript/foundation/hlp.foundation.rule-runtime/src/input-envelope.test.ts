@@ -29,6 +29,15 @@ function expectCountValueToFit(value: Json, maximum: number): void {
 }
 
 describe('JsonStringifyByteCounter', () => {
+  // T-588: JSON.stringify writes an exact integer token as its own digits, not as its nearest
+  // double (1e+21 here), so the byte envelope counts those 22 digits.
+  it('counts an exact integer token as the digits JSON.stringify writes', () => {
+    const token = parseBoundedJsonText('1000000000000000000001', 'test value')
+    expect(JSON.stringify(token)).toBe('1000000000000000000001')
+    expectCountValueToFit(token, 22)
+    expectCountValueToExceed(token, 21)
+  })
+
   it('refuses string representations whose escapes and UTF-8 code-unit boundaries exceed the ceiling', () => {
     expectCountStringToExceed('\\', 3)
     expectCountStringToExceed('\u0000', 7)

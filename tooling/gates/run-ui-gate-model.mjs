@@ -38,7 +38,7 @@ export function terminalFor(rows) {
 }
 
 function build() {
-  const {TIER1_GATE_IDS, gateRows, contextFor} = createGateModel(platformRoot)
+  const {TIER1_GATE_IDS, gateRows, contextFor} = createGateModel(platformRoot, {compactRemovedFiles: true})
   const catalog = loadModuleCatalog(platformRoot).modules
   const moduleIds = Object.keys(catalog).filter(id => id.startsWith('hlp.ui.')).sort()
 

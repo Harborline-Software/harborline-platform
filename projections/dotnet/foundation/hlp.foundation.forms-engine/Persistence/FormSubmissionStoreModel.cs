@@ -55,7 +55,8 @@ internal static class FormSubmissionStoreModel
             || !command.AcceptanceSnapshot.Span.SequenceEqual(commit.Audit.AuthoritySnapshot.Span))
             throw new ArgumentException("An accepted command must carry the audit's acceptance authority snapshot.", nameof(commit));
         if (command.State != FormAcceptedCommandState.Pending || command.StateActorId is not null || command.StateChangedAt is not null
-            || command.RefusalCode is not null || !command.StateSnapshot.IsEmpty || command.BindingFailures != 0)
+            || command.RefusalCode is not null || command.RevocationDecisionId is not null || !command.StateSnapshot.IsEmpty
+            || command.BindingFailures != 0)
             throw new ArgumentException("A new accepted command must begin pending with no transition.", nameof(commit));
         // Review M3 and M4: the acceptance identity and the mapped-body digest are bound at acceptance.
         if (!string.Equals(command.AcceptanceAuditId, commit.Audit.AuditId, StringComparison.Ordinal)

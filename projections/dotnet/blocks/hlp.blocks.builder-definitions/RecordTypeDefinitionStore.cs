@@ -166,7 +166,25 @@ public sealed class RecordTypeDefinitionStore
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(validator);
-        return (document, phase) => Structural(document, phase, window, validator).Refusals;
+        return (document, phase) => Fenced(Structural(document, phase, window, validator), phase);
+    }
+
+    /// <summary>
+    /// The store validator for <see cref="DefinitionKind.Records"/> over stored Traits (T-615/trait-definition-store; ADR-0207
+    /// decision 1), which a host registers among the store's catalogue admissions in place of <see cref="Admission"/>. It
+    /// applies the same rules, resolving each declared Trait through a <see cref="StoredTraitSource"/> over the store's own read of
+    /// the document's tenant, so a Trait not published at exactly the declared version refuses
+    /// <c>records.trait.version_unresolved</c>. At publication a Trait of another package refuses
+    /// <c>records.trait.cross_package_join</c> (records-ck-45): every entry path, wrapper or raw store, is refused.
+    /// </summary>
+    public static DefinitionCatalogueAdmission CatalogueAdmission(DefinitionContractWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        return (document, phase, resolvePublished) =>
+        {
+            var traits = new StoredTraitSource(document.Key.Tenant, resolvePublished);
+            return Fenced(Structural(document, phase, window, new RecordsIntentValidator(traits), traits, pins: true), phase);
+        };
     }
 
     /// <summary>
@@ -174,8 +192,9 @@ public sealed class RecordTypeDefinitionStore
     /// registers beside <see cref="Admission"/>. A published Record Type depends on its Class (<c>class_id</c>), on each
     /// Trait revision it declares (<c>traits</c>), on each reference's one target (<c>reference_target_type_id</c> or
     /// <c>reference_target_class_id</c>), and on a reference's required Trait (<c>reference_trait_id</c>). A pinned
-    /// cross-package reference is <see cref="DefinitionDependencyKind.Declared"/> at its pinned version, since publication
-    /// admits it only where the envelope requires the package and the target exposes itself; every other edge is
+    /// cross-package reference, and a pinned join of another package's Trait (records-ck-45), is
+    /// <see cref="DefinitionDependencyKind.Declared"/> at its pinned version, since publication admits it only where the
+    /// envelope requires the package and the target exposes itself; every other edge is
     /// <see cref="DefinitionDependencyKind.Derived"/>. A required Trait is pinned to the revision a target type declares and
     /// is unpinned on a Class target, whose members are checked per record. The edge set is definition grain: repeats collapse.
     /// A Class or target type with no published head refuses <c>records.class.unresolved</c> or
@@ -200,27 +219,27 @@ public sealed class RecordTypeDefinitionStore
         else
             Edge(CatalogueDefinitionType.Class, document.ClassId!, null, DefinitionDependencyKind.Derived, "class_id");
         foreach (var trait in document.Traits ?? [])
-            Edge(CatalogueDefinitionType.Trait, trait.TraitId, trait.Version, DefinitionDependencyKind.Derived, "traits");
+            Edge(CatalogueDefinitionType.Trait, trait.TraitId, trait.Version,
+                trait.Pin is null ? DefinitionDependencyKind.Derived : DefinitionDependencyKind.Declared, "traits");
         // Plain locals rather than `is not { } x` pattern variables keep each statement independently mutable. Admission has
         // already refused a body without fields (records.document_invalid at /fields).
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
-            var targetId = classTarget ? reference.TargetClassId! : reference.TargetTypeId!;
-            var self = !classTarget && StringComparer.Ordinal.Equals(targetId, document.RecordTypeId);
-            var head = publishedHead(classTarget ? ClassDefinitionStore.KeyOf(tenant, targetId) : KeyOf(tenant, targetId));
+            var target = TargetOf(reference);
+            var typeTarget = target.Kind == DefinitionKind.Records;
+            var self = typeTarget && StringComparer.Ordinal.Equals(target.Id, document.RecordTypeId);
+            var head = publishedHead(new(tenant, target.Kind, target.Id));
             if (!self && head is null)
             {
-                refusals.Add(new("records.reference.target_unresolved", pointer + (classTarget ? "/target_class_id" : "/target_type_id")));
+                refusals.Add(new("records.reference.target_unresolved", pointer + "/" + target.Member));
                 continue;
             }
-            Edge(classTarget ? CatalogueDefinitionType.Class : CatalogueDefinitionType.RecordType, targetId, reference.Pin?.Version,
-                reference.Pin is null ? DefinitionDependencyKind.Derived : DefinitionDependencyKind.Declared,
-                classTarget ? "reference_target_class_id" : "reference_target_type_id");
+            Edge(target.CatalogueType, target.Id, reference.Pin?.Version,
+                reference.Pin is null ? DefinitionDependencyKind.Derived : DefinitionDependencyKind.Declared, "reference_" + target.Member);
             var required = reference.RequiredTraitId;
             if (required is null)
                 continue;
-            if (classTarget)
+            if (!typeTarget)
             {
                 Edge(CatalogueDefinitionType.Trait, required, null, DefinitionDependencyKind.Derived, "reference_trait_id");
                 continue;
@@ -238,20 +257,44 @@ public sealed class RecordTypeDefinitionStore
     }
 
     // T-1252: a Structured List row part's reference is an edge of the type as a field's own is. Each is reported at its
-    // own declaration, in declaration order; a part of a part is not read, because admission refuses a nested list.
+    // own declaration, in declaration order; a part of a part is not read, because admission refuses a nested list. It
+    // tolerates a null field, part or part list, since the install refusal path reads a body admission has just refused.
     private static IEnumerable<(RecordReferenceDefinition Reference, string Pointer)> ReferenceSites(RecordTypeDocument document)
     {
         foreach (var (field, index) in (document.Fields ?? []).Select((field, index) => (field, index)))
         {
-            if (field.Reference is { } reference)
+            if (field?.Reference is { } reference)
                 yield return (reference, $"/fields/{index}/reference");
-            if (field.StructuredList is not { } list)
+            if (field?.StructuredList is not { } list)
                 continue;
-            foreach (var (part, partIndex) in list.Parts.Select((part, partIndex) => (part, partIndex)))
-                if (part.Reference is { } partReference)
+            foreach (var (part, partIndex) in (list.Parts ?? []).Select((part, partIndex) => (part, partIndex)))
+                if (part?.Reference is { } partReference)
                     yield return (partReference, $"/fields/{index}/structured_list/parts/{partIndex}/reference");
         }
     }
+
+    // records-ck-10, records-ck-46: a reference's one target, as its member name, catalogue type and definition kind. A
+    // reference naming no target or several (target_ambiguous) reads as its type target; admission has refused it.
+    private static (string Id, string Member, string CatalogueType, DefinitionKind Kind) TargetOf(RecordReferenceDefinition reference)
+        => !string.IsNullOrWhiteSpace(reference.TargetClassId)
+            ? (reference.TargetClassId!, "target_class_id", CatalogueDefinitionType.Class, DefinitionKind.Classes)
+            : !string.IsNullOrWhiteSpace(reference.TargetTraitId)
+                ? (reference.TargetTraitId!, "target_trait_id", CatalogueDefinitionType.Trait, DefinitionKind.Traits)
+                : (reference.TargetTypeId ?? "", "target_type_id", CatalogueDefinitionType.RecordType, DefinitionKind.Records);
+
+    // records-ck-46; ADR-0207 decisions 4 and 9: a Trait target is grammar a draft may hold, but publication and installation
+    // refuse it until T-615/trait-target-resolution-and-history lifts this, after every decision 9 proof passes. The write check
+    // beneath it is built; nothing can publish a definition that reaches it.
+    private static IEnumerable<DefinitionRefusal> TraitTargetRefusals(RecordTypeDocument? document)
+        => document is null ? [] : ReferenceSites(document)
+            .Where(site => site.Reference.TargetTraitId is not null)
+            .Select(site => new DefinitionRefusal("records.reference.trait_target_unavailable", site.Pointer + "/target_trait_id"));
+
+    // The store's registered admission: Structural, plus the Trait-target refusal at every phase but authoring, so a raw store
+    // publish or install is refused as the wrapper's is.
+    private static IReadOnlyList<DefinitionRefusal> Fenced((RecordTypeDocument? Parsed, IReadOnlyList<DefinitionRefusal> Refusals) structural,
+        DefinitionAdmissionPhase phase)
+        => phase == DefinitionAdmissionPhase.Author ? structural.Refusals : [.. structural.Refusals, .. TraitTargetRefusals(structural.Parsed)];
 
     /// <summary>The shared-store key for one tenant's Record Type.</summary>
     public static DefinitionKey KeyOf(string tenant, string recordTypeId) => new(tenant, DefinitionKind.Records, recordTypeId);
@@ -351,7 +394,8 @@ public sealed class RecordTypeDefinitionStore
         var source = history.LastOrDefault(revision => revision.Document.VersionId == version)
             ?? throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish, [new("definition.not_found", "/versionId")]);
 
-        var admitted = await AdmitAsync(source.Document, DefinitionAdmissionPhase.Publish, cancellationToken).ConfigureAwait(false);
+        var admitted = await AdmitAsync(source.Document, DefinitionAdmissionPhase.Publish, cancellationToken, publishing: true)
+            .ConfigureAwait(false);
         // The registered validator cannot see other definitions, so this boundary resolves the type's catalogue
         // edges before the store publishes: its home (records-ck-18) and every reference target (records-ck-10).
         var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(source.Document.BodyJson));
@@ -379,14 +423,18 @@ public sealed class RecordTypeDefinitionStore
 
     /// <summary>
     /// Authoring diagnostics (records-ck-41): every catalogue-edge refusal publication would raise against current state,
-    /// reported at the Author stage without writing anything.
+    /// a Trait join's permission and pin (records-ck-45) included, reported at the Author stage without writing anything.
     /// </summary>
     public async ValueTask<DefinitionRefusalReport> DiagnoseAsync(string tenant, RecordTypeDocument document,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return new(DefinitionAdmissionPhase.Author,
-            await ResolveCatalogueEdgesAsync(tenant, document, cancellationToken).ConfigureAwait(false));
+        var refusals = await ResolveCatalogueEdgesAsync(tenant, document, cancellationToken).ConfigureAwait(false);
+        refusals.AddRange(TraitTargetRefusals(document));
+        if (document.Traits is { Count: > 0 } declared && !string.IsNullOrWhiteSpace(tenant))
+            refusals.AddRange(CrossPackageTraits(document,
+                await StoredTraitSource.LoadAsync(_store, tenant, declared, cancellationToken).ConfigureAwait(false), pins: true));
+        return new(DefinitionAdmissionPhase.Author, refusals);
     }
 
     /// <summary>
@@ -423,10 +471,11 @@ public sealed class RecordTypeDefinitionStore
         // Only its key and body are read; this candidate is never returned, stored, registered or used as an identity.
         var candidate = new DefinitionDocument(KeyOf(tenant, materialized.RecordTypeId ?? ""), "", "",
             Encoding.UTF8.GetString(RecordTypeDefinitionJson.SerializeCanonical(materialized)));
-        var structural = Structural(candidate, DefinitionAdmissionPhase.Publish, _window, _compiler.IntentValidator);
+        var (compiler, traits) = await WithStoredTraitsAsync(tenant, materialized.Traits?.ToArray(), cancellationToken).ConfigureAwait(false);
+        var structural = Structural(candidate, DefinitionAdmissionPhase.Publish, _window, compiler.IntentValidator, traits, pins: true);
         if (structural.Parsed is not { } parsed)
             return new(materialized, Distinct(structural.Refusals), null, []);
-        var draft = await _compiler.CompileAsync(parsed.ToDefinition(), previousVersion: null, _fieldDomainScope,
+        var draft = await compiler.CompileAsync(parsed.ToDefinition(), previousVersion: null, _fieldDomainScope,
             cancellationToken).ConfigureAwait(false);
         var edges = await ResolveCatalogueEdgesAsync(tenant, EdgeLookup(parsed), cancellationToken, publishing: true)
             .ConfigureAwait(false);
@@ -451,7 +500,7 @@ public sealed class RecordTypeDefinitionStore
     };
 
     private static FieldDefinition LookupReference(FieldDefinition field) => field.Reference is not { } reference ? field
-        : string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId)
+        : RecordReferenceEligibility.TargetKinds(reference) != 1
             ? field with { Reference = null }
             : reference.RequiredTraitId is { } trait && string.IsNullOrWhiteSpace(trait)
                 ? field with { Reference = reference with { RequiredTraitId = null } }
@@ -467,7 +516,8 @@ public sealed class RecordTypeDefinitionStore
     /// version, body digest and exposed interface version. A same-package reference loses any pin; a target that is
     /// unpublished or unexposed gets none, for publication to refuse. The author saves the result as a draft, and
     /// publication seals it by refusing any pin that no longer matches. A Structured List row part's reference is pinned
-    /// as a field's own is (T-1252).
+    /// as a field's own is (T-1252). A declared Trait of another package is pinned the same way at its exact declared
+    /// revision, only when that Trait's exposure allows outside implementation (records-ck-45); any other join loses its pin.
     /// </summary>
     public async ValueTask<RecordTypeDocument> PinReferencesAsync(string tenant, RecordTypeDocument document,
         CancellationToken cancellationToken = default)
@@ -487,8 +537,24 @@ public sealed class RecordTypeDefinitionStore
                 parts.Add(await PinAsync(tenant, document, part, cancellationToken).ConfigureAwait(false));
             fields.Add(pinned with { StructuredList = list with { Parts = parts } });
         }
-        return document with { Fields = fields };
+        var traits = document.Traits is { Count: > 0 } declared && !string.IsNullOrWhiteSpace(tenant)
+            ? await StoredTraitSource.LoadAsync(_store, tenant, declared, cancellationToken).ConfigureAwait(false)
+            : null;
+        return document with
+        {
+            Fields = fields,
+            Traits = document.Traits?.Select(trait => trait is null ? trait! : trait with { Pin = TraitPin(document, trait, traits) }).ToArray(),
+        };
     }
+
+    // records-ck-45: the join's pin from the exact published revision it declares, never a head.
+    private static RecordReferencePin? TraitPin(RecordTypeDocument document, TraitReference trait, StoredTraitSource? traits)
+        => traits?.Published(trait.TraitId, trait.Version) is { } stored
+            && stored.Document.Envelope is { Exposes: { Implementable: true } exposes } envelope
+            && !SamePackage(document.Envelope, envelope)
+            ? new(envelope.PackageId ?? "", stored.Revision.Document.Key.DefinitionId, stored.Revision.Document.Version,
+                CatalogueFieldSource.DigestOf(stored.Revision), exposes.InterfaceVersion)
+            : null;
 
     private async ValueTask<FieldDefinition> PinAsync(string tenant, RecordTypeDocument document, FieldDefinition field,
         CancellationToken cancellationToken)
@@ -514,23 +580,24 @@ public sealed class RecordTypeDefinitionStore
         refusals.AddRange(RoleRefusals(document, publishing));
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
+            if (publishing && reference.TargetTraitId is not null)
+                refusals.Add(new("records.reference.trait_target_unavailable", pointer + "/target_trait_id"));
             var target = await TargetAsync(tenant, document, reference, cancellationToken).ConfigureAwait(false);
             if (target is null)
             {
-                refusals.Add(new("records.reference.target_unresolved",
-                    pointer + (string.IsNullOrWhiteSpace(reference.TargetClassId) ? "/target_type_id" : "/target_class_id")));
+                refusals.Add(new("records.reference.target_unresolved", pointer + "/" + TargetOf(reference).Member));
                 continue;
             }
 
             if (target.Revision is { } observed)
                 conditions?.Add(new(observed.Document.Key, observed.Revision, pointer));
 
-            // A required trait is checked against a target type; Class membership is derived (ADR-0054), so a Class
-            // target's trait is checked per record at write time.
+            // A required trait is checked against a target type; Class and Trait membership is derived (ADR-0054;
+            // records-ck-46), so a Class or Trait target's trait is checked per record at write time.
             if (reference.RequiredTraitId is { } trait && target.Traits is { } traits
                 && !traits.Any(declared => StringComparer.Ordinal.Equals(declared.TraitId, trait)))
                 refusals.Add(new("records.reference.trait_absent", pointer + "/required_trait_id"));
-            refusals.AddRange(CrossPackage(document, reference, target, pointer));
+            refusals.AddRange(CrossPackage(document, reference.Pin, target, pointer));
         }
         return refusals;
     }
@@ -538,13 +605,14 @@ public sealed class RecordTypeDefinitionStore
     // records-ck-41 / records-auth-38: an edge into another package needs this definition's requires entry for that
     // package, the target's exposure at the same interface version, and a pin equal to the target's current published
     // version, digest and exposure. An edge inside one package carries no pin.
-    // The shared K9 check reports at the author stage; Records raises its refusals at its own stage.
-    private static IEnumerable<DefinitionRefusal> CrossPackage(RecordTypeDocument document, RecordReferenceDefinition reference,
+    // The shared K9 check reports at the author stage; Records raises its refusals at its own stage. A Trait join of another
+    // package carries the same pin (records-ck-45).
+    private static IEnumerable<DefinitionRefusal> CrossPackage(RecordTypeDocument document, RecordReferencePin? referencePin,
         EdgeTarget target, string pointer)
     {
         if (SamePackage(document.Envelope, target.Envelope))
         {
-            if (reference.Pin is not null)
+            if (referencePin is not null)
                 yield return new("records.reference.pin_unexpected", pointer + "/pin");
             yield break;
         }
@@ -558,7 +626,7 @@ public sealed class RecordTypeDefinitionStore
         var revision = target.Revision;
         var current = revision is null ? null
             : new CrossPackageEndpoint(targetPackage, revision.Document.Key.DefinitionId, revision.Document.Version, CatalogueFieldSource.DigestOf(revision));
-        if (reference.Pin is not { } pin)
+        if (referencePin is not { } pin)
         {
             yield return new("records.reference.pin_required", pointer + "/pin");
             yield break;
@@ -593,6 +661,12 @@ public sealed class RecordTypeDefinitionStore
             var head = await _store.GetPublishedHeadAsync(ClassDefinitionStore.KeyOf(tenant, reference.TargetClassId), cancellationToken).ConfigureAwait(false);
             return head is null ? null
                 : new(head, RecordsJson.Deserialize<ClassDocument>(Encoding.UTF8.GetBytes(head.Document.BodyJson)).Envelope, null);
+        }
+        if (!string.IsNullOrWhiteSpace(reference.TargetTraitId))
+        {
+            var head = await _store.GetPublishedHeadAsync(TraitDefinitionStore.KeyOf(tenant, reference.TargetTraitId), cancellationToken).ConfigureAwait(false);
+            return head is null ? null
+                : new(head, RecordsJson.Deserialize<TraitDocument>(Encoding.UTF8.GetBytes(head.Document.BodyJson)).Envelope, null);
         }
         if (string.IsNullOrWhiteSpace(reference.TargetTypeId))
         {
@@ -749,7 +823,7 @@ public sealed class RecordTypeDefinitionStore
         cancellationToken.ThrowIfCancellationRequested();
         if (current.Id == storedSchema) return new(revision, current);
         var document = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(revision.Document.BodyJson));
-        var predecessor = await _compiler.CompilePreT616ScalarForStoredReadAsync(document.ToDefinition(), null,
+        var predecessor = await admitted.Compiler.CompilePreT616ScalarForStoredReadAsync(document.ToDefinition(), null,
             _fieldDomainScope, cancellationToken).ConfigureAwait(false);
         if (predecessor.JsonSchemaText is null)
             throw new DefinitionRefusalException(DefinitionAdmissionPhase.Publish,
@@ -768,7 +842,9 @@ public sealed class RecordTypeDefinitionStore
     /// every reference checked against what the installing host was
     /// handed, never its live catalogue. An unpinned
     /// reference must target a definition the same pack ships; a pinned one needs this definition's <c>requires</c> entry
-    /// at the pin's interface version and must equal the exposure its pinned dependency closure declares. Every refusal
+    /// at the pin's interface version and must equal the exposure its pinned dependency closure declares. A declared Trait
+    /// (records-ck-45) either ships in the pack or carries such a pin, at the revision it joins, to an exposure the closure
+    /// declares implementable; otherwise it refuses <c>records.trait.cross_package_join</c> or the pin's own code. Every refusal
     /// comes back together and nothing is written, so a host installs the edge set whole or not at all.
     /// </summary>
     public async ValueTask<RecordTypeInstallReport> AdmitInstallAsync(string tenant, RecordTypeDefinitionPackageEntry entry,
@@ -784,77 +860,178 @@ public sealed class RecordTypeDefinitionStore
         }
         catch (DefinitionRefusalException refused)
         {
-            return new(refused.Stage, refused.Refusals);
+            return new(refused.Stage, refused.Refusals.Concat(InstallTraits(document.BodyJson, closure))
+                .Concat(TraitTargetRefusals(ParsedOrNull(document.BodyJson))).ToArray());
         }
         var parsed = RecordTypeDefinitionJson.Deserialize(entry.Content.Payload.Span);
         // F5: a pack cannot install a role-gated type whose creation role this host's vocabulary does not define: a gate
         // nothing can satisfy is worse than an open one (ADR 0043). Each field's write role resolves the same way.
-        return new(DefinitionAdmissionPhase.Install, RoleRefusals(parsed, required: true).Concat(InstallEdges(parsed, closure)).ToArray())
+        return new(DefinitionAdmissionPhase.Install, RoleRefusals(parsed, required: true).Concat(InstallEdges(parsed, closure))
+            .Concat(InstallTraits(document.BodyJson, closure)).Concat(TraitTargetRefusals(parsed)).ToArray())
         { Warnings = AttachmentWarnings(parsed) };
     }
 
     private static IEnumerable<DefinitionRefusal> InstallEdges(RecordTypeDocument document, RecordsInstallClosure closure)
     {
-        var own = document.Envelope?.PackageId ?? "";
-        var requires = (document.Envelope?.Requires ?? [])
-            .Select(requirement => RecordsRequirement.TryParse(requirement?.Capability, out var package, out var version)
-                ? (Package: package, Version: version) : (Package: "", Version: 0))
-            .ToArray();
         foreach (var (reference, pointer) in ReferenceSites(document))
         {
-            var classTarget = !string.IsNullOrWhiteSpace(reference.TargetClassId);
-            var targetKind = classTarget ? DefinitionKind.Classes : DefinitionKind.Records;
-            var targetId = classTarget ? reference.TargetClassId! : reference.TargetTypeId!;
+            var (targetId, member, _, targetKind) = TargetOf(reference);
             if (reference.Pin is not { } pin)
             {
                 // An edge inside the pack: its target ships beside it, or is this type itself.
                 if (!(targetKind == DefinitionKind.Records && StringComparer.Ordinal.Equals(targetId, document.RecordTypeId))
                     && !closure.PackDefinitions.Contains(new InstallDefinitionTarget(targetKind, targetId)))
-                    yield return new("records.reference.target_unresolved", pointer + (classTarget ? "/target_class_id" : "/target_type_id"));
+                    yield return new("records.reference.target_unresolved", pointer + "/" + member);
                 continue;
             }
 
-            if (StringComparer.Ordinal.Equals(pin.PackageId, own))
-            {
-                yield return new("records.reference.pin_unexpected", pointer + "/pin");
-                continue;
-            }
-            if (!StringComparer.Ordinal.Equals(pin.DefinitionId, targetId))
-            {
-                yield return new("records.reference.pin_stale", pointer);
-                continue;
-            }
-            if (!requires.Any(requirement => requirement.Package == pin.PackageId))
-                yield return new("records.reference.dependency_undeclared", pointer);
-            else if (!requires.Any(requirement => requirement.Package == pin.PackageId && requirement.Version == pin.InterfaceVersion))
-                yield return new("records.reference.interface_incompatible", pointer);
-
-            var declared = closure.Exposures.FirstOrDefault(exposure =>
-                StringComparer.Ordinal.Equals(exposure.PackageId, pin.PackageId) && exposure.Kind == targetKind
-                && StringComparer.Ordinal.Equals(exposure.DefinitionId, pin.DefinitionId));
-            if (declared is null)
-                yield return new("records.reference.closure_missing", pointer + "/pin");
-            else if (declared != new PinnedExposure(pin.PackageId, targetKind, pin.DefinitionId, pin.Version, pin.Digest, pin.InterfaceVersion))
-                yield return new("records.reference.closure_changed", pointer + "/pin");
+            foreach (var refusal in InstallPin(document, pin, targetKind, targetId, null, pointer, closure))
+                yield return refusal;
         }
     }
 
-    private async ValueTask<(DefinitionDocument Document, string JsonSchemaText)> AdmitAsync(DefinitionDocument document,
-        DefinitionAdmissionPhase phase, CancellationToken cancellationToken)
+    // records-ck-41: a pinned edge against the exposure the pack's pinned dependency closure declares, never the node's
+    // catalogue. A Trait join (records-ck-45, joinedVersion set) must also pin the exact revision it joins, and the declared
+    // exposure must allow outside implementation: a pin that matches it exactly is still refused when it does not, because
+    // a pin proves what was joined and is not permission to implement. A closure declaring one target twice differently is
+    // changed; identical repeats collapse.
+    private static IEnumerable<DefinitionRefusal> InstallPin(RecordTypeDocument document, RecordReferencePin pin, DefinitionKind targetKind,
+        string targetId, string? joinedVersion, string pointer, RecordsInstallClosure closure)
     {
-        var structural = Structural(document, phase, _window, _compiler.IntentValidator);
+        if (StringComparer.Ordinal.Equals(pin.PackageId, document.Envelope?.PackageId ?? ""))
+        {
+            yield return new("records.reference.pin_unexpected", pointer + "/pin");
+            yield break;
+        }
+        if (!StringComparer.Ordinal.Equals(pin.DefinitionId, targetId)
+            || (joinedVersion is not null && !StringComparer.Ordinal.Equals(pin.Version, joinedVersion)))
+        {
+            yield return new("records.reference.pin_stale", pointer);
+            yield break;
+        }
+        var requires = (document.Envelope?.Requires ?? [])
+            .Select(requirement => RecordsRequirement.TryParse(requirement?.Capability, out var package, out var version)
+                ? (Package: package, Version: version) : (Package: "", Version: 0))
+            .ToArray();
+        if (!requires.Any(requirement => requirement.Package == pin.PackageId))
+            yield return new("records.reference.dependency_undeclared", pointer);
+        else if (!requires.Any(requirement => requirement.Package == pin.PackageId && requirement.Version == pin.InterfaceVersion))
+            yield return new("records.reference.interface_incompatible", pointer);
+
+        var declared = closure.Exposures.Where(exposure =>
+            StringComparer.Ordinal.Equals(exposure?.PackageId, pin.PackageId) && exposure!.Kind == targetKind
+            && StringComparer.Ordinal.Equals(exposure.DefinitionId, pin.DefinitionId)).Distinct().ToArray();
+        var join = joinedVersion is not null;
+        var expected = new PinnedExposure(pin.PackageId, targetKind, pin.DefinitionId, pin.Version, pin.Digest, pin.InterfaceVersion)
+            { Implementable = join };
+        if (declared.Length == 0)
+            yield return new("records.reference.closure_missing", pointer + "/pin");
+        else if (declared.Length > 1 || declared[0] with { Implementable = join } != expected)
+            yield return new("records.reference.closure_changed", pointer + "/pin");
+        else if (join && !declared[0].Implementable)
+            yield return new("records.trait.cross_package_join", pointer);
+    }
+
+    // Returns the compiler it admitted with, which holds this call's stored Traits, so a later compile of the same body
+    // resolves them too.
+    // Publication, PreflightAsync and DiagnoseAsync check a Trait join's pin against the live catalogue; the bind path
+    // re-checks the join's permission but never its pin.
+    private async ValueTask<(DefinitionDocument Document, string JsonSchemaText, RecordTypeSchemaCompiler Compiler)> AdmitAsync(
+        DefinitionDocument document, DefinitionAdmissionPhase phase, CancellationToken cancellationToken, bool publishing = false)
+    {
+        // Installation is checked against what the pack ships, never the node's live catalogue, so it reads no stored Trait.
+        var (compiler, traits) = phase == DefinitionAdmissionPhase.Install
+            ? (_compiler, null)
+            : await WithStoredTraitsAsync(document.Key.Tenant, DeclaredTraits(document.BodyJson), cancellationToken).ConfigureAwait(false);
+        var structural = Structural(document, phase, _window, compiler.IntentValidator, traits, publishing);
         if (structural.Refusals.Count > 0)
             throw new DefinitionRefusalException(phase, structural.Refusals);
-        var draft = await _compiler.CompileAsync(structural.Parsed!.ToDefinition(), previousVersion: null,
+        var draft = await compiler.CompileAsync(structural.Parsed!.ToDefinition(), previousVersion: null,
             _fieldDomainScope, cancellationToken).ConfigureAwait(false);
         if (draft.JsonSchemaText is null)
             throw new DefinitionRefusalException(phase, draft.Refusals.Select(refusal => new DefinitionRefusal(refusal.Code, refusal.JsonPointer)));
-        return (document, draft.JsonSchemaText);
+        return (document, draft.JsonSchemaText, compiler);
+    }
+
+    // T-615/trait-definition-store: the compiler for one call, resolving each declared Trait from this tenant's published
+    // revisions in the shared store first and from the compiler's own composed source second. Every stored Trait is read
+    // here, asynchronously, before admission runs, so the synchronous Trait source never waits on the store.
+    private async ValueTask<(RecordTypeSchemaCompiler Compiler, StoredTraitSource? Traits)> WithStoredTraitsAsync(string tenant,
+        IReadOnlyList<TraitReference?>? declared, CancellationToken cancellationToken)
+    {
+        if (declared is not { Count: > 0 } || string.IsNullOrWhiteSpace(tenant))
+            return (_compiler, null);
+        var traits = await StoredTraitSource.LoadAsync(_store, tenant, declared, cancellationToken).ConfigureAwait(false);
+        return (_compiler.WithIntentValidator(new RecordsIntentValidator(new StoredFirst(traits, _compiler.IntentValidator))), traits);
+    }
+
+    private static TraitReference[]? DeclaredTraits(string? bodyJson) => ParsedOrNull(bodyJson)?.Traits?.ToArray();
+
+    private static RecordTypeDocument? ParsedOrNull(string? bodyJson)
+    {
+        try { return RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(bodyJson ?? "")); }
+        catch (JsonException) { return null; } // Structural refuses the body itself.
+    }
+
+    private sealed class StoredFirst(StoredTraitSource stored, RecordsIntentValidator composed) : IRecordTraitSource
+    {
+        public TraitDefinition? Resolve(string traitId, string version)
+            => stored.Resolve(traitId, version) ?? composed.ResolveTrait(traitId, version);
+    }
+
+    // records-ck-45 (ADR-0207 decisions 5 and 6): a published Record Type joins a Trait of another package only when that
+    // Trait's own exposure declares it implementable, and then only under the records-ck-41 pin of the exact revision it
+    // joins: package, id, version, digest and exposed interface version, checked as a cross-package reference's pin is. A pin
+    // is never permission, so a Trait without the declaration refuses records.trait.cross_package_join whatever it carries.
+    // Only a stored Trait names its package; one with no envelope is treated as another package's without the declaration.
+    // The pin is checked only with pins set (publication, its preview and diagnostics); the bind path keeps the permission
+    // half alone, since an installed join's pin was sealed against its producer's catalogue, whose Trait digest differs.
+    private static IEnumerable<DefinitionRefusal> CrossPackageTraits(RecordTypeDocument document, StoredTraitSource traits, bool pins)
+    {
+        foreach (var (trait, index) in (document.Traits ?? []).Select((trait, index) => (trait, index)))
+        {
+            if (trait is null || traits.Published(trait.TraitId, trait.Version) is not { } stored)
+                continue;
+            var pointer = $"/traits/{index}";
+            if (stored.Document.Envelope is not { } envelope
+                || (!SamePackage(document.Envelope, envelope) && envelope.Exposes is not { Implementable: true }))
+            {
+                yield return new("records.trait.cross_package_join", pointer);
+                continue;
+            }
+            if (!pins)
+                continue;
+            foreach (var refusal in CrossPackage(document, trait.Pin, new(stored.Revision, envelope, null), pointer))
+                yield return refusal;
+        }
+    }
+
+    // records-ck-45 at installation, from what the pack was handed and never the node's catalogue: an unpinned Trait must
+    // ship in the pack itself, and a pinned one must equal the implementable exposure its pinned dependency closure
+    // declares. Each is refused whatever else admission found.
+    private static IEnumerable<DefinitionRefusal> InstallTraits(string bodyJson, RecordsInstallClosure closure)
+    {
+        if (ParsedOrNull(bodyJson) is not { } document)
+            yield break;
+        foreach (var (trait, index) in (document.Traits ?? []).Select((trait, index) => (trait, index)))
+        {
+            if (trait?.TraitId is not { } traitId)
+                continue;
+            var pointer = $"/traits/{index}";
+            if (trait.Pin is not { } pin)
+            {
+                if (!closure.PackDefinitions.Contains(new InstallDefinitionTarget(DefinitionKind.Traits, traitId)))
+                    yield return new("records.trait.cross_package_join", pointer);
+                continue;
+            }
+            foreach (var refusal in InstallPin(document, pin, DefinitionKind.Traits, traitId, trait.Version ?? "", pointer, closure))
+                yield return refusal;
+        }
     }
 
     private static (RecordTypeDocument? Parsed, IReadOnlyList<DefinitionRefusal> Refusals) Structural(
         DefinitionDocument document, DefinitionAdmissionPhase phase, DefinitionContractWindow window,
-        RecordsIntentValidator validator)
+        RecordsIntentValidator validator, StoredTraitSource? traits = null, bool pins = false)
     {
         RecordTypeDocument parsed;
         try { parsed = RecordTypeDefinitionJson.Deserialize(Encoding.UTF8.GetBytes(document.BodyJson ?? "")); }
@@ -885,6 +1062,8 @@ public sealed class RecordTypeDefinitionStore
             else if (creation.Gate != RecordCreationGate.Role && creation.RoleId is not null)
                 refusals.Add(new("records.creation_role.unexpected", "/creation_role_id"));
         }
+        if (phase == DefinitionAdmissionPhase.Publish && traits is not null)
+            refusals.AddRange(CrossPackageTraits(parsed, traits, pins));
         return (parsed, refusals);
     }
 
@@ -992,7 +1171,14 @@ public sealed record InstallDefinitionTarget(DefinitionKind Kind, string Definit
 /// One exposure the pinned dependency closure declares (records-ck-41): a producer package's definition kind and id, at the exact
 /// version and <c>sha256:</c> body digest its signed pack carries, exposed at an interface version.
 /// </summary>
-public sealed record PinnedExposure(string PackageId, DefinitionKind Kind, string DefinitionId, string Version, string Digest, int InterfaceVersion);
+public sealed record PinnedExposure(string PackageId, DefinitionKind Kind, string DefinitionId, string Version, string Digest, int InterfaceVersion)
+{
+    /// <summary>
+    /// The pinned Trait revision's own declaration that other packages may join it (<c>implementable</c>; records-ck-45). A
+    /// Trait join installs only when it is set; it has no meaning for a reference target.
+    /// </summary>
+    public bool Implementable { get; init; }
+}
 
 /// <summary>
 /// What an installing host hands the Records install gate: the definition kinds and ids the pack itself ships, and the exposures

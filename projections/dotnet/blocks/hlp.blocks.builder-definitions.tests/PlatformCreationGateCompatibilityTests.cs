@@ -38,12 +38,12 @@ public sealed class PlatformCreationGateCompatibilityTests
 
     [Fact]
     [Trait("Holds", "platform-package-ck-14")]
-    public void The_2_0_0_seed_spells_form_only_and_reads_as_form_only()
+    public void The_2_1_0_seed_spells_form_only_and_reads_as_form_only()
     {
         var export = PlatformPackageSeed.LoadCheckedInExport();
 
-        Assert.Equal("2.0.0", PlatformPackageSeed.Manifest.Revision);
-        Assert.Equal("2.0.0", JsonDocument.Parse(export).RootElement.GetProperty("revision").GetString());
+        Assert.Equal("2.1.0", PlatformPackageSeed.Manifest.Revision);
+        Assert.Equal("2.1.0", JsonDocument.Parse(export).RootElement.GetProperty("revision").GetString());
         Assert.Contains("\"creationGate\":\"form_only\"", Encoding.UTF8.GetString(export), StringComparison.Ordinal);
         Assert.DoesNotContain("\"creationGate\":\"form-only\"", Encoding.UTF8.GetString(export), StringComparison.Ordinal);
         Assert.True(PlatformPackageSeed.VerifyCheckedInExport());

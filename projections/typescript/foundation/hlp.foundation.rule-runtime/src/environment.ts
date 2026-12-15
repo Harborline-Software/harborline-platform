@@ -6,6 +6,7 @@
  */
 import { registeredBuiltIn } from './jsonlogic.js'
 import type { Json } from './model.js'
+import { isIntegerToken } from './integer-token.js'
 import { err, refError, type ValueResolver } from './eval-support.js'
 
 export type EvaluationPhase = 'AuthoringValidation' | 'PublishValidation' | 'Render' | 'Submission' | 'Run' | 'SignOff'
@@ -87,7 +88,7 @@ export function admissionRefusal(admission: EvaluationAdmission | null | undefin
     return true
   }
   const walk = (node: Json, element = false): string | null => {
-    if (typeof node !== 'object' || node === null || Array.isArray(node)) return null
+    if (typeof node !== 'object' || node === null || Array.isArray(node) || isIntegerToken(node)) return null
     const keys = Object.keys(node)
     if (keys.length !== 1) return null
     const op = keys[0]

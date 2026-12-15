@@ -36,6 +36,7 @@
     {"moduleId":"hlp.foundation.execution-runtime","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.execution-runtime","artifact":"Harborline.Foundation.ExecutionRuntime"},
     {"moduleId":"hlp.foundation.notification-delivery","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.notification-delivery","artifact":"Harborline.Foundation.NotificationDelivery"},
     {"moduleId":"hlp.foundation.content-store","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.content-store","artifact":"Harborline.Foundation.ContentStore"},
+    {"moduleId":"hlp.foundation.telemetry","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.telemetry","artifact":"Harborline.Foundation.Telemetry"},
     {"moduleId":"hlp.foundation.taxonomy","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.taxonomy","artifact":"Harborline.Foundation.Taxonomy"},
     {"moduleId":"hlp.foundation.definitions","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.definitions","artifact":"Harborline.Foundation.Definitions"},
     {"moduleId":"hlp.foundation.documents","projection":"dotnet","role":"implementation","status":"preview","path":"projections/dotnet/foundation/hlp.foundation.documents","artifact":"Harborline.Foundation.Documents"},
@@ -230,6 +231,8 @@
     {"moduleId":"hlp.ui.use-form-rule-graph","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.use-form-rule-graph"},
     {"moduleId":"hlp.ui.button","projection":"react","role":"adapter","status":"conformant","path":"projections/react/ui/hlp.ui.button","artifact":"@harborline-software/ui-react"},
     {"moduleId":"hlp.ui.button","projection":"blazor","role":"adapter","status":"conformant","path":"projections/blazor/ui/hlp.ui.button","artifact":"Harborline.UIAdapters.Blazor"},
-    {"moduleId":"hlp.ui.button","projection":"dotnet-vocabulary","role":"compatibility-vocabulary","status":"preview","path":"projections/dotnet/foundation/hlp.ui.button","artifact":"Harborline.Foundation"}
+    {"moduleId":"hlp.ui.button","projection":"dotnet-vocabulary","role":"compatibility-vocabulary","status":"preview","path":"projections/dotnet/foundation/hlp.ui.button","artifact":"Harborline.Foundation"},
+    {"moduleId": "hlp.contracts.catalogue-snapshot", "projection": "typescript", "role": "implementation", "status": "preview", "path": "projections/typescript/contracts/hlp.contracts.forms"},
+    {"moduleId": "hlp.contracts.catalogue-snapshot", "projection": "dotnet", "role": "implementation", "status": "preview", "path": "projections/dotnet/contracts/hlp.contracts.identities/CatalogueSnapshot"}
   ]
 }

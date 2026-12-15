@@ -17,13 +17,24 @@ public sealed class BookingRuntimeContractTests
     private static readonly DateTimeOffset Expiry = new(2026, 10, 1, 9, 15, 0, TimeSpan.Zero);
     private static readonly JsonSerializerOptions SnakeCase = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    [Fact(DisplayName = "booking-ck-16: an Allocation is a catalogue record of six members, with no archive namespace, refused as a definition")]
+    [Fact(DisplayName = "booking-ck-16, ADR-0196: an Allocation is a catalogue record of seven members, with no archive namespace, refused as a definition")]
     public void AllocationIsACatalogueRecord()
     {
-        var allocation = new BookingAllocation("induction", "learner.7",
+        var allocation = new BookingAllocation("induction", "induction@1.0.0", "learner.7",
             TimeInterval.Of(Expiry, Expiry.AddMinutes(90)), "held", ["instructor", "room"], null);
         var json = JsonSerializer.SerializeToNode(allocation, SnakeCase)!.AsObject();
-        Assert.Equal(["bookable_id", "subject_id", "window", "state", "held_resources", "swapped_from_id"], json.Select(member => member.Key));
+        // DES-0025 booking-ck-16 member order; ADR-0196 decision 1 adds the pinned bookable_version_id second.
+        Assert.Equal(["bookable_id", "bookable_version_id", "subject_id", "window", "state", "held_resources", "swapped_from_id"],
+            json.Select(member => member.Key));
+        // The Records body the claim writes carries the same seven members in the same order, and reads back whole.
+        var body = BookingAllocationRecord.ToBody(allocation);
+        Assert.Equal(json.Select(member => member.Key), body.Select(member => member.Key));
+        Assert.Equal("2026-10-01T09:15:00.0000000+00:00/2026-10-01T10:45:00.0000000+00:00", body["window"]!.GetValue<string>());
+        var read = BookingAllocationRecord.FromBody(body);
+        Assert.Equal((allocation.BookableId, allocation.BookableVersionId, allocation.SubjectId, allocation.Window, allocation.State,
+            allocation.SwappedFromId), (read.BookableId, read.BookableVersionId, read.SubjectId, read.Window, read.State, read.SwappedFromId));
+        Assert.Equal(allocation.HeldResources, read.HeldResources);
+        Assert.Equal(PlatformPackageSeed.AllocationFieldKeys, body.Select(member => member.Key));
         Assert.DoesNotContain(Enum.GetNames<DefinitionKind>(), name => name.Contains("Allocation", StringComparison.Ordinal));
 
         json["kind"] = "allocation";

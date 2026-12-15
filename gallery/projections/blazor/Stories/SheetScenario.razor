@@ -3,7 +3,7 @@
     <div class="hl-gallery-stage">
         @if (ScenarioId == "sheet.content")
         {
-        <HarborlineSheet DefaultOpen="true">
+        <HarborlineSheet OpenChanged="OpenChanged" DefaultOpen="true">
             <HarborlineSheetTrigger>@("Awaiting third-party structural certification review")</HarborlineSheetTrigger>
             <HarborlineSheetContent CloseLabel="Close content sheet" Side="SheetSide.Right" HasDescription="true">
                 <HarborlineSheetHeader><HarborlineSheetTitle>@("Ordnance Survey — Niño Ångström")</HarborlineSheetTitle><HarborlineSheetDescription>@("Bay 4 <grid C-7> & 8")</HarborlineSheetDescription></HarborlineSheetHeader>
@@ -14,7 +14,7 @@
         }
         else
         {
-        <HarborlineSheet DefaultOpen="true">
+        <HarborlineSheet OpenChanged="OpenChanged" DefaultOpen="true">
             <HarborlineSheetTrigger>@(Localized ? "فتح" : "Open filters")</HarborlineSheetTrigger>
             <HarborlineSheetContent CloseLabel="@(Localized ? "إغلاق" : "Close filters")" Side="@Side" HasDescription="true">
                 <HarborlineSheetHeader><HarborlineSheetTitle>@(Localized ? "مرشحات البحث" : "Search filters")</HarborlineSheetTitle><HarborlineSheetDescription>@(Localized ? "ضيّق نتائج الهياكل." : "Narrow the structure results.")</HarborlineSheetDescription></HarborlineSheetHeader>
@@ -26,6 +26,8 @@
     </div>
 </section>
 @code {
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
     [Parameter, EditorRequired] public string ScenarioId { get; set; } = "sheet.lifecycle";
     private bool Localized => ScenarioId == "sheet.locale-theme";
     private string Title => ScenarioId == "sheet.content" ? "Content resilience" : Localized ? "المرشحات" : ScenarioId == "sheet.dismissal" ? "Dismissal and focus" : "Lifecycle and sides";

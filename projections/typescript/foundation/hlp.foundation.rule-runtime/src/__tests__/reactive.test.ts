@@ -383,7 +383,10 @@ describe('runtime-owned return and program boundaries', () => {
 
   it('does not retain a caller mutation of an exposed computed object or compiled program', () => {
     const definition = rule('c.object', 'result', 'Compute', { if: [{ var: 'on' }, { answer: 1, ok: true }, { answer: 2, ok: true }] })
+    const authored = definition.expression
     const compiled = compile([definition])
+    // The compiled program owns a copy; the caller's authored expression stays theirs.
+    expect(Object.isFrozen(authored)).toBe(false)
     const graph = new FormRuleGraph(compiled, fixedClock, testAdmission)
     const first = graph.evaluateInstance(instance({ on: true }))
     const exposed = first.values.get('field:result')!.value as Record<string, Json>
@@ -406,9 +409,53 @@ describe('runtime-owned return and program boundaries', () => {
 
     expect(guard.evaluateValue(definition, context, testAdmission)).toEqual({ state: 'Resolved', value: { answer: 1, ok: true } })
   })
+
+  it('returns its own copy of context data on each guard evaluation', () => {
+    const guard = new GuardEvaluator(fixedClock)
+    const definition = rule('g.copy', 'copy', 'Compute', { var: 'o' })
+    const context = RuleContextSnapshot.fromJsonText('{"o":{"a":1}}')
+    const first = guard.evaluateValue(definition, context, testAdmission)
+    const second = guard.evaluateValue(definition, context, testAdmission)
+    expect(second).toEqual({ state: 'Resolved', value: { a: 1 } })
+    // Evaluator state never crosses the result boundary by alias (detachJson).
+    expect(second.value).not.toBe(first.value)
+  })
 })
 
 describe('public input envelope boundaries', () => {
+  it.each(['null', '"text"', '[]', '9007199254740993'])('refuses a %s instance root', (root) => {
+    expect(() => RuleInstance.fromJsonText(root)).toThrow('rule instance must be a JSON object')
+  })
+
+  it.each([
+    ['null', 'rule row must be a JSON object'],
+    ['1', 'rule row must be a JSON object'],
+    ['[]', 'rule row must be a JSON object'],
+    ['9007199254740993', 'rule row must be a JSON object'],
+    ['{"id":1,"fields":{}}', 'rule row must contain id and fields'],
+    ['{"id":"a","fields":null}', 'rule row must contain id and fields'],
+    ['{"id":"a","fields":1}', 'rule row must contain id and fields'],
+    ['{"id":"a","fields":[]}', 'rule row must contain id and fields'],
+    ['{"id":"a","fields":9007199254740993}', 'rule row must contain id and fields'],
+  ])('refuses the row snapshot %s', (text, message) => {
+    expect(() => RuleRowSnapshot.fromJsonText(text)).toThrow(message)
+  })
+
+  // SPINE-1 section 2.1: only a non-empty array of objects is a child table.
+  it('keeps an empty array a field value rather than a child table', () => {
+    const graph = new FormRuleGraph(compile([rule('c.tags', 'copy', 'Compute', { var: 'tags' })]), fixedClock, testAdmission)
+    expect(graph.evaluateInstance(instance({ tags: [] })).values.get('field:copy')).toEqual({ state: 'Resolved', value: [] })
+  })
+
+  it.each([[63, true], [64, false]])('counts %i nested arrays of a reactive value beneath the instance root', (arrays, admitted) => {
+    const graph = new FormRuleGraph(compile([rule('c.x', 'copy', 'Compute', { var: 'x' })]), fixedClock, testAdmission)
+    graph.evaluateInstance(instance({ x: null }))
+    // The value alone is within the envelope; beneath the instance root it is one container deeper.
+    const edited = graph.reevaluate('x', RuleValueSnapshot.fromJsonText(`${'['.repeat(arrays)}null${']'.repeat(arrays)}`))
+    if (admitted) expect(edited.values.get('field:copy')?.state).toBe('Resolved')
+    else expect(edited.validations[0].validity?.error?.code).toBe(Codes.inputTooLarge)
+  })
+
   it.each([[63, true], [64, false]])('counts %i nested arrays beneath the root object', (arrays, admitted) => {
     const source = `{"x":${'['.repeat(arrays)}null${']'.repeat(arrays)}}`
     if (admitted) expect(() => RuleInstance.fromJsonText(source)).not.toThrow()

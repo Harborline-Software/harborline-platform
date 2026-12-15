@@ -1,7 +1,9 @@
 using System.Numerics;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Harborline.Foundation.RuleEngine.Context;
+using Harborline.Foundation.RuleEngine.Evaluation;
 using Harborline.Foundation.RuleEngine.Model;
 
 namespace Harborline.Foundation.RuleEngine.Compilation;
@@ -245,8 +247,16 @@ internal static class CoreWorkDerivation
             (total, pair) => total + 2 + 6 * pair.Key.Length + 1 + LiteralBytes(pair.Value)),
         JsonValue value when value.TryGetValue<string>(out var text) => 2 + 6 * text.Length,
         JsonValue value when value.TryGetValue<bool>(out var boolean) => boolean ? 4 : 5,
+        JsonValue value when value.TryGetValue<JsonElement>(out var token) && token.ValueKind == JsonValueKind.Number
+            => NumberLiteralBytes(token),
         _ => NumberBytes,
     };
+
+    private static BigInteger NumberLiteralBytes(JsonElement token)
+    {
+        var raw = token.GetRawText();
+        return HarborlineJsonLogic.IsIntegerToken(raw) ? BigInteger.Max(NumberBytes, raw.Length) : NumberBytes;
+    }
 
     private static BigInteger Max(BigInteger initial, IEnumerable<BigInteger> values)
         => values.Aggregate(initial, BigInteger.Max);

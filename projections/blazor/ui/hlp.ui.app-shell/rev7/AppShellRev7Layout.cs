@@ -54,10 +54,10 @@ public sealed record AppShellRev7GeometryInput(
     double NavWidth = AppShellRev7Layout.DefaultNavWidthPx,
     double PanelWidth = AppShellRev7Layout.DockedPanelDefaultWidthPx,
     double BottomWidth = 0,
-    double DetailsWidth = 280,
-    double DetailsGap = 12,
-    double DetailsClear = 24,
-    double DetailsLane = 520);
+    double DetailsWidth = 340,
+    double DetailsGap = 0,
+    double DetailsClear = 32,
+    double DetailsLane = 640);
 
 /// <summary>The resolved rev7 pane geometry.</summary>
 public sealed record AppShellRev7Geometry(

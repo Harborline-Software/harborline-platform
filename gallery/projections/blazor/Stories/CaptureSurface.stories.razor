@@ -1,0 +1,10 @@
+@attribute [Stories("Platform/Capture Surface")]
+
+<Stories TComponent="CaptureSurfaceScenario">
+    <Story Name="Record bound note">
+        <Template><CaptureSurfaceScenario @attributes="context.Args" /></Template>
+    </Story>
+    <Story Name="Definition draft settlement">
+        <Template><CaptureSurfaceScenario @attributes="context.Args" AwaitSubmitOutcome="true" /></Template>
+    </Story>
+</Stories>

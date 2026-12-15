@@ -183,7 +183,7 @@ public sealed class RecordsAwaitContextTests
         Assert.Equal(0, context.Posts);
     }
 
-    private sealed class HoppingStore(IVersionedDefinitionStore inner, string hopAt, Task release) : IVersionedDefinitionStore
+    internal sealed class HoppingStore(IVersionedDefinitionStore inner, string hopAt, Task release) : IVersionedDefinitionStore
     {
         public int Hops;
 
@@ -222,7 +222,7 @@ public sealed class RecordsAwaitContextTests
         { await Hop(nameof(GetPublishedHeadAsync), key.Kind).ConfigureAwait(false); return await inner.GetPublishedHeadAsync(key, cancellationToken).ConfigureAwait(false); }
 
         public async ValueTask<DefinitionRevision?> ResolvePublishedAsync(DefinitionBinding binding, CancellationToken cancellationToken = default)
-        { await Hop(nameof(ResolvePublishedAsync)).ConfigureAwait(false); return await inner.ResolvePublishedAsync(binding, cancellationToken).ConfigureAwait(false); }
+        { await Hop(nameof(ResolvePublishedAsync), binding.Key.Kind).ConfigureAwait(false); return await inner.ResolvePublishedAsync(binding, cancellationToken).ConfigureAwait(false); }
     }
 
     private sealed class HoppingRegistry(ISchemaRegistry inner, string hopAt, Task release) : ISchemaRegistry

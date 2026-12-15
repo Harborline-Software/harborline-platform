@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { arch, platform } from 'node:os'
 
-import { evaluateSettled, gotoWithTransientNetworkRetry, openWithSubresourceRetry, readWithReload } from './navigation-resilience.ts'
+import { evaluateSettled, gotoWithTransientNetworkRetry, openWithSubresourceRetry, readWithReload, storyReadyTimeoutMs } from './navigation-resilience.ts'
 import {
   attributeOrderDiffToAria, canonicalCycle, laneCoverage, laneFindingLines, laneHostStops, laneOrderLines, lanePortalKeys,
   partitionByClause, prepareLane, reverseDifference, stopKeyFromSnapshotLine, TAB_WALK_ANNOTATION, teardownLane, walkLane,
@@ -241,8 +241,6 @@ function storyId(index: StoryIndex, title: string, name: string): string {
 // is bounded by the test, not by the 5 s default expect timeout, which a loaded host exceeds on a Vite
 // transform or a WASM boot; the test timeout itself is unchanged. BlazingStory.readyView() is not
 // used: it is one module-lifetime promise, not a readiness predicate for the story on screen.
-const storyReadyTimeoutMs = 40_000
-
 async function openStory(page: Page, base: string, id: string) {
   await openWithSubresourceRetry(page, `${base}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`, base,
     timeout => expect(page.locator('[data-gallery-probe]')).toBeVisible({ timeout }), storyReadyTimeoutMs)
@@ -354,7 +352,15 @@ async function prepareScenario(page: Page, scenario: Scenario) {
     const action = page.locator('[data-guard-state]').first()
     await action.focus()
     await action.press('Enter')
-    if (scenario.id === 'guarded-control.keyboard-recovery') await page.keyboard.press('Escape')
+    if (scenario.id === 'guarded-control.keyboard-recovery') {
+      // Wait for the replacement armed button to receive real focus before sending Escape.
+      await expect(action).toHaveAttribute('data-guard-state', 'armed')
+      await expect(action).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(action).toHaveAttribute('data-guard-state', 'covered')
+      await expect(action).toBeFocused()
+      await expect(page.getByText('Commit requests: 0', { exact: true })).toBeVisible()
+    }
     return
   }
   if (scenario.id === 'layers-rail.lenses') {
