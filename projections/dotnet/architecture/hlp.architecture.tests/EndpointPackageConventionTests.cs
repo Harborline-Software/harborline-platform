@@ -19,6 +19,7 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
             .GroupBy(path => Path.GetDirectoryName(path)!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Select(ReadProject).ToArray(), StringComparer.OrdinalIgnoreCase);
         var findings = new List<string>();
+        var declarationCount = 0;
         var extensionCount = 0;
         foreach (var file in ProductionFiles(projections, "*.cs"))
         {
@@ -26,12 +27,13 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
             if (!text.Contains("IEndpointRouteBuilder", StringComparison.Ordinal)) continue;
             var project = FindOwner(Path.GetDirectoryName(file)!, projects);
             var inspected = Inspect(text, project);
+            declarationCount += inspected.DeclarationCount;
             extensionCount += inspected.ExtensionCount;
             findings.AddRange(inspected.Findings.Select(finding => $"{Path.GetRelativePath(root.FullName, file)}: {finding}"));
         }
 
         var endpointCount = projects.Values.SelectMany(group => group).Count(project => project.IsEndpoints);
-        output.WriteLine($"T-1249: examined {endpointCount} endpoint project(s) and {extensionCount} public endpoint extension(s).");
+        output.WriteLine($"T-1249: examined {endpointCount} endpoint project(s), {declarationCount} route declaration(s) and {extensionCount} public endpoint extension(s). No endpoint declarations means the planted cases are the executable proof.");
         Assert.True(findings.Count == 0, string.Join(Environment.NewLine, findings));
     }
 
@@ -56,6 +58,9 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
     [InlineData("RouteHandlerBuilder")]
     [InlineData("IEndpointConventionBuilder")]
     [InlineData("void")]
+    [InlineData("RouteHandlerBuilder[]")]
+    [InlineData("(RouteGroupBuilder, string)")]
+    [InlineData("Task<(RouteGroupBuilder, string)>")]
     [Trait("Ticket", "T-1249")]
     public void Planted_extension_must_return_route_group_builder(string result)
     {
@@ -81,6 +86,35 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
         var inspected = Inspect(source, EndpointProject);
         Assert.Equal(1, inspected.ExtensionCount);
         Assert.Empty(inspected.Findings);
+    }
+
+    [Fact]
+    [Trait("Ticket", "T-1249")]
+    public void Explicit_implementation_and_nested_parameter_attributes_are_counted()
+    {
+        var inspected = Inspect("""
+            class Bindings {
+                void IModule.Map(IEndpointRouteBuilder routes) { }
+                public static RouteHandlerBuilder MapX([RoutePolicy(typeof(Policy))] this IEndpointRouteBuilder routes) => routes.MapGet("/", Handler);
+            }
+            """, EndpointProject);
+        Assert.Equal(2, inspected.DeclarationCount);
+        Assert.Equal(1, inspected.ExtensionCount);
+        Assert.Contains("must return RouteGroupBuilder", Assert.Single(inspected.Findings), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Ticket", "T-1249")]
+    public void An_unclassified_route_declaration_does_not_silently_pass()
+    {
+        var inspected = Inspect("""
+            static class Bindings {
+                extension(IEndpointRouteBuilder routes) {
+                    public RouteHandlerBuilder MapX() => routes.MapGet("/", Handler);
+                }
+            }
+            """, EndpointProject);
+        Assert.Contains("unclassified route declaration", Assert.Single(inspected.Findings), StringComparison.Ordinal);
     }
 
     private static readonly Project EndpointProject = new("Harborline.Example.Endpoints", true);
@@ -114,14 +148,18 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
     private static Inspection Inspect(string source, Project? project)
     {
         var code = NonCode().Replace(source, " ");
-        var aliases = TypeAlias().Matches(code).ToDictionary(
-            match => match.Groups["alias"].Value, match => match.Groups["type"].Value, StringComparer.Ordinal);
+        var aliases = TypeAlias().Matches(code)
+            .GroupBy(match => match.Groups["alias"].Value, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Last().Groups["type"].Value, StringComparer.Ordinal);
         var findings = new List<string>();
+        var recognized = new List<(int Start, int End)>();
         var count = 0;
         foreach (Match member in Method().Matches(code))
         {
-            var parameters = Parameter().Matches(member.Groups["parameters"].Value);
+            var list = member.Groups["parameters"];
+            var parameters = Parameter().Matches(list.Value);
             if (!parameters.Any(parameter => IsType(parameter.Groups["type"].Value, "IEndpointRouteBuilder", aliases))) continue;
+            recognized.Add((list.Index, list.Index + list.Length));
             var name = member.Groups["name"].Value;
             if (project is null || !project.IsEndpoints)
                 findings.Add($"{name} must be declared in an .Endpoints assembly.");
@@ -137,7 +175,13 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
             if (!IsType(member.Groups["return"].Value, "RouteGroupBuilder", aliases))
                 findings.Add($"{name} must return RouteGroupBuilder.");
         }
-        return new(count, findings);
+        foreach (Match marker in ParameterMarker().Matches(code))
+        {
+            if (IsType(marker.Groups["type"].Value, "IEndpointRouteBuilder", aliases)
+                && !recognized.Any(range => marker.Index >= range.Start - 1 && marker.Index < range.End))
+                findings.Add("An unclassified route declaration must use an ordinary, checkable method signature.");
+        }
+        return new(recognized.Count, count, findings);
     }
 
     private static bool IsType(string spelling, string name, Dictionary<string, string> aliases)
@@ -152,7 +196,7 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
         internal bool IsEndpoints => AssemblyName.EndsWith(".Endpoints", StringComparison.Ordinal);
     }
 
-    private sealed record Inspection(int ExtensionCount, List<string> Findings);
+    private sealed record Inspection(int DeclarationCount, int ExtensionCount, List<string> Findings);
 
     // The source fence reads ordinary declarations (including multiline signatures and qualified types),
     // not invocations. Endpoint composition/runtime behavior is tested by the separate endpoint slice.
@@ -162,9 +206,12 @@ public sealed partial class EndpointPackageConventionTests(ITestOutputHelper out
     [GeneratedRegex(@"\busing\s+(?<alias>\w+)\s*=\s*(?<type>[\w.:]+)\s*;")]
     private static partial Regex TypeAlias();
 
-    [GeneratedRegex(@"\b(?<modifiers>(?:public|internal|protected|private|static|async|unsafe|new|virtual|override|sealed|partial|extern|abstract)\s+)*(?<return>[\w.:]+(?:\s*<[^;{}()]+>)?\??)\s+(?<name>\w+)(?:\s*<[\w,\s]+>)?\s*\((?<parameters>(?:[^();{}]|\([^()]*\))*)\)\s*(?:=>|[;{]|where\b)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?<modifiers>(?:public|internal|protected|private|static|async|unsafe|new|virtual|override|sealed|partial|extern|abstract)\s+)*(?<return>(?:[\w.:]+(?:\s*<[^;{}]+?>)?|\([^;{}]+?\))(?:\s*\[[,]*\])*\??)\s+(?<name>[\w.]+)(?:\s*<[\w,\s]+>)?\s*\((?<parameters>(?:[^();{}]|(?<nested>\()|(?<-nested>\)))*)(?(nested)(?!))\)\s*(?:=>|[;{]|where\b)", RegexOptions.CultureInvariant, 2000)]
     private static partial Regex Method();
 
     [GeneratedRegex(@"(?:^|,)\s*(?:\[[^\]]*\]\s*)*(?:(?<this>this)\s+)?(?:(?:in|out|ref|scoped|params)\s+)*(?<type>[\w.:]+)\??\s+\w+\b", RegexOptions.CultureInvariant)]
     private static partial Regex Parameter();
+
+    [GeneratedRegex(@"(?:\(|,)\s*(?:\[[^\]]*\]\s*)*(?:this\s+)?(?:(?:in|out|ref|scoped|params)\s+)*(?<type>[\w.:]+)\??\s+\w+\s*(?=[,)=])", RegexOptions.CultureInvariant)]
+    private static partial Regex ParameterMarker();
 }
