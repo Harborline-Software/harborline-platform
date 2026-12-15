@@ -259,6 +259,16 @@
     "measured": "2026-10-08",
     "commit": "4eb8e0515b6ea7918ed24381fab212aa8999b023"
   },
+  "projections/dotnet/foundation/hlp.foundation.personal-settings.tests/Harborline.Foundation.PersonalSettings.Tests.csproj": {
+    "break": 97,
+    "score": 97.82,
+    "tested": 45,
+    "total": 69,
+    "detected": 45,
+    "undetected": 1,
+    "measured": "2026-12-15",
+    "commit": "3298d0b39f8c6ae3f58508905144198cc9ea695a"
+  },
   "projections/dotnet/foundation/hlp.foundation.rule-authoring.tests/Harborline.Foundation.RuleAuthoring.Tests.csproj": {
     "break": 55,
     "score": 55.73,

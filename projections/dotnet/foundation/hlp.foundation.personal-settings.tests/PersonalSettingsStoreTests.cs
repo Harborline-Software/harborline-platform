@@ -99,7 +99,7 @@ public sealed class PersonalSettingsStoreTests
     public void Utf8_limit_counts_bytes_not_characters()
     {
         var store = Store();
-        var exact = "\"" + new string('é', 8191) + "\"";
+        var exact = "\"" + new string('\u00e9', 8191) + "\"";
         using var fits = JsonDocument.Parse(exact);
         using var exceeds = JsonDocument.Parse(exact.Insert(1, "a"));
         Assert.Null(store.Write(Sam, "harness", "theme", fits.RootElement).Refusal);
@@ -134,6 +134,53 @@ public sealed class PersonalSettingsStoreTests
         Assert.Equal("personal_settings.not_saved", store.Read(Sam, "harness", "theme").Reason);
         Assert.Equal("on", store.Read(Sam, "assistance", "mode").Value?.GetString());
         Assert.Equal("light", store.Read(Alex, "harness", "theme").Value?.GetString());
+    }
+
+    [Fact]
+    public void Invalid_declaration_is_rejected_before_the_store_exists()
+    {
+        Assert.Throws<ArgumentNullException>(() => new InMemoryPersonalSettingsStore(null!));
+        Assert.Throws<ArgumentException>(() => new InMemoryPersonalSettingsStore([new(" ", "theme", Value("auto"))]));
+        Assert.Throws<ArgumentException>(() => new InMemoryPersonalSettingsStore([new("harness", " ", Value("auto"))]));
+        var missingDefault = Assert.Throws<ArgumentException>(() =>
+            new InMemoryPersonalSettingsStore([new("harness", "theme", default)]));
+        Assert.Contains("bounded JSON value", missingDefault.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Tenant_and_person_are_required_for_all_subject_operations()
+    {
+        var store = Store();
+        var missingTenant = new SettingsSubject("", "sam");
+        var missingPerson = new SettingsSubject("tenant-a", " ");
+        Assert.Throws<ArgumentException>(() => store.Read(missingTenant, "harness", "theme"));
+        Assert.Throws<ArgumentException>(() => store.Write(missingPerson, "harness", "theme", Value("dark")));
+        Assert.Throws<ArgumentException>(() => store.Delete(missingTenant, "harness", "theme"));
+        Assert.Throws<ArgumentException>(() => store.ListSubject(missingPerson));
+        Assert.Throws<ArgumentException>(() => store.EraseSubject(missingTenant));
+        Assert.Throws<ArgumentException>(() => store.SetDisabled("", "harness", "theme", true));
+        Assert.Empty(store.ListSubject(Sam));
+    }
+
+    [Fact]
+    public void Undefined_value_does_not_replace_a_row()
+    {
+        var store = Store();
+        Assert.Null(store.Write(Sam, "harness", "theme", Value("dark")).Refusal);
+        Assert.Equal("personal_settings.invalid_value", store.Write(Sam, "harness", "theme", default).Refusal);
+        Assert.Equal("dark", store.Read(Sam, "harness", "theme").Value?.GetString());
+    }
+
+    [Fact]
+    public void Subject_listing_is_stably_sorted_within_each_package()
+    {
+        var store = new InMemoryPersonalSettingsStore([
+            new("harness", "theme", Value("default")), new("harness", "density", Value("default")),
+        ]);
+        Assert.Null(store.Write(Sam, "harness", "theme", Value("dark")).Refusal);
+        Assert.Null(store.Write(Sam, "harness", "density", Value("cozy")).Refusal);
+        Assert.Collection(store.ListSubject(Sam),
+            x => Assert.Equal("density", x.SettingKey), x => Assert.Equal("theme", x.SettingKey));
     }
 
     [Fact]
