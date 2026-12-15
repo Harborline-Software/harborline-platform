@@ -26,6 +26,61 @@ public sealed class TraitDefinitionStoreTests
     // A required single-valued slot. Oracle: DES-0015 records-ck-37/39 (a binding may narrow, never widen, the floor).
     private static readonly TraitSlotDefinition Site = new("site", new(true, 1, 1, [], null), Required: true, BlocksRelease: false);
 
+    [Theory]
+    [Trait("Holds", "records-ck-45")]
+    [InlineData("2.0.0", false)]
+    [InlineData("0.9.0", true)]
+    [InlineData("2.0.0", true)]
+    public async Task records_ck_45_trait_stream_keeps_its_owning_package(string candidateVersion, bool raw)
+    {
+        var host = await HostAsync();
+        var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
+        await PublishLocatableAsync(host);
+        var draft = await host.Traits.SaveDraftAsync("eam.locatable",
+            new(new(Tenant, "eam", Contract, "other-package"), "Locatable", "eam.locatable", [Site]),
+            candidateVersion, 2, "next-draft");
+        var before = (await host.Catalogue.ListHistoryAsync(key)).ToArray();
+
+        IVersionedDefinitionStore store = host.Catalogue;
+        var refusal = await Assert.ThrowsAsync<DefinitionRefusalException>(() => raw
+            ? store.PublishAsync(key, candidateVersion, draft.Revision, "next-publication").AsTask()
+            : host.Traits.PublishAsync(Tenant, "eam.locatable", candidateVersion, draft.Revision, "next-publication").AsTask());
+
+        Assert.Equal([("records.trait.package_changed", "/envelope/package_id")], Pairs(refusal));
+        Assert.Null(Assert.Single(refusal.Refusals).Target);
+        Assert.Equal(before, (await host.Catalogue.ListHistoryAsync(key)).ToArray());
+    }
+
+    [Theory]
+    [Trait("Holds", "records-ck-29")]
+    [InlineData("eam-core", true)]
+    [InlineData("other-package", false)]
+    [InlineData(null, false)]
+    public async Task records_ck_29_restoring_a_trait_keeps_publication_in_its_owning_package(string? package, bool publishes)
+    {
+        var host = await HostAsync();
+        var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
+        await PublishLocatableAsync(host);
+        var restored = await host.Catalogue.RestoreAsDraftAsync(key, "1.0.0", "2.0.0", "2.0.0", 2, "restore");
+        var saved = await host.Traits.SaveDraftAsync("eam.locatable",
+            new(new(Tenant, "eam", Contract, package), "Locatable", "eam.locatable", [Site]),
+            "2.0.0", restored.Revision, "edit-restored");
+
+        if (publishes)
+        {
+            var published = await host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", saved.Revision, "publish-restored");
+            Assert.Equal(DefinitionStatus.Published, published.Status);
+        }
+        else
+        {
+            var refusal = await Assert.ThrowsAsync<DefinitionRefusalException>(() =>
+                host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", saved.Revision, "publish-restored").AsTask());
+            Assert.Equal([(package is null ? "records.package.required" : "records.trait.package_changed", "/envelope/package_id")],
+                Pairs(refusal));
+            Assert.Equal(saved, (await host.Catalogue.ListHistoryAsync(key))[^1]);
+        }
+    }
+
     [Fact]
     [Trait("Holds", "records-ck-43")]
     public async Task records_ck_43_a_trait_is_its_own_sealed_kind_with_a_stable_id_immutable_versions_and_a_digest()
