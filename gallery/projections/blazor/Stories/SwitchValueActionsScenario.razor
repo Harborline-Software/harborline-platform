@@ -1,0 +1,35 @@
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        @if (UseIsOn)
+        {
+            <HarborlineSwitch IsOn="@showInspectionAlerts" IsOnChanged="SetShowInspectionAlerts"
+                              Label="Show inspection alerts" OffText="Paused" OnText="Enabled" />
+        }
+        else
+        {
+            <HarborlineSwitch Value="@includeArchived" ValueChanged="SetIncludeArchived"
+                              Label="Include archived structures" OffText="Excluded" OnText="Included" />
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public bool UseIsOn { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public EventCallback<bool> IsOnChanged { get; set; }
+
+    private bool includeArchived;
+    private bool showInspectionAlerts = true;
+
+    private Task SetIncludeArchived(bool value)
+    {
+        includeArchived = value;
+        return ValueChanged.InvokeAsync(value);
+    }
+
+    private Task SetShowInspectionAlerts(bool isOn)
+    {
+        showInspectionAlerts = isOn;
+        return IsOnChanged.InvokeAsync(isOn);
+    }
+}

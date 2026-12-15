@@ -1,0 +1,32 @@
+<link rel="stylesheet" href="./_content/Harborline.UIAdapters.Blazor/data-exchange.css" />
+<section class="hl-gallery-scene">
+    <header class="hl-gallery-heading">
+        <h2>@(Refused ? "Publish refused" : "Publish definition")</h2>
+        <p>This example logs the intent only. It does not publish or commit anything.</p>
+    </header>
+    <div class="hl-gallery-stage" id="synthetic-target">
+        <HarborlineDataExchangeAuthoringEditor Value="Draft" Catalogue="Catalogue"
+                                               CanPublish="true" CanCommit="false"
+                                               AuthoringRefusals="@(Refused ? Refusals : [])"
+                                               PublishDefinition="PublishDefinition" />
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback PublishDefinition { get; set; }
+    [Parameter] public bool Refused { get; set; }
+
+    private static readonly DataExchangeAuthoringDraft Draft = new(
+        "Synthetic customer intake", "files.csv", "1.0.0", "secretref:synthetic",
+        [new("CustomerNumber", true)],
+        [new("CustomerNumber", "records.customer/v1", "/customerNumber", "string", true, "", "", "", "")],
+        ["CustomerNumber"], "append_dedup", "")
+    {
+        RecordType = "records.customer/v1",
+    };
+
+    private static readonly DataExchangeAuthoringCatalogue Catalogue =
+        new([new("files.csv", "CSV file")], [new("records.customer/v1", "Customer record v1")], [new("string", "String")], [], []);
+    private static readonly IReadOnlyList<DataExchangeAuthoringRefusal> Refusals =
+        [new("definition", "mapping.target_forbidden", "#synthetic-target")];
+}

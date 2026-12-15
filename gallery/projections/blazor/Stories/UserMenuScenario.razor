@@ -7,30 +7,30 @@
       @* A user menu inside a real, open Dialog or Sheet: one Escape closes only the menu, the next the overlay. *@
       @if (ScenarioId == "user-menu.inside-dialog")
       {
-        <HarborlineDialog Open="@open" OpenChanged="@(value => open = value)" Title="Settings"><HarborlineUserMenu Identity="@OverlayIdentity" Items="@OverlayMenuItems" /></HarborlineDialog>
+        <HarborlineDialog Open="@open" OpenChanged="@(value => open = value)" Title="Settings"><HarborlineUserMenu OpenChanged="OpenChanged" Identity="@OverlayIdentity" Items="@OverlayMenuItems" /></HarborlineDialog>
       }
       else if (ScenarioId == "user-menu.inside-sheet")
       {
-        <HarborlineSheet Open="@open" OpenChanged="@(value => open = value)"><HarborlineSheetContent CloseLabel="Close panel"><HarborlineSheetTitle>Panel</HarborlineSheetTitle><HarborlineUserMenu Identity="@OverlayIdentity" Items="@OverlayMenuItems" /></HarborlineSheetContent></HarborlineSheet>
+        <HarborlineSheet Open="@open" OpenChanged="@(value => open = value)"><HarborlineSheetContent CloseLabel="Close panel"><HarborlineSheetTitle>Panel</HarborlineSheetTitle><HarborlineUserMenu OpenChanged="OpenChanged" Identity="@OverlayIdentity" Items="@OverlayMenuItems" /></HarborlineSheetContent></HarborlineSheet>
       }
       else if(ScenarioId=="user-menu.content")
       {
-        <HarborlineUserMenu Identity="@ContentIdentity" Items="@ContentItems" Labels="@ContentLabels" />
+        <HarborlineUserMenu OpenChanged="OpenChanged" Identity="@ContentIdentity" Items="@ContentItems" Labels="@ContentLabels" />
       }
       else
       {
-        <HarborlineUserMenu Identity="@Identity" Items="@Items" OnSignOut="HandleSignOut" Placement="UserMenuPlacement.Bottom"
+        <HarborlineUserMenu OpenChanged="OpenChanged" Identity="@Identity" Items="@Items" OnSignOut="OnSignOut" Placement="UserMenuPlacement.Bottom"
                           Alignment="@Alignment" Labels="@Labels" Direction="@Direction" CanShowRail="@CanShowRail" />
         @if (ScenarioId == "user-menu.placement-dismissal")
         {
-          <HarborlineUserMenu Identity="@Identity" Items="@Items" OnSignOut="HandleSignOut" Placement="UserMenuPlacement.Top"
+          <HarborlineUserMenu OpenChanged="OpenChanged" Identity="@Identity" Items="@Items" OnSignOut="OnSignOut" Placement="UserMenuPlacement.Top"
                             Alignment="@Alignment" Labels="@Labels" Direction="@Direction" CanShowRail="@CanShowRail" />
         }
         @* DefaultOpen rather than a click: a screenshot and a visual-parity comparison cannot click,
            so the open state has to be a rendering to be drawn at all. *@
         @if (ScenarioId == "user-menu.disclosure")
         {
-          <HarborlineUserMenu Identity="@Identity" Items="@Items" OnSignOut="HandleSignOut" Placement="UserMenuPlacement.Bottom"
+          <HarborlineUserMenu OpenChanged="OpenChanged" Identity="@Identity" Items="@Items" OnSignOut="OnSignOut" Placement="UserMenuPlacement.Bottom"
                             Alignment="@Alignment" Labels="@Labels" Direction="@Direction" CanShowRail="@CanShowRail" DefaultOpen />
         }
       }
@@ -39,13 +39,17 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback OnSignOut { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public EventCallback ActivateAsync { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "user-menu.identity";
   private bool compact;
   // A composed overlay starts open: reset when the story shows another scenario.
   private bool open = true;
   private string? shownScenario;
   protected override void OnParametersSet() { if (shownScenario != ScenarioId) { shownScenario = ScenarioId; open = true; } }
-  private void HandleSignOut() { }
 
   private (string Title, string Description) Copy => ScenarioId switch
   {
@@ -108,8 +112,8 @@
         builder.CloseElement();
       }, CloseOnSelect: false)]
     : [
-      new UserMenuEntry("profile", UserMenuEntryKind.Action, IsArabic ? "الملف الشخصي" : IsPseudo ? "⟦ Þřøƒîļë ··· ⟧" : "Profile", ActivateAsync: () => Task.CompletedTask),
-      new UserMenuEntry("pin", UserMenuEntryKind.Action, IsArabic ? "تثبيت الشريط" : "Pin navigation", ActivateAsync: () => Task.CompletedTask, CloseOnSelect: false),
+      new UserMenuEntry("profile", UserMenuEntryKind.Action, IsArabic ? "الملف الشخصي" : IsPseudo ? "⟦ Þřøƒîļë ··· ⟧" : "Profile", ActivateAsync: () => ActivateAsync.InvokeAsync()),
+      new UserMenuEntry("pin", UserMenuEntryKind.Action, IsArabic ? "تثبيت الشريط" : "Pin navigation", ActivateAsync: () => ActivateAsync.InvokeAsync(), CloseOnSelect: false),
       new UserMenuEntry("separator-1", UserMenuEntryKind.Separator),
       new UserMenuEntry("billing", UserMenuEntryKind.Link, IsArabic ? "الفوترة" : "Billing", Destination: "/billing", Disabled: true),
     ];

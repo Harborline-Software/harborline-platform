@@ -1,6 +1,8 @@
 using Harborline.Blocks.Calendar.Models;
 using Harborline.Blocks.Calendar.Services;
 using Harborline.Foundation.Assets.Common;
+using Harborline.Foundation.Scheduling.Models;
+using Harborline.Kernel.Core;
 using Xunit;
 
 namespace Harborline.Blocks.Calendar.Tests;
@@ -239,5 +241,270 @@ public sealed class InMemoryCalendarEventStoreTests
         Assert.True(await store.RemoveAsync(Tenant, ev.Id));
         Assert.False(await store.RemoveAsync(Tenant, ev.Id)); // second remove is a no-op
         Assert.Null(await store.GetAsync(Tenant, ev.Id));
+    }
+
+    // T-606 allocation-write: the occupancy half of the one joined commit. Oracles: ADR-0195 decisions 1–3 (the participant
+    // publishes with the enclosing commit or not at all) and ADR-0095 ruling 8 / booking-eng-24 (every capacity epoch is
+    // compared before anything is written). Literal expectations only: event ids, epochs and the staged evidence.
+    private static readonly ParticipantRef Room = ParticipantRef.Asset("room-1");
+    private static readonly KernelOperationIdentity Operation = new("booking-occupancy:rec-1", "booking-occupancy:acme:actor:op-1", "sha256:digest");
+    private static readonly KernelAuditEvidence Audit = new("audit-1", "actor", new DateTimeOffset(2026, 3, 4, 9, 0, 0, TimeSpan.Zero), "{}"u8.ToArray());
+
+    private static CalendarEvent Occupying(TenantId tenant, ParticipantRef resource)
+    {
+        var ev = CalendarEvent.Create(tenant, "Induction", new DateOnly(2026, 3, 4), new DateOnly(2026, 3, 5), Actor);
+        ev.SetResource(resource, Actor, ParticipationStatus.Confirmed);
+        return ev;
+    }
+
+    private static async Task<ICalendarOccupancyTransaction> StagedAsync(
+        InMemoryCalendarEventStore store, IReadOnlyList<CalendarEvent> events, long expectedEpoch)
+    {
+        var tx = store.Begin(Tenant, events, new Dictionary<ParticipantRef, long> { [Room] = expectedEpoch });
+        await tx.StageOperationAsync(Operation);
+        await tx.StageRecordAsync(events);
+        await tx.StageAuditAsync(Audit);
+        return tx;
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task An_occupancy_commit_publishes_events_epochs_and_evidence_only_with_the_joined_commit()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+        var tx = await StagedAsync(store, [ev], 0);
+
+        var result = await tx.CommitAsync(_ => ValueTask.FromResult(new OccupancyCommit<int>(7, true)));
+
+        Assert.Equal(7, result);
+        Assert.NotNull(await store.GetAsync(Tenant, ev.Id));
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
+        var evidence = Assert.Single(await store.OccupancyEvidenceAsync(Tenant));
+        Assert.Equal(("booking-occupancy:rec-1", "audit-1"), (evidence.Operation.CommandId, evidence.Audit.AuditId));
+        Assert.Equal([ev.Id.Value], evidence.EventIds);
+        Assert.Empty(await store.OccupancyEvidenceAsync(OtherTenant));
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task An_occupancy_commit_whose_joined_commit_does_not_publish_writes_nothing()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+        var tx = await StagedAsync(store, [ev], 0);
+
+        var result = await tx.CommitAsync(_ => ValueTask.FromResult(new OccupancyCommit<int>(0, false)));
+
+        Assert.Equal(0, result);
+        Assert.Null(await store.GetAsync(Tenant, ev.Id));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task Occupancy_uses_one_snapshot_when_the_caller_mutates_an_event_during_commit()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+        var other = ParticipantRef.Asset("room-2");
+        var tx = await StagedAsync(store, [ev], 0);
+        var calls = 0;
+        var result = await tx.CommitAsync(_ =>
+        {
+            calls++;
+            ev.SetResource(other, Actor, ParticipationStatus.Confirmed);
+            return ValueTask.FromResult(new OccupancyCommit<int>(7, true));
+        });
+        Assert.Equal(7, result);
+        Assert.Equal(1, calls);
+        Assert.Equal(Room, (await store.GetAsync(Tenant, ev.Id))!.ResourceRef);
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, other));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Single_event_save_uses_one_snapshot_when_the_caller_mutates_while_waiting(bool conditional)
+    {
+        var store = new InMemoryCalendarEventStore();
+        var tx = await StagedAsync(store, [], 0);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var holding = tx.CommitAsync(async _ =>
+        {
+            entered.SetResult();
+            await release.Task;
+            return new OccupancyCommit<int>(0, false);
+        }).AsTask();
+        await entered.Task;
+        var ev = Occupying(Tenant, Room);
+        var other = ParticipantRef.Asset("room-2");
+        var save = conditional ? store.SaveIfCapacityUnchangedAsync(ev, Room, 0) : store.SaveAsync(ev);
+        try
+        {
+            Assert.False(save.IsCompleted);
+            ev.SetResource(other, Actor, ParticipationStatus.Confirmed);
+        }
+        finally { release.SetResult(); }
+        await holding;
+        await save;
+        Assert.Equal(Room, (await store.GetAsync(Tenant, ev.Id))!.ResourceRef);
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, other));
+    }
+
+    [Fact]
+    public void Begin_refuses_an_unset_tenant_before_a_commit_can_run()
+    {
+        var store = new InMemoryCalendarEventStore();
+        Assert.Throws<ArgumentException>(() => store.Begin(default, [], new Dictionary<ParticipantRef, long>()));
+    }
+
+    [Fact]
+    [Trait("Holds", "booking-eng-24")]
+    public async Task A_moved_epoch_refuses_before_the_joined_commit_runs_and_writes_nothing()
+    {
+        var store = new InMemoryCalendarEventStore();
+        await store.SaveAsync(Occupying(Tenant, Room));
+        var ev = Occupying(Tenant, Room);
+        var tx = await StagedAsync(store, [ev], 0);
+        var ran = false;
+
+        await Assert.ThrowsAsync<CapacityEpochMovedException>(() =>
+            tx.CommitAsync(_ => { ran = true; return ValueTask.FromResult(new OccupancyCommit<int>(7, true)); }).AsTask());
+
+        Assert.False(ran);
+        Assert.Null(await store.GetAsync(Tenant, ev.Id));
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task A_failing_joined_commit_writes_nothing_and_propagates()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+        var tx = await StagedAsync(store, [ev], 0);
+
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            tx.CommitAsync<int>(_ => throw new TimeoutException()).AsTask());
+
+        Assert.Null(await store.GetAsync(Tenant, ev.Id));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task Writes_and_epoch_reads_behind_an_open_occupancy_commit_await_the_gate_and_honour_their_token()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+        var tx = await StagedAsync(store, [ev], 0);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var commit = tx.CommitAsync(async _ => { entered.SetResult(); await release.Task; return new OccupancyCommit<int>(7, true); }).AsTask();
+        await entered.Task;
+
+        // The occupancy commit holds the gate across its awaited joined commit. A caller waiting behind it must get a pending
+        // task it can cancel, not a blocked thread.
+        using var cancel = new CancellationTokenSource();
+        var other = Occupying(Tenant, ParticipantRef.Asset("room-2"));
+        var epochs = new Dictionary<ParticipantRef, long> { [Room] = 0 };
+        var arrived = Enumerable.Range(0, 5).Select(_ => new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray();
+        Task[] starters =
+        [
+            Task.Run(() => arrived[0].SetResult(store.SaveAsync(other, cancel.Token))),
+            Task.Run(() => arrived[1].SetResult(store.GetCapacityEpochAsync(Tenant, Room, cancel.Token))),
+            Task.Run(() => arrived[2].SetResult(store.SaveIfCapacityUnchangedAsync(other, Room, 0, cancel.Token))),
+            Task.Run(() => arrived[3].SetResult(store.SaveAllIfCapacityUnchangedAsync(Tenant, [other], epochs, cancel.Token))),
+            Task.Run(() => arrived[4].SetResult(store.RemoveAsync(Tenant, ev.Id, cancel.Token))),
+        ];
+        try
+        {
+            var waiting = await Task.WhenAll(arrived.Select(signal => signal.Task)).WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(starters);
+            Assert.All(waiting, call => Assert.False(call.IsCompleted));
+            await cancel.CancelAsync();
+            foreach (var call in waiting)
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally { release.TrySetResult(); }
+        Assert.Equal(7, await commit);
+        Assert.Null(await store.GetAsync(Tenant, other.Id));
+        Assert.NotNull(await store.GetAsync(Tenant, ev.Id));
+        Assert.Equal(1, await store.GetCapacityEpochAsync(Tenant, Room));
+    }
+
+    [Fact]
+    public async Task An_occupancy_transaction_is_staged_once_and_committed_once()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var ev = Occupying(Tenant, Room);
+
+        var unstaged = store.Begin(Tenant, [ev], new Dictionary<ParticipantRef, long> { [Room] = 0 });
+        await unstaged.StageOperationAsync(Operation);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unstaged.CommitAsync(_ => ValueTask.FromResult(new OccupancyCommit<int>(7, true))).AsTask());
+        Assert.Null(await store.GetAsync(Tenant, ev.Id));
+
+        var tx = await StagedAsync(store, [ev], 0);
+        await tx.CommitAsync(_ => ValueTask.FromResult(new OccupancyCommit<int>(7, true)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(_ => ValueTask.FromResult(new OccupancyCommit<int>(7, true))).AsTask());
+        Assert.Single(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task An_occupancy_transaction_refuses_a_null_operation_event_list_or_audit()
+    {
+        var tx = new InMemoryCalendarEventStore().Begin(Tenant, [], new Dictionary<ParticipantRef, long>());
+        Assert.Equal("operation", (await Assert.ThrowsAsync<ArgumentNullException>(() => tx.StageOperationAsync(null!).AsTask())).ParamName);
+        Assert.Equal("record", (await Assert.ThrowsAsync<ArgumentNullException>(() => tx.StageRecordAsync(null!).AsTask())).ParamName);
+        Assert.Equal("audit", (await Assert.ThrowsAsync<ArgumentNullException>(() => tx.StageAuditAsync(null!).AsTask())).ParamName);
+    }
+
+    [Fact]
+    [Trait("Holds", "ADR-0195")]
+    public async Task Staging_events_other_than_the_ones_the_transaction_opened_with_is_refused_and_publishes_nothing()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var tx = store.Begin(Tenant, [Occupying(Tenant, Room)], new Dictionary<ParticipantRef, long> { [Room] = 0 });
+        await tx.StageOperationAsync(Operation);
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => tx.StageRecordAsync([Occupying(Tenant, Room)]).AsTask());
+        Assert.Equal("record", refused.ParamName);
+        await tx.StageAuditAsync(Audit);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(_ => ValueTask.FromResult(new OccupancyCommit<int>(7, true))).AsTask());
+
+        Assert.Empty(await store.ListAsync(Tenant));
+        Assert.Equal(0, await store.GetCapacityEpochAsync(Tenant, Room));
+        Assert.Empty(await store.OccupancyEvidenceAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task List_orders_events_that_start_together_by_id()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var day = new DateOnly(2026, 3, 4);
+        var events = Enumerable.Range(0, 4).Select(i => CalendarEvent.Create(Tenant, $"Event {i}", day, day, Actor)).ToArray();
+        foreach (var ev in events)
+            await store.SaveAsync(ev);
+
+        Assert.Equal(events.Select(e => e.Id.Value).Order(), (await store.ListAsync(Tenant)).Select(e => e.Id.Value));
+    }
+
+    [Fact]
+    public void Begin_refuses_another_tenants_events_and_null_arguments()
+    {
+        var store = new InMemoryCalendarEventStore();
+        var epochs = new Dictionary<ParticipantRef, long> { [Room] = 0 };
+
+        var foreign = Assert.Throws<ArgumentException>(() => store.Begin(Tenant, [Occupying(OtherTenant, Room)], epochs));
+        Assert.Equal("calendarEvents", foreign.ParamName);
+        Assert.Throws<ArgumentException>(() => store.Begin(Tenant, [Occupying(Tenant, Room), Occupying(OtherTenant, Room)], epochs));
+        Assert.Equal("calendarEvents", Assert.Throws<ArgumentNullException>(() => store.Begin(Tenant, null!, epochs)).ParamName);
+        Assert.Equal("expectedEpochs", Assert.Throws<ArgumentNullException>(() => store.Begin(Tenant, [], null!)).ParamName);
     }
 }

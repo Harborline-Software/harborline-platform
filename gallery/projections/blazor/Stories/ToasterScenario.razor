@@ -24,6 +24,7 @@
 
 @code {
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "toaster.variants-roles";
+  [Parameter] public EventCallback ActivateAsync { get; set; }
   private string? seededScenario;
   private ToastPosition position = ToastPosition.BottomRight;
   private static readonly ToastPosition[] Positions = [ToastPosition.TopLeft, ToastPosition.TopCenter, ToastPosition.TopRight, ToastPosition.BottomLeft, ToastPosition.BottomCenter, ToastPosition.BottomRight];
@@ -53,7 +54,7 @@
     }
     if (ScenarioId == "toaster.action-promise")
     {
-      Toasts.Show(Message("Blueprint placement needs review"), new ToastOptions(Description: Message("Bay 4, grid C-7"), Action: new ToastAction(IsArabic ? "إعادة المحاولة" : "Retry", () => Task.CompletedTask)));
+      Toasts.Show(Message("Blueprint placement needs review"), new ToastOptions(Description: Message("Bay 4, grid C-7"), Action: new ToastAction(IsArabic ? "إعادة المحاولة" : "Retry", () => ActivateAsync.InvokeAsync())));
       _ = Toasts.TrackAsync(Task.FromResult("indexed"), Message("Indexing blueprint"), _ => Message("Blueprint indexed"), _ => Message("Indexing failed"));
       return;
     }

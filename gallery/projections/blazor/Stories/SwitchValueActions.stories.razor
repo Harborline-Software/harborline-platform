@@ -1,0 +1,10 @@
+@attribute [Stories("Actions/Switch")]
+
+<Stories TComponent="SwitchValueActionsScenario">
+    <Story Name="Include archived structures">
+        <Template><SwitchValueActionsScenario @attributes="context.Args" /></Template>
+    </Story>
+    <Story Name="Show inspection alerts">
+        <Template><SwitchValueActionsScenario @attributes="context.Args" UseIsOn="true" /></Template>
+    </Story>
+</Stories>

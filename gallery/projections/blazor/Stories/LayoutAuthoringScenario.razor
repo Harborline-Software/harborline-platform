@@ -1,0 +1,27 @@
+<section class="hl-gallery-scene">
+    <div class="hl-gallery-stage">
+        @if (UseScreen)
+        {
+            <HarborlineLayoutAuthoringScreen Value="draft" Catalogue="Catalogue" ValueChanged="Change" />
+        }
+        else
+        {
+            <HarborlineLayoutAuthoringEditor Value="draft" Catalogue="Catalogue" ValueChanged="Change" />
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback<LayoutAuthoringDraft> ValueChanged { get; set; }
+    [Parameter] public bool UseScreen { get; set; }
+
+    private static readonly LayoutAuthoringCatalogue Catalogue = new(
+        [new("layout.text", "Text")], [], PageLayouts: [new("letter", "Letter")], PageMasters: [new("letter-master", "Letter master")]);
+    private LayoutAuthoringDraft draft = LayoutAuthoringDraft.Empty with { Name = "Inspection layout" };
+
+    private Task Change(LayoutAuthoringDraft next)
+    {
+        draft = next;
+        return ValueChanged.InvokeAsync(next);
+    }
+}

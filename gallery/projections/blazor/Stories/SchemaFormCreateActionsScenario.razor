@@ -1,0 +1,40 @@
+<section class="hl-gallery-scene">
+    <header class="hl-gallery-heading">
+        <h2>Request record creation</h2>
+        <p>Search for an asset and choose Create to see the request in Actions. No record is created.</p>
+    </header>
+    <div class="hl-gallery-stage">
+        <HarborlineSchemaForm View="View" InitialValues="InitialValues" OnSubmit="IgnoreSubmit"
+                              RecordCreateCapabilities="Capabilities" OnRecordCreate="HandleRecordCreate" />
+    </div>
+</section>
+
+@code {
+    [Parameter] public EventCallback<RecordCreateRequest> OnRecordCreate { get; set; }
+
+    private async Task<RecordCreateOutcome> HandleRecordCreate(RecordCreateRequest request)
+    {
+        await OnRecordCreate.InvokeAsync(request);
+        return RecordCreateOutcome.Cancelled;
+    }
+
+    private static readonly SchemaFormView View = new()
+    {
+        FormId = "synthetic-inspection",
+        Version = "1",
+        Title = SchemaFormText.From("Synthetic inspection"),
+        Sections = [
+            new() { Id = "main", Title = SchemaFormText.From("Main"), Fields = [
+                new() { Name = "primaryAsset", Label = SchemaFormText.From("Asset"), ControlHint = "RecordPicker",
+                    PermittedValues = ["Alpha", "Alpine", "Beta"] },
+            ] },
+        ],
+    };
+
+    private static readonly Dictionary<string, object?> InitialValues = new() { ["primaryAsset"] = "Beta" };
+    private static readonly Dictionary<string, RecordCreateCapability> Capabilities =
+        new() { ["primaryAsset"] = new("facility.asset", "asset", "an asset", true) };
+
+    private static ValueTask<SchemaFormValidationResult?> IgnoreSubmit(IReadOnlyDictionary<string, object?> _) =>
+        ValueTask.FromResult<SchemaFormValidationResult?>(null);
+}

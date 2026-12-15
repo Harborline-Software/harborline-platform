@@ -8,10 +8,10 @@
       @if(ScenarioId=="search-input.content")
       {
         <div class="hl-gallery-feedback-grid">
-          <HarborlineSearchInput AccessibleLabel="Long content" Value="Awaiting third-party structural certification review" />
-          <HarborlineSearchInput AccessibleLabel="Large number" Value="1,284,905" />
-          <HarborlineSearchInput AccessibleLabel="Escaped content" Value="@("Bay 4 <grid C-7> & 8")" />
-          <HarborlineSearchInput AccessibleLabel="Unusual name" Value="Ordnance Survey — Niño Ångström" />
+          <HarborlineSearchInput ValueChanged="ValueChanged" AccessibleLabel="Long content" Value="Awaiting third-party structural certification review" />
+          <HarborlineSearchInput ValueChanged="ValueChanged" AccessibleLabel="Large number" Value="1,284,905" />
+          <HarborlineSearchInput ValueChanged="ValueChanged" AccessibleLabel="Escaped content" Value="@("Bay 4 <grid C-7> & 8")" />
+          <HarborlineSearchInput ValueChanged="ValueChanged" AccessibleLabel="Unusual name" Value="Ordnance Survey — Niño Ångström" />
         </div>
       }
       else
@@ -23,6 +23,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "search-input.defaults";
 
   private (string Title, string Description) Copy => ScenarioId switch
