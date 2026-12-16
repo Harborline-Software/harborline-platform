@@ -89,6 +89,28 @@ for (const host of ['react', 'blazor'] as const) {
     }
     await capture('closed')
     await shell.getByRole('button', { name: 'End panel', exact: true }).click()
+    // DES-0008 prototype and owner measurement: y56–99 header, 32px quiet close at x1414.
+    const heading = shell.locator('.hl-app-shell__end-dock-heading')
+    const close = shell.getByRole('button', { name: 'Close Notes', exact: true })
+    const headerBox = (await heading.boundingBox())!
+    const closeBox = (await close.boundingBox())!
+    expect(headerBox.y).toBe(56)
+    expect(headerBox.height).toBe(43)
+    expect(closeBox.width).toBe(32)
+    expect(closeBox.height).toBe(32)
+    expect(closeBox.x + closeBox.width / 2).toBe(1414)
+    await expect(heading.getByRole('heading', { name: 'Notes', exact: true })).toHaveCSS('font-weight', '500')
+    await expect(heading).toHaveCSS('border-bottom-width', '1px')
+    for (let step = 0; step < 12 && !(await close.evaluate(node => node === document.activeElement)); step++) await page.keyboard.press('Tab')
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS('outline-style', 'solid')
+    await expect(close).toHaveCSS('outline-width', '2px')
+    expect(await close.evaluate(node => { const box = node.getBoundingClientRect(); return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('button') === node })).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect(close).toHaveCount(0)
+    await page.reload()
+    await expectStoryMounted(shell.getByRole('heading', { name: 'Home', exact: true }))
+    await shell.getByRole('button', { name: 'End panel', exact: true }).click()
     await shell.getByRole('button', { name: 'Bottom panel', exact: true }).click()
     await expect(shell.getByRole('textbox', { name: 'Notes draft' })).toHaveValue('Review access')
     expect((await shell.locator('[data-pane="end-panel"]').boundingBox())!.width).toBe(480)

@@ -70,3 +70,14 @@ they do not implement the full Harness application.
 geometry suite remains pinned to pre-cutover `c124c5415` in the preserved V5 proof.
 These screenshots and focused tests do not replace full gallery/Phase4, independent
 review, the separate Layers Rail investigation, or full Harness acceptance.
+
+## End-pane header follow-up
+
+The existing V7 header now uses the owner-measured 43px strip (y56–99 at the
+comparison viewport), a 14px/500 subdued title, divider, and a quiet 32px close
+button at the end edge (center x1414). The close name, SVG, callback and heading
+semantics are retained. Home geometry tests reach Close Notes by Tab, check its
+visible 2px outline and center hit target, and activate it with Enter. Pane toggles
+use an 8px rounded pressed surface. Rail weights already match 500/600; font asset
+delivery remains separate. The V7 workspace API has no count field, so no count
+badges or fake surface picker are introduced.
