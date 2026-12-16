@@ -225,6 +225,146 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Q23: pre-main product-worker evidence only; never a release or Harness receipt.
+  t1138-worker-qualification:
+    needs: phase-4-gate
+    if: >-
+      !cancelled() && needs.phase-4-gate.result == 'success' &&
+      vars.ACTIONS_ENABLED == 'true' && github.event_name == 'pull_request' &&
+      github.event.pull_request.number == 548 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build the pinned public feed outside workers
+        env:
+          HARBORLINE_API_REPO: ${{ runner.temp }}/qualification-api
+          HARBORLINE_FEED_CACHE: ${{ runner.temp }}/qualification-feed
+        run: |
+          git clone --quiet https://github.com/Harborline-Software/harborline-api.git "$HARBORLINE_API_REPO"
+          API_REVISION="$(node --input-type=module -e 'import{readFileSync}from"node:fs";const refs=[...new Set(JSON.parse(readFileSync("tooling/appshell-feed-provenance.json")).artifacts.map(a=>a.ref))];if(refs.length!==1||!/^([0-9a-f]{40})$/.test(refs[0]))throw Error("one pinned API input required");process.stdout.write(refs[0])')"
+          git -C "$HARBORLINE_API_REPO" checkout --detach "$API_REVISION"
+          mkdir "$HARBORLINE_FEED_CACHE"
+          node tooling/resolve-appshell-feed.mjs
+      - name: Qualify actual product packages and gallery in isolated workers
+        env:
+          QUALIFICATION_HEAD: ${{ github.event.pull_request.head.sha }}
+          QUALIFICATION_BASE: ${{ github.event.pull_request.base.sha }}
+          QUALIFICATION_OUTPUT: ${{ runner.temp }}/t1138-unsigned-qualification
+          HARBORLINE_API_REPO: ${{ runner.temp }}/qualification-api
+          HARBORLINE_FEED_CACHE: ${{ runner.temp }}/qualification-feed
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict'
+          import {execFileSync} from 'node:child_process'
+          import {createHash} from 'node:crypto'
+          import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+          import {resolve} from 'node:path'
+          import {createPhase4ExecutionBoundary, assertPhase4ExecutionReceipt, measureNugetSetupInputs} from './tooling/phase4-execution-boundary.mjs'
+          import {createPhase4StepDispatcher} from './tooling/run-phase-4-gate.mjs'
+          import {galleryReconciliationFailures} from './tooling/gate-contract.mjs'
+          import {loadModuleCatalog} from './tooling/module-catalog.mjs'
+          const root = process.cwd(), output = resolve(process.env.QUALIFICATION_OUTPUT)
+          const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim()
+          const head = process.env.QUALIFICATION_HEAD, base = process.env.QUALIFICATION_BASE
+          assert.match(head, /^[0-9a-f]{40}$/); assert.match(base, /^[0-9a-f]{40}$/)
+          assert.equal(git('rev-parse', 'HEAD'), head)
+          assert.equal(git('merge-base', head, base), base)
+          assert.equal(git('status', '--porcelain'), '')
+          const testedTree = git('rev-parse', 'HEAD^{tree}')
+          const apiRevision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: process.env.HARBORLINE_API_REPO, encoding: 'utf8'}).trim()
+          const feedManifestSha256 = createHash('sha256').update(readFileSync('tooling/appshell-feed-provenance.json')).digest('hex')
+          const recipeSha256 = createHash('sha256').update(readFileSync('tooling/phase4-execution.Dockerfile')).digest('hex')
+          const modules = Object.entries(loadModuleCatalog(root).modules)
+            .filter(([id, row]) => id.startsWith('hlp.ui.') && row.presentation?.disposition === 'visual')
+            .map(([id]) => id).sort()
+          // A distinct qualification inventory. Existing required Phase 4 checks remain unchanged.
+          const plan = [
+            ['root-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], '.', false],
+            ['npm-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], 'projections/react/ui/hlp.ui.button', false],
+            ['forms-contracts-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], 'projections/typescript/contracts/hlp.contracts.forms', false],
+            ['rule-runtime-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], 'projections/typescript/foundation/hlp.foundation.rule-runtime', false],
+            ['rule-authoring-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], 'projections/typescript/foundation/hlp.foundation.rule-authoring', false],
+            ['copilot-contracts-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], 'projections/typescript/application/hlp.copilot.contracts', false],
+            ['dotnet-restore', 'dotnet', ['restore', 'Harborline.Platform.slnx', '--force', '--no-cache', '-v:minimal'], '.', false],
+            ['generation-smoke', process.execPath, ['tooling/generate-blazor-smoke.mjs', ...modules.flatMap(id => ['--module', id])], '.', true],
+            ['build', process.execPath, ['tooling/run-native.mjs', '--build'], '.', true],
+            ['package-consumers', process.execPath, ['tooling/verify-package-fixtures.mjs', '--phase-4-gate'], '.', true],
+            ['gallery-gate', process.execPath, ['tooling/run-gallery-gate.mjs', '--packages-ready'], '.', true],
+          ]
+          const required = plan.map(([id]) => id), results = [], reports = new Map(), raw = new Map()
+          mkdirSync(output)
+          const evidence = {schemaVersion: 1, kind: 't1138-unsigned-worker-qualification',
+            releaseReceipt: false, harnessQualification: false, status: 'FAIL',
+            repository: process.env.GITHUB_REPOSITORY, pullRequest: 548, head, base, testedTree,
+            runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
+            qualifiedControllerRevision: head, productionMainTrust: false, apiRevision, feedManifestSha256, required, results}
+          let worker
+          try {
+            // Candidate controller code is explicitly under qualification, not selected as trusted main.
+            worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: root,
+              revision: head, inventory: {files: [], testedTree}, env: {
+                HARBORLINE_API_REPO: process.env.HARBORLINE_API_REPO,
+                HARBORLINE_FEED_CACHE: process.env.HARBORLINE_FEED_CACHE,
+                HARBORLINE_CI_GALLERY: '1', PW_WORKERS: '2', GITHUB_ACTIONS: 'true',
+              }})
+            worker.prepareNuget()
+            const observed = {...worker, execute(options) {
+              const result = worker.execute(options)
+              writeFileSync(resolve(output, options.id + '.stdout.log'), result.stdout ?? '')
+              writeFileSync(resolve(output, options.id + '.stderr.log'), result.stderr ?? '')
+              if (['generation-smoke', 'package-consumers', 'gallery-gate'].includes(options.id) && result.status === 0)
+                raw.set(options.id, JSON.parse(result.stdout))
+              return result
+            }}
+            const run = createPhase4StepDispatcher({repositoryRoot: root, revision: null,
+              results, reports, env: {}, executionBoundary: observed,
+              failureEvidenceDirectory: resolve(output, 'failures')})
+            for (const [id, executable, args, cwd, json] of plan)
+              run(id, executable, args, resolve(root, cwd), json,
+                id === 'package-consumers' ? worker.appshellFeedEnvironment() : {})
+            assert.deepEqual(results.map(row => [row.id, row.passed, row.exitCode]), required.map(id => [id, true, 0]))
+            const execution = worker.receipt()
+            assert.equal(execution.dockerfileSha256, recipeSha256)
+            assertPhase4ExecutionReceipt(execution, {testedTree, revision: head, requiredStepIds: required,
+              nugetSetupInputs: measureNugetSetupInputs(root)})
+            const packages = raw.get('package-consumers'), gallery = raw.get('gallery-gate')
+            assert.equal(packages.status, 'PASS'); assert.equal(packages.fixtures.length, 14)
+            assert.deepEqual(galleryReconciliationFailures(gallery, raw.get('generation-smoke').scenarios), [])
+            assert.ok(gallery.counts.browserTests > 0)
+            assert.ok(Object.keys(gallery.counts.checks).length > 0)
+            assert.equal(git('rev-parse', 'HEAD'), head)
+            assert.equal(git('write-tree'), testedTree)
+            Object.assign(evidence, {status: 'PASS', execution, gallery, packageFixtureCount: packages.fixtures.length,
+              assurance: 'unsigned qualification only; outcomes are run-reported; never release or Harness proof'})
+          } catch (error) {
+            evidence.error = error.message
+            process.exitCode = 1
+          } finally {
+            worker?.close()
+            // This directory is outside every worker bind; only the controller writes the final evidence.
+            writeFileSync(resolve(output, 'unsigned-qualification.json'), JSON.stringify(evidence, null, 2) + '\n')
+          }
+          NODE
+      - name: Keep unsigned qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: t1138-unsigned-qualification-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/t1138-unsigned-qualification/
+          if-no-files-found: error
+          retention-days: 14
+
   # T-349. The browser suite, split across a MATRIX of ubuntu jobs -- one shard per job, each on its
   # own hosted runner.
   #
