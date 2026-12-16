@@ -23,7 +23,7 @@
     "projections/blazor/ui/hlp.ui.app-shell/DockDivider.razor": "ee2d8195bc68b5afaa0c5933534ebf708f6d30a3c57bd18a27ff70e36150a2b4",
     "projections/blazor/ui/hlp.ui.app-shell/DockLayout.cs": "a9d7d0fe5b14fbbeb68539812d94a6a333090dcf31fd1ef0939e99bda3ee976a",
     "projections/blazor/ui/hlp.ui.app-shell/DockState.cs": "831b5f33b3f7fbd6c90bdf0a2c3f9d6be1a077d6db56e97990d31f64817eda28",
-    "projections/blazor/ui/hlp.ui.app-shell/HarborlineAppShell.razor": "dfe56382308e24416f4ee1599f1df2697e0e13be04c3f674ed588b2dd601b28a",
+    "projections/blazor/ui/hlp.ui.app-shell/HarborlineAppShell.razor": "f44075ad7328fb601a02d37e3f5a073cf2a7ea93d1a10be780ea2b93125054b9",
     "projections/blazor/ui/hlp.ui.app-shell/HarborlineScopeSwitcher.razor": "80ba166c8afb3fef28235e97a09d43332a8c21291e583eb408b0b2da2384712c",
     "projections/blazor/ui/hlp.ui.app-shell/HarborlineShellRail.razor": "5556c18762c6f9997ba616182ea24b4ca76f7669c7a56fb517427eae6e148087",
     "projections/blazor/ui/hlp.ui.app-shell/PackNavigationMapper.cs": "7cabe53de8f4130f050d487c1b3fed3c53c7530cfb8ed6ee115c1df08072f97c",
