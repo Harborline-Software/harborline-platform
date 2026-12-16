@@ -187,7 +187,10 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         Assert.NotNull(seedSource);
         Assert.Contains("new(ReleasedNavigationIdentity, ReleasedNavigationVersion, Workshop,", seedSource, StringComparison.Ordinal);
         var seed = PlatformPackageSeed.Manifest;
-        const string revision = "2.2.0";
+        // The perturbed revision is an input, derived as the next major after the seed's own so the two can never
+        // coincide; a revision equal to the seed's would install the seed twice and prove nothing.
+        var revision = $"{int.Parse(seed.Revision.Split('.')[0], System.Globalization.CultureInfo.InvariantCulture) + 1}.0.0";
+        Assert.NotEqual(seed.Revision, revision);
         var items = seed.Items.Select(item =>
         {
             if (item.Id is not ("platform-package-ck-1" or "platform-package-ck-14")) return item;
@@ -199,6 +202,11 @@ public sealed class InstalledPlatformCatalogueSnapshotTests
         var bumped = new PlatformPackageManifest(seed.SchemaVersion, seed.PackageKey, revision, items) { CapabilityRequirements = seed.CapabilityRequirements };
         var first = await Install(seed);
         var second = await Install(bumped);
+        // The perturbation took effect: the two installs carry different package records.
+        var firstPackage = Assert.Single((await first.ReadInstalledStateAsync()).Packages);
+        var secondPackage = Assert.Single((await second.ReadInstalledStateAsync()).Packages);
+        Assert.NotEqual(firstPackage.Version, secondPackage.Version);
+        Assert.NotEqual(firstPackage.Digest, secondPackage.Digest);
         Assert.Equal("2.1.0", Assert.Single(first.SnapshotDefinitions(), tuple => tuple.Id == PlatformPackageSeed.ReleasedNavigationIdentity).Version);
         Assert.Equal("2.1.0", Assert.Single(second.SnapshotDefinitions(), tuple => tuple.Id == PlatformPackageSeed.ReleasedNavigationIdentity).Version);
         Assert.Equal(first.SnapshotId(), second.SnapshotId());
