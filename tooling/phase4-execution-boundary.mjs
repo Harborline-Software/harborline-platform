@@ -263,7 +263,7 @@ export function preparePhase4AppshellFeed({sourceRoot, env = process.env, platfo
     const actual = sha256(bytes)
     if (actual !== artifact.sha256) refuse(`${artifact.id} SHA-256 mismatch: ${file}; expected ${artifact.sha256}, actual ${actual}`)
     hostEnvironment[artifact.env] = file
-    workerEnvironment[artifact.env] = '/home/worker/.harborline/feed-cache/' + name
+    workerEnvironment[artifact.env] = '/previous/home/.harborline/feed-cache/' + name
     return {name, bytes}
   })
   return {hostEnvironment, workerEnvironment, stage: directory => {
@@ -487,6 +487,104 @@ export function galleryWorkerArguments(args, reports) {
   })
 }
 
+const installOutputs = {
+  'root-clean-install': 'node_modules',
+  'npm-clean-install': 'projections/react/ui/hlp.ui.button/node_modules',
+  'forms-contracts-clean-install': 'projections/typescript/contracts/hlp.contracts.forms/node_modules',
+  'rule-runtime-clean-install': 'projections/typescript/foundation/hlp.foundation.rule-runtime/node_modules',
+  'rule-authoring-clean-install': 'projections/typescript/foundation/hlp.foundation.rule-authoring/node_modules',
+  'copilot-contracts-clean-install': 'projections/typescript/application/hlp.copilot.contracts/node_modules',
+}
+
+// Ownership is selected by the checked step, never by its command or requested environment.
+export function phase4StepOwnsOutput(id, path, declarations = new Set()) {
+  const installed = installOutputs[id]
+  if (installed && (path === installed || path.startsWith(installed + '/'))) return true
+  if (path === 'home/.nuget/packages')
+    return ['nuget-setup', 'dotnet-restore', 'ui-shared-conformance', 'package-consumers'].includes(id)
+  if (/(?:^|\/)node_modules(?:\/|$)/.test(path)) {
+    if (id === 'package-consumers' && path.startsWith(installOutputs['copilot-contracts-clean-install'])) return true
+    if (id === 'gallery-gate' && path.startsWith('gallery/')) return true
+    return false
+  }
+  if (path === 'artifacts/packages') return id === 'package-consumers'
+  if (path === 'artifacts/quality/coverage') return id === 'native-tests'
+  if (path === 'artifacts/gallery-screenshots' || path === '.packages' || path.startsWith('gallery/'))
+    return id === 'gallery-gate'
+  if (path === '.claude/gate-evidence') return id === 'ui-shared-conformance'
+  if (/(?:^|\/)obj$/.test(path)) return ['dotnet-restore', 'build', 'native-tests', 'ui-shared-conformance', 'package-consumers'].includes(id)
+  if (/(?:^|\/)bin$/.test(path)) return ['build', 'native-tests', 'ui-shared-conformance', 'package-consumers'].includes(id)
+  if (/(?:^|\/)TestResults$/.test(path)) return ['native-tests', 'perf-budgets', 'ui-shared-conformance'].includes(id)
+  // Remaining paths are measured TypeScript/React declaration outputs from the producer census.
+  return declarations.has(path) && ['build', 'ui-shared-conformance', 'package-consumers'].includes(id)
+}
+
+// Follow supported test scripts without executing them; caches belong only to the step using that config.
+export function phase4ViteOutputs(root, files) {
+  const measured = new Set(files), outputs = new Map()
+  const add = (path, id) => {
+    if (!inside(root, resolve(root, path)) || measured.has(path)
+      || files.some(file => file.startsWith(path + '/')))
+      throw new Error('Vite derived output overlaps measured inputs')
+    if (!outputs.has(path)) outputs.set(path, new Set())
+    outputs.get(path).add(id)
+  }
+  const packageAt = path => measured.has(path + '/package.json')
+    ? JSON.parse(regularTreeFile(root, path + '/package.json')) : null
+  const ui = 'projections/react/ui/hlp.ui.button'
+  const uiPackage = packageAt(ui)
+  function command(id, text, cwd, scripts, active = new Set()) {
+    for (const part of text.split('&&')) {
+      const script = part.trim().match(/^npm run ([\w:-]+)$/)?.[1]
+      if (script) {
+        if (active.has(script) || typeof scripts[script] !== 'string') throw new Error('unsupported Vite script closure')
+        command(id, scripts[script], cwd, scripts, new Set([...active, script]))
+      } else if (/^\s*vitest run(?:\s|$)/.test(part)) {
+        const loader = part.match(/--configLoader\s+([^\s]+)/)?.[1]
+        if (loader && !['bundle', 'runner'].includes(loader)) throw new Error('unsupported Vite config loader')
+        const config = part.match(/--config\s+([^\s]+)/)?.[1]
+        const configPath = relative(root, resolve(root, cwd, config ?? 'vitest.config.ts')).split(sep).join('/')
+        const configText = measured.has(configPath) ? regularTreeFile(root, configPath).toString('utf8') : ''
+        if (config && !measured.has(configPath)) throw new Error('Vite config is not a measured input')
+        const testRoot = relative(root, resolve(root, cwd, part.match(/--root\s+([^\s]+)/)?.[1] ?? '.')).split(sep).join('/')
+        let packageRoot = testRoot
+        while (packageRoot && !measured.has(packageRoot + '/package.json')) {
+          const parent = dirname(packageRoot)
+          packageRoot = parent === '.' ? '' : parent
+        }
+        if (/\bcacheDir\s*:/.test(configText)) {
+          if (!/cacheDir\s*:\s*resolve\(import\.meta\.dirname,\s*['"]\.vite['"]\)/.test(configText))
+            throw new Error('unsupported Vite cache location')
+          add(dirname(configPath) + '/.vite', id)
+        } else add((packageRoot ? packageRoot + '/' : '') + 'node_modules/.vite', id)
+        // The output census already creates config-local node_modules. Keep that supported location.
+        if (configText && loader !== 'runner')
+          add(dirname(configPath) + '/node_modules/.vite-temp', id)
+      }
+    }
+  }
+  if (uiPackage) {
+    command('native-tests', uiPackage.scripts['test:native'], ui, uiPackage.scripts)
+    for (const file of files.filter(file => /^catalog\/modules\/hlp\.ui\.[^/]+\.json$/.test(file))) {
+      const record = JSON.parse(regularTreeFile(root, file))
+      if (!Object.values(record.module?.projections ?? {}).some(projection => projection.conformanceRunner)) continue
+      const slug = record.moduleId.slice('hlp.ui.'.length)
+      const script = slug === 'button' ? 'test:conformance' : 'test:' + slug
+      if (typeof uiPackage.scripts[script] !== 'string') throw new Error('shared Vite script is not supported')
+      command('ui-shared-conformance', uiPackage.scripts[script], ui, uiPackage.scripts)
+    }
+    for (const slug of ['data-grid', 'app-shell', 'app-layout', 'scheduler', 'schema-form'])
+      command('perf-budgets', `vitest run --config ../hlp.ui.${slug}/vitest.config.ts --root ../hlp.ui.${slug}`, ui, {})
+  }
+  if (measured.has('tests/blazor-browser/vitest.config.ts'))
+    command('native-tests', 'vitest run --config vitest.config.ts', 'tests/blazor-browser', {})
+  for (const slug of ['rule-runtime', 'rule-authoring']) {
+    const path = 'projections/typescript/foundation/hlp.foundation.' + slug, pkg = packageAt(path)
+    if (pkg) command('native-tests', pkg.scripts.test, path, pkg.scripts)
+  }
+  return [...outputs].map(([path, steps]) => ({path, steps: [...steps].sort()})).sort((a, b) => a.path.localeCompare(b.path))
+}
+
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
   // Snapshot checked host bytes before image preparation or any worker can start.
   const appshellFeed = preparePhase4AppshellFeed({sourceRoot, env})
@@ -501,34 +599,67 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     const view = resolve(scratch, 'inputs')
     inputView(repositoryRoot, view, files)
     const objects = resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'objects'))
-    const outputs = new Set(['node_modules', 'artifacts', '.packages', 'gallery/blueprint/generated',
+    const declarations = new Set()
+    const viteOutputs = phase4ViteOutputs(view, files)
+    const viteResources = viteOutputs.map(cache => {
+      const parent = dirname(cache.path)
+      // A config-only node_modules contains no installed dependencies; own that empty output directly.
+      const path = cache.path.endsWith('/.vite-temp') && !files.includes(dirname(parent) + '/package.json')
+        ? parent : cache.path
+      return {...cache, path}
+    })
+    const outputs = new Set(['node_modules', 'artifacts/packages', 'artifacts/quality/coverage',
+      'artifacts/gallery-screenshots', '.packages', 'gallery/blueprint/generated',
       'gallery/tests/test-results', 'gallery/tests/playwright-report', '.claude/gate-evidence'])
     for (const file of files) {
       const parent = dirname(file)
       if (file.endsWith('.csproj')) for (const leaf of ['bin', 'obj', 'TestResults']) outputs.add(`${parent}/${leaf}`)
       if (/\/package.json$/.test(file) && !file.startsWith('tests/package-consumers/')) outputs.add(`${parent}/node_modules`)
       if (/(?:^|\/)vitest.config\.[^/]+$/.test(file)) {
-        outputs.add(`${parent}/.vite`); outputs.add(`${parent}/node_modules`)
+        outputs.add(`${parent}/node_modules`)
       }
       if (/(?:^|\/)tsconfig(?:\.[\w-]+)?\.json$/.test(file)) {
         const out = regularFile(resolve(view, file)).toString('utf8').match(/"outDir"\s*:\s*"([^"]+)"/)?.[1]
-        if (out) outputs.add(relative(view, resolve(view, parent, out)).split(sep).join('/'))
+        if (out) {
+          const path = relative(view, resolve(view, parent, out)).split(sep).join('/')
+          outputs.add(path); declarations.add(path)
+        }
       }
     }
     const reactProducer = 'projections/react/ui/hlp.ui.button/scripts/build.mjs'
     if (files.includes(reactProducer)) {
       for (const moduleId of parseReactAggregateContributions(regularTreeFile(view, reactProducer).toString('utf8'))) {
         if (!/^hlp\.ui\.[a-z0-9-]+$/.test(moduleId)) throw new Error('unsupported React producer output module')
-        outputs.add(`projections/react/ui/${moduleId}/dist`)
+        const path = `projections/react/ui/${moduleId}/dist`
+        outputs.add(path); declarations.add(path)
       }
     }
     outputs.add('gallery/projections/react/dist')
+    for (const {path} of viteOutputs) outputs.add(path)
     const paths = [...outputs].sort().filter((path, _, all) => !all.some(other => other !== path && path.startsWith(other + '/')))
     for (const path of paths) {
       if (!inside(view, resolve(view, path)) || files.some(file => file === path || file.startsWith(path + '/')))
         throw new Error(`worker output overlaps a measured input: ${path}`)
       mkdirSync(resolve(view, path), {recursive: true})
     }
+    const prerequisites = resolve(scratch, 'prerequisites')
+    mkdirSync(prerequisites)
+    const feedDirectory = resolve(prerequisites, 'feed')
+    appshellFeed.stage(feedDirectory)
+    const feedSeal = sealPhase4Output(feedDirectory)
+    const resources = [
+      ...paths.filter(path => !viteResources.some(cache => cache.path === path)).map(path => ({key: 'tree/' + path, path, target: '/workspace/' + path,
+        initial: resolve(view, path), ...(path === '.packages'
+          || path.startsWith('gallery/') && path.endsWith('/node_modules') ? {readers: []} : {})})),
+      ...viteResources.map(({path, steps}) => ({key: 'tree/' + path, path, steps, fresh: true,
+        target: '/workspace/' + path, initial: resolve(prerequisites, 'empty', path)})),
+      {key: 'home/.nuget/packages', path: 'home/.nuget/packages', target: '/home/worker/.nuget/packages',
+        initial: resolve(prerequisites, 'home/.nuget/packages'),
+        readers: ['dependency-ledger', 'build', 'native-tests', 'perf-budgets']},
+    ]
+    for (const resource of resources) mkdirSync(resource.initial, {recursive: true})
+    for (const {path} of viteOutputs) mkdirSync(resolve(view, path), {recursive: true})
+    const owners = new Map()
     const steps = []
     const mapPath = value => typeof value === 'string' && inside(repositoryRoot, value)
       ? '/workspace/' + relative(repositoryRoot, value).split(sep).join('/')
@@ -587,20 +718,35 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
           throw new Error('package-consumer scratch is selected only by the boundary')
         if (state && sealPhase4Output(state.directory).sha256 !== state.seal.sha256)
           throw new Error('sealed predecessor output changed')
+        if (sealPhase4Output(feedDirectory).sha256 !== feedSeal.sha256)
+          throw new Error('sealed pinned feed changed')
         if (nugetSetup && steps.length === 0) {
           nugetSetup.successorInputSha256 = state.seal.sha256
           nugetSetup.consumedBy = id
         }
         const directory = resolve(scratch, `output-${steps.length}-${id}`)
-        if (state) cpSync(state.directory, directory, {recursive: true, mode: constants.COPYFILE_FICLONE,
-          verbatimSymlinks: true, filter: file => {
-            const path = relative(state.directory, file)
-            return path !== 'reports' && !path.startsWith('reports' + sep)
-          }})
-        else mkdirSync(directory)
+        mkdirSync(directory)
         ownedOutputDirectory(directory, resolve(directory, 'home'), true)
-        if (!state) appshellFeed.stage(directory)
-        for (const path of paths) ownedOutputDirectory(directory, resolve(directory, 'tree', path), true)
+        // Only authorized successors receive a writable copy. All other reads stay with the last owner.
+        const mergingGallery = id === 'gallery-gate' && args.some(arg => arg.startsWith('--merge='))
+        const owns = resource => !mergingGallery && (resource.steps ? resource.steps.includes(id)
+          : phase4StepOwnsOutput(id, resource.path, declarations))
+        const visible = resources.filter(resource => resource.steps ? owns(resource)
+          : !resource.readers || owns(resource) || resource.readers.includes(id))
+        const writable = visible.filter(owns)
+        for (const owner of new Set(owners.values()))
+          if (sealPhase4Output(owner.directory).sha256 !== owner.seal.sha256)
+            throw new Error('sealed dependency owner output changed')
+        for (const resource of writable) {
+          const destination = resolve(directory, resource.key), owner = !resource.fresh && owners.get(resource.key)
+          ownedOutputDirectory(directory, dirname(destination), true)
+          if (owner) {
+            ownedOutputDirectory(owner.directory, resolve(owner.directory, resource.key))
+            rmSync(destination, {recursive: true, force: true})
+            cpSync(resolve(owner.directory, resource.key), destination,
+              {recursive: true, mode: constants.COPYFILE_FICLONE, verbatimSymlinks: true})
+          } else ownedOutputDirectory(directory, destination, true)
+        }
         mkdirSync(resolve(directory, 'reports'), {recursive: true})
         let command = [executable === process.execPath ? 'node' : basename(executable) === 'dotnet' ? 'dotnet' : executable,
           ...(id === 'gallery-gate' ? galleryWorkerArguments(args, shardReports) : args).map(mapPath)]
@@ -611,9 +757,14 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         }
         const mounts = [{source: objects, target: '/git-objects', readOnly: true},
           {source: resolve(directory, 'home'), target: '/home/worker', readOnly: false},
-          ...paths.map(path => ({source: resolve(directory, 'tree', path), target: '/workspace/' + path, readOnly: false})),
+          ...visible.filter(resource => !(owns(resource) && resource.target.startsWith('/home/worker/'))
+            && !writable.some(parent => parent !== resource
+            && resource.target.startsWith(parent.target + '/'))).map(resource => ({
+              source: owns(resource) ? resolve(directory, resource.key)
+                : owners.has(resource.key) ? resolve(owners.get(resource.key).directory, resource.key) : resource.initial,
+              target: resource.target, readOnly: !owns(resource)})),
           ...external,
-          ...(state ? [{source: state.directory, target: '/previous', readOnly: true}] : []),
+          ...(id === 'package-consumers' ? [{source: feedDirectory, target: '/previous', readOnly: true}] : []),
           ...(model ? [{source: model.file, target: '/sealed/ui-gate-model.json', readOnly: true}] : [])]
         const consumerScratch = id === 'package-consumers' ? resolve(directory, 'package-consumer-scratch') : null
         if (consumerScratch) mkdirSync(consumerScratch)
@@ -626,7 +777,13 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
           if (consumerScratch) rmSync(consumerScratch, {recursive: true, force: true})
         }
         if (result.status !== 0) { failed = true; return result }
+        // Installed dependencies retain empty mount points, never a later test's writable cache.
+        for (const resource of writable.filter(resource => /(?:^|\/)node_modules$/.test(resource.path)))
+          for (const cache of viteOutputs.filter(cache => cache.path.startsWith(resource.path + '/')))
+            ownedOutputDirectory(directory, resolve(directory, 'tree', cache.path), true)
         const seal = sealPhase4Output(directory)
+        const owner = {directory, seal}
+        for (const resource of writable.filter(resource => !resource.fresh)) owners.set(resource.key, owner)
         if (id === 'ui-gate-model') {
           const file = resolve(directory, 'reports/ui-gate-model.json'), bytes = regularTreeFile(directory, 'reports/ui-gate-model.json')
           if (JSON.stringify(JSON.parse(bytes)) !== JSON.stringify(JSON.parse(result.stdout)))

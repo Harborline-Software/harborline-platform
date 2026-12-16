@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {execFileSync, spawn, spawnSync} from 'node:child_process'
-import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, readdirSync, symlinkSync} from 'node:fs'
+import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, lstatSync, readdirSync, realpathSync, linkSync, symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {resolve, dirname} from 'node:path'
+import {resolve, dirname, isAbsolute, sep} from 'node:path'
+import {runInNewContext} from 'node:vm'
 import {createHash} from 'node:crypto'
 
 const source = resolve(import.meta.dirname, '../..')
@@ -49,7 +50,7 @@ test('appshell feed: a pinned cache hit is verified by the controller and no bui
   feed.stage(output)
   for (const [, env, bytes, pin] of feedFixturePins) {
     assert.equal(feed.hostEnvironment[env], resolve(f.cache, pin + '.tgz'))
-    assert.equal(feed.workerEnvironment[env], '/home/worker/.harborline/feed-cache/' + pin + '.tgz')
+    assert.equal(feed.workerEnvironment[env], '/previous/home/.harborline/feed-cache/' + pin + '.tgz')
     assert.equal(readFileSync(resolve(output, 'home/.harborline/feed-cache', pin + '.tgz'), 'utf8'), bytes)
   }
   assert.deepEqual(Object.keys(feed.workerEnvironment).sort(),
@@ -292,10 +293,6 @@ import {readFileSync,writeFileSync,statSync,readdirSync} from 'node:fs';
 const flag=prefix=>process.argv.find(value=>value.startsWith(prefix))?.slice(prefix.length);
 const rows=readUiGateModelInput({repositoryRoot:'/workspace',file:flag('--ui-gate-model-report='),sha256:flag('--ui-gate-model-sha256=')});
 if(rows['hlp.ui.fixture'].terminal!==true)throw Error('fresh model was not consumed');
-const before=statSync('/workspace/dist').ino;
-writeFileSync('/workspace/dist/stale.txt','ordinary stale output');
-emptyDerivedDirectory('/workspace/dist');
-if(statSync('/workspace/dist').ino!==before||readdirSync('/workspace/dist').length)throw Error('output root cleanup differs');
 process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
   git(root, 'add', '.')
   git(root, '-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -318,10 +315,10 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
   assert.equal(setup.initiallyEmpty, true)
   assert.equal(worker.receipt().steps.length, 0)
   assert.throws(() => worker.prepareNuget(), /fresh invocation/)
-  run('fixture-producer', process.execPath, ['-e',
-    "if(require('child_process').execFileSync('git',['ls-files','--error-unmatch','input.txt'],{encoding:'utf8'}).trim()!=='input.txt')throw Error('measured Git input differs');if(process.env.PNPM_CONFIG_STORE_DIR!=='/home/worker/.local/share/pnpm/store')throw Error('pnpm store is not in owned output');if(process.env.HARBORLINE_CI_GALLERY!=='1'||process.env.HARBORLINE_SHARED_SCHEDULE!=='exclusive-tail'||process.env.HARBORLINE_GATE_COVERAGE!=='1')throw Error('configuration differs');require('fs').writeFileSync('/outputs/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
+  run('build', process.execPath, ['-e',
+    "if(require('child_process').execFileSync('git',['ls-files','--error-unmatch','input.txt'],{encoding:'utf8'}).trim()!=='input.txt')throw Error('measured Git input differs');if(process.env.PNPM_CONFIG_STORE_DIR!=='/home/worker/.local/share/pnpm/store')throw Error('pnpm store is not in owned output');if(process.env.HARBORLINE_CI_GALLERY!=='1'||process.env.HARBORLINE_SHARED_SCHEDULE!=='exclusive-tail'||process.env.HARBORLINE_GATE_COVERAGE!=='1')throw Error('configuration differs');require('fs').writeFileSync('/workspace/dist/value.txt','output A\\n');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   run('fixture-consumer', process.execPath, ['-e',
-    "const f=require('fs');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');if(f.readFileSync('/previous/value.txt','utf8')!=='output A\\n')throw Error('predecessor changed');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
+    "const f=require('fs');if(f.readFileSync('/workspace/dist/value.txt','utf8')!=='output A\\n')throw Error('predecessor differs');f.writeFileSync('/outputs/value.txt','output B\\n');if(f.readFileSync('/workspace/dist/value.txt','utf8')!=='output A\\n')throw Error('predecessor changed');process.stdout.write('{\"schemaVersion\":1,\"status\":\"PASS\"}')"], root, true)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'fixture input A\n')
   run('tooling-selftests', process.execPath, ['fixture-tooling.mjs'], root, true)
   assert.equal(reports.get('tooling-selftests').counts.tests, 2)
@@ -332,18 +329,18 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
   assert.equal(JSON.parse(readFileSync(resolve(root, 'docs/evidence/gate-model/ui-gate-model.json'), 'utf8'))
     .modules[0].terminal, false)
   assert.deepEqual(results.map(result => [result.id, result.passed]), [
-    ['fixture-producer', true], ['fixture-consumer', true], ['tooling-selftests', true],
+    ['build', true], ['fixture-consumer', true], ['tooling-selftests', true],
     ['ui-gate-model', true], ['catalog-final', true]])
   const receipt = worker.receipt()
   assert.notEqual(receipt.steps[0].outputSha256, receipt.steps[1].outputSha256)
   const expected = {testedTree, revision,
-    requiredStepIds: ['fixture-producer', 'fixture-consumer', 'tooling-selftests', 'ui-gate-model', 'catalog-final'],
+    requiredStepIds: ['build', 'fixture-consumer', 'tooling-selftests', 'ui-gate-model', 'catalog-final'],
     nugetSetupInputs: {'Directory.Packages.props': digest(centralPins),
       'NuGet.Config': digest('<configuration><packageSources><clear /></packageSources></configuration>\n'),
       'global.json': digest('{"sdk":{"version":"11.0.100"}}\n')}}
   assert.doesNotThrow(() => assertPhase4ExecutionReceipt(receipt, expected))
   assert.equal(receipt.nugetSetup.outputSha256, receipt.nugetSetup.successorInputSha256)
-  assert.equal(receipt.nugetSetup.consumedBy, 'fixture-producer')
+  assert.equal(receipt.nugetSetup.consumedBy, 'build')
   for (const change of [{completed: false}, {initiallyEmpty: false}, {image: 'sha256:' + '0'.repeat(64)},
     {testedTree: '0'.repeat(40)}, {sourceRevision: '0'.repeat(40)}, {command: []},
     {outputSha256: '0'.repeat(64)}, {successorInputSha256: '0'.repeat(64)}, {inputs: {}}])
@@ -377,11 +374,11 @@ emptyDerivedDirectory(out);writeFileSync(out+'/index.d.ts','export declare const
     inventory: {files: [], testedTree: git('write-tree')}, env: feedCacheEnvironment()})
   t.after(() => worker.close())
   worker.prepareNuget()
-  const produced = worker.execute({id: 'fixture-react-producer', executable: process.execPath,
+  const produced = worker.execute({id: 'build', executable: process.execPath,
     args: ['fixture-produce.mjs', '--outDir', resolve(root, 'projections/react/ui/hlp.ui.accordion/dist')]})
   assert.equal(produced.status, 0, produced.stdout + produced.stderr)
   const consumed = worker.execute({id: 'fixture-react-reader', executable: process.execPath, args: ['-e',
-    "const f=require('fs');if(f.readFileSync('/previous/tree/projections/react/ui/hlp.ui.accordion/dist/index.d.ts','utf8')!=='export declare const value = 42;\\n')throw Error('declaration differs');if(f.readFileSync('/workspace/projections/react/ui/hlp.ui.accordion/src/index.ts','utf8')!=='export const value = 42;\\n')throw Error('source differs');process.stdout.write('sealed declaration verified\\n')"]})
+    "const f=require('fs');if(f.readFileSync('/workspace/projections/react/ui/hlp.ui.accordion/dist/index.d.ts','utf8')!=='export declare const value = 42;\\n')throw Error('declaration differs');if(f.readFileSync('/workspace/projections/react/ui/hlp.ui.accordion/src/index.ts','utf8')!=='export const value = 42;\\n')throw Error('source differs');process.stdout.write('sealed declaration verified\\n')"]})
   assert.equal(consumed.status, 0, consumed.stdout + consumed.stderr)
   assert.equal(consumed.stdout, 'sealed declaration verified\n')
   assert.equal(readFileSync(input, 'utf8'), 'export const value = 42;\n')
@@ -390,7 +387,7 @@ emptyDerivedDirectory(out);writeFileSync(out+'/index.d.ts','export declare const
 })
 
 
-async function consumerScratchWorker(t) {
+async function consumerScratchWorker(t, extraFiles = {}) {
   const {createPhase4ExecutionBoundary} = await import('../phase4-execution-boundary.mjs')
   const root = fixture(t)
   const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim()
@@ -401,6 +398,7 @@ async function consumerScratchWorker(t) {
   put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
   for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs', 'resolve-command.mjs'])
     put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
+  for (const [name, bytes] of Object.entries(extraFiles)) put(root, name, bytes)
   git('add', '.')
   git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixed consumer source')
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
@@ -733,4 +731,351 @@ test('API materialization pins ordinary Git blobs and leaves the source index un
   assert.equal(git('rev-parse', 'HEAD'), revision)
   assert.throws(() => materializePhase4ApiInput(root, fixture(t), 'main'), /exact available commit/)
   assert.throws(() => materializePhase4ApiInput(root, fixture(t), '0'.repeat(40)))
+})
+
+// Oracle: explicit per-step locations from the canonical install/build callers and T-1138 ownership.
+function viteOwnershipFixture(t) {
+  const root = fixture(t), files = []
+  const add = (path, value) => {put(root, path, typeof value === 'string' ? value : JSON.stringify(value)); files.push(path)}
+  add('package.json', {type: 'module'})
+  const ui = 'projections/react/ui/hlp.ui.button'
+  add(ui + '/package.json', {type: 'module', scripts: {
+    'test:native': 'vitest run && npm run test:app-shell && npm run test:view-runtime',
+    'test:conformance': 'vitest run',
+    'test:app-shell': 'vitest run --config ../hlp.ui.app-shell/vitest.config.ts --root ../hlp.ui.app-shell',
+    'test:view-runtime': 'vitest run --configLoader runner --config ../hlp.ui.view-runtime/vitest.config.ts --root ../hlp.ui.view-runtime',
+  }})
+  for (const slug of ['button', 'app-shell', 'view-runtime', 'app-layout', 'data-grid', 'scheduler', 'schema-form']) {
+    add(`projections/react/ui/hlp.ui.${slug}/vitest.config.ts`, ['app-shell', 'app-layout'].includes(slug)
+      ? "export default {cacheDir:resolve(import.meta.dirname,'.vite')}" : 'export default {}')
+  }
+  for (const slug of ['button', 'app-shell', 'view-runtime'])
+    add(`catalog/modules/hlp.ui.${slug}.json`, {moduleId: 'hlp.ui.' + slug,
+      module: {projections: {react: {conformanceRunner: 'fixed-runner.mjs'}}}})
+  for (const slug of ['rule-runtime', 'rule-authoring'])
+    add(`projections/typescript/foundation/hlp.foundation.${slug}/package.json`, {scripts: {test: 'vitest run'}})
+  add('projections/typescript/foundation/hlp.foundation.rule-authoring/vitest.config.ts', 'export default {}')
+  add('tests/blazor-browser/vitest.config.ts', 'export default {}')
+  return {root, files}
+}
+
+test('Q29: supported script and config consumers select only their literal Vite cache locations', async t => {
+  const {phase4ViteOutputs} = await import('../phase4-execution-boundary.mjs')
+  const {root, files} = viteOwnershipFixture(t)
+  const actual = Object.fromEntries(phase4ViteOutputs(root, files).map(row => [row.path, row.steps]))
+  const native = ['native-tests'], both = ['native-tests', 'ui-shared-conformance']
+  const all = ['native-tests', 'perf-budgets', 'ui-shared-conformance'], perf = ['perf-budgets']
+  assert.deepEqual(actual, {
+    'node_modules/.vite': all,
+    'projections/react/ui/hlp.ui.app-layout/.vite': perf,
+    'projections/react/ui/hlp.ui.app-layout/node_modules/.vite-temp': perf,
+    'projections/react/ui/hlp.ui.app-shell/.vite': all,
+    'projections/react/ui/hlp.ui.app-shell/node_modules/.vite-temp': all,
+    'projections/react/ui/hlp.ui.button/node_modules/.vite': both,
+    'projections/react/ui/hlp.ui.button/node_modules/.vite-temp': both,
+    'projections/react/ui/hlp.ui.data-grid/node_modules/.vite-temp': perf,
+    'projections/react/ui/hlp.ui.scheduler/node_modules/.vite-temp': perf,
+    'projections/react/ui/hlp.ui.schema-form/node_modules/.vite-temp': perf,
+    'projections/typescript/foundation/hlp.foundation.rule-authoring/node_modules/.vite': native,
+    'projections/typescript/foundation/hlp.foundation.rule-authoring/node_modules/.vite-temp': native,
+    'projections/typescript/foundation/hlp.foundation.rule-runtime/node_modules/.vite': native,
+    'tests/blazor-browser/node_modules/.vite-temp': native,
+  })
+  put(root, 'projections/react/ui/hlp.ui.app-shell/vitest.config.ts', "export default {cacheDir: 'unverified-output'}")
+  assert.throws(() => phase4ViteOutputs(root, files), /unsupported Vite cache location/)
+})
+
+test('per-step output ownership never grants installed dependencies to unrelated steps', async () => {
+  const {phase4StepOwnsOutput: owns} = await import('../phase4-execution-boundary.mjs')
+  for (const id of ['dotnet-restore', 'build', 'tooling-selftests', 'native-tests', 'package-consumers', 'gallery-gate'])
+    assert.equal(owns(id, 'node_modules'), false, id)
+  assert.equal(owns('root-clean-install', 'node_modules'), true)
+  assert.equal(owns('npm-clean-install', 'projections/react/ui/hlp.ui.button/node_modules'), true)
+  assert.equal(owns('dotnet-restore', 'projections/fixture/obj'), true)
+  assert.equal(owns('dotnet-restore', 'projections/fixture/bin'), false)
+  assert.equal(owns('build', 'home/.nuget/packages'), false)
+  assert.equal(owns('dotnet-restore', 'home/.nuget/packages'), true)
+  assert.equal(owns('dotnet-restore', 'home/.local/share/pnpm/store'), false)
+  assert.equal(owns('native-tests', 'node_modules/.vite'), false)
+  assert.equal(owns('native-tests', 'node_modules/.vite-temp'), false)
+  assert.equal(owns('ui-shared-conformance', 'home/.nuget/packages'), true)
+  assert.equal(owns('package-consumers', 'home/.nuget/packages'), true)
+  assert.equal(owns('package-consumers', 'artifacts/packages'), true)
+  assert.equal(owns('gallery-gate', 'artifacts/packages'), false)
+  assert.equal(owns('catalog-final', 'dist', new Set(['dist'])), false)
+  assert.equal(owns('build', 'dist', new Set(['dist'])), true)
+  assert.equal(owns('build', 'unregistered-output'), false)
+})
+
+if (process.argv.includes('--output-ownership-conformance')) test('per-step output ownership keeps dependencies with their producer across ordinary workers', async t => {
+  const {createPhase4ExecutionBoundary} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t)
+  const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim()
+  put(root, 'Directory.Packages.props', '<Project />\n')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
+  put(root, 'projections/fixture/Fixture.csproj', '<Project />\n')
+  git('init', '-b', 'main'); git('add', '.')
+  git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-m', 'ordinary output ownership fixture')
+  const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
+    revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim(),
+    inventory: {files: [], testedTree: git('write-tree')}, env: feedCacheEnvironment()})
+  t.after(() => worker.close())
+  worker.prepareNuget()
+  const run = (id, body) => {
+    const result = worker.execute({id, executable: process.execPath, args: ['-e', `
+      const f=require('fs'),a=require('assert/strict');
+      const flags=path=>f.readFileSync('/proc/self/mountinfo','utf8').split('\\n').find(line=>line.split(' ')[4]===path)?.split(' ')[5].split(',');
+      ${body}`]})
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.error, undefined)
+    return result
+  }
+  run('root-clean-install', `
+    a.ok(flags('/workspace/node_modules').includes('rw'));
+    f.writeFileSync('/workspace/node_modules/ordinary-dependency.txt','installed dependency A');
+    f.mkdirSync('/home/worker/.local/share/pnpm/store',{recursive:true});
+    f.writeFileSync('/home/worker/.local/share/pnpm/store/ordinary-store.txt','package store A');`)
+  const restored = run('dotnet-restore', `
+    a.ok(flags('/workspace/node_modules').includes('ro'));
+    a.equal(flags('/home/worker/.local/share/pnpm/store'),undefined);
+    a.equal(f.existsSync('/home/worker/.local/share/pnpm/store/ordinary-store.txt'),false);
+    a.equal(f.existsSync('/previous'),false);
+    a.equal(f.readFileSync('/workspace/node_modules/ordinary-dependency.txt','utf8'),'installed dependency A');
+    a.equal(f.existsSync('/outputs/tree/node_modules/ordinary-dependency.txt'),false);
+    a.ok(flags('/workspace/projections/fixture/obj').includes('rw'));
+    f.writeFileSync('/workspace/projections/fixture/obj/ordinary-restore.txt','restore output A');
+    f.writeFileSync('/home/worker/.nuget/packages/ordinary-restored.txt','restored cache A');`)
+  assert.equal(existsSync(resolve(restored.outputRoot, 'tree/node_modules/ordinary-dependency.txt')), false)
+  run('ui-spec-authority', "f.writeFileSync('/outputs/ordinary-step.txt','separate step output A');")
+  const consumed = run('tooling-selftests', `
+    a.ok(flags('/workspace/node_modules').includes('ro'));
+    a.ok(flags('/workspace/projections/fixture/obj').includes('ro'));
+    a.equal(flags('/home/worker/.nuget/packages'),undefined);
+    a.equal(f.readFileSync('/workspace/node_modules/ordinary-dependency.txt','utf8'),'installed dependency A');
+    a.equal(f.existsSync('/home/worker/.local/share/pnpm/store/ordinary-store.txt'),false);
+    a.equal(f.readFileSync('/workspace/projections/fixture/obj/ordinary-restore.txt','utf8'),'restore output A');
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary-restored.txt'),false);
+    a.equal(f.existsSync('/previous'),false);
+    a.equal(f.existsSync('/home/worker/.harborline/feed-cache'),false);
+    a.equal(f.existsSync('/outputs/tree/node_modules/ordinary-dependency.txt'),false);`)
+  assert.equal(existsSync(resolve(consumed.outputRoot, 'tree/projections/fixture/obj/ordinary-restore.txt')), false)
+  run('native-tests', `
+    a.ok(flags('/workspace/node_modules').includes('ro'));
+    a.ok(flags('/home/worker/.nuget/packages').includes('ro'));
+    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary-restored.txt','utf8'),'restored cache A');
+    a.equal(f.readFileSync('/workspace/node_modules/ordinary-dependency.txt','utf8'),'installed dependency A');
+    a.throws(()=>f.writeFileSync('/workspace/node_modules/ordinary-new-file.txt','test output A'),{code:'EROFS'});`)
+  t.diagnostic(JSON.stringify({kind: 'benign-per-step-output-ownership', ...worker.receipt()}))
+})
+
+if (process.argv.includes('--q29-cache-conformance')) test('Q29: ordinary workers receive only owned caches and selected immutable handoffs without aliases', async t => {
+  const layout = viteOwnershipFixture(t)
+  const extra = Object.fromEntries(layout.files.map(file => [file, readFileSync(resolve(layout.root, file), 'utf8')]))
+  extra['projections/fixture/Fixture.csproj'] = '<Project />'
+  extra['gallery/projections/react/package.json'] = '{"type":"module"}'
+  const {worker} = await consumerScratchWorker(t, extra)
+  const run = (id, body) => {
+    const result = worker.execute({id, stepEnvironment: id === 'package-consumers' ? worker.appshellFeedEnvironment() : {},
+      executable: process.execPath, args: ['-e', `
+      const f=require('fs'),a=require('assert/strict');
+      const lines=f.readFileSync('/proc/self/mountinfo','utf8').trim().split('\\n');
+      const flags=path=>lines.find(line=>line.split(' ')[4]===path)?.split(' ')[5].split(',');
+      ${body}
+      console.log(JSON.stringify({id:${JSON.stringify(id)},mounts:lines.filter(line=>
+        /\\/(?:workspace|home\\/worker|previous|outputs|tmp|run)(?: |\\/)/.test(line.split(' ')[4]+' '))}));`]})
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(result.error, undefined)
+    t.diagnostic(result.stdout.trim())
+    return result
+  }
+  run('root-clean-install', `
+    f.writeFileSync('/workspace/node_modules/ordinary-dependency.txt','dependency A');
+    f.mkdirSync('/home/worker/.local/share/pnpm/store',{recursive:true});
+    f.writeFileSync('/home/worker/.local/share/pnpm/store/ordinary.txt','store A');`)
+  run('dotnet-restore', `
+    a.equal(f.existsSync('/home/worker/.local/share/pnpm/store/ordinary.txt'),false);
+    a.equal(f.existsSync('/previous'),false);
+    f.writeFileSync('/home/worker/.nuget/packages/ordinary.txt','restore A');
+    f.writeFileSync('/workspace/projections/fixture/obj/ordinary.txt','assets A');`)
+  run('build', `
+    a.ok(flags('/home/worker/.nuget/packages').includes('ro'));
+    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary.txt','utf8'),'restore A');
+    a.throws(()=>f.writeFileSync('/home/worker/.nuget/packages/ordinary-new.txt','build A'),{code:'EROFS'});
+    a.equal(f.readFileSync('/workspace/projections/fixture/obj/ordinary.txt','utf8'),'assets A');
+    a.throws(()=>f.writeFileSync('/workspace/node_modules/ordinary-new.txt','build A'),{code:'EROFS'});`)
+  const native = run('native-tests', `
+    a.ok(flags('/workspace/node_modules').includes('ro'));
+    a.ok(flags('/workspace/node_modules/.vite').includes('rw'));
+    a.equal(flags('/workspace/node_modules/.vite-temp'),undefined);
+    a.ok(flags('/workspace/projections/react/ui/hlp.ui.app-shell/node_modules').includes('rw'));
+    f.mkdirSync('/workspace/projections/react/ui/hlp.ui.app-shell/node_modules/.vite-temp');
+    f.writeFileSync('/workspace/node_modules/.vite/ordinary.txt','native cache A');
+    a.equal(f.existsSync('/previous'),false);`)
+  run('perf-budgets', `
+    a.equal(f.existsSync('/workspace/node_modules/.vite/ordinary.txt'),false);
+    a.equal(f.readFileSync('/workspace/node_modules/ordinary-dependency.txt','utf8'),'dependency A');
+    a.ok(flags('/home/worker/.nuget/packages').includes('ro'));
+    a.equal(f.existsSync('/previous'),false);`)
+  assert.equal(readFileSync(resolve(native.outputRoot, 'tree/node_modules/.vite/ordinary.txt'), 'utf8'), 'native cache A')
+  run('ui-shared-conformance', `
+    a.equal(flags('/home/worker/.nuget/packages'),undefined);
+    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary.txt','utf8'),'restore A');
+    f.writeFileSync('/home/worker/.nuget/packages/shared.txt','shared restore A');
+    f.mkdirSync('/workspace/.claude/gate-evidence',{recursive:true});
+    f.writeFileSync('/workspace/.claude/gate-evidence/ui-shared-schedule.json','{}');`)
+  const packages = run('package-consumers', `
+    a.ok(flags('/previous').includes('ro'));
+    a.deepEqual(f.readdirSync('/previous'),['home']);
+    a.equal(f.readFileSync('/home/worker/.nuget/packages/shared.txt','utf8'),'shared restore A');
+    const feed=process.env.HARBORLINE_CONTRACTS_TARBALL;
+    a.ok(feed.startsWith('/previous/home/.harborline/feed-cache/'));
+    a.throws(()=>f.writeFileSync('/previous/home/.harborline/feed-cache/ordinary-new.txt','package A'),{code:'EROFS'});
+    f.writeFileSync('/outputs/package-consumer-scratch/ordinary.txt','scratch A');`)
+  assert.equal(existsSync(resolve(packages.outputRoot, 'package-consumer-scratch')), false)
+  run('gallery-gate', `
+    a.equal(f.existsSync('/previous'),false);
+    a.equal(f.existsSync('/home/worker/.nuget/packages/shared.txt'),false);
+    f.mkdirSync('/home/worker/.cache/ms-playwright',{recursive:true});
+    f.writeFileSync('/home/worker/.cache/ms-playwright/ordinary.txt','browser cache A');
+    f.mkdirSync('/workspace/.packages/gallery',{recursive:true});
+    f.writeFileSync('/workspace/.packages/gallery/ordinary.txt','gallery cache A');
+    f.mkdirSync('/workspace/gallery/projections/react/node_modules/.cache/storybook',{recursive:true});
+    f.writeFileSync('/workspace/gallery/projections/react/node_modules/.cache/storybook/ordinary.txt','storybook cache A');`)
+  run('ui-spec-authority', `
+    for(const path of ['/previous','/home/worker/.nuget/packages/shared.txt',
+      '/home/worker/.cache/ms-playwright/ordinary.txt','/workspace/.packages/gallery/ordinary.txt',
+      '/workspace/gallery/projections/react/node_modules/.cache/storybook/ordinary.txt',
+      '/workspace/node_modules/.vite/ordinary.txt'])a.equal(f.existsSync(path),false,path);
+    a.equal(flags('/workspace/node_modules/.vite'),undefined);`)
+  t.diagnostic(JSON.stringify({kind:'benign-Q29-cache-ownership',...worker.receipt()}))
+})
+
+// Execute the real private call-site guard without importing the packaging CLI and starting fixtures.
+function packageArtifactGuardSource() {
+  const source = readFileSync(resolve(import.meta.dirname, '../verify-package-fixtures.mjs'), 'utf8')
+  const start = source.indexOf('function assertPackageArtifactCleanup(')
+  assert.ok(start >= 0, 'the single package cleanup requires a containment guard')
+  const end = source.indexOf('\n}\n', start) + 2
+  assert.ok(end > start)
+  return source.slice(start, end)
+}
+function packageArtifactGuard(overrides = {}) {
+  return runInNewContext('(' + packageArtifactGuardSource() + ')', {lstatSync, realpathSync, readFileSync,
+    readdirSync, resolve, isAbsolute, sep, process: {env: {}, platform: process.platform}, ...overrides})
+}
+
+// Oracles: Q28 literal assigned path, stale-file bytes, unchanged root inode and independent neighbors.
+test('Q28: valid local package output clears stale files, preserves its root and leaves inputs and neighbors unchanged', async t => {
+  const {emptyDerivedDirectory} = await import('../phase4-execution-boundary.mjs')
+  const root = realpathSync(fixture(t)), output = resolve(root, 'artifacts/packages')
+  const input = put(root, 'input.txt', 'input A'), neighbor = put(root, 'artifacts/neighbor.txt', 'neighbor A')
+  put(output, 'npm/stale.txt', 'stale npm A'); put(output, 'nuget/stale.txt', 'stale nuget A')
+  const inode = statSync(output).ino, guard = packageArtifactGuard()
+  guard(root, output)
+  emptyDerivedDirectory(output)
+  assert.equal(statSync(output).ino, inode)
+  assert.deepEqual(readdirSync(output), [])
+  assert.equal(readFileSync(input, 'utf8'), 'input A')
+  assert.equal(readFileSync(neighbor, 'utf8'), 'neighbor A')
+  const fresh = realpathSync(fixture(t)), freshOutput = resolve(fresh, 'artifacts/packages')
+  guard(fresh, freshOutput)
+  assert.equal(existsSync(resolve(fresh, 'artifacts')), false, 'guard must not create parents')
+  emptyDerivedDirectory(freshOutput)
+  assert.deepEqual(readdirSync(freshOutput), [])
+})
+
+for (const kind of ['wrong-output', 'ambiguous-output', 'linked-parent', 'linked-output', 'linked-child', 'hard-linked-child', 'non-directory-parent'])
+  test(`Q28: ${kind} refuses before cleanup and leaves target and neighbors unchanged`, async t => {
+    const root = realpathSync(fixture(t)), neighbor = realpathSync(fixture(t))
+    const sentinel = put(neighbor, 'packages/ordinary.txt', 'neighbor target A')
+    const input = put(root, 'input.txt', 'input A')
+    let output = resolve(root, 'artifacts/packages'), stale
+    if (kind === 'wrong-output') output = resolve(neighbor, 'packages')
+    if (kind === 'ambiguous-output') {stale = put(output, 'ordinary.txt', 'stale A'); output += '/.'}
+    if (kind === 'linked-parent') symlinkSync(neighbor, resolve(root, 'artifacts'), 'dir')
+    if (kind === 'linked-output') {
+      mkdirSync(resolve(root, 'artifacts'))
+      symlinkSync(resolve(neighbor, 'packages'), output, 'dir')
+    }
+    if (kind === 'linked-child') {
+      stale = put(output, 'ordinary.txt', 'stale A')
+      symlinkSync(resolve(neighbor, 'packages'), resolve(output, 'linked-data'), 'dir')
+    }
+    if (kind === 'hard-linked-child') {
+      stale = put(output, 'ordinary.txt', 'stale A')
+      linkSync(sentinel, resolve(output, 'linked-data.txt'))
+    }
+    if (kind === 'non-directory-parent') put(root, 'artifacts', 'ordinary parent file A')
+    const guard = packageArtifactGuard()
+    // Refusal probes call only the read-only guard; cleanup is never invoked on rejected paths.
+    assert.throws(() => guard(root, output), /package artifact cleanup refused/)
+    assert.equal(readFileSync(sentinel, 'utf8'), 'neighbor target A')
+    assert.equal(readFileSync(input, 'utf8'), 'input A')
+    if (stale) assert.equal(readFileSync(stale, 'utf8'), 'stale A')
+    if (kind === 'non-directory-parent') assert.equal(readFileSync(resolve(root, 'artifacts'), 'utf8'), 'ordinary parent file A')
+  })
+
+test('Q28: worker cleanup refuses unverified or unstable mount ownership without invoking deletion', () => {
+  // Literal Linux mount records: no runtime layout is weakened to construct these refusal cases.
+  const lines = [
+    '10 1 0:10 / / ro - overlay overlay ro',
+    '11 10 0:20 /fixture/input /workspace ro - ext4 /dev/fixture rw',
+    '12 10 0:20 /fixture/output-0-package-consumers /outputs rw - ext4 /dev/fixture rw',
+    '13 11 0:20 /fixture/output-0-package-consumers/tree/artifacts/packages /workspace/artifacts/packages rw - ext4 /dev/fixture rw',
+  ]
+  const stat = {isDirectory: () => true, isSymbolicLink: () => false}
+  const guard = mountLines => packageArtifactGuard({
+    process: {platform: 'linux', env: {HARBORLINE_PHASE4_WORKER: '1'}, getuid: () => 501},
+    lstatSync: () => stat, realpathSync: path => path, readdirSync: () => [],
+    readFileSync: path => path === '/proc/self/mountinfo' ? mountLines.join('\n') + '\n' : 'CapEff:\t0000000000000000\nCapPrm:\t0000000000000000\nCapBnd:\t0000000000000000\nNoNewPrivs:\t1\n',
+  })
+  assert.doesNotThrow(() => guard(lines)('/workspace', '/workspace/artifacts/packages'))
+  for (const invalid of [lines.slice(0, 3), [...lines, lines[3]],
+    lines.map(line => line.replace('/workspace ro ', '/workspace rw ')),
+    lines.map(line => line.replace('/fixture/output-0-package-consumers/tree/artifacts/packages', '/fixture/unassigned')),
+    [...lines, '14 13 0:30 /neighbor /workspace/artifacts/packages/nested ro - ext4 /dev/neighbor rw'],
+    [...lines, '15 10 0:20 /fixture/input /writable-alias rw - ext4 /dev/fixture rw'],
+    [...lines, '16 10 0:20 / /whole-device-alias rw - ext4 /dev/fixture rw']])
+    assert.throws(() => guard(invalid)('/workspace', '/workspace/artifacts/packages'), /package artifact cleanup refused/)
+})
+
+test('Q28: the single production artifact cleanup is guarded before scratch setup and immediately before clearing', () => {
+  const source = readFileSync(resolve(import.meta.dirname, '../verify-package-fixtures.mjs'), 'utf8')
+  assert.ok(source.indexOf('assertPackageArtifactCleanup(root, artifactRoot)') < source.indexOf('const consumerOutput ='))
+  assert.match(source, /try \{\n  assertPackageArtifactCleanup\(root, artifactRoot\)\n  emptyDerivedDirectory\(artifactRoot\)/)
+  assert.equal((source.match(/emptyDerivedDirectory\(artifactRoot\)/g) ?? []).length, 1)
+  assert.doesNotMatch(source, /rmSync\(artifactRoot,/)
+  assert.match(source, /rmSync\(fixtureRoot, \{ recursive: true, force: true \}\)/)
+  assert.match(source, /rmSync\(nugetFixtureRoot, \{ recursive: true, force: true \}\)/)
+})
+
+if (process.argv.includes('--artifact-cleanup-conformance')) test('Q28: assigned worker package output clears ordinary files while its mount root and neighbors survive', async t => {
+  const guardCode = packageArtifactGuardSource()
+  const {worker, root} = await consumerScratchWorker(t, {
+    'artifact-guard.mjs': "import {lstatSync,realpathSync,readFileSync,readdirSync} from 'node:fs';\nimport{isAbsolute,resolve,sep}from'node:path';\n" + guardCode + '\nexport {assertPackageArtifactCleanup};\n',
+    'input.txt': 'input A', 'artifacts/neighbor.txt': 'neighbor A',
+  })
+  const result = worker.execute({id: 'package-consumers', executable: process.execPath,
+    args: ['--input-type=module', '-e', String.raw`
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync,readFileSync,readdirSync,statSync} from 'node:fs';
+import {assertPackageArtifactCleanup} from './artifact-guard.mjs';
+import {emptyDerivedDirectory} from './tooling/phase4-execution-boundary.mjs';
+const output='/workspace/artifacts/packages';
+assertPackageArtifactCleanup('/workspace',output);
+mkdirSync(output+'/npm',{recursive:true});writeFileSync(output+'/npm/ordinary-stale.txt','stale A');
+const inode=statSync(output).ino;
+assertPackageArtifactCleanup('/workspace',output);emptyDerivedDirectory(output);
+assert.equal(statSync(output).ino,inode);assert.deepEqual(readdirSync(output),[]);
+assert.equal(readFileSync('/workspace/input.txt','utf8'),'input A');
+assert.equal(readFileSync('/workspace/artifacts/neighbor.txt','utf8'),'neighbor A');
+console.log(JSON.stringify({rootPreserved:true,staleRemoved:true,inputsUnchanged:true,neighborsUnchanged:true,
+ mounts:readFileSync('/proc/self/mountinfo','utf8').split('\n').filter(line=>['/workspace','/outputs',output,'/tmp','/run'].includes(line.split(' ')[4]))}));`], cwd: root})
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.error, undefined)
+  const report = JSON.parse(result.stdout)
+  assert.deepEqual([report.rootPreserved, report.staleRemoved, report.inputsUnchanged, report.neighborsUnchanged], [true, true, true, true])
+  t.diagnostic(JSON.stringify({kind: 'benign-Q28-artifact-cleanup', ...report}))
 })

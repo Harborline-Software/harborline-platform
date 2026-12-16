@@ -10,16 +10,17 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inflateRawSync } from 'node:zlib'
 
-import { packageConsumerScratch, assertPackageConsumerAssets } from './phase4-execution-boundary.mjs'
+import { packageConsumerScratch, assertPackageConsumerAssets, emptyDerivedDirectory } from './phase4-execution-boundary.mjs'
 import { parsePackageFixtureArguments } from './package-fixture-selection.mjs'
 import { computePackageVersion, writePackageVersionProps } from './package-version.mjs'
 import { resolvePinnedDotnet } from './resolve-dotnet.mjs'
@@ -44,6 +45,8 @@ const ruleAuthoringRoot = resolve(root, 'projections/typescript/foundation/hlp.f
 const artifactRoot = resolve(root, 'artifacts/packages')
 const npmArtifacts = resolve(artifactRoot, 'npm')
 const nugetArtifacts = resolve(artifactRoot, 'nuget')
+// Refuse an unverified output before scratch setup can create or remove anything.
+assertPackageArtifactCleanup(root, artifactRoot)
 // Ticket 289: sweep orphans from a prior killed/failed run before minting this run's own tree.
 const CONSUMER_SCRATCH_PREFIX = 'harborline-platform-consumers-'
 const consumerOutput = packageConsumerScratch()
@@ -78,6 +81,65 @@ const publicThemeTokens = [
   '--hl-button-border',
   '--hl-button-focus',
 ]
+
+// One cleanup site only: the package step's assigned output, never a caller-selected parent.
+function assertPackageArtifactCleanup(root, directory) {
+  const refuse = reason => { throw new Error(`package artifact cleanup refused: ${reason}`) }
+  if (!isAbsolute(root) || resolve(root) !== root || resolve(directory) !== directory
+    || directory !== resolve(root, 'artifacts/packages')) refuse('output is not the assigned package directory')
+  let present = false
+  for (const path of [root, resolve(root, 'artifacts'), directory]) {
+    const stat = lstatSync(path, {throwIfNoEntry: false})
+    if (!stat) {
+      if (path === root) refuse('trusted root is absent')
+      continue
+    }
+    if (!stat.isDirectory() || stat.isSymbolicLink() || realpathSync(path) !== path)
+      refuse('output or parent is linked, ambiguous or not a directory')
+    if (path === directory) present = true
+  }
+  if (process.env.HARBORLINE_PHASE4_WORKER === '1' || root === '/workspace') {
+    if (process.platform !== 'linux' || root !== '/workspace' || !present)
+      refuse('worker output ownership is unverified')
+    const decode = text => text.replace(/\\([0-7]{3})/g, (_, octal) => String.fromCharCode(parseInt(octal, 8)))
+    const mounts = readFileSync('/proc/self/mountinfo', 'utf8').trim().split('\n').map(line => {
+      const parts = line.split(' - '), fields = parts[0].split(' ')
+      if (parts.length !== 2 || fields.length < 6) refuse('mount table is unreadable')
+      return {device: fields[2], root: decode(fields[3]), path: decode(fields[4]), flags: fields[5].split(',')}
+    })
+    const mount = path => {
+      const matches = mounts.filter(row => row.path === path)
+      if (matches.length !== 1) refuse('worker mount is absent or ambiguous')
+      return matches[0]
+    }
+    const workspace = mount(root), output = mount('/outputs'), packages = mount(directory)
+    const overlap = (left, right) => left === '/' || right === '/' || left === right
+      || left.startsWith(right + '/') || right.startsWith(left + '/')
+    const status = readFileSync('/proc/self/status', 'utf8')
+    if (!mount('/').flags.includes('ro') || !workspace.flags.includes('ro')
+      || !output.flags.includes('rw') || !packages.flags.includes('rw')
+      || packages.device !== output.device || !/\/output-\d+-package-consumers$/.test(output.root)
+      || packages.root !== resolve(output.root, 'tree/artifacts/packages')
+      || mounts.some(row => row.path.startsWith(root + '/') && directory.startsWith(row.path + '/'))
+      || mounts.some(row => row.path.startsWith(directory + '/'))
+      || mounts.some(row => row.flags.includes('rw') && row.device === workspace.device && overlap(row.root, workspace.root))
+      || typeof process.getuid !== 'function' || !(process.getuid() > 0)
+      || !['CapEff', 'CapPrm', 'CapBnd'].every(field => new RegExp('^' + field + ':\\s*0+$', 'm').test(status))
+      || !/^NoNewPrivs:\s*1$/m.test(status))
+      refuse('worker cannot establish a stable, exclusively assigned output boundary')
+  }
+  // Validate the entire existing tree before the first removal; do not partially clear a refused tree.
+  const inspect = parent => {
+    for (const name of readdirSync(parent)) {
+      const child = resolve(parent, name), stat = lstatSync(child)
+      if (!child.startsWith(directory + sep) || stat.isSymbolicLink()
+        || !stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1))
+        refuse('output contains linked or unverified entries')
+      if (stat.isDirectory()) inspect(child)
+    }
+  }
+  if (present) inspect(directory)
+}
 
 function assertPublicThemeSurface(css, artifact) {
   const missingTokens = publicThemeTokens.filter(token => !css.includes(`var(${token}`))
@@ -1772,7 +1834,8 @@ function verifyAppShellCapability() {
 }
 
 try {
-  rmSync(artifactRoot, { recursive: true, force: true })
+  assertPackageArtifactCleanup(root, artifactRoot)
+  emptyDerivedDirectory(artifactRoot)
   mkdirSync(npmArtifacts, { recursive: true })
   mkdirSync(nugetArtifacts, { recursive: true })
   const completed = new Map()
