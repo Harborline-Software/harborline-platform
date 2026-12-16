@@ -194,6 +194,12 @@
       "value": 21,
       "pillar": "Navigation",
       "status": "shipped"
+    },
+    {
+      "name": "RecordSetDefinition",
+      "value": 22,
+      "pillar": "Views",
+      "status": "reserved"
     }
   ]
 }

@@ -652,5 +652,55 @@ public sealed class FileJournalRecordWriteStoreTests : IDisposable
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 
+    // T-1339: the store holds the closed allowlist of ADR-0219 decision 9 on every row it commits, and keeps one row per
+    // identity once a journal holds a provisioned row (Questions 59 and 69). Oracle: the ticket and ADR-0219 (the only R1
+    // pair is platform.party / People); a refused commit writes nothing.
+    private static async Task<IKernelPreparedTransaction<RecordWriteRow, RecordWriteCommit>> T1339StageAsync(
+        FileJournalRecordWriteStore store, string id, string operation, string type, string? source)
+    {
+        var key = new RecordWriteOperationKey("tenant-a", "host-a", operation);
+        var transaction = await store.BeginAsync();
+        await transaction.StageOperationAsync(new(id, key.IdempotencyKey, "intent-" + operation));
+        await transaction.StageRecordAsync(new RecordWriteRow("tenant-a", id, type, "1.0.0", new string('a', 64),
+            new SchemaId("schema:fixture"), "host-a", operation, null, "records-write-intent/1", "intent-" + operation,
+            "{}"u8.ToArray(), At) { PublicationVersionId = "1.0.0", HostIdentitySource = source });
+        await transaction.StageAuditAsync(new("audit-" + operation, "host-a", At, "{}"u8.ToArray()));
+        return transaction;
+    }
+
+    [Theory]
+    [Trait("Holds", "T-1339")]
+    [InlineData("platform.party", "HR")]
+    [InlineData("platform.party", "people")]
+    [InlineData("eam.asset-class", "People")]
+    public async Task T1339_a_row_whose_type_and_source_are_off_the_allowlist_never_commits(string type, string source)
+    {
+        var store = new FileJournalRecordWriteStore(PathName);
+        await using var transaction = await T1339StageAsync(store, "row-1", "op-1", type, source);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => transaction.CommitAsync().AsTask());
+
+        Assert.False(File.Exists(PathName));
+    }
+
+    [Theory]
+    [Trait("Holds", "T-1339")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task T1339_a_journal_with_a_provisioned_row_refuses_a_second_row_with_the_same_identity(bool provisionedFirst)
+    {
+        var store = new FileJournalRecordWriteStore(PathName);
+        await using (var first = await T1339StageAsync(store, "party-1", "op-1",
+            provisionedFirst ? "platform.party" : "eam.asset-class", provisionedFirst ? "People" : null))
+            Assert.Equal(RecordWriteCommitDisposition.Created, (await first.CommitAsync()).Disposition);
+        var before = File.ReadAllBytes(PathName);
+        await using var second = await T1339StageAsync(store, "party-1", "op-2",
+            provisionedFirst ? "eam.asset-class" : "platform.party", provisionedFirst ? null : "People");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => second.CommitAsync().AsTask());
+
+        Assert.Equal(before, File.ReadAllBytes(PathName));
+    }
+
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true); }
 }

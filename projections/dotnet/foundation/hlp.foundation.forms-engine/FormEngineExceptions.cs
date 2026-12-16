@@ -71,6 +71,14 @@ public sealed class FormEngineProviderUnavailableException(Exception? innerExcep
 public sealed class FormEngineStoreReentrancyException()
     : FormEngineException("form.engine.store-reentrant", "A Forms submission store was called while its own scope is held on this flow.");
 
+/// <summary>Signals a candidate's attempt to set a server-owned submission stamp.</summary>
+public sealed class FormEngineStampOverrideException(string field)
+    : FormEngineException("form.engine.stamp-override", "A form candidate cannot set a server-owned submission stamp.")
+{
+    /// <summary>Gets the reserved stamp field that the candidate tried to set.</summary>
+    public string Field { get; } = field;
+}
+
 /// <summary>Signals reuse of an idempotency key with a different request fingerprint.</summary>
 public sealed class FormEngineIdempotencyConflictException()
     : FormEngineException("form.engine.idempotency-conflict", "The idempotency key is already bound to another request.");

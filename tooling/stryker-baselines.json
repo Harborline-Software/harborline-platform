@@ -309,6 +309,16 @@
     "measured": "2026-09-29",
     "commit": "a23afe320807e7c7775585a6246ca9981b337bb7"
   },
+  "projections/dotnet/foundation/hlp.foundation.telemetry.tests/Harborline.Foundation.Telemetry.Tests.csproj": {
+    "break": 91,
+    "score": 91.3,
+    "tested": 92,
+    "total": 123,
+    "detected": 84,
+    "undetected": 8,
+    "measured": "2026-12-07",
+    "commit": "9e571bf196ed2a2b058a8e027a97e9dfc6ead3ce"
+  },
   "projections/dotnet/foundation/hlp.foundation.tenancy.tests/Harborline.Foundation.MultiTenancy.Tests.csproj": {
     "break": 54,
     "score": 54.54,

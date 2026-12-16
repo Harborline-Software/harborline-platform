@@ -26,6 +26,18 @@ namespace Harborline.Blocks.Workflow.Durable;
 public interface IWorkflowStore
 {
     /// <summary>
+    /// Read 1..1024 committed facts across runs of one tenant, after an exclusive durable token.
+    /// Preserve sequence within each run. A later commit must always be reachable even if an id
+    /// was reserved earlier. Capture the inclusive high water mark atomically on the first page
+    /// (including an empty page). Supplying it as through fixes that range across restarts.
+    /// Reject foreign tokens. Track expiry per tenant: return a gap for a lost checkpoint, or
+    /// start at the oldest retained fact and report prefix removal when after is null.
+    /// </summary>
+    Task<WorkflowHistoryRead> ReadHistoryAsync(string tenantId, int limit, string? after = null,
+        string? through = null, CancellationToken ct = default)
+        => Task.FromResult<WorkflowHistoryRead>(new WorkflowHistoryUnavailable());
+
+    /// <summary>
     /// Reads committed per-run history in sequence order. Creation co-commits WorkflowStarted with
     /// pinned (definition key, tenant namespace, version) and CreatedAt. An advance records TaskCompleted
     /// or TaskFaulted with its commit timestamp and, when terminal, workflowStatus completed or faulted.

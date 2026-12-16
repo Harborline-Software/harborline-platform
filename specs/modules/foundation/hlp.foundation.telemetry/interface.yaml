@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "moduleId": "hlp.foundation.telemetry",
+  "interfaceRevision": 1,
+  "status": "frozen",
+  "purpose": "Keep telemetry samples in their own bounded local channel (ADR-0191 decision 2, DES-0013 section 4): append a sample, read one signal for one tenant over a time window, and prune by age. A sample that cannot be kept is dropped and counted; no store stall or failure reaches the caller, and the channel shares no table, backup, sync or recovery path with Records.",
+  "dependencies": [],
+  "types": {
+    "TelemetrySample": {
+      "required": [
+        "signal",
+        "tenantId",
+        "value",
+        "timestamp"
+      ],
+      "optional": [
+        "attributes"
+      ]
+    },
+    "TelemetryAppendResult": [
+      "Stored",
+      "Full",
+      "Unavailable"
+    ],
+    "ITelemetryStore": {
+      "members": [
+        "ValueTask<TelemetryAppendResult> AppendAsync(TelemetrySample sample, CancellationToken cancellationToken)",
+        "ValueTask<IReadOnlyList<TelemetrySample>> ReadAsync(string signal, string tenantId, DateTimeOffset since, DateTimeOffset until, CancellationToken cancellationToken)",
+        "ValueTask<int> PruneAsync(DateTimeOffset olderThan, CancellationToken cancellationToken)"
+      ]
+    },
+    "TelemetryKeepingOptions": {
+      "required": [
+        "Retention",
+        "StorageBudgetBytes"
+      ],
+      "optional": [
+        "HandOffCapacity (default 2048)"
+      ],
+      "operations": [
+        "Validate()"
+      ]
+    },
+    "TelemetryKeeper": {
+      "members": [
+        "bool Keep(TelemetrySample sample)",
+        "long DroppedSamples",
+        "ValueTask<IReadOnlyList<TelemetrySample>> ReadAsync(string signal, string tenantId, DateTimeOffset since, DateTimeOffset until, CancellationToken cancellationToken)",
+        "ValueTask<int> PruneAsync(CancellationToken cancellationToken)",
+        "ValueTask DisposeAsync()"
+      ]
+    },
+    "InMemoryTelemetryStore": {
+      "implements": "ITelemetryStore",
+      "members": [
+        "long UsedBytes"
+      ]
+    }
+  },
+  "selectedDesign": {
+    "choice": "store port plus a keeper that hands samples to the store through one bounded queue and counts every drop",
+    "rejected": "Have callers await the store directly and catch its failures at each call site.",
+    "reason": "ADR-0191 decision 2 requires that telemetry never blocks or fails a Records write; one keeper owns the non-blocking hand-off, the drop counter and the retention clamp, so every caller and every adapter gets them unchanged."
+  },
+  "invariants": [
+    "Keep returns without awaiting the store; a full queue, a disposed keeper, a Full or Unavailable answer, any other answer, or an exception from the store drops the sample and adds one to DroppedSamples.",
+    "Retention and StorageBudgetBytes have no default (DES-0013 open ruling 4); options without them, or with a value that is not positive, fail validation naming each such option.",
+    "An append that would pass the storage budget answers Full and keeps nothing of the sample.",
+    "Reads are half-open, since <= timestamp < until, ordered oldest first, and match signal and tenant by ordinal comparison.",
+    "A keeper read raises the window start to now minus retention, so a sample past retention is never returned, even before the next prune.",
+    "A prune removes samples older than its cutoff, keeps one exactly at it, gives back their budget and returns how many it removed."
+  ],
+  "notScope": [
+    "Default retention and budget values (T-1254/retention-and-budget-defaults).",
+    "A durable adapter and its host wiring (T-1255).",
+    "Export to an OpenTelemetry collector or any remote sink.",
+    "Backup, sync or recovery of telemetry."
+  ],
+  "projectionPolicy": {
+    "dotnet": "Harborline.Foundation.Telemetry, base class library only; adapters derive their tests from the published TelemetryStoreContractTests."
+  }
+}
