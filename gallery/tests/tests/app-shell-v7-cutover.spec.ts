@@ -74,7 +74,7 @@ for (const host of ['react', 'blazor'] as const) {
     const capture = async (state: string) => {
       const metrics = await shell.locator('[data-pane]').evaluateAll(nodes => nodes.map(node => ({ pane: node.getAttribute('data-pane'), rect: node.getBoundingClientRect().toJSON() })))
       await test.info().attach(host + '-' + state + '-metrics', { body: JSON.stringify({ viewport: { width: 1440, height: 960 }, metrics }), contentType: 'application/json' })
-      const image = await shell.screenshot({ style: '[data-pane="main"] > *,[data-end-dock-body] > * {visibility:hidden!important}' })
+      const image = await shell.screenshot({ style: '[data-pane="main"] > *,.hl-app-shell__end-dock-body > *,[data-pane="bottom-panel"] > * {visibility:hidden!important}' })
       await test.info().attach(host + '-light-' + state, { body: image, contentType: 'image/png' })
     }
     await capture('closed')
