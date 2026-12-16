@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, readdirSync} from 'node:fs'
+import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, readdirSync, symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {resolve, dirname} from 'node:path'
 import {createHash} from 'node:crypto'
@@ -155,6 +155,19 @@ test('runtime configuration refuses mutable images and overlapping source/output
     command: ['node', '--version']}), /immutable/)
   assert.throws(() => runPhase4Worker({image: 'sha256:' + 'a'.repeat(64), inputRoot: root,
     outputRoot: resolve(root, 'output'), command: ['node', '--version']}), /overlap/)
+})
+
+test('writable mount directories must be real directories at every level before worker startup', async t => {
+  const {runPhase4Worker} = await import('../phase4-execution-boundary.mjs')
+  const inputRoot = fixture(t), outputRoot = fixture(t)
+  const folder = resolve(outputRoot, 'folder'), alias = resolve(outputRoot, 'alias')
+  mkdirSync(resolve(folder, 'nested'), {recursive: true})
+  symlinkSync(folder, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  const config = {image: 'sha256:' + 'a'.repeat(64), inputRoot, outputRoot, command: ['node', '--version']}
+  assert.throws(() => runPhase4Worker({...config, outputRoot: alias}), /worker output must be a real directory/)
+  for (const source of [alias, resolve(alias, 'nested')])
+    assert.throws(() => runPhase4Worker({...config, mounts: [{source, target: '/workspace/data', readOnly: false}]}),
+      /worker output must be a real directory/)
 })
 
 test('gallery merge uses only the declared read-only shard mount in worker arguments', async t => {

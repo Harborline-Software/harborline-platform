@@ -19,11 +19,29 @@ function bind(source, target, readOnly) {
   return ['--mount', `type=bind,src=${source},dst=${target},bind-propagation=rprivate${readOnly ? ',readonly,bind-recursive=readonly' : ''}`]
 }
 
+// A sealed output can contain ordinary package links. None may be a writable
+// mount source or one of its parents, including while preparing the next step.
+function ownedOutputDirectory(root, source, create = false) {
+  if (source !== resolve(source) || !inside(root, source))
+    throw new Error('writable worker mount is outside owned output')
+  let directory = root
+  if (!lstatSync(root).isDirectory()) throw new Error('worker output must be a real directory')
+  if (source === root) return
+  for (const part of relative(root, source).split(sep)) {
+    directory = resolve(directory, part)
+    const stat = lstatSync(directory, {throwIfNoEntry: false})
+    if (!stat && create) mkdirSync(directory)
+    else if (!stat?.isDirectory()) throw new Error('worker output must be a real directory')
+  }
+}
+
 // Lower runtime seam. Production obtains image identity only from preparePhase4WorkerImage below.
 export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts = [], env = {}, cwd = '/workspace'}) {
   if (!immutableImage(image)) throw new Error('worker requires an immutable image digest')
   inputRoot = resolve(inputRoot); outputRoot = resolve(outputRoot)
   if (inside(inputRoot, outputRoot) || inside(outputRoot, inputRoot)) throw new Error('worker inputs and outputs overlap')
+  ownedOutputDirectory(outputRoot, outputRoot)
+  for (const mount of mounts) if (!mount.readOnly) ownedOutputDirectory(outputRoot, mount.source)
   const info = JSON.parse(docker(['info', '--format', '{{json .}}']))
   const [major, minor] = String(info.KernelVersion).split('.').map(Number)
   if (info.OSType !== 'linux' || !(major > 5 || major === 5 && minor >= 12))
@@ -38,8 +56,6 @@ export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts =
     '--tmpfs', '/tmp:rw,nosuid,nodev,mode=1777', '--tmpfs', '/run:rw,nosuid,nodev,mode=1777',
     '--workdir', cwd, ...bind(inputRoot, '/workspace', true), ...bind(outputRoot, '/outputs', false)]
   for (const mount of mounts) options.push(...bind(mount.source, mount.target, mount.readOnly))
-  if (mounts.some(mount => !mount.readOnly && !inside(outputRoot, resolve(mount.source))))
-    throw new Error('writable worker mount is outside owned output')
   for (const [key, value] of Object.entries(env)) {
     if (!/^[A-Z][A-Z0-9_]*$/.test(key) || typeof value !== 'string') throw new Error('invalid worker environment')
     options.push('--env', `${key}=${value}`)
@@ -58,7 +74,8 @@ export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts =
       {source: outputRoot, target: '/outputs', readOnly: false}, ...mounts]
     for (const mount of expected) {
       const actual = configured.Mounts.find(value => value.Destination === mount.target)
-      if (!actual || actual.Type !== 'bind' || actual.RW === mount.readOnly)
+      if (!actual || actual.Type !== 'bind' || actual.RW !== !mount.readOnly
+        || (!mount.readOnly && actual.Source !== mount.source))
         throw new Error('worker mount ownership differs')
     }
     if (configured.Mounts.some(mount => !expected.some(value => value.target === mount.Destination)
@@ -481,9 +498,9 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
             return path !== 'reports' && !path.startsWith('reports' + sep)
           }})
         else mkdirSync(directory)
-        mkdirSync(resolve(directory, 'home'), {recursive: true})
+        ownedOutputDirectory(directory, resolve(directory, 'home'), true)
         if (!state) appshellFeed.stage(directory)
-        for (const path of paths) mkdirSync(resolve(directory, 'tree', path), {recursive: true})
+        for (const path of paths) ownedOutputDirectory(directory, resolve(directory, 'tree', path), true)
         mkdirSync(resolve(directory, 'reports'), {recursive: true})
         let command = [executable === process.execPath ? 'node' : basename(executable) === 'dotnet' ? 'dotnet' : executable,
           ...(id === 'gallery-gate' ? galleryWorkerArguments(args, shardReports) : args).map(mapPath)]
