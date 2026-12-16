@@ -26,8 +26,9 @@ for (const host of ['react', 'blazor'] as const) {
     const tab = host === 'react' ? page.getByRole('tab', { name: /^Actions/ }) : page.getByText('Action', { exact: true })
     await tab.click()
     const frame = page.frameLocator(host === 'react' ? '#storybook-preview-iframe' : 'iframe[src*="iframe.html"]')
-    const shell = frame.locator('[data-shell-id="operations"]')
-    await expectStoryMounted(shell.getByRole('heading', { name: 'Operations', exact: true }))
+    const home = name === 'Home shell'
+    const shell = frame.locator(home ? '[data-shell-id="home"]' : '[data-shell-id="operations"]')
+    await expectStoryMounted(shell.getByRole('heading', { name: home ? 'Home' : 'Operations', exact: true }))
     await expect(shell).toHaveAttribute('data-revision', '7')
     return { frame, shell, tab }
   }
@@ -53,6 +54,57 @@ for (const host of ['react', 'blazor'] as const) {
       return rows
     }
   }
+
+  test(`${host} ordinary Home matches the 236px rail and 56px banner with matching pane states`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 960 })
+    const index = await readStoryIndex(page, host, base)
+    const matches = Object.values(index.entries).filter(entry => entry.type === 'story' && entry.title === 'Platform/App Shell' && entry.name === 'Home shell')
+    expect(matches).toHaveLength(1)
+    await page.goto(new URL('/iframe.html?id=' + matches[0].id + '&viewMode=story', base).href)
+    const shell = page.locator('[data-shell-id="home"]')
+    await expectStoryMounted(shell.getByRole('heading', { name: 'Home', exact: true }))
+    await expect(shell).toHaveAttribute('data-revision', '7')
+    await expect(shell.getByRole('main')).toHaveCount(1)
+    await expect(shell.getByRole('button', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(shell.locator('[data-pane]')).toHaveCount(3)
+    expect((await shell.locator('[data-pane="navigation"]').boundingBox())!.width).toBe(236)
+    expect((await shell.locator('[data-pane="banner"]').boundingBox())!.height).toBe(56)
+    for (const label of ['Navigation', 'Create', 'Inspector', 'Bottom panel', 'End panel']) await expect(shell.getByRole('button', { name: label, exact: true })).toBeVisible()
+    // Mask only sample body content for comparison, after measuring the real mounted layout.
+    const capture = async (state: string) => {
+      const metrics = await shell.locator('[data-pane]').evaluateAll(nodes => nodes.map(node => ({ pane: node.getAttribute('data-pane'), rect: node.getBoundingClientRect().toJSON() })))
+      await test.info().attach(host + '-' + state + '-metrics', { body: JSON.stringify({ viewport: { width: 1440, height: 960 }, metrics }), contentType: 'application/json' })
+      const image = await shell.screenshot({ style: '[data-pane="main"] > *,[data-end-dock-body] > * {visibility:hidden!important}' })
+      await test.info().attach(host + '-light-' + state, { body: image, contentType: 'image/png' })
+    }
+    await capture('closed')
+    await shell.getByRole('button', { name: 'End panel', exact: true }).click()
+    await shell.getByRole('button', { name: 'Bottom panel', exact: true }).click()
+    await expect(shell.getByRole('textbox', { name: 'Notes draft' })).toHaveValue('Review access')
+    expect((await shell.locator('[data-pane="end-panel"]').boundingBox())!.width).toBe(480)
+    expect((await shell.locator('[data-pane="bottom-panel"]').boundingBox())!.height).toBe(220)
+    await capture('open')
+    await shell.getByRole('button', { name: 'End panel', exact: true }).click()
+    await shell.getByRole('button', { name: 'Bottom panel', exact: true }).click()
+    await shell.getByRole('button', { name: 'Inspector', exact: true }).click()
+    await expect(shell.getByRole('textbox', { name: 'Inspector draft' })).toBeVisible()
+    await shell.getByRole('button', { name: 'Inspector', exact: true }).click()
+    await expect(shell.locator('[data-pane]')).toHaveCount(3)
+  })
+
+  test(`${host} ordinary Home navigation reports Assets once in native Actions`, async ({ page }) => {
+    const { shell } = await open(page, 'Home shell')
+    await shell.getByRole('button', { name: 'Assets', exact: true }).click()
+    await expect(shell.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible()
+    await oneAction(page, 'AppShell.onSelectWorkspace', 'OnSelectWorkspace', '"assets"')
+  })
+
+  test(`${host} ordinary Home End panel reports one native Actions callback`, async ({ page }) => {
+    const { shell } = await open(page, 'Home shell')
+    await shell.getByRole('button', { name: 'End panel', exact: true }).press('Enter')
+    await expect(shell.getByRole('textbox', { name: 'Notes draft' })).toHaveValue('Review access')
+    await oneAction(page, 'AppShell.onToggleEndDock', 'OnToggleEndDock')
+  })
 
   test(`${host} canonical App Shell owns Main and the eight panes`, async ({ page }) => {
     const { shell } = await open(page)

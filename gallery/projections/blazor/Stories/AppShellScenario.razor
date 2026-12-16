@@ -1,6 +1,22 @@
 @using Harborline.UIAdapters.Blazor.Components.Layout
 
 <section class="hl-app-shell-specimen" data-gallery-probe data-gallery-scenario="@ScenarioId" data-theme="@(ScenarioId == "app-shell.theme-dark" ? "dark" : "light")">
+  @if (IsHome)
+  {
+    <div style="height:100dvh" @onkeydown="HomeKeyDown">
+      <HarborlineAppShell ShellId="home" Class="hl-app-shell--home" RailLabels="railLabels" RailWidth="railWidth" PanelWidth="panelWidth" BottomWidth="bottomHeight"
+          EndSidebar="@(details ? HomeDetails : null)" BottomPanel="@(bottom ? HomeBottom : null)" NavigationZones="@HomeNavigation" OpenEndPanels="@Panels" LiveAnnouncement="@announcement"
+          OnSelectWorkspace="SelectWorkspace" OnCloseEndPanel="ClosePanel" OnPaneResize="Resize" RailLabelsChanged="SetRailLabels" OnToggleEndDock="ToggleDock" OnEscape="Escape">
+        <Banner><strong class="hl-shell-page-title">@HomeLabel</strong><div class="hl-shell-pane-controls" role="group" aria-label="Panes"><button type="button" aria-label="Inspector" aria-pressed="@details.ToString().ToLowerInvariant()" @onclick="() => details = !details"><AppShellIcon Name="list" /></button><button type="button" aria-label="Bottom panel" aria-pressed="@bottom.ToString().ToLowerInvariant()" @onclick="() => bottom = !bottom"><span class="hl-shell-bottom-icon"><AppShellIcon Name="rail" /></span></button><button type="button" aria-label="End panel" aria-pressed="@dockOpen.ToString().ToLowerInvariant()" @onclick="ToggleDock"><span class="hl-shell-end-icon"><AppShellIcon Name="rail" /></span></button></div></Banner>
+        <Main><article class="hl-shell-sample-body"><h1>@HomeLabel</h1><p>Ordinary sample workspace content.</p><label>Draft title <input value="Inspection draft" /></label></article></Main>
+      </HarborlineAppShell>
+    </div>
+    <Harborline.UIAdapters.Blazor.Components.Feedback.HarborlineDialog Open="@(dialog.Length > 0)" OpenChanged="CloseDialog" Title="@dialog" Theme="light">
+      <ChildContent>@if (dialog == "Search") { <label>Search workspaces<input type="search" /></label> } else if (dialog == "Create") { <label>Draft title<input /></label> } else { <p>Sample account · Workspace member</p> }</ChildContent>
+    </Harborline.UIAdapters.Blazor.Components.Feedback.HarborlineDialog>
+  }
+  else
+  {
   <div style="height:760px;width:@(ScenarioId == "app-shell.narrow" ? "600px" : "100%");max-width:100%">
     <HarborlineAppShell ShellId="operations" Dir="@(ScenarioId == "app-shell.locale-ar" ? "rtl" : "ltr")"
         RailLabels="railLabels" RailWidth="railWidth" NavWidth="navWidth" PanelWidth="panelWidth" BottomWidth="bottomHeight"
@@ -15,6 +31,7 @@
       <BottomPanel><p>Activity timeline</p></BottomPanel>
     </HarborlineAppShell>
   </div>
+  }
 </section>
 
 @code {
@@ -29,7 +46,31 @@
   private bool railLabels = true, dockOpen = true;
   private double railWidth = 200, navWidth = 260, panelWidth = 480, bottomHeight = 220;
   private List<string> panels = ["inspector", "notes"];
-  protected override void OnInitialized() => railLabels = ScenarioId != "app-shell.rail-collapsed";
+  protected override void OnInitialized() {
+    railLabels = ScenarioId != "app-shell.rail-collapsed";
+    if (IsHome) { workspace = "home"; railWidth = 236; dockOpen = false; panels = ["notes"]; }
+  }
+  private bool IsHome => ScenarioId == "app-shell.home";
+  private bool details, bottom;
+  private string dialog = "";
+  private static readonly (string Id, string Label)[] HomeDestinations = [
+    ("home", "Home"), ("needs-you", "Needs you"), ("conversations", "Conversations"), ("notes", "Notes"),
+    ("work-orders", "Work orders"), ("helpdesk", "Helpdesk"), ("inspections", "Inspections"), ("compliance", "Compliance"),
+    ("schedules", "Schedules"), ("projects", "Projects"), ("assets", "Assets"), ("reports", "Reports"), ("people", "People")
+  ];
+  private string HomeLabel => HomeDestinations.FirstOrDefault(item => item.Id == workspace).Label ?? workspace;
+  private void CloseDialog(bool open) { if (!open) dialog = ""; }
+  private void HomeKeyDown(KeyboardEventArgs args) { if ((args.CtrlKey || args.MetaKey) && args.Key.Equals("k", StringComparison.OrdinalIgnoreCase)) dialog = "Search"; }
+  private RenderFragment HomeDetails => @<section><h2>Inspector</h2><label>Inspector draft <textarea>Check the pump</textarea></label></section>;
+  private RenderFragment HomeBottom => @<section><h2>Activity timeline</h2></section>;
+  private AppShellRev7NavigationZones HomeNavigation => new() {
+    Head = @<div class="hl-shell-workspace"><button type="button" aria-label="Navigation" aria-pressed="@railLabels.ToString().ToLowerInvariant()" @onclick="() => SetRailLabels(!railLabels)"><AppShellIcon Name="rail" /></button><span class="hl-shell-monogram" aria-hidden="true">SW</span><strong>Sample workspace</strong></div>,
+    Create = @<div class="hl-shell-search-row"><button type="button" @onclick='() => dialog = "Search"' aria-keyshortcuts="Control+K Meta+K"><AppShellIcon Name="search" /><span>Search</span><kbd>Ctrl K</kbd></button><button type="button" aria-label="Create" @onclick='() => dialog = "Create"'><span aria-hidden="true">+</span></button></div>,
+    Workspaces = HomeDestinations.Select(item => new AppShellRev7Workspace(item.Id, item.Label)).ToArray(), ActiveWorkspaceId = workspace,
+    Groups = @<section class="hl-shell-nav-section" aria-label="Admin"><h2>Admin</h2><button type="button" @onclick='() => SelectWorkspace("Site handbook")'>Site handbook</button><button type="button" @onclick='() => SelectWorkspace("Vendor list")'><span>Vendor list</span></button></section>,
+    Recent = @<section class="hl-shell-nav-section" aria-label="Pinned"><h2>Pinned</h2><p><span>Pin a record or list to keep it here.</span></p></section>,
+    Footer = @<button type="button" class="hl-shell-account" @onclick='() => dialog = "Account"'><span class="hl-shell-monogram" aria-hidden="true">SA</span><span><strong>Sample account</strong><small>Workspace member</small></span></button>
+  };
   private AppShellRev7NavigationZones Navigation => new() {
     Head = @<strong>Harborline</strong>, Workspaces = [new("operations", "Operations"), new("planning", "Planning")],
     ActiveWorkspaceId = workspace, Footer = @<span>Sample account</span>

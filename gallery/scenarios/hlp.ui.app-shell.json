@@ -13,6 +13,51 @@
   },
   "scenarios": [
     {
+      "id": "app-shell.home",
+      "name": "Home shell",
+      "surface": "home",
+      "sourceCaseIds": [
+        "app-shell.eight-pane-frame",
+        "app-shell.navigation-callback",
+        "app-shell.end-dock-callback",
+        "app-shell.pane-resize-handles",
+        "app-shell.responsive-frame"
+      ],
+      "sourceQualityCaseIds": [
+        "app-shell.quality.landmarks",
+        "app-shell.quality.keyboard",
+        "app-shell.quality.focus",
+        "app-shell.quality.dismissal",
+        "app-shell.quality.targets",
+        "app-shell.quality.forced-colors",
+        "app-shell.quality.reflow",
+        "app-shell.quality.shell-scrollbars",
+        "app-shell.quality.locales",
+        "app-shell.quality.rtl",
+        "app-shell.quality.pseudo",
+        "app-shell.quality.safe-area",
+        "app-shell.quality.themes",
+        "app-shell.quality.tokens",
+        "app-shell.quality.contrast",
+        "app-shell.quality.reduced-motion",
+        "app-shell.quality.visual-parity"
+      ],
+      "content": {
+        "blurb": "The ordinary V7 Home shell at the 236px expanded default, with auxiliary panes initially closed.",
+        "environment": {
+          "locale": "en-US",
+          "direction": "ltr",
+          "theme": "light",
+          "catalog": {}
+        },
+        "props": {
+          "shellId": "home"
+        },
+        "state": {},
+        "body": []
+      }
+    },
+    {
       "id": "app-shell.structure",
       "name": "Operations shell structure",
       "surface": "theme-light",

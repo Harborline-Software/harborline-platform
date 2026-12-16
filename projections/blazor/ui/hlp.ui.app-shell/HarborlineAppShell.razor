@@ -159,15 +159,15 @@
  private async Task SetWorkspace(string id){if(ActiveWorkspaceId is null)localWorkspace=id;ShellPersistence.Write(Storage,ShellPersistence.Key(ShellId,"switcher","workspace","active"),id);await ActiveWorkspaceIdChanged.InvokeAsync(id);}private async Task TogglePin((string Id,bool Pinned) value){var next=value.Pinned?[..Pins,value.Id]:Pins.Where(p=>p!=value.Id).ToArray();if(PinnedItemIds is null)localPins=[..next];ShellPersistence.Write(Storage,ShellPersistence.Key(ShellId,"pins"),next);await PinToggled.InvokeAsync(value);await PinnedItemIdsChanged.InvokeAsync(next);}
 
  private RenderFragment MenuIcon=>@<svg data-shell-icon="menu" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2 4h12M2 8h8M2 12h12" /></svg>;
- private RenderFragment RailIcon=>@<svg data-shell-icon="rail" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1.5" y="2" width="13" height="12" rx="2" /><path d="M5.5 2v12" /></svg>;
- private RenderFragment SearchIcon=>@<svg data-shell-icon="search" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>;
+ private RenderFragment RailIcon=>@<Harborline.UIAdapters.Blazor.Components.Layout.AppShellIcon Name="rail" />;
+ private RenderFragment SearchIcon=>@<Harborline.UIAdapters.Blazor.Components.Layout.AppShellIcon Name="search" />;
  private RenderFragment BellIcon=>@<svg data-shell-icon="notifications" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M3 11h10l-1.2-1.7V6a3.8 3.8 0 0 0-7.6 0v3.3L3 11Z" /><path d="M6.5 13a1.7 1.7 0 0 0 3 0" /></svg>;
  private RenderFragment DotsIcon=>@<svg data-shell-icon="more" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="13" cy="8" r="1.2" /></svg>;
  private RenderFragment ExpandIcon=>@<svg data-shell-icon="expand" aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6" /></svg>;
  private RenderFragment RestoreIcon=>@<svg data-shell-icon="restore" aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="M3 12h5v5M17 8h-5V3M8 12l-5 5M17 3l-5 5" /></svg>;
- private RenderFragment TreeIcon=>@<svg data-shell-icon="tree" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M2 4h5M2 8h9M2 12h9" /></svg>;
+ private RenderFragment TreeIcon=>@<Harborline.UIAdapters.Blazor.Components.Layout.AppShellIcon Name="list" />;
  private RenderFragment PopOutIcon=>@<svg data-shell-icon="pop-out" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M6 3H3v10h10V9M10 2h4v4M14 2 8 8" /></svg>;
- private RenderFragment CloseIcon=>@<svg data-shell-icon="close" aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="m5 5 10 10M15 5 5 15" /></svg>;
+ private RenderFragment CloseIcon=>@<Harborline.UIAdapters.Blazor.Components.Layout.AppShellIcon Name="close" />;
  private RenderFragment DownIcon=>@<svg data-shell-icon="chevron-down" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round"><path d="m2 4 4 4 4-4" /></svg>;
 
  private RenderFragment HeaderFragment=>@<div class="hl-app-shell__header" data-shell-region="bar">

@@ -656,3 +656,65 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
   --color-ok: #23703f;
   --color-pending: #9a4d00;
 }
+
+/* DES-0008 V7 rail and Banner chrome. Host content remains in the named slots. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__rail > nav {
+  display: flex; flex-direction: column; min-block-size: 0; block-size: 100%; overflow-y: auto;
+  font-size: 14px; line-height: 20px;
+}
+.hl-app-shell[data-revision="7"] [data-navigation-zone="workspaces"] {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 8px;
+}
+.hl-app-shell[data-revision="7"] [data-navigation-zone="workspaces"] > button {
+  display: flex; align-items: center; gap: 10px; flex: none; min-block-size: 34px;
+  padding: 6px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--hl-muted-foreground); font: 500 14px/20px var(--font-ui); text-align: start; cursor: pointer;
+}
+.hl-app-shell[data-revision="7"] [data-navigation-zone="workspaces"] > button[aria-current="page"] {
+  background: var(--hl-muted); color: var(--hl-foreground); font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px var(--hl-border);
+}
+.hl-app-shell[data-revision="7"] [data-navigation-zone="footer"] { margin-block-start: auto; flex: none; }
+.hl-app-shell[data-revision="7"] .hl-app-shell__banner > h2 { margin: 0; font: 600 14px/20px var(--font-ui); }
+.hl-app-shell[data-revision="7"] .hl-app-shell__banner { min-block-size: 56px; }
+.hl-app-shell[data-revision="7"] [data-shell-icon] { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+.hl-app-shell[data-revision="7"] [data-shell-icon] svg { inline-size: 18px; block-size: 18px; }
+.hl-app-shell[data-revision="7"] .hl-app-shell__rail button:hover { background: var(--hl-muted); color: var(--hl-foreground); }
+
+/* Ordinary sample composition of the admitted V7 zones; no domain Home content. */
+.hl-app-shell--home[data-revision="7"] { --color-background: #f7f7f7; --color-card: #f7f7f7; font-size: 14px; line-height: 20px; }
+.hl-app-shell--home[data-revision="7"] .hl-app-shell__banner { border-block-end: 0; }
+.hl-app-shell--home .hl-shell-workspace { display: flex; align-items: center; gap: 10px; block-size: 56px; padding-inline: 12px; }
+.hl-app-shell--home .hl-shell-workspace strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.hl-app-shell--home .hl-shell-monogram { display: inline-grid; place-items: center; flex: none; inline-size: 26px; block-size: 26px; border-radius: 6px; background: var(--hl-foreground); color: var(--hl-surface); font-size: 11px; font-weight: 600; }
+.hl-app-shell--home .hl-shell-workspace button,
+.hl-app-shell--home .hl-shell-pane-controls button,
+.hl-app-shell--home .hl-shell-search-row > button:last-child { display: inline-grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--hl-muted-foreground); cursor: pointer; }
+.hl-app-shell--home .hl-shell-search-row { display: flex; align-items: center; gap: 6px; padding: 4px 12px 14px; }
+.hl-app-shell--home .hl-shell-search-row > button:first-child { display: flex; align-items: center; gap: 10px; flex: 1; min-inline-size: 0; block-size: 38px; padding-inline: 10px; border: 0; border-radius: 10px; background: var(--hl-muted); color: var(--hl-muted-foreground); font: inherit; cursor: pointer; }
+.hl-app-shell--home kbd { margin-inline-start: auto; padding: 0 4px; border: 1px solid var(--hl-border); border-radius: 3px; font: 11px/16px var(--font-mono); white-space: nowrap; }
+.hl-app-shell--home .hl-shell-search-row > button:last-child { font-size: 20px; }
+.hl-app-shell--home [data-navigation-zone="workspaces"] { margin-inline: 8px; padding-inline: 0; border-block-start: 1px solid var(--hl-border); }
+.hl-app-shell--home [data-navigation-zone="workspaces"] > button { padding-inline-start: 36px; }
+.hl-app-shell--home [data-navigation-zone="workspaces"] > button:nth-child(3) { margin-block-start: 10px; }
+.hl-app-shell--home .hl-shell-nav-section { margin: 0 8px; padding: 10px 0; border-block-start: 1px solid var(--hl-border); }
+.hl-app-shell--home .hl-shell-nav-section h2 { margin: 2px 10px 4px; color: var(--hl-muted-foreground); font: 600 12px/16px var(--font-ui); }
+.hl-app-shell--home .hl-shell-nav-section button { display: flex; align-items: center; inline-size: 100%; min-block-size: 34px; padding: 6px 10px 6px 36px; border: 0; border-radius: 8px; background: transparent; color: var(--hl-muted-foreground); font: 500 14px/20px var(--font-ui); text-align: start; cursor: pointer; }
+.hl-app-shell--home .hl-shell-nav-section p { margin: 0; padding: 4px 10px 2px 34px; color: var(--hl-muted-foreground); font-size: 12px; line-height: 16px; }
+.hl-app-shell--home .hl-shell-account { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 63px; padding: 8px 16px; border: 0; border-block-start: 1px solid var(--hl-border); background: transparent; color: inherit; font: 13px/18px var(--font-ui); text-align: start; cursor: pointer; }
+.hl-app-shell--home .hl-shell-account strong, .hl-app-shell--home .hl-shell-account small { display: block; }
+.hl-app-shell--home .hl-shell-account small { font-size: 12px; color: var(--hl-muted-foreground); }
+.hl-app-shell--home .hl-shell-page-title { font: 600 16px/20px var(--font-ui); }
+.hl-app-shell--home .hl-shell-pane-controls { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.hl-app-shell--home .hl-shell-pane-controls button[aria-pressed="true"] { background: var(--hl-muted); color: var(--hl-foreground); }
+.hl-app-shell--home .hl-shell-bottom-icon { display: inline-flex; transform: rotate(-90deg); }
+.hl-app-shell--home .hl-shell-end-icon { display: inline-flex; transform: scaleX(-1); }
+.hl-app-shell--home .hl-shell-sample-body { padding: 24px; }
+.hl-app-shell--home[data-rail-labels="false"] .hl-shell-workspace { padding-inline: 16px; }
+.hl-app-shell--home[data-rail-labels="false"] :is(.hl-shell-workspace > strong, .hl-shell-workspace > .hl-shell-monogram, .hl-shell-search-row, .hl-shell-nav-section, .hl-shell-account > span:last-child) { display: none; }
+/* Missing glyphs retain visible words in the compact rail rather than invented icon substitutes. */
+.hl-app-shell--home[data-rail-labels="false"] [data-navigation-zone="workspaces"] > button { padding-inline: 4px; font-size: 10px; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .hl-app-shell--home button { min-block-size: 44px; }
+  .hl-app-shell--home .hl-shell-pane-controls button, .hl-app-shell--home .hl-shell-workspace button { inline-size: 44px; }
+}

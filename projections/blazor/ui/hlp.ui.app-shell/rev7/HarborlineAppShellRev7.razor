@@ -26,7 +26,7 @@
                             @foreach (var workspace in workspaces)
                             {
                                 <button @ref="workspaceButtons[workspace.Id]" data-v7-shell-shortcut-control="" @key="workspace.Id" type="button" aria-current="@(zones.ActiveWorkspaceId == workspace.Id ? "page" : null)"
-                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)">@workspace.Label</button>
+                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)"><span>@workspace.Label</span></button>
                             }
                         </div>
                     }
@@ -140,7 +140,7 @@
                                             @panel.Toolbar
                                             @if (OnCloseEndPanel.HasDelegate)
                                             {
-                                                <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
+                                                <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)"><AppShellIcon Name="close" /></button>
                                             }
                                         </header>
                                         <div class="hl-app-shell__end-dock-body" data-shell-scroll-region="">@panel.Body</div>

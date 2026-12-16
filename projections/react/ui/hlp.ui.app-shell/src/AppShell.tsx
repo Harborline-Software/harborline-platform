@@ -1,3 +1,4 @@
+import { RailIcon, SearchIcon, TreeIcon, CloseIcon } from './rev7/AppShellIcon'
 import * as React from 'react'
 import type { HeldRoleSet, RoleVocabulary } from '@harborline-software/contracts/authorization'
 import { APP_LAYOUT_RAIL_QUERY, AppLayout } from '@harborline-platform/hlp.ui.app-layout'
@@ -330,15 +331,11 @@ function EndPanel({ label, docked, width, onWidthChange, resizeLabel, expanded, 
 }
 
 const MenuIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinecap="round"><path d="M2 4h12M2 8h8M2 12h12" /></svg>
-const RailIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M5.5 2v12"/></svg>
-const SearchIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
 const BellIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M3 11h10l-1.2-1.7V6a3.8 3.8 0 0 0-7.6 0v3.3L3 11Z"/><path d="M6.5 13a1.7 1.7 0 0 0 3 0"/></svg>
 const MenuDotsIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.2"/><circle cx="8" cy="8" r="1.2"/><circle cx="13" cy="8" r="1.2"/></svg>
 const ExpandIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6"/></svg>
 const RestoreIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="M3 12h5v5M17 8h-5V3M8 12l-5 5M17 3l-5 5"/></svg>
-const TreeIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M2 4h5M2 8h9M2 12h9"/></svg>
 const PopOutIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="M6 3H3v10h10V9M10 2h4v4M14 2 8 8"/></svg>
-const CloseIcon = () => <svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="m5 5 10 10M15 5 5 15"/></svg>
 
 export { AppShellRev7 as AppShell } from './rev7/AppShellRev7'
 export type { AppShellRev7Props as AppShellProps } from './rev7/AppShellRev7'

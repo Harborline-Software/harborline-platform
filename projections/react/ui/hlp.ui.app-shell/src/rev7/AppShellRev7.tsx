@@ -1,3 +1,4 @@
+import { AppShellIcon } from './AppShellIcon'
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import {
   REV7_PANE_RESIZE,
@@ -245,7 +246,7 @@ export function AppShellRev7({
     </> : null),
     zone('workspaces', navigationZones.workspaces?.length && onSelectWorkspace ? navigationZones.workspaces.map(workspace =>
       <button key={workspace.id} type="button" {...shortcutControl} aria-current={navigationZones.activeWorkspaceId === workspace.id ? 'page' : undefined}
-        onClick={() => onSelectWorkspace(workspace.id)}>{workspace.label}</button>,
+        onClick={() => onSelectWorkspace(workspace.id)}><span>{workspace.label}</span></button>,
     ) : null),
     zone('pinned', navigationZones.pinned),
     zone('groups', navigationZones.groups),
@@ -460,7 +461,7 @@ function EndDock({ panels, primaryWidth, onClose, shortcutControl }: {
               <header className="hl-app-shell__end-dock-heading">
                 <h2>{panel.title}</h2>
                 {panel.toolbar}
-                {onClose ? <button type="button" {...shortcutControl} data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
+                {onClose ? <button type="button" {...shortcutControl} data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}><AppShellIcon name="close" /></button> : null}
               </header>
               <div className="hl-app-shell__end-dock-body" data-shell-scroll-region="">{panel.body}</div>
               {present(panel.footer) ? <footer>{panel.footer}</footer> : null}
