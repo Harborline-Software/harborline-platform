@@ -85,6 +85,7 @@ export const reusableStepInputs = {
     'docs/evidence/design-review',
     'tooling/validate-gallery.mjs',
     'tooling/verify-package-fixtures.mjs',
+    'tooling/phase4-execution-boundary.mjs',
     'tooling/fetch-nuget-package.mjs',
     'tooling/package-fixture-frozen-install.mjs',
     'tooling/library-promotion-proof.mjs',

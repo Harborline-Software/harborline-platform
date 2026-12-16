@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -28,7 +28,9 @@ function resolveBash() {
 }
 const bash = resolveBash()
 
-const STAND_IN = `#!/usr/bin/env node
+// Keep tmpdir data-only. Run the real verifier in the shell that owns this test-local gh.
+const VERIFY_WITH_STAND_IN = `gh() {
+  node - "$@" <<'NODE'
 const fs = require('fs'), crypto = require('crypto')
 const args = process.argv.slice(2)
 fs.appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n')
@@ -40,6 +42,9 @@ const ok = JSON.parse(fs.readFileSync(process.env.FAKE_ATTESTATIONS, 'utf8')).so
   a.digest === digest && a.repo === flag('--repo') && a.signer === flag('--signer-workflow') &&
   a.source === flag('--source-digest') && (!deny || a.hosted))
 if (!ok) { console.error('no matching attestation'); process.exit(1) }
+NODE
+}
+source "$1" "$2"
 `
 
 const files = {
@@ -55,16 +60,15 @@ const all = () => Object.keys(files).map(name => attestation(name))
 function setup(t, { attestations, write = files }) {
   const dir = mkdtempSync(path.join(tmpdir(), 'verify-attestations-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const bin = path.join(dir, 'bin'); const packages = path.join(dir, 'packages')
-  mkdirSync(bin); mkdirSync(packages)
-  writeFileSync(path.join(bin, 'gh'), STAND_IN); chmodSync(path.join(bin, 'gh'), 0o755)
+  const packages = path.join(dir, 'packages')
+  mkdirSync(packages)
   for (const [name, bytes] of Object.entries(write)) writeFileSync(path.join(packages, name), bytes)
   writeFileSync(path.join(dir, 'attestations.json'), JSON.stringify(attestations))
   const log = path.join(dir, 'gh.log')
   return () => {
     writeFileSync(log, '')
-    const result = spawnSync(bash, [script, packages], { encoding: 'utf8', env: { ...process.env,
-      PATH: `${bin}${path.delimiter}${process.env.PATH}`, GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA,
+    const result = spawnSync(bash, ['-c', VERIFY_WITH_STAND_IN, 'verify-test', script, packages], { encoding: 'utf8', env: { ...process.env,
+      GITHUB_REPOSITORY: REPO, GITHUB_SHA: SHA,
       FAKE_ATTESTATIONS: path.join(dir, 'attestations.json'), FAKE_LOG: log } })
     return { ...result, calls: readFileSync(log, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)) }
   }
@@ -75,6 +79,7 @@ test('every library, the manifest and the consumer proof verify with the exact s
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.calls.length, 4, 'one verification per file')
   for (const call of result.calls) {
+    assert.deepEqual(call.slice(0, 2), ['attestation', 'verify'])
     assert.deepEqual(call.slice(3), ['--repo', REPO, '--signer-workflow', SIGNER, '--source-digest', SHA, '--deny-self-hosted-runners'])
   }
   assert.deepEqual(result.calls.map(call => path.basename(call[2])).sort(), Object.keys(files).sort())
