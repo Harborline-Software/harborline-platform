@@ -171,6 +171,21 @@ jobs:
         # Private; the pins token is the same one the api hosted job clones with.
         run: git clone --quiet "https://x-access-token:${{ secrets.HARBORLINE_PINS_TOKEN }}@github.com/Harborline-Software/harborline-control.git" "$RUNNER_TEMP/harborline-control"
 
+      - name: Build fresh pinned app-shell feed for headless Phase 4
+        run: |
+          set -euo pipefail
+          unset HARBORLINE_CONTRACTS_TARBALL HARBORLINE_CAPABILITY_HOST_TARBALL
+          HARBORLINE_FEED_CACHE="$(mktemp -d "$RUNNER_TEMP/appshell-feed.XXXXXXXX")"
+          export HARBORLINE_FEED_CACHE
+          HARBORLINE_API_REPO="$RUNNER_TEMP/harborline-api" node tooling/resolve-appshell-feed.mjs
+          node --input-type=module <<'NODE'
+          import {preparePhase4AppshellFeed} from './tooling/phase4-execution-boundary.mjs'
+          const {hostEnvironment} = preparePhase4AppshellFeed({sourceRoot: process.cwd()})
+          if (!hostEnvironment.HARBORLINE_CONTRACTS_TARBALL || !hostEnvironment.HARBORLINE_CAPABILITY_HOST_TARBALL)
+            throw new Error('Both pinned app-shell tarballs are required')
+          NODE
+          printf 'HARBORLINE_FEED_CACHE=%s\n' "$HARBORLINE_FEED_CACHE" >> "$GITHUB_ENV"
+
       # run-phase-4-gate.mjs writes its report to stdout only (the receipt runner is what writes it
       # to disk, and CI does not run the receipt runner). Capture it so the upload step has a file;
       # pipefail keeps the gate's exit code (ticket 330 s4c).
