@@ -23,6 +23,13 @@ import {assertPhase4ExecutionReceipt, measureNugetSetupInputs, cleanupPhase4Work
 // the sweep from what it is meant to find.
 const RECEIPT_SCRATCH_PREFIX = 'harborline-platform-receipt-'
 
+function gateChildCloseDiagnostic(gate) {
+  const status = Number.isInteger(gate.status) && gate.status >= 0 && gate.status <= 255 ? gate.status : 'unknown'
+  const signal = gate.signal === null ? 'none'
+    : ['SIGINT', 'SIGTERM', 'SIGKILL', 'SIGABRT', 'SIGSEGV'].includes(gate.signal) ? gate.signal : 'unknown'
+  return `gate child close: status=${status}; signal=${signal}`
+}
+
 function cleanUpReceiptOnSignal(cleanup) {
   const dispose = cleanUpScratchOnSignal(cleanup)
   const beforeLockExit = () => disposeReceipt()
@@ -82,7 +89,7 @@ const inputOutcome = await runPhase4InputAttempt({
       // Ticket 289 review 1: on a signal the gate child (and its npm/dotnet grandchildren) are still
       // writing into `testedCheckout`. Removing the tree under a live writer both fails and lets the
       // orphan recreate what was just deleted, so kill the whole tree and wait for it first.
-      cleanupPhase4WorkerRegistry(workerRegistry, () => !gateChild || killProcessTreeSync(gateChild.pid))
+      cleanupPhase4WorkerRegistry(workerRegistry, () => !gateChild || killProcessTreeSync(gateChild.pid, {confirmLinuxTermination: true}))
       try { execFileSync('git', ['worktree', 'remove', '--force', testedCheckout], {cwd: platform, stdio: 'ignore'}) } catch {}
       // Best-effort, like the worktree removal above. Windows returns EPERM deleting the ~28k-file
       // scratch tree even with force, and an unguarded throw here happens INSIDE finally: it masks the
@@ -108,6 +115,7 @@ const inputOutcome = await runPhase4InputAttempt({
         execute: () => {}})()
       if (orchestration) assertOriginalSubjectInputs({repositoryRoot: testedCheckout, inventory: orchestration})
       if (gate.status !== 0) {
+        const closeDiagnostic = gateChildCloseDiagnostic(gate)
         // The gate still prints its full JSON report to stdout on failure (only process.exitCode is
         // non-zero) -- write it whole to disk and name every failed step, rather than throwing with
         // the last 240 lines of the tail, which is almost always the passing steps that ran after
@@ -116,11 +124,11 @@ const inputOutcome = await runPhase4InputAttempt({
         try { gateReport = JSON.parse(gate.stdout) } catch {}
         if (gateReport) {
           writeGateFailureReport(gateReportPath, gateReport)
-          throw new Error(formatGateFailure(gateReportPath, gateReport))
+          throw new Error(`${closeDiagnostic}\n${formatGateFailure(gateReportPath, gateReport)}`)
         }
         writeFileSync(gateReportPath, gate.stdout)
         const boundedReport = gate.stdout.trimEnd().split('\n').slice(-240).join('\n')
-        throw new Error(`phase-4 gate failed with exit code ${gate.status ?? 1} and produced no parseable JSON report; raw output written to ${gateReportPath}\n${boundedReport}`)
+        throw new Error(`${closeDiagnostic}\nphase-4 gate failed with exit code ${gate.status ?? 1} and produced no parseable JSON report; raw output written to ${gateReportPath}\n${boundedReport}`)
       }
       report = JSON.parse(gate.stdout)
       if (report.status !== 'PASS') throw new Error('phase-4 gate did not pass')

@@ -1527,3 +1527,105 @@ if (process.platform !== 'win32') for (const [action, exitCode] of [['SIGINT', 1
     t.diagnostic(JSON.stringify({kind: 'benign-receipt-signal-order', action, ...observed}))
   })
 }
+
+// Oracle: a terminated owned Linux group cannot write; an unconfirmed group must retain scratch.
+if (process.platform === 'linux') for (const [action, expectedExit] of [
+  ['SIGINT', 130], ['SIGTERM', 143], ['normal', 0], ['live-writer', 0], ['identity-ambiguity', 0],
+]) test(`release.receipt-linux-child: ${action} verifies owned child termination before scratch removal`, t => {
+  const repository = resolve(import.meta.dirname, '../..')
+  const receipt = readFileSync(join(repository, 'tooling/run-phase4-receipt.mjs'), 'utf8')
+  const registration = /const disposeSignalCleanup = (\w+)\(removeScratch\)/.exec(receipt)
+  const wrapper = new RegExp(`function ${registration[1]}\\(cleanup\\) \\{[\\s\\S]*?\\n\\}`).exec(receipt)?.[0]
+  const stop = receipt.split('\n').find(line => line.trim().startsWith('cleanupPhase4WorkerRegistry(workerRegistry,'))?.trim()
+  assert.ok(wrapper && stop)
+  const root = mkdtempSync(join(tmpdir(), 'receipt-linux-child-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  execFileSync('git', ['init', '--quiet', '-b', 'main'], {cwd: root})
+  const ordinaryWriter = String.raw`const f=require('fs'),d=process.argv[1],waiting=process.argv[2]==='true';
+    if(waiting)process.on('SIGTERM',()=>{});
+    f.writeFileSync(d+'/ordinary-writer.txt','ready');process.stdout.write('READY\n');
+    setInterval(()=>{if(f.existsSync(d+'/release'))process.exit(0);f.writeFileSync(d+'/ordinary-writer.txt','ordinary running writer')},20);
+    setTimeout(()=>process.exit(0),15000);`
+  const script = `import {spawn} from 'node:child_process';
+    import {readFileSync,writeFileSync,mkdirSync,rmSync,existsSync} from 'node:fs';import {join} from 'node:path';
+    import {acquirePhase4GateLock} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/phase4-gate-lock.mjs')).href)};
+    import {cleanUpScratchOnSignal,killProcessTreeSync} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/resolve-command.mjs')).href)};
+    import {cleanupPhase4WorkerRegistry} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/phase4-execution-boundary.mjs')).href)};
+    const root=${JSON.stringify(root)},action=${JSON.stringify(action)},scratch=join(root,'scratch'),workerRegistry=join(scratch,'registry');
+    mkdirSync(workerRegistry,{recursive:true});const events=[];
+    const lock=await acquirePhase4GateLock({repositoryRoot:root});
+    const waiting=action==='live-writer'||action==='identity-ambiguity';
+    const writer=${JSON.stringify(ordinaryWriter)};
+    const child=spawn(process.execPath,['-e',writer,scratch,String(waiting)],{detached:true,stdio:['ignore','pipe','pipe']});
+    const childClosed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));
+    await new Promise((resolve,reject)=>{child.stdout.once('data',resolve);child.once('error',reject);child.once('exit',()=>reject(Error('ordinary child exited before readiness')))});
+    let gateChild=action==='identity-ambiguity'?{pid:process.pid}:child;
+    const owned=()=>existsSync(lock.lockDirectory)&&JSON.parse(readFileSync(join(lock.lockDirectory,'owner.json'),'utf8')).pid===process.pid;
+    const childState=()=>{try{return /^State:\\s+(\\S+)/m.exec(readFileSync('/proc/'+child.pid+'/status','utf8'))?.[1]??'unknown'}catch(e){return e.code==='ENOENT'?'gone':'unknown'}};
+    function removeScratch(){
+      events.push({event:'cleanup',owned:owned()});
+      ${stop}
+      const state=childState();if(!['Z','gone'].includes(state))throw Error('ordinary child still executes or is unknown');
+      events.push({event:'confirmed',owned:owned(),state,registryClosed:existsSync(join(workerRegistry,'closed'))});
+      rmSync(scratch,{recursive:true,force:true});
+    }
+    process.once('exit',code=>writeFileSync(join(root,'result.json'),JSON.stringify({code,events,scratchExists:existsSync(scratch),lockPresentAtExit:existsSync(lock.lockDirectory)})));
+    if(waiting){
+      let refused=false;try{removeScratch()}catch(e){refused=e.message==='gate termination unconfirmed; receipt scratch retained'}
+      events.push({event:'refused',refused,owned:owned(),scratchExists:existsSync(scratch),childStillRunning:!['Z','gone','unknown'].includes(childState())});
+      writeFileSync(join(scratch,'release'),'ordinary completion');await childClosed;
+    }else{
+      ${wrapper}
+      ${registration[0]};
+      if(action==='normal'){disposeSignalCleanup();disposeSignalCleanup()}else{setInterval(()=>{},1000);process.kill(process.pid,action)}
+    }`
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: root, encoding: 'utf8', timeout: 20000, env: {PATH: process.env.PATH, HOME: process.env.HOME}})
+  assert.equal(run.error, undefined)
+  assert.equal(run.signal, null)
+  assert.equal(run.status, expectedExit, run.stderr)
+  const observed = JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'))
+  assert.deepEqual(observed.events.filter(e => e.event === 'cleanup'), [{event: 'cleanup', owned: true}])
+  assert.equal(observed.lockPresentAtExit, false)
+  if (action === 'live-writer' || action === 'identity-ambiguity') {
+    assert.deepEqual(observed.events.find(e => e.event === 'refused'),
+      {event: 'refused', refused: true, owned: true, scratchExists: true, childStillRunning: true})
+    assert.equal(observed.scratchExists, true)
+  } else {
+    const confirmed = observed.events.find(e => e.event === 'confirmed')
+    assert.ok(confirmed && ['Z', 'gone'].includes(confirmed.state))
+    assert.equal(confirmed.owned, true)
+    assert.equal(confirmed.registryClosed, true)
+    assert.equal(observed.scratchExists, false)
+  }
+  t.diagnostic(JSON.stringify({kind: 'benign-Linux-owned-child-cleanup', action, ...observed}))
+})
+
+// Oracle: real child close values, literal POSIX signals and unchanged rejection of PASS-shaped data.
+if (process.platform !== 'win32') for (const mode of ['nonzero', 'signal']) {
+  test(`release.receipt-child-close: ${mode} refuses PASS data with a bounded close diagnostic`, async t => {
+    const receipt = readFileSync(new URL('../run-phase4-receipt.mjs', import.meta.url), 'utf8')
+    const start = receipt.indexOf('      if (gate.status !== 0) {')
+    const end = receipt.indexOf('\n      report = JSON.parse(gate.stdout)', start)
+    assert.ok(start >= 0 && end > start)
+    const helper = /function gateChildCloseDiagnostic\(gate\) \{[\s\S]*?\n\}/.exec(receipt)?.[0] ?? ''
+    const {writeGateFailureReport, formatGateFailure} = await import('../gate-failure-report.mjs')
+    const refuse = new Function('gate', 'gateReportPath', 'writeGateFailureReport', 'formatGateFailure', 'writeFileSync',
+      helper + '\n' + receipt.slice(start, end))
+    const root = mkdtempSync(join(tmpdir(), 'receipt-child-close-'))
+    t.after(() => rmSync(root, {recursive: true, force: true}))
+    const reportFile = join(root, 'gate.json'), data = {schemaVersion: 3, status: 'PASS', results: []}
+    const program = `process.stdout.write(${JSON.stringify(JSON.stringify(data))},()=>{${mode === 'nonzero'
+      ? 'process.exitCode=7' : "process.kill(process.pid,'SIGTERM')"}});${mode === 'signal' ? 'setInterval(()=>{},1000)' : ''}`
+    const child = spawnSync(process.execPath, ['-e', program], {encoding: 'utf8', timeout: 15000})
+    assert.equal(child.error, undefined)
+    assert.equal(child.status, mode === 'nonzero' ? 7 : null)
+    assert.equal(child.signal, mode === 'nonzero' ? null : 'SIGTERM')
+    assert.throws(() => refuse(child, reportFile, writeGateFailureReport, formatGateFailure, writeFileSync), error => {
+      assert.equal(error.message.split('\n')[0], mode === 'nonzero'
+        ? 'gate child close: status=7; signal=none' : 'gate child close: status=unknown; signal=SIGTERM')
+      return true
+    })
+    assert.deepEqual(JSON.parse(readFileSync(reportFile, 'utf8')), data)
+  })
+}
