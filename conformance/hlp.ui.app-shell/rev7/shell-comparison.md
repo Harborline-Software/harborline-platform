@@ -81,3 +81,10 @@ visible 2px outline and center hit target, and activate it with Enter. Pane togg
 use an 8px rounded pressed surface. Rail weights already match 500/600; font asset
 delivery remains separate. The V7 workspace API has no count field, so no count
 badges or fake surface picker are introduced.
+
+The ea0fac7e independent review identified two Home fixture defects. Blazor now
+closes the Home dock without deleting its Notes definition; the same browser
+case verifies unpressed End state and reopening by both pointer and Mod+Alt+B,
+without reloading. Both account buttons have an explicit visible-text-derived
+accessible name, asserted before/after folding and through keyboard dialog
+activation. All earlier Actions and geometry checks remain in place.

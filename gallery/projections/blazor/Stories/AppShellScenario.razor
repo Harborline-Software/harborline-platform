@@ -71,7 +71,7 @@
     Workspaces = HomeDestinations.Select(item => new AppShellRev7Workspace(item.Id, item.Label, item.Id == "assets" ? HomeIcon("assets") : item.Id == "people" ? HomeIcon("users") : null)).ToArray(), ActiveWorkspaceId = workspace,
     Groups = @<section class="hl-shell-nav-section" aria-label="Admin"><h2>Admin</h2><button type="button" @onclick='() => SelectWorkspace("Site handbook")'>Site handbook</button><button type="button" @onclick='() => SelectWorkspace("Vendor list")'>@HomeIcon("users")<span>Vendor list</span></button></section>,
     Recent = @<section class="hl-shell-nav-section" aria-label="Pinned"><h2>Pinned</h2><p>@HomeIcon("pin")<span>Pin a record or list to keep it here.</span></p></section>,
-    Footer = @<button type="button" class="hl-shell-account" @onclick='() => dialog = "Account"'><span class="hl-shell-monogram" aria-hidden="true">SA</span><span><strong>Sample account</strong><small>Workspace member</small></span></button>
+    Footer = @<button type="button" class="hl-shell-account" aria-label="Sample account, Workspace member" @onclick='() => dialog = "Account"'><span class="hl-shell-monogram" aria-hidden="true">SA</span><span><strong>Sample account</strong><small>Workspace member</small></span></button>
   };
   private AppShellRev7NavigationZones Navigation => new() {
     Head = @<strong>Harborline</strong>, Workspaces = [new("operations", "Operations"), new("planning", "Planning")],
@@ -82,7 +82,7 @@
     @<label>@(id == "inspector" ? "Inspector draft" : "Notes draft")<textarea>@(id == "inspector" ? "Check the pump" : "Review access")</textarea></label>)).ToArray();
   private void OpenTools() { panels = ["inspector", "notes"]; dockOpen = true; }
   private async Task SelectWorkspace(string id) { workspace = id; await OnSelectWorkspace.InvokeAsync(id); }
-  private async Task ClosePanel(string id) { panels.Remove(id); await OnCloseEndPanel.InvokeAsync(id); }
+  private async Task ClosePanel(string id) { if (IsHome) dockOpen = false; else panels.Remove(id); await OnCloseEndPanel.InvokeAsync(id); }
   private async Task SetRailLabels(bool value) { railLabels = value; await RailLabelsChanged.InvokeAsync(value); }
   private async Task ToggleDock() { dockOpen = !dockOpen; await OnToggleEndDock.InvokeAsync(); }
   private async Task Escape(KeyboardEventArgs args) { announcement = "Escape requested"; await OnEscape.InvokeAsync(args); }
