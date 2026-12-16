@@ -29,7 +29,8 @@
 // you have named one, every blob digest under it is determined.
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {existsSync, readFileSync} from 'node:fs'
+import {copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import path from 'node:path'
 
 export const ARTIFACT_PATH = '_shared/packs/platform/platform-pack.export.json'
@@ -82,10 +83,26 @@ function selfDigestOf(bytes) {
   return sha256(Buffer.from(`${text.slice(0, marker)}}\n`, 'utf8'))
 }
 
+function currentIndexTree(root) {
+  if (process.env.HARBORLINE_PHASE4_WORKER !== '1') return git(root, ['write-tree']).trim()
+  // The worker's input view is read-only. Git needs a lock even for an already
+  // materialized tree. Preserve the exact index, which can differ from HEAD.
+  const scratch = mkdtempSync(path.join(tmpdir(), 'phase4-receipt-index-'))
+  try {
+    const index = path.join(scratch, 'index')
+    copyFileSync(path.resolve(root, git(root, ['rev-parse', '--git-path', 'index']).trim()), index)
+    return execFileSync('git', ['write-tree'], {
+      cwd: root, encoding: 'utf8', env: {...process.env, GIT_INDEX_FILE: index},
+    }).trim()
+  } finally {
+    rmSync(scratch, {recursive: true, force: true})
+  }
+}
+
 /** Emits the receipt for the release of the tree this process is running against. */
 export function emitReleaseReceipt(root, {baseHead, testedTree, mode} = {}) {
   const commit = baseHead ?? git(root, ['rev-parse', 'HEAD']).trim()
-  const tree = testedTree ?? git(root, ['write-tree']).trim()
+  const tree = testedTree ?? currentIndexTree(root)
   const artifact = blobAt(root, commit, ARTIFACT_PATH)
   if (!artifact) throw new Error(`release receipt: the commit holds no ${ARTIFACT_PATH}`)
   const evidence = blobAt(root, commit, EVIDENCE_PATH)
