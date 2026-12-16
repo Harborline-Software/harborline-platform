@@ -110,6 +110,10 @@ These totals describe registrations, not passing tests or production readiness. 
 - **Node.js 24**, the version the CI workflows set up.
 - **pnpm**, pinned by the `packageManager` field in [package.json](package.json).
 - **.NET SDK**, pinned exactly by [global.json](global.json) (roll-forward is disabled).
+- **Docker with a running Linux daemon**, for the tooling self-tests and the positive
+  internal-checkout receipt proof. The worker requires a non-root host user and a
+  Linux kernel with recursive read-only bind support (5.12 or newer). Tests build
+  the repository-pinned worker image; allow the normal pinned toolchain restore.
 - **Git Bash on Windows**, for the scripts that run under `bash`.
 
 The [gate implementation](tooling/run-phase-4-gate.mjs) defines any further prerequisites. Consult it when preparing an environment or investigating a failure.

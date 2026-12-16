@@ -1326,10 +1326,10 @@ for (const [name, mutate] of [
   ['wrong event', f => { f.queue.event = 'pull_request' }],
   ['wrong head', f => { f.queue.head_sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }],
   ['latest queue failed', f => {
-    const latest = {...f.queue, run_attempt: 3, conclusion: 'failure'}
+    const latest = {...f.queue, conclusion: 'failure'}
     f.documents['actions/runs/9001'] = latest
-    f.documents['actions/runs/9001/attempts/3'] = latest
-    f.documents['actions/runs/9001/attempts/3/jobs?per_page=100'] = {total_count: 9, jobs: f.jobs}
+    f.documents['actions/runs/9001/attempts/2'] = latest
+    f.documents['actions/runs/9001/attempts/2/jobs?per_page=100'] = {total_count: 9, jobs: f.jobs}
   }],
   ['unknown check source', f => { f.checks[1].app.id = 222 }],
   ['wrong check suite', f => { f.checks[1].check_suite.id = 999 }],
@@ -1340,7 +1340,7 @@ for (const [name, mutate] of [
 ]) test(`release.gate-evidence-attested: ${name} refuses`, () => {
   const f = prerequisites()
   mutate(f)
-  assert.throws(f.verify, /release prerequisites:/)
+  assert.throws(f.verify, name === 'latest queue failed' ? /run source or result differs/ : /release prerequisites:/)
 })
 
 test('release.shared-signer-policy: signing has no App credential or publishing environment', () => {

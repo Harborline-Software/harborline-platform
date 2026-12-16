@@ -35,11 +35,59 @@ function ownedOutputDirectory(root, source, create = false) {
   }
 }
 
+function workerRegistry(root) {
+  root = resolve(root)
+  if (!lstatSync(root).isDirectory()) throw new Error('worker registry must be a controller directory')
+  return root
+}
+
+function workerState(name) {
+  const result = spawnSync('docker', ['inspect', name], {encoding: 'utf8'})
+  if (result.status === 0) return JSON.parse(result.stdout)[0]
+  if (/No such (?:object|container)/i.test(result.stderr ?? '')) return null
+  throw new Error('worker inspection failed during cleanup')
+}
+
+function removeOwnedWorker(name, image) {
+  let state = workerState(name)
+  if (!state) return
+  if (state.Name !== '/' + name || state.Config.Image !== image) throw new Error('worker cleanup identity differs')
+  if (state.State.Running) docker(['stop', '--time', '10', name])
+  state = workerState(name)
+  if (state?.State.Running) throw new Error('worker teardown incomplete')
+  if (state) docker(['rm', name])
+}
+
+// The receipt owns this registry outside every worker mount. Close it before terminating the gate.
+export function cleanupPhase4WorkerRegistry(root, stopController = () => true) {
+  root = workerRegistry(root)
+  writeFileSync(resolve(root, 'closed'), 'closed\n')
+  let stopped = false, failure
+  try { stopped = stopController() !== false } catch (error) { failure = error }
+  for (const file of readdirSync(root)) {
+    if (file === 'closed') continue
+    if (!/^harborline-phase4-[0-9a-f-]{36}\.json$/.test(file)) throw new Error('worker registry entry differs')
+    let entry
+    try { entry = JSON.parse(regularFile(resolve(root, file))) }
+    catch (error) { if (error.code === 'ENOENT') continue; throw error }
+    if (file !== entry.name + '.json' || !immutableImage(entry.image)) throw new Error('worker registry identity differs')
+    removeOwnedWorker(entry.name, entry.image)
+    rmSync(resolve(root, file), {force: true})
+  }
+  if (failure) throw failure
+  if (!stopped) throw new Error('gate termination unconfirmed; receipt scratch retained')
+}
+
 // Lower runtime seam. Production obtains image identity only from preparePhase4WorkerImage below.
-export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts = [], env = {}, cwd = '/workspace'}) {
+export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts = [], env = {}, cwd = '/workspace', registryRoot = process.env.HARBORLINE_PHASE4_WORKER_REGISTRY}) {
   if (!immutableImage(image)) throw new Error('worker requires an immutable image digest')
   inputRoot = resolve(inputRoot); outputRoot = resolve(outputRoot)
   if (inside(inputRoot, outputRoot) || inside(outputRoot, inputRoot)) throw new Error('worker inputs and outputs overlap')
+  if (registryRoot) {
+    registryRoot = workerRegistry(registryRoot)
+    if (inside(inputRoot, registryRoot) || inside(outputRoot, registryRoot)) throw new Error('worker registry cannot be a worker input or output')
+    if (existsSync(resolve(registryRoot, 'closed'))) throw new Error('worker registry is closed')
+  }
   ownedOutputDirectory(outputRoot, outputRoot)
   for (const mount of mounts) if (!mount.readOnly) ownedOutputDirectory(outputRoot, mount.source)
   const info = JSON.parse(docker(['info', '--format', '{{json .}}']))
@@ -60,9 +108,12 @@ export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts =
     if (!/^[A-Z][A-Z0-9_]*$/.test(key) || typeof value !== 'string') throw new Error('invalid worker environment')
     options.push('--env', `${key}=${value}`)
   }
-  docker([...options, image, ...command])
+  const registration = registryRoot && resolve(registryRoot, name + '.json')
+  if (registration) writeFileSync(registration, JSON.stringify({name, image}), {flag: 'wx'})
   let child
   try {
+    if (registryRoot && existsSync(resolve(registryRoot, 'closed'))) throw new Error('worker registry is closed')
+    docker([...options, image, ...command])
     const configured = JSON.parse(docker(['inspect', name]))[0]
     if (!configured.HostConfig.ReadonlyRootfs || configured.HostConfig.Privileged
       || configured.HostConfig.UsernsMode === 'host' || configured.HostConfig.PidMode === 'host'
@@ -81,19 +132,17 @@ export function runPhase4Worker({image, inputRoot, outputRoot, command, mounts =
     if (configured.Mounts.some(mount => !expected.some(value => value.target === mount.Destination)
       && !(mount.Type === 'tmpfs' && ['/tmp', '/run'].includes(mount.Destination))))
       throw new Error('worker has an undeclared mount')
+    if (registryRoot && existsSync(resolve(registryRoot, 'closed'))) throw new Error('worker registry is closed')
     child = spawnSync('docker', ['start', '--attach', name],
       {encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 2 * 60 * 60 * 1000})
     const state = JSON.parse(docker(['inspect', '--format', '{{json .State}}', name]))
     if (child.error || state.Status !== 'exited' || state.Running || state.OOMKilled || state.Error
       || child.status !== state.ExitCode)
       throw new Error('worker did not complete cleanly', {cause: child.error})
-    return {...child, status: state.ExitCode, completed: true, image}
+    return {...child, status: state.ExitCode, completed: true, image, outputRoot}
   } finally {
-    const state = JSON.parse(docker(['inspect', '--format', '{{json .State}}', name]))
-    if (state.Running) docker(['stop', '--time', '10', name])
-    if (JSON.parse(docker(['inspect', '--format', '{{json .State}}', name])).Running)
-      throw new Error('worker teardown incomplete')
-    docker(['rm', name])
+    removeOwnedWorker(name, image)
+    if (registration) rmSync(registration, {force: true})
   }
 }
 
@@ -172,7 +221,7 @@ const workerSettings = ['NODE_ENV', 'HARBORLINE_GATE_HEADLESS', 'HARBORLINE_PERF
   'GITHUB_SHA', 'GITHUB_REF', 'GITHUB_BASE_REF', 'GITHUB_HEAD_REF', 'GITHUB_EVENT_NAME', 'GITHUB_REPOSITORY']
 const controllerSettings = new Set(['HARBORLINE_ORCHESTRATION_REVISION', 'HARBORLINE_GATE_ROOT',
   'HARBORLINE_SUBJECT_ROOT', 'HARBORLINE_RECEIPT_RUN', 'HARBORLINE_TEST_SYFT',
-  'HARBORLINE_API_REPO', 'HARBORLINE_CONTROL_REPO', 'HARBORLINE_GALLERY_SHARD_REPORTS',
+  'HARBORLINE_API_REPO', 'HARBORLINE_CONTROL_REPO', 'HARBORLINE_PHASE4_WORKER_REGISTRY', 'HARBORLINE_GALLERY_SHARD_REPORTS',
   'HARBORLINE_GALLERY_CAPTURE_DIR', 'HARBORLINE_FEED_CACHE'])
 
 export function phase4WorkerEnvironment(env) {
@@ -357,23 +406,49 @@ export function preparePhase4WorkerImage({sourceRoot, revision, scratch}) {
   return {image, sourceRevision: revision, dockerfileSha256: sha256(recipe)}
 }
 
-// Copy only measured source. Private Git config, hooks, credentials and working outputs are not inputs.
-function inputView(repositoryRoot, destination, files, objectTarget = '/git-objects', repository = 'harborline-platform') {
+function trackedPaths(repositoryRoot) {
+  return execFileSync('git', ['ls-files', '-z'], {cwd: repositoryRoot, encoding: 'utf8'}).split('\0').filter(Boolean)
+}
+
+export function phase4InputFiles(repositoryRoot, inventory) {
+  const deleted = new Set(inventory.deletedPaths ?? [])
+  const subject = inventory.subjectInputs?.map(file => file.path) ?? trackedPaths(repositoryRoot)
+  return [...new Set([...subject, ...inventory.files.map(file => file.path)])].filter(file => !deleted.has(file)).sort()
+}
+
+// Copy only measured source. Private Git config, hooks and credentials are not inputs.
+function inputView(repositoryRoot, destination, files, objectTarget = '/git-objects', repository = 'harborline-platform', revision, modes) {
   for (const file of files) {
     const target = resolve(destination, file)
     if (!inside(destination, target)) throw new Error('worker input path escapes its root')
     mkdirSync(dirname(target), {recursive: true})
-    writeFileSync(target, regularTreeFile(repositoryRoot, file),
-      {mode: lstatSync(resolve(repositoryRoot, file)).mode & 0o777})
+    const bytes = revision ? execFileSync('git', ['cat-file', 'blob', `${revision}:${file}`], {cwd: repositoryRoot, maxBuffer: 128 * 1024 * 1024})
+      : regularTreeFile(repositoryRoot, file)
+    writeFileSync(target, bytes, {mode: revision ? modes.get(file) : lstatSync(resolve(repositoryRoot, file)).mode & 0o777})
   }
   const dotgit = resolve(destination, '.git')
   mkdirSync(resolve(dotgit, 'objects/info'), {recursive: true})
   mkdirSync(resolve(dotgit, 'refs'))
-  writeFileSync(resolve(dotgit, 'HEAD'), git(repositoryRoot, 'rev-parse', 'HEAD') + '\n')
+  writeFileSync(resolve(dotgit, 'HEAD'), (revision ?? git(repositoryRoot, 'rev-parse', 'HEAD')) + '\n')
   writeFileSync(resolve(dotgit, 'config'), '[core]\nrepositoryformatversion = 0\nbare = false\n[remote "origin"]\nurl = https://github.com/Harborline-Software/' + repository + '\n')
   writeFileSync(resolve(dotgit, 'packed-refs'), git(repositoryRoot, 'show-ref') + '\n')
   writeFileSync(resolve(dotgit, 'objects/info/alternates'), objectTarget + '\n')
-  copyFileSync(resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'index')), resolve(dotgit, 'index'))
+  if (revision) execFileSync('git', ['read-tree', revision], {cwd: repositoryRoot,
+    env: {...process.env, GIT_INDEX_FILE: resolve(dotgit, 'index')}})
+  else copyFileSync(resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'index')), resolve(dotgit, 'index'))
+}
+
+export function materializePhase4ApiInput(source, destination, revision) {
+  if (!/^[0-9a-f]{40}$/.test(revision ?? '') || git(source, 'rev-parse', `${revision}^{commit}`) !== revision)
+    throw new Error('worker API input requires an exact available commit')
+  const rows = execFileSync('git', ['ls-tree', '-r', '-z', '--full-tree', revision], {cwd: source, encoding: 'utf8'})
+    .split('\0').filter(Boolean).map(row => {
+      const match = /^(100644|100755) blob [0-9a-f]{40}\t([\s\S]+)$/.exec(row)
+      if (!match) throw new Error('worker API input requires regular Git blobs')
+      return {path: match[2], mode: parseInt(match[1], 8) & 0o777}
+    })
+  inputView(source, destination, rows.map(row => row.path), '/api-objects', 'harborline-api', revision,
+    new Map(rows.map(row => [row.path, row.mode])))
 }
 
 // Match the ledger-data producer: only these canonical metadata lines cross the boundary.
@@ -415,12 +490,14 @@ export function galleryWorkerArguments(args, reports) {
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
   // Snapshot checked host bytes before image preparation or any worker can start.
   const appshellFeed = preparePhase4AppshellFeed({sourceRoot, env})
+  const apiRevision = env.HARBORLINE_API_REPO
+    ? env.HARBORLINE_API_REVISION ?? git(env.HARBORLINE_API_REPO, 'rev-parse', 'HEAD') : undefined
   const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
   let state, model, sharedSchedule, nugetSetup, setupLog, failed = false
   try {
     const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})
-    const files = [...new Set([...git(repositoryRoot, 'ls-files').split('\n'), ...inventory.files.map(file => file.path)])].sort()
+    const files = phase4InputFiles(repositoryRoot, inventory)
     const view = resolve(scratch, 'inputs')
     inputView(repositoryRoot, view, files)
     const objects = resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'objects'))
@@ -490,21 +567,12 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         stagePhase4ControlLedger(env[key], destination)
         external.push({source: destination, target, readOnly: true})
       } else {
-        // Only tracked source is exposed, never an operator's checkout/config directory.
         const destination = resolve(scratch, basename(target))
         mkdirSync(destination)
-        const externalFiles = git(env[key], 'ls-files').split('\n')
-        for (const file of externalFiles) {
-          const path = resolve(destination, file)
-          mkdirSync(dirname(path), {recursive: true})
-          writeFileSync(path, regularTreeFile(env[key], file),
-            {mode: lstatSync(resolve(env[key], file)).mode & 0o777})
-        }
-        if (key === 'HARBORLINE_API_REPO') {
-          inputView(env[key], destination, externalFiles, '/api-objects', 'harborline-api')
-          external.push({source: resolve(env[key], git(env[key], 'rev-parse', '--git-path', 'objects')),
-            target: '/api-objects', readOnly: true})
-        }
+        materializePhase4ApiInput(env[key], destination, apiRevision)
+        external.push({source: resolve(env[key], git(env[key], 'rev-parse', '--git-path', 'objects')),
+          target: '/api-objects', readOnly: true})
+        baseEnv.HARBORLINE_API_REVISION = apiRevision
         external.push({source: destination, target, readOnly: true})
       }
       baseEnv[key] = target
@@ -553,7 +621,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
           ...(consumerScratch ? {HARBORLINE_PACKAGE_CONSUMER_SCRATCH: '/outputs/package-consumer-scratch'} : {})}
         try {
           result = runPhase4Worker({image: provenance.image, inputRoot: view, outputRoot: directory, command,
-            mounts, cwd: mapPath(cwd), env: workerEnv})
+            mounts, cwd: mapPath(cwd), env: workerEnv, registryRoot: env.HARBORLINE_PHASE4_WORKER_REGISTRY})
         } finally {
           if (consumerScratch) rmSync(consumerScratch, {recursive: true, force: true})
         }

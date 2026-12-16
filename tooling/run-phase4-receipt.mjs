@@ -6,7 +6,7 @@
 // never authorizes publication: release admission requires the separately attested gate evidence.
 import {execFileSync, spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {mkdtempSync, rmSync, statfsSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, rmSync, statfsSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {runPhase4InputAttempt} from './phase4-input-preflight.mjs'
@@ -16,7 +16,7 @@ import {checkReleaseReceipt, emitReleaseReceipt} from './release-receipt.mjs'
 import {cleanUpScratchOnSignal, killProcessTreeSync, sweepStaleScratchTrees, writeScratchPidFile} from './resolve-command.mjs'
 import {applyTrustedOrchestration, trustedOrchestrationInventory, createTrustedStepExecutor, assertOriginalSubjectInputs} from './run-phase-4-gate.mjs'
 import {headless, requiredStepIds} from './gate-contract.mjs'
-import {assertPhase4ExecutionReceipt, measureNugetSetupInputs} from './phase4-execution-boundary.mjs'
+import {assertPhase4ExecutionReceipt, measureNugetSetupInputs, cleanupPhase4WorkerRegistry} from './phase4-execution-boundary.mjs'
 
 // Ticket 289: one prefix, shared with the self-tests and with anything else that ever mints a
 // `harborline-platform-receipt-*` scratch tree, so a rename in one place can't silently desync
@@ -58,6 +58,8 @@ const inputOutcome = await runPhase4InputAttempt({
     const gateReportPath = path.resolve(platform, gitDir, 'harborline-phase4-gate-report.json')
     const scratch = mkdtempSync(path.join(tmpdir(), RECEIPT_SCRATCH_PREFIX))
     writeScratchPidFile(scratch)
+    const workerRegistry = path.join(scratch, 'worker-registry')
+    mkdirSync(workerRegistry)
     const testedCheckout = path.join(scratch, 'tested-tree')
 
     // Published by runGate so the cleanup below can stop the gate child before deleting the tree it
@@ -68,7 +70,7 @@ const inputOutcome = await runPhase4InputAttempt({
       // Ticket 289 review 1: on a signal the gate child (and its npm/dotnet grandchildren) are still
       // writing into `testedCheckout`. Removing the tree under a live writer both fails and lets the
       // orphan recreate what was just deleted, so kill the whole tree and wait for it first.
-      if (gateChild) { try { killProcessTreeSync(gateChild.pid) } catch {} }
+      cleanupPhase4WorkerRegistry(workerRegistry, () => !gateChild || killProcessTreeSync(gateChild.pid))
       try { execFileSync('git', ['worktree', 'remove', '--force', testedCheckout], {cwd: platform, stdio: 'ignore'}) } catch {}
       // Best-effort, like the worktree removal above. Windows returns EPERM deleting the ~28k-file
       // scratch tree even with force, and an unguarded throw here happens INSIDE finally: it masks the
@@ -174,7 +176,8 @@ const inputOutcome = await runPhase4InputAttempt({
         // handler kills it explicitly instead.
         detached: process.platform !== 'win32',
         env: {...process.env, HARBORLINE_BASE_HEAD: baseHead, HARBORLINE_TESTED_TREE: testedTree,
-          HARBORLINE_GATE_ROOT: testedCheckout, HARBORLINE_RECEIPT_RUN: '1', NODE_OPTIONS: '', NODE_PATH: ''},
+          HARBORLINE_GATE_ROOT: testedCheckout, HARBORLINE_RECEIPT_RUN: '1',
+          HARBORLINE_PHASE4_WORKER_REGISTRY: workerRegistry, NODE_OPTIONS: '', NODE_PATH: ''},
       })
       gateChild = child
       const chunks = []

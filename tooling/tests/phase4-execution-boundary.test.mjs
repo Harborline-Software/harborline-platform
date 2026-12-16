@@ -1,7 +1,7 @@
 // Oracles: T-1138/#1932/#1934 storage/output contract and independently authored literal fixture bytes.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {execFileSync, spawnSync} from 'node:child_process'
+import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, readdirSync, symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {resolve, dirname} from 'node:path'
@@ -19,6 +19,9 @@ function put(root, name, text) {
   writeFileSync(file, text)
   return file
 }
+// Carry only the controller's documented cache setting into fixed conformance environments.
+const feedCacheEnvironment = () => process.env.HARBORLINE_FEED_CACHE
+  ? {HARBORLINE_FEED_CACHE: process.env.HARBORLINE_FEED_CACHE} : {}
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 // Oracle: independently fixed bytes and their published SHA-256 examples, stored as manifest pins.
@@ -299,7 +302,7 @@ process.stdout.write('{"schemaVersion":1,"status":"PASS"}');`)
     'commit', '-m', 'fixed source fixture')
   const revision = git(source, 'rev-parse', 'HEAD'), testedTree = git(root, 'write-tree')
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source, revision,
-    inventory: {files: [], testedTree}, env: {HARBORLINE_CI_GALLERY: '1',
+    inventory: {files: [], testedTree}, env: {...feedCacheEnvironment(), HARBORLINE_CI_GALLERY: '1',
       HARBORLINE_SHARED_SCHEDULE: 'exclusive-tail', HARBORLINE_GATE_COVERAGE: '1'}})
   t.after(() => worker.close())
   const results = [], reports = new Map()
@@ -371,7 +374,7 @@ emptyDerivedDirectory(out);writeFileSync(out+'/index.d.ts','export declare const
   git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'ordinary producer input')
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim()
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source, revision,
-    inventory: {files: [], testedTree: git('write-tree')}, env: {}})
+    inventory: {files: [], testedTree: git('write-tree')}, env: feedCacheEnvironment()})
   t.after(() => worker.close())
   worker.prepareNuget()
   const produced = worker.execute({id: 'fixture-react-producer', executable: process.execPath,
@@ -402,7 +405,7 @@ async function consumerScratchWorker(t) {
   git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixed consumer source')
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
     revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim(),
-    inventory: {files: [], testedTree: git('write-tree')}, env: {}})
+    inventory: {files: [], testedTree: git('write-tree')}, env: feedCacheEnvironment()})
   t.after(() => worker.close())
   worker.prepareNuget()
   return {worker, root}
@@ -435,8 +438,8 @@ unlinkSync(path+'/ordinary.txt');
     validated = subprocess.run(['node','--input-type=module','-e',validator],text=True,capture_output=True)
     assert validated.returncode == 0, validated.stderr
 mounts = pathlib.Path('/proc/self/mountinfo').read_text().splitlines()
-output_mount = next(line for line in mounts if line.split()[4] == '/outputs')
-report = {'scratch': scratch, 'mounts': [line for line in mounts if line.split()[4] in ['/outputs','/tmp','/run']], 'outputRoot': output_mount.split()[3]}
+pathlib.Path('/outputs/cleanup-control.txt').write_text('ordinary completed-step output A')
+report = {'scratch': scratch, 'mounts': [line for line in mounts if line.split()[4] in ['/outputs','/tmp','/run']]}
 root = pathlib.Path(tempfile.mkdtemp(prefix='consumer-built-', dir=location))
 try:
     (root/'Consumer.csproj').write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>')
@@ -461,7 +464,9 @@ if (process.argv.includes('--package-consumer-conformance')) test('package-consu
   assert.equal(report.build.exit, 0, report.build.stderr)
   assert.equal(report.run.exit, 0, report.run.stderr)
   assert.match(report.run.stdout, /^CONSUMER_REPLAY_OK\n\/outputs\/package-consumer-scratch\/consumer-built-[^/]+\/bin\/Debug\/net11\.0\/Consumer\n$/)
-  assert.equal(existsSync(resolve(report.outputRoot, 'package-consumer-scratch')), false)
+  assert.equal(statSync(result.outputRoot).isDirectory(), true)
+  assert.equal(readFileSync(resolve(result.outputRoot, 'cleanup-control.txt'), 'utf8'), 'ordinary completed-step output A')
+  assert.equal(existsSync(resolve(result.outputRoot, 'package-consumer-scratch')), false)
   const other = worker.execute({id: 'fixture-other-step', executable: 'python3', args: ['-c',
     "import os,pathlib,json; print(json.dumps({'variable':os.environ.get('HARBORLINE_PACKAGE_CONSUMER_SCRATCH'),'directory':pathlib.Path('/outputs/package-consumer-scratch').exists()}))"], cwd: root})
   assert.equal(other.status, 0, other.stderr)
@@ -490,14 +495,17 @@ scratch = pathlib.Path(os.environ['HARBORLINE_PACKAGE_CONSUMER_SCRATCH'])
 assert not any(scratch.iterdir())
 (scratch/'ordinary.txt').write_text('ordinary failed-step output A')
 line = next(line for line in pathlib.Path('/proc/self/mountinfo').read_text().splitlines() if line.split()[4] == '/outputs')
-print(json.dumps({'scratch':str(scratch),'outputRoot':line.split()[3],'mount':line}),flush=True)
+pathlib.Path('/outputs/cleanup-control.txt').write_text('ordinary completed-step output A')
+print(json.dumps({'scratch':str(scratch),'mount':line}),flush=True)
 sys.exit(19)
 `], cwd: root})
   assert.equal(result.status, 19, result.stderr)
   const report = JSON.parse(result.stdout)
   t.diagnostic(JSON.stringify({kind: 'package-consumer-failure-cleanup-replay', ...report}))
   assert.equal(report.scratch, '/outputs/package-consumer-scratch')
-  assert.equal(existsSync(resolve(report.outputRoot, 'package-consumer-scratch')), false)
+  assert.equal(statSync(result.outputRoot).isDirectory(), true)
+  assert.equal(readFileSync(resolve(result.outputRoot, 'cleanup-control.txt'), 'utf8'), 'ordinary completed-step output A')
+  assert.equal(existsSync(resolve(result.outputRoot, 'package-consumer-scratch')), false)
   assert.equal(worker.receipt().completed, false)
   assert.deepEqual(worker.receipt().steps, [])
 })
@@ -532,9 +540,11 @@ if (process.argv.includes('--control-ledger-conformance')) test('control ledger:
   put(api, 'source.txt', 'tracked API input A\n'); commit(api)
   put(api, 'local-only.txt', 'untracked ordinary data\n')
   const apiHead = git(api, 'rev-parse', 'HEAD')
+  put(api, 'source.txt', 'ordinary next committed API input\n'); commit(api)
+  put(api, 'source.txt', 'ordinary uncommitted API input\n')
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
     revision: git(source, 'rev-parse', 'HEAD'), inventory: {files: [], testedTree: git(root, 'write-tree')},
-    env: {HARBORLINE_CONTROL_REPO: control, HARBORLINE_API_REPO: api}})
+    env: {...feedCacheEnvironment(), HARBORLINE_CONTROL_REPO: control, HARBORLINE_API_REPO: api, HARBORLINE_API_REVISION: apiHead}})
   t.after(() => worker.close())
   worker.prepareNuget()
   const script = `const f=require('fs'),cp=require('child_process'),assert=require('assert/strict');
@@ -585,4 +595,142 @@ test('control ledger projection refuses a linked metadata file', async t => {
   mkdirSync(resolve(input, 'research/R-0001-fixture'), {recursive: true})
   symlinkSync(ordinary, resolve(input, 'research/R-0001-fixture/note.md'))
   assert.throws(() => stagePhase4ControlLedger(input, output), /regular file/)
+})
+
+
+test('worker input inventory preserves raw Unicode and spaced Git paths', async t => {
+  const {phase4InputFiles} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t)
+  execFileSync('git', ['init', '-b', 'main'], {cwd: root})
+  for (const name of ['docs/café.md', ' spaced input ']) put(root, name, 'ordinary fixed input\n')
+  execFileSync('git', ['add', '.'], {cwd: root})
+  assert.deepEqual(phase4InputFiles(root, {files: []}), [' spaced input ', 'docs/café.md'])
+})
+
+test('worker input inventory omits overlay deletions while retaining the original index', async t => {
+  const {phase4InputFiles} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t)
+  execFileSync('git', ['init', '-b', 'main'], {cwd: root})
+  put(root, 'product.txt', 'ordinary product\n')
+  const removed = put(root, 'tooling/diagnostic-note.txt', 'ordinary documentation\n')
+  execFileSync('git', ['add', '.'], {cwd: root})
+  rmSync(removed)
+  put(root, 'tooling/trusted.txt', 'ordinary trusted helper data\n')
+  assert.deepEqual(phase4InputFiles(root, {subjectInputs: [{path: 'product.txt'}],
+    files: [{path: 'tooling/trusted.txt'}], deletedPaths: ['tooling/diagnostic-note.txt']}),
+  ['product.txt', 'tooling/trusted.txt'])
+  assert.match(execFileSync('git', ['ls-files'], {cwd: root, encoding: 'utf8'}), /tooling\/diagnostic-note.txt/)
+})
+
+
+test('receipt cancellation owns worker cleanup before scratch deletion and refuses unconfirmed termination', async t => {
+  const {cleanupPhase4WorkerRegistry, runPhase4Worker} = await import('../phase4-execution-boundary.mjs')
+  const registry = fixture(t)
+  assert.throws(() => cleanupPhase4WorkerRegistry(registry, () => false), /termination unconfirmed/)
+  assert.equal(existsSync(registry), true)
+  assert.throws(() => runPhase4Worker({image: 'sha256:' + 'a'.repeat(64), inputRoot: fixture(t),
+    outputRoot: fixture(t), registryRoot: registry, command: ['node', '--version']}), /registry is closed/)
+  const receipt = readFileSync(resolve(source, 'tooling/run-phase4-receipt.mjs'), 'utf8')
+  const cleanup = receipt.split('function removeScratch() {')[1].split('const disposeSignalCleanup')[0]
+  const workers = cleanup.indexOf('cleanupPhase4WorkerRegistry(workerRegistry')
+  assert.ok(workers >= 0)
+  assert.ok(workers < cleanup.indexOf("['worktree', 'remove'"))
+  assert.ok(workers < cleanup.indexOf('rmSync(scratch'))
+  assert.match(receipt, /HARBORLINE_PHASE4_WORKER_REGISTRY: workerRegistry/)
+})
+
+if (process.argv.includes('--cancellation-conformance')) test('receipt cancellation stops its registered benign worker before scratch is removed', async t => {
+  const {cleanupPhase4WorkerRegistry} = await import('../phase4-execution-boundary.mjs')
+  const input = fixture(t), output = fixture(t), registry = fixture(t)
+  put(input, 'input.txt', 'ordinary cancellation input A\n')
+  const image = process.argv.find(argument => argument.startsWith('--worker-image='))?.slice('--worker-image='.length)
+  const script = put(fixture(t), 'controller.mjs', `import {runPhase4Worker} from ${JSON.stringify(new URL('../phase4-execution-boundary.mjs', import.meta.url).href)};
+runPhase4Worker(${JSON.stringify({image, inputRoot: input, outputRoot: output, registryRoot: registry,
+    command: ['node', '-e', "require('fs').writeFileSync('/outputs/ready','ordinary worker ready');setInterval(()=>{},1000)"]})});`)
+  const env = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'DOCKER_HOST', 'DOCKER_CONTEXT']
+    .filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]))
+  const child = spawn(process.execPath, [script], {env, stdio: ['ignore', 'ignore', 'pipe']})
+  let stderr = ''
+  child.stderr.on('data', bytes => { stderr += bytes })
+  const exited = new Promise(resolve => child.once('close', (code, signal) => resolve({code, signal})))
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+    if (existsSync(registry)) cleanupPhase4WorkerRegistry(registry)
+    await exited
+  })
+  const deadline = Date.now() + 15000
+  while (!existsSync(resolve(output, 'ready')) && Date.now() < deadline && child.exitCode === null && child.signalCode === null)
+    await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(readFileSync(resolve(output, 'ready'), 'utf8'), 'ordinary worker ready', stderr)
+  const entries = readdirSync(registry).filter(name => name.endsWith('.json'))
+  assert.equal(entries.length, 1)
+  const registered = JSON.parse(readFileSync(resolve(registry, entries[0]), 'utf8'))
+  child.kill('SIGTERM')
+  assert.equal((await exited).signal, 'SIGTERM')
+  assert.equal(existsSync(output), true)
+  cleanupPhase4WorkerRegistry(registry)
+  assert.notEqual(spawnSync('docker', ['inspect', registered.name], {encoding: 'utf8'}).status, 0)
+  assert.deepEqual(readdirSync(registry), ['closed'])
+  assert.equal(readFileSync(resolve(output, 'ready'), 'utf8'), 'ordinary worker ready')
+})
+
+// Oracle: an empty private cache must refuse before Docker work, yet emit the gate's FAIL shape.
+test('gate feed initialization refusal retains a structured FAIL and unreached inventory', t => {
+  const root = resolve(fixture(t), 'checkout'), cache = fixture(t)
+  execFileSync('git', ['clone', '--quiet', '--shared', '--no-hardlinks', source, root])
+  // Exercise this working copy's implementation from a clean, ordinary fixture checkout.
+  for (const name of ['run-phase-4-gate.mjs', 'phase4-execution-boundary.mjs'])
+    put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
+  execFileSync('git', ['add', 'tooling'], {cwd: root})
+  execFileSync('git', ['-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '--quiet', '--allow-empty', '-m', 'ordinary gate initialization fixture'], {cwd: root})
+  const result = spawnSync(process.execPath, [resolve(root, 'tooling/run-phase-4-gate.mjs')], {
+    cwd: root, encoding: 'utf8', timeout: 30000, env: {...process.env, GITHUB_ACTIONS: 'true',
+      HARBORLINE_ORCHESTRATION_REVISION: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim(),
+      HARBORLINE_GATE_ROOT: root, HARBORLINE_FEED_CACHE: cache},
+  })
+  assert.equal(result.status, 1, result.stderr)
+  const report = JSON.parse(result.stdout)
+  assert.equal(report.status, 'FAIL')
+  assert.match(report.gateError.message, /appshell feed: contracts.*missing/)
+  assert.match(report.gateError.message, /Gate prerequisite:/)
+  assert.deepEqual(report.results, [])
+  assert.equal(report.stoppedAt, 'root-clean-install')
+  assert.deepEqual(report.unreachedRequiredStepIds, report.requiredStepIds.slice(1))
+  assert.equal(report.executionBoundary, undefined)
+})
+
+test('gate initialization is inside error reporting and boundary cleanup lifetimes', () => {
+  const gate = readFileSync(resolve(source, 'tooling/run-phase-4-gate.mjs'), 'utf8').split('async function launchGate(')[1]
+  const guarded = gate.slice(gate.indexOf('    try {\n    let caughtGateError'))
+  const inner = guarded.slice(guarded.indexOf('    try {\n'), guarded.indexOf('    } catch (error)'))
+  assert.ok(inner.includes('createPhase4ExecutionBoundary('))
+  assert.ok(inner.includes('createPhase4StepDispatcher('))
+  assert.ok(inner.includes('executionBoundary?.prepareNuget()'))
+  assert.match(guarded, /finally \{\n      executionBoundary\?\.close\(\)/)
+})
+
+// Oracle: literal committed bytes and a separately captured source index digest.
+test('API materialization pins ordinary Git blobs and leaves the source index unchanged', async t => {
+  const {materializePhase4ApiInput} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), output = fixture(t)
+  const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim()
+  git('init', '-b', 'main')
+  put(root, 'docs/café.md', 'committed Unicode input A\n')
+  put(root, ' spaced input ', 'committed spaced input A\n')
+  git('add', '.')
+  git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-m', 'ordinary API blob fixture')
+  const revision = git('rev-parse', 'HEAD')
+  put(root, 'docs/café.md', 'ordinary staged next input\n'); git('add', '.')
+  put(root, ' spaced input ', 'ordinary uncommitted next input\n')
+  const before = digest(readFileSync(resolve(root, '.git/index')))
+  materializePhase4ApiInput(root, output, revision)
+  assert.equal(readFileSync(resolve(output, 'docs/café.md'), 'utf8'), 'committed Unicode input A\n')
+  assert.equal(readFileSync(resolve(output, ' spaced input '), 'utf8'), 'committed spaced input A\n')
+  assert.equal(readFileSync(resolve(output, '.git/HEAD'), 'utf8'), revision + '\n')
+  assert.equal(digest(readFileSync(resolve(root, '.git/index'))), before)
+  assert.equal(git('rev-parse', 'HEAD'), revision)
+  assert.throws(() => materializePhase4ApiInput(root, fixture(t), 'main'), /exact available commit/)
+  assert.throws(() => materializePhase4ApiInput(root, fixture(t), '0'.repeat(40)))
 })

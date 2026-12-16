@@ -357,18 +357,7 @@ async function launchGate(inputAttempt) {
       return total + (perCaseReact ? fixture.cases.length * 2 : fixture.cases.length + 1)
     }, 0)
 
-    const revision = process.env.HARBORLINE_ORCHESTRATION_REVISION
-    const executionBoundary = revision ? createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: controllerRoot,
-      revision, inventory: trustedOrchestrationInventory({repositoryRoot: root, sourceRoot: controllerRoot, revision}),
-      env: process.env}) : undefined
-    const feedEnvironment = executionBoundary ? executionBoundary.appshellFeedEnvironment()
-      : preparePhase4AppshellFeed({sourceRoot: controllerRoot}).hostEnvironment
-    const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory, executionBoundary,
-      hostSelftests: executionBoundary ? () => runPhase4HostReceiptProof({sourceRoot: controllerRoot,
-        evidencePath: resolve(failureEvidenceDirectory, 'tooling-host-receipt.tap')}) : undefined})
-
-    const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
-      testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})
+    let executionBoundary
 
     // Ticket 098 phase 3: Playwright --shard, sized to the machine rather than pinned. Measured on this
     // sixteen-core host: unsharded 9.0 min, four shards sharing eight workers 5.6 min with 437 expected,
@@ -389,6 +378,19 @@ async function launchGate(inputAttempt) {
     let caughtGateError
     inputAttempt?.recheck()
     try {
+      const revision = process.env.HARBORLINE_ORCHESTRATION_REVISION
+      executionBoundary = revision ? createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: controllerRoot,
+        revision, inventory: trustedOrchestrationInventory({repositoryRoot: root, sourceRoot: controllerRoot, revision}),
+        env: process.env}) : undefined
+      const feedEnvironment = executionBoundary ? executionBoundary.appshellFeedEnvironment()
+        : preparePhase4AppshellFeed({sourceRoot: controllerRoot}).hostEnvironment
+      const run = createPhase4StepDispatcher({repositoryRoot: root, results, reports, failureEvidenceDirectory, executionBoundary,
+        hostSelftests: executionBoundary ? () => runPhase4HostReceiptProof({sourceRoot: controllerRoot,
+          evidencePath: resolve(failureEvidenceDirectory, 'tooling-host-receipt.tap')}) : undefined})
+
+      const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
+        testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})
+
       executionBoundary?.prepareNuget()
       // The root has its own devDependency (typescript, the parser tooling/gates/render-digest.mjs
       // uses) and nothing installed it: the five sub-project installs below all target
