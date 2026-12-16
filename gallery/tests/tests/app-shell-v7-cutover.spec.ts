@@ -163,6 +163,8 @@ for (const host of ['react', 'blazor'] as const) {
     await expect(shell).toHaveAttribute('data-end-sidebar-mode', 'popover')
     const trigger = shell.getByRole('button', { name: 'End sidebar', exact: true })
     await expect(trigger.locator('svg')).toHaveAttribute('data-shell-icon', 'tree')
+    const controlsBox = (await shell.getByRole('group', { name: 'Panes', exact: true }).boundingBox())!
+    expect((await trigger.boundingBox())!.x - (controlsBox.x + controlsBox.width)).toBe(4)
     await trigger.press('Enter')
     await expect(sidebar).toBeVisible()
     await expect(sidebar).toHaveAttribute('role', 'dialog')
