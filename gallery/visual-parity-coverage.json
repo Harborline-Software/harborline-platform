@@ -60,21 +60,6 @@
         "app-layout.structure-modes"
       ]
     },
-    "hlp.ui.app-shell": {
-      "reason": "not yet declared; recorded as the baseline gap by control ticket 147",
-      "uncompared": [
-        "app-shell.actions-endpanel",
-        "app-shell.content",
-        "app-shell.locale-ar",
-        "app-shell.locale-en",
-        "app-shell.locale-pseudo",
-        "app-shell.performance",
-        "app-shell.pins-threads",
-        "app-shell.rail-collapsed",
-        "app-shell.structure",
-        "app-shell.switchers"
-      ]
-    },
     "hlp.ui.avatar": {
       "reason": "new module; visual parity is not yet declared (no gallery receipt has captured it)",
       "uncompared": [

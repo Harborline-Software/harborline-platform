@@ -1,3 +1,4 @@
+using HarborlineAppShell = Harborline.UIAdapters.Blazor.Components.Layout.Legacy.HarborlineAppShell;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;

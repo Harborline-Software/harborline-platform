@@ -81,7 +81,7 @@
             <div class="hl-app-shell__snap">
                 @if (StartSidebar is not null)
                 {
-                    <div @ref="startSidebarElement" class="hl-app-shell__start-sidebar" id="@StartSidebarId" data-pane="start-sidebar"
+                    <div @ref="startSidebarElement" class="hl-app-shell__start-sidebar" data-shell-scroll-region="" id="@StartSidebarId" data-pane="start-sidebar"
                          role="@(IsPhone ? "dialog" : null)" aria-label="@(IsPhone ? StartSidebarLabel : null)"
                          tabindex="-1" hidden="@(IsPhone && !startSidebarOpen)">
                         @if (IsPhone)
@@ -92,10 +92,10 @@
                     </div>
                     @Split(AppShellRev7ResizablePane.StartSidebar, NavWidth)
                 }
-                <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" id="@MainId" data-pane="main">@Main</main>
+                <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" data-shell-scroll-region="" id="@MainId" data-pane="main">@Main</main>
                 @if (EndSidebar is not null)
                 {
-                    <div @ref="endSidebarElement" class="hl-app-shell__end-sidebar" id="@EndSidebarId" data-pane="end-sidebar"
+                    <div @ref="endSidebarElement" class="hl-app-shell__end-sidebar" data-shell-scroll-region="" id="@EndSidebarId" data-pane="end-sidebar"
                          data-popover="@(EndSidebarIsPopover ? "true" : null)" role="@(EndSidebarIsPopover ? "dialog" : null)" aria-label="@(EndSidebarIsPopover ? EndSidebarLabel : null)"
                          tabindex="-1" hidden="@(EndSidebarIsPopover && !endSidebarOpen)">
                         @if (EndSidebarIsPopover)
@@ -143,7 +143,7 @@
                                                 <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
                                             }
                                         </header>
-                                        <div class="hl-app-shell__end-dock-body">@panel.Body</div>
+                                        <div class="hl-app-shell__end-dock-body" data-shell-scroll-region="">@panel.Body</div>
                                         @if (panel.Footer is not null)
                                         {
                                             <footer>@panel.Footer</footer>

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "moduleId": "hlp.ui.app-shell",
   "interfaceRevision": 7,
-  "oracle": "Expected values are worked by hand from the rev7 budgets in specs/modules/ui/hlp.ui.app-shell/rev7/interface.yaml (expanded rail 236, compact rail 64, dock when host minus rail is at least 944, docked panel 480, phone at 640 or less) and the Harness V7 details lane (340 + 0 + 32 + 640; do not subtract Start sidebar width). Both projections' geometry must return them.",
+  "oracle": "Expected values are worked by hand from the rev7 budgets in specs/modules/ui/hlp.ui.app-shell/interface.yaml (expanded rail 236, compact rail 64, dock when host minus rail is at least 944, docked panel 480, phone at 640 or less) and the Harness V7 details lane (340 + 0 + 32 + 640; do not subtract Start sidebar width). Both projections' geometry must return them.",
   "mainContent": "<article><h1>Work orders</h1><p>Open work</p></article>",
   "cases": [
     {
@@ -756,11 +756,37 @@
   ],
   "endDock": {
     "widthCases": [
-      { "openPanelCount": 1, "width": 480, "primary": 480, "extra": 0 },
-      { "openPanelCount": 2, "width": 480, "primary": 480, "extra": 0 },
-      { "openPanelCount": 3, "width": 781, "primary": 480, "extra": 301 },
-      { "openPanelCount": 3, "primaryPreference": 360, "width": 661, "primary": 360, "extra": 301 },
-      { "openPanelCount": 5, "width": 900, "primary": 480, "extra": 602 }
+      {
+        "openPanelCount": 1,
+        "width": 480,
+        "primary": 480,
+        "extra": 0
+      },
+      {
+        "openPanelCount": 2,
+        "width": 480,
+        "primary": 480,
+        "extra": 0
+      },
+      {
+        "openPanelCount": 3,
+        "width": 781,
+        "primary": 480,
+        "extra": 301
+      },
+      {
+        "openPanelCount": 3,
+        "primaryPreference": 360,
+        "width": 661,
+        "primary": 360,
+        "extra": 301
+      },
+      {
+        "openPanelCount": 5,
+        "width": 900,
+        "primary": 480,
+        "extra": 602
+      }
     ],
     "oracle": "DES-0008 Right dock rules and T-1306/rev7-shell-controls: full height, then evenly split, then open a second pane; scroll when minima exceed the available height.",
     "declaredPanels": [

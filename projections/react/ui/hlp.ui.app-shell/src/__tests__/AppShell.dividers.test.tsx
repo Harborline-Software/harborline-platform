@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { RoleVocabulary } from '@harborline-software/contracts/authorization'
-import { AppShell } from '../AppShell'
+import { AppShellRev5 as AppShell } from '../AppShell'
 const fixture = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../../../conformance/hlp.ui.app-shell/dividers-v1.json'), 'utf8'))
 afterEach(() => vi.restoreAllMocks())
 // A case names its own panel set, so `depth2` can open three panels: that puts a stacked pane inside

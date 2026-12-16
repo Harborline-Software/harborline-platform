@@ -1,3 +1,4 @@
+/* Canonical V7 authority; preceding V5/V6 rules remain for explicitly versioned consumers until their separate retirement. */
 .hl-app-shell{position:relative;min-inline-size:0;block-size:100%}.hl-app-shell__brand{display:flex;align-items:center;gap:8px;flex:none;padding:0 4px}.hl-app-shell__brand-text{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hl-app-shell__collapse{margin-inline-start:auto}.hl-app-shell__switcher{position:relative;display:block;padding:6px 10px}.hl-app-shell__switcher-trigger{display:flex;align-items:center;gap:8px;inline-size:100%;min-block-size:44px;padding:6px 10px;font-size:13px;border:1px solid var(--hl-border,#d5d5d5);border-radius:8px;background:var(--hl-surface,#fff);color:inherit;cursor:pointer}.hl-app-shell__switcher-label{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start;max-inline-size:var(--hl-app-shell-switcher-max,220px)}.hl-app-shell__switcher-static{display:flex;align-items:center;gap:8px;padding:6px 10px;min-block-size:44px}.hl-app-shell__switcher-menu{position:absolute;inset-block-start:100%;inset-inline-start:8px;z-index:40;min-inline-size:240px;max-block-size:60dvb;overflow:auto;padding:4px;border:1px solid var(--hl-border,#d5d5d5);border-radius:10px;background:var(--hl-surface,#fff);box-shadow:0 8px 24px rgb(0 0 0/.12)}.hl-app-shell__switcher-option{display:flex;align-items:center;gap:8px;min-block-size:44px;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:13px}@media (pointer:fine){.hl-app-shell__switcher-option{min-block-size:36px}}.hl-app-shell__switcher-option[aria-checked=true]{background:var(--hl-selected,#e8f0fe)}.hl-app-shell__switcher-filter{inline-size:100%;box-sizing:border-box;margin-block-end:4px;padding:6px 8px;border:1px solid var(--hl-border,#d5d5d5);border-radius:6px;background:transparent;color:inherit}.hl-app-shell__monogram{inline-size:24px;block-size:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:var(--hl-muted,#eee);font-size:11px;font-weight:600;flex:none}.hl-app-shell__rail{display:flex;flex-direction:column;block-size:100%;min-block-size:0}.hl-app-shell__nav{flex:1;overflow:auto;padding:4px 8px}.hl-app-shell__group-label{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--hl-muted-foreground,#777);padding:10px 8px 4px}.hl-app-shell__rail-row{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-radius:6px}.hl-app-shell__rail-link{display:flex;align-items:center;gap:8px;flex:1;min-inline-size:0;min-block-size:44px;padding:4px 8px;font-size:13px;border-radius:6px;color:inherit;text-decoration:none;background:none;border:none;cursor:pointer;text-align:start;font:inherit}.hl-app-shell__rail-link[aria-current=page]{background:var(--hl-primary,#0f62fe);color:var(--hl-primary-foreground,#fff)}.hl-app-shell__rail-link[aria-current=page] .hl-app-shell__badge{color:inherit;opacity:1}.hl-app-shell__rail-link[aria-disabled=true]{opacity:.5;cursor:default}.hl-app-shell__rail-label{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hl-app-shell__badge{flex:none;font-size:11px;color:var(--hl-muted-foreground,#777)}.hl-app-shell__pin-toggle{flex:none;inline-size:44px;block-size:44px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;color:var(--hl-muted-foreground,#777);cursor:pointer;border-radius:6px;opacity:0}@media (pointer:fine){.hl-app-shell__pin-toggle{opacity:.35}}.hl-app-shell__rail-row:hover .hl-app-shell__pin-toggle,.hl-app-shell__rail-row:focus-within .hl-app-shell__pin-toggle{opacity:1}@media (pointer:coarse){.hl-app-shell__pin-toggle{opacity:1}}.hl-app-shell__threads{flex:1 1 100%;min-inline-size:100%;display:flex;flex-direction:column;gap:1px;margin:1px 0 4px 10px;padding-inline-start:8px;border-inline-start:1px solid var(--hl-border,#d5d5d5)}.hl-app-shell__thread-row{position:relative;display:flex;align-items:center;gap:7px;border-radius:6px}.hl-app-shell__thread-btn{display:flex;align-items:center;gap:7px;flex:1;min-inline-size:0;min-block-size:36px;padding:4px 8px;border:none;background:none;color:var(--hl-muted-foreground,#777);cursor:pointer;border-radius:6px;font:inherit;text-align:start}.hl-app-shell__thread-btn[data-active=true]{background:var(--hl-selected,#e8f0fe);color:inherit}.hl-app-shell__thread-label{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}@media (pointer:fine){.hl-app-shell__rail-link{min-block-size:36px}.hl-app-shell__thread-btn{min-block-size:30px}.hl-app-shell__pin-toggle{inline-size:32px;block-size:32px}.hl-app-shell__kebab{inline-size:32px;block-size:30px}}.hl-app-shell__thread-rename{flex:1;min-inline-size:0;padding:2px 5px;border:1px solid var(--hl-accent,#4479f0);border-radius:4px;background:var(--hl-background,#fafafa);color:inherit;font-size:12px}.hl-app-shell__kebab{flex:none;inline-size:44px;block-size:36px;display:inline-flex;align-items:center;justify-content:center;border:none;background:none;color:var(--hl-muted-foreground,#777);cursor:pointer;border-radius:6px;opacity:0}.hl-app-shell__thread-row:hover .hl-app-shell__kebab,.hl-app-shell__thread-row:focus-within .hl-app-shell__kebab{opacity:1}@media (pointer:coarse){.hl-app-shell__kebab{opacity:1}}.hl-app-shell__row-menu{position:absolute;inset-block-start:100%;inset-inline-end:4px;z-index:50;min-inline-size:180px;padding:4px;border:1px solid var(--hl-border,#d5d5d5);border-radius:8px;background:var(--hl-surface,#fff);box-shadow:0 8px 24px rgb(0 0 0/.12)}.hl-app-shell__row-menu-item{display:flex;align-items:center;gap:8px;inline-size:100%;min-block-size:36px;padding:4px 8px;border:none;background:none;color:inherit;cursor:pointer;border-radius:6px;font:inherit;text-align:start}.hl-app-shell__row-menu-item[data-destructive=true]{color:var(--hl-danger,#c0392b);border-block-start:1px solid var(--hl-border,#d5d5d5)}.hl-app-shell__key-hint{margin-inline-start:auto;font-size:10px;color:var(--hl-muted-foreground,#777)}.hl-app-shell__footer{flex:none;padding:8px}.hl-app-shell__footer:empty{display:none}.hl-app-shell__header{display:flex;align-items:center;gap:10px;min-inline-size:0;min-block-size:48px;padding:6px 12px;border-block-end:1px solid var(--hl-border,#d5d5d5);background:var(--hl-surface,#fff)}.hl-app-shell__collapse{flex:none;display:inline-flex;align-items:center;justify-content:center;inline-size:32px;block-size:32px;border:none;background:none;color:var(--hl-muted-foreground,#777);cursor:pointer;border-radius:6px}.hl-app-shell__collapse:hover{background:var(--hl-hover,#f0f0f0)}.hl-app-shell__header-leading,.hl-app-shell__header-center{min-inline-size:0}.hl-app-shell__header-center{flex:1}.hl-app-shell__actions{display:flex;align-items:center;gap:4px;margin-inline-start:auto}.hl-app-shell__action{display:inline-flex;align-items:center;justify-content:center;min-inline-size:44px;min-block-size:44px}.hl-app-shell__actions-overflow{position:relative}.hl-app-shell__content-col{display:flex;flex-direction:column;block-size:100%;min-block-size:0;min-inline-size:0}.hl-app-shell__content-col>.hl-app-shell__content-row,.hl-app-shell__content-col>.hl-app-shell__page{flex:1;min-block-size:0}.hl-app-shell__page-header{flex:none;min-inline-size:0}.hl-app-shell__content-row{display:flex;align-items:stretch;block-size:100%;min-block-size:0;min-inline-size:0}.hl-app-shell__page{flex:1;min-inline-size:0;overflow:auto}.hl-app-shell__page[data-hidden]{display:none}.hl-app-shell__end-panel{position:relative;display:flex;flex-direction:column;min-block-size:0;background:var(--hl-surface,#fff)}.hl-app-shell__end-panel[data-docked]{flex:none;inline-size:var(--hl-app-shell-end-panel-size,400px);max-inline-size:100%;border-inline-start:1px solid var(--hl-border,#d5d5d5)}.hl-app-shell__end-panel[data-expanded]{flex:1;min-inline-size:0}.hl-app-shell__end-panel[data-expanded] .hl-app-shell__end-panel-body{inline-size:100%;max-inline-size:760px;margin-inline:auto}.hl-app-shell__end-panel-resize{position:absolute;inset-block:0;inset-inline-start:-3px;inline-size:6px;cursor:col-resize;z-index:5}.hl-app-shell__end-panel-resize:hover{background:var(--hl-primary,#0f62fe);opacity:.3}.hl-app-shell__end-panel-header{flex:none;display:flex;align-items:center;gap:4px;padding:8px 10px 8px 14px;border-block-end:1px solid var(--hl-border,#d5d5d5)}.hl-app-shell__end-panel-title{flex:1;min-inline-size:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hl-app-shell__end-panel-control{flex:none;display:inline-flex;align-items:center;justify-content:center;inline-size:28px;block-size:28px;border:none;background:none;color:var(--hl-muted-foreground,#777);cursor:pointer;border-radius:6px}.hl-app-shell__end-panel-control:hover{background:var(--hl-hover,#f0f0f0)}.hl-app-shell__end-panel-body{flex:1;min-block-size:0;overflow:auto}@media (prefers-reduced-motion:reduce){.hl-app-shell *{transition-duration:0s!important}}
 
 /* Collapsing the shell hides the navigation outright rather than narrowing it to an icon rail.
@@ -188,3 +189,470 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
    outline-color: Highlight;
   }
  }
+
+/* hlp.ui.app-shell rev 7 authority stylesheet.
+   Eight-pane shell (ADR-0200): Navigation rail | Banner | Infobar | Start sidebar | Main | End sidebar | End panel | Bottom panel.
+   Extends rev 6 carrier tokens and responsive rules for Harness v7 + @harborline-software/ui-react shared slot boundaries.
+   Every rule is scoped to the root's data-revision="7" while rev 7 is staged beside the live rev 5, which uses the
+   same block and element names; promotion over rev 5 removes the scope. The portal containers sit outside the shell
+   root and stay unscoped. */
+
+/* ---------- Root eight-pane frame (ADR-0200) ---------- */
+.hl-app-shell[data-revision="7"] {
+  --hl-app-shell-rail-size: 64px;
+  --hl-app-shell-rail-size-labeled: 236px;
+  --hl-app-shell-sidebar-size: 260px;
+  --hl-app-shell-details-size: 340px;
+  --hl-app-shell-panel-size: 480px;
+  --hl-app-shell-dock-threshold: 944px;
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  block-size: 100%;
+  min-block-size: 100dvb;
+  overflow: hidden;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "rail main"
+    "rail main"
+    "rail main"
+    "rail main";
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  inline-size: var(--hl-app-shell-rail-size);
+  min-block-size: 0;
+  background: var(--hl-surface);
+  border-inline-end: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"][data-rail-labels="true"] .hl-app-shell__rail {
+  inline-size: var(--hl-app-shell-rail-size-labeled);
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 16px;
+  border-block-end: 1px solid var(--hl-border);
+  background: var(--hl-surface);
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__infobar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 16px;
+  border-block-end: 1px solid var(--hl-border);
+  background: var(--hl-muted);
+  font-size: 12px;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__work {
+  flex: 1 1 auto;
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 0;
+  position: relative;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__snap {
+  flex: 1 1 auto;
+  display: flex;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__start-sidebar {
+  flex: none;
+  inline-size: var(--hl-app-shell-sidebar-size);
+  min-block-size: 0;
+  overflow: auto;
+  border-inline-end: 1px solid var(--hl-border);
+  background: var(--hl-surface);
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__body {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar {
+  flex: none;
+  inline-size: var(--hl-app-shell-details-size);
+  min-block-size: 0;
+  overflow: auto;
+  border-inline-start: 1px solid var(--hl-border);
+  background: var(--hl-surface);
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-panel {
+  flex: none;
+  inline-size: var(--hl-app-shell-panel-size);
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--hl-border);
+  background: var(--hl-surface);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-panel[data-overlay="true"] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 30;
+  box-shadow: -8px 0 24px color-mix(in srgb, #000 32%, transparent);
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(min(100%, var(--hl-end-dock-primary-size, 480px)), 1fr);
+  grid-auto-columns: minmax(min(100%, 301px), 1fr);
+  grid-auto-flow: var(--hl-end-dock-flow, row);
+  grid-template-rows: var(--hl-end-dock-rows, minmax(min-content, 1fr) minmax(min-content, 1fr));
+  min-block-size: 0;
+  overflow-x: auto;
+  overflow-y: var(--hl-end-dock-overflow-y, auto);
+}
+/* Once native slots are attached, each column sizes and scrolls its own two panels. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock[data-end-dock-columns] {
+  grid-auto-flow: column;
+  grid-template-rows: minmax(0, 1fr);
+  overflow-y: hidden;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock::part(column) {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel {
+  box-sizing: border-box;
+  flex: 1 0 0px;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel:not([data-end-dock-column="1"]) {
+  border-inline-start: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-panel[data-end-dock-row="2"] {
+  border-block-start: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-heading {
+  display: flex;
+  align-items: center;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-dock-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__bottom-panel {
+  flex: none;
+  border-block-start: 1px solid var(--hl-border);
+  background: var(--hl-surface);
+}
+
+/* ---------- Rail modes, Bottom panel size and the live region ---------- */
+.hl-app-shell[data-revision="7"][data-rail-mode="no-rail"] .hl-app-shell__rail {
+  display: none;
+}
+.hl-app-shell[data-revision="7"][data-rail-mode="settings"] .hl-app-shell__rail,
+.hl-app-shell[data-revision="7"][data-rail-mode="workshop"] .hl-app-shell__rail {
+  inline-size: var(--hl-app-shell-sidebar-size);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__bottom-panel {
+  block-size: var(--hl-app-shell-bottom-size, auto);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Pane resize handles (DES-0008 Harness v7 prototype .v7-split) ----------
+   A 9px separator on a pane's edge, laid in the flow beside the pane with negative margins so it takes no room: the
+   rail's and Start sidebar's inline-end edge, the docked End panel's inline-start edge, the Bottom panel's block-start
+   edge. A 3px line shows on hover, focus and drag. Hidden at phone width, below. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__split {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  inline-size: 9px;
+  margin-inline: -4px -5px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="rail"] {
+  grid-area: rail;
+  justify-self: end;
+  margin-inline: 0 -5px;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="end-panel"] {
+  margin-inline: -5px -4px;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="bottom-panel"] {
+  inline-size: auto;
+  block-size: 9px;
+  margin-inline: 0;
+  margin-block: -5px -4px;
+  cursor: row-resize;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 3px;
+  inline-size: 3px;
+  background: transparent;
+  transform: scaleX(.34);
+  transition: background-color .12s, transform .12s;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split[data-split="bottom-panel"]::after {
+  inset-block: 3px auto;
+  inset-inline: 0;
+  inline-size: auto;
+  block-size: 3px;
+  transform: scaleY(.34);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split:is(:hover, :focus-visible, :active)::after {
+  transform: none;
+  background: var(--hl-foreground);
+}
+
+/* Nonmodal End overlays keep their editors mounted; keyboard focus must paint above them. */
+.hl-app-shell[data-revision="7"] .hl-app-shell__snap:has(> .hl-app-shell__end-panel[data-overlay="true"]) > :is(.hl-app-shell__body, .hl-app-shell__start-sidebar):focus-within {
+  position: relative;
+  z-index: 41;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__snap:has(> .hl-app-shell__end-panel[data-overlay="true"]) > .hl-app-shell__body:focus-within {
+  background: var(--hl-background);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__split:focus-visible {
+  z-index: 41;
+}
+
+@media (pointer: coarse) {
+  .hl-app-shell[data-revision="7"] [data-end-dock-close] {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+
+/* ---------- Time Machine read-only ghost stack ---------- */
+.hl-app-shell[data-revision="7"][data-past="true"] .hl-app-shell__ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--hl-attention) 35%, transparent);
+  transform: translate(calc(var(--g, 1) * 4px), calc(var(--g, 1) * -4px));
+  border-radius: 12px;
+}
+
+/* ---------- Phone bottom tab bar & push sheets (<= 640px) ---------- */
+.hl-app-shell[data-revision="7"] [data-pane][hidden] {
+  display: none;
+}
+
+/* The measured shell (not the browser window) is the responsive basis. */
+.hl-app-shell[data-revision="7"][data-frame="phone"] {
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main" "rail";
+}
+.hl-app-shell[data-revision="7"][data-frame="phone"][data-rail-mode] .hl-app-shell__rail {
+  inline-size: 100%;
+  flex-direction: row;
+  overflow-x: auto;
+  border-inline-end: 0;
+  border-block-start: 1px solid var(--hl-border);
+}
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__rail > nav {
+  display: flex;
+  flex-direction: row;
+  flex: 1 0 auto;
+}
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__rail :is(a, button),
+.hl-app-shell[data-revision="7"] :is(.hl-app-shell__details-trigger, .hl-app-shell__details-close) {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__details-trigger {
+  margin-inline-start: auto;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar[data-popover="true"] {
+  position: absolute;
+  inset-block: 0 auto;
+  inset-inline-end: 0;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  z-index: 35;
+  border: 1px solid var(--hl-border);
+  box-shadow: 0 8px 24px color-mix(in srgb, #000 25%, transparent);
+}
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__start-sidebar,
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__end-sidebar[data-popover="true"],
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__end-panel[data-overlay="true"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+}
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__start-sidebar,
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__end-sidebar[data-popover="true"] {
+  z-index: 45;
+}
+.hl-app-shell[data-revision="7"][data-frame="phone"] .hl-app-shell__end-panel[data-overlay="true"] {
+  z-index: 40;
+}
+
+/* ---------- Portal containers for @harborline-software/ui-react Dialog & ConfirmDialog ---------- */
+.hl-app-shell__portal,
+#hl-react-portal,
+#hl-react-confirm-portal {
+  position: relative;
+  z-index: 90;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__inline-slot-badge {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.hl-app-shell[data-revision="7"] .hl-app-shell__inline-slot-empty {
+  width: 100%;
+  margin: 8px 0;
+}
+
+/* ---------- Numeric counts, accessible focus, coarse targets & reduced motion ---------- */
+.hl-app-shell[data-revision="7"] .hl-app-shell__count,
+.hl-app-shell[data-revision="7"] .hl-app-shell__needs-count,
+.hl-app-shell[data-revision="7"] .hl-app-shell__key-hint {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__count:empty,
+.hl-app-shell[data-revision="7"] .hl-app-shell__needs-count:empty {
+  display: none;
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__needs-count {
+  min-inline-size: 16px;
+  block-size: 16px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  background: var(--hl-attention, #4f46b8);
+  color: var(--hl-attention-foreground, #ffffff);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+}
+
+.hl-app-shell[data-revision="7"] :focus-visible {
+  outline: 2px solid var(--hl-focus, var(--hl-primary, #0f62fe));
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .hl-app-shell[data-revision="7"] :focus-visible { outline-color: Highlight; }
+  .hl-app-shell[data-revision="7"] .hl-app-shell__rail [aria-current="page"] { outline: 1px solid Highlight; }
+}
+
+@media (pointer: coarse) {
+  .hl-app-shell[data-revision="7"] :is(button, [role="button"], [role="menuitem"], a[href], input, select) {
+    min-block-size: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-app-shell[data-revision="7"] *,
+  .hl-app-shell[data-revision="7"] *::before,
+  .hl-app-shell[data-revision="7"] *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
+
+/* ---------- Carrier semantic & status tokens ---------- */
+.hl-app-shell-specimen,
+.hl-app-shell[data-revision="7"] {
+  --font-ui: 'Hanken Grotesk', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, monospace;
+  --color-background: #121212;
+  --color-foreground: #f5f5f5;
+  --color-card: #1a1a1a;
+  --color-muted: #222222;
+  --color-muted-foreground: #d0d0d0;
+  --color-border: #3a3a3a;
+  --color-primary: #7ab8ff;
+  --color-primary-foreground: #111111;
+  --color-danger: #ff8a80;
+  --color-focus-ring: #8ab4ff;
+  --color-attention: #a9a3ff;
+  --color-attention-foreground: #111111;
+  --color-ok: #6fcf8f;
+  --color-pending: #f0a35a;
+  --hl-background: var(--color-background);
+  --hl-surface: var(--color-card);
+  --hl-card: var(--color-card);
+  --hl-card-foreground: var(--color-foreground);
+  --hl-foreground: var(--color-foreground);
+  --hl-muted: var(--color-muted);
+  --hl-muted-foreground: var(--color-muted-foreground);
+  --hl-border: var(--color-border);
+  --hl-primary: var(--color-primary);
+  --hl-primary-foreground: var(--color-primary-foreground);
+  --hl-danger: var(--color-danger);
+  --hl-focus: var(--color-focus-ring);
+  --hl-attention: var(--color-attention);
+  --hl-attention-foreground: var(--color-attention-foreground);
+  --hl-ok: var(--color-ok);
+  --hl-pending: var(--color-pending);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-ui);
+}
+
+.hl-app-shell-specimen[data-theme="light"],
+[data-theme="light"] .hl-app-shell[data-revision="7"],
+.hl-app-shell[data-revision="7"][data-theme="light"] {
+  --color-background: #fafafa;
+  --color-foreground: #111111;
+  --color-card: #ffffff;
+  --color-muted: #f3f3f3;
+  --color-muted-foreground: #444444;
+  --color-border: #d0d0d0;
+  --color-primary: #0f62fe;
+  --color-primary-foreground: #ffffff;
+  --color-danger: #b42318;
+  --color-focus-ring: #0f62fe;
+  --color-attention: #4f46b8;
+  --color-attention-foreground: #ffffff;
+  --color-ok: #23703f;
+  --color-pending: #9a4d00;
+}

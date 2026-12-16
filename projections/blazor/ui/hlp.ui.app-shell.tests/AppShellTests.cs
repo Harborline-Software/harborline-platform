@@ -1,3 +1,4 @@
+using HarborlineAppShell = Harborline.UIAdapters.Blazor.Components.Layout.Legacy.HarborlineAppShell;
 using System.Text.Json;
 using System.Globalization;
 using System.Reflection;
@@ -377,21 +378,26 @@ public sealed class AppShellTests : BunitContext
         Assert.Empty(cut.FindAll(".hl-app-shell__create"));Assert.Contains(guidance,cut.Markup);Assert.Empty(cut.FindAll("[disabled]"));
         Assert.Equal("count",notification.GetProperty("render").GetString());Assert.Equal(unread.ToString(),cut.Find("[data-notification-count]").TextContent);Assert.Equal("dot",notification.GetProperty("forbidden").GetString());Assert.Empty(cut.FindAll("[data-notification-dot]"));
         Assert.Equal(requiredFloor.ToString(),cut.Find("[data-shell-id=ops]").GetAttribute("data-shell-content-floor"));
-        var css=File.ReadAllText(Repo("projections/blazor/ui/hlp.ui.app-shell/wwwroot/app-shell.css"));
+        var css=File.ReadAllText(Repo("specs/modules/ui/hlp.ui.app-shell/rev5/style.css"));
         Assert.Matches($@"\.hl-app-shell__page\{{[^}}]*min-inline-size:{requiredFloor}px",css);
         Assert.DoesNotMatch($@"\.hl-app-shell__page\{{[^}}]*min-inline-size:{attemptedFloor}px",css);
         Assert.Equal(ShellChromeContract.ContentFloor,requiredFloor);Assert.True(ShellChromeContract.ContentFloor>attemptedFloor);
     }
-    [Theory,Trait("ModuleConformance","hlp.ui.app-shell")]
-    [MemberData(nameof(SharedFixtureBatch.Cases), "hlp.ui.app-shell", MemberType = typeof(SharedFixtureBatch))]
+    public static IEnumerable<object[]> LegacyCases()
+    {
+        using var fixtures = JsonDocument.Parse(File.ReadAllText(Repo("conformance/hlp.ui.app-shell/rev5/fixtures.yaml")));
+        foreach (var row in fixtures.RootElement.GetProperty("cases").EnumerateArray())
+            yield return new object[] { row.GetProperty("id").GetString()!, row.GetRawText() };
+    }
+    [Theory, MemberData(nameof(LegacyCases))]
     public void SharedFixtureDrivesActualRender(string caseId, string? rawFixture)
     {
-        SharedFixtureBatch.Run(caseId, rawFixture, () => {
-            var raw=SharedFixtureBatch.Current;
+        var raw=rawFixture;
             if(string.IsNullOrWhiteSpace(raw)){Assert.NotNull(Shell());return;}
             using var fixture=JsonDocument.Parse(raw);
             var input=fixture.RootElement.GetProperty("input");
             var id=fixture.RootElement.GetProperty("id").GetString();
+            Assert.Equal(caseId,id);
             if(id=="app-shell.id-required"){Assert.Equal("app-shell-id-required",Assert.Throws<InvalidOperationException>(()=>Render<HarborlineAppShell>(p=>p.Add(x=>x.Navigation,Nav()).Add(x=>x.ChildContent,Content("Body")))).Message);return;}
             if(id=="app-shell.body-required"){Assert.Equal("app-shell-body-required",Assert.Throws<InvalidOperationException>(()=>Render<HarborlineAppShell>(p=>p.Add(x=>x.ShellId,"ops").Add(x=>x.Navigation,Nav()))).Message);return;}
             if(id=="app-shell.chrome-law-mutations"){SharedChromeLawFixtureIsAppliedByBlazor();return;}
@@ -411,7 +417,6 @@ public sealed class AppShellTests : BunitContext
             var shellId=input.TryGetProperty("shellId",out var shell)&&shell.ValueKind==JsonValueKind.String?shell.GetString()!:"ops";
             var cut=Render<HarborlineAppShell>(p=>p.Add(x=>x.ShellId,shellId).Add(x=>x.Navigation,Nav()).Add(x=>x.NavigationState,State()).Add(x=>x.RoleVocabulary,Vocabulary).Add(x=>x.HeldRoles,NoRoles).Add(x=>x.ChildContent,Content("content")));
             Assert.Single(cut.FindAll($"[data-shell-id='{shellId}']"));Assert.Single(cut.FindAll("main#main"));
-        });
     }
     private static void AssertDockTree(JsonElement expected,DockNode? actual)
     {

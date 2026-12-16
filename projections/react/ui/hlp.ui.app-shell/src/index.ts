@@ -1,5 +1,5 @@
-export { APP_SHELL_RAIL_QUERY, AppShell } from './AppShell'
-export type { AppShellProps } from './AppShell'
+export { APP_SHELL_RAIL_QUERY, AppShell, AppShellRev5 } from './AppShell'
+export type { AppShellProps, AppShellRev5Props } from './AppShell'
 export { ScopeSwitcher, orderScopeOptions } from './ScopeSwitcher'
 export type { ScopeSwitcherProps } from './ScopeSwitcher'
 export { ShellRail, splitPinned, validateNav } from './ShellRail'

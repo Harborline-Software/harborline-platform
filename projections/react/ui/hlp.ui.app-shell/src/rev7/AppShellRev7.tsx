@@ -376,7 +376,7 @@ export function AppShellRev7({
           ) : null}
           <div className="hl-app-shell__snap">
             {hasStart ? (
-              <div className="hl-app-shell__start-sidebar" data-pane="start-sidebar" id={startId} hidden={isPhone && !startOpen}
+              <div className="hl-app-shell__start-sidebar" data-shell-scroll-region="" data-pane="start-sidebar" id={startId} hidden={isPhone && !startOpen}
                 role={isPhone ? 'dialog' : undefined} aria-label={isPhone ? startSidebarLabel : undefined}
                 tabIndex={-1} ref={start}>
                 {isPhone ? (
@@ -386,11 +386,11 @@ export function AppShellRev7({
               </div>
             ) : null}
             {hasStart ? split('start-sidebar', navWidth) : null}
-            <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" id={mainId} data-pane="main">
+            <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" data-shell-scroll-region="" id={mainId} data-pane="main">
               {main}
             </main>
             {hasDetails ? (
-              <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar" id={detailsId} ref={details}
+              <div className="hl-app-shell__end-sidebar" data-shell-scroll-region="" data-pane="end-sidebar" id={detailsId} ref={details}
                 data-popover={detailsPopover ? 'true' : undefined} hidden={detailsPopover && !endOpen}
                 role={detailsPopover ? 'dialog' : undefined} aria-label={detailsPopover ? 'End sidebar' : undefined}
                 tabIndex={-1}>
@@ -462,7 +462,7 @@ function EndDock({ panels, primaryWidth, onClose, shortcutControl }: {
                 {panel.toolbar}
                 {onClose ? <button type="button" {...shortcutControl} data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
               </header>
-              <div className="hl-app-shell__end-dock-body">{panel.body}</div>
+              <div className="hl-app-shell__end-dock-body" data-shell-scroll-region="">{panel.body}</div>
               {present(panel.footer) ? <footer>{panel.footer}</footer> : null}
             </section>
           )

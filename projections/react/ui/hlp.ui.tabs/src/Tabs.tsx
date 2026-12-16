@@ -103,7 +103,11 @@ function watchOverflow(list: HTMLElement) {
   const layer = list.nextElementSibling
   const onCloseFocus = (event: Event) => {
     const button = (event.target as Element).closest<HTMLElement>('.hl-tabs__close')
-    if (button) reveal(list.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+    if (button) {
+      reveal(list.querySelectorAll('.hl-tabs__tab')[Number(button.dataset.tabIndex)], 'auto')
+      // Instant focus scrolling moves the tabs before the deferred scroll event positions their closes.
+      update()
+    }
   }
   const changes = new MutationObserver(records => {
     if (records.some(record => record.type === 'childList' && record.target === list)) {
