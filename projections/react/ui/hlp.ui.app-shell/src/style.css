@@ -296,12 +296,14 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
 }
 
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar {
+  box-sizing: border-box;
   flex: none;
   inline-size: var(--hl-app-shell-details-size);
   min-block-size: 0;
   overflow: auto;
   border-inline-start: 1px solid var(--hl-border);
-  background: var(--hl-surface);
+  padding: 12px 10px;
+  background: var(--hl-background);
 }
 
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-panel {
@@ -537,8 +539,29 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
 .hl-app-shell[data-revision="7"] .hl-app-shell__details-trigger {
   margin-inline-start: auto;
 }
+.hl-app-shell[data-revision="7"] :is(.hl-app-shell__end-sidebar-trigger, .hl-app-shell__end-sidebar > .hl-app-shell__details-close) {
+  display: inline-grid;
+  place-items: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--hl-muted-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.hl-app-shell[data-revision="7"] :is(.hl-app-shell__end-sidebar-trigger, .hl-app-shell__end-sidebar > .hl-app-shell__details-close):hover,
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar-trigger[aria-expanded="true"] {
+  background: var(--hl-muted);
+  color: var(--hl-foreground);
+}
+.hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar > .hl-app-shell__details-close {
+  display: grid;
+  margin-inline-start: auto;
+}
 .hl-app-shell[data-revision="7"] .hl-app-shell__end-sidebar[data-popover="true"] {
   position: absolute;
+  border-radius: 16px;
   inset-block: 0 auto;
   inset-inline-end: 0;
   max-inline-size: 100%;
@@ -757,3 +780,37 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
 .hl-app-shell--home[data-revision="7"] [data-navigation-zone="workspaces"] > button[aria-current="page"] { background: #fff; }
 .hl-app-shell--home[data-revision="7"] [data-navigation-zone="workspaces"] > button:nth-child(3)::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: -11px; border-block-start: 1px solid var(--hl-border); }
 .hl-app-shell--home .hl-shell-page-title { padding-inline-start: 26px; }
+
+/* DES-0008: the host supplies the context card inside the full-height End sidebar. */
+.hl-app-shell--home .hl-shell-context-card {
+  padding: 16px;
+  border: 1px solid var(--hl-border);
+  border-radius: 16px;
+  background: var(--hl-surface);
+}
+.hl-app-shell--home .hl-shell-context-card h2 {
+  margin: 0 0 16px;
+  font: 600 14px/20px var(--font-ui);
+}
+.hl-app-shell--home .hl-shell-context-card label {
+  display: grid;
+  gap: 8px;
+  color: var(--hl-muted-foreground);
+  font: 400 14px/20px var(--font-ui);
+}
+.hl-app-shell--home .hl-shell-context-card textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 88px;
+  padding: 10px;
+  border: 1px solid var(--hl-muted-foreground);
+  border-radius: 8px;
+  background: var(--hl-surface);
+  color: var(--hl-foreground);
+  font: inherit;
+  resize: vertical;
+}
+
+.hl-app-shell-specimen[data-theme="light"] .hl-shell-context-card { background: #fff; }
+
+.hl-app-shell--home .hl-app-shell__end-sidebar-trigger { margin-inline-start: 4px; }

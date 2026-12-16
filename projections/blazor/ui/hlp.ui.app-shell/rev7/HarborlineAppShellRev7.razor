@@ -60,9 +60,9 @@
                 }
                 @if (EndSidebarIsPopover)
                 {
-                    <button data-v7-shell-shortcut-control="" @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
-                            aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
-                            @onclick="ToggleEndSidebar">@EndSidebarLabel</button>
+                    <button data-v7-shell-shortcut-control="" @ref="endSidebarTrigger" class="hl-app-shell__details-trigger hl-app-shell__end-sidebar-trigger" type="button" aria-haspopup="dialog"
+                            aria-label="@EndSidebarLabel" title="@EndSidebarLabel" aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
+                            @onclick="ToggleEndSidebar"><AppShellIcon Name="list" /></button>
                 }
             </div>
         }
@@ -100,7 +100,7 @@
                          tabindex="-1" hidden="@(EndSidebarIsPopover && !endSidebarOpen)">
                         @if (EndSidebarIsPopover)
                         {
-                            <button @ref="endSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
+                            <button @ref="endSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" aria-label="@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")" @onclick="ToggleEndSidebar">@if (IsPhone) { <text>Back</text> } else { <AppShellIcon Name="close" /> }</button>
                         }
                         <div>@EndSidebar</div>
                     </div>

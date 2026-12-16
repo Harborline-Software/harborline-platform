@@ -88,3 +88,21 @@ case verifies unpressed End state and reopening by both pointer and Mod+Alt+B,
 without reloading. Both account buttons have an explicit visible-text-derived
 accessible name, asserted before/after folding and through keyboard dialog
 activation. All earlier Actions and geometry checks remain in place.
+
+## End sidebar correction
+
+The End sidebar is distinct from the Notes End panel. The owner's follow-up
+comparison preserves the canonical responsive rule: with the default 236px rail
+and 480px docked End panel, the 340px sidebar is inline only from 1728px host
+width (1012px remaining body). Below that it remains a popover. Do not substitute
+an End-panel-only capture for sidebar evidence.
+
+Compare at 1800×960, light, Home, expanded rail, End panel and Inspector open.
+The sidebar fills y56–960, with 12px block/10px inline padding from DES-0008
+`.v7-snap > .v7-details-in`; the host's sample Inspector is inside a rounded
+context card. Its draft field is ordinary gallery content, not the Harness's
+Time Machine, Tasks, Layout or Activity implementation. Narrow captures at
+1440×960 exercise the same content as a popover. Existing list and close icons
+retain the End sidebar and Close End sidebar accessible names. The new browser
+cases preserve draft state across resizing, closing and reopening, and assert
+visible keyboard focus and a real close-button hit target.

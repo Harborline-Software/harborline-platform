@@ -358,9 +358,9 @@ export function AppShellRev7({
               </button>
             ) : null}
             {hasDetails && detailsPopover ? (
-              <button type="button" {...shortcutControl} className="hl-app-shell__details-trigger" ref={detailsTrigger} aria-haspopup="dialog"
-                aria-controls={detailsId} aria-expanded={endOpen} onClick={() => endOpen ? closePane('end') : setOpenPane('end')}>
-                End sidebar
+              <button type="button" {...shortcutControl} className="hl-app-shell__details-trigger hl-app-shell__end-sidebar-trigger" ref={detailsTrigger} aria-haspopup="dialog"
+                aria-label="End sidebar" title="End sidebar" aria-controls={detailsId} aria-expanded={endOpen} onClick={() => endOpen ? closePane('end') : setOpenPane('end')}>
+                <AppShellIcon name="list" />
               </button>
             ) : null}
           </div>
@@ -396,8 +396,8 @@ export function AppShellRev7({
                 role={detailsPopover ? 'dialog' : undefined} aria-label={detailsPopover ? 'End sidebar' : undefined}
                 tabIndex={-1}>
                 {detailsPopover ? (
-                  <button type="button" {...shortcutControl} className="hl-app-shell__details-close" onClick={() => closePane('end')}>
-                    {isPhone ? 'Back' : 'Close End sidebar'}
+                  <button type="button" {...shortcutControl} className="hl-app-shell__details-close" aria-label={isPhone ? 'Back' : 'Close End sidebar'} onClick={() => closePane('end')}>
+                    {isPhone ? 'Back' : <AppShellIcon name="close" />}
                   </button>
                 ) : null}
                 <div>{endSidebar}</div>

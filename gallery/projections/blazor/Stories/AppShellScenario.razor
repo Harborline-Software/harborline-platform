@@ -63,7 +63,7 @@
   private string HomeLabel => HomeDestinations.FirstOrDefault(item => item.Id == workspace).Label ?? workspace;
   private void CloseDialog(bool open) { if (!open) dialog = ""; }
   private void HomeKeyDown(KeyboardEventArgs args) { if ((args.CtrlKey || args.MetaKey) && args.Key.Equals("k", StringComparison.OrdinalIgnoreCase)) dialog = "Search"; }
-  private RenderFragment HomeDetails => @<section><h2>Inspector</h2><label>Inspector draft <textarea>Check the pump</textarea></label></section>;
+  private RenderFragment HomeDetails => @<section class="hl-shell-context-card"><h2>Inspector</h2><label>Inspector draft <textarea>Check the pump</textarea></label></section>;
   private RenderFragment HomeBottom => @<section><h2>Activity timeline</h2></section>;
   private AppShellRev7NavigationZones HomeNavigation => new() {
     Head = @<div class="hl-shell-workspace"><button type="button" aria-label="Navigation" aria-pressed="@railLabels.ToString().ToLowerInvariant()" @onclick="() => SetRailLabels(!railLabels)"><AppShellIcon Name="rail" /></button><span class="hl-shell-monogram" aria-hidden="true">SW</span><strong>Sample workspace</strong></div>,

@@ -72,7 +72,7 @@ function HomeScenario() {
         }}
         banner={<><strong className="hl-shell-page-title">{label}</strong><div className="hl-shell-pane-controls" role="group" aria-label="Panes"><button type="button" aria-label="Inspector" aria-pressed={details} onClick={() => setDetails(value => !value)}><AppShellIcon name="list" /></button><button type="button" aria-label="Bottom panel" aria-pressed={bottom} onClick={() => setBottom(value => !value)}><span className="hl-shell-bottom-icon"><AppShellIcon name="rail" /></span></button><button type="button" aria-label="End panel" aria-pressed={dockOpen} onClick={toggleDock}><span className="hl-shell-end-icon"><AppShellIcon name="rail" /></span></button></div></>}
         main={<article className="hl-shell-sample-body"><h1>{label}</h1><p>Ordinary sample workspace content.</p><label>Draft title <input defaultValue="Inspection draft" /></label></article>}
-        endSidebar={details ? <section><h2>Inspector</h2><label>Inspector draft <textarea defaultValue="Check the pump" /></label></section> : undefined}
+        endSidebar={details ? <section className="hl-shell-context-card"><h2>Inspector</h2><label>Inspector draft <textarea defaultValue="Check the pump" /></label></section> : undefined}
         openEndPanels={dockOpen ? [{ id: 'notes', title: 'Notes', minHeight: 110, body: <label>Notes draft<textarea defaultValue="Review access" /></label> }] : []}
         bottomPanel={bottom ? <section><h2>Activity timeline</h2></section> : undefined}
         onSelectWorkspace={select} onCloseEndPanel={closePanel} onToggleEndDock={toggleDock}
