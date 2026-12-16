@@ -13,7 +13,8 @@ public static class PlatformPackageSeed
     // SemVer 2.0.0 item 8: 2.0.0 removes the published authoring, dataExchangeAuthoring and schedulingAuthoring members
     // (owner ruling 2026-11-04). It writes the ck-14 creationGate form_only (K6); 1.0.0 survives only as a test fixture.
     private const string PackageKey = "harborline.platform";
-    private const string PackageRevision = "2.1.0";
+    // SemVer 2.0.0 item 7: 2.2.0 adds the ck-2 member platform.definition-type.record-set (T-486/record-set-content-kind).
+    private const string PackageRevision = "2.2.0";
     // Change only when the published navigation definition changes.
     private const string ReleasedNavigationVersion = "2.1.0";
     private const string Workshop = "platform.workspace.workshop";
@@ -168,7 +169,7 @@ public static class PlatformPackageSeed
         var definitionTypes = new[]
         {
             "definition-package", "record-type", "field", "form", "question", "workflow", "state", "transition",
-            "automation", "rule", "calculation", "view", "report", "navigation-entry", "workspace", "taxonomy", "term",
+            "automation", "rule", "calculation", "view", "record-set", "report", "navigation-entry", "workspace", "taxonomy", "term",
             "document-template", "exchange", "setting", "schedule", "protocol", "constraint", "resource", "bookable",
             "allocation", "party", "role", "role-grant", "capability", "standing-rule", "trait", "class", "definition-dependency",
             "legality-rule-set",

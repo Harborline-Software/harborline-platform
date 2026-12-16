@@ -10,4 +10,9 @@ public static partial class ViewsPackIdentity
     public const int ContentKind = 10;
     /// <summary>The Views primitive bucket.</summary>
     public const int Primitive = 9;
+    /// <summary>
+    /// Content kind 22, <c>RecordSetDefinition</c>: the kind a record set travels as, Views' second (ADR-0214 decision 6).
+    /// Reserved in <c>PackContentKindRegistry</c> until it can travel.
+    /// </summary>
+    public const int RecordSetContentKind = 22;
 }
