@@ -359,6 +359,15 @@ function inputView(repositoryRoot, destination, files, objectTarget = '/git-obje
   copyFileSync(resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'index')), resolve(dotgit, 'index'))
 }
 
+const shardMount = '/external/shards'
+export function galleryWorkerArguments(args, reports) {
+  return args.map(arg => {
+    if (!arg.startsWith('--merge=')) return arg
+    if (!reports || arg !== '--merge=' + reports) throw new Error('undeclared gallery merge directory')
+    return '--merge=' + shardMount
+  })
+}
+
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
   // Snapshot checked host bytes before image preparation or any worker can start.
   const appshellFeed = preparePhase4AppshellFeed({sourceRoot, env})
@@ -425,8 +434,9 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       external.push({source: file, target: '/external/event.json', readOnly: true})
       baseEnv.GITHUB_EVENT_PATH = '/external/event.json'
     }
+    const shardReports = env.HARBORLINE_GALLERY_SHARD_REPORTS
     for (const [key, target] of [['HARBORLINE_CONTROL_REPO', '/external/control'],
-      ['HARBORLINE_API_REPO', '/external/api'], ['HARBORLINE_GALLERY_SHARD_REPORTS', '/external/shards']]) {
+      ['HARBORLINE_API_REPO', '/external/api'], ['HARBORLINE_GALLERY_SHARD_REPORTS', shardMount]]) {
       if (!env[key]) continue
       if (key === 'HARBORLINE_GALLERY_SHARD_REPORTS') {
         external.push({source: resolve(env[key]), target, readOnly: true})
@@ -476,7 +486,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         for (const path of paths) mkdirSync(resolve(directory, 'tree', path), {recursive: true})
         mkdirSync(resolve(directory, 'reports'), {recursive: true})
         let command = [executable === process.execPath ? 'node' : basename(executable) === 'dotnet' ? 'dotnet' : executable,
-          ...args.map(mapPath)]
+          ...(id === 'gallery-gate' ? galleryWorkerArguments(args, shardReports) : args).map(mapPath)]
         if (id === 'ui-gate-model') command.push('--output=/outputs/reports/ui-gate-model.json')
         if (id === 'catalog-final') {
           if (!model) throw new Error('fresh UI model output is absent')

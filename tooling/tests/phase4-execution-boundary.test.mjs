@@ -157,6 +157,17 @@ test('runtime configuration refuses mutable images and overlapping source/output
     outputRoot: resolve(root, 'output'), command: ['node', '--version']}), /overlap/)
 })
 
+test('gallery merge uses only the declared read-only shard mount in worker arguments', async t => {
+  const {galleryWorkerArguments} = await import('../phase4-execution-boundary.mjs')
+  const reports = resolve(fixture(t), 'runner temp', 'reports=published')
+  // The worker contract exposes shard input at this fixed path, never at the runner's path.
+  const args = ['tooling/run-gallery-gate.mjs', '--merge=' + reports]
+  assert.deepEqual(galleryWorkerArguments(args, reports), ['tooling/run-gallery-gate.mjs', '--merge=/external/shards'])
+  assert.deepEqual(galleryWorkerArguments(['--packages-ready']), ['--packages-ready'])
+  assert.throws(() => galleryWorkerArguments(args), /undeclared gallery merge directory/)
+  assert.throws(() => galleryWorkerArguments(args, reports + '-other'), /undeclared gallery merge directory/)
+})
+
 test('worker environment preserves computation settings and refuses unhandled configuration', async () => {
   const {phase4WorkerEnvironment} = await import('../phase4-execution-boundary.mjs')
   const env = phase4WorkerEnvironment({HARBORLINE_CI_GALLERY: '1', HARBORLINE_SHARED_SCHEDULE: 'exclusive-tail',
