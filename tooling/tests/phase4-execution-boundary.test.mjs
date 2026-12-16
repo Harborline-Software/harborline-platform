@@ -864,7 +864,7 @@ if (process.argv.includes('--output-ownership-conformance')) test('per-step outp
   run('native-tests', `
     a.ok(flags('/workspace/node_modules').includes('ro'));
     a.ok(flags('/home/worker/.nuget/packages').includes('ro'));
-    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary-restored.txt','utf8'),'restored cache A');
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary-restored.txt'),false);
     a.equal(f.readFileSync('/workspace/node_modules/ordinary-dependency.txt','utf8'),'installed dependency A');
     a.throws(()=>f.writeFileSync('/workspace/node_modules/ordinary-new-file.txt','test output A'),{code:'EROFS'});`)
   t.diagnostic(JSON.stringify({kind: 'benign-per-step-output-ownership', ...worker.receipt()}))
@@ -901,7 +901,7 @@ if (process.argv.includes('--q29-cache-conformance')) test('Q29: ordinary worker
     f.writeFileSync('/workspace/projections/fixture/obj/ordinary.txt','assets A');`)
   run('build', `
     a.ok(flags('/home/worker/.nuget/packages').includes('ro'));
-    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary.txt','utf8'),'restore A');
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);
     a.throws(()=>f.writeFileSync('/home/worker/.nuget/packages/ordinary-new.txt','build A'),{code:'EROFS'});
     a.equal(f.readFileSync('/workspace/projections/fixture/obj/ordinary.txt','utf8'),'assets A');
     a.throws(()=>f.writeFileSync('/workspace/node_modules/ordinary-new.txt','build A'),{code:'EROFS'});`)
@@ -921,14 +921,14 @@ if (process.argv.includes('--q29-cache-conformance')) test('Q29: ordinary worker
   assert.equal(readFileSync(resolve(native.outputRoot, 'tree/node_modules/.vite/ordinary.txt'), 'utf8'), 'native cache A')
   run('ui-shared-conformance', `
     a.equal(flags('/home/worker/.nuget/packages'),undefined);
-    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary.txt','utf8'),'restore A');
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);
     f.writeFileSync('/home/worker/.nuget/packages/shared.txt','shared restore A');
     f.mkdirSync('/workspace/.claude/gate-evidence',{recursive:true});
     f.writeFileSync('/workspace/.claude/gate-evidence/ui-shared-schedule.json','{}');`)
   const packages = run('package-consumers', `
     a.ok(flags('/previous').includes('ro'));
     a.deepEqual(f.readdirSync('/previous'),['home']);
-    a.equal(f.readFileSync('/home/worker/.nuget/packages/shared.txt','utf8'),'shared restore A');
+    a.equal(f.existsSync('/home/worker/.nuget/packages/shared.txt'),false);
     const feed=process.env.HARBORLINE_CONTRACTS_TARBALL;
     a.ok(feed.startsWith('/previous/home/.harborline/feed-cache/'));
     a.throws(()=>f.writeFileSync('/previous/home/.harborline/feed-cache/ordinary-new.txt','package A'),{code:'EROFS'});
@@ -1078,4 +1078,125 @@ console.log(JSON.stringify({rootPreserved:true,staleRemoved:true,inputsUnchanged
   const report = JSON.parse(result.stdout)
   assert.deepEqual([report.rootPreserved, report.staleRemoved, report.inputsUnchanged, report.neighborsUnchanged], [true, true, true, true])
   t.diagnostic(JSON.stringify({kind: 'benign-Q28-artifact-cleanup', ...report}))
+})
+
+// Oracle: fixed net10 library/net11 root declarations and the T-1138 controller-only restore contract.
+function nugetDeclarationFixture(t) {
+  const root = fixture(t)
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100","rollForward":"disable"}}')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" /></packageSources></configuration>')
+  put(root, 'Directory.Packages.props', `<Project><PropertyGroup><HarborlineReleasedMicrosoftPackageVersion>10.0.10</HarborlineReleasedMicrosoftPackageVersion></PropertyGroup><ItemGroup>
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    </ItemGroup></Project>`)
+  put(root, 'Directory.Build.props', `<Project><PropertyGroup><TargetFramework>net11.0</TargetFramework><HarborlineLibraryTargetFramework>net10.0</HarborlineLibraryTargetFramework><TreatWarningsAsErrors>true</TreatWarningsAsErrors><IsPackable>false</IsPackable></PropertyGroup></Project>`)
+  put(root, 'Directory.Build.targets', `<Project><ItemGroup Condition="$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Tests'))"><PackageReference Include="coverlet.collector" PrivateAssets="all" /></ItemGroup></Project>`)
+  put(root, 'projections/dotnet/Harborline.PackageTargetFramework.props', `<Project><PropertyGroup Condition="'$(IsPackable)' == 'true' and $(PackageId.StartsWith('Harborline.'))"><TargetFramework>$(HarborlineLibraryTargetFramework)</TargetFramework></PropertyGroup><ItemGroup Condition="'$(IsPackable)' == 'true' and $(PackageId.StartsWith('Harborline.'))"><PackageVersion Update="Microsoft.Extensions.DependencyInjection" Version="$(HarborlineReleasedMicrosoftPackageVersion)" /></ItemGroup></Project>`)
+  put(root, 'Harborline.Platform.slnx', '<Solution><Project Path="Library.csproj" /><Project Path="Application.csproj" /></Solution>')
+  put(root, 'Library.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><PackageId>Harborline.Fixture</PackageId><IsPackable>true</IsPackable></PropertyGroup><ItemGroup><PackageReference Include="Microsoft.Extensions.DependencyInjection" /></ItemGroup></Project>')
+  put(root, 'Application.csproj', '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Microsoft.Extensions.DependencyInjection" /></ItemGroup></Project>')
+  put(root, 'tests/package-consumers/plain/Consumer.csproj', '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="Harborline.Fixture" Version="$(HarborlinePackedVersion)" /></ItemGroup></Project>')
+  put(root, 'tooling/verify-package-fixtures.mjs', `// Restore preparation reads the following declarations only.
+  for (const [id, version] of [
+    ['microsoft.extensions.dependencyinjection', '10.0.10'],
+  ]) {
+    // The ordinary package runner is never imported by the controller.
+  }`)
+  return root
+}
+
+test('NuGet setup plan measures both target graphs, the feed and fixture declarations without importing candidate files', async t => {
+  const {writePhase4NugetPlan, measureNugetSetupInputs} = await import('../phase4-execution-boundary.mjs')
+  const root = nugetDeclarationFixture(t), output = resolve(fixture(t), 'generated')
+  const plan = writePhase4NugetPlan(root, output)
+  assert.deepEqual(plan.projects.map(p => [p.sourcePath, p.targetFramework]),
+    [['Application.csproj', 'net11.0'], ['Library.csproj', 'net10.0']])
+  assert.equal(plan.fixtures.length, 1)
+  assert.equal(plan.fixtures[0].sourcePath, 'tests/package-consumers/plain/Consumer.csproj')
+  assert.deepEqual(plan.feedRequirements, [{id: 'microsoft.extensions.dependencyinjection', version: '10.0.10'}])
+  assert.deepEqual(plan.ledgerDownloads, [{id: 'Microsoft.Extensions.DependencyInjection', version: '11.0.0'}])
+  assert.match(readFileSync(resolve(output, 'Library.csproj'), 'utf8'), /Version="10\.0\.10"/)
+  assert.match(readFileSync(resolve(output, 'Application.csproj'), 'utf8'), /Version="11\.0\.0"/)
+  assert.equal(existsSync(resolve(output, 'Directory.Build.props')), false)
+  assert.equal(existsSync(resolve(output, 'tooling/verify-package-fixtures.mjs')), false)
+  assert.equal(plan.inputs['tests/package-consumers/plain/Consumer.csproj'],
+    digest(readFileSync(resolve(root, 'tests/package-consumers/plain/Consumer.csproj'))))
+  assert.equal(plan.inputs['tooling/verify-package-fixtures.mjs'],
+    digest(readFileSync(resolve(root, 'tooling/verify-package-fixtures.mjs'))))
+  assert.deepEqual(measureNugetSetupInputs(root), plan.inputs)
+})
+
+test('NuGet setup plan refuses an undeclared package and unsupported project logic before restore', async t => {
+  const {writePhase4NugetPlan} = await import('../phase4-execution-boundary.mjs')
+  const root = nugetDeclarationFixture(t)
+  put(root, 'Application.csproj', '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><PackageReference Include="Ordinary.Unspecified" /></ItemGroup></Project>')
+  assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'missing')), /exact declared package version/)
+  put(root, 'Application.csproj', '<Project Sdk="Microsoft.NET.Sdk"><Target Name="Ordinary" /></Project>')
+  assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'unsupported')), /unsupported project restore logic/)
+})
+
+test('NuGet setup plan preserves pinned SDK selection and the single existing source policy', async t => {
+  const {writePhase4NugetPlan} = await import('../phase4-execution-boundary.mjs')
+  const root = nugetDeclarationFixture(t)
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100","rollForward":"latestMajor"}}')
+  assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'sdk')), /unsupported SDK selection policy/)
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100","rollForward":"disable"}}')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /><add key="ordinary" value="https://example.invalid/index.json" protocolVersion="3" /></packageSources></configuration>')
+  assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'source')), /unsupported NuGet source policy/)
+})
+
+if (process.argv.includes('--nuget-baseline-conformance')) test('Q31: only setup supplies NuGet readers and private writer copies are discarded without promotion', async t => {
+  const {sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const {worker} = await consumerScratchWorker(t)
+  const run = (id, body) => {
+    const result = worker.execute({id, executable: process.execPath, args: ['-e', `
+      const f=require('fs'),a=require('assert/strict');
+      const lines=f.readFileSync('/proc/self/mountinfo','utf8').trim().split('\\n');
+      const mount=lines.find(line=>line.split(' ')[4]==='/home/worker/.nuget/packages');
+      ${body}
+      console.log(JSON.stringify({id:${JSON.stringify(id)},mount:mount??null}));`]})
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(result.error, undefined)
+    t.diagnostic(result.stdout.trim())
+    return result
+  }
+  const initial = worker.receipt().nugetSetup.outputSha256
+  const restore = run('dotnet-restore', `
+    a.equal(mount,undefined);
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);
+    f.writeFileSync('/home/worker/.nuget/packages/ordinary.txt','restore A');
+    a.equal(f.readFileSync('/home/worker/.nuget/packages/ordinary.txt','utf8'),'restore A');`)
+  assert.equal(existsSync(resolve(restore.outputRoot, 'home/.nuget/packages')), false)
+  const baseline = resolve(dirname(restore.outputRoot), 'output-0-nuget-setup')
+  assert.equal(sealPhase4Output(baseline).sha256, initial)
+  for (const id of ['dependency-ledger', 'build', 'native-tests', 'perf-budgets']) run(id, `
+    a.ok(mount.split(' ')[5].split(',').includes('ro'));
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);
+    a.throws(()=>f.writeFileSync('/home/worker/.nuget/packages/ordinary.txt','reader A'),{code:'EROFS'});`)
+  const shared = run('ui-shared-conformance', `
+    a.equal(mount,undefined);
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);
+    f.writeFileSync('/home/worker/.nuget/packages/ordinary.txt','shared A');
+    f.mkdirSync('/workspace/.claude/gate-evidence',{recursive:true});
+    f.writeFileSync('/workspace/.claude/gate-evidence/ui-shared-schedule.json','{}');`)
+  assert.equal(existsSync(resolve(shared.outputRoot, 'home/.nuget/packages')), false)
+  const packages = run('package-consumers', `
+    a.equal(mount,undefined);
+    a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);
+    f.writeFileSync('/home/worker/.nuget/packages/ordinary.txt','package A');`)
+  assert.equal(existsSync(resolve(packages.outputRoot, 'home/.nuget/packages')), false)
+  run('ui-spec-authority', `a.equal(mount,undefined);a.equal(f.existsSync('/home/worker/.nuget/packages/ordinary.txt'),false);`)
+  assert.equal(sealPhase4Output(baseline).sha256, initial)
+  t.diagnostic(JSON.stringify({kind:'benign-Q31-sealed-baseline',...worker.receipt()}))
+})
+
+if (process.argv.includes('--nuget-baseline-conformance')) test('Q31: an ordinary failed writer discards its NuGet copy and leaves setup unchanged', async t => {
+  const {sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const {worker} = await consumerScratchWorker(t)
+  const initial = worker.receipt().nugetSetup.outputSha256
+  const result = worker.execute({id:'dotnet-restore',executable:process.execPath,args:['-e',
+    "require('fs').writeFileSync('/home/worker/.nuget/packages/ordinary.txt','failed restore A');process.exitCode=7;"]})
+  assert.equal(result.status, 7)
+  assert.equal(existsSync(resolve(result.outputRoot, 'home/.nuget/packages')), false)
+  assert.equal(sealPhase4Output(resolve(dirname(result.outputRoot), 'output-0-nuget-setup')).sha256, initial)
+  assert.equal(worker.receipt().completed, false)
 })

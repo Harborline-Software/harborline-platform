@@ -318,48 +318,358 @@ export function sealPhase4Output(directory) {
   return {sha256: sha256(JSON.stringify(entries)), entries}
 }
 
-const nugetInputPaths = ['Directory.Packages.props', 'NuGet.Config', 'global.json']
-const nugetRestoreCommand = ['dotnet', 'restore', '/outputs/setup/Cache.csproj',
-  '--configfile', '/workspace/NuGet.Config', '--packages', '/home/worker/.nuget/packages',
+// Project and feed declarations are data. Only the pinned SDK imports participate in setup restore.
+const nugetPlanScript = String.raw`
+import pathlib, xml.etree.ElementTree as xml, json, re, hashlib, posixpath, sys, collections
+root, output = map(pathlib.Path, sys.argv[1:])
+inputs = {}
+def read(path):
+    if path != posixpath.normpath(path) or path.startswith('/') or '..' in path.split('/') or ':' in path:
+        raise RuntimeError('unsupported restore declaration path')
+    file = root
+    for part in path.split('/'):
+        file = file / part
+        if file.is_symlink():
+            raise RuntimeError('linked restore declaration refused: ' + path)
+    data = file.read_bytes()
+    inputs[path] = hashlib.sha256(data).hexdigest()
+    return data
+
+def element(path):
+    return xml.fromstring(read(path))
+
+def write(path, node):
+    file = output / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    xml.ElementTree(node).write(file, encoding='utf-8', xml_declaration=True)
+
+def version(value):
+    if not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', value):
+        raise RuntimeError('restore requires an exact declared package version')
+    return value
+
+sdk_bytes = read('global.json')
+global_config = json.loads(sdk_bytes)
+sdk = global_config['sdk']
+if set(global_config) != {'sdk'} or set(sdk) - {'version', 'rollForward'} or sdk.get('rollForward', 'disable') != 'disable':
+    raise RuntimeError('unsupported SDK selection policy')
+version(sdk['version'])
+config_bytes = read('NuGet.Config')
+config = xml.fromstring(config_bytes)
+sources = config.find('packageSources')
+if config.tag != 'configuration' or any(e.tag not in ['packageSources', 'config'] for e in config) or any(e.tag != 'add' or e.attrib != {'key': 'signatureValidationMode', 'value': 'accept'} for group in config.findall('config') for e in group):
+    raise RuntimeError('unsupported NuGet source policy')
+if sources is None or [e.tag for e in sources] not in [['clear'], ['clear', 'add']] or config.find('packageSourceCredentials') is not None:
+    raise RuntimeError('unsupported NuGet source policy')
+if len(sources) == 2 and sources[1].attrib != {'key': 'nuget.org', 'value': 'https://api.nuget.org/v3/index.json', 'protocolVersion': '3'}:
+    raise RuntimeError('unsupported NuGet source policy')
+central_xml = element('Directory.Packages.props')
+if central_xml.tag != 'Project' or any(e.tag in ['Import', 'Target', 'UsingTask', 'Choose', 'When', 'Otherwise', 'PackageReference', 'PackageDownload', 'ProjectReference', 'FrameworkReference', 'Sdk'] or 'Condition' in e.attrib for e in central_xml.iter()):
+    raise RuntimeError('unsupported central NuGet pin layout')
+properties = {}
+for group in central_xml:
+    if group.tag == 'PropertyGroup':
+        for row in group:
+            if list(row):
+                raise RuntimeError('unsupported central NuGet property')
+            properties[row.tag] = row.text or ''
+
+def value(text):
+    match = re.fullmatch(r'\$\(([A-Za-z_][A-Za-z0-9_]*)\)', text)
+    return properties.get(match[1]) if match else text
+
+central, ledger = {}, []
+for row in central_xml.iter('PackageVersion'):
+    name, text = row.get('Include', ''), row.get('Version', '')
+    if row.attrib.keys() - {'Include', 'Version', 'Justification'} or not re.fullmatch(r'[A-Za-z0-9_.-]+', name) or name.lower() in {n.lower() for n in central}:
+        raise RuntimeError('NuGet setup requires unique exact central pins')
+    if name.startswith('Harborline.'):
+        continue
+    central[name] = value(text)
+    if '$(' not in text:
+        ledger.append({'id': name, 'version': version(text)})
+
+roots, records, overrides, additions = [], [], {}, []
+if (root / 'Harborline.Platform.slnx').exists():
+    solution = element('Harborline.Platform.slnx')
+    roots = [e.attrib['Path'] for e in solution.iter('Project')]
+    build = element('Directory.Build.props')
+    for row in build.iter():
+        if row.tag in ['Target', 'UsingTask', 'Choose', 'When', 'Otherwise', 'PackageReference', 'PackageVersion', 'ProjectReference', 'FrameworkReference', 'PackageDownload', 'Sdk']:
+            raise RuntimeError('unsupported shared restore logic')
+        if row.tag == 'Import' and row.attrib != {'Project': '$(MSBuildThisFileDirectory)artifacts/packages/nuget/packed-version.props', 'Condition': "Exists('$(MSBuildThisFileDirectory)artifacts/packages/nuget/packed-version.props')"}:
+            raise RuntimeError('unsupported shared restore import')
+    for group in build:
+        if group.tag == 'PropertyGroup' and not group.attrib:
+            for row in group:
+                if not row.attrib and not list(row):
+                    properties[row.tag] = row.text or ''
+    if properties.get('TargetFramework') != 'net11.0' or properties.get('HarborlineLibraryTargetFramework') != 'net10.0' or properties.get('TreatWarningsAsErrors') != 'true':
+        raise RuntimeError('unsupported declared restore framework or warning policy')
+    library = element('projections/dotnet/Harborline.PackageTargetFramework.props')
+    condition = "'$(IsPackable)' == 'true' and $(PackageId.StartsWith('Harborline.'))"
+    for group in library:
+        if group.attrib != {'Condition': condition}:
+            raise RuntimeError('unsupported library restore rule')
+        for row in group:
+            if row.tag == 'TargetFramework' and row.text == '$(HarborlineLibraryTargetFramework)':
+                continue
+            if row.tag == 'PackageVersion' and set(row.attrib) == {'Update', 'Version'}:
+                for name in row.attrib['Update'].split(';'):
+                    overrides[name] = version(value(row.attrib['Version']) or '')
+            elif row.tag == 'PackageReference' and set(row.attrib) == {'Include', 'Condition'}:
+                names = re.findall(r"'\$\(PackageId\)' == '([A-Za-z0-9_.-]+)'", row.attrib['Condition'])
+                rest = re.sub(r"'\$\(PackageId\)' == '[A-Za-z0-9_.-]+'", '', row.attrib['Condition'])
+                if not names or re.sub(r'\bor\b|\s+', '', rest):
+                    raise RuntimeError('unsupported library restore dependency')
+                additions.append({'id': row.attrib['Include'], 'packageIds': names})
+            else:
+                raise RuntimeError('unsupported library restore declaration')
+    targets = element('Directory.Build.targets')
+    if any(e.tag in ['Import', 'Target', 'UsingTask', 'Choose', 'When', 'Otherwise'] for e in targets.iter()):
+        raise RuntimeError('unsupported shared restore logic')
+    groups = [g for g in targets if g.tag == 'ItemGroup']
+    if len(groups) != 1 or groups[0].attrib != {'Condition': "$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Tests'))"} or len(groups[0]) != 1 or groups[0][0].attrib != {'Include': 'coverlet.collector', 'PrivateAssets': 'all'}:
+        raise RuntimeError('unsupported implicit test dependency')
+    pending, projects = list(roots), {}
+    while pending:
+        path = pending.pop()
+        if path in projects:
+            continue
+        project = element(path)
+        if set(project.attrib) != {'Sdk'} or project.attrib.get('Sdk') not in ['Microsoft.NET.Sdk', 'Microsoft.NET.Sdk.Razor'] or any(e.tag in ['Import', 'Target', 'UsingTask', 'Choose', 'When', 'Otherwise', 'Sdk', 'PackageDownload', 'FrameworkReference'] or 'Condition' in e.attrib for e in project.iter()):
+            raise RuntimeError('unsupported project restore logic: ' + path)
+        projects[path] = project
+        for ref in project.iter('ProjectReference'):
+            pending.append(posixpath.normpath(posixpath.join(posixpath.dirname(path), ref.attrib['Include'].replace('\\', '/'))))
+    for path, project in sorted(projects.items()):
+        own = {e.tag: e.text or '' for g in project if g.tag == 'PropertyGroup' for e in g}
+        if any(name in own for name in ['TargetFrameworks', 'RuntimeIdentifier', 'RuntimeIdentifiers', 'RuntimeFrameworkVersion', 'RestoreSources', 'RestoreAdditionalProjectSources', 'ManagePackageVersionsCentrally']) or 'RestorePackagesPath' in own and own['RestorePackagesPath'] != '$(MSBuildThisFileDirectory)../../../.packages/gallery':
+            raise RuntimeError('unsupported project restore property: ' + path)
+        pack = own.get('IsPackable', properties['IsPackable'])
+        if pack not in ['true', 'false']:
+            raise RuntimeError('unsupported project packability')
+        identity = own.get('PackageId', pathlib.PurePosixPath(path).stem)
+        released = pack == 'true' and identity.startswith('Harborline.')
+        tfm = properties['HarborlineLibraryTargetFramework'] if released else value(own.get('TargetFramework', properties['TargetFramework']))
+        if tfm not in ['net10.0', 'net11.0']:
+            raise RuntimeError('unsupported project restore framework')
+        pins = {name: value(v) if v else None for name, v in central.items()}
+        if released:
+            pins.update(overrides)
+        refs = []
+        for row in project.iter('PackageReference'):
+            if row.attrib.keys() - {'Include', 'PrivateAssets'}:
+                raise RuntimeError('unsupported package restore metadata')
+            ref = dict(row.attrib)
+            for child in row:
+                if child.tag not in ['PrivateAssets', 'IncludeAssets'] or child.attrib or list(child) or '$' in (child.text or ''):
+                    raise RuntimeError('unsupported package restore metadata')
+                ref[child.tag] = (child.text or '').strip()
+            refs.append(ref)
+        if released:
+            refs += [{'Include': a['id']} for a in additions if identity in a['packageIds'] and not any(r['Include'] == a['id'] for r in refs)]
+        if pathlib.PurePosixPath(path).stem.endswith('.Tests') and not any(r['Include'] == 'coverlet.collector' for r in refs):
+            refs.append({'Include': 'coverlet.collector', 'PrivateAssets': 'all'})
+        generated = xml.Element('Project', Sdk=project.attrib['Sdk'])
+        group = xml.SubElement(generated, 'PropertyGroup')
+        for name, text in [('TargetFramework', tfm), ('TreatWarningsAsErrors', properties['TreatWarningsAsErrors']), ('PackageId', identity), ('IsPackable', pack)]:
+            xml.SubElement(group, name).text = text
+        for name in ['OutputType', 'IsTestProject', 'AssemblyName']:
+            if name in own:
+                if '$' in own[name]:
+                    raise RuntimeError('unsupported project property')
+                xml.SubElement(group, name).text = own[name]
+        warnings = [s.strip() for s in own.get('NoWarn', '').replace('$(NoWarn)', '').split(';') if s.strip().startswith('NU')]
+        if any(not re.fullmatch(r'NU[0-9]+', s) for s in warnings):
+            raise RuntimeError('unsupported restore warning policy')
+        if warnings:
+            xml.SubElement(group, 'NoWarn').text = ';'.join(warnings)
+        items = xml.SubElement(generated, 'ItemGroup')
+        for ref in refs:
+            name = ref['Include']
+            xml.SubElement(items, 'PackageReference', Version=version(pins.get(name) or ''), **ref)
+        for ref in project.iter('ProjectReference'):
+            if ref.attrib.keys() - {'Include', 'PrivateAssets', 'ReferenceOutputAssembly'} or list(ref):
+                raise RuntimeError('unsupported project restore metadata')
+            xml.SubElement(items, 'ProjectReference', **ref.attrib)
+        write(path, generated)
+        records.append({'sourcePath': path, 'generatedPath': path, 'targetFramework': tfm, 'packageId': identity, 'packableLibrary': released})
+
+feed, fixtures = [], []
+if (root / 'tooling/verify-package-fixtures.mjs').exists():
+    script = read('tooling/verify-package-fixtures.mjs').decode()
+    start = script.index('  for (const [id, version] of [')
+    block = script[start:script.index('  ]) {', start)]
+    for line in block.splitlines()[1:]:
+        text = line.strip()
+        if not text or text.startswith('//'):
+            continue
+        literal = re.fullmatch(r"\['([a-z0-9.]+)', '([0-9.]+)'\],", text)
+        if literal:
+            name, pin = literal.groups()
+        else:
+            match = re.fullmatch(r"\['([a-z0-9.]+)', /Include=\"([A-Za-z0-9.\\]+)\" Version=\"\(\[\^\"\]\+\)\"/\.exec\(readFileSync\(resolve\(root, 'Directory.Packages.props'\), 'utf8'\)\)\[1\]\],", text)
+            if not match:
+                raise RuntimeError('unsupported package-consumer feed declaration')
+            name, key = match.groups()
+            pin = central.get(key.replace('\\.', '.'))
+        feed.append({'id': name, 'version': version(pin or '')})
+    byid = {p['packageId']: p for p in records if p['packableLibrary']}
+    for file in sorted((root / 'tests/package-consumers').rglob('*.csproj')):
+        path = file.relative_to(root).as_posix()
+        project = element(path)
+        if project.attrib.get('Sdk') not in ['Microsoft.NET.Sdk', 'Microsoft.NET.Sdk.Web'] or any(e.tag in ['Import', 'Target', 'UsingTask', 'Choose', 'When', 'Otherwise'] or 'Condition' in e.attrib for e in project.iter()):
+            raise RuntimeError('unsupported fixture restore logic')
+        own = {e.tag: e.text for g in project if g.tag == 'PropertyGroup' for e in g}
+        if own.get('TargetFramework') != 'net11.0':
+            raise RuntimeError('unsupported fixture restore framework')
+        generated = xml.Element('Project', Sdk=project.attrib['Sdk'])
+        group = xml.SubElement(generated, 'PropertyGroup')
+        xml.SubElement(group, 'TargetFramework').text = 'net11.0'
+        if 'OutputType' in own:
+            xml.SubElement(group, 'OutputType').text = own['OutputType']
+        items = xml.SubElement(generated, 'ItemGroup')
+        model = 'fixture-requirements/' + file.parent.name + '/' + file.parent.name + '.Requirements.csproj'
+        for ref in project.iter('PackageReference'):
+            name, pin = ref.attrib['Include'], ref.attrib['Version']
+            if set(ref.attrib) != {'Include', 'Version'}:
+                raise RuntimeError('unsupported fixture package metadata')
+            if name.startswith('Harborline.'):
+                if pin != '$(HarborlinePackedVersion)' or name not in byid:
+                    raise RuntimeError('unmeasured first-party fixture requirement')
+                xml.SubElement(items, 'ProjectReference', Include=posixpath.relpath(byid[name]['generatedPath'], posixpath.dirname(model)))
+            else:
+                if central.get(name) != pin:
+                    raise RuntimeError('unjustified fixture package pin')
+                xml.SubElement(items, 'PackageReference', Include=name, Version=version(pin))
+        for ref in project.iter('FrameworkReference'):
+            if ref.attrib != {'Include': 'Microsoft.AspNetCore.App'}:
+                raise RuntimeError('unsupported fixture framework reference')
+            xml.SubElement(items, 'FrameworkReference', **ref.attrib)
+        write(model, generated)
+        fixtures.append({'sourcePath': path, 'generatedPath': model, 'targetFramework': 'net11.0'})
+
+solution = xml.Element('Solution')
+for path in roots + [p['generatedPath'] for p in fixtures]:
+    xml.SubElement(solution, 'Project', Path=path)
+for name, packages in [('Ledger', ledger), ('Feed', feed)]:
+    project = xml.Element('Project', Sdk='Microsoft.NET.Sdk')
+    properties = xml.SubElement(project, 'PropertyGroup')
+    xml.SubElement(properties, 'TargetFramework').text = 'net11.0'
+    items = xml.SubElement(project, 'ItemGroup')
+    for package in packages:
+        xml.SubElement(items, 'PackageDownload', Include=package['id'], Version='[' + package['version'] + ']')
+    path = 'downloads/' + name + '/' + name + '.csproj'
+    write(path, project)
+    xml.SubElement(solution, 'Project', Path=path)
+write('Restore.slnx', solution)
+(output / 'global.json').write_bytes(sdk_bytes)
+(output / 'NuGet.Config').write_bytes(config_bytes)
+plan = {'schemaVersion': 1, 'inputs': dict(sorted(inputs.items())), 'sdk': sdk, 'sources': [dict(e.attrib) for e in sources if e.tag == 'add'], 'projects': records, 'fixtures': fixtures, 'ledgerDownloads': ledger, 'feedRequirements': feed}
+(output / 'plan.json').write_text(json.dumps(plan, sort_keys=True) + '\n')
+`
+const nugetRestoreCommand = ['dotnet', 'restore', '/outputs/setup/Restore.slnx',
+  '--configfile', '/outputs/setup/NuGet.Config', '--packages', '/home/worker/.nuget/packages',
   '--force', '--no-cache', '-v:minimal']
 const nugetSetupScript = String.raw`
-import pathlib, re, subprocess, sys, xml.etree.ElementTree as xml
+import pathlib, json, subprocess, sys, hashlib, re, collections, base64, zipfile, xml.etree.ElementTree as xml
+root = pathlib.Path('/outputs/setup')
 cache = pathlib.Path('/home/worker/.nuget/packages')
 if cache.exists() and any(cache.iterdir()):
     raise RuntimeError('NuGet setup requires an empty invocation-private cache')
-source = xml.parse('/workspace/Directory.Packages.props').getroot()
-if source.tag != 'Project' or any('Condition' in row.attrib or row.tag == 'Import' for row in source.iter()):
-    raise RuntimeError('unsupported central NuGet pin layout')
-project = xml.Element('Project', Sdk='Microsoft.NET.Sdk')
-properties = xml.SubElement(project, 'PropertyGroup')
-xml.SubElement(properties, 'TargetFramework').text = 'net11.0'
-items = xml.SubElement(project, 'ItemGroup')
-seen = set()
-for row in source.iter('PackageVersion'):
-    name, version = row.get('Include', ''), row.get('Version', '')
-    if name.startswith('Harborline.'):
-        continue
-    # The unchanged ledger checks literal pins; MSBuild property pins belong to ordinary project restore.
-    if re.fullmatch(r'\$\([A-Za-z_][A-Za-z0-9_]*\)', version):
-        continue
-    if not re.fullmatch(r'[A-Za-z0-9_.-]+', name) or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', version) or name.lower() in seen:
-        raise RuntimeError('NuGet setup requires unique exact central pins')
-    seen.add(name.lower())
-    xml.SubElement(items, 'PackageDownload', Include=name, Version='[' + version + ']')
-manifest = pathlib.Path('/outputs/setup/Cache.csproj')
-manifest.parent.mkdir()
-xml.ElementTree(project).write(manifest, encoding='utf-8', xml_declaration=True)
-subprocess.run(sys.argv[1:], check=True)
-for row in items:
-    name = row.get('Include')
-    version = row.get('Version')[1:-1]
-    if not (cache / name.lower() / version.lower() / (name.lower() + '.nuspec')).is_file():
-        raise RuntimeError('NuGet setup did not supply exact pin ' + name + ' ' + version)
-print('NuGet setup supplied ' + str(len(seen)) + ' exact central pins', flush=True)
+plan = json.loads((root / 'plan.json').read_text())
+sdk = subprocess.check_output(['dotnet', '--version'], cwd=root, text=True).strip()
+if sdk != plan['sdk']['version']:
+    raise RuntimeError('NuGet setup SDK differs from the measured pin')
+for file in root.rglob('*.csproj'):
+    if any(e.tag in ['Import', 'Target', 'UsingTask', 'Choose', 'When', 'Otherwise'] for e in xml.parse(file).getroot().iter()):
+        raise RuntimeError('NuGet setup accepts only controller-generated restore data')
+subprocess.run(sys.argv[1:], cwd=root, check=True)
+required, graphs, frameworks = {}, [], collections.defaultdict(set)
+def exact(text):
+    parts = [s.strip() for s in text.strip('[]').split(',')]
+    if len(parts) not in [1, 2] or parts[-1] != parts[0] or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?', parts[0]):
+        raise RuntimeError('NuGet setup requires exact download versions')
+    return parts[0]
+projects = plan['projects'] + plan['fixtures'] + [
+    {'generatedPath': 'downloads/' + name + '/' + name + '.csproj', 'targetFramework': 'net11.0'} for name in ['Ledger', 'Feed']]
+for project in projects:
+    file = root / pathlib.Path(project['generatedPath']).parent / 'obj/project.assets.json'
+    assets = json.loads(file.read_text())
+    if set(assets['project']['restore'].get('sources', {})) != {s['value'] for s in plan['sources']} or any(e.get('level', '').lower() == 'error' for e in assets.get('logs', [])):
+        raise RuntimeError('NuGet setup dependency or source policy differs')
+    packages = []
+    for key, value in assets['libraries'].items():
+        if value['type'] == 'package':
+            name, pin = key.rsplit('/', 1)
+            required.setdefault((name.lower(), pin.lower()), set()).add(value['sha512'])
+            packages.append({'id': name, 'version': pin})
+    frame = assets['project']['frameworks'][project['targetFramework']]
+    for row in frame.get('downloadDependencies', []):
+        required.setdefault((row['name'].lower(), exact(row['version']).lower()), set())
+    frameworks[project['targetFramework']].update(frame.get('frameworkReferences', {}))
+    graphs.append({'generatedPath': project['generatedPath'], 'targetFramework': project['targetFramework'],
+        'assetsSha256': hashlib.sha256(file.read_bytes()).hexdigest(), 'packages': packages,
+        'downloadDependencies': frame.get('downloadDependencies', [])})
+archives = []
+for (name, pin), content_hashes in sorted(required.items()):
+    folder = cache / name / pin
+    file = folder / (name + '.' + pin + '.nupkg')
+    if not file.is_file():
+        raise RuntimeError('NuGet setup missing required archive ' + name + '/' + pin)
+    data = file.read_bytes()
+    archive_hash = base64.b64encode(hashlib.sha512(data).digest()).decode()
+    metadata = json.loads((folder / '.nupkg.metadata').read_text())
+    # NuGet contentHash and whole-archive SHA512 are distinct identities; compare each to its own record.
+    if (folder / (name + '.' + pin + '.nupkg.sha512')).read_text().strip() != archive_hash or content_hashes and content_hashes != {metadata['contentHash']}:
+        raise RuntimeError('NuGet setup package identity differs: ' + name + '/' + pin)
+    if metadata.get('source') not in {s['value'] for s in plan['sources']}:
+        raise RuntimeError('NuGet setup package source differs: ' + name + '/' + pin)
+    with zipfile.ZipFile(file) as package:
+        specs = [n for n in package.namelist() if n.lower().endswith('.nuspec') and '/' not in n]
+        if len(specs) != 1:
+            raise RuntimeError('NuGet setup package metadata differs')
+        spec = xml.fromstring(package.read(specs[0]))
+        fields = {e.tag.split('}')[-1]: e.text for group in spec if group.tag.split('}')[-1] == 'metadata' for e in group}
+        if fields.get('id', '').lower() != name or fields.get('version', '').lower() != pin:
+            raise RuntimeError('NuGet setup package version differs: ' + name + '/' + pin)
+    archives.append({'id': name, 'version': pin, 'archiveSha256': hashlib.sha256(data).hexdigest(),
+        'archiveSha512': archive_hash, 'contentHash': metadata['contentHash'], 'source': metadata['source']})
+for package in plan['ledgerDownloads'] + plan['feedRequirements']:
+    if (package['id'].lower(), package['version'].lower()) not in required:
+        raise RuntimeError('NuGet setup missing exact declared package ' + package['id'] + '/' + package['version'])
+sdk_file = pathlib.Path('/usr/share/dotnet/sdk') / sdk / 'Microsoft.NETCoreSdk.BundledVersions.props'
+pack_rules = [dict(e.attrib, kind=e.tag) for e in xml.parse(sdk_file).getroot().iter()
+    if e.tag in ['KnownFrameworkReference', 'KnownAppHostPack'] and e.attrib.get('Include') in frameworks.get(e.attrib.get('TargetFramework'), set())]
+for rule in pack_rules:
+    if rule['kind'] == 'KnownFrameworkReference':
+        name, pin = rule['TargetingPackName'], rule['TargetingPackVersion']
+        if (name.lower(), pin.lower()) not in required and not (pathlib.Path('/usr/share/dotnet/packs') / name / pin).is_dir():
+            raise RuntimeError('NuGet setup missing targeting pack ' + name + '/' + pin)
+info = subprocess.check_output(['dotnet', '--info'], cwd=root, text=True)
+rid = re.search(r'RID:\s+(\S+)', info)
+report = {'schemaVersion': 1, 'initiallyEmpty': True, 'sdkVersion': sdk, 'runtimeIdentifier': rid[1] if rid else 'unknown',
+    'sdkPackRulesSha256': hashlib.sha256(sdk_file.read_bytes()).hexdigest(), 'targetingPacks': pack_rules,
+    'planSha256': hashlib.sha256((root / 'plan.json').read_bytes()).hexdigest(), 'archives': archives, 'graphs': graphs,
+    'solutionProjectCount': len(plan['projects']), 'fixtureRequirementCount': len(plan['fixtures']),
+    'feedRequirementCount': len(plan['feedRequirements']), 'ledgerDownloadCount': len(plan['ledgerDownloads'])}
+(root / 'dependency-report.json').write_text(json.dumps(report, sort_keys=True) + '\n')
+print('NuGet setup supplied ' + str(len(archives)) + ' exact archives for ' + str(len(graphs)) + ' declared graphs', flush=True)
 `
+const nugetPreparerSha256 = () => sha256(nugetPlanScript + '\0' + nugetSetupScript)
+
+export function writePhase4NugetPlan(root, directory) {
+  mkdirSync(directory)
+  // Isolated Python resolves standard modules outside candidate and user import paths.
+  execFileSync('python3', ['-I', '-c', nugetPlanScript, root, directory], {encoding: 'utf8', maxBuffer: 16 * 1024 * 1024})
+  return JSON.parse(regularTreeFile(directory, 'plan.json'))
+}
 
 export function measureNugetSetupInputs(root) {
-  return Object.fromEntries(nugetInputPaths.map(path => [path, sha256(regularTreeFile(root, path))]))
+  const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-nuget-plan-'))
+  try { return writePhase4NugetPlan(root, resolve(scratch, 'data')).inputs }
+  finally { rmSync(scratch, {recursive: true, force: true}) }
 }
 
 export function assertPhase4ExecutionReceipt(receipt, {testedTree, revision, requiredStepIds, nugetSetupInputs}) {
@@ -375,12 +685,14 @@ export function assertPhase4ExecutionReceipt(receipt, {testedTree, revision, req
     || setup.image !== receipt.image || setup.dockerfileSha256 !== receipt.dockerfileSha256
     || setup.testedTree !== testedTree || setup.sourceRevision !== revision
     || JSON.stringify(setup.command) !== JSON.stringify(nugetRestoreCommand)
-    || setup.preparerSha256 !== sha256(nugetSetupScript)
+    || setup.preparerSha256 !== nugetPreparerSha256()
     || !/^[0-9a-f]{64}$/.test(setup.outputSha256 ?? '')
     || setup.successorInputSha256 !== setup.outputSha256 || setup.consumedBy !== requiredStepIds[0]
-    || !nugetSetupInputs || Object.keys(setup.inputs ?? {}).length !== nugetInputPaths.length
-    || nugetInputPaths.some(path => !/^[0-9a-f]{64}$/.test(nugetSetupInputs[path] ?? '')
-      || setup.inputs[path] !== nugetSetupInputs[path]))
+    || !nugetSetupInputs || Object.keys(setup.inputs ?? {}).length !== Object.keys(nugetSetupInputs).length
+    || Object.entries(nugetSetupInputs).some(([path, hash]) => !/^[0-9a-f]{64}$/.test(hash)
+      || setup.inputs[path] !== hash)
+    || !/^[0-9a-f]{64}$/.test(setup.planSha256 ?? '')
+    || !/^[0-9a-f]{64}$/.test(setup.dependencyReportSha256 ?? ''))
     throw new Error('NuGet setup does not bind the exact invocation and checked successor')
 }
 
@@ -592,12 +904,14 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     ? env.HARBORLINE_API_REVISION ?? git(env.HARBORLINE_API_REPO, 'rev-parse', 'HEAD') : undefined
   const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
-  let state, model, sharedSchedule, nugetSetup, setupLog, failed = false
+  let state, model, sharedSchedule, nugetSetup, setupLog, setupReport, failed = false
   try {
     const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})
     const files = phase4InputFiles(repositoryRoot, inventory)
     const view = resolve(scratch, 'inputs')
     inputView(repositoryRoot, view, files)
+    const nugetPlanDirectory = resolve(scratch, 'nuget-plan')
+    const nugetPlan = writePhase4NugetPlan(view, nugetPlanDirectory)
     const objects = resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'objects'))
     const declarations = new Set()
     const viteOutputs = phase4ViteOutputs(view, files)
@@ -654,7 +968,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       ...viteResources.map(({path, steps}) => ({key: 'tree/' + path, path, steps, fresh: true,
         target: '/workspace/' + path, initial: resolve(prerequisites, 'empty', path)})),
       {key: 'home/.nuget/packages', path: 'home/.nuget/packages', target: '/home/worker/.nuget/packages',
-        initial: resolve(prerequisites, 'home/.nuget/packages'),
+        initial: resolve(prerequisites, 'home/.nuget/packages'), baseline: true,
         readers: ['dependency-ledger', 'build', 'native-tests', 'perf-budgets']},
     ]
     for (const resource of resources) mkdirSync(resource.initial, {recursive: true})
@@ -727,7 +1041,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         const directory = resolve(scratch, `output-${steps.length}-${id}`)
         mkdirSync(directory)
         ownedOutputDirectory(directory, resolve(directory, 'home'), true)
-        // Only authorized successors receive a writable copy. All other reads stay with the last owner.
+        // NuGet copies always start at setup; worker writes never become another worker's inputs.
         const mergingGallery = id === 'gallery-gate' && args.some(arg => arg.startsWith('--merge='))
         const owns = resource => !mergingGallery && (resource.steps ? resource.steps.includes(id)
           : phase4StepOwnsOutput(id, resource.path, declarations))
@@ -747,6 +1061,8 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
               {recursive: true, mode: constants.COPYFILE_FICLONE, verbatimSymlinks: true})
           } else ownedOutputDirectory(directory, destination, true)
         }
+        if (id === 'nuget-setup')
+          cpSync(nugetPlanDirectory, resolve(directory, 'setup'), {recursive: true, errorOnExist: true, force: false})
         mkdirSync(resolve(directory, 'reports'), {recursive: true})
         let command = [executable === process.execPath ? 'node' : basename(executable) === 'dotnet' ? 'dotnet' : executable,
           ...(id === 'gallery-gate' ? galleryWorkerArguments(args, shardReports) : args).map(mapPath)]
@@ -775,6 +1091,11 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
             mounts, cwd: mapPath(cwd), env: workerEnv, registryRoot: env.HARBORLINE_PHASE4_WORKER_REGISTRY})
         } finally {
           if (consumerScratch) rmSync(consumerScratch, {recursive: true, force: true})
+          for (const resource of writable.filter(resource => resource.baseline && id !== 'nuget-setup')) {
+            const privateCache = resolve(directory, resource.key)
+            ownedOutputDirectory(directory, privateCache)
+            rmSync(privateCache, {recursive: true})
+          }
         }
         if (result.status !== 0) { failed = true; return result }
         // Installed dependencies retain empty mount points, never a later test's writable cache.
@@ -783,7 +1104,8 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
             ownedOutputDirectory(directory, resolve(directory, 'tree', cache.path), true)
         const seal = sealPhase4Output(directory)
         const owner = {directory, seal}
-        for (const resource of writable.filter(resource => !resource.fresh)) owners.set(resource.key, owner)
+        for (const resource of writable.filter(resource => !resource.fresh && (!resource.baseline || id === 'nuget-setup')))
+          owners.set(resource.key, owner)
         if (id === 'ui-gate-model') {
           const file = resolve(directory, 'reports/ui-gate-model.json'), bytes = regularTreeFile(directory, 'reports/ui-gate-model.json')
           if (JSON.stringify(JSON.parse(bytes)) !== JSON.stringify(JSON.parse(result.stdout)))
@@ -804,11 +1126,18 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     return {execute, appshellFeedEnvironment: () => ({...appshellFeed.workerEnvironment}),
       prepareNuget: () => {
         if (state || nugetSetup) throw new Error('NuGet setup must start from fresh invocation state')
-        const inputs = measureNugetSetupInputs(view)
+        const inputs = nugetPlan.inputs
         const result = execute({id: 'nuget-setup', executable: 'python3',
-          args: ['-c', nugetSetupScript, ...nugetRestoreCommand], auxiliary: true})
+          args: ['-I', '-c', nugetSetupScript, ...nugetRestoreCommand], auxiliary: true})
         setupLog = (result.stdout ?? '') + (result.stderr ?? '')
-        nugetSetup = {command: nugetRestoreCommand, preparerSha256: sha256(nugetSetupScript), inputs,
+        setupReport = result.status === 0 && !result.error
+          ? regularTreeFile(state.directory, 'setup/dependency-report.json') : undefined
+        const report = setupReport && JSON.parse(setupReport)
+        nugetSetup = {command: nugetRestoreCommand, preparerSha256: nugetPreparerSha256(), inputs,
+          planSha256: sha256(regularTreeFile(nugetPlanDirectory, 'plan.json')),
+          ...(report ? {dependencyReportSha256: sha256(setupReport), dependencyCounts: {
+            archives: report.archives.length, projects: nugetPlan.projects.length,
+            fixtureRequirements: nugetPlan.fixtures.length, feedRequirements: nugetPlan.feedRequirements.length}} : {}),
           ...provenance, testedTree: inventory.testedTree, initiallyEmpty: true,
           completed: result.status === 0 && result.completed === true && !result.error,
           exitCode: result.status, outputSha256: state?.seal.sha256}
@@ -821,6 +1150,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         if (setupLog !== undefined) {
           mkdirSync(directory, {recursive: true})
           writeFileSync(resolve(directory, 'nuget-setup.log'), setupLog)
+          if (setupReport) writeFileSync(resolve(directory, 'nuget-setup-dependencies.json'), setupReport)
         }
         if (sharedSchedule) {
           mkdirSync(directory, {recursive: true})
