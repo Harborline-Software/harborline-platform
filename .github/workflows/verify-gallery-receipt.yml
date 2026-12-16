@@ -273,11 +273,13 @@ jobs:
           subprocess.run(['node', '.trusted-orchestration/tooling/run-phase-4-gate.mjs',
                           '--prepare-trusted-orchestration', '.', os.environ['ORCHESTRATION_REVISION']], check=True)
           PY
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - id: producer-ledger
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           name: ledger-data-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/control-ledger
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - id: producer-shards
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
           pattern: receipt-shard-${{ github.run_id }}-${{ github.run_attempt }}-*
           path: ${{ runner.temp }}/gallery-receipt
@@ -327,6 +329,29 @@ jobs:
           else
             node .trusted-orchestration/tooling/run-phase-4-gate.mjs > "$RUNNER_TEMP/gallery-receipt/phase4.json"
           fi
+      - name: Explain unavailable current-attempt producer artifacts
+        if: failure()
+        env:
+          LEDGER_DOWNLOAD_OUTCOME: ${{ steps.producer-ledger.outcome }}
+          SHARDS_DOWNLOAD_OUTCOME: ${{ steps.producer-shards.outcome }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          run, attempt = os.environ['GITHUB_RUN_ID'], os.environ['GITHUB_RUN_ATTEMPT']
+          assert run.isdecimal() and attempt.isdecimal()
+          unavailable = []
+          if os.environ['LEDGER_DOWNLOAD_OUTCOME'] == 'failure':
+              unavailable.append(f'ledger-data-{run}-{attempt} (download failed)')
+          if os.environ['SHARDS_DOWNLOAD_OUTCOME'] in ('success', 'failure'):
+              directory = pathlib.Path(os.environ['RUNNER_TEMP']) / 'gallery-receipt'
+              for shard in (1, 2, 3, 4, 5, 6):
+                  if not (directory / f'gallery-shard-{shard}.json').is_file():
+                      unavailable.append(f'receipt-shard-{run}-{attempt}-{shard} (not present in downloaded inputs)')
+          for name in unavailable:
+              print(f'::error::Mandatory current-attempt producer artifact unavailable: {name}')
+          if unavailable:
+              print('Rerun all producer jobs together in one attempt (Re-run all jobs). Retrying only failed jobs is insufficient. The original failure remains; no older artifacts are used.')
+          PY
       # Run-reported observations only; this job cannot author checked receipt fields.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

@@ -1404,3 +1404,55 @@ test('full receipt collector requires gallery in both full and headless environm
     assert.equal(result.status, 0, `headless=${mode}: ${result.stderr}`)
   }
 })
+
+// Oracles: Q26 current-attempt names, six producer shards, and unchanged failure-only workflow wiring.
+test('Q26: missing producer inputs name this attempt and explain recovery without admitting receipt work', t => {
+  const producer = readWorkflow('verify-gallery-receipt.yml')
+  const candidate = producer.split('\n  candidate-phase-4:\n')[1].split('\n  phase-4:\n')[0]
+  const diagnostic = candidate.split('      - name: Explain unavailable current-attempt producer artifacts\n')[1]?.split('\n      - ')[0]
+  assert.ok(diagnostic, 'candidate job must retain a failure-only producer-artifact diagnostic')
+  assert.match(diagnostic, /if: failure\(\)/)
+  assert.doesNotMatch(candidate, /continue-on-error:/)
+  assert.match(candidate, /id: producer-ledger/)
+  assert.match(candidate, /name: ledger-data-\$\{\{ github.run_id \}\}-\$\{\{ github.run_attempt \}\}/)
+  assert.match(candidate, /id: producer-shards/)
+  assert.match(candidate, /pattern: receipt-shard-\$\{\{ github.run_id \}\}-\$\{\{ github.run_attempt \}\}-\*/)
+  const collector = producer.split('\n  phase-4:\n')[1].split(/\n  [a-z-]+:\n/)[0]
+  assert.match(collector, /needs.candidate-phase-4.result == 'success'/)
+  assert.doesNotMatch(diagnostic, /GH_TOKEN|github.token|secrets\.|download-artifact|gh api|subprocess/)
+  const code = diagnostic.split("          python3 - <<'PY'\n")[1].split('          PY')[0].replace(/^          /gm, '')
+  const root = mkdtempSync(resolve(tmpdir(), 'q26-producer-inputs-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const run = overrides => spawnSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', code], {
+    encoding: 'utf8', env: {PATH: process.env.PATH, RUNNER_TEMP: root, GITHUB_RUN_ID: '9002', GITHUB_RUN_ATTEMPT: '2',
+      LEDGER_DOWNLOAD_OUTCOME: 'success', SHARDS_DOWNLOAD_OUTCOME: 'success', ...overrides}})
+  const missing = run({LEDGER_DOWNLOAD_OUTCOME: 'failure', SHARDS_DOWNLOAD_OUTCOME: 'skipped'})
+  assert.equal(missing.status, 0, missing.stderr) // Diagnostic success cannot clear the original download failure.
+  assert.match(missing.stdout, /ledger-data-9002-2/)
+  assert.match(missing.stdout, /Rerun all producer jobs together in one attempt/)
+  assert.match(missing.stdout, /Retrying only failed jobs is insufficient/)
+  assert.doesNotMatch(missing.stdout, /receipt-shard|9002-1/)
+  mkdirSync(resolve(root, 'gallery-receipt'))
+  for (const id of [1, 2, 3, 4, 5, 6]) put(root, `gallery-receipt/gallery-shard-${id}.json`, {})
+  const complete = run({})
+  assert.equal(complete.status, 0, complete.stderr)
+  assert.equal(complete.stdout, '')
+  rmSync(resolve(root, 'gallery-receipt/gallery-shard-4.json'))
+  const partial = run({})
+  assert.equal(partial.status, 0, partial.stderr)
+  assert.match(partial.stdout, /receipt-shard-9002-2-4/)
+  assert.doesNotMatch(partial.stdout, /receipt-shard-9002-1-/)
+})
+
+test('Q26: receipt production still refuses a missing shard and accepts the complete same-attempt set', t => {
+  const f = fixture(t)
+  const shards = [1, 2, 3, 4, 5, 6].map(id => ({...clone(f.shards[0]), shard: id, shards: 6,
+    playwrightReport: id === 1 ? clone(f.shards[0].playwrightReport)
+      : {stats: {expected: 0, unexpected: 0, skipped: 0, flaky: 0}, suites: []}}))
+  const complete = buildGalleryPredicate({...f.args, shards})
+  assert.equal(complete.runDetails.value.runId, 202)
+  assert.equal(complete.runDetails.value.attempt, 1)
+  assert.deepEqual(complete.reconciliation.value, {scenarios: 2, result: 'exact'})
+  assert.equal(complete.shardResults.value.length, 6)
+  assert.throws(() => buildGalleryPredicate({...f.args, shards: shards.filter(row => row.shard !== 4)}), /missing shard/)
+})

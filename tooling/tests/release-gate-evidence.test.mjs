@@ -10,7 +10,7 @@ import test from 'node:test'
 import * as evidence from '../gates/scan-evidence-provenance.mjs'
 import * as mainGate from '../run-phase-4-gate.mjs'
 import {resolvePinnedDotnet} from '../resolve-dotnet.mjs'
-import {hashStepInputs} from '../gate-step-evidence.mjs'
+import {decideStepReuse, hashStepInputs} from '../gate-step-evidence.mjs'
 
 // ADR-0198 required-check trust inventory requires the complete phase-4 contract.
 // Independent literal baseline: platform main 0924f437 gate-contract.mjs; never derived at runtime.
@@ -1424,4 +1424,31 @@ test('receipt producer jobs retain explicit finite 90-minute timeouts', () => {
   const producer = workflow('verify-gallery-receipt')
   for (const name of ['candidate-phase-4', 'phase-4'])
     assert.match(job(producer, name), /^    timeout-minutes: 90$/m)
+})
+
+// Oracle: Q24's helper-only dependency, ordinary fixed Git trees and literal reuse decisions.
+test('Q24: unchanged shared inputs reuse evidence and a boundary-helper-only change requires a fresh run', t => {
+  const root = mkdtempSync(resolve(tmpdir(), 'q24-shared-input-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim()
+  git('init', '-b', 'main')
+  mkdirSync(resolve(root, 'tooling'))
+  writeFileSync(resolve(root, 'tooling/phase4-execution-boundary.mjs'), '// ordinary helper revision A\n')
+  writeFileSync(resolve(root, 'package.json'), '{"name":"ordinary-shared-input"}\n')
+  const tree = () => { git('add', '.'); return git('write-tree') }
+  const initial = tree()
+  const inputHash = hashStepInputs({repositoryRoot: root, testedTree: initial, stepId: 'ui-shared-conformance'})
+  const previousPass = {gate: {schemaVersion: 3, phase: 4, status: 'PASS', subject: {testedTree: initial},
+    results: [{id: 'ui-shared-conformance', passed: true, exitCode: 0, inputHash,
+      report: {counts: {passedResults: 2}, schedule: {mode: 'original'}}}]}}
+  writeFileSync(resolve(root, 'README.md'), 'ordinary unrelated documentation\n')
+  const unchanged = hashStepInputs({repositoryRoot: root, testedTree: tree(), stepId: 'ui-shared-conformance'})
+  assert.equal(unchanged, inputHash)
+  assert.equal(decideStepReuse({stepId: 'ui-shared-conformance', inputHash: unchanged, previousPass,
+    sharedSchedule: 'original', repositoryRoot: root}).mode, 'reuse')
+  writeFileSync(resolve(root, 'tooling/phase4-execution-boundary.mjs'), '// ordinary helper revision B\n')
+  const changed = hashStepInputs({repositoryRoot: root, testedTree: tree(), stepId: 'ui-shared-conformance'})
+  assert.notEqual(changed, inputHash)
+  assert.deepEqual(decideStepReuse({stepId: 'ui-shared-conformance', inputHash: changed, previousPass,
+    sharedSchedule: 'original', repositoryRoot: root}), {mode: 'run-step', reason: 'declared input hash changed'})
 })
