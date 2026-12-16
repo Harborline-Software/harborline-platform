@@ -4,6 +4,7 @@ import {constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdte
 import {homedir, tmpdir} from 'node:os'
 import {basename, dirname, isAbsolute, relative, resolve, sep} from 'node:path'
 import {parseReactAggregateContributions} from './package-contribution-policy.mjs'
+import {runnerEnvironment} from './resolve-command.mjs'
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
 const immutableImage = image => /^sha256:[0-9a-f]{64}$/.test(image ?? '')
@@ -109,7 +110,7 @@ export function runPhase4HostReceiptProof({sourceRoot, evidencePath, execute = s
   const name = 'release.main-orchestration-inputs: actual receipt internal checkout runs main fresh steps (positive passes)'
   const childEnv = Object.fromEntries(['PATH', 'HOME', 'TMPDIR', 'TEMP', 'TMP', 'DOCKER_HOST', 'DOCKER_CONTEXT']
     .filter(key => env[key] !== undefined).map(key => [key, env[key]]))
-  Object.assign(childEnv, {CI: '1', NO_COLOR: '1'})
+  Object.assign(childEnv, {CI: runnerEnvironment.CI, NO_COLOR: runnerEnvironment.NO_COLOR})
   const result = execute(process.execPath, ['--test', '--test-reporter=tap',
     '--test-name-pattern=^' + RegExp.escape(name) + '$',
     resolve(sourceRoot, 'tooling/tests/release-gate-evidence.test.mjs')],
@@ -404,8 +405,8 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       : typeof value === 'string' && inside(sourceRoot, value)
         ? '/workspace/' + relative(sourceRoot, value).split(sep).join('/') : value
     const baseEnv = {...selectedEnv}
-    Object.assign(baseEnv, {CI: '1', NO_COLOR: '1', HOME: '/home/worker', TMPDIR: '/tmp',
-      GIT_OPTIONAL_LOCKS: '0', DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_CLI_HOME: '/home/worker',
+    Object.assign(baseEnv, runnerEnvironment, {HOME: '/home/worker', TMPDIR: '/tmp',
+      GIT_OPTIONAL_LOCKS: '0', DOTNET_CLI_HOME: '/home/worker',
       PNPM_CONFIG_STORE_DIR: '/home/worker/.local/share/pnpm/store',
       NUGET_PACKAGES: '/home/worker/.nuget/packages', PLAYWRIGHT_BROWSERS_PATH: '/home/worker/.cache/ms-playwright',
       HARBORLINE_TEST_SYFT: '/usr/local/bin/syft'})

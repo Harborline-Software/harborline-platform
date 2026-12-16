@@ -252,10 +252,8 @@ const counts=Object.fromEntries(['tests','pass','fail','cancelled','skipped','to
 if(run.status!==0||counts.tests!==1||counts.pass!==1)throw Error(run.stdout+run.stderr);
 process.stdout.write(JSON.stringify({schemaVersion:1,status:'PASS',counts}));`)
   put(root, 'tsconfig.json', '{"compilerOptions":{"outDir":"dist"}}\n')
-  put(root, 'tooling/phase4-execution-boundary.mjs',
-    readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8'))
-  put(root, 'tooling/package-contribution-policy.mjs',
-    readFileSync(resolve(source, 'tooling/package-contribution-policy.mjs'), 'utf8'))
+  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs', 'resolve-command.mjs'])
+    put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
   put(root, 'docs/evidence/gate-model/ui-gate-model.json',
     '{"schemaVersion":1,"modules":[{"moduleId":"hlp.ui.fixture","terminal":false}]}\n')
   put(root, 'fixture-model.mjs', `import {writeFileSync} from 'node:fs';
@@ -339,7 +337,7 @@ if (process.argv.includes('--react-output-conformance')) test('React producer CL
     "const contributions = [\n  ['accordion', resolve(root, '../hlp.ui.accordion'), true],\n]\n")
   put(root, 'projections/react/ui/hlp.ui.accordion/tsconfig.build.json', '{"compilerOptions":{"strict":true}}\n')
   const input = put(root, 'projections/react/ui/hlp.ui.accordion/src/index.ts', 'export const value = 42;\n')
-  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs'])
+  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs', 'resolve-command.mjs'])
     put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
   put(root, 'fixture-produce.mjs', `import {writeFileSync} from 'node:fs';
 import {emptyDerivedDirectory} from './tooling/phase4-execution-boundary.mjs';
@@ -374,7 +372,7 @@ async function consumerScratchWorker(t) {
   put(root, 'Directory.Packages.props', '<Project />\n')
   put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
   put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
-  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs'])
+  for (const name of ['phase4-execution-boundary.mjs', 'package-contribution-policy.mjs', 'resolve-command.mjs'])
     put(root, 'tooling/' + name, readFileSync(resolve(source, 'tooling', name), 'utf8'))
   git('add', '.')
   git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixed consumer source')
