@@ -376,6 +376,33 @@ function inputView(repositoryRoot, destination, files, objectTarget = '/git-obje
   copyFileSync(resolve(repositoryRoot, git(repositoryRoot, 'rev-parse', '--git-path', 'index')), resolve(dotgit, 'index'))
 }
 
+// Match the ledger-data producer: only these canonical metadata lines cross the boundary.
+// A local Control checkout is projected too; its Git metadata and prose are never worker inputs.
+export function stagePhase4ControlLedger(source, destination) {
+  source = resolve(source); destination = resolve(destination)
+  if (!lstatSync(source).isDirectory() || !lstatSync(destination).isDirectory()
+    || inside(source, destination) || inside(destination, source))
+    throw new Error('control ledger requires separate real directory roots')
+  for (const [directory, field, leaf] of [['research', 'reach-platform', 'note.md'], ['tickets', 'status', 'ticket.md']]) {
+    const folder = resolve(source, directory)
+    if (!existsSync(folder)) continue
+    if (!lstatSync(folder).isDirectory()) throw new Error('control ledger input must be a real directory')
+    for (const name of readdirSync(folder)) {
+      if (!/^[RT]-\d+-[a-z0-9-]+$/.test(name)) continue
+      if (!lstatSync(resolve(folder, name)).isDirectory()) throw new Error('control ledger record must be a real directory')
+      const file = `${directory}/${name}/${leaf}`
+      if (!existsSync(resolve(source, file))) continue
+      const text = regularTreeFile(source, file).toString('utf8')
+      const value = new RegExp(`^${field}:\\s*(.*)$`, 'm').exec(text)?.[1]
+        ?? (directory === 'research' ? /^reach:\s*(.*)$/m.exec(text)?.[1] : undefined)
+      if (!value || !/^[A-Za-z0-9 ._:/-]{1,300}$/.test(value)) continue
+      const output = resolve(destination, directory, name)
+      mkdirSync(output, {recursive: true})
+      writeFileSync(resolve(output, leaf), `${field}: ${value}\n`)
+    }
+  }
+}
+
 const shardMount = '/external/shards'
 export function galleryWorkerArguments(args, reports) {
   return args.map(arg => {
@@ -457,6 +484,11 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       if (!env[key]) continue
       if (key === 'HARBORLINE_GALLERY_SHARD_REPORTS') {
         external.push({source: resolve(env[key]), target, readOnly: true})
+      } else if (key === 'HARBORLINE_CONTROL_REPO') {
+        const destination = resolve(scratch, 'control')
+        mkdirSync(destination)
+        stagePhase4ControlLedger(env[key], destination)
+        external.push({source: destination, target, readOnly: true})
       } else {
         // Only tracked source is exposed, never an operator's checkout/config directory.
         const destination = resolve(scratch, basename(target))

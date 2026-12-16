@@ -510,3 +510,79 @@ test('package-consumer sealing refuses a remaining scratch directory', async t =
   put(output, 'package-consumer-scratch/ordinary.txt', 'ordinary data A')
   assert.throws(() => sealPhase4Output(output), /must be removed before sealing/)
 })
+
+// Oracles: literal sanitized fields from the ledger-data producer; ordinary fixed Git input.
+if (process.argv.includes('--control-ledger-conformance')) test('control ledger: sanitized non-Git data and tracked API input remain read-only in the real worker', async t => {
+  const {createPhase4ExecutionBoundary} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), control = fixture(t), api = fixture(t)
+  const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim()
+  function commit(folder) {
+    git(folder, 'init', '-b', 'main')
+    git(folder, 'add', '.')
+    git(folder, '-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixed data input')
+  }
+  put(root, 'Directory.Packages.props', '<Project />\n')
+  put(root, 'NuGet.Config', '<configuration><packageSources><clear /></packageSources></configuration>\n')
+  put(root, 'global.json', '{"sdk":{"version":"11.0.100"}}\n')
+  commit(root)
+  put(control, 'research/R-0001-fixture/note.md', 'reach-platform: build\n')
+  put(control, 'tickets/T-0001-fixture/ticket.md', 'status: ready\n')
+  put(control, 'ordinary-unrelated.txt', 'excluded ordinary data\n')
+  assert.equal(existsSync(resolve(control, '.git')), false)
+  put(api, 'source.txt', 'tracked API input A\n'); commit(api)
+  put(api, 'local-only.txt', 'untracked ordinary data\n')
+  const apiHead = git(api, 'rev-parse', 'HEAD')
+  const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
+    revision: git(source, 'rev-parse', 'HEAD'), inventory: {files: [], testedTree: git(root, 'write-tree')},
+    env: {HARBORLINE_CONTROL_REPO: control, HARBORLINE_API_REPO: api}})
+  t.after(() => worker.close())
+  worker.prepareNuget()
+  const script = `const f=require('fs'),cp=require('child_process'),assert=require('assert/strict');
+    assert.equal(f.readFileSync('/external/control/research/R-0001-fixture/note.md','utf8'),'reach-platform: build\\n');
+    assert.equal(f.readFileSync('/external/control/tickets/T-0001-fixture/ticket.md','utf8'),'status: ready\\n');
+    assert.equal(f.existsSync('/external/control/.git'),false);
+    assert.equal(f.existsSync('/external/control/ordinary-unrelated.txt'),false);
+    assert.equal(f.readFileSync('/external/api/source.txt','utf8'),'tracked API input A\\n');
+    assert.equal(f.existsSync('/external/api/local-only.txt'),false);
+    assert.equal(cp.execFileSync('git',['-C','/external/api','rev-parse','HEAD'],{encoding:'utf8'}).trim(),${JSON.stringify(apiHead)});
+    for(const root of ['/external/control','/external/api'])assert.throws(()=>f.writeFileSync(root+'/ordinary-created.txt','ordinary data'),e=>['EROFS','EACCES'].includes(e.code));
+    process.stdout.write('ledger and API readable\\n');`
+  const result = worker.execute({id: 'control-ledger-fixture', executable: process.execPath, args: ['-e', script]})
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout, 'ledger and API readable\n')
+  assert.equal(result.completed, true)
+})
+
+test('control ledger projection copies only canonical research and ticket fields', async t => {
+  const {stagePhase4ControlLedger} = await import('../phase4-execution-boundary.mjs')
+  const input = fixture(t), output = fixture(t)
+  put(input, 'research/R-0001-fixture/note.md', 'title: ordinary prose\nreach-platform: build\nextra ordinary prose\n')
+  put(input, 'tickets/T-0001-fixture/ticket.md', 'status: ready\nextra ordinary prose\n')
+  put(input, 'unrelated.txt', 'excluded ordinary data\n')
+  put(input, '.git/ordinary-metadata', 'excluded ordinary metadata\n')
+  stagePhase4ControlLedger(input, output)
+  assert.deepEqual(readdirSync(output).sort(), ['research', 'tickets'])
+  assert.equal(readFileSync(resolve(output, 'research/R-0001-fixture/note.md'), 'utf8'), 'reach-platform: build\n')
+  assert.equal(readFileSync(resolve(output, 'tickets/T-0001-fixture/ticket.md'), 'utf8'), 'status: ready\n')
+})
+
+test('control ledger projection refuses linked records and non-directory roots', async t => {
+  const {stagePhase4ControlLedger} = await import('../phase4-execution-boundary.mjs')
+  const input = fixture(t), output = fixture(t), ordinary = fixture(t)
+  put(ordinary, 'note.md', 'reach-platform: build\n')
+  mkdirSync(resolve(input, 'research'))
+  symlinkSync(ordinary, resolve(input, 'research/R-0001-fixture'), process.platform === 'win32' ? 'junction' : 'dir')
+  assert.throws(() => stagePhase4ControlLedger(input, output), /control ledger.*directory/)
+  const file = put(fixture(t), 'ordinary.txt', 'ordinary data\n')
+  assert.throws(() => stagePhase4ControlLedger(file, fixture(t)), /control ledger.*directory/)
+})
+
+
+test('control ledger projection refuses a linked metadata file', async t => {
+  const {stagePhase4ControlLedger} = await import('../phase4-execution-boundary.mjs')
+  const input = fixture(t), output = fixture(t)
+  const ordinary = put(fixture(t), 'ordinary.md', 'reach-platform: build\n')
+  mkdirSync(resolve(input, 'research/R-0001-fixture'), {recursive: true})
+  symlinkSync(ordinary, resolve(input, 'research/R-0001-fixture/note.md'))
+  assert.throws(() => stagePhase4ControlLedger(input, output), /regular file/)
+})
