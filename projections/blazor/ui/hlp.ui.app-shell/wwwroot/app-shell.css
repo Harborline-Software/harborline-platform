@@ -678,11 +678,11 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
 .hl-app-shell[data-revision="7"] .hl-app-shell__banner > h2 { margin: 0; font: 600 14px/20px var(--font-ui); }
 .hl-app-shell[data-revision="7"] .hl-app-shell__banner { min-block-size: 56px; }
 .hl-app-shell[data-revision="7"] [data-shell-icon] { display: inline-flex; flex: none; align-items: center; justify-content: center; }
-.hl-app-shell[data-revision="7"] [data-shell-icon] svg { inline-size: 18px; block-size: 18px; }
+.hl-app-shell[data-revision="7"] :is(svg[data-shell-icon], [data-shell-icon] svg) { inline-size: 16px; block-size: 16px; }
 .hl-app-shell[data-revision="7"] .hl-app-shell__rail button:hover { background: var(--hl-muted); color: var(--hl-foreground); }
 
 /* Ordinary sample composition of the admitted V7 zones; no domain Home content. */
-.hl-app-shell--home[data-revision="7"] { --color-background: #f7f7f7; --color-card: #f7f7f7; font-size: 14px; line-height: 20px; }
+.hl-app-shell-specimen[data-theme="light"] .hl-app-shell--home[data-revision="7"] { --color-background: #f7f7f7; --color-card: #f7f7f7; font-size: 14px; line-height: 20px; }
 .hl-app-shell--home[data-revision="7"] .hl-app-shell__banner { border-block-end: 0; }
 .hl-app-shell--home .hl-shell-workspace { display: flex; align-items: center; gap: 10px; block-size: 56px; padding-inline: 12px; }
 .hl-app-shell--home .hl-shell-workspace strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
