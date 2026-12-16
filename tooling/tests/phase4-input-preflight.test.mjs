@@ -677,6 +677,7 @@ for (const inheritedOrchestration of [false, true]) test(inheritedOrchestration
     'https://github.com/Harborline-Software/harborline-platform.git')
   for (const name of [
     'run-phase-4-gate.mjs', 'phase4-input-preflight.mjs', 'gate-step-evidence.mjs',
+    'phase4-execution-boundary.mjs', 'package-contribution-policy.mjs',
     'resolve-appshell-feed.mjs', 'resolve-command.mjs', 'resolve-dotnet.mjs', 'gate-contract.mjs',
     'phase4-gate-lock.mjs', 'phase4-step-runner.mjs', 'gates/design-review-status.mjs',
     'shared-module-scheduler.mjs', 'module-catalog.mjs',
