@@ -184,6 +184,49 @@ for (const host of ['react', 'blazor'] as const) {
     await expect(draft).toHaveValue('Keep sidebar draft')
   })
 
+  test(`${host} phone Home keeps Main usable and all workspace destinations accessible`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, deviceScaleFactor: 1 })
+    try {
+      const page = await context.newPage()
+      const index = await readStoryIndex(page, host, base)
+      const matches = Object.values(index.entries).filter(entry => entry.type === 'story' && entry.title === 'Platform/App Shell' && entry.name === 'Home shell')
+      expect(matches).toHaveLength(1)
+      await page.goto(new URL('/iframe.html?id=' + matches[0].id + '&viewMode=story', base).href)
+      const shell = page.locator('[data-shell-id="home"]')
+      await expectStoryMounted(shell.getByRole('heading', { name: 'Home', exact: true }))
+      await expect(shell).toHaveAttribute('data-frame', 'phone')
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+      const main = shell.getByRole('main')
+      await expect(main).toHaveCount(1)
+      const items = shell.locator('[data-navigation-zone="workspaces"] > button')
+      await expect(items).toHaveText(['Home', 'Needs you', 'Conversations', 'Notes', 'Work orders', 'Helpdesk', 'Inspections', 'Compliance', 'Schedules', 'Projects', 'Assets', 'Reports', 'People'])
+      const boxes = await items.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()))
+      await test.info().attach(host + '-phone-layout', { body: JSON.stringify({ main: await main.boundingBox(), items: boxes }), contentType: 'application/json' })
+      // V7 interface: horizontal phone tab bar and >=44px coarse targets.
+      expect(new Set(boxes.map(box => box.y)).size).toBe(1)
+      for (const box of boxes) { expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44) }
+      // Usability property: navigation must leave at least half this viewport for Main.
+      expect((await main.boundingBox())!.height).toBeGreaterThanOrEqual(360)
+      expect((await main.boundingBox())!.width).toBe(390)
+      const nav = shell.getByRole('navigation', { name: 'Navigation', exact: true })
+      const people = nav.getByRole('button', { name: 'People', exact: true })
+      await people.tap()
+      await expect(people).toHaveAttribute('aria-current', 'page')
+      await expect(shell.getByRole('heading', { name: 'People', exact: true })).toBeVisible()
+      const reports = nav.getByRole('button', { name: 'Reports', exact: true })
+      await people.press('Shift+Tab')
+      await expect(reports).toBeFocused()
+      await reports.press('Tab')
+      await expect(people).toBeFocused()
+      expect(await people.evaluate(node => { const r = node.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button') === node })).toBe(true)
+      await expect(people).toHaveCSS('outline-style', 'solid')
+      await expect(people).toHaveCSS('outline-width', '2px')
+      await people.press('Enter')
+      await expect(people).toHaveAttribute('aria-current', 'page')
+      await test.info().attach(host + '-phone-after', { body: await page.screenshot(), contentType: 'image/png' })
+    } finally { await context.close() }
+  })
+
   test(`${host} folded Home account keeps its accessible name and keyboard activation`, async ({ page }) => {
     const { shell } = await open(page, 'Home shell')
     const account = shell.getByRole('button', { name: 'Sample account, Workspace member', exact: true })

@@ -57,7 +57,7 @@
     "specs/modules/ui/hlp.ui.app-shell/interface.yaml": "4738f9897a3b7dccb43d25b3c069e8c28b43ff79ba7f7e4dadc851514b275437",
     "specs/modules/ui/hlp.ui.app-shell/quality.yaml": "a2d547297371ea2dffef91923e11728cdc3c319458654a934f319267ca8e9472",
     "specs/modules/ui/hlp.ui.app-shell/scenarios.json": "060a7b44c2c35358f2ddccc252beb4fc6249b04b39e95ccc20bc841e670f65f6",
-    "specs/modules/ui/hlp.ui.app-shell/style.css": "6bfcfb22aec1b5b7f800932fefd1f1065f009047c5d2a5aba840668a84230f4a",
+    "specs/modules/ui/hlp.ui.app-shell/style.css": "2bf095f2c976d236933572d4aced0c851b1e8f4b928dfe6b589a01be7097680b",
     "projections/blazor/ui/hlp.ui.app-shell/HarborlineAppShell.cs": "0e66863318be8a5f779e538cbbe68ce4ff5d2be62a73b5d9547b930973199026",
     "projections/blazor/ui/hlp.ui.app-shell/rev7/HarborlineAppShellRev7.razor": "e86d2a90f60cbbd6a1b9a9209ac4d084983eda9c1e8ceddf889fb2f58f61dc45",
     "projections/react/ui/hlp.ui.app-shell/src/rev7/AppShellRev7.tsx": "1d123ecb15daab3bbe26020c7831b5ba3ff671b452a2fa1fac5d05ef48caffd5",

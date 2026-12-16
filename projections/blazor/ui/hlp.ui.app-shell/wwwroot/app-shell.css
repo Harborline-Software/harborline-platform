@@ -815,3 +815,21 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
 
 .hl-app-shell--home[data-revision="7"] .hl-app-shell__banner { gap: 4px; }
 .hl-app-shell--home[data-revision="7"] .hl-app-shell__end-sidebar-trigger { margin-inline-start: 0; }
+
+/* The phone rail is horizontal at both the navigation and workspace-list levels. */
+.hl-app-shell[data-revision="7"][data-frame="phone"] [data-navigation-zone="workspaces"] {
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+}
+.hl-app-shell--home[data-revision="7"][data-frame="phone"] [data-navigation-zone="workspaces"] {
+  margin: 0;
+  padding: 8px;
+  border-block-start: 0;
+}
+.hl-app-shell--home[data-revision="7"][data-frame="phone"] [data-navigation-zone="workspaces"] > button:nth-child(3) {
+  margin-block-start: 0;
+}
+.hl-app-shell--home[data-revision="7"][data-frame="phone"] [data-navigation-zone="workspaces"] > button:nth-child(3)::before {
+  display: none;
+}
