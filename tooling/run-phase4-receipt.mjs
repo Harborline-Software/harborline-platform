@@ -23,6 +23,18 @@ import {assertPhase4ExecutionReceipt, measureNugetSetupInputs, cleanupPhase4Work
 // the sweep from what it is meant to find.
 const RECEIPT_SCRATCH_PREFIX = 'harborline-platform-receipt-'
 
+function cleanUpReceiptOnSignal(cleanup) {
+  const dispose = cleanUpScratchOnSignal(cleanup)
+  const beforeLockExit = () => disposeReceipt()
+  // The lock's older signal handler exits synchronously; finish receipt teardown while it is held.
+  for (const signal of ['SIGINT', 'SIGTERM']) process.prependOnceListener(signal, beforeLockExit)
+  function disposeReceipt() {
+    for (const signal of ['SIGINT', 'SIGTERM']) process.removeListener(signal, beforeLockExit)
+    dispose()
+  }
+  return disposeReceipt
+}
+
 // Local invocation measures this checkout. Main's CI entry lives outside the tested checkout and
 // explicitly supplies the subject root; its orchestration revision never replaces the subject id.
 const platform = path.resolve(process.env.HARBORLINE_SUBJECT_ROOT ?? path.resolve(import.meta.dirname, '..'))
@@ -78,8 +90,8 @@ const inputOutcome = await runPhase4InputAttempt({
       // that leaves no receipt. Scratch cleanup must never decide whether the gate passed.
       try { rmSync(scratch, {recursive: true, force: true}) } catch {}
     }
-    // Covers the SIGINT/SIGTERM exit paths: cleanup runs once, then re-raises so a kill still kills.
-    const disposeSignalCleanup = cleanUpScratchOnSignal(removeScratch)
+    // Finish once-only scratch cleanup before the lock's SIGINT/SIGTERM exit handler.
+    const disposeSignalCleanup = cleanUpReceiptOnSignal(removeScratch)
 
     let report, orchestration
     try {

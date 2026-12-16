@@ -1,6 +1,6 @@
 // Oracles: T-1138 release.shared-signer-policy; ADR-0198 decision 5.
 import assert from 'node:assert/strict'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
@@ -665,18 +665,27 @@ test('release.main-orchestration-inputs: a dirty main executable checkout refuse
 
 
 // Keep the first diagnostic line useful after the tooling runner's 200-line excerpt.
-function positiveReceiptFailureSummary(run) {
-  let observation
-  try { observation = JSON.parse(run.stdout) } catch {}
-  const invariant = observation?.error?.code === 'phase4-attempt-refused-or-failed'
-    && String(observation.error.message).includes('phase-4 gate failed on an invariant, not a step:')
-  const stage = invariant ? 'gate-report-received' : observation?.launched === true ? 'receipt-launched'
-    : observation?.preflight?.status === 'PASS' ? 'input-preflight-passed' : 'unknown'
+function positiveReceiptFailureSummary(run, reportFile) {
+  let report
+  try {
+    const stat = lstatSync(reportFile)
+    if (stat.isFile() && stat.size <= 1024 * 1024 && lstatSync(dirname(reportFile)).isDirectory()) {
+      const value = JSON.parse(readFileSync(reportFile, 'utf8'))
+      if (value?.schemaVersion === 3 && !Array.isArray(value)) report = value
+    }
+  } catch {}
+  const stage = report ? 'nested-gate-report-received' : 'unknown'
+  const status = ['PASS', 'FAIL'].includes(report?.status) ? report.status : 'unknown'
+  const setup = report?.executionBoundary?.nugetSetup
+  const setupState = setup?.completed === true ? 'complete' : setup?.completed === false ? 'incomplete' : 'unknown'
+  const results = Array.isArray(report?.results) ? report.results : undefined
+  const knownStep = id => EXPECTED_RELEASE_STEPS.includes(id) ? id : 'unknown'
+  const failed = results?.find(row => row?.passed === false || Number.isInteger(row?.exitCode) && row.exitCode !== 0)
   const signal = !run.signal ? 'none'
     : ['SIGTERM', 'SIGKILL', 'SIGINT', 'SIGABRT', 'SIGSEGV'].includes(run.signal) ? run.signal : 'unrecognized'
   const error = !run.error ? 'none'
     : ['ENOENT', 'EACCES', 'ENOBUFS', 'ETIMEDOUT'].includes(run.error.code) ? run.error.code : 'unclassified'
-  return `positive receipt fixture: stage=${stage}; exit=${Number.isInteger(run.status) ? run.status : 'none'}; signal=${signal}; spawn=${error}; failed-invariant=${invariant ? 'not-identified-by-gate-report' : 'unknown'}\n`
+  return `positive receipt fixture: stage=${stage}; report=${status}; setup=${setupState}; setup-exit=${Number.isInteger(setup?.exitCode) ? setup.exitCode : 'unknown'}; results=${results?.length ?? 'unknown'}; last-step=${knownStep(results?.at(-1)?.id)}; failed-step=${knownStep(failed?.id)}; exit=${Number.isInteger(run.status) ? run.status : 'none'}; signal=${signal}; spawn=${error}; failed-invariant=unknown\n`
 }
 
 
@@ -712,7 +721,7 @@ cp.execFileSync=(command,args,options)=>{
       HARBORLINE_SUBJECT_ROOT: f.root, HARBORLINE_ORCHESTRATION_REVISION: f.A,
       HARBORLINE_FEED_CACHE: feedCache,
       HARBORLINE_API_REPO: f.source, HARBORLINE_API_REVISION: f.A}})
-  assert.equal(run.status, 0, positiveReceiptFailureSummary(run) + run.stdout + run.stderr)
+  assert.equal(run.status, 0, positiveReceiptFailureSummary(run, join(f.root, '.git/harborline-phase4-gate-report.json')) + run.stdout + run.stderr)
   assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), EXPECTED_RELEASE_STEPS)
   const receipt = JSON.parse(readFileSync(join(f.root, '.git/harborline-phase4-receipt.json'), 'utf8'))
   const ledger = receipt.gate.executionBoundary
@@ -1468,3 +1477,53 @@ test('Q24: unchanged shared inputs reuse evidence and a boundary-helper-only cha
   assert.deepEqual(decideStepReuse({stepId: 'ui-shared-conformance', inputHash: changed, previousPass,
     sharedSchedule: 'original', repositoryRoot: root}), {mode: 'run-step', reason: 'declared input hash changed'})
 })
+
+// Oracle: lock ownership must survive once-only receipt cleanup; POSIX exit codes are 130/143.
+// Execute the actual receipt registration/disposal seam with the real lock and cleanup helper.
+// Ordinary marker callbacks keep this regression independent of Docker and candidate workloads.
+if (process.platform !== 'win32') for (const [action, exitCode] of [['SIGINT', 130], ['SIGTERM', 143], ['normal', 0]]) {
+  test(`release.receipt-cancellation: ${action} cleans once while owning the lock before exit`, t => {
+    const repository = resolve(import.meta.dirname, '../..')
+    const receipt = readFileSync(join(repository, 'tooling/run-phase4-receipt.mjs'), 'utf8')
+    const registration = /const disposeSignalCleanup = (\w+)\(removeScratch\)/.exec(receipt)
+    assert.ok(registration, 'the receipt must install its scratch cleanup')
+    assert.match(receipt, /finally\s*\{[\s\S]*?disposeSignalCleanup\(\)/)
+    const name = registration[1]
+    const wrapper = name === 'cleanUpScratchOnSignal' ? ''
+      : new RegExp(`function ${name}\\(cleanup\\) \\{[\\s\\S]*?\\n\\}`).exec(receipt)?.[0]
+    assert.notEqual(wrapper, undefined, 'the receipt cleanup registration must have a testable definition')
+    const root = mkdtempSync(join(tmpdir(), 'receipt-signal-order-'))
+    t.after(() => rmSync(root, {recursive: true, force: true}))
+    execFileSync('git', ['init', '--quiet', '-b', 'main'], {cwd: root})
+    const record = join(root, 'ordinary-events.json')
+    const script = `import {acquirePhase4GateLock} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/phase4-gate-lock.mjs')).href)};
+      import {cleanUpScratchOnSignal} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/resolve-command.mjs')).href)};
+      import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+      import {join} from 'node:path';
+      const lock=await acquirePhase4GateLock({repositoryRoot:${JSON.stringify(root)}});
+      const signals=['SIGINT','SIGTERM'],before=signals.map(s=>process.listenerCount(s)),events=[];
+      const removeScratch=()=>events.push({event:'cleanup',lockPresent:existsSync(lock.lockDirectory),
+        owned:JSON.parse(readFileSync(join(lock.lockDirectory,'owner.json'),'utf8')).pid===process.pid});
+      ${wrapper}
+      ${registration[0]};
+      process.once('exit',code=>writeFileSync(${JSON.stringify(record)},JSON.stringify({code,events,
+        lockPresentAtExit:existsSync(lock.lockDirectory),listenerDelta:signals.map((s,i)=>process.listenerCount(s)-before[i])})));
+      if(${JSON.stringify(action)}==='normal'){
+        disposeSignalCleanup();disposeSignalCleanup();
+        const after=signals.map((s,i)=>process.listenerCount(s)-before[i]);
+        events.push({event:'disposed',listenerDelta:after});
+      }else{setInterval(()=>{},1000);process.kill(process.pid,${JSON.stringify(action)});}`
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: root, encoding: 'utf8', timeout: 15000, env: {PATH: process.env.PATH, HOME: process.env.HOME}})
+    assert.equal(run.error, undefined)
+    assert.equal(run.signal, null)
+    assert.equal(run.status, exitCode, run.stderr)
+    const observed = JSON.parse(readFileSync(record, 'utf8'))
+    assert.deepEqual(observed.events.filter(e => e.event === 'cleanup'),
+      [{event: 'cleanup', lockPresent: true, owned: true}])
+    assert.equal(observed.lockPresentAtExit, false)
+    if (action === 'normal') assert.deepEqual(observed.events.find(e => e.event === 'disposed'),
+      {event: 'disposed', listenerDelta: [0, 0]})
+    t.diagnostic(JSON.stringify({kind: 'benign-receipt-signal-order', action, ...observed}))
+  })
+}
