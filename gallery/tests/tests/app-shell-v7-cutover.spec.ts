@@ -133,8 +133,14 @@ for (const host of ['react', 'blazor'] as const) {
   })
 
   test(`${host} Home End sidebar matches the wide context lane and preserves narrow popover behavior`, async ({ page }) => {
-    const { shell } = await open(page, 'Home shell')
     await page.setViewportSize({ width: 1800, height: 960 })
+    const index = await readStoryIndex(page, host, base)
+    const matches = Object.values(index.entries).filter(entry => entry.type === 'story' && entry.title === 'Platform/App Shell' && entry.name === 'Home shell')
+    expect(matches).toHaveLength(1)
+    await page.goto(new URL('/iframe.html?id=' + matches[0].id + '&viewMode=story', base).href)
+    const shell = page.locator('[data-shell-id="home"]')
+    await expectStoryMounted(shell.getByRole('heading', { name: 'Home', exact: true }))
+    expect((await shell.boundingBox())!.width).toBe(1800)
     await shell.getByRole('button', { name: 'End panel', exact: true }).click()
     await shell.getByRole('button', { name: 'Inspector', exact: true }).click()
     const sidebar = shell.locator('[data-pane="end-sidebar"]')
