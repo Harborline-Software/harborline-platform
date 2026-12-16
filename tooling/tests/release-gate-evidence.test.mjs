@@ -664,6 +664,22 @@ test('release.main-orchestration-inputs: a dirty main executable checkout refuse
 })
 
 
+// Keep the first diagnostic line useful after the tooling runner's 200-line excerpt.
+function positiveReceiptFailureSummary(run) {
+  let observation
+  try { observation = JSON.parse(run.stdout) } catch {}
+  const invariant = observation?.error?.code === 'phase4-attempt-refused-or-failed'
+    && String(observation.error.message).includes('phase-4 gate failed on an invariant, not a step:')
+  const stage = invariant ? 'gate-report-received' : observation?.launched === true ? 'receipt-launched'
+    : observation?.preflight?.status === 'PASS' ? 'input-preflight-passed' : 'unknown'
+  const signal = !run.signal ? 'none'
+    : ['SIGTERM', 'SIGKILL', 'SIGINT', 'SIGABRT', 'SIGSEGV'].includes(run.signal) ? run.signal : 'unrecognized'
+  const error = !run.error ? 'none'
+    : ['ENOENT', 'EACCES', 'ENOBUFS', 'ETIMEDOUT'].includes(run.error.code) ? run.error.code : 'unclassified'
+  return `positive receipt fixture: stage=${stage}; exit=${Number.isInteger(run.status) ? run.status : 'none'}; signal=${signal}; spawn=${error}; failed-invariant=${invariant ? 'not-identified-by-gate-report' : 'unknown'}\n`
+}
+
+
 function positiveReceiptLedgerFixture(t) {
   const f = orchestrationFixture(t, {realLedger: true})
   for (const name of ['projections/restore.proj', 'tooling/rogue.sh', 'tooling/rogue.csproj', '.npmrc'])
@@ -696,7 +712,7 @@ cp.execFileSync=(command,args,options)=>{
       HARBORLINE_SUBJECT_ROOT: f.root, HARBORLINE_ORCHESTRATION_REVISION: f.A,
       HARBORLINE_FEED_CACHE: feedCache,
       HARBORLINE_API_REPO: f.source, HARBORLINE_API_REVISION: f.A}})
-  assert.equal(run.status, 0, run.stdout + run.stderr)
+  assert.equal(run.status, 0, positiveReceiptFailureSummary(run) + run.stdout + run.stderr)
   assert.deepEqual(readFileSync(log, 'utf8').trim().split('\n'), EXPECTED_RELEASE_STEPS)
   const receipt = JSON.parse(readFileSync(join(f.root, '.git/harborline-phase4-receipt.json'), 'utf8'))
   const ledger = receipt.gate.executionBoundary
