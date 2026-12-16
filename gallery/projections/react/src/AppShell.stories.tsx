@@ -39,6 +39,11 @@ const homeDestinations = [
   ['work-orders', 'Work orders'], ['helpdesk', 'Helpdesk'], ['inspections', 'Inspections'], ['compliance', 'Compliance'],
   ['schedules', 'Schedules'], ['projects', 'Projects'], ['assets', 'Assets'], ['reports', 'Reports'], ['people', 'People'],
 ] as const
+// Exact fixture shapes: Breadcrumb.stories.tsx AssetIcon, ConversationList.stories.tsx users,
+// and App Shell ShellRail.tsx pin. Decorative content keeps the destination label authoritative.
+function HomeIcon({ name }: { name: 'assets' | 'users' | 'pin' }) {
+  return <svg className="hl-shell-fixture-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth={name === 'pin' ? 1.7 : 1.5} strokeLinecap="round" strokeLinejoin="round">{name === 'assets' ? <><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></> : <path d={name === 'users' ? 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 7' : 'M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z'}/>}</svg>
+}
 function HomeScenario() {
   const [workspace, setWorkspace] = useState('home')
   const [railLabels, setRailLabels] = useState(true)
@@ -59,10 +64,10 @@ function HomeScenario() {
         navigationZones={{
           head: <div className="hl-shell-workspace"><button type="button" aria-label="Navigation" aria-pressed={railLabels} onClick={() => withAction('AppShell.onRailLabelsChange', setRailLabels)(!railLabels)}><AppShellIcon name="rail" /></button><span className="hl-shell-monogram" aria-hidden="true">SW</span><strong>Sample workspace</strong></div>,
           create: <div className="hl-shell-search-row"><button type="button" onClick={() => setDialog('Search')} aria-keyshortcuts="Control+K Meta+K"><AppShellIcon name="search" /><span>Search</span><kbd>Ctrl K</kbd></button><button type="button" aria-label="Create" onClick={() => setDialog('Create')}><span aria-hidden="true">+</span></button></div>,
-          workspaces: homeDestinations.map(([id, title]) => ({ id, label: title, icon: undefined })),
+          workspaces: homeDestinations.map(([id, title]) => ({ id, label: title, icon: id === 'assets' ? <HomeIcon name="assets" /> : id === 'people' ? <HomeIcon name="users" /> : undefined })),
           activeWorkspaceId: workspace,
-          groups: <section className="hl-shell-nav-section" aria-label="Admin"><h2>Admin</h2><button type="button" onClick={() => select('Site handbook')}>Site handbook</button><button type="button" onClick={() => select('Vendor list')}><span>Vendor list</span></button></section>,
-          recent: <section className="hl-shell-nav-section" aria-label="Pinned"><h2>Pinned</h2><p><span>Pin a record or list to keep it here.</span></p></section>,
+          groups: <section className="hl-shell-nav-section" aria-label="Admin"><h2>Admin</h2><button type="button" onClick={() => select('Site handbook')}>Site handbook</button><button type="button" onClick={() => select('Vendor list')}><HomeIcon name="users" /><span>Vendor list</span></button></section>,
+          recent: <section className="hl-shell-nav-section" aria-label="Pinned"><h2>Pinned</h2><p><HomeIcon name="pin" /><span>Pin a record or list to keep it here.</span></p></section>,
           footer: <button type="button" className="hl-shell-account" onClick={() => setDialog('Account')}><span className="hl-shell-monogram" aria-hidden="true">SA</span><span><strong>Sample account</strong><small>Workspace member</small></span></button>,
         }}
         banner={<><strong className="hl-shell-page-title">{label}</strong><div className="hl-shell-pane-controls" role="group" aria-label="Panes"><button type="button" aria-label="Inspector" aria-pressed={details} onClick={() => setDetails(value => !value)}><AppShellIcon name="list" /></button><button type="button" aria-label="Bottom panel" aria-pressed={bottom} onClick={() => setBottom(value => !value)}><span className="hl-shell-bottom-icon"><AppShellIcon name="rail" /></span></button><button type="button" aria-label="End panel" aria-pressed={dockOpen} onClick={toggleDock}><span className="hl-shell-end-icon"><AppShellIcon name="rail" /></span></button></div></>}

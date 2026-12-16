@@ -45,15 +45,20 @@ both retained App Shell implementations and reused by V5 and V7. The End-panel
 control mirrors the rail glyph; Bottom rotates that existing glyph. Both retain
 explicit accessible button names. No SVG geometry or dependency is added.
 
-The inspected Platform source does not expose reusable house, inbox, chat,
-document, wrench, ticket, clipboard, shield, clock, folder or bar-chart glyph
-adapters. Box/users exist as gallery-local constants; pin exists inside the
-Conversation List component. Copying their SVGs or editing those other modules
-would violate this task's reuse/scope boundary. Those rail rows retain their real
-visible names, with no invented glyph. Proposed separate slice: expose the
-existing semantic navigation glyphs through the owning adapters, admit genuinely
-missing glyphs, then consume them here. This is unresolved visual fidelity, not a
-waiver or a claim that missing icons match the prototype.
+Exact existing fixture SVG geometry is reused in both Home stories: Assets from
+`gallery/projections/react/src/Breadcrumb.stories.tsx` (`AssetIcon`), People and
+Vendor list from `gallery/projections/react/src/ConversationList.stories.tsx`
+(`users`), and Pinned from `projections/react/ui/hlp.ui.app-shell/src/ShellRail.tsx`
+(the pin shape also used in `HarborlineShellRail.razor`). These private definitions
+have no shared export; the owner explicitly authorized exact scoped fixture reuse.
+Both V7 workspace models accept optional decorative icon content; labels and Actions
+callbacks stay unchanged. Pane controls continue using the shared AppShellIcon adapter.
+
+House, inbox, chat, document, wrench, ticket, clipboard, shield, clock, folder and
+bar-chart equivalents remain unverified and are not replaced by invented shapes.
+A separate icon adapter slice can admit and expose missing equivalents. Prototype
+Hanken Grotesk delivery also remains unresolved; the gallery currently falls back
+through its declared font stack.
 
 Sample workspace/account text, absence of live domain counts, and the blanked
 comparison body are intentional. Schedules and Projects are included from the

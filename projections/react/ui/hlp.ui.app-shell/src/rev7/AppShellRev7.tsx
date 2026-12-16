@@ -31,7 +31,7 @@ export interface AppShellRev7NavigationZones {
   modeSwitch?: ReactNode
   create?: ReactNode
   createGuidance?: ReactNode
-  workspaces?: readonly { id: string; label: string }[]
+  workspaces?: readonly { id: string; label: string; icon?: ReactNode }[]
   activeWorkspaceId?: string
   pinned?: ReactNode
   groups?: ReactNode
@@ -246,7 +246,7 @@ export function AppShellRev7({
     </> : null),
     zone('workspaces', navigationZones.workspaces?.length && onSelectWorkspace ? navigationZones.workspaces.map(workspace =>
       <button key={workspace.id} type="button" {...shortcutControl} aria-current={navigationZones.activeWorkspaceId === workspace.id ? 'page' : undefined}
-        onClick={() => onSelectWorkspace(workspace.id)}><span>{workspace.label}</span></button>,
+        onClick={() => onSelectWorkspace(workspace.id)}>{workspace.icon}<span>{workspace.label}</span></button>,
     ) : null),
     zone('pinned', navigationZones.pinned),
     zone('groups', navigationZones.groups),

@@ -697,6 +697,8 @@ html:has(.hl-app-shell),body:has(.hl-app-shell){margin:0;min-block-size:100%;bac
 .hl-app-shell--home[data-revision="7"] [data-navigation-zone="workspaces"] { margin: 10px 8px 0; padding: 14px 0 10px; border-block-start: 1px solid var(--hl-border); }
 .hl-app-shell--home[data-revision="7"] [data-navigation-zone="workspaces"] > button { padding-inline-start: 36px; }
 .hl-app-shell--home[data-revision="7"] [data-navigation-zone="workspaces"] > button:nth-child(3) { position: relative; margin-block-start: 19px; }
+.hl-app-shell--home .hl-shell-fixture-icon { position: absolute; inset-inline-start: 10px; inline-size: 16px; block-size: 16px; flex: none; }
+.hl-app-shell--home :is([data-navigation-zone="workspaces"] > button, .hl-shell-nav-section button, .hl-shell-nav-section p) { position: relative; }
 .hl-app-shell--home .hl-shell-nav-section { margin: 0 8px; padding: 10px 0; border-block-start: 1px solid var(--hl-border); }
 .hl-app-shell--home .hl-shell-nav-section h2 { margin: 2px 10px 4px; color: var(--hl-muted-foreground); font: 600 12px/16px var(--font-ui); }
 .hl-app-shell--home .hl-shell-nav-section button { display: flex; align-items: center; inline-size: 100%; min-block-size: 34px; padding: 6px 10px 6px 36px; border: 0; border-radius: 8px; background: transparent; color: var(--hl-muted-foreground); font: 500 14px/20px var(--font-ui); text-align: start; cursor: pointer; }

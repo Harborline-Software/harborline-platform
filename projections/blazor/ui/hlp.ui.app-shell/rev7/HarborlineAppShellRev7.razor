@@ -26,7 +26,7 @@
                             @foreach (var workspace in workspaces)
                             {
                                 <button @ref="workspaceButtons[workspace.Id]" data-v7-shell-shortcut-control="" @key="workspace.Id" type="button" aria-current="@(zones.ActiveWorkspaceId == workspace.Id ? "page" : null)"
-                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)"><span>@workspace.Label</span></button>
+                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)">@workspace.Icon<span>@workspace.Label</span></button>
                             }
                         </div>
                     }

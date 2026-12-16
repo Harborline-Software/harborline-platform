@@ -70,6 +70,16 @@ for (const host of ['react', 'blazor'] as const) {
     expect((await shell.locator('[data-pane="navigation"]').boundingBox())!.width).toBe(236)
     expect((await shell.locator('[data-pane="banner"]').boundingBox())!.height).toBe(56)
     for (const label of ['Navigation', 'Create', 'Inspector', 'Bottom panel', 'End panel']) await expect(shell.getByRole('button', { name: label, exact: true })).toBeVisible()
+    // Literal paths copied from the independently authored Platform gallery fixtures.
+    for (const label of ['Assets', 'People', 'Vendor list']) {
+      const icon = shell.getByRole('button', { name: label, exact: true }).locator('svg');
+      await expect(icon).toBeVisible()
+      await expect(icon).toHaveAttribute('aria-hidden', 'true')
+      await expect(icon.locator('path').first()).toHaveAttribute('d', label === 'Assets'
+        ? 'M21 8 12 3 3 8v8l9 5 9-5z'
+        : 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 7')
+    }
+    await expect(shell.getByRole('region', { name: 'Pinned', exact: true }).locator('svg')).toBeVisible()
     // Mask only sample body content for comparison, after measuring the real mounted layout.
     const capture = async (state: string) => {
       const metrics = await shell.locator('[data-pane]').evaluateAll(nodes => nodes.map(node => ({ pane: node.getAttribute('data-pane'), rect: node.getBoundingClientRect().toJSON() })))

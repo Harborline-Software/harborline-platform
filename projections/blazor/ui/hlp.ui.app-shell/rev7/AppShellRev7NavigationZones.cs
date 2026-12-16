@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 namespace Harborline.UIAdapters.Blazor.Components.Layout;
 
 /// <summary>A workspace already admitted by the host.</summary>
-public sealed record AppShellRev7Workspace(string Id, string Label);
+public sealed record AppShellRev7Workspace(string Id, string Label, RenderFragment? Icon = null);
 
 /// <summary>Content supplied by the host after package and access checks. Missing zones have no placeholder.</summary>
 public sealed record AppShellRev7NavigationZones

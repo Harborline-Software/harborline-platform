@@ -58,6 +58,8 @@
     ("work-orders", "Work orders"), ("helpdesk", "Helpdesk"), ("inspections", "Inspections"), ("compliance", "Compliance"),
     ("schedules", "Schedules"), ("projects", "Projects"), ("assets", "Assets"), ("reports", "Reports"), ("people", "People")
   ];
+  // Exact fixture shapes from Breadcrumb.stories.tsx, ConversationList.stories.tsx and ShellRail.tsx.
+  private RenderFragment HomeIcon(string name) => @<svg class="hl-shell-fixture-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="@(name == "pin" ? "1.7" : "1.5")" stroke-linecap="round" stroke-linejoin="round">@if (name == "assets") {<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>} else {<path d="@(name == "users" ? "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 7" : "M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1z")"/>}</svg>;
   private string HomeLabel => HomeDestinations.FirstOrDefault(item => item.Id == workspace).Label ?? workspace;
   private void CloseDialog(bool open) { if (!open) dialog = ""; }
   private void HomeKeyDown(KeyboardEventArgs args) { if ((args.CtrlKey || args.MetaKey) && args.Key.Equals("k", StringComparison.OrdinalIgnoreCase)) dialog = "Search"; }
@@ -66,9 +68,9 @@
   private AppShellRev7NavigationZones HomeNavigation => new() {
     Head = @<div class="hl-shell-workspace"><button type="button" aria-label="Navigation" aria-pressed="@railLabels.ToString().ToLowerInvariant()" @onclick="() => SetRailLabels(!railLabels)"><AppShellIcon Name="rail" /></button><span class="hl-shell-monogram" aria-hidden="true">SW</span><strong>Sample workspace</strong></div>,
     Create = @<div class="hl-shell-search-row"><button type="button" @onclick='() => dialog = "Search"' aria-keyshortcuts="Control+K Meta+K"><AppShellIcon Name="search" /><span>Search</span><kbd>Ctrl K</kbd></button><button type="button" aria-label="Create" @onclick='() => dialog = "Create"'><span aria-hidden="true">+</span></button></div>,
-    Workspaces = HomeDestinations.Select(item => new AppShellRev7Workspace(item.Id, item.Label)).ToArray(), ActiveWorkspaceId = workspace,
-    Groups = @<section class="hl-shell-nav-section" aria-label="Admin"><h2>Admin</h2><button type="button" @onclick='() => SelectWorkspace("Site handbook")'>Site handbook</button><button type="button" @onclick='() => SelectWorkspace("Vendor list")'><span>Vendor list</span></button></section>,
-    Recent = @<section class="hl-shell-nav-section" aria-label="Pinned"><h2>Pinned</h2><p><span>Pin a record or list to keep it here.</span></p></section>,
+    Workspaces = HomeDestinations.Select(item => new AppShellRev7Workspace(item.Id, item.Label, item.Id == "assets" ? HomeIcon("assets") : item.Id == "people" ? HomeIcon("users") : null)).ToArray(), ActiveWorkspaceId = workspace,
+    Groups = @<section class="hl-shell-nav-section" aria-label="Admin"><h2>Admin</h2><button type="button" @onclick='() => SelectWorkspace("Site handbook")'>Site handbook</button><button type="button" @onclick='() => SelectWorkspace("Vendor list")'>@HomeIcon("users")<span>Vendor list</span></button></section>,
+    Recent = @<section class="hl-shell-nav-section" aria-label="Pinned"><h2>Pinned</h2><p>@HomeIcon("pin")<span>Pin a record or list to keep it here.</span></p></section>,
     Footer = @<button type="button" class="hl-shell-account" @onclick='() => dialog = "Account"'><span class="hl-shell-monogram" aria-hidden="true">SA</span><span><strong>Sample account</strong><small>Workspace member</small></span></button>
   };
   private AppShellRev7NavigationZones Navigation => new() {
