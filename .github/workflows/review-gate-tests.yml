@@ -31,7 +31,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           sparse-checkout: .github
           persist-credentials: false
+      - name: Record the exact tested revision
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          mkdir -p review-gate-results
+          jq -n --arg sha "$(git rev-parse HEAD)" --arg head "${{ github.event.pull_request.head.sha }}" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{tested_commit: $sha, pr_head: $head, run_url: $run}' > review-gate-results/revision.json
       - name: Test the review-gate rules
-        run: node --test .github/review-gate.test.mjs .github/review-gate-automerge.test.mjs
+        run: >-
+          node --test --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=junit --test-reporter-destination=review-gate-results/node.xml
+          .github/review-gate.test.mjs .github/review-gate-automerge.test.mjs
+      - name: Preserve named test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: review-gate-node-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
+          path: review-gate-results/
+          if-no-files-found: error

@@ -168,7 +168,8 @@ jobs:
             VERDICT: BLOCK
             VERDICT: ESCALATE
 
-      - name: Record the verdict
+      - name: Prepare the verdict
+        id: verdict
         if: always() && steps.scope.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -244,6 +245,33 @@ jobs:
           # GitHub takes at most 140 characters. Cutting keeps the verdict word, and a cut PASS loses its base, so the
           # gate doesn't count it.
           desc=${desc:0:140}
+          native_verdict=$verdict
+          [[ $desc == "Claude review: HELD ("* ]] && native_verdict=HELD
+          for key in verdict native_verdict st desc mode held_before; do
+            printf '%s=%s\n' "$key" "${!key}" >> "$GITHUB_OUTPUT"
+          done
+
+      # GitHub records this step's name/outcome independently of the caller-supplied commit status.
+      # It precedes the post and gate wait, so an enforced BLOCK/ESCALATE need not finish successfully to hold.
+      - name: claude-review pr=${{ steps.scope.outputs.pr }} head=${{ steps.scope.outputs.head_sha }} base=${{ steps.scope.outputs.base_sha }} verdict=${{ steps.verdict.outputs.native_verdict }}
+        id: native_verdict
+        if: always() && steps.scope.outputs.run == 'true' && steps.verdict.outcome == 'success'
+        run: ':'
+
+      - name: Record the verdict
+        if: always() && steps.scope.outputs.run == 'true' && steps.native_verdict.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ steps.scope.outputs.pr }}
+          HEAD_SHA: ${{ steps.scope.outputs.head_sha }}
+          BASE_REF: ${{ steps.scope.outputs.base_ref }}
+          verdict: ${{ steps.verdict.outputs.verdict }}
+          st: ${{ steps.verdict.outputs.st }}
+          desc: ${{ steps.verdict.outputs.desc }}
+          mode: ${{ steps.verdict.outputs.mode }}
+          held_before: ${{ steps.verdict.outputs.held_before }}
+        run: |
+          set -uo pipefail
           recorded=true
           if [ "$st" = keep ]; then
             echo "Leaving the earlier claude-review status on $HEAD_SHA as it is ($verdict this run)"

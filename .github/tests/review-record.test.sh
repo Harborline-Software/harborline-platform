@@ -7,15 +7,53 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Optional execution-derived JUnit: assertions after a run belong to that named case until the next run.
+failures=0
+: >"$work/cases.xml"
+case_name=''; case_failures=0; case_count=0; failed_cases=0
+finish_case() {
+  [ -n "$case_name" ] || return 0
+  case_count=$((case_count + 1))
+  local escaped
+  escaped=$(printf '%s' "$case_name" | sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g')
+  printf '<testcase classname="review-record.shell" name="%s">' "$escaped" >>"$work/cases.xml"
+  if [ "$failures" -gt "$case_failures" ]; then
+    failed_cases=$((failed_cases + 1))
+    printf '<failure message="one or more executed assertions failed"/>' >>"$work/cases.xml"
+  fi
+  printf '</testcase>\n' >>"$work/cases.xml"
+  case_name=''
+}
+finish_report() {
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ -n "$case_name" ] && [ "$failures" -eq "$case_failures" ]; then failures=$((failures + 1)); fi
+  finish_case
+  if [ -n "${JUNIT_REPORT:-}" ]; then
+    mkdir -p "$(dirname "$JUNIT_REPORT")"
+    { printf '<testsuite name="review-record.shell" tests="%s" failures="%s">\n' "$case_count" "$failed_cases"
+      cat "$work/cases.xml"
+      printf '</testsuite>\n'
+    } >"$JUNIT_REPORT"
+  fi
+  rm -rf "$work"
+  exit "$rc"
+}
+trap finish_report EXIT
 mkdir "$work/bin"
 
-# The step's run block, unindented. Its one workflow expression is the default branch the gate is started from.
-awk '/- name: Record the verdict/ {f = 1} f && /run: \|/ {r = 1; next}
-     r { if ($0 !~ /^          / && $0 !~ /^[[:space:]]*$/) exit; print }' "$root/workflows/review.yml" \
-  | sed -e 's/^          //' -e 's/\${{ github\.event\.repository\.default_branch }}/main/' >"$work/step.sh"
-if [ "$(wc -l <"$work/step.sh")" -lt 50 ] || grep -q '\${{' "$work/step.sh"; then
-  echo "FAIL could not cut the Record the verdict step from review.yml"; exit 1
+# Run both real workflow scripts in separate step environments, joined by GITHUB_OUTPUT like Actions.
+for step in 'Prepare the verdict' 'Record the verdict'; do
+  awk -v step="$step" '$0 ~ "- name: " step "$" {f = 1} f && /run: \|/ {r = 1; next}
+       r { if ($0 !~ /^          / && $0 !~ /^[[:space:]]*$/) exit; print }' "$root/workflows/review.yml" \
+    | sed -e 's/^          //' -e 's/\${{ github\.event\.repository\.default_branch }}/main/' >"$work/$step.sh"
+done
+cat >"$work/step.sh" <<'STEP'
+bash --noprofile --norc -e "$STEP_DIR/Prepare the verdict.sh" || exit $?
+while IFS='=' read -r key value; do export "$key=$value"; done <"$GITHUB_OUTPUT"
+bash --noprofile --norc -e "$STEP_DIR/Record the verdict.sh"
+STEP
+if [ "$(wc -l <"$work/Record the verdict.sh")" -lt 50 ] || grep -q '\${{' "$work/Record the verdict.sh"; then
+  echo "FAIL could not cut the verdict steps from review.yml"; exit 1
 fi
 
 # The stand-in logs each call. $POST and $RESET say whether the claude-review and review-gate posts work, $DISPATCH
@@ -77,6 +115,8 @@ failures=0
 # no reply. PRIOR, GATE and BASES take lines separated by "~".
 run() {
   local name=$1 want=$2 verdict=$3; shift 3
+  finish_case
+  case_name=$name; case_failures=$failures
   runs=$((${runs:-0} + 1))
   local dir="$work/run-$runs" exec_file='' gate="101|failure|$B|Blocked: x" bases=main prior='' a status=0 got
   mkdir "$dir"
@@ -91,12 +131,13 @@ run() {
   tr '~' '\n' <<<"$gate" >"$dir/gate"; tr '~' '\n' <<<"$bases" >"$dir/bases"; tr '~' '\n' <<<"$prior" >"$dir/prior"
   : >"$dir/log"
   OUT=$(env PATH="$work/bin:$PATH" GH_TOKEN=x GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com \
-          GITHUB_RUN_ID=9 GITHUB_STEP_SUMMARY="$dir/summary" PR=1 HEAD_SHA=abc BASE_REF=main \
+          GITHUB_RUN_ID=9 STEP_DIR="$work" GITHUB_OUTPUT="$dir/outputs" GITHUB_STEP_SUMMARY="$dir/summary" PR=1 HEAD_SHA=abc BASE_REF=main \
           EXECUTION_FILE="$exec_file" ENFORCE=true POST=ok RESET=ok DISPATCH=ok COMMENT=ok RULES=has "$@" \
           LOG="$dir/log" GATE="$dir/gate" BASES="$dir/bases" PRIOR="$dir/prior" \
           bash --noprofile --norc -e "$work/step.sh" 2>&1) || status=$?
   got=$([ "$status" -eq 0 ] && echo pass || echo fail)
   LAST_LOG="$dir/log"
+  LAST_OUTPUT="$dir/outputs"
   if [ "$got" = "$want" ]; then echo "ok   $name"; else
     echo "FAIL $name: want $want, got $got"; sed 's/^/     /' <<<"$OUT"; failures=$((failures + 1)); fi
 }
@@ -108,6 +149,7 @@ polls() { grep -c '^POLL$' "$LAST_LOG" || true; }
 # What gets posted. Literals from the step's comments and ADR-0159 decision 2: success is PASS, failure is BLOCK or
 # ESCALATE (or HELD), error is no verdict, and only the reply's last line counts.
 run 'shadow PASS is recorded as success' pass PASS ENFORCE=
+grep -qx 'native_verdict=PASS' "$LAST_OUTPUT" || { echo 'FAIL native PASS binding'; failures=$((failures + 1)); }
 expect 'shadow PASS posts success' '^POST claude-review success Claude review: PASS (shadow, base main)$'
 expect 'every run resets review-gate' '^POST review-gate pending '
 expect 'every run starts review-gate' '^DISPATCH$'
@@ -152,6 +194,7 @@ run 'enforced ESCALATE that kept a HELD fails' fail ESCALATE \
   PRIOR="failure|$B|Claude review: HELD (ESCALATE, earlier verdict unreadable; enforced, base main)"
 refute 'ESCALATE keeps a HELD' '^POST claude-review'
 run 'enforced ESCALATE with the earlier verdict unreadable posts HELD and fails' fail ESCALATE PRIOR=FAIL
+grep -qx 'native_verdict=HELD' "$LAST_OUTPUT" || { echo 'FAIL native HELD binding'; failures=$((failures + 1)); }
 expect 'ESCALATE posts HELD' \
   '^POST claude-review failure Claude review: HELD (ESCALATE, earlier verdict unreadable; enforced, base main)$'
 run 'shadow ESCALATE that kept a BLOCK passes the job' pass ESCALATE ENFORCE= \

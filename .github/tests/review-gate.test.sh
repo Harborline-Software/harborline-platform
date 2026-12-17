@@ -6,7 +6,38 @@ set -euo pipefail
 
 gate=$(cd "$(dirname "$0")/.." && pwd)/review-gate.sh
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Optional execution-derived JUnit: assertions after a run belong to that named case until the next run.
+failures=0
+: >"$work/cases.xml"
+case_name=''; case_failures=0; case_count=0; failed_cases=0
+finish_case() {
+  [ -n "$case_name" ] || return 0
+  case_count=$((case_count + 1))
+  local escaped
+  escaped=$(printf '%s' "$case_name" | sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g')
+  printf '<testcase classname="review-gate.shell" name="%s">' "$escaped" >>"$work/cases.xml"
+  if [ "$failures" -gt "$case_failures" ]; then
+    failed_cases=$((failed_cases + 1))
+    printf '<failure message="one or more executed assertions failed"/>' >>"$work/cases.xml"
+  fi
+  printf '</testcase>\n' >>"$work/cases.xml"
+  case_name=''
+}
+finish_report() {
+  local rc=$?
+  if [ "$rc" -ne 0 ] && [ -n "$case_name" ] && [ "$failures" -eq "$case_failures" ]; then failures=$((failures + 1)); fi
+  finish_case
+  if [ -n "${JUNIT_REPORT:-}" ]; then
+    mkdir -p "$(dirname "$JUNIT_REPORT")"
+    { printf '<testsuite name="review-gate.shell" tests="%s" failures="%s">\n' "$case_count" "$failed_cases"
+      cat "$work/cases.xml"
+      printf '</testsuite>\n'
+    } >"$JUNIT_REPORT"
+  fi
+  rm -rf "$work"
+  exit "$rc"
+}
+trap finish_report EXIT
 mkdir "$work/bin"
 
 # The stand-in serves PR 1 into $BASE, changing $FILES, with a Claude pass and no other review. $PROTECTED says
@@ -15,6 +46,7 @@ mkdir "$work/bin"
 cat >"$work/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$LOG"
+filter=; prev=; for a in "$@"; do [ "$prev" = --jq ] && filter=$a; prev=$a; done
 case "$*" in
   *"/rules/branches/"*)
     case $PROTECTED in yes) echo 1 ;; no) echo 0 ;; *) echo "HTTP 502" >&2; exit 1 ;; esac ;;
@@ -24,8 +56,18 @@ case "$*" in
   *"/pulls/1/reviews"*|*"/issues/1/events"*|*"/issues/1/comments"*) : ;;
   *"/pulls/1"*)
     jq -n --arg base "$BASE" '{state: "open", draft: false, head: {sha: "abc"}, changed_files: 1,
-                               base: {ref: $base, repo: {default_branch: "main"}}}' ;;
-  *"/commits/abc/statuses"*) echo "claude-review|success|2026-11-01T00:00:00Z|github-actions[bot]|1|Claude review: PASS (shadow, base $BASE)" ;;
+                               base: {ref: $base, sha: "b1", repo: {default_branch: "main"}}}' ;;
+  *"/commits/abc/statuses"*)
+    jq -nc --arg base "$BASE" '[{context:"claude-review",state:"success",updated_at:"2026-11-01T00:00:00Z",
+      creator:{login:"github-actions[bot]",type:"Bot"},id:1,target_url:"https://github.com/o/r/actions/runs/9",
+      description:("Claude review: PASS (shadow, base " + $base + ")")}]' | jq -r "$filter" ;;
+  *"/actions/workflows/review.yml"*) echo '{"id":17,"path":".github/workflows/review.yml"}' ;;
+  *"/actions/runs/9/jobs"*)
+    echo '{"jobs":[{"run_id":9,"steps":[{"name":"claude-review pr=1 head=abc base=b1 verdict=PASS","status":"completed","conclusion":"success"}]}]}' | jq -r "$filter" ;;
+  *"/actions/runs/9"*)
+    echo '{"id":9,"workflow_id":17,"path":".github/workflows/review.yml","event":"pull_request_target","head_sha":"abc",
+      "repository":{"id":3,"full_name":"o/r"},"head_repository":{"full_name":"o/r"},
+      "pull_requests":[{"number":1,"head":{"sha":"abc"},"base":{"ref":"main","sha":"b1","repo":{"id":3}}}]}' ;;
   *"pulls?state=open"*) echo 0 ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
 esac
@@ -36,6 +78,8 @@ failures=0
 # run <name> <want> VAR=value...: <want> is risky=true, risky=false or "fails".
 run() {
   local name=$1 want=$2; shift 2
+  finish_case
+  case_name=$name; case_failures=$failures
   runs=$((${runs:-0} + 1))
   local log="$work/run-$runs.log" out status=0
   : >"$log"

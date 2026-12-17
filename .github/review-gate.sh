@@ -55,17 +55,62 @@ rebased_at=$(gh api "repos/$REPO/issues/$PR/events?per_page=100" --paginate \
 rebased_at=$(sort <<<"$rebased_at" | tail -n 1)
 fresh() { [[ -z $rebased_at || $1 > "$rebased_at" ]]; }   # ISO 8601 UTC times sort as text
 
-# Claude review: the review workflow sets the claude-review status on the head it reviewed.
-# success = PASS; failure = BLOCK or ESCALATE; error or missing = it did not run.
-# Statuses come newest first, so the first entry per context is the one standing on the head. Each entry names who
-# set it: only the review workflow (github-actions[bot]) can give a Claude verdict, so one set by anyone else blocks.
-# A line break in a description would start a line of its own here, which could pass for a status from the workflow,
-# so each one becomes a space (Claude review on api 497).
-history=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate --jq '.[]
-  | select(.context == "claude-review" or .context == "review-gate")
-  | "\(.context)|\(.state)|\(.updated_at)|\(.creator.login // "")|\(.id)|\(.description // "" | gsub("[\r\n]"; " "))"')
+# Authenticate the workflow and its independently computed native verdict, not the status URL alone.
+# pull_request_target run.head_sha/head_branch describe the PR; its native base record identifies the workflow source.
+native_claude_base() {
+  local record=$1 url id run jobs verdict expected prefix
+  url=$(jq -r '.target_url // ""' <<<"$record")
+  prefix="${GITHUB_SERVER_URL:-https://github.com}/$REPO/actions/runs/"
+  [[ $url == "$prefix"* ]] || return 1
+  id=${url#"$prefix"}
+  [[ $id =~ ^[1-9][0-9]*$ ]] || return 1
+  jq -e '.creator.login == "github-actions[bot]" and .creator.type == "Bot"' <<<"$record" >/dev/null || return 1
+  verdict=$(jq -r '.description // "" | capture("^Claude review: (?<v>PASS|BLOCK|ESCALATE|HELD) ").v' <<<"$record") || return 1
+  expected=failure; [ "$verdict" = PASS ] && expected=success
+  [ "$(jq -r .state <<<"$record")" = "$expected" ] || return 1
+  run=$(gh api "repos/$REPO/actions/runs/$id") || return 1
+  jq -e --arg id "$id" --arg repo "$REPO" --arg pr "$PR" --arg head "$HEAD" \
+    --arg default "$(jq -r .base.repo.default_branch <<<"$pr")" --argjson workflow "$review_workflow" '
+    .id == ($id | tonumber) and .workflow_id == $workflow.id and $workflow.id != null and
+    $workflow.path == ".github/workflows/review.yml" and .path == $workflow.path and
+    (.event == "pull_request_target" or .event == "merge_group") and
+    (.event != "pull_request_target" or .head_sha == $head) and
+    (.event != "merge_group" or .head_branch == $default) and
+    .repository.full_name == $repo and .head_repository.full_name == $repo and
+    .repository.id != null and (.repository.id as $rid | any(.pull_requests[]?;
+      .number == ($pr | tonumber) and .head.sha == $head and
+      .base.ref == $default and (.base.sha | type == "string" and length > 0) and .base.repo.id == $rid)) and
+    (.event != "merge_group" or (.head_sha as $source | any(.pull_requests[]?; .base.sha == $source)))' <<<"$run" >/dev/null || return 1
+  jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --paginate --jq '.jobs[] | @base64') || return 1
+  # No attempt/freshness policy here: the separate replay slice owns that. Authenticated holds keep their history.
+  jq -Rrse --arg id "$id" --arg prefix "claude-review pr=$PR head=$HEAD base=" --arg suffix " verdict=$verdict" '
+    [split("\n")[] | select(length > 0) | @base64d | fromjson |
+      select(.run_id == ($id | tonumber)) | .steps[]? |
+      select(.status == "completed" and .conclusion == "success") | .name |
+      select(startswith($prefix) and endswith($suffix)) | ltrimstr($prefix) | rtrimstr($suffix) |
+      select(test("^[A-Za-z0-9]+$"))] | unique | select(length == 1) | .[0]' <<<"$jobs"
+}
+# Keep descriptions on one line and outside the native proof fields. A failed proof cannot clear a prior hold.
+records=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate --jq '.[]
+  | select(.context == "claude-review" or .context == "review-gate") | @base64')
+review_workflow='{}'
+if jq -Rse '[split("\n")[] | select(length > 0) | @base64d | fromjson] |
+     any(.[]; .context == "claude-review")' <<<"$records" >/dev/null; then
+  review_workflow=$(gh api "repos/$REPO/actions/workflows/review.yml") || review_workflow='{}'
+fi
+history=$(while IFS= read -r encoded; do
+  [ -n "$encoded" ] || continue
+  record=$(jq -rn --arg r "$encoded" '$r | @base64d | fromjson')
+  proof=none
+  if jq -e '.context == "claude-review" and (.state == "success" or
+       ((.description // "") | test("^Claude review: (PASS|BLOCK|ESCALATE|HELD) ")))' <<<"$record" >/dev/null; then
+    proof=$(native_claude_base "$record") || proof=untrusted
+  fi
+  jq -r --arg proof "$proof" '
+    "\(.context)|\(.state)|\(.updated_at)|\(.creator.login // "")|\(.id)|\($proof)|\(.description // "" | gsub("[\r\n]"; " "))"' <<<"$record"
+done <<<"$records")
 statuses=$(awk -F'|' '!seen[$1]++' <<<"$history")
-latest=$(cut -d'|' -f1,2,6- <<<"$statuses")
+latest=$(cut -d'|' -f1,2,7- <<<"$statuses")
 # Which of the two statuses this run read, by id, so it can tell before it posts whether another one landed meanwhile.
 standing() {
   local s
@@ -76,19 +121,21 @@ standing() {
 seen=$(cut -d'|' -f1,5 <<<"$statuses" | sort)
 claude_at=$(awk -F'|' '$1 == "claude-review" { print $3; exit }' <<<"$statuses")
 claude_by=$(awk -F'|' '$1 == "claude-review" { print $4; exit }' <<<"$statuses")
+claude_base=$(awk -F'|' '$1 == "claude-review" { print $6; exit }' <<<"$statuses")
 claude=$( { grep '^claude-review|' <<<"$latest" || true; } | head -n 1 | cut -d'|' -f2-)
 claude=${claude:-none|}
 claude_state=${claude%%|*}; claude_desc=${claude#*|}
 # The verdict is the word right after "Claude review: ", read by position: the description also carries the PR's base
 # branch, and a branch named, say, release/ESCALATE-fix must not turn a BLOCK into an ESCALATE.
 claude_verdict=$(sed -nE 's/^Claude review: (PASS|BLOCK|ESCALATE) \(.*/\1/p' <<<"$claude_desc")
-if [ "$claude_state" != none ] && [ "$claude_by" != 'github-actions[bot]' ]; then
-  blockers+=("claude-review was not set by the review workflow"); claude_state=forged
+provenance_refused=false
+if [ "$claude_state" != none ] && { [ "$claude_by" != 'github-actions[bot]' ] || [ "$claude_base" = untrusted ]; }; then
+  blockers+=("claude-review was not set by the review workflow"); claude_state=forged; provenance_refused=true
 fi
 case $claude_state in
   # A pass counts only for the base it reviewed: the review records the PR's base branch in its description, so a
   # review that finished after a retarget, or one given to another PR with the same head, doesn't count here.
-  success) if fresh "$claude_at" && [[ $claude_desc == *", base $BASE_REF)" ]]; then passes+=("Claude")
+  success) if [ "$claude_base" = "$BASE_SHA" ] && fresh "$claude_at" && [[ $claude_desc == *", base $BASE_REF)" ]]; then passes+=("Claude")
            else stale+=("Claude"); fi ;;
   # A BLOCK holds the PR. An ESCALATE does not block by itself: it makes the PR risky, so it then needs one clean pass
   # from Codex or CodeRabbit and a clean Codex security review (ADR-0159). Any other failure, or one with no verdict
@@ -96,7 +143,7 @@ case $claude_state in
   # An ESCALATE, like a pass, speaks only for the base it reviewed: one given before a retarget blocks until the review
   # of the new base lands (Claude review on api 497).
   failure) if [ "$claude_verdict" != ESCALATE ]; then blockers+=("${claude_desc:-Claude review: not PASS}")
-           elif ! fresh "$claude_at" || [[ $claude_desc != *", base $BASE_REF)" ]]; then
+           elif [ "$claude_base" != "$BASE_SHA" ] || ! fresh "$claude_at" || [[ $claude_desc != *", base $BASE_REF)" ]]; then
              blockers+=("Claude escalated on an earlier base; waiting for a review of the current base"); fi ;;
 esac
 escalated=false; [[ $claude_state == failure && $claude_verdict == ESCALATE ]] && escalated=true
@@ -112,9 +159,13 @@ escalated=false; [[ $claude_state == failure && $claude_verdict == ESCALATE ]] &
 #   (Fable on platform 492).
 # Only statuses the review workflow set count, and an error is skipped: a run with no verdict said nothing.
 held=""
-while IFS='|' read -r ctx st at by sid desc; do
+while IFS='|' read -r ctx st at by sid proof desc; do
   [ "$ctx" = claude-review ] && [ "$by" = 'github-actions[bot]' ] || continue
-  current=false; [[ $desc == *", base $BASE_REF)" ]] && fresh "$at" && current=true
+  if [ "$proof" = untrusted ]; then
+    $provenance_refused || blockers+=("claude-review was not set by the review workflow")
+    provenance_refused=true; continue
+  fi
+  current=false; [ "$proof" = "$BASE_SHA" ] && [[ $desc == *", base $BASE_REF)" ]] && fresh "$at" && current=true
   case $st in
     success) $current && break ;;
     failure) if [[ $desc == "Claude review: ESCALATE ("* ]]; then escalated=true
