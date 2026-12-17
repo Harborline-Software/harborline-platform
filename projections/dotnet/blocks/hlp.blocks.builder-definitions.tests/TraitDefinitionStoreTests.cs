@@ -26,12 +26,19 @@ public sealed class TraitDefinitionStoreTests
     // A required single-valued slot. Oracle: DES-0015 records-ck-37/39 (a binding may narrow, never widen, the floor).
     private static readonly TraitSlotDefinition Site = new("site", new(true, 1, 1, [], null), Required: true, BlocksRelease: false);
 
+    // Oracle for the records-ck-45 continuity tests: the slice's publication contract (T-615/trait-stream-package-continuity),
+    // as literals: the one code records.trait.package_changed at /envelope/package_id, no target or detail, nothing written.
+    // "typed" is TraitDefinitionStore.PublishAsync; "raw" and "raw-conditions" are both IVersionedDefinitionStore.PublishAsync
+    // overloads with a Traits key. 0.9.0 sits below every published version, so no published predecessor exists for it.
     [Theory]
     [Trait("Holds", "records-ck-45")]
-    [InlineData("2.0.0", false)]
-    [InlineData("0.9.0", true)]
-    [InlineData("2.0.0", true)]
-    public async Task records_ck_45_trait_stream_keeps_its_owning_package(string candidateVersion, bool raw)
+    [InlineData("2.0.0", "typed")]
+    [InlineData("0.9.0", "typed")]
+    [InlineData("0.9.0", "raw")]
+    [InlineData("2.0.0", "raw")]
+    [InlineData("0.9.0", "raw-conditions")]
+    [InlineData("2.0.0", "raw-conditions")]
+    public async Task records_ck_45_trait_stream_keeps_its_owning_package(string candidateVersion, string path)
     {
         var host = await HostAsync();
         var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
@@ -42,13 +49,100 @@ public sealed class TraitDefinitionStoreTests
         var before = (await host.Catalogue.ListHistoryAsync(key)).ToArray();
 
         IVersionedDefinitionStore store = host.Catalogue;
-        var refusal = await Assert.ThrowsAsync<DefinitionRefusalException>(() => raw
-            ? store.PublishAsync(key, candidateVersion, draft.Revision, "next-publication").AsTask()
-            : host.Traits.PublishAsync(Tenant, "eam.locatable", candidateVersion, draft.Revision, "next-publication").AsTask());
+        Func<Task<DefinitionRevision>> publish = path switch
+        {
+            "typed" => () => host.Traits.PublishAsync(Tenant, "eam.locatable", candidateVersion, draft.Revision, "next-publication").AsTask(),
+            "raw" => () => store.PublishAsync(key, candidateVersion, draft.Revision, "next-publication").AsTask(),
+            _ => () => store.PublishAsync(key, candidateVersion, draft.Revision, "next-publication",
+                [new DefinitionPublishedHeadCondition(ClassDefinitionStore.KeyOf(Tenant, "eam.equipment"), 2, "/class")]).AsTask(),
+        };
+        var refusal = await Assert.ThrowsAsync<DefinitionRefusalException>(publish);
 
-        Assert.Equal([("records.trait.package_changed", "/envelope/package_id")], Pairs(refusal));
-        Assert.Null(Assert.Single(refusal.Refusals).Target);
+        // Record equality covers Target and Detail, so the refusal names no package, version, digest or revision count.
+        Assert.Equal([new DefinitionRefusal("records.trait.package_changed", "/envelope/package_id")], refusal.Refusals);
+        Assert.Equal(DefinitionAdmissionPhase.Publish, refusal.Stage);
+        Assert.Equal("definition.refused", refusal.Message);
         Assert.Equal(before, (await host.Catalogue.ListHistoryAsync(key)).ToArray());
+        Assert.Equal("1.0.0", (await host.Catalogue.GetPublishedHeadAsync(key))!.Document.VersionId);
+    }
+
+    // Oracle: the slice's contract, as literals. The first published revision sets the package; drafts are never compared.
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_the_first_publication_establishes_the_package_and_a_draft_is_not_compared()
+    {
+        var host = await HostAsync();
+        var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
+        TraitDocument Under(string package) => new(new(Tenant, "eam", Contract, package), "Locatable", "eam.locatable", [Site]);
+        await host.Traits.CreateDraftAsync(Locatable("1.0.0"), "trait");
+
+        // Before any publication a draft may move to another package, and that package is the one the stream keeps.
+        var moved = await host.Traits.SaveDraftAsync("eam.locatable", Under("geo-core"), "1.0.0", 1, "move-draft");
+        var first = await host.Traits.PublishAsync(Tenant, "eam.locatable", "1.0.0", moved.Revision, "first");
+        // A draft under another package saves: only publication compares.
+        var elsewhere = await host.Traits.SaveDraftAsync("eam.locatable", Under("eam-core"), "2.0.0", first.Revision, "draft-elsewhere");
+        var refused = await Assert.ThrowsAsync<DefinitionRefusalException>(() =>
+            host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", elsewhere.Revision, "publish-elsewhere").AsTask());
+        var kept = await host.Traits.SaveDraftAsync("eam.locatable", Under("geo-core"), "2.0.0", elsewhere.Revision, "draft-kept");
+        var second = await host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", kept.Revision, "publish-kept");
+
+        Assert.Equal("geo-core", TraitDefinitionStore.Parse(first.Document.BodyJson).Envelope!.PackageId);
+        Assert.Equal(DefinitionStatus.Draft, elsewhere.Status);
+        Assert.Equal([("records.trait.package_changed", "/envelope/package_id")], Pairs(refused));
+        Assert.Equal(DefinitionStatus.Published, second.Status);
+        Assert.Equal(["1.0.0", "2.0.0"], (await host.Catalogue.ListHistoryAsync(key))
+            .Where(revision => revision.Status == DefinitionStatus.Published).Select(revision => revision.Document.VersionId));
+    }
+
+    // The defect this slice closes: a writer of stream eam.locatable who publishes it under their own package to join it.
+    // Oracle: the slice's contract and ADR-0207 decision 6, as literals.
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_a_writer_cannot_rehome_a_trait_into_their_package_to_join_it()
+    {
+        var host = await HostAsync();
+        var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
+        var owned = await PublishForeignAsync(host, implementable: false);
+        var rehomed = await host.Traits.SaveDraftAsync("eam.locatable",
+            new(new(Tenant, "eam", Contract, "eam-core", Exposes: new(1) { Implementable = true }), "Locatable", "eam.locatable", [Site]),
+            "2.0.0", owned.Revision, "rehome");
+
+        var rehoming = await Assert.ThrowsAsync<DefinitionRefusalException>(() =>
+            host.Traits.PublishAsync(Tenant, "eam.locatable", "2.0.0", rehomed.Revision, "rehome-publish").AsTask());
+        await host.Records.CreateDraftAsync(Member("Asset Class", Narrow), "create");
+        var wrapper = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => host.Records.PublishAsync(Tenant, "eam.asset-class", "1.0.0", 1, "publish").AsTask());
+        var raw = await Assert.ThrowsAsync<DefinitionRefusalException>(() => host.Catalogue.PublishAsync(
+            RecordTypeDefinitionStore.KeyOf(Tenant, "eam.asset-class"), "1.0.0", 1, "raw-publish").AsTask());
+
+        Assert.Equal([("records.trait.package_changed", "/envelope/package_id")], Pairs(rehoming));
+        Assert.Equal("1.0.0", (await host.Catalogue.GetPublishedHeadAsync(key))!.Document.VersionId);
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(wrapper));
+        Assert.Equal([("records.trait.cross_package_join", "/traits/0")], Pairs(raw));
+        Assert.Null(await host.Records.GetPublishedHeadAsync(Tenant, "eam.asset-class"));
+    }
+
+    // No write path of the in-memory store can produce published revisions that disagree on package, so this checks the
+    // comparison the store's publication refuses on. Until ruled otherwise, no candidate package fits a disagreeing stream.
+    // Oracle: literal expected verdicts from the slice's contract; a matching stream is the control.
+    [Theory]
+    [Trait("Holds", "records-ck-45")]
+    [InlineData("eam-core", "eam-core,eam-core", true)]
+    [InlineData("eam-core", "eam-core,geo-core", false)]
+    [InlineData("geo-core", "eam-core,geo-core", false)]
+    [InlineData("other-package", "eam-core,geo-core", false)]
+    [InlineData("EAM-core", "eam-core", false)]
+    [InlineData(" ", "eam-core", false)]
+    public void records_ck_45_a_stream_whose_published_revisions_disagree_on_package_admits_no_publication(
+        string candidate, string published, bool keeps)
+    {
+        DefinitionDocument Body(string package, string version) => new(TraitDefinitionStore.KeyOf(Tenant, "eam.locatable"),
+            version, version, Encoding.UTF8.GetString(RecordsJson.SerializeCanonical(
+                new TraitDocument(new(Tenant, "eam", Contract, package), "Locatable", "eam.locatable", [Site]))));
+
+        var stream = published.Split(',').Select((package, index) => Body(package, $"{index + 1}.0.0")).ToArray();
+
+        Assert.Equal(keeps, TraitDefinitionStore.KeepsOwningPackage(Body(candidate, "9.0.0"), stream));
     }
 
     [Theory]
