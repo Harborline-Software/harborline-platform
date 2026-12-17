@@ -827,6 +827,42 @@ test('release.gate-evidence-attested: main coordinates designated release work a
   assert.match(job(producer, 'plan'), /RELEASE_APPROVED_COMMIT: \$\{\{ vars.RELEASE_APPROVED_COMMIT \}\}/)
 })
 
+// Q40 oracle: caller grants from the ticket; nested requirement from GitHub run 49958785770.
+test('Q40: main-sbom grants exactly the nested read permissions without widening the producer boundary', () => {
+  const producer = workflow('verify-gallery-receipt'), nested = workflow('license-sbom')
+  const permissions = (text, indent) => {
+    const block = text.match(new RegExp(`^${' '.repeat(indent)}permissions:\\n((?:${' '.repeat(indent + 2)}[a-z-]+: [a-z]+\\n)+)`, 'm'))
+    assert.ok(block, 'explicit permission map required')
+    return Object.fromEntries(block[1].trim().split('\n').map(line => line.trim().split(': ')))
+  }
+  const caller = job(producer, 'main-sbom')
+  const allowed = permissions(caller, 4)
+  assert.deepEqual(allowed, {contents: 'read', 'pull-requests': 'read'})
+  assert.deepEqual(permissions(nested, 0), {contents: 'read'})
+  assert.deepEqual(permissions(job(nested, 'dependency-review'), 4), {contents: 'read', 'pull-requests': 'read'})
+  // GitHub validates nested job requirements even when its event guard would skip execution.
+  for (const name of nested.split('\njobs:\n')[1].matchAll(/^  ([a-z][a-z0-9-]*):$/gm)) {
+    const body = job(nested, name[1])
+    const required = /^    permissions:/m.test(body) ? permissions(body, 4) : permissions(nested, 0)
+    for (const [scope, level] of Object.entries(required)) assert.equal(allowed[scope], level, `${name[1]}: ${scope}`)
+  }
+  assert.deepEqual(permissions(producer, 0), {contents: 'read', actions: 'read'})
+  const observed = Object.fromEntries([...producer.split('\njobs:\n')[1].matchAll(/^  ([a-z][a-z0-9-]*):$/gm)]
+    .filter(([ , name]) => name !== 'main-sbom')
+    .map(([ , name]) => [name, /^    permissions:/m.test(job(producer, name)) ? permissions(job(producer, name), 4) : null]))
+  // Literal pre-Q40 job grants at platform d4ac9553: every other job keeps its existing boundary.
+  assert.deepEqual(observed, {
+    'policy-reader': {contents: 'read'}, plan: null, 'ledger-data': null,
+    'gallery-shard': {contents: 'read', actions: 'read'},
+    'candidate-phase-4': {contents: 'read', actions: 'read'},
+    'phase-4': {contents: 'read', actions: 'read'},
+    sign: {contents: 'read', actions: 'read', 'id-token': 'write', attestations: 'write'},
+    post: {contents: 'read', actions: 'read'}, refresh: {contents: 'read', actions: 'read'},
+    'refresh-alert': {contents: 'read', issues: 'write'},
+  })
+  assert.doesNotMatch(caller, /secrets:|steps:|id-token:|attestations:/)
+})
+
 // Oracles: R-0225 mandatory preprovisioned Syft; absence is a failure, never a skip.
 test('required scanner cannot silently disappear when its executable input is absent', () => {
   const env = {...process.env}; delete env.HARBORLINE_TEST_SYFT; delete env.NODE_TEST_CONTEXT;
