@@ -129,6 +129,7 @@ jobs:
     if: needs.plan.outputs.release-eligible == 'true'
     permissions:
       contents: read
+      pull-requests: read
     uses: ./.github/workflows/license-sbom.yml
     with:
       tested-commit: ${{ needs.plan.outputs.head }}
