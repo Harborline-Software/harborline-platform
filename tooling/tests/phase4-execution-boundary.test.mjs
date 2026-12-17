@@ -4,7 +4,7 @@ import test from 'node:test'
 import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, lstatSync, readdirSync, realpathSync, linkSync, symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {resolve, dirname, isAbsolute, sep} from 'node:path'
+import {resolve, dirname, isAbsolute, relative, sep} from 'node:path'
 import {runInNewContext} from 'node:vm'
 import {createHash} from 'node:crypto'
 
@@ -1142,6 +1142,52 @@ test('NuGet setup plan preserves pinned SDK selection and the single existing so
   put(root, 'global.json', '{"sdk":{"version":"11.0.100","rollForward":"disable"}}')
   put(root, 'NuGet.Config', '<configuration><packageSources><clear /><add key="ordinary" value="https://example.invalid/index.json" protocolVersion="3" /></packageSources></configuration>')
   assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'source')), /unsupported NuGet source policy/)
+})
+
+test('Q31: controller creates empty owned NuGet reader mount points before launch and scratch cleanup succeeds', async t => {
+  const {phase4StepOwnsOutput, sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')
+  const helper = text.slice(text.indexOf('function ownedOutputDirectory('), text.indexOf('\nfunction workerRegistry('))
+  const start = text.indexOf('        const directory = resolve(scratch, `output-')
+  const end = text.indexOf("        if (id === 'nuget-setup')", start)
+  assert.ok(start >= 0 && end > start)
+  const root = fixture(t), scratch = resolve(root, 'workers'), baseline = resolve(scratch, 'output-0-nuget-setup')
+  put(root, 'input.txt', 'ordinary input A')
+  put(baseline, 'home/.nuget/packages/ordinary.txt', 'sealed setup A')
+  const initial = sealPhase4Output(baseline)
+  const resource = {key: 'home/.nuget/packages', path: 'home/.nuget/packages',
+    target: '/home/worker/.nuget/packages', baseline: true,
+    readers: ['dependency-ledger', 'build', 'native-tests', 'perf-budgets']}
+  const owners = new Map([[resource.key, {directory: baseline, seal: initial}]])
+  for (const id of ['dependency-ledger', 'build', 'native-tests', 'perf-budgets', 'ui-spec-authority']) {
+    // Run the production preparation block before Docker can create any missing nested target.
+    const prepared = runInNewContext(`${helper}\n${text.slice(start, end)};\n({directory, visible, writable})`, {
+      id, scratch, steps: [], args: [], resources: [resource], owners, declarations: new Set(),
+      phase4StepOwnsOutput, sealPhase4Output, mkdirSync, lstatSync, resolve, dirname, relative, sep,
+      inside: (parent, file) => file === parent || file.startsWith(parent + sep),
+    })
+    const target = resolve(prepared.directory, 'home/.nuget/packages')
+    assert.equal(prepared.writable.length, 0, 'readers must not acquire write ownership')
+    if (id === 'ui-spec-authority') {
+      assert.equal(prepared.visible.length, 0)
+      assert.equal(existsSync(target), false, 'unrelated steps receive no NuGet target')
+    } else {
+      for (const name of ['home/.nuget', 'home/.nuget/packages']) {
+        const stat = lstatSync(resolve(prepared.directory, name))
+        assert.equal(stat.isDirectory(), true)
+        if (process.getuid) assert.equal(stat.uid, process.getuid())
+        if (process.getgid) assert.equal(stat.gid, process.getgid())
+      }
+      assert.deepEqual(readdirSync(target), [], 'the mount point must not copy the sealed baseline')
+      assert.equal(prepared.visible[0], resource)
+    }
+    assert.equal(sealPhase4Output(baseline).sha256, initial.sha256)
+  }
+  const close = /close: (\(\) => rmSync\(scratch, \{recursive: true, force: true\}\))/.exec(text)?.[1]
+  assert.ok(close)
+  runInNewContext(`(${close})()`, {rmSync, scratch})
+  assert.equal(existsSync(scratch), false)
+  assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'ordinary input A')
 })
 
 if (process.argv.includes('--nuget-baseline-conformance')) test('Q31: only setup supplies NuGet readers and private writer copies are discarded without promotion', async t => {

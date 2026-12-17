@@ -1061,6 +1061,9 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
               {recursive: true, mode: constants.COPYFILE_FICLONE, verbatimSymlinks: true})
           } else ownedOutputDirectory(directory, destination, true)
         }
+        // Keep nested read-only cache mount points controller-owned; rootful Docker otherwise creates them.
+        for (const resource of visible.filter(resource => resource.baseline && !owns(resource)))
+          ownedOutputDirectory(directory, resolve(directory, resource.key), true)
         if (id === 'nuget-setup')
           cpSync(nugetPlanDirectory, resolve(directory, 'setup'), {recursive: true, errorOnExist: true, force: false})
         mkdirSync(resolve(directory, 'reports'), {recursive: true})
