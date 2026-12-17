@@ -24,7 +24,6 @@ export const pendingBlazorStylesheetReconciliation = new Set([
 // to data-revision="7"). Each listed revision's copies are held byte-identical to specs/modules/ui/<module>/<rev>/style.css.
 // A staged revision that ships no stylesheet (app-shell rev6) is not listed. Promotion removes the entry.
 export const shippedStagedRevisions = {
-  'hlp.ui.app-shell': ['rev7'],
 }
 
 // "Drifted", exactly as ticket 282 defines it: the module's Blazor wwwroot stylesheet carries at

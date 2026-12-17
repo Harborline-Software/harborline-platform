@@ -1,3 +1,4 @@
+using HarborlineAppShell = Harborline.UIAdapters.Blazor.Components.Layout.Legacy.HarborlineAppShell;
 using System.Globalization;
 using System.Text.Json;
 using Bunit;

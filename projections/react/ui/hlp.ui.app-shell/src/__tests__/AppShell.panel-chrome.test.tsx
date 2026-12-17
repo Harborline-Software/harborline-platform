@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { fireEvent, render } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { RoleVocabulary } from '@harborline-software/contracts/authorization'
-import { AppShell, type ShellPanelPopOutRequest } from '../AppShell'
+import { AppShellRev5 as AppShell, type ShellPanelPopOutRequest } from '../AppShell'
 import { dockNodeMinimum, type DockContainerKind, type DockNode } from '../dock-model'
 import { SHELL_PANEL_SLOTS, panelEarnsOverflow, panelHeaderForm, panelMinimumHeight, panelSlotMinimum, roundHalfUp, type PackPanelDeclaration } from '../types'
 

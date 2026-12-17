@@ -3,7 +3,7 @@
   "module": {
     "interface": {
       "path": "specs/modules/ui/hlp.ui.app-shell/interface.yaml",
-      "revision": 5
+      "revision": 7
     },
     "moduleKind": "interactive-component",
     "presentation": {
@@ -11,7 +11,7 @@
     },
     "qualityProfile": {
       "path": "specs/modules/ui/hlp.ui.app-shell/quality.yaml",
-      "revision": 1
+      "revision": 3
     },
     "owner": "platform-ui",
     "dependencies": [

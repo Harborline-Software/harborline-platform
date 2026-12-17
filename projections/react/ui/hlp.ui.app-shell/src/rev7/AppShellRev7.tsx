@@ -1,3 +1,4 @@
+import { AppShellIcon } from './AppShellIcon'
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from 'react'
 import {
   REV7_PANE_RESIZE,
@@ -30,7 +31,7 @@ export interface AppShellRev7NavigationZones {
   modeSwitch?: ReactNode
   create?: ReactNode
   createGuidance?: ReactNode
-  workspaces?: readonly { id: string; label: string }[]
+  workspaces?: readonly { id: string; label: string; icon?: ReactNode }[]
   activeWorkspaceId?: string
   pinned?: ReactNode
   groups?: ReactNode
@@ -245,7 +246,7 @@ export function AppShellRev7({
     </> : null),
     zone('workspaces', navigationZones.workspaces?.length && onSelectWorkspace ? navigationZones.workspaces.map(workspace =>
       <button key={workspace.id} type="button" {...shortcutControl} aria-current={navigationZones.activeWorkspaceId === workspace.id ? 'page' : undefined}
-        onClick={() => onSelectWorkspace(workspace.id)}>{workspace.label}</button>,
+        onClick={() => onSelectWorkspace(workspace.id)}>{workspace.icon}<span>{workspace.label}</span></button>,
     ) : null),
     zone('pinned', navigationZones.pinned),
     zone('groups', navigationZones.groups),
@@ -357,9 +358,9 @@ export function AppShellRev7({
               </button>
             ) : null}
             {hasDetails && detailsPopover ? (
-              <button type="button" {...shortcutControl} className="hl-app-shell__details-trigger" ref={detailsTrigger} aria-haspopup="dialog"
-                aria-controls={detailsId} aria-expanded={endOpen} onClick={() => endOpen ? closePane('end') : setOpenPane('end')}>
-                End sidebar
+              <button type="button" {...shortcutControl} className="hl-app-shell__details-trigger hl-app-shell__end-sidebar-trigger" ref={detailsTrigger} aria-haspopup="dialog"
+                aria-label="End sidebar" title="End sidebar" aria-controls={detailsId} aria-expanded={endOpen} onClick={() => endOpen ? closePane('end') : setOpenPane('end')}>
+                <AppShellIcon name="list" />
               </button>
             ) : null}
           </div>
@@ -376,7 +377,7 @@ export function AppShellRev7({
           ) : null}
           <div className="hl-app-shell__snap">
             {hasStart ? (
-              <div className="hl-app-shell__start-sidebar" data-pane="start-sidebar" id={startId} hidden={isPhone && !startOpen}
+              <div className="hl-app-shell__start-sidebar" data-shell-scroll-region="" data-pane="start-sidebar" id={startId} hidden={isPhone && !startOpen}
                 role={isPhone ? 'dialog' : undefined} aria-label={isPhone ? startSidebarLabel : undefined}
                 tabIndex={-1} ref={start}>
                 {isPhone ? (
@@ -386,17 +387,17 @@ export function AppShellRev7({
               </div>
             ) : null}
             {hasStart ? split('start-sidebar', navWidth) : null}
-            <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" id={mainId} data-pane="main">
+            <main ref={mainRef} tabIndex={-1} className="hl-app-shell__body" data-shell-scroll-region="" id={mainId} data-pane="main">
               {main}
             </main>
             {hasDetails ? (
-              <div className="hl-app-shell__end-sidebar" data-pane="end-sidebar" id={detailsId} ref={details}
+              <div className="hl-app-shell__end-sidebar" data-shell-scroll-region="" data-pane="end-sidebar" id={detailsId} ref={details}
                 data-popover={detailsPopover ? 'true' : undefined} hidden={detailsPopover && !endOpen}
                 role={detailsPopover ? 'dialog' : undefined} aria-label={detailsPopover ? 'End sidebar' : undefined}
                 tabIndex={-1}>
                 {detailsPopover ? (
-                  <button type="button" {...shortcutControl} className="hl-app-shell__details-close" onClick={() => closePane('end')}>
-                    {isPhone ? 'Back' : 'Close End sidebar'}
+                  <button type="button" {...shortcutControl} className="hl-app-shell__details-close" aria-label={isPhone ? 'Back' : 'Close End sidebar'} onClick={() => closePane('end')}>
+                    {isPhone ? 'Back' : <AppShellIcon name="close" />}
                   </button>
                 ) : null}
                 <div>{endSidebar}</div>
@@ -460,9 +461,9 @@ function EndDock({ panels, primaryWidth, onClose, shortcutControl }: {
               <header className="hl-app-shell__end-dock-heading">
                 <h2>{panel.title}</h2>
                 {panel.toolbar}
-                {onClose ? <button type="button" {...shortcutControl} data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}>×</button> : null}
+                {onClose ? <button type="button" {...shortcutControl} data-end-dock-close="" aria-label={`Close ${panel.title}`} onClick={() => onClose(id)}><AppShellIcon name="close" /></button> : null}
               </header>
-              <div className="hl-app-shell__end-dock-body">{panel.body}</div>
+              <div className="hl-app-shell__end-dock-body" data-shell-scroll-region="">{panel.body}</div>
               {present(panel.footer) ? <footer>{panel.footer}</footer> : null}
             </section>
           )

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { RoleVocabulary } from '@harborline-software/contracts/authorization'
-import { AppShell } from '../AppShell'
+import { AppShellRev5 as AppShell } from '../AppShell'
 import { SHELL_LAYOUT, SHELL_RAIL_ZONE_ORDER, shellAddress, shellBreakpoint } from '../types'
 import { navigationFixture, type TestWorkspace } from './navigation-fixture'
 

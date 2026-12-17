@@ -26,7 +26,7 @@
                             @foreach (var workspace in workspaces)
                             {
                                 <button @ref="workspaceButtons[workspace.Id]" data-v7-shell-shortcut-control="" @key="workspace.Id" type="button" aria-current="@(zones.ActiveWorkspaceId == workspace.Id ? "page" : null)"
-                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)">@workspace.Label</button>
+                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)">@workspace.Icon<span>@workspace.Label</span></button>
                             }
                         </div>
                     }
@@ -60,9 +60,9 @@
                 }
                 @if (EndSidebarIsPopover)
                 {
-                    <button data-v7-shell-shortcut-control="" @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
-                            aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
-                            @onclick="ToggleEndSidebar">@EndSidebarLabel</button>
+                    <button data-v7-shell-shortcut-control="" @ref="endSidebarTrigger" class="hl-app-shell__details-trigger hl-app-shell__end-sidebar-trigger" type="button" aria-haspopup="dialog"
+                            aria-label="@EndSidebarLabel" title="@EndSidebarLabel" aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
+                            @onclick="ToggleEndSidebar"><AppShellIcon Name="list" /></button>
                 }
             </div>
         }
@@ -81,7 +81,7 @@
             <div class="hl-app-shell__snap">
                 @if (StartSidebar is not null)
                 {
-                    <div @ref="startSidebarElement" class="hl-app-shell__start-sidebar" id="@StartSidebarId" data-pane="start-sidebar"
+                    <div @ref="startSidebarElement" class="hl-app-shell__start-sidebar" data-shell-scroll-region="" id="@StartSidebarId" data-pane="start-sidebar"
                          role="@(IsPhone ? "dialog" : null)" aria-label="@(IsPhone ? StartSidebarLabel : null)"
                          tabindex="-1" hidden="@(IsPhone && !startSidebarOpen)">
                         @if (IsPhone)
@@ -92,15 +92,15 @@
                     </div>
                     @Split(AppShellRev7ResizablePane.StartSidebar, NavWidth)
                 }
-                <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" id="@MainId" data-pane="main">@Main</main>
+                <main @ref="MainElement" tabindex="-1" class="hl-app-shell__body" data-shell-scroll-region="" id="@MainId" data-pane="main">@Main</main>
                 @if (EndSidebar is not null)
                 {
-                    <div @ref="endSidebarElement" class="hl-app-shell__end-sidebar" id="@EndSidebarId" data-pane="end-sidebar"
+                    <div @ref="endSidebarElement" class="hl-app-shell__end-sidebar" data-shell-scroll-region="" id="@EndSidebarId" data-pane="end-sidebar"
                          data-popover="@(EndSidebarIsPopover ? "true" : null)" role="@(EndSidebarIsPopover ? "dialog" : null)" aria-label="@(EndSidebarIsPopover ? EndSidebarLabel : null)"
                          tabindex="-1" hidden="@(EndSidebarIsPopover && !endSidebarOpen)">
                         @if (EndSidebarIsPopover)
                         {
-                            <button @ref="endSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
+                            <button @ref="endSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" aria-label="@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")" @onclick="ToggleEndSidebar">@if (IsPhone) { <text>Back</text> } else { <AppShellIcon Name="close" /> }</button>
                         }
                         <div>@EndSidebar</div>
                     </div>
@@ -140,10 +140,10 @@
                                             @panel.Toolbar
                                             @if (OnCloseEndPanel.HasDelegate)
                                             {
-                                                <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
+                                                <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)"><AppShellIcon Name="close" /></button>
                                             }
                                         </header>
-                                        <div class="hl-app-shell__end-dock-body">@panel.Body</div>
+                                        <div class="hl-app-shell__end-dock-body" data-shell-scroll-region="">@panel.Body</div>
                                         @if (panel.Footer is not null)
                                         {
                                             <footer>@panel.Footer</footer>

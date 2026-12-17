@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { RoleVocabulary } from '@harborline-software/contracts/authorization'
-import { AppShell } from '../AppShell'
+import { AppShellRev5 as AppShell } from '../AppShell'
 import { mapPackNavigationDeclaration } from '../pack-navigation-mapper'
 import { SHELL_LAYOUT, SHELL_RAIL_ZONE_ORDER, type PackNavigationDeclaration, type PackPanelDeclaration } from '../types'
 
@@ -60,7 +60,7 @@ describe('AppShell api#58 cross-projection conformance', () => {
     expect(mutations.notification.forbidden).toBe('dot')
     expect(document.querySelector('[data-notification-dot]')).toBeNull()
     expect(root).toHaveAttribute('data-shell-content-floor', String(mutations.content.requiredFloor))
-    const css = readFileSync(resolve(import.meta.dirname, '../../../../../../specs/modules/ui/hlp.ui.app-shell/style.css'), 'utf8')
+    const css = readFileSync(resolve(import.meta.dirname, '../../../../../../specs/modules/ui/hlp.ui.app-shell/rev5/style.css'), 'utf8')
     expect(css).toMatch(new RegExp(`\\.hl-app-shell__page\\{[^}]*min-inline-size:${mutations.content.requiredFloor}px`))
     expect(css).not.toMatch(new RegExp(`\\.hl-app-shell__page\\{[^}]*min-inline-size:${mutations.content.attemptedFloor}px`))
     expect(SHELL_LAYOUT.contentFloor).toBe(mutations.content.requiredFloor)

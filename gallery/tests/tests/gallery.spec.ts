@@ -595,8 +595,6 @@ async function prepareScenario(page: Page, scenario: Scenario) {
 // lane red. A lane-specific defect is also a PARITY defect, and flattening the two lanes into one
 // entry would have hidden which one is broken.
 const reflowKnownOverflow = new Map<string, number>([
-  ['app-shell.actions-endpanel|react', 552],
-  ['app-shell.actions-endpanel|blazor', 552],
   ['app-layout.dismissal-scroll|react', 454],
   ['app-layout.dismissal-scroll|blazor', 454],
 ])
@@ -3558,280 +3556,262 @@ for (const projection of ['react', 'blazor'] as const) {
 }
 
 for (const projection of ['react', 'blazor'] as const) {
-  test(`${projection} resizes App Shell dividers with measured geometry and resets the whole tree`, async ({browser}) => {
-    const context = await browser.newContext({viewport: {width: 1800, height: 1000}})
+  // V7 literals below come from interface.yaml / DES-0008 SPLIT and the ordinary
+  // Inspector/Notes sample, not values read back from the component under test.
+  test(`${projection} resizes App Shell V7 panes with measured geometry and resets each pane`, async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 2200, height: 1000}})
     const page = await context.newPage()
     await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
-    // 1800 is the shell's MEASURED inline size, which is what places the dock - so derive the viewport from it.
-    await sizeViewportToShell(page, 1800, 1000)
-    const dividers = page.locator('.hl-app-shell__dock-divider[role="separator"]')
-    await expect(dividers.first()).toBeVisible()
-    // A draggable separator that occupies zero pixels is not an affordance, so assert the real box:
-    // every separator measures at least its declared hit size across the axis it resizes. The box is
-    // pulled back out of pane arithmetic by an equal negative margin, so the two nodes it sits between
-    // still fill their parent exactly -- the splitter tree stays the single source of pane sizes.
-    const declared = Number((await page.locator('.hl-app-shell').first().evaluate(node => getComputedStyle(node).getPropertyValue('--hl-app-shell-divider-size'))).replace('px', ''))
-    expect(declared).toBeGreaterThanOrEqual(24)
-    for (const separator of await dividers.all()) {
-      const geometry = await separator.evaluate(node => {
-        const box = node.getBoundingClientRect(), horizontal = node.getAttribute('aria-orientation') === 'horizontal'
-        const parent = node.parentElement!.getBoundingClientRect()
-        const before = node.previousElementSibling!.getBoundingClientRect(), after = node.nextElementSibling!.getBoundingClientRect()
-        return {across: horizontal ? box.height : box.width, along: horizontal ? box.width : box.height,
-          panes: horizontal ? before.height + after.height : before.width + after.width, parent: horizontal ? parent.height : parent.width}
-      })
-      expect(geometry.across).toBeGreaterThanOrEqual(declared)
-      expect(geometry.along).toBeGreaterThan(0)
-      expect(geometry.panes).toBeCloseTo(geometry.parent, 0)
+    await sizeViewportToShell(page, 2200, 1000)
+    const rows = [
+      {pane: 'rail', region: 'navigation', initial: 200, reset: 236, min: 64, max: 360, key: 'ArrowRight', sign: 1},
+      {pane: 'start-sidebar', region: 'start-sidebar', initial: 260, reset: 260, min: 200, max: 440, key: 'ArrowRight', sign: 1},
+      {pane: 'end-panel', region: 'end-panel', initial: 480, reset: 480, min: 320, max: 900, key: 'ArrowLeft', sign: -1},
+      {pane: 'bottom-panel', region: 'bottom-panel', initial: 220, reset: 220, min: 120, max: 520, key: 'ArrowUp', sign: -1},
+    ]
+    await expect(page.locator('[data-split]')).toHaveCount(4)
+    for (const row of rows) {
+      const handle = page.locator(`[data-split="${row.pane}"]`)
+      const pane = page.locator(`[data-pane="${row.region}"]`)
+      const horizontal = row.pane === 'bottom-panel'
+      const size = async () => { const box = (await pane.boundingBox())!; return horizontal ? box.height : box.width }
+      const box = (await handle.boundingBox())!
+      expect(horizontal ? box.height : box.width).toBe(9)
+      expect(horizontal ? box.width : box.height).toBeGreaterThan(0)
+      const paneBox = (await pane.boundingBox())!
+      const edge = horizontal ? paneBox.y : row.sign === 1 ? paneBox.x + paneBox.width : paneBox.x
+      expect(Math.abs((horizontal ? box.y + box.height / 2 : box.x + box.width / 2) - edge)).toBeLessThanOrEqual(1)
+      await expect(handle).toHaveAttribute('aria-valuenow', String(row.initial))
+      expect(await size()).toBeCloseTo(row.initial, 0)
+      await handle.press(row.key)
+      await expect(handle).toHaveAttribute('aria-valuenow', String(row.initial + 16))
+      await expect.poll(size).toBeCloseTo(row.initial + 16, 0)
+      // geometry-cases.json key-bottom-panel-down-shrinks-16 retains16 even with Shift.
+      await handle.press('Shift+' + row.key)
+      await expect(handle).toHaveAttribute('aria-valuenow', String(row.initial + (horizontal ? 32 : 80)))
+      await handle.press('Home')
+      await expect.poll(size).toBeCloseTo(row.min, 0)
+      await handle.press('End')
+      await expect.poll(size).toBeCloseTo(row.max, 0)
+      await handle.press('Enter')
+      await expect.poll(size).toBeCloseTo(row.reset, 0)
+      const grab = (await handle.boundingBox())!
+      const x = grab.x + grab.width / 2, y = grab.y + grab.height / 2
+      await page.mouse.move(x, y); await page.mouse.down()
+      // Two measured updates while held prove continuous capture outside the real 9px target.
+      for (const travel of [24, 48]) {
+        await page.mouse.move(x + (horizontal ? 0 : row.sign * travel), y + (horizontal ? -travel : 0), {steps: 4})
+        await expect.poll(size).toBeCloseTo(row.reset + travel, 0)
+      }
+      await page.mouse.up()
+      await handle.dblclick()
+      await expect.poll(size).toBeCloseTo(row.reset, 0)
+      const conserved = await page.locator('.hl-app-shell__snap').evaluate(node => ({width: node.getBoundingClientRect().width, panes: [...node.querySelectorAll(':scope > [data-pane]')].reduce((sum, pane) => sum + pane.getBoundingClientRect().width, 0)}))
+      expect(conserved.panes).toBeCloseTo(conserved.width, 0)
+      test.info().annotations.push({type: 'v7-pane-metrics', description: JSON.stringify({projection, pane: row.pane, hit: box, reset: await size()})})
     }
-    const panels = page.locator('[data-shell-panel-id]')
-    const order = await panels.evaluateAll(nodes => nodes.map(n => [n.getAttribute('data-shell-panel-id'), n.getAttribute('data-shell-container-kind')]))
-    const divider = page.locator('.hl-app-shell__dock-divider[aria-orientation="horizontal"]').first()
-    await expect.poll(async () => Number(await divider.getAttribute('aria-valuemax')) - Number(await divider.getAttribute('aria-valuemin'))).toBeGreaterThan(64)
-    const original = Number(await divider.getAttribute('aria-valuenow'))
-    const height = () => divider.evaluate(node => node.previousElementSibling!.getBoundingClientRect().height)
-    const initialHeight = await height()
-    await divider.focus(); await divider.press('ArrowDown')
-    await expect.poll(async () => Number(await divider.getAttribute('aria-valuenow'))).toBeCloseTo(original + 8, 0)
-    expect(await height()).toBeCloseTo(initialHeight + 8, 0)
-    await divider.press('Escape')
-    await expect.poll(height).toBeCloseTo(initialHeight, 0)
-    const box = await divider.boundingBox()
-    // Grab the middle of the divider's real box, not its top edge: the box is 24px across and centred
-    // on the boundary, so the edge pixel belongs as much to the pane above it.
-    const grab = box!.y + box!.height / 2
-    await divider.hover()
-    await page.mouse.down(); await page.mouse.move(box!.x + box!.width / 2, grab + 48, {steps: 8}); await page.mouse.up()
-    await expect.poll(height).toBeCloseTo(initialHeight + 48, 0)
-    for (const separator of await dividers.all()) { await separator.focus(); await separator.press('End'); await separator.press('Enter') }
-    await page.getByRole('button', {name: 'Reset panels', exact: true}).click()
-    await expect.poll(height).toBeCloseTo(initialHeight, 0)
-    expect(await panels.evaluateAll(nodes => nodes.map(n => [n.getAttribute('data-shell-panel-id'), n.getAttribute('data-shell-container-kind')]))).toEqual(order)
-    expect((await page.locator('.hl-app-shell__page').boundingBox())!.width).toBeGreaterThanOrEqual(420)
+    await expect(page.locator('[data-end-dock-panel]')).toHaveCount(2)
+    expect((await page.locator('main').boundingBox())!.width).toBeGreaterThanOrEqual(420)
     await context.close()
   })
 
-  test(`${projection} renders the App Shell story panels the shared fixture declares`, async ({browser}) => {
-    // Both stories are READERS of conformance/hlp.ui.app-shell/chrome-v1.json galleryPanels: the React story
-    // imports it, the Blazor story deserialises an embedded copy. This replaces the regex mirror test that
-    // compared the two story SOURCES - what matters is what each shell rendered, and a story that stopped
-    // reading the fixture (or dropped a row on the way to the shell) fails here in that projection alone.
-    const declared = (JSON.parse(readFileSync(resolve(repositoryRoot, 'conformance/hlp.ui.app-shell/chrome-v1.json'), 'utf8')) as {
-      galleryPanels?: {id: string; traits?: string[]}[]
-    }).galleryPanels
-    expect(declared, 'chrome-v1.json is missing "galleryPanels"').toBeDefined()
-    expect(declared!.length).toBeGreaterThan(0)
-    for (const panel of declared!) expect(panel.traits?.length ?? 0, `galleryPanels ${panel.id} declares no traits`).toBeGreaterThan(0)
+  test(`${projection} renders the App Shell V7 ordinary panels in their declared order`, async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1800, height: 1000}})
     const page = await context.newPage()
-    // actions-endpanel opens every declared panel, so the dock IS the panel table this story read.
     await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
-    await sizeViewportToShell(page, 1800, 1000)
-    await expect.poll(async () => page.locator('[data-shell-panel-id]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-shell-panel-id'))))
-      .toEqual(declared!.map(panel => panel.id))
+    await expect(page.locator('[data-end-dock-panel]')).toHaveCount(2)
+    expect(await page.locator('[data-end-dock-panel]').evaluateAll(nodes => nodes.map(node => [node.getAttribute('data-end-dock-panel'), node.getAttribute('data-end-dock-column'), node.getAttribute('data-end-dock-row')]))).toEqual([['inspector', '1', '1'], ['notes', '1', '2']])
+    await expect(page.getByRole('textbox', {name: 'Inspector draft', exact: true})).toHaveValue('Check the pump')
+    await expect(page.getByRole('textbox', {name: 'Notes draft', exact: true})).toHaveValue('Review access')
     await context.close()
   })
 
-  test(`${projection} keeps resizing the App Shell rail after the drag leaves the handle`, async ({browser}) => {
-    // Parity with the dock separator's capture (slice 4 gate fix): the rail handle is a 24px box and a real
-    // drag leaves it within the first few pixels, so the element must own the pointer for the rest of the
-    // gesture. Without setPointerCapture (React) / dock-divider.js capturePointer (Blazor) pointermove stops
-    // reaching the handle at its edge and the rail freezes part way. The drag therefore ends far outside the
-    // handle's own box, and the assertion is the width the rail actually reached.
+  test(`${projection} keeps resizing the App Shell V7 rail after the drag leaves the handle`, async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1800, height: 1000}})
     const page = await context.newPage()
     await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.structure'))
-    const handle = page.locator('.hl-app-shell__rail-resize')
-    await expect(handle).toHaveCount(1)
+    const handle = page.locator('[data-split="rail"]'), rail = page.locator('[data-pane="navigation"]')
     const box = (await handle.boundingBox())!
-    const width = async () => (await page.locator('[data-shell-region="rail"]').first().boundingBox())!.width
-    const before = await width()
-    const travel = Math.round(box.width * 4)
-    expect(travel, 'the drag must end outside the handle box or capture is not what is measured').toBeGreaterThan(box.width)
-    // hover() presses the handle's own hit point, which the rail's clip can shift up to a handle-width from
-    // the box centre; a bare mouse.move to the centre misses the element entirely and no drag starts at all.
-    await handle.hover()
-    await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + travel, box.y + box.height / 2, {steps: 8}); await page.mouse.up()
-    // Uncaptured, the rail stops growing as the pointer crosses the handle's own edge, so it can never gain
-    // more than the handle is wide; captured, it follows the whole travel. The tolerance is one handle width
-    // -- the hit-point shift above -- derived from the measured box, not a flat constant.
-    const growth = async () => (await width()) - before
-    await expect.poll(growth).toBeGreaterThan(box.width)
-    expect(Math.abs(await growth() - travel), `${projection} rail growth vs pointer travel`).toBeLessThanOrEqual(box.width)
+    expect(box.width).toBe(9)
+    const width = async () => (await rail.boundingBox())!.width
+    expect(await width()).toBeCloseTo(200, 0)
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y); await page.mouse.down()
+    for (const travel of [36, 72]) {
+      await page.mouse.move(x + travel, y, {steps: 8})
+      await expect.poll(width).toBeCloseTo(200 + travel, 0)
+    }
+    await page.mouse.up()
+    await expect.poll(width).toBeCloseTo(272, 0)
     await context.close()
   })
 
-  test(`${projection} resizes the App Shell dock through its outer separator with a real hit box`, async ({browser}) => {
+  test(`${projection} resizes the App Shell V7 primary End panel through its real outer hit target`, async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1800, height: 1000}})
     const page = await context.newPage()
     await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
     await sizeViewportToShell(page, 1800, 1000)
-    // The dock's outer width belongs to the panel that opened it, so the affordance that sets it must be a
-    // real box, not a hairline: assert the declared hit size, then drag it and read the aside's own geometry.
-    const handle = page.locator('.hl-app-shell__dock-resize[role="separator"]')
-    await expect(handle).toHaveCount(1)
-    const declared = Number((await page.locator('.hl-app-shell').first().evaluate(node => getComputedStyle(node).getPropertyValue('--hl-app-shell-divider-size'))).replace('px', ''))
+    const handle = page.locator('[data-split="end-panel"]'), dock = page.locator('[data-pane="end-panel"]')
     const box = (await handle.boundingBox())!
-    expect(box.width).toBeGreaterThanOrEqual(declared)
-    expect(box.height).toBeGreaterThan(0)
-    expect(await handle.getAttribute('data-opening-panel-id')).toBe(await page.locator('[data-shell-panel-id]').first().getAttribute('data-shell-panel-id'))
-    const width = async () => (await page.locator('.hl-app-shell__dock').boundingBox())!.width
-    const before = await width()
-    await handle.hover()
-    await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 - 80, box.y + box.height / 2, {steps: 8}); await page.mouse.up()
-    await expect.poll(width).toBeGreaterThan(before + 40)
-    expect((await page.locator('.hl-app-shell__page').boundingBox())!.width).toBeGreaterThanOrEqual(420)
+    expect(box.width).toBe(9); expect(box.height).toBeGreaterThan(0)
+    await expect(handle).toHaveAttribute('aria-valuenow', '480')
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2 - 80, box.y + box.height / 2, {steps: 8})
+    await expect(handle).toHaveAttribute('aria-valuenow', '560')
+    await expect.poll(async () => (await dock.boundingBox())!.width).toBeCloseTo(560, 0)
+    await page.mouse.up()
+    expect((await page.locator('main').boundingBox())!.width).toBeGreaterThanOrEqual(420)
     await context.close()
   })
 
-  test(`${projection} shows both earned App Shell header forms with real affordance boxes`, async ({browser}) => {
-    // conformance/hlp.ui.app-shell/chrome-v1.json headerForms: form 2 is earned by OpensOne, and the affordance
-    // group is the shell's in both forms. Every affordance is a real hit box, not a bare visibility check.
-    const chrome = JSON.parse(readFileSync(resolve(repositoryRoot, 'conformance/hlp.ui.app-shell/chrome-v1.json'), 'utf8')) as {
-      slotOrder: string[]
-      headerForms: {panelId: string; expectedForm: string; expectedAffordances: string[]}[]
+  test(`${projection} shows App Shell V7 panel headings and real close affordances`, async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 1800, height: 1000}, hasTouch: true})
+    const page = await context.newPage()
+    await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
+    // V5 OpensOne/Spread header forms are retired; V7 supplies a title, optional toolbar/body/footer and close.
+    for (const [id, title] of [['inspector', 'Inspector'], ['notes', 'Notes']]) {
+      const panel = page.locator(`[data-end-dock-panel="${id}"]`)
+      await expect(panel).toHaveCount(1)
+      await expect(panel.getByRole('heading', {name: title, exact: true})).toHaveCount(1)
+      const close = panel.getByRole('button', {name: 'Close ' + title, exact: true})
+      const box = (await close.boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44)
+      await close.click()
+      await expect(panel).toHaveCount(0)
     }
+    await expect(page.locator('[data-pane="end-panel"]')).toHaveCount(0)
+    await context.close()
+  })
+
+  test(`${projection} clamps the App Shell V7 dock and retains Main inside the content row`, async ({browser}) => {
     const context = await browser.newContext({viewport: {width: 1800, height: 1000}})
     const page = await context.newPage()
     await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
-    const declared = Number((await page.locator('.hl-app-shell').first().evaluate(node => getComputedStyle(node).getPropertyValue('--hl-app-shell-panel-affordance'))).replace('px', ''))
-    for (const row of chrome.headerForms) {
-      const panel = page.locator(`[data-shell-panel-id="${row.panelId}"]`)
-      if (await panel.count() === 0) continue
-      await expect(panel).toHaveAttribute('data-panel-header-form', row.expectedForm)
-      for (const affordance of row.expectedAffordances) {
-        const control = panel.locator(affordance === 'close' ? '[data-panel-close]' : `[data-panel-${affordance}]`)
-        await expect(control).toHaveCount(1)
-        const box = (await control.boundingBox())!
-        expect(box.width).toBeGreaterThanOrEqual(declared)
-        expect(box.height).toBeGreaterThanOrEqual(declared)
-      }
-      const slots = await panel.evaluateAll(nodes => [...nodes[0].children].map(child => child.className))
-      expect(slots.length).toBeGreaterThanOrEqual(chrome.slotOrder.length - 1)
-    }
-    await context.close()
-  })
-
-  test(`${projection} keeps the App Shell dock inside the content row when the drag passes the floor`, async ({browser}) => {
-    // conformance/hlp.ui.app-shell/persistence-v1.json dockWidthProperty, row w1344-r0-d1200-*: the clamp lives
-    // in the model, so a drag that asks for far more than the row can spare stops at the floor instead of
-    // hanging the aside (and its Spread control) outside the row.
-    // The width comes from the cited row itself; a missing row fails loudly instead of falling back.
-    const clampRow = (JSON.parse(readFileSync(resolve(repositoryRoot, 'conformance/hlp.ui.app-shell/persistence-v1.json'), 'utf8')) as {
-      dockWidthProperty: {cases: {id: string; shellWidth: number; requestedWidth: number; expectedWidth: number}[]}
-    }).dockWidthProperty.cases.find(row => row.id === 'w1344-r0-d1200-p1')
-    expect(clampRow, 'persistence-v1.json dockWidthProperty is missing row w1344-r0-d1200-p1').toBeDefined()
-    const context = await browser.newContext({viewport: {width: clampRow!.shellWidth, height: 1000}})
-    const page = await context.newPage()
-    await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
-    // w1344 is the row's MEASURED shell width, so the viewport is derived from it, not set to it.
-    await sizeViewportToShell(page, clampRow!.shellWidth, 1000)
-    const handle = page.locator('.hl-app-shell__dock-resize[role="separator"]')
+    await sizeViewportToShell(page, 1800, 1000)
+    const handle = page.locator('[data-split="end-panel"]')
     const box = (await handle.boundingBox())!
-    await handle.hover()
-    await page.mouse.down(); await page.mouse.move(0, box.y + box.height / 2, {steps: 8}); await page.mouse.up()
-    const edges = async () => {
-      const dock = (await page.locator('.hl-app-shell__dock').boundingBox())!
-      const row = (await page.locator('.hl-app-shell__content-row').boundingBox())!
-      return {dockRight: dock.x + dock.width, rowRight: row.x + row.width}
-    }
-    await expect.poll(async () => (await edges()).dockRight).toBeLessThanOrEqual((await edges()).rowRight)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down()
+    await page.mouse.move(0, box.y + box.height / 2, {steps: 8}); await page.mouse.up()
+    await expect(handle).toHaveAttribute('aria-valuenow', '900')
+    const dock = (await page.locator('[data-pane="end-panel"]').boundingBox())!
+    const row = (await page.locator('.hl-app-shell__snap').boundingBox())!
+    const main = (await page.locator('main').boundingBox())!
+    expect(dock.width).toBeCloseTo(900, 0)
+    expect(dock.x + dock.width).toBeLessThanOrEqual(row.x + row.width)
+    expect(main.width).toBeGreaterThanOrEqual(420)
+    expect(main.x + main.width).toBeLessThanOrEqual(dock.x)
+    test.info().annotations.push({type: 'v7-clamp-metrics', description: JSON.stringify({projection, dock, row, main})})
     await context.close()
   })
 
-  test(`${projection} measures every App Shell sheet close target across adaptation`, async ({browser}) => {
-    const adaptation = JSON.parse(readFileSync(resolve(repositoryRoot, 'conformance/hlp.ui.app-shell/adaptation-v1.json'), 'utf8')) as {
-      sheetCloseTarget: number
-      classPlacementCases: { widths: number[]; expectedBreakpoint: string; expectedContainerKinds: Record<string, string> }[]
-    }
-    const context = await browser.newContext({viewport: {width: 600, height: 900}})
+  test(`${projection} measures App Shell V7 close targets and placement across adaptation`, async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 600, height: 900}, hasTouch: true})
     const page = await context.newPage()
     await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
-    for (const row of adaptation.classPlacementCases) {
-      for (const width of row.widths) {
-        await page.setViewportSize({width, height: 900})
-        await expect(page.locator('[data-shell-id]')).toHaveAttribute('data-shell-breakpoint', row.expectedBreakpoint)
-        // The breakpoint ATTRIBUTE follows the viewport, but placement follows the shell's MEASURED box, which
-        // arrives a frame later through ResizeObserver (React) / the measurement interop (Blazor). Resolving
-        // element handles and then measuring them one at a time straddled that frame: a panel that had already
-        // re-placed to docked measured its 28px docked control, and a shrinking sheet set left `nth(n)` waiting
-        // out the whole 45s budget (ticket 266, after the full-bleed scene in #64 made the measured box track
-        // the viewport at all). So read the WHOLE placement in one page evaluation and poll THAT: each retry
-        // re-reads the live DOM, no read straddles a frame, and only a settled placement can satisfy it.
-        // Settled placement is correct in both shells at every row width -- what was measured was the frame.
-        const minimumSheets = row.expectedBreakpoint === 'compact' || row.expectedBreakpoint === 'medium' ? 1 : 0
-        await expect.poll(async () => page.evaluate(([target, minimum]) => {
-          const sheets = [...document.querySelectorAll('[data-shell-container-kind]:not([data-shell-container-kind="docked"])')]
-          const closeTargets = sheets.map(sheet => sheet.querySelector('[data-sheet-close]'))
-          return {
-            atLeastMinimumSheets: sheets.length >= minimum,
-            sheetsWithoutACloseTarget: closeTargets.filter(close => close === null).length,
-            offTarget: closeTargets.flatMap(close => {
-              if (close === null) return []
-              const box = close.getBoundingClientRect()
-              return box.width === target && box.height === target
-                ? [] : [`${close.getAttribute('aria-label')}:${box.width}x${box.height}`]
-            }),
-          }
-        }, [adaptation.sheetCloseTarget, minimumSheets] as const), {message: `${projection}:${width}`})
-          .toEqual({atLeastMinimumSheets: true, sheetsWithoutACloseTarget: 0, offTarget: []})
+    // DES-0008 draw() and geometry-cases dock-at-boundary use the labelled rail budget236,
+    // independently of its rendered width: 236+944=1180. Phone is inclusive at640.
+    for (const [width, frame, overlay] of [[390, 'phone', true], [640, 'phone', true], [641, 'desktop', true], [1179, 'desktop', true], [1180, 'desktop', false], [1800, 'desktop', false]] as const) {
+      await sizeViewportToShell(page, width, 900)
+      await expect(page.locator('[data-shell-id="operations"]')).toHaveAttribute('data-frame', frame)
+      if (overlay) await expect(page.locator('[data-pane="end-panel"]')).toHaveAttribute('data-overlay', 'true')
+      else await expect(page.locator('[data-pane="end-panel"]')).not.toHaveAttribute('data-overlay', 'true')
+      const controls = page.locator('[data-end-dock-close]')
+      await expect(controls).toHaveCount(2)
+      for (const control of await controls.all()) {
+        const box = (await control.boundingBox())!
+        expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44)
+      }
+      await expect(page.getByRole('main')).toHaveCount(1)
+      if (frame === 'phone') {
+        for (const name of ['Start sidebar', 'End sidebar']) {
+          const trigger = page.getByRole('button', {name, exact: true})
+          await trigger.click()
+          const dialog = page.getByRole('dialog', {name, exact: true})
+          const back = dialog.getByRole('button', {name: 'Back', exact: true})
+          const box = (await back.boundingBox())!
+          expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44)
+          await back.click()
+          await expect(dialog).toBeHidden()
+          await expect(trigger).toBeFocused()
+        }
       }
     }
     await context.close()
   })
 
-  test(`${projection} measures App Shell separator, scrollbar contrast, content floor, and 1200px toggle boundary`, async ({browser}) => {
-    const context = await browser.newContext({viewport: {width: 1199, height: 720}, colorScheme: 'light'})
+  test(`${projection} measures App Shell V7 separator and scrollbar contrast in both themes`, async ({browser}) => {
+    const context = await browser.newContext({viewport: {width: 1800, height: 1000}, colorScheme: 'light'})
     const page = await context.newPage()
-    await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.performance'))
-    await expect(page.locator('[data-shell-bar-slot="cluster"] > [data-action-id="documents"]')).toHaveCount(0)
-    await expect(page.getByRole('button', {name: 'Panels'})).toHaveCount(1)
-
-    const separator = page.locator('.hl-app-shell__rail-resize')
-    const separatorBox = await separator.boundingBox()
-    expect(separatorBox?.width ?? 0).toBeGreaterThanOrEqual(24)
-    const before = Number(await separator.getAttribute('aria-valuenow'))
-    await separator.focus()
-    const focus = await separator.evaluate(element => { const style=getComputedStyle(element); return {style:style.outlineStyle,width:Number.parseFloat(style.outlineWidth)} })
-    expect(focus.style).not.toBe('none'); expect(focus.width).toBeGreaterThanOrEqual(2)
-    await separator.press('ArrowRight')
-    expect(Number(await separator.getAttribute('aria-valuenow'))).toBeGreaterThan(before)
-
+    await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.structure'))
     for (const theme of ['light', 'dark']) {
       await page.locator('[data-gallery-probe]').evaluate((element, value) => element.setAttribute('data-theme', value), theme)
-      const scrollbar = await page.locator('.hl-app-shell__rail-scroll').evaluate(element => {
-        const style=getComputedStyle(element); const pseudo=getComputedStyle(element,'::-webkit-scrollbar')
-        const paintedSurfaces: string[]=[]
-        for(let candidate: Element|null=element; candidate; candidate=candidate.parentElement){
-          const background=getComputedStyle(candidate).backgroundColor
-          const channels=background.match(/[\d.]+/g)?.map(Number) ?? []
-          const alpha=channels[3] ?? (channels.length >= 3 ? 1 : 0)
-          if(alpha>0){paintedSurfaces.push(background);if(alpha>=1)break}
+      const separator = page.locator('[data-split="rail"]')
+      await separator.focus()
+      // Measure the settled canonical carrier color, not an intermediate frame of its .12s transition.
+      await expect.poll(() => separator.evaluate(element => getComputedStyle(element, '::after').backgroundColor))
+        .toBe(theme === 'dark' ? 'rgb(245, 245, 245)' : 'rgb(17, 17, 17)')
+      const focus = await separator.evaluate(element => { const s = getComputedStyle(element); return {style: s.outlineStyle, width: parseFloat(s.outlineWidth), line: getComputedStyle(element, '::after').backgroundColor} })
+      expect(focus.style).not.toBe('none'); expect(focus.width).toBeGreaterThanOrEqual(2)
+      const scrollbar = await page.locator('[data-pane="main"]').evaluate(element => {
+        const style = getComputedStyle(element), pseudo = getComputedStyle(element, '::-webkit-scrollbar')
+        const surfaces: string[] = []
+        for (let candidate: Element | null = element; candidate; candidate = candidate.parentElement) {
+          const background = getComputedStyle(candidate).backgroundColor
+          const channels = background.match(/[\d.]+/g)?.map(Number) ?? []
+          const alpha = channels[3] ?? (channels.length >= 3 ? 1 : 0)
+          if (alpha > 0) { surfaces.push(background); if (alpha >= 1) break }
         }
-        return {gutter:element.getBoundingClientRect().width-element.clientWidth,pseudoWidth:Number.parseFloat(pseudo.width),scrollbarColor:style.scrollbarColor,paintedSurfaces}
+        return {width: parseFloat(pseudo.width), color: style.scrollbarColor, surfaces}
       })
-      expect(Math.max(scrollbar.gutter,scrollbar.pseudoWidth)).toBeGreaterThanOrEqual(24)
-      const thumb = scrollbar.scrollbarColor.match(/rgba?\([^)]*\)/)?.[0]
+      expect(scrollbar.width).toBeGreaterThanOrEqual(24)
+      const thumb = scrollbar.color.match(/rgba?\([^)]*\)/)?.[0]
       expect(thumb).toBeTruthy()
-      expect(scrollbar.paintedSurfaces.length, 'scrollbar must resolve to a painted ancestor').toBeGreaterThan(0)
-      const paintedSurface=scrollbar.paintedSurfaces.reduceRight((background, foreground)=>compositeColor(foreground,background),'rgb(255, 255, 255)')
-      const paintedThumb=compositeColor(thumb!,paintedSurface)
-      const plantedLowContrastThumb=compositeColor('rgba(118, 118, 118, 0.3)',paintedSurface)
-      expect(contrastRatio(plantedLowContrastThumb, paintedSurface), 'alpha-composited planted thumb').toBeLessThan(3)
-      test.info().annotations.push({type: 'app-shell-scrollbar', description: JSON.stringify({
-        projection, theme, thumb: paintedThumb, track: paintedSurface, contrast: contrastRatio(paintedThumb, paintedSurface),
-      })})
-      expect(contrastRatio(paintedThumb, paintedSurface), `${projection} ${theme} scrollbar thumb`).toBeGreaterThanOrEqual(3)
+      expect(scrollbar.surfaces.length).toBeGreaterThan(0)
+      const surface = scrollbar.surfaces.reduceRight((background, foreground) => compositeColor(foreground, background), 'rgb(255, 255, 255)')
+      const paintedThumb = compositeColor(thumb!, surface)
+      expect(contrastRatio(paintedThumb, surface)).toBeGreaterThanOrEqual(3)
+      expect(contrastRatio(focus.line, surface)).toBeGreaterThanOrEqual(3)
+      test.info().annotations.push({type: 'v7-contrast-metrics', description: JSON.stringify({projection, theme, scrollbar, surface, paintedThumb, separator: focus.line})})
     }
-
-    await page.setViewportSize({width: 1200, height: 720})
-    await expect(page.locator('[data-shell-bar-slot="cluster"] > [data-action-id="documents"]')).toHaveCount(1)
-    await expect(page.getByRole('button', {name: 'Panels'})).toHaveCount(0)
-    await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, 'app-shell.actions-endpanel'))
-    const contentBox = await page.locator('.hl-app-shell__page').boundingBox()
-    expect(contentBox?.width ?? 0).toBeGreaterThanOrEqual(420)
     await context.close()
   })
+
+  for (const theme of ['light', 'dark']) {
+    test(`${projection} keeps App Shell V7 keyboard focus exposed at 920px in ${theme}`, async ({browser}) => {
+      const context = await browser.newContext({viewport: {width: 920, height: 720}})
+      const page = await context.newPage()
+      await openProjectionStory(page, projection, appShellCatalog, scenarioName(appShellCatalog, theme === 'dark' ? 'app-shell.theme-dark' : 'app-shell.structure'))
+      const shell = page.locator('[data-shell-id="operations"]')
+      const first = shell.getByRole('button', {name: 'Operations', exact: true})
+      await first.focus()
+      const measurements = []
+      for (const key of ['Tab', 'Shift+Tab']) {
+        // Thirteen ordinary stops, including the first. Traverse both directions without resetting focus.
+        for (let index = 0; index < 13; index++) {
+          if (index > 0) await page.keyboard.press(key)
+          await expect.poll(() => page.evaluate(() => {
+            const active = document.activeElement!
+            const box = active.getBoundingClientRect()
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+            return !!active.closest('[data-shell-id="operations"]') && !!hit && (active === hit || active.contains(hit))
+          }), {message: `${projection} ${theme} ${key} stop ${index} must be genuinely exposed`}).toBe(true)
+          const metric = await page.evaluate(() => {const a = document.activeElement!; const s = getComputedStyle(a); return {name: a.getAttribute('aria-label') || a.tagName, box: a.getBoundingClientRect().toJSON(), outline: s.outlineStyle, width: parseFloat(s.outlineWidth)} })
+          expect(metric.outline).not.toBe('none'); expect(metric.width).toBeGreaterThanOrEqual(1)
+          measurements.push({key, ...metric})
+        }
+      }
+      await expect(first).toBeFocused()
+      await expect(shell.locator('[data-end-dock-panel]')).toHaveCount(2)
+      await shell.getByRole('button', {name: 'Close Inspector', exact: true}).press('Enter')
+      const survivor = shell.getByRole('button', {name: 'Close Notes', exact: true})
+      await expect(survivor).toBeFocused()
+      expect(await survivor.evaluate(node => {const b = node.getBoundingClientRect(); const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return hit === node || !!hit && node.contains(hit)})).toBe(true)
+      await expect(shell.locator('[data-end-dock-panel]')).toHaveCount(1)
+      await expect(shell.getByRole('textbox', {name: 'Notes draft', exact: true})).toHaveValue('Review access')
+      await test.info().attach('v7-focus-metrics', {body: JSON.stringify(measurements), contentType: 'application/json'})
+      await context.close()
+    })
+  }
 
   test(`${projection} proves Context Menu Tier B interaction, locale, motion, and reflow`, async ({browser}) => {
     // Five Blazor circuit starts in one test: 32 s on an idle 8-core Mac, past 45 s under the gate's eight

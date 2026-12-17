@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.ui.app-shell",
-  "profileRevision": 1,
+  "profileRevision": 3,
   "locales": {
     "en-US": {
       "direction": "ltr"
@@ -16,7 +16,7 @@
   "themes": [
     {
       "id": "light",
-      "scenarioId": "app-shell.theme-light"
+      "scenarioId": "app-shell.structure"
     },
     {
       "id": "dark",
@@ -28,58 +28,38 @@
       "id": "app-shell.quality.landmarks",
       "expected": {
         "mainCount": 1,
-        "navigationCount": 1,
-        "navigationNamed": true,
-        "complementaryNamedWhenOpen": true
-      }
-    },
-    {
-      "id": "app-shell.quality.switcher-menu",
-      "expected": {
-        "menuRole": true,
-        "menuitemradio": true,
-        "ariaChecked": true,
-        "escapeRestoresTrigger": true
-      }
-    },
-    {
-      "id": "app-shell.quality.pin-toggle",
-      "expected": {
-        "siblingNotNested": true,
-        "minimumCssPixels": 44,
-        "coarsePointerAlwaysVisible": true
-      }
-    },
-    {
-      "id": "app-shell.quality.thread-rows",
-      "expected": {
-        "kebabAccessibleName": true,
-        "renameInputLabeled": true,
-        "destructiveAfterDivider": true
+        "paneOrder": [
+          "navigation",
+          "banner",
+          "infobar",
+          "start-sidebar",
+          "main",
+          "end-sidebar",
+          "end-panel",
+          "bottom-panel"
+        ]
       }
     },
     {
       "id": "app-shell.quality.keyboard",
       "expected": {
-        "switcherArrowTraversal": true,
-        "shortcutAria": true,
-        "editableGuard": true
+        "workspaceCallbackOnce": true,
+        "paneResizeStepPx": 16,
+        "noUnboundShortcut": true
       }
     },
     {
       "id": "app-shell.quality.focus",
       "expected": {
-        "pinKeepsFocus": true,
-        "menuDismissRestoresTrigger": true,
+        "sidebarCloseRestoresTrigger": true,
         "endPanelDoesNotStealFocus": true
       }
     },
     {
       "id": "app-shell.quality.dismissal",
       "expected": {
-        "switcherEscape": true,
-        "switcherOutsidePointer": true,
-        "overflowMenuEscape": true
+        "escapeClosesResponsiveSidebarFirst": true,
+        "endPanelCloseReportsIdOnce": true
       }
     },
     {

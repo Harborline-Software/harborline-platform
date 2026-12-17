@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "moduleId": "hlp.ui.app-shell",
-  "profileRevision": 1,
+  "profileRevision": 3,
   "riskTier": "C",
   "fixture": "conformance/hlp.ui.app-shell/quality-fixtures.yaml",
   "dimensions": {
@@ -9,9 +9,6 @@
       "disposition": "required",
       "caseIds": [
         "app-shell.quality.landmarks",
-        "app-shell.quality.switcher-menu",
-        "app-shell.quality.pin-toggle",
-        "app-shell.quality.thread-rows",
         "app-shell.quality.keyboard",
         "app-shell.quality.focus",
         "app-shell.quality.dismissal",
@@ -75,7 +72,8 @@
       ]
     },
     "workflow": {
-      "disposition": "not-applicable"
+      "disposition": "not-applicable",
+      "rationale": "The shell renders host-supplied content and reports callbacks; application workflows and data processing remain with the host."
     },
     "performance": {
       "disposition": "required",

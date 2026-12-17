@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { AppShell } from '../AppShell'
+import { AppShellRev5 as AppShell } from '../AppShell'
 import { RoleVocabulary } from '@harborline-software/contracts/authorization'
 import { navigationFixture, type TestWorkspace } from './navigation-fixture'
 import { ceilingMs, measureMedian, reportRow } from '../../../hlp.ui.button/src/render-baseline'

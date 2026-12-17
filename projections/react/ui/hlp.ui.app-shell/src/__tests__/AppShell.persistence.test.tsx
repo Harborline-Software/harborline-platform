@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { RoleVocabulary } from '@harborline-software/contracts/authorization'
-import { AppShell } from '../AppShell'
+import { AppShellRev5 as AppShell } from '../AppShell'
 import { DOCK_MINIMUM_PANE_WIDTH, clampDockWidth, createDockLayout, dockWidthCeiling, type DockStateSnapshot } from '../dock-model'
 import { shellBreakpoint } from '../types'
 
