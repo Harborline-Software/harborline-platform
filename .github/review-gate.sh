@@ -522,12 +522,14 @@ fi
 # The sweep re-checks every 20 minutes; posting an identical status each time only adds noise.
 status_desc=$desc
 if [ "$state" = success ]; then
-  binding="pr=$PR head=$HEAD base=$BASE_SHA; "
-  # review.yml waits for this exact answer marker; it must survive alongside the pair proof.
-  if $escalated; then binding+="Claude escalated; "; fi
+  # GitHub associates the status with the full HEAD endpoint; keep room for ADR-0159's complete sentence.
+  binding="pr=$PR base=$BASE_SHA; "
   [ "${#binding}" -le 140 ] || { echo 'review-gate pair cannot fit the status evidence' >&2; exit 1; }
-  # Q50 keeps the exact pair ahead of the human reason, so truncation cannot discard the proof.
-  status_desc="${binding}${desc}"; status_desc=${status_desc:0:140}
+  status_desc="${binding}${desc}"
+  if $escalated && [ "${#status_desc}" -gt 140 ]; then
+    echo 'review-gate escalation cannot fit the status evidence' >&2; exit 1
+  fi
+  status_desc=${status_desc:0:140}
 fi
 if [ "$now" = "$seen" ] && grep -qxF "$CONTEXT|$state|$status_desc" <<<"$latest"; then
   echo "review-gate unchanged"

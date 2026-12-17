@@ -43,6 +43,7 @@ if [[ $p =~ ^repos/[^/]+/[^/]+/pulls/[0-9]+$ ]]; then
   if [ -f "$FIX/pr-after.json" ] && [ "$(wc -l <"$FIX/pr-reads")" -ge "\${PR_AFTER:-2}" ]; then cp "$FIX/pr-after.json" "$FIX/pr.json"; fi
 fi
 if [[ $p == repos/*/commits/*/statuses ]]; then
+  echo "$p" >>"$FIX/status-endpoints"
   echo read >>"$FIX/status-reads"
   if [ -f "$FIX/statuses-after.json" ] && [ "$(wc -l <"$FIX/status-reads")" -ge "\${AFTER:-2}" ]; then cp "$FIX/statuses-after.json" "$FIX/statuses.json"; fi
 fi
@@ -156,7 +157,9 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
     try { posts = readFileSync(join(fix, 'posts'), 'utf8').trim().split('\n') } catch {}
     let outputs = {}
     try { outputs = Object.fromEntries(readFileSync(join(dir, 'outputs'), 'utf8').trim().split('\n').map(row => row.split('='))) } catch {}
-    return {code: r.status, state: m?.[1], desc: m?.[2], posts, outputs, out: r.stdout + r.stderr}
+    let statusEndpoints = []
+    try { statusEndpoints = readFileSync(join(fix, 'status-endpoints'), 'utf8').trim().split('\n') } catch {}
+    return {code: r.status, state: m?.[1], desc: m?.[2], posts, outputs, statusEndpoints, out: r.stdout + r.stderr}
   } finally { rmSync(dir, {recursive: true, force: true}) }
 }
 
@@ -901,7 +904,7 @@ test('publication: an unreadable PR snapshot before or after publication refuses
   }
 })
 test('publication: an unchanged standing pass is rechecked before emitting success', () => {
-  const g = runGate({files: ['src/App.cs'], status: [...claudeAt(1, 'PASS'), gateIs(2, 'success', 'pr=1 head=h1 base=b1; Passed by Claude')],
+  const g = runGate({files: ['src/App.cs'], status: [...claudeAt(1, 'PASS'), gateIs(2, 'success', 'pr=1 base=b1; Passed by Claude')],
     post: true, prAfter: {base: {sha: 'b2'}}, prAfterRead: 3})
   assert.deepEqual(posted(g), ['pending'], g.out)
   assert.equal(g.outputs.state, 'pending', g.out)
@@ -932,6 +935,29 @@ test('Q50 producer: a mismatched live ref does not erase an existing adverse ver
   }
 })
 
+for (const [reviewer, code, rabbit, expected] of [
+  ['Codex', 'clean', false, 'Passed by Codex; Claude escalated, Codex security review clean'],
+  ['CodeRabbit', null, true, 'Passed by CodeRabbit; Claude escalated, Codex security review clean'],
+  ['Codex and CodeRabbit', 'clean', true, 'Passed by Codex CodeRabbit; Claude escalated, Codex security review clean'],
+]) test(`Q53 producer: full ${reviewer} escalation text is posted to the exact full reviewed commit`, () => {
+  const head = 'a'.repeat(40), base = 'b'.repeat(40)
+  const native = nativeReview(1, 'ESCALATE', base, 708)
+  native.run.head_sha = head; native.run.pull_requests[0].head.sha = head
+  native.jobs.jobs[0].steps[1].name = `claude-review pr=708 head=${head} base=${base} verdict=ESCALATE`
+  const comments = codexState({code, security: 'clean'}).map(c => ({...c, body: c.body.replaceAll('"h1"', '"' + head + '"')}))
+  const reviews = rabbit ? [{user: {login: 'coderabbitai[bot]'}, commit_id: head, state: 'APPROVED', submitted_at: '2026-11-02T00:00:00Z'}] : []
+  const g = runGate({files: ['src/App.cs'], prNumber: 708, head, baseSha: base, native, post: true,
+    status: claudeSays('ESCALATE'), comments, reviews})
+  assert.equal(g.state, 'success', g.out)
+  assert.equal(g.posts.length, 1, g.out)
+  assert.ok(g.posts[0].startsWith(`POST repos/o/r/statuses/${head} state=success context=review-gate `), g.out)
+  const description = / description=(.*?) target_url=/.exec(g.posts[0])?.[1]
+  assert.equal(description, `pr=708 base=${base}; ${expected}`)
+  assert.ok(description.length <= 140, 'GitHub commit-status description limit')
+  assert.ok(g.statusEndpoints.length > 0)
+  assert.ok(g.statusEndpoints.every(p => p === `repos/o/r/commits/${head}/statuses`), JSON.stringify(g.statusEndpoints))
+})
+
 test('Q50 producer: the emitted 140-character pair proof preserves the existing review workflow escalation answer', () => {
   const head = 'a'.repeat(40), base = 'b'.repeat(40)
   const native = nativeReview(1, 'ESCALATE', base, 1)
@@ -943,7 +969,7 @@ test('Q50 producer: the emitted 140-character pair proof preserves the existing 
   assert.equal(g.state, 'success', g.out)
   assert.equal(g.desc, 'Passed by Codex CodeRabbit; Claude escalated, Codex security review clean')
   const description = / description=(.*?) target_url=/.exec(g.posts.find(p => p.includes('state=success')) ?? '')?.[1]
-  assert.ok(description?.startsWith(`pr=1 head=${head} base=${base}; `), g.out)
+  assert.equal(description, `pr=1 base=${base}; Passed by Codex CodeRabbit; Claude escalated, Codex security review clean`)
   assert.ok(description.length <= 140, 'GitHub commit-status description limit')
   const dir = mkdtempSync(join(tmpdir(), 'review-bound-escalation-'))
   try {

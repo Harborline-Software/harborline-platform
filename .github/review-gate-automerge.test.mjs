@@ -100,7 +100,7 @@ function groupStatus(r) {
 // Q50 queue-only inputs; the shared gate/arming fixtures above deliberately retain their original bytes.
 const queuePr = (o = {}) => prRecord({base: {ref: 'main', sha: BASE, repo: {default_branch: 'main'}}, ...o})
 const queueStatus = (state = 'success', creator = 'github-actions[bot]', description = 'Passed by Codex') =>
-  gateStatus(state, creator, state === 'success' ? `pr=7 head=${HEAD} base=${BASE}; ${description}` : description)
+  gateStatus(state, creator, state === 'success' ? `pr=7 base=${BASE}; ${description}` : description)
 const queue = (fixtures, ref = REF, fail, env = {}) => run('review-gate-queue.sh', {env: {MERGE_GROUP_SHA: GROUP,
   MERGE_GROUP_REF: ref, MERGE_GROUP_BASE_REF: 'refs/heads/main', MERGE_GROUP_BASE_SHA: BASE, ...env},
   fixtures: {'refs.json': {'repos/o/r/git/ref/heads/main': {object: {sha: BASE}}}, ...fixtures}, fail})
@@ -115,7 +115,7 @@ test('queue: a pass the gate workflow set on the PR head carries to the group co
 
 test('queue: the head comes from the PR, never from the ref', () => {
   const other = 'd'.repeat(40)
-  const status = {...queueStatus(), description: `pr=7 head=${other} base=${BASE}; Passed by Codex`}
+  const status = {...queueStatus(), description: `pr=7 base=${BASE}; Passed by Codex`}
   const r = queue({'pr.json': queuePr({head: {sha: other, repo: {full_name: 'o/r'}}}), 'statuses.json': [status]})
   assert.deepEqual(groupStatus(r), ['success', 'Carried from PR #7 at ddddddd: Passed by Codex'])
   assert.ok(r.calls.some(c => c.includes(`commits/${other}/statuses`)), r.out)
@@ -181,8 +181,36 @@ test('queue: Q52 missing and unexpected live-ref fixture lookups refuse', () => 
 })
 
 // The literal reviewed pair is the oracle, never a standing green alone or a recomputed verdict.
+for (const [reviewer, text, carried] of [
+  ['Codex', 'Passed by Codex; Claude escalated, Codex security review clean',
+    'Carried from PR #7 at aaaaaaa: Passed by Codex; Claude escalated, Codex security review clean'],
+  ['CodeRabbit', 'Passed by CodeRabbit; Claude escalated, Codex security review clean',
+    'Carried from PR #7 at aaaaaaa: Passed by CodeRabbit; Claude escalated, Codex security review clean'],
+  ['Codex and CodeRabbit', 'Passed by Codex CodeRabbit; Claude escalated, Codex security review clean',
+    'Carried from PR #7 at aaaaaaa: Passed by Codex CodeRabbit; Claude escalated, Codex security review clean'],
+]) test(`queue: Q53 carries the full ${reviewer} escalation sentence from the exact commit`, () => {
+  const status = {...queueStatus(), description: `pr=7 base=${BASE}; ${text}`}
+  const r = queue({'pr.json': queuePr(), 'statuses.json': [status]})
+  assert.equal(r.code, 0, r.out)
+  const actual = groupStatus(r)
+  assert.deepEqual(actual, ['success', carried])
+  assert.ok(actual[1].length <= 140, 'GitHub commit-status description limit')
+  assert.deepEqual(r.calls.filter(c => c.includes('/commits/') && c.includes('/statuses')).map(c => c.split(' ')[1]),
+    [`repos/o/r/commits/${HEAD}/statuses?per_page=100`])
+  assert.ok(r.calls.some(c => c.startsWith(`api -X POST repos/o/r/statuses/${GROUP} -f state=success `)), r.out)
+})
+
+test('queue: Q53 no standing proof on the exact current head holds despite another commit having a pass', () => {
+  const other = 'd'.repeat(40)
+  const r = queue({'pr.json': queuePr({head: {sha: other, repo: {full_name: 'o/r'}}}), 'statuses.json': [],
+    'other-commit-statuses.json': [queueStatus()]})
+  assert.equal(groupStatus(r)[0], 'failure', r.out)
+  assert.ok(r.calls.some(c => c.includes(`commits/${other}/statuses`)), r.out)
+  assert.ok(!r.calls.some(c => c.includes(`commits/${HEAD}/statuses`) || c.includes(`commits/${BASE}/statuses`)), r.out)
+})
+
 test('queue: Q50 a base move cannot carry a standing green for the older base', () => {
-  const old = {...queueStatus(), description: `pr=7 head=${HEAD} base=${'e'.repeat(40)}; Passed by Codex`}
+  const old = {...queueStatus(), description: `pr=7 base=${'e'.repeat(40)}; Passed by Codex`}
   const r = queue({'pr.json': queuePr(), 'statuses.json': [old]})
   assert.equal(groupStatus(r)[0], 'failure', r.out)
 })
@@ -212,7 +240,10 @@ test('queue: Q50 a live ref moving during carry-forward never leaves success sta
 })
 
 test('queue: Q50 missing ambiguous or mismatched pair evidence holds without an older-green fallback', () => {
-  for (const description of [null, 'Passed by Codex', `pr=8 head=${HEAD} base=${BASE}; Passed by Codex`,
+  for (const description of [null, 'Passed by Codex', `pr=8 base=${BASE}; Passed by Codex`,
+    `pr=7 base=${'e'.repeat(40)}; Passed by Codex`, `pr=7 base=${BASE} pr=8; Passed by Codex`,
+    `pr=7 base=${BASE} base=${'e'.repeat(40)}; Passed by Codex`, `pr=7 base=; Passed by Codex`,
+    `pr=7 base=${BASE.slice(0, 7)}; Passed by Codex`,
     `pr=7 head=${'d'.repeat(40)} base=${BASE}; Passed by Codex`,
     `pr=7 head=${HEAD} base=${BASE} base=${'e'.repeat(40)}; Passed by Codex`]) {
     const status = {...queueStatus(), description}
@@ -245,7 +276,7 @@ test('queue: Q50 carries the actual bound non-risky exemption without minting a 
     assert.deepEqual(gate.outputs, {state: 'success', risky: 'false', head: HEAD})
     const post = gate.calls.find(c => c.includes(`statuses/${HEAD}`) && c.includes('state=success'))
     const description = / -f description=(.*?) -f target_url=/.exec(post ?? '')?.[1]
-    assert.ok(description?.startsWith(`pr=7 head=${HEAD} base=${BASE}; No review needed:`), gate.out)
+    assert.ok(description?.startsWith(`pr=7 base=${BASE}; No review needed:`), gate.out)
     assert.ok(description.length <= 140, 'GitHub commit-status description limit')
     const carried = queue({'pr.json': queuePr(), 'statuses.json': [{...queueStatus(), description}]})
     assert.equal(groupStatus(carried)[0], 'success', carried.out)

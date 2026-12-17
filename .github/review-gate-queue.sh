@@ -84,13 +84,13 @@ elif [ "$creator" != "$GATE_APP" ]; then
 elif [ "$state" != success ]; then
   post failure "PR #$PR's review-gate on $short is $state"
 else
-  # Q50 binds coverage under the existing gate-issuer check; it does not mint another review verdict.
-  binding_re='^pr=([1-9][0-9]*) head=([0-9a-f]{40}) base=([0-9a-f]{40}); (.+)$'
+  # The exact commit endpoint above supplies the head association; Q53 keeps PR/base proof in the text.
+  binding_re='^pr=([1-9][0-9]*) base=([0-9a-f]{40}); (.+)$'
   if ! [[ $desc =~ $binding_re ]] || [ "${BASH_REMATCH[1]}" != "$PR" ] \
-      || [ "${BASH_REMATCH[2]}" != "$HEAD" ] || [ "${BASH_REMATCH[3]}" != "$GROUP_BASE_SHA" ]; then
+      || [ "${BASH_REMATCH[2]}" != "$GROUP_BASE_SHA" ]; then
     post failure "PR #$PR's review-gate has no unambiguous proof for this head and group base"; exit 0
   fi
-  reason=${BASH_REMATCH[4]}
+  reason=${BASH_REMATCH[3]}
   live=$(gh api "repos/$REPO/pulls/$PR") || live='{}'
   if ! current_pair "$live"; then
     post failure "PR #$PR's live pair changed or could not be verified before carry-forward"; exit 0
