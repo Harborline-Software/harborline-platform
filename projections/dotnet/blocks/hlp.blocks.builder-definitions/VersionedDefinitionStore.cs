@@ -392,11 +392,16 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         if (expectedRevision < 0) throw Refuse("definition.revision_conflict", "/expectedRevision", phase);
         DefinitionRevision candidate;
         DefinitionRevision? predecessor = null, successor = null;
+        DefinitionDocument[] publishedTraits = [];
         lock (_gate)
         {
             var replay = ReplayOrFence(key, expectedRevision, requestId, signature, phase);
             if (replay is not null) return ValueTask.FromResult(replay);
             candidate = prepare();
+            if (phase == DefinitionAdmissionPhase.Publish && key.Kind == DefinitionKind.Traits
+                && candidate.Status != DefinitionStatus.Published && _history.TryGetValue(key, out var history))
+                publishedTraits = history.Where(item => item.Status == DefinitionStatus.Published)
+                    .Select(item => item.Document).ToArray();
             // An unparsable version has no neighbours; Validate refuses it before any member admission runs.
             if (_predecessors.ContainsKey(key.Kind) && DefinitionSemanticVersion.TryParse(candidate.Document.Version, out var version))
             {
@@ -413,6 +418,10 @@ public sealed class InMemoryVersionedDefinitionStore : IVersionedDefinitionStore
         // Member code runs outside the store lock. The second fence protects this snapshot (and the neighbours read
         // with it) against concurrent edits and against a validator that re-enters a mutation method.
         Validate(candidate.Document, phase, predecessor?.Document);
+        // This storage invariant does not depend on which member validator the host registered.
+        // The second revision fence protects the complete published stream, irrespective of version order.
+        if (publishedTraits.Length > 0 && !TraitDefinitionStore.KeepsOwningPackage(candidate.Document, publishedTraits))
+            throw Refuse("records.trait.package_changed", "/envelope/package_id", phase);
         if (successor is not null)
         {
             // The successor's refusals point into its own body, so each names it by its immutable version id.
