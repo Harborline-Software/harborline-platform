@@ -253,9 +253,14 @@ jobs:
 
       # GitHub records this step's name/outcome independently of the caller-supplied commit status.
       # It precedes the post and gate wait, so an enforced BLOCK/ESCALATE need not finish successfully to hold.
+      - name: review-source ref=${{ github.workflow_ref }} sha=${{ github.workflow_sha }} event=${{ github.event_name }}
+        id: workflow_source
+        if: always() && steps.scope.outputs.run == 'true' && steps.verdict.outcome == 'success'
+        run: ':'
+
       - name: claude-review pr=${{ steps.scope.outputs.pr }} head=${{ steps.scope.outputs.head_sha }} base=${{ steps.scope.outputs.base_sha }} verdict=${{ steps.verdict.outputs.native_verdict }}
         id: native_verdict
-        if: always() && steps.scope.outputs.run == 'true' && steps.verdict.outcome == 'success'
+        if: always() && steps.scope.outputs.run == 'true' && steps.workflow_source.outcome == 'success'
         run: ':'
 
       - name: Record the verdict

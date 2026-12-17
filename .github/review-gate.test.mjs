@@ -3,7 +3,7 @@
 // Run: node --test .github/review-gate.test.mjs
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync} from 'node:fs'
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, chmodSync, cpSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {delimiter, join} from 'node:path'
 import {spawnSync} from 'node:child_process'
@@ -36,7 +36,7 @@ if [ "$method" = POST ]; then
 fi
 if [[ $p =~ ^repos/[^/]+/[^/]+/pulls/[0-9]+$ ]]; then
   echo read >>"$FIX/pr-reads"
-  if [ -f "$FIX/pr-after.json" ] && [ "$(wc -l <"$FIX/pr-reads")" -ge 2 ]; then cp "$FIX/pr-after.json" "$FIX/pr.json"; fi
+  if [ -f "$FIX/pr-after.json" ] && [ "$(wc -l <"$FIX/pr-reads")" -ge "\${PR_AFTER:-2}" ]; then cp "$FIX/pr-after.json" "$FIX/pr.json"; fi
 fi
 if [[ $p == repos/*/commits/*/statuses ]]; then
   echo read >>"$FIX/status-reads"
@@ -88,7 +88,7 @@ const dependabotCommit = (message = dependabotMessage('version-update:semver-pat
 function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.length ?? 0, comments, reviews, status, fail,
                   base = 'main', rules, baseLists = {}, snapshotFiles = files, totalCommits = commitCount,
                   post = false, statusAfter, afterRead = 2, postFail = 0, autoMerge = null, autoMergeAfter, events,
-                  roles = {ctwoodwa: 'admin'}, native}) {
+                  roles = {ctwoodwa: 'admin'}, native, prAfter, prAfterRead = 2, head = 'h1', baseSha = 'b1', prNumber = 1, repo = 'o/r', workflowId = 17}) {
   const dir = mkdtempSync(join(tmpdir(), 'review-gate-'))
   try {
     const bin = join(dir, 'bin'); const fix = join(dir, 'fix'); mkdirSync(bin); mkdirSync(fix)
@@ -97,15 +97,17 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
       writeFileSync(join(bin, 'jq'), '#!/usr/bin/env bash\nexec jq.exe --binary "$@"\n')
       chmodSync(join(bin, 'jq'), 0o755)
     }
-    const pr = {state: 'open', draft: false, head: {sha: 'h1', repo: {full_name: 'o/r'}},
-                base: {ref: base, sha: 'b1', repo: {default_branch: 'main'}},
+    const pr = {state: 'open', draft: false, head: {sha: head, repo: {full_name: repo}},
+                base: {ref: base, sha: baseSha, repo: {default_branch: 'main'}},
                 user: {login: user}, changed_files: files.length, commits: commitCount, auto_merge: autoMerge}
     writeFileSync(join(fix, 'pr.json'), JSON.stringify(pr))
     // autoMergeAfter is the auto-merge state every later read of the PR sees.
     // 'unreadable' serves a broken body, so the read fails.
     if (autoMergeAfter !== undefined) writeFileSync(join(fix, 'pr-after.json'),
       autoMergeAfter === 'unreadable' ? '{' : JSON.stringify({...pr, auto_merge: autoMergeAfter}))
-    writeFileSync(join(fix, 'pulls.json'), JSON.stringify([{number: 1, head: {sha: 'h1'}}]))
+    if (prAfter !== undefined) writeFileSync(join(fix, 'pr-after.json'),
+      prAfter === 'unreadable' ? '{' : JSON.stringify({...pr, ...prAfter, base: {...pr.base, ...prAfter.base}, head: {...pr.head, ...prAfter.head}}))
+    writeFileSync(join(fix, 'pulls.json'), JSON.stringify([{number: prNumber, head: {sha: head}}]))
     writeFileSync(join(fix, 'files.json'), JSON.stringify(files.map(filename => ({filename}))))
     writeFileSync(join(fix, 'compare.json'), JSON.stringify({files: snapshotFiles.map(filename => ({filename})),
       commits: commits ?? [], total_commits: totalCommits}))
@@ -116,8 +118,8 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
     for (const [login, role_name] of Object.entries(roles)) writeFileSync(join(fix, `role-${login}.json`), JSON.stringify({role_name}))
     // Statuses as the listing returns them, newest first; each was set by the workflows unless a case says otherwise.
     const asListed = list => JSON.stringify(list.map((s, i) => ({creator: {login: 'github-actions[bot]', type: 'Bot'},
-      target_url: `https://github.com/o/r/actions/runs/${s.id ?? i + 1}`, ...s})))
-    writeFileSync(join(fix, 'workflow.json'), JSON.stringify({id: 17, path: '.github/workflows/review.yml'}))
+      target_url: `https://github.com/${repo}/actions/runs/${s.id ?? i + 1}`, ...s})))
+    writeFileSync(join(fix, 'workflow.json'), JSON.stringify({id: workflowId, path: '.github/workflows/review.yml'}))
     // Compatibility fixtures give each baseline verdict a native record. New provenance cases supply independent literals.
     for (const [i, s] of (status ?? []).entries()) {
       if (s.context !== 'claude-review') continue
@@ -137,14 +139,16 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
     // Fixed lists, so the cases don't depend on what this repo's own lists hold today.
     writeFileSync(join(dir, 'risky'), 'Directory.Packages.props\npackage.json\nscripts/release/\n')
     writeFileSync(join(dir, 'exempt'), '# docs that nothing builds or gates on\nSUPPORT.md\ndocs/guide/\n!docs/guide/evidence.md\n')
-    const r = spawnSync('bash', [script, '1'], {encoding: 'utf8', env: {
-      ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: fix, FAIL: fail ?? '', AFTER: String(afterRead), POST_FAIL: String(postFail),
-      GITHUB_REPOSITORY: 'o/r', DRY_RUN: post ? '' : '1', NO_GRAPHQL: '1',
+    const r = spawnSync('bash', [script, String(prNumber)], {encoding: 'utf8', env: {
+      ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: fix, FAIL: fail ?? '', AFTER: String(afterRead), POST_FAIL: String(postFail), PR_AFTER: String(prAfter === undefined ? 3 : prAfterRead),
+      GITHUB_OUTPUT: join(dir, 'outputs'), GITHUB_REPOSITORY: repo, DRY_RUN: post ? '' : '1', NO_GRAPHQL: '1',
       RISKY_LIST: join(dir, 'risky'), EXEMPT_LIST: join(dir, 'exempt')}})
-    const m = /^PR 1 head h1: (\w+): (.*) \(claude=/m.exec(r.stdout)
+    const m = new RegExp(`^PR ${prNumber} head ${head}: (\\w+): (.*) \\(claude=`, 'm').exec(r.stdout)
     let posts = []
     try { posts = readFileSync(join(fix, 'posts'), 'utf8').trim().split('\n') } catch {}
-    return {code: r.status, state: m?.[1], desc: m?.[2], posts, out: r.stdout + r.stderr}
+    let outputs = {}
+    try { outputs = Object.fromEntries(readFileSync(join(dir, 'outputs'), 'utf8').trim().split('\n').map(row => row.split('='))) } catch {}
+    return {code: r.status, state: m?.[1], desc: m?.[2], posts, outputs, out: r.stdout + r.stderr}
   } finally { rmSync(dir, {recursive: true, force: true}) }
 }
 
@@ -193,13 +197,14 @@ const codexState = ({code = null, security = null}) => {
 const claudeSays = (verdict, base = 'main') => [{context: 'claude-review', state: verdict === 'PASS' ? 'success' : 'failure',
   updated_at: '2026-11-02T00:00:00Z', description: `Claude review: ${verdict} (shadow, base ${base})`}]
 
-// Native GitHub run/job fields and binding format, independently specified by T-1251 acceptance 1–3.
+// Synthetic positive protocol fixtures: T-1251 binding plus native source context fields.
+// Their shape follows GitHub jobs responses; actual observed review runs below have no jobs and prove refusals only.
 const nativeReview = (id = 1, verdict = 'PASS', base = 'b1') => ({
   run: {id, workflow_id: 17, path: '.github/workflows/review.yml', event: 'pull_request_target',
     head_branch: 'slice/example', head_sha: 'h1', repository: {id: 3, full_name: 'o/r'},
     head_repository: {id: 3, full_name: 'o/r'},
     pull_requests: [{number: 1, head: {sha: 'h1'}, base: {ref: 'main', sha: 'b1', repo: {id: 3}}}]},
-  jobs: {jobs: [{run_id: id, steps: [{name: `claude-review pr=1 head=h1 base=${base} verdict=${verdict}`,
+  jobs: {jobs: [{run_id: id, steps: [{name: 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=pull_request_target', status: 'completed', conclusion: 'success'}, {name: `claude-review pr=1 head=h1 base=${base} verdict=${verdict}`,
     status: 'completed', conclusion: 'success'}]}]},
 })
 const provenanceCase = native => runGate({files: ['src/App.cs'], status: claudeSays('PASS'), native})
@@ -228,10 +233,10 @@ test('provenance: a default-branch workflow_dispatch verdict does not count', ()
   const n = nativeReview(); n.run.event = 'workflow_dispatch'; n.run.head_branch = 'main'
   refused(provenanceCase(n))
 })
-test('provenance: a different PR, head, repository or nondefault workflow source refuses', () => {
+test('provenance: a different PR, head, repository or unsupported event refuses', () => {
   for (const mutate of [n => n.run.pull_requests[0].number = 2, n => n.run.pull_requests[0].head.sha = 'h2',
-    n => n.run.head_sha = 'h2', n => n.run.repository.full_name = 'other/repo', n => n.run.pull_requests[0].base.ref = 'feature',
-    n => n.jobs.jobs[0].steps[0].name = 'claude-review pr=1 head=h2 base=b1 verdict=PASS']) {
+    n => n.run.head_sha = 'h2', n => n.run.repository.full_name = 'other/repo', n => n.run.event = 'push',
+    n => n.jobs.jobs[0].steps[1].name = 'claude-review pr=1 head=h2 base=b1 verdict=PASS']) {
     const n = nativeReview(); mutate(n); refused(provenanceCase(n))
   }
 })
@@ -242,8 +247,8 @@ test('provenance: a genuine PASS for another base commit is stale', () => {
 })
 test('provenance: missing jobs and unfinished native verdicts refuse', () => {
   refused(provenanceCase({run: nativeReview().run}))
-  const n = nativeReview(); n.jobs.jobs[0].steps[0].conclusion = null
-  n.jobs.jobs[0].steps[0].status = 'in_progress'; refused(provenanceCase(n))
+  const n = nativeReview(); n.jobs.jobs[0].steps[1].conclusion = null
+  n.jobs.jobs[0].steps[1].status = 'in_progress'; refused(provenanceCase(n))
 })
 
 test('provenance: an authenticated BLOCK still holds when the review job fails', () => {
@@ -276,12 +281,91 @@ test('permissions: Q39 grants actions read only to the gate job and preserves it
 
 test('provenance: a merge-group ref without default-branch source proof refuses', () => {
   const n = nativeReview(); n.run.event = 'merge_group'; n.run.head_branch = 'gh-readonly-queue/main/pr-1-b1'
+  n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=merge_group'
   refused(provenanceCase(n))
 })
 test('provenance: missing source revision, wrong run identity and foreign job records refuse', () => {
-  for (const mutate of [n => delete n.run.pull_requests[0].base.sha, n => n.run.id = 2,
+  for (const mutate of [n => n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=missing event=pull_request_target', n => n.run.id = 2,
     n => n.jobs.jobs[0].run_id = 2]) {
     const n = nativeReview(); mutate(n); refused(provenanceCase(n))
+  }
+})
+
+test('source: a nondefault PR target can use the trusted default-branch workflow', () => {
+  const n = nativeReview(); n.run.pull_requests[0].base.ref = 'release/1.0'
+  const g = runGate({files: ['src/App.cs'], base: 'release/1.0', status: claudeSays('PASS', 'release/1.0'), native: n})
+  assert.equal(g.state, 'success', g.out); assert.equal(g.desc, 'Passed by Claude')
+})
+test('source: missing or mismatched native source refuses without a legacy exception', () => {
+  for (const mutate of [n => n.jobs.jobs[0].steps.shift(),
+    n => n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/feature sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=pull_request_target',
+    n => n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=unknown event=pull_request_target',
+    n => n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=workflow_dispatch',
+    n => n.jobs.jobs[0].steps[0].conclusion = 'failure']) {
+    const n = nativeReview(); mutate(n); refused(provenanceCase(n))
+  }
+})
+test('source: a native source marker in another job cannot authenticate the verdict', () => {
+  const n = nativeReview(); const source = n.jobs.jobs[0].steps.shift()
+  n.jobs.jobs.push({run_id: 1, steps: [source]})
+  refused(provenanceCase(n))
+})
+test('retarget: a dispatched PASS still refuses after a base change', () => {
+  const n = nativeReview(); n.run.event = 'workflow_dispatch'
+  refused(runGate({files: ['src/App.cs'], status: claudeSays('PASS'), native: n,
+    events: [{event: 'base_ref_changed', created_at: '2026-11-01T00:00:00Z'}]}))
+})
+test('retarget: a fresh push-triggered PASS on the new head and exact base is accepted', () => {
+  const n = nativeReview(); n.run.head_sha = 'h2'; n.run.pull_requests[0].head.sha = 'h2'
+  n.jobs.jobs[0].steps[1].name = 'claude-review pr=1 head=h2 base=b1 verdict=PASS'
+  const g = runGate({files: ['src/App.cs'], head: 'h2', status: claudeSays('PASS'), native: n,
+    events: [{event: 'base_ref_changed', created_at: '2026-11-01T00:00:00Z'}]})
+  assert.equal(g.state, 'success', g.out); assert.equal(g.desc, 'Passed by Claude')
+})
+
+// Allowlisted GET /actions/runs fields observed 2026-12-17, not workflow_run webhook fields.
+// Both real review runs are startup failures with GET /jobs == []; they are refusal evidence, not native positives.
+const observedRuns = [
+  {id: 50029756101, workflow_id: 400757386, path: '.github/workflows/review.yml', event: 'pull_request_target',
+    head_sha: 'c8add4654848392e109678479aef5c5d14740b5c', head_branch: 'slice/T-1251-platform-verdict-provenance',
+    status: 'completed', conclusion: 'startup_failure', repository: {id: 1360463184, full_name: 'Harborline-Software/harborline-platform'},
+    head_repository: {id: 1360463184, full_name: 'Harborline-Software/harborline-platform'},
+    pull_requests: [{number: 708, head: {sha: 'c8add4654848392e109678479aef5c5d14740b5c'},
+      base: {ref: 'main', sha: 'd4ac9553798bd202f8847a8e1ba8033beada9c6b', repo: {id: 1360463184}}}]},
+  {id: 50026472487, workflow_id: 400757386, path: '.github/workflows/review.yml', event: 'pull_request_target',
+    head_sha: '4199c93ab244eebbd366c1f2b636041c6691eab6', head_branch: 'slice/T-1251-platform-verdict-provenance',
+    status: 'completed', conclusion: 'startup_failure', repository: {id: 1360463184, full_name: 'Harborline-Software/harborline-platform'},
+    head_repository: {id: 1360463184, full_name: 'Harborline-Software/harborline-platform'},
+    pull_requests: [{number: 708, head: {sha: 'c8add4654848392e109678479aef5c5d14740b5c'},
+      base: {ref: 'main', sha: 'd4ac9553798bd202f8847a8e1ba8033beada9c6b', repo: {id: 1360463184}}}]},
+]
+for (const run of observedRuns) test(`REST oracle: observed review run ${run.id} has no native verdict and refuses`, () => {
+  const g = runGate({files: ['src/App.cs'], head: 'c8add4654848392e109678479aef5c5d14740b5c',
+    baseSha: 'd4ac9553798bd202f8847a8e1ba8033beada9c6b', prNumber: 708, repo: 'Harborline-Software/harborline-platform',
+    workflowId: 400757386, status: claudeSays('PASS').map(s => ({...s, id: run.id})), native: {run, jobs: {jobs: []}}})
+  refused(g)
+})
+test('REST oracle: a mutable nested PR head cannot replace the immutable run head', () => {
+  const n = nativeReview(); n.run.head_sha = 'h0'
+  // The older REST run above still points at the new nested head; even a matching claimed proof cannot override its old run head.
+  refused(provenanceCase(n))
+})
+
+test('producer: source identity uses native workflow context before the verdict, never the PR target', () => {
+  const workflow = readFileSync(new URL('./workflows/review.yml', import.meta.url), 'utf8')
+  const source = '      - name: review-source ref=${{ github.workflow_ref }} sha=${{ github.workflow_sha }} event=${{ github.event_name }}'
+  assert.ok(workflow.indexOf(source) > workflow.indexOf('- name: Prepare the verdict'))
+  assert.ok(workflow.indexOf(source) < workflow.indexOf('- name: claude-review pr='))
+  assert.match(workflow, /steps\.workflow_source\.outcome == 'success'/)
+})
+test('evidence workflows: only pull_request triggers test the exact CI head, not an eventual merge', () => {
+  for (const file of ['review-gate-tests.yml', 'review-gate-test.yml']) {
+    const workflow = readFileSync(new URL('./workflows/' + file, import.meta.url), 'utf8')
+    assert.match(workflow, /^on:\n  pull_request:\n/m)
+    assert.doesNotMatch(workflow, /^  (?:push|workflow_dispatch|workflow_run|merge_group):/m)
+    assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/)
+    assert.match(workflow, /test "\$\(git rev-parse HEAD\)" = "\$\{\{ github\.event\.pull_request\.head\.sha \}\}"/)
+    assert.match(workflow, /tested_commit: \$sha, pr_head: \$head, run_url: \$run/)
   }
 })
 
@@ -444,6 +528,38 @@ test('a Claude ESCALATE given for another base, or before a retarget, blocks unt
 const gateIs = (id, state, description) => ({context: 'review-gate', id, state, updated_at: '2026-11-02T00:00:00Z', description})
 const claudeAt = (id, verdict) => claudeSays(verdict).map(s => ({...s, id}))
 const posted = g => g.posts.map(l => /state=(\w+)/.exec(l)?.[1])
+
+test('publication: a same-branch base SHA move before publication never posts success', () => {
+  const g = runGate({files: ['src/App.cs'], status: claudeSays('PASS'), post: true, prAfter: {base: {sha: 'b2'}}})
+  assert.deepEqual(posted(g), ['pending'], g.out)
+  assert.equal(g.outputs.state, 'pending', g.out)
+})
+test('publication: a head move or retarget before publication never posts success', () => {
+  for (const prAfter of [{head: {sha: 'h2'}}, {base: {ref: 'release'}}]) {
+    const g = runGate({files: ['src/App.cs'], status: claudeSays('PASS'), post: true, prAfter})
+    assert.deepEqual(posted(g), ['pending'], g.out)
+    assert.equal(g.outputs.state, 'pending', g.out)
+  }
+})
+test('publication: a same-branch base SHA move after publication takes success back', () => {
+  const g = runGate({files: ['src/App.cs'], status: claudeSays('PASS'), post: true,
+    prAfter: {base: {sha: 'b2'}}, prAfterRead: 3})
+  assert.deepEqual(posted(g), ['success', 'pending'], g.out)
+  assert.equal(g.outputs.state, 'pending', g.out)
+})
+test('publication: an unreadable PR snapshot before or after publication refuses success', () => {
+  for (const prAfterRead of [2, 3]) {
+    const g = runGate({files: ['src/App.cs'], status: claudeSays('PASS'), post: true, prAfter: 'unreadable', prAfterRead})
+    assert.deepEqual(posted(g), prAfterRead === 2 ? ['pending'] : ['success', 'pending'], g.out)
+    assert.equal(g.outputs.state, 'pending', g.out)
+  }
+})
+test('publication: an unchanged standing pass is rechecked before emitting success', () => {
+  const g = runGate({files: ['src/App.cs'], status: [...claudeAt(1, 'PASS'), gateIs(2, 'success', 'Passed by Claude')],
+    post: true, prAfter: {base: {sha: 'b2'}}, prAfterRead: 3})
+  assert.deepEqual(posted(g), ['pending'], g.out)
+  assert.equal(g.outputs.state, 'pending', g.out)
+})
 
 test('the gate posts its pass when nothing changed while it read the PR', () => {
   const status = [...claudeAt(1, 'PASS'), gateIs(2, 'pending', 'Waiting')]
@@ -727,3 +843,41 @@ test('nothing on this repo\'s exempt list is risky', () => {
       `${e} overlaps risky ${r}`)
   }
 })
+
+for (const [file, first, last] of [
+  ['review-gate.test.sh', "run 'main: a change under a listed path is risky' risky=true FILES=\"$listed\"", 'protection lookup fails: the gate fails'],
+  ['review-record.test.sh', "run 'shadow PASS is recorded as success' pass PASS ENFORCE=", 'the base name is encoded in the rules path'],
+]) {
+  test(`JUnit accounting: ${file} keeps a passing final assertion after an earlier failure`, () => {
+    const directory = mkdtempSync(join(tmpdir(), 'review-junit-'))
+    try {
+      cpSync(fileURLToPath(new URL('.', import.meta.url)), join(directory, '.github'), {recursive: true})
+      const path = join(directory, '.github/tests', file)
+      const source = readFileSync(path, 'utf8'); assert.ok(source.includes(first + '\n'))
+      writeFileSync(path, source.replace(first + '\n', first + '\nfailures=$((failures + 1))\n'))
+      const report = join(directory, 'report.xml')
+      const run = spawnSync('bash', [path], {encoding: 'utf8', env: {...process.env, JUNIT_REPORT: report}})
+      assert.equal(run.status, 1, run.stdout + run.stderr)
+      const xml = readFileSync(report, 'utf8')
+      assert.equal((xml.match(/<failure /g) ?? []).length, 1, xml)
+      assert.match(xml, /<testsuite [^>]*failures="1"/)
+      const final = xml.split('<testcase ').find(entry => entry.includes(`name="${last}"`))
+      assert.ok(final, xml); assert.doesNotMatch(final.split('</testcase>')[0], /<failure/)
+    } finally { rmSync(directory, {recursive: true, force: true}) }
+  })
+  test(`JUnit accounting: ${file} attributes an unexpected exit to its active case`, () => {
+    const directory = mkdtempSync(join(tmpdir(), 'review-junit-'))
+    try {
+      cpSync(fileURLToPath(new URL('.', import.meta.url)), join(directory, '.github'), {recursive: true})
+      const path = join(directory, '.github/tests', file)
+      const source = readFileSync(path, 'utf8'); assert.ok(source.includes(first + '\n'))
+      writeFileSync(path, source.replace(first + '\n', first + '\nexit 7\n'))
+      const report = join(directory, 'report.xml')
+      const run = spawnSync('bash', [path], {encoding: 'utf8', env: {...process.env, JUNIT_REPORT: report}})
+      assert.equal(run.status, 7, run.stdout + run.stderr)
+      const xml = readFileSync(report, 'utf8')
+      assert.equal((xml.match(/<failure /g) ?? []).length, 1, xml)
+      assert.match(xml, /<testsuite [^>]*tests="1" failures="1"/)
+    } finally { rmSync(directory, {recursive: true, force: true}) }
+  })
+}

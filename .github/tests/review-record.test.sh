@@ -142,8 +142,8 @@ run() {
     echo "FAIL $name: want $want, got $got"; sed 's/^/     /' <<<"$OUT"; failures=$((failures + 1)); fi
 }
 # expect/refute <description> <pattern>: the last run's log has, or hasn't, a line matching the pattern.
-expect() { grep -q -- "$2" "$LAST_LOG" || { echo "FAIL $1"; sed 's/^/     /' "$LAST_LOG"; failures=$((failures + 1)); }; }
-refute() { ! grep -q -- "$2" "$LAST_LOG" || { echo "FAIL $1"; sed 's/^/     /' "$LAST_LOG"; failures=$((failures + 1)); }; }
+expect() { finish_case; case_name=$1; case_failures=$failures; grep -q -- "$2" "$LAST_LOG" || { echo "FAIL $1"; sed 's/^/     /' "$LAST_LOG"; failures=$((failures + 1)); }; }
+refute() { finish_case; case_name=$1; case_failures=$failures; ! grep -q -- "$2" "$LAST_LOG" || { echo "FAIL $1"; sed 's/^/     /' "$LAST_LOG"; failures=$((failures + 1)); }; }
 polls() { grep -c '^POLL$' "$LAST_LOG" || true; }
 
 # What gets posted. Literals from the step's comments and ADR-0159 decision 2: success is PASS, failure is BLOCK or
@@ -244,5 +244,6 @@ run 'base cannot be read' fail ESCALATE BASES=FAIL
 run 'rules of a base named with # and /' pass ESCALATE BASE_REF='rel/x#y' BASES='rel/x#y'
 expect 'the base name is encoded in the rules path' '^RULES rel/x%23y$'
 
+finish_case
 [ "$failures" -eq 0 ] || { echo "$failures failure(s)"; exit 1; }
 echo "all passed"

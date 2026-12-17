@@ -63,7 +63,7 @@ case "$*" in
       description:("Claude review: PASS (shadow, base " + $base + ")")}]' | jq -r "$filter" ;;
   *"/actions/workflows/review.yml"*) echo '{"id":17,"path":".github/workflows/review.yml"}' ;;
   *"/actions/runs/9/jobs"*)
-    echo '{"jobs":[{"run_id":9,"steps":[{"name":"claude-review pr=1 head=abc base=b1 verdict=PASS","status":"completed","conclusion":"success"}]}]}' | jq -r "$filter" ;;
+    echo '{"jobs":[{"run_id":9,"steps":[{"name":"review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=pull_request_target","status":"completed","conclusion":"success"},{"name":"claude-review pr=1 head=abc base=b1 verdict=PASS","status":"completed","conclusion":"success"}]}]}' | jq -r "$filter" ;;
   *"/actions/runs/9"*)
     echo '{"id":9,"workflow_id":17,"path":".github/workflows/review.yml","event":"pull_request_target","head_sha":"abc",
       "repository":{"id":3,"full_name":"o/r"},"head_repository":{"full_name":"o/r"},
@@ -149,5 +149,6 @@ run 'protected base whose list cannot be read: risky' risky=true \
 # If the gate can't tell whether the base is protected, it stops (and the workflow marks the head errored).
 run 'protection lookup fails: the gate fails' fails BASE=feature/x PROTECTED=error FILES=src/App.cs
 
+finish_case
 [ "$failures" -eq 0 ] || { echo "$failures failure(s)"; exit 1; }
 echo "all passed"
