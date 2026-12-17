@@ -4,7 +4,7 @@ import test from 'node:test'
 import {execFileSync, spawn, spawnSync} from 'node:child_process'
 import {mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, statSync, lstatSync, readdirSync, realpathSync, linkSync, symlinkSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {resolve, dirname, isAbsolute, relative, sep} from 'node:path'
+import {resolve, dirname, basename, isAbsolute, relative, sep} from 'node:path'
 import {runInNewContext} from 'node:vm'
 import {createHash} from 'node:crypto'
 
@@ -1181,7 +1181,7 @@ test('direct gallery scratch: freshness without a registry preserves standalone 
   const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')
   const close = /close: (\(\) => \{[\s\S]*?\n      \})/.exec(text)?.[1]
   assert.ok(close)
-  runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports: undefined})
+  runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports: undefined, reportExportFailure: undefined})
   assert.equal(existsSync(scratch), false)
 })
 
@@ -1266,7 +1266,7 @@ test('Q31: controller creates empty owned NuGet reader mount points before launc
   }
   const close = /close: (\(\) => \{[\s\S]*?\n      \})/.exec(text)?.[1]
   assert.ok(close)
-  runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports: undefined})
+  runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports: undefined, reportExportFailure: undefined})
   assert.equal(existsSync(scratch), false)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'ordinary input A')
 })
@@ -1417,20 +1417,189 @@ test('Q41 collection refuses changed completed output before copying or deleting
   assert.equal(readFileSync(resolve(root, 'tree/gallery/tests/test-results/results.json'), 'utf8'), 'ordinary report B')
 })
 
-test('Q41 uncertain completion or uncollected gallery data retains scratch', t => {
+// Exercise the actual boundary methods and unchanged gate control flow; only workload effects are fixed data.
+async function galleryLifecycleFixture(t, {completed = true, failed = false, gallery = true} = {}) {
+  const {collectPhase4GalleryReports, sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
   const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')
-  const close = /close: (\(\) => \{[\s\S]*?\n      \})/.exec(text)?.[1]
-  const exportReports = /exportReports: (directory => \{[\s\S]*?\n      \}),\n      close:/.exec(text)?.[1]
-  assert.ok(close); assert.ok(exportReports)
-  const scratch = fixture(t)
-  put(scratch, 'ordinary-report.json', 'ordinary report A')
-  for (const completed of [false, true]) {
-    const galleryReports = {completed, collected: false}
-    assert.throws(() => runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports}), /collection is required/)
-    assert.equal(readFileSync(resolve(scratch, 'ordinary-report.json'), 'utf8'), 'ordinary report A')
+  const start = text.indexOf('    return {execute, appshellFeedEnvironment:')
+  const end = text.indexOf('\n  } catch (error) {', start)
+  assert.ok(start >= 0 && end > start)
+  const root = fixture(t), scratch = resolve(root, 'scratch'), outputRoot = resolve(scratch, 'gallery')
+  put(outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report A')
+  put(outputRoot, 'tree/gallery/tests/playwright-report/index.html', 'ordinary HTML A')
+  const galleryResult = {status: 0}
+  const galleryReports = gallery ? {outputRoot, completed, collected: false, result: galleryResult,
+    seals: completed ? Object.fromEntries(['test-results', 'playwright-report'].map(name =>
+      [name, sealPhase4Output(resolve(outputRoot, 'tree/gallery/tests', name))])) : undefined} : undefined
+  const logs = []
+  const context = {scratch, galleryReports, failed, reportExportFailure: undefined,
+    process: {stderr: {write: bytes => logs.push(bytes)}}, execute() {}, appshellFeed: {workerEnvironment: {}},
+    nugetSetup: {completed: true}, inventory: {testedTree: '1'.repeat(40)}, provenance: {}, steps: [],
+    setupLog: 'ordinary setup A', setupReport: undefined, sharedSchedule: undefined,
+    mkdirSync, writeFileSync, rmSync, resolve, basename, collectPhase4GalleryReports}
+  const worker = runInNewContext(`(() => {${text.slice(start, end)}})()`, context)
+  return {root, scratch, outputRoot, worker, galleryResult, logs}
+}
+
+async function galleryGateFinalization(t, f, {stepError, subjectError, reportRefusal = false, controllerMismatch = false} = {}) {
+  const {gateErrorDetails, interruptionDetails, runPhase4Step} = await import('../phase4-step-runner.mjs')
+  const {galleryReconciliationFailures} = await import('../gate-contract.mjs')
+  const text = readFileSync(resolve(source, 'tooling/run-phase-4-gate.mjs'), 'utf8')
+  const start = text.indexOf('async function launchGate(inputAttempt) {')
+  const end = text.indexOf('\n// Keep the existing reuse policy', start)
+  assert.ok(start >= 0 && end > start)
+  const stdout = [], saved = [], processFixture = {execPath: 'unused', exitCode: undefined,
+    env: {HARBORLINE_ORCHESTRATION_REVISION: '1'.repeat(40)}, stdout: {write: bytes => stdout.push(bytes)}}
+  const context = {root: f.root, controllerRoot: source, process: processFixture, resolve, cpus: () => [{}],
+    execFileSync: () => '1'.repeat(40), resolvePinnedDotnet: () => ({executable: 'unused', version: '11.0.100'}),
+    loadPreviousPassEvidence: () => null, loadModuleCatalog: () => ({modules: {}}), headless: false,
+    requiredStepIds: ['gallery-gate'], trustedOrchestrationInventory: () => ({}),
+    createPhase4ExecutionBoundary: () => ({...f.worker, prepareNuget() {}}),
+    createReusableStepRunner: ({run}) => run, galleryReconciliationFailures,
+    createPhase4StepDispatcher: ({results, reports}) => id => {
+      if (id === 'generation-smoke') reports.set(id, {modules: 0, scenarios: 1})
+      if (id === 'ui-shared-conformance') reports.set(id, {counts: {expectedModules: 0, passedResults: 0}})
+      if (id !== 'gallery-gate') return
+      reports.set(id, {counts: {scenarios: 1, scenarioBrowserTests: 1}, checkReconciliation: 'exact',
+        scenarioReconciliation: controllerMismatch ? 'ordinary scenario mismatch' : 'exact'})
+      return runPhase4Step({results, id, executable: 'unused', args: [],
+        execute: () => ({result: stepError ? {status: 7, error: stepError} : f.galleryResult,
+          outcome: {status: reportRefusal ? 1 : 0, report: {}, failure: reportRefusal ? 'ordinary gallery result refused' : undefined}})})
+    },
+    gateErrorDetails, interruptionDetails,
+    assertPhase4SubjectUnchanged: () => {if (subjectError) throw subjectError},
+    recordPhase4Gate: (_path, report) => saved.push(report)}
+  return {run: () => runInNewContext(`(${text.slice(start, end)})()`, context), stdout, saved, process: processFixture}
+}
+
+test('Q46 controller-only FAIL stays primary when required export also fails', async t => {
+  const f = await galleryLifecycleFixture(t)
+  put(f.outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  const gate = await galleryGateFinalization(t, f, {controllerMismatch: true})
+  const outcome = await gate.run(), report = JSON.parse(gate.stdout.join(''))
+  assert.equal(outcome.status, 'FAIL'); assert.equal(gate.process.exitCode, 1)
+  assert.equal(report.status, 'FAIL'); assert.equal(report.scenarioReconciliation, 'ordinary scenario mismatch')
+  assert.equal(report.gateError, undefined)
+  assert.match(f.logs.join(''), /report export.*completed gallery report data changed/)
+  assert.equal(existsSync(f.scratch), true)
+})
+
+test('Q46 passing controller refuses required export failure with no passing receipt', async t => {
+  const f = await galleryLifecycleFixture(t)
+  put(f.outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  const gate = await galleryGateFinalization(t, f)
+  await assert.rejects(gate.run(), /completed gallery report data changed/)
+  assert.equal(gate.saved.length, 0); assert.equal(gate.stdout.length, 0)
+  assert.equal(f.worker.receipt().completed, false)
+  assert.equal(existsSync(f.scratch), true)
+})
+
+for (const passed of [false, true]) test(`Q46 diagnostic-only export failure retains scratch with controller passed=${passed}`, async t => {
+  const f = await galleryLifecycleFixture(t, {gallery: false})
+  const occupied = put(f.root, 'occupied-output', 'ordinary existing output A')
+  if (passed) assert.throws(() => f.worker.exportReports(occupied, {passed}), error => error.code === 'EEXIST')
+  else {
+    assert.equal(f.worker.exportReports(occupied, {passed}).reportExport.status, 'deferred')
+    assert.match(f.logs.join(''), /report export.*EEXIST/)
   }
-  assert.throws(() => runInNewContext(`(${exportReports})('unused')`, {galleryReports: {completed: false}}),
-    /completion.*unconfirmed; retain scratch/)
+  assert.equal(f.worker.receipt().completed, false)
+  assert.equal(f.worker.close().removed, false); assert.equal(existsSync(f.scratch), true)
+  assert.equal(readFileSync(occupied, 'utf8'), 'ordinary existing output A')
+})
+
+test('Q41 failed gallery with uncertain completion preserves the gate FAIL report and retains scratch', async t => {
+  const f = await galleryLifecycleFixture(t, {completed: false, failed: true})
+  const gate = await galleryGateFinalization(t, f, {stepError: new Error('ordinary gallery launch failed')})
+  const outcome = await gate.run()
+  assert.equal(outcome.status, 'FAIL'); assert.equal(gate.process.exitCode, 1)
+  const report = JSON.parse(gate.stdout.join(''))
+  assert.equal(report.gateError.message, 'ordinary gallery launch failed')
+  assert.equal(report.results[0].error.message, 'ordinary gallery launch failed')
+  assert.equal(gate.saved[0].status, 'FAIL')
+  assert.equal(existsSync(f.scratch), true)
+  assert.equal(f.worker.exportReports(resolve(f.root, 'reports')).reportExport.status, 'deferred')
+})
+
+test('Q41 failed gallery collection preserves the primary gate diagnosis and retains scratch', async t => {
+  const f = await galleryLifecycleFixture(t, {failed: true})
+  put(f.outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  const gate = await galleryGateFinalization(t, f, {stepError: new Error('ordinary gallery exited 7')})
+  await gate.run()
+  assert.equal(JSON.parse(gate.stdout.join('')).gateError.message, 'ordinary gallery exited 7')
+  assert.equal(gate.process.exitCode, 1); assert.equal(existsSync(f.scratch), true)
+  assert.equal(readFileSync(resolve(f.outputRoot, 'tree/gallery/tests/test-results/results.json'), 'utf8'), 'ordinary report B')
+  assert.match(f.worker.exportReports(resolve(f.root, 'reports')).reportExport.message, /completed gallery report data changed/)
+})
+
+test('Q41 deferred collection and diagnostic export errors do not replace the primary FAIL', async t => {
+  const f = await galleryLifecycleFixture(t, {failed: true})
+  put(f.root, '.claude/gate-evidence', 'ordinary occupied output A')
+  const gate = await galleryGateFinalization(t, f, {stepError: new Error('ordinary gallery exited 7')})
+  const outcome = await gate.run()
+  assert.equal(outcome.status, 'FAIL'); assert.equal(gate.process.exitCode, 1)
+  assert.equal(JSON.parse(gate.stdout.join('')).gateError.message, 'ordinary gallery exited 7')
+  assert.equal(readFileSync(resolve(f.root, '.claude/gate-evidence'), 'utf8'), 'ordinary occupied output A')
+  assert.equal(existsSync(f.scratch), true)
+})
+
+test('Q41 post-worker report refusal retains its diagnosis when collection is deferred', async t => {
+  const f = await galleryLifecycleFixture(t)
+  put(f.outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  const gate = await galleryGateFinalization(t, f, {reportRefusal: true})
+  const outcome = await gate.run(), report = JSON.parse(gate.stdout.join(''))
+  assert.equal(outcome.status, 'FAIL'); assert.equal(gate.process.exitCode, 1)
+  assert.equal(report.gateError.message, 'gallery-gate failed')
+  assert.match(report.results[0].failureOutput, /ordinary gallery result refused/)
+  assert.equal(f.galleryResult.status, 1)
+  assert.equal(existsSync(f.scratch), true)
+})
+
+test('Q41 uncollected output does not mask the gate subject invariant', async t => {
+  const f = await galleryLifecycleFixture(t)
+  const primary = new Error('Platform HEAD or staged tree changed while the phase-4 gate was running')
+  const gate = await galleryGateFinalization(t, f, {subjectError: primary})
+  await assert.rejects(gate.run(), error => error === primary)
+  assert.equal(gate.stdout.length, 0); assert.equal(gate.saved.length, 0)
+  assert.equal(existsSync(f.scratch), true)
+})
+
+test('Q41 collection failure on an otherwise passing gate stays fatal without cleanup masking it', async t => {
+  const f = await galleryLifecycleFixture(t)
+  put(f.outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  const gate = await galleryGateFinalization(t, f)
+  await assert.rejects(gate.run(), /completed gallery report data changed/)
+  assert.equal(gate.stdout.length, 0); assert.equal(gate.saved.length, 0)
+  assert.equal(f.worker.receipt().completed, false)
+  assert.equal(existsSync(f.scratch), true)
+  assert.throws(() => f.worker.exportReports(resolve(f.root, 'retry')), /completed gallery report data changed/)
+})
+
+test('Q41 unconfirmed gallery completion cannot produce a gate PASS', async t => {
+  const f = await galleryLifecycleFixture(t, {completed: false})
+  const gate = await galleryGateFinalization(t, f)
+  await assert.rejects(gate.run(), /gallery completion and report seals are unconfirmed/)
+  assert.equal(gate.stdout.length, 0); assert.equal(gate.saved.length, 0)
+  assert.equal(f.worker.receipt().completed, false)
+  assert.equal(existsSync(f.scratch), true)
+})
+
+test('Q41 successful collection still lets the gate report PASS and remove scratch', async t => {
+  const f = await galleryLifecycleFixture(t), gate = await galleryGateFinalization(t, f)
+  const outcome = await gate.run()
+  assert.equal(outcome.status, 'PASS'); assert.equal(gate.process.exitCode, 0)
+  assert.equal(JSON.parse(gate.stdout.join('')).status, 'PASS')
+  assert.equal(existsSync(f.scratch), false)
+  assert.equal(readFileSync(resolve(f.root, '.claude/gate-evidence/playwright-scratch/test-results/results.json'), 'utf8'), 'ordinary report A')
+})
+
+test('Q41 completed failed gallery preserves FAIL and cleans only after verified collection', async t => {
+  const f = await galleryLifecycleFixture(t, {failed: true})
+  const gate = await galleryGateFinalization(t, f, {stepError: new Error('ordinary gallery exited 7')})
+  const outcome = await gate.run()
+  assert.equal(outcome.status, 'FAIL'); assert.equal(gate.process.exitCode, 1)
+  assert.equal(JSON.parse(gate.stdout.join('')).gateError.message, 'ordinary gallery exited 7')
+  assert.equal(existsSync(f.scratch), false)
+  assert.equal(readFileSync(resolve(f.root, '.claude/gate-evidence/playwright-scratch/test-results/results.json'), 'utf8'), 'ordinary report A')
 })
 
 if (process.argv.includes('--gallery-output-conformance')) test('Q41 real Playwright cleans shard children in the unchanged worker and collects before cleanup', async t => {
@@ -1476,7 +1645,7 @@ console.log(JSON.stringify({legacyExit:legacy.status,shards:2,mounts}));`
   assert.equal(result.error, undefined)
   const observation = JSON.parse(result.stdout)
   assert.equal(observation.shards, 2)
-  assert.throws(() => worker.close(), /collection is required/)
+  assert.equal(worker.close().removed, false)
   const scratch = dirname(result.outputRoot); assert.equal(existsSync(scratch), true)
   const collection = worker.exportReports(fixture(t)).playwright
   assert.ok(collection)
@@ -1495,10 +1664,33 @@ writeFileSync('/workspace/gallery/tests/test-results/results.json','ordinary fai
 writeFileSync('/workspace/gallery/tests/playwright-report/index.html','ordinary failed HTML A');process.exitCode=7;`})
   const result = worker.execute({id: 'gallery-gate', executable: process.execPath, args: ['fixture-gallery-failure.mjs']})
   assert.equal(result.status, 7, result.stdout + result.stderr)
-  assert.throws(() => worker.close(), /collection is required/)
+  assert.equal(worker.close().removed, false)
   const scratch = dirname(result.outputRoot), collected = worker.exportReports(fixture(t)).playwright
   assert.equal(readFileSync(resolve(collected.directory, 'test-results/results.json'), 'utf8'), 'ordinary failed report A')
   worker.close();assert.equal(existsSync(scratch),false)
   assert.equal(readFileSync(resolve(collected.directory, 'playwright-report/index.html'), 'utf8'), 'ordinary failed HTML A')
   t.diagnostic(JSON.stringify({kind:'Q41-benign-failed-gallery-replay',status:result.status,scratchRemoved:true}))
+})
+
+if (process.argv.includes('--gallery-output-conformance')) test('Q41 real worker step refusal retains its diagnosis and uncollected scratch', async t => {
+  const {runPhase4Step} = await import('../phase4-step-runner.mjs')
+  const {worker} = await consumerScratchWorker(t, {'fixture-gallery.mjs': `import{writeFileSync}from'node:fs';
+writeFileSync('/workspace/gallery/tests/test-results/results.json','ordinary report A');
+writeFileSync('/workspace/gallery/tests/playwright-report/index.html','ordinary HTML A');`})
+  const result = worker.execute({id: 'gallery-gate', executable: process.execPath, args: ['fixture-gallery.mjs']})
+  assert.equal(result.status, 0, result.stderr); assert.equal(result.completed, true); assert.equal(result.error, undefined)
+  const scratch = dirname(result.outputRoot), results = []
+  // The worker is confirmed stopped; fixture teardown may remove what production close must retain.
+  t.after(() => rmSync(scratch, {recursive: true, force: true}))
+  assert.throws(() => runPhase4Step({id: 'gallery-gate', results, executable: 'unused', args: [],
+    execute: () => ({result, outcome: {status: 1, failure: 'ordinary gallery result refused'}})}), /gallery-gate failed/)
+  put(result.outputRoot, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  const deferred = worker.exportReports(fixture(t))
+  assert.equal(deferred.reportExport.status, 'deferred')
+  assert.match(results[0].failureOutput, /ordinary gallery result refused/)
+  assert.equal(worker.receipt().completed, false)
+  assert.equal(worker.close().removed, false); assert.equal(existsSync(scratch), true)
+  assert.equal(readFileSync(resolve(result.outputRoot, 'tree/gallery/tests/test-results/results.json'), 'utf8'), 'ordinary report B')
+  t.diagnostic(JSON.stringify({kind: 'Q41-benign-real-step-refusal', scratchRetainedBeforeFixtureTeardown: true,
+    workerExit: 0, evaluatedExit: result.status, primary: 'ordinary gallery result refused'}))
 })

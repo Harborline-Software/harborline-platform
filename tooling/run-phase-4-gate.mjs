@@ -516,7 +516,7 @@ async function launchGate(inputAttempt) {
       ...(executionBoundary ? {executionBoundary: executionBoundary.receipt()} : {}),
     }
     assertPhase4SubjectUnchanged(root, actualSubject)
-    executionBoundary?.exportReports(failureEvidenceDirectory)
+    executionBoundary?.exportReports(failureEvidenceDirectory, {passed})
     recordPhase4Gate(resolve(root, 'docs/evidence/phase-4/gate.json'), report, {headless})
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`)
     process.exitCode = passed ? 0 : 1

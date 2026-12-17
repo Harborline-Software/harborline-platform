@@ -961,7 +961,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     ? env.HARBORLINE_API_REVISION ?? git(env.HARBORLINE_API_REPO, 'rev-parse', 'HEAD') : undefined
   const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = createPhase4WorkerScratch({repositoryRoot, sourceRoot, env})
-  let state, model, sharedSchedule, nugetSetup, setupLog, setupReport, galleryReports, failed = false
+  let state, model, sharedSchedule, nugetSetup, setupLog, setupReport, galleryReports, reportExportFailure, failed = false
   try {
     const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})
     const files = phase4InputFiles(repositoryRoot, inventory)
@@ -1164,6 +1164,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
           }
         }
         if (id === 'gallery-gate' && !mergingGallery && result.completed === true) {
+          galleryReports.result = result
           galleryReports.seals = galleryReportSeals(directory)
           galleryReports.completed = true
         }
@@ -1217,30 +1218,56 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       },
       receipt: () => ({schemaVersion: 1, completed: !failed && nugetSetup?.completed === true,
         testedTree: inventory.testedTree, ...provenance, steps, nugetSetup}),
-      exportReports: directory => {
-        let playwright
+      exportReports: (directory, {passed} = {}) => {
+        if (reportExportFailure?.fatal) throw reportExportFailure.error
+        const preserveFailure = passed === false || (passed === undefined
+          && (failed || galleryReports?.result && galleryReports.result.status !== 0))
+        const exportFailure = error => {
+          failed = true
+          if (!preserveFailure) {
+            reportExportFailure = {error, fatal: true}
+            throw error
+          }
+          reportExportFailure ??= {error, fatal: false}
+          process.stderr.write(`phase-4 report export failed; scratch retained: ${error.message}\n`)
+          return {status: 'deferred', message: error.message}
+        }
+        let playwright, reportExport
         if (galleryReports) {
-          if (!galleryReports.completed) throw new Error('gallery completion and report seals are unconfirmed; retain scratch')
-          mkdirSync(directory, {recursive: true})
-          playwright = collectPhase4GalleryReports({...galleryReports,
-            destination: resolve(directory, 'playwright-' + basename(scratch))})
-          galleryReports.collected = true
+          try {
+            if (!galleryReports.completed) throw new Error('gallery completion and report seals are unconfirmed; retain scratch')
+            mkdirSync(directory, {recursive: true})
+            playwright = collectPhase4GalleryReports({...galleryReports,
+              destination: resolve(directory, 'playwright-' + basename(scratch))})
+            galleryReports.collected = true
+          } catch (error) {
+            reportExport = exportFailure(error)
+          }
         }
-        if (setupLog !== undefined) {
-          mkdirSync(directory, {recursive: true})
-          writeFileSync(resolve(directory, 'nuget-setup.log'), setupLog)
-          if (setupReport) writeFileSync(resolve(directory, 'nuget-setup-dependencies.json'), setupReport)
+        try {
+          if (setupLog !== undefined) {
+            mkdirSync(directory, {recursive: true})
+            writeFileSync(resolve(directory, 'nuget-setup.log'), setupLog)
+            if (setupReport) writeFileSync(resolve(directory, 'nuget-setup-dependencies.json'), setupReport)
+          }
+          if (sharedSchedule) {
+            mkdirSync(directory, {recursive: true})
+            writeFileSync(resolve(directory, 'ui-shared-schedule.json'), sharedSchedule)
+          }
+        } catch (error) {
+          const diagnostic = exportFailure(error)
+          if (reportExport) reportExport.diagnosticExportError = diagnostic.message
+          else reportExport = diagnostic
         }
-        if (sharedSchedule) {
-          mkdirSync(directory, {recursive: true})
-          writeFileSync(resolve(directory, 'ui-shared-schedule.json'), sharedSchedule)
-        }
-        return {playwright}
+        return {playwright, ...(reportExport ? {reportExport} : {})}
       },
       close: () => {
+        // finally also runs for subject/collection failures; deferral must not replace that diagnosis.
+        if (reportExportFailure) return {removed: false, reason: 'report export failed; scratch retained'}
         if (galleryReports && !galleryReports.collected)
-          throw new Error('gallery report collection is required before scratch cleanup')
+          return {removed: false, reason: 'gallery report collection is required before scratch cleanup'}
         rmSync(scratch, {recursive: true, force: true})
+        return {removed: true}
       }}
   } catch (error) {
     rmSync(scratch, {recursive: true, force: true})
