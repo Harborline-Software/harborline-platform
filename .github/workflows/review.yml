@@ -11,11 +11,10 @@
 #
 # Agents push as the owner, so GitHub cannot count an agent's approval. This check is the second key instead.
 #
-# The workflow runs on pull_request_target, so GitHub takes this file from the base branch, not from the PR: a PR cannot
+# The workflow runs on pull_request_target, so GitHub takes this file from the default branch, not from the PR: a PR cannot
 # change its own reviewer, prompt or verdict rule. The checkout is the base branch too, so AGENTS.md and CLAUDE.md are
 # the merged rules. The PR's commits are fetched into the clone as data for git diff, git log and git show, and nothing
-# from them is run. workflow_dispatch reviews one PR on demand from any branch's copy of this file, which is how a
-# change to this file is tried before it merges.
+# from them is run. Existing dispatch reviews remain outside the accepted verdict proof; retargeting needs a fresh native PR review.
 #
 # The reviewer signs in with the org secret CLAUDE_CODE_OAUTH_TOKEN, a token from the owner's Claude subscription
 # (made once with `claude setup-token`), so reviews count against that subscription and need no paid API key.
@@ -60,10 +59,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
           ENFORCE: ${{ vars.REVIEW_ENFORCE }}
+          SOURCE_REF: ${{ github.workflow_ref }}
+          SOURCE_SHA: ${{ github.workflow_sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           reason=''
           if [ "$EVENT" != merge_group ]; then
-            # Read the PR from the API on every event, so a dispatch is judged exactly like a PR event.
+            # Bind this native event to the still-current PR diff before review starts.
             pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR") || { echo "::error::cannot read pull request $PR"; exit 1; }
             DRAFT=$(jq -r .draft <<<"$pr"); HEAD_REPO=$(jq -r .head.repo.full_name <<<"$pr")
             AUTHOR=$(jq -r .user.login <<<"$pr"); HEAD_SHA=$(jq -r .head.sha <<<"$pr")
@@ -74,7 +78,15 @@ jobs:
             echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
             echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
           fi
-          if [ "$EVENT" = merge_group ]; then reason='the queued commit was reviewed on its PR head'
+          if [ "$EVENT" = pull_request_target ]; then
+            if [ "$SOURCE_REF" != "$GITHUB_REPOSITORY/.github/workflows/review.yml@refs/heads/$DEFAULT_BRANCH" ] || ! [[ $SOURCE_SHA =~ ^[0-9a-f]{40}$ ]]; then
+              echo '::error::review source is not the authenticated default workflow'; exit 1
+            fi
+            if [ "$HEAD_SHA" != "$EVENT_HEAD" ] || [ "$BASE_SHA" != "$EVENT_BASE" ]; then
+              echo '::error::PR head or exact base moved from this review event'; exit 1
+            fi
+          fi
+          if [ "$EVENT" = merge_group ]; then reason='the queue carries the current PR result and cannot mint a fresh verdict'
           elif [ "$DRAFT" = true ] && [ "$EVENT" != workflow_dispatch ]; then reason='draft PRs are reviewed once they are ready'
           elif [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then reason='fork code is not reviewed with secrets'
           elif [ "$AUTHOR" = 'dependabot[bot]' ]; then reason='Dependabot updates go through dependabot-automerge and the gate'
@@ -270,6 +282,7 @@ jobs:
           PR: ${{ steps.scope.outputs.pr }}
           HEAD_SHA: ${{ steps.scope.outputs.head_sha }}
           BASE_REF: ${{ steps.scope.outputs.base_ref }}
+          BASE_SHA: ${{ steps.scope.outputs.base_sha }}
           verdict: ${{ steps.verdict.outputs.verdict }}
           st: ${{ steps.verdict.outputs.st }}
           desc: ${{ steps.verdict.outputs.desc }}
@@ -277,6 +290,15 @@ jobs:
           held_before: ${{ steps.verdict.outputs.held_before }}
         run: |
           set -uo pipefail
+          same_base() {
+            local now
+            now=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR") &&
+              jq -e --arg head "$HEAD_SHA" --arg ref "$BASE_REF" --arg sha "$BASE_SHA" \
+                '.head.sha == $head and .base.ref == $ref and .base.sha == $sha' <<<"$now" >/dev/null && return 0
+            echo "::error::PR head or exact base changed or could not be read"
+            return 1
+          }
+          same_base || exit 1
           recorded=true
           if [ "$st" = keep ]; then
             echo "Leaving the earlier claude-review status on $HEAD_SHA as it is ($verdict this run)"
@@ -325,15 +347,7 @@ jobs:
             echo "::error::review verdict ESCALATE, and review-gate was not reset and started on $HEAD_SHA to read it"
             exit 1
           elif [ "$mode" = enforced ] && [ "$verdict" = ESCALATE ]; then
-            # The rules read below must still be those of the base the verdict was given against (CodeRabbit on api
-            # 497). The base is read again before the lookup and after the wait; a retarget after that dispatches a
-            # new review (review-retarget.yml), whose verdict replaces this one's claude-review status.
-            same_base() {
-              local now
-              now=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref) && [ "$now" = "$BASE_REF" ] && return 0
-              echo "::error::review verdict ESCALATE, and the PR's base can't be read or is no longer $BASE_REF, the branch it was reviewed against"
-              return 1
-            }
+            # Keep the exact PR diff current before the lookup and after the wait; a retarget needs a fresh native review.
             same_base || exit 1
             # The name is encoded, keeping its slashes, so a branch like x#y or x%y is read as itself, not as x.
             base_path=$(jq -rn --arg b "$BASE_REF" '$b | @uri | gsub("%2F"; "/")')

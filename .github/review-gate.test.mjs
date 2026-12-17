@@ -127,7 +127,7 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
       const verdict = /^Claude review: (PASS|BLOCK|ESCALATE|HELD)/.exec(s.description ?? '')?.[1] ?? 'NONE'
       const branch = /, base (.*)\)$/.exec(s.description ?? '')?.[1] ?? base
       const sha = branch === base ? 'b1' : 'b2'
-      const record = native === undefined ? nativeReview(id, verdict, sha) : native
+      const record = native === undefined ? nativeReview(id, verdict, sha) : typeof native === 'function' ? native(id) : native
       if (record?.run) writeFileSync(join(fix, `run-${id}.json`), JSON.stringify(record.run))
       if (record?.jobs) writeFileSync(join(fix, `jobs-${id}.json`), JSON.stringify(record.jobs))
     }
@@ -284,6 +284,12 @@ test('provenance: a merge-group ref without default-branch source proof refuses'
   n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=merge_group'
   refused(provenanceCase(n))
 })
+test('Q42: merge_group cannot mint a fresh verdict even with a matching default source and native marker', () => {
+  const n = nativeReview(); n.run.event = 'merge_group'; n.run.head_branch = 'main'
+  n.run.head_sha = 'd4ac9553798bd202f8847a8e1ba8033beada9c6b'
+  n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=merge_group'
+  refused(provenanceCase(n))
+})
 test('provenance: missing source revision, wrong run identity and foreign job records refuse', () => {
   for (const mutate of [n => n.jobs.jobs[0].steps[0].name = 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=missing event=pull_request_target', n => n.run.id = 2,
     n => n.jobs.jobs[0].run_id = 2]) {
@@ -358,16 +364,90 @@ test('producer: source identity uses native workflow context before the verdict,
   assert.ok(workflow.indexOf(source) < workflow.indexOf('- name: claude-review pr='))
   assert.match(workflow, /steps\.workflow_source\.outcome == 'success'/)
 })
-test('evidence workflows: only pull_request triggers test the exact CI head, not an eventual merge', () => {
+test('Q43: evidence workflows retain PR tests and add only main checks_requested queue tests', () => {
   for (const file of ['review-gate-tests.yml', 'review-gate-test.yml']) {
     const workflow = readFileSync(new URL('./workflows/' + file, import.meta.url), 'utf8')
     assert.match(workflow, /^on:\n  pull_request:\n/m)
-    assert.doesNotMatch(workflow, /^  (?:push|workflow_dispatch|workflow_run|merge_group):/m)
-    assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/)
-    assert.match(workflow, /test "\$\(git rev-parse HEAD\)" = "\$\{\{ github\.event\.pull_request\.head\.sha \}\}"/)
-    assert.match(workflow, /tested_commit: \$sha, pr_head: \$head, run_url: \$run/)
+    assert.doesNotMatch(workflow, /^  (?:push|workflow_dispatch|workflow_run):/m)
+    assert.match(workflow, /^  merge_group:\n    types: \[checks_requested\]\n    branches: \[main\]/m)
+    assert.match(workflow, /github\.event\.merge_group\.head_sha/)
+    assert.match(workflow, /github\.event\.pull_request\.head\.sha/)
+    assert.match(workflow, /test "\$\(git rev-parse HEAD\)" = "\$expected"/)
+    assert.match(workflow, /queue-only/)
   }
 })
+
+function workflowRun(file, name) {
+  const text = readFileSync(new URL('./workflows/' + file, import.meta.url), 'utf8')
+  const step = text.split('      - name: ' + name + '\n')[1]?.split('\n      - ')[0]
+  const script = step?.split('        run: |\n')[1]
+  assert.ok(script, 'missing executable workflow step: ' + name)
+  return script.replace(/^          /gm, '')
+}
+
+test('Q42: the native PR-target review binds exact source and event pair while the queue skips review', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-scope-'))
+  try {
+    const bin = join(dir, 'bin'); mkdirSync(bin)
+    writeFileSync(join(dir, 'pr.json'), JSON.stringify({draft: false, user: {login: 'owner'},
+      head: {sha: 'h1', repo: {full_name: 'o/r'}}, base: {ref: 'main', sha: 'b1'}}))
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\ncat "$FIX/pr.json"\n'); chmodSync(join(bin, 'gh'), 0o755)
+    const script = workflowRun('review.yml', 'Decide whether this event gets a review')
+    for (const [id, override, status, starts] of [
+      ['native', {}, 0, true], ['queue', {EVENT: 'merge_group'}, 0, false],
+      ['source', {SOURCE_REF: 'o/r/.github/workflows/review.yml@refs/heads/other'}, 1, false],
+      ['head', {EVENT_HEAD: 'h2'}, 1, false], ['base', {EVENT_BASE: 'b2'}, 1, false],
+    ]) {
+      const output = join(dir, id + '.output')
+      const run = spawnSync('bash', ['-e', '-c', script], {encoding: 'utf8', env: {...process.env,
+        PATH: bin + delimiter + process.env.PATH, FIX: dir, EVENT: 'pull_request_target', PR: '1', HAS_TOKEN: 'true', ENFORCE: 'true',
+        GITHUB_REPOSITORY: 'o/r', SOURCE_REF: 'o/r/.github/workflows/review.yml@refs/heads/main', SOURCE_SHA: '1'.repeat(40),
+        DEFAULT_BRANCH: 'main', EVENT_HEAD: 'h1', EVENT_BASE: 'b1', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(dir, 'summary'), ...override}})
+      assert.equal(run.status, status, id + run.stderr)
+      const value = (() => {try {return readFileSync(output, 'utf8')} catch {return ''}})()
+      assert.equal(/^run=true$/m.test(value), starts, id)
+    }
+  } finally {rmSync(dir, {recursive: true, force: true})}
+})
+
+for (const file of ['review-gate-test.yml', 'review-gate-tests.yml']) {
+  for (const event of ['pull_request', 'merge_group']) test(`Q43: ${file} binds ${event} JUnit to its own SHA and attempt`, () => {
+    const dir = mkdtempSync(join(tmpdir(), 'review-event-'))
+    try {
+      const git = args => spawnSync('git', args, {cwd: dir, encoding: 'utf8'})
+      assert.equal(git(['init', '-b', 'main']).status, 0)
+      writeFileSync(join(dir, 'ordinary.txt'), 'ordinary evidence A'); assert.equal(git(['add', '.']).status, 0)
+      assert.equal(git(['-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'ordinary evidence']).status, 0)
+      const sha = git(['rev-parse', 'HEAD']).stdout.trim(), base = '2'.repeat(40)
+      const env = {...process.env, TEST_EVENT: event, PR_HEAD: event === 'pull_request' ? sha : '', PR_BASE: event === 'pull_request' ? base : '',
+        QUEUE_HEAD: event === 'merge_group' ? sha : '', QUEUE_BASE: event === 'merge_group' ? base : '',
+        GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '401', GITHUB_RUN_ATTEMPT: '2'}
+      const script = workflowRun(file, 'Record the exact tested revision')
+      const run = overrides => spawnSync('bash', ['-e', '-c', script], {cwd: dir, encoding: 'utf8', env: {...env, ...overrides}})
+      const initial = run({}); assert.equal(initial.status, 0, initial.stderr)
+      const revision = JSON.parse(readFileSync(join(dir, 'review-gate-results/revision.json')))
+      assert.equal(revision.tested_commit, sha); assert.equal(revision.event, event)
+      assert.equal(revision.scope, event === 'merge_group' ? 'queue-only' : 'pr-head')
+      assert.equal(revision.pr_head, event === 'pull_request' ? sha : null)
+      assert.equal(revision.pr_base, event === 'pull_request' ? base : null)
+      assert.equal(revision.queue_head, event === 'merge_group' ? sha : null)
+      assert.equal(revision.queue_base, event === 'merge_group' ? base : null)
+      assert.equal(revision.run_id, '401'); assert.equal(revision.attempt, '2')
+      writeFileSync(join(dir, 'review-gate-results/fixed.xml'), '<testsuite tests="1" failures="1"><testcase name="ordinary"><failure message="ordinary failure"/></testcase></testsuite>')
+      const label = spawnSync('bash', ['-e', '-c', workflowRun(file, 'Label JUnit receipts with their tested event and revision')], {cwd: dir, encoding: 'utf8'})
+      assert.equal(label.status, 0, label.stderr)
+      const xml = readFileSync(join(dir, 'review-gate-results/fixed.xml'), 'utf8')
+      assert.match(xml, /tests="1" failures="1"/); assert.match(xml, /<failure message="ordinary failure"/)
+      assert.ok(xml.includes(`name="harborline.event" value="${event}"`))
+      assert.ok(xml.includes(`name="harborline.tested_commit" value="${sha}"`))
+      assert.ok(xml.includes('name="harborline.attempt" value="2"'))
+      assert.ok(xml.includes('name="harborline.run_id" value="401"'))
+      assert.notEqual(run(event === 'merge_group' ? {QUEUE_HEAD: '3'.repeat(40)} : {PR_HEAD: '3'.repeat(40)}).status, 0)
+      assert.notEqual(run({TEST_EVENT: 'workflow_dispatch'}).status, 0)
+      if (event === 'merge_group') assert.notEqual(run({QUEUE_HEAD: '', PR_HEAD: sha, PR_BASE: base}).status, 0)
+    } finally {rmSync(dir, {recursive: true, force: true})}
+  })
+}
 
 // ADR-0159: a Claude BLOCK holds the PR; an ESCALATE makes it risky, so it passes once Codex's security review is clean
 // and one reviewer passed it.
@@ -479,6 +559,15 @@ test('a Claude ESCALATE over an earlier BLOCK or HELD on the same head still blo
     assert.equal(g.state, 'success', `${name}: ${g.out}`)
     assert.equal(g.desc, 'Passed by Codex; Claude escalated, Codex security review clean', name)
   }
+})
+
+test('Q42: a base tip move cannot release a previous BLOCK under ESCALATE', () => {
+  const status = [...claudeAt(3, 'ESCALATE'), ...claudeAt(2, 'PASS'), ...claudeAt(1, 'BLOCK')]
+  const g = runGate({files: ['src/App.cs'], baseSha: 'b2', status,
+    comments: codexState({code: 'clean', security: 'clean'}),
+    native: id => nativeReview(id, id === 3 ? 'ESCALATE' : id === 2 ? 'PASS' : 'BLOCK', id === 3 ? 'b2' : 'b1')})
+  assert.equal(g.state, 'failure', g.out)
+  assert.match(g.desc, /earlier Claude verdict.*BLOCK/)
 })
 
 // Fable on platform #492: a PASS given to another PR with the same head, for another base, lands on top of this PR's

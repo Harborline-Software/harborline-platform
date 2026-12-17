@@ -95,8 +95,10 @@ case "$*" in
     jq -n --argjson c "$c" '[{type: "pull_request", parameters: {}},
       {type: "required_status_checks", parameters: {required_status_checks: ($c | map({context: .}))}}]' \
       | jq -r "$filter" ;;
-  *"/pulls/1 "*)
-    echo BASE >>"$LOG"; b=$(nth "$BASES" BASE); [ "$b" = FAIL ] && exit 1; echo "$b" ;;
+  *"/pulls/1"*)
+    echo BASE >>"$LOG"; b=$(nth "$BASES" BASE); [ "$b" = FAIL ] && exit 1
+    jq -n --arg b "${b%%|*}" --arg sha "${b#*|}" --arg head abc \
+      '{head:{sha:$head},base:{ref:$b,sha:(if $sha==$b then "b1" else $sha end)}}' | jq -r "${filter:-.}" ;;
   *"/commits/abc/statuses"*'"claude-review"'*)
     grep -qx FAIL "$PRIOR" && exit 1
     { grep . "$PRIOR" || true; } | listing claude-review review-gate 3 | jq -r "$filter" ;;
@@ -131,7 +133,7 @@ run() {
   tr '~' '\n' <<<"$gate" >"$dir/gate"; tr '~' '\n' <<<"$bases" >"$dir/bases"; tr '~' '\n' <<<"$prior" >"$dir/prior"
   : >"$dir/log"
   OUT=$(env PATH="$work/bin:$PATH" GH_TOKEN=x GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com \
-          GITHUB_RUN_ID=9 STEP_DIR="$work" GITHUB_OUTPUT="$dir/outputs" GITHUB_STEP_SUMMARY="$dir/summary" PR=1 HEAD_SHA=abc BASE_REF=main \
+          GITHUB_RUN_ID=9 STEP_DIR="$work" GITHUB_OUTPUT="$dir/outputs" GITHUB_STEP_SUMMARY="$dir/summary" PR=1 HEAD_SHA=abc BASE_REF=main BASE_SHA=b1 \
           EXECUTION_FILE="$exec_file" ENFORCE=true POST=ok RESET=ok DISPATCH=ok COMMENT=ok RULES=has "$@" \
           LOG="$dir/log" GATE="$dir/gate" BASES="$dir/bases" PRIOR="$dir/prior" \
           bash --noprofile --norc -e "$work/step.sh" 2>&1) || status=$?
@@ -153,8 +155,9 @@ grep -qx 'native_verdict=PASS' "$LAST_OUTPUT" || { echo 'FAIL native PASS bindin
 expect 'shadow PASS posts success' '^POST claude-review success Claude review: PASS (shadow, base main)$'
 expect 'every run resets review-gate' '^POST review-gate pending '
 expect 'every run starts review-gate' '^DISPATCH$'
-[ "$(cut -d' ' -f1-2 "$LAST_LOG" | tr '\n' ,)" = 'POST claude-review,POST review-gate,DISPATCH,' ] \
-  || { echo 'FAIL order: claude-review, then review-gate, then the start'; failures=$((failures + 1)); }
+finish_case; case_name='Q42 current pair is checked before unchanged verdict reset and start ordering'; case_failures=$failures
+[ "$(cut -d' ' -f1-2 "$LAST_LOG" | tr '\n' ,)" = 'BASE,POST claude-review,POST review-gate,DISPATCH,' ] \
+  || { echo 'FAIL order: exact pair, claude-review, review-gate, then the start'; failures=$((failures + 1)); }
 run 'shadow BLOCK passes the job' pass BLOCK ENFORCE=
 expect 'BLOCK posts failure' '^POST claude-review failure Claude review: BLOCK (shadow, base main)$'
 run 'shadow ESCALATE passes the job' pass ESCALATE ENFORCE=
@@ -236,9 +239,12 @@ run 'ESCALATE not recorded' fail ESCALATE POST=fail
 # A retarget doesn't start this workflow, so the base is read again before the rules and after the wait.
 run 'base changed before the rules lookup' fail ESCALATE BASES=release/x
 [ "$(polls)" = 0 ] || { echo 'FAIL waited on a changed base'; failures=$((failures + 1)); }
-run 'base changed during the wait' fail ESCALATE BASES='main~release/x'
+run 'base changed during the wait' fail ESCALATE BASES='main~main~release/x'
 [ "$(polls)" -ge 1 ] || { echo 'FAIL the base was not read again after the wait'; failures=$((failures + 1)); }
 run 'base cannot be read' fail ESCALATE BASES=FAIL
+run 'Q42 same-branch base tip move before posting refuses a fresh verdict' fail ESCALATE BASES='main|b2'
+refute 'Q42 moved base posts no Claude verdict' '^POST claude-review'
+run 'Q42 same-branch base tip move during escalation wait refuses' fail ESCALATE BASES='main|b1~main|b1~main|b2'
 
 # The rules are looked up for the base by name, encoded but keeping its slashes, so x#y is read as itself.
 run 'rules of a base named with # and /' pass ESCALATE BASE_REF='rel/x#y' BASES='rel/x#y'

@@ -76,16 +76,14 @@ native_claude_base() {
     --arg default "$default" --argjson workflow "$review_workflow" '
     .id == ($id | tonumber) and .workflow_id == $workflow.id and $workflow.id != null and
     $workflow.path == ".github/workflows/review.yml" and .path == $workflow.path and
-    (.event == "pull_request_target" or .event == "merge_group") and
-    (.event != "pull_request_target" or .head_sha == $head) and
-    (.event != "merge_group" or .head_branch == $default) and
+    .event == "pull_request_target" and .head_sha == $head and
     .repository.full_name == $repo and .head_repository.full_name == $repo and
     .repository.id != null and (.repository.id as $rid | any(.pull_requests[]?;
       .number == ($pr | tonumber) and .head.sha == $head and
       .base.repo.id == $rid))' <<<"$run" >/dev/null || return 1
   jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --paginate --jq '.jobs[] | @base64') || return 1
   # No attempt/freshness policy here: the separate replay slice owns that. Authenticated holds keep their history.
-  jq -Rrse --arg id "$id" --arg event "$event" --arg sourceHead "$(jq -r .head_sha <<<"$run")" \
+  jq -Rrse --arg id "$id" \
     --arg sourcePrefix "review-source ref=$REPO/.github/workflows/review.yml@refs/heads/$default sha=" \
     --arg sourceSuffix " event=$event" --arg prefix "claude-review pr=$PR head=$HEAD base=" --arg suffix " verdict=$verdict" '
     [split("\n")[] | select(length > 0) | @base64d | fromjson |
@@ -93,7 +91,7 @@ native_claude_base() {
       [.steps[]? | select(.status == "completed" and .conclusion == "success") | .name |
         select(startswith($sourcePrefix) and endswith($sourceSuffix)) |
         ltrimstr($sourcePrefix) | rtrimstr($sourceSuffix) | select(test("^[0-9a-f]{40}$"))] | unique as $sources |
-      select(($sources | length) == 1 and ($event != "merge_group" or $sources[0] == $sourceHead)) |
+      select(($sources | length) == 1) |
       $job.steps[]? |
       select(.status == "completed" and .conclusion == "success") | .name |
       select(startswith($prefix) and endswith($suffix)) | ltrimstr($prefix) | rtrimstr($suffix) |
