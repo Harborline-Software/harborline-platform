@@ -8,7 +8,7 @@
 # patch or minor update that only Dependabot wrote, needs no review, as long as it touches nothing risky. A blocker
 # from a reviewer that ran still blocks.
 #
-# Usage: review-gate.sh <pr-number>. Needs GH_TOKEN with statuses:write and pull-requests:read, and
+# Usage: review-gate.sh <pr-number>. Needs GH_TOKEN with statuses:write, pull-requests:read and actions:read, and
 # GITHUB_REPOSITORY. DRY_RUN=1 prints the status instead of setting it. NO_GRAPHQL=1 skips the thread check.
 set -euo pipefail
 
@@ -47,6 +47,17 @@ BASE_REF=$(jq -r .base.ref <<<"$pr")
 BASE_SHA=$(jq -r .base.sha <<<"$pr")
 OWNER=${REPO%%/*}; NAME=${REPO#*/}
 
+# pulls.base.sha can lag the branch tip; it is not an independent freshness observation.
+base_ref_path=$(jq -rn --arg ref "$BASE_REF" '$ref | @uri | gsub("%2F"; "/")')
+current_base_tip() {
+  local ref
+  ref=$(gh api "repos/$REPO/git/ref/heads/$base_ref_path") || return 1
+  jq -er '.object.sha | select(type == "string" and length > 0)' <<<"$ref"
+}
+base_tip=$(current_base_tip) || base_tip=''
+base_is_current=false
+if [ -n "$BASE_SHA" ] && [ "$base_tip" = "$BASE_SHA" ]; then base_is_current=true; fi
+
 passes=(); blockers=(); stale=()
 
 # A pass given before the PR's base last changed reviewed another diff, so it doesn't count. Blockers still do.
@@ -55,17 +66,84 @@ rebased_at=$(gh api "repos/$REPO/issues/$PR/events?per_page=100" --paginate \
 rebased_at=$(sort <<<"$rebased_at" | tail -n 1)
 fresh() { [[ -z $rebased_at || $1 > "$rebased_at" ]]; }   # ISO 8601 UTC times sort as text
 
-# Claude review: the review workflow sets the claude-review status on the head it reviewed.
-# success = PASS; failure = BLOCK or ESCALATE; error or missing = it did not run.
-# Statuses come newest first, so the first entry per context is the one standing on the head. Each entry names who
-# set it: only the review workflow (github-actions[bot]) can give a Claude verdict, so one set by anyone else blocks.
-# A line break in a description would start a line of its own here, which could pass for a status from the workflow,
-# so each one becomes a space (Claude review on api 497).
-history=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate --jq '.[]
-  | select(.context == "claude-review" or .context == "review-gate")
-  | "\(.context)|\(.state)|\(.updated_at)|\(.creator.login // "")|\(.id)|\(.description // "" | gsub("[\r\n]"; " "))"')
-statuses=$(awk -F'|' '!seen[$1]++' <<<"$history")
-latest=$(cut -d'|' -f1,2,6- <<<"$statuses")
+# Authenticate the workflow and its independently computed native verdict, not the status URL alone.
+# GitHub's 2025-11-07 source contract: pull_request_target always uses the default workflow, not the PR target.
+# REST run.head_sha is the immutable event head; nested pull_requests fields can change. Source is recorded natively below.
+native_claude_base() {
+  local record=$1 url id run jobs verdict expected prefix event default binding bound_pr
+  url=$(jq -r '.target_url // ""' <<<"$record")
+  prefix="${GITHUB_SERVER_URL:-https://github.com}/$REPO/actions/runs/"
+  [[ $url == "$prefix"* ]] || return 1
+  id=${url#"$prefix"}
+  [[ $id =~ ^[1-9][0-9]*$ ]] || return 1
+  jq -e '.creator.login == "github-actions[bot]" and .creator.type == "Bot"' <<<"$record" >/dev/null || return 1
+  verdict=$(jq -r '.description // "" | capture("^Claude review: (?<v>PASS|BLOCK|ESCALATE|HELD) ").v' <<<"$record") || return 1
+  expected=failure; [ "$verdict" = PASS ] && expected=success
+  [ "$(jq -r .state <<<"$record")" = "$expected" ] || return 1
+  run=$(gh api "repos/$REPO/actions/runs/$id") || return 1
+  event=$(jq -r .event <<<"$run")
+  default=$(jq -r .base.repo.default_branch <<<"$pr")
+  jq -e --arg id "$id" --arg repo "$REPO" --arg head "$HEAD" \
+    --arg default "$default" --argjson workflow "$review_workflow" '
+    .id == ($id | tonumber) and .workflow_id == $workflow.id and $workflow.id != null and
+    $workflow.path == ".github/workflows/review.yml" and .path == $workflow.path and
+    .event == "pull_request_target" and .head_sha == $head and
+    .repository.full_name == $repo and .head_repository.full_name == $repo and
+    .repository.id != null' <<<"$run" >/dev/null || return 1
+  jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --paginate --jq '.jobs[] | @base64') || return 1
+  # No attempt/freshness policy here: the separate replay slice owns that. Authenticated holds keep their history.
+  binding=$(jq -cRse --arg id "$id" \
+    --arg sourcePrefix "review-source ref=$REPO/.github/workflows/review.yml@refs/heads/$default sha=" \
+    --arg sourceSuffix " event=$event" --arg headSeparator " head=$HEAD base=" --arg suffix " verdict=$verdict" '
+    [split("\n")[] | select(length > 0) | @base64d | fromjson |
+      select(.run_id == ($id | tonumber)) | . as $job |
+      [.steps[]? | select(.status == "completed" and .conclusion == "success") | .name |
+        select(startswith($sourcePrefix) and endswith($sourceSuffix)) |
+        ltrimstr($sourcePrefix) | rtrimstr($sourceSuffix) | select(test("^[0-9a-f]{40}$"))] | unique as $sources |
+      select(($sources | length) == 1) |
+      $job.steps[]? |
+      select(.status == "completed" and .conclusion == "success") | .name |
+      select(startswith("claude-review pr=") and endswith($suffix)) | ltrimstr("claude-review pr=") | rtrimstr($suffix) |
+      split($headSeparator) | select(length == 2) |
+      select(.[0] | test("^[1-9][0-9]*$")) | select(.[1] | test("^[A-Za-z0-9]+$")) |
+      {pr: .[0], base: .[1]}] | unique | select(length == 1) | .[0]' <<<"$jobs") || return 1
+  bound_pr=$(jq -r .pr <<<"$binding")
+  if [ "$bound_pr" = "$PR" ]; then
+    jq -e --arg pr "$bound_pr" --arg head "$HEAD" '
+      .repository.id as $rid | any(.pull_requests[]?;
+        .number == ($pr | tonumber) and .head.sha == $head and .base.repo.id == $rid)' <<<"$run" >/dev/null || return 1
+    jq -r .base <<<"$binding"
+  else
+    # Q48 excludes only a positively authenticated different-PR PASS, never an ambiguous or adverse verdict.
+    [ "$verdict" = PASS ] || return 1
+    # Its nested head can advance. Historical head proof is the immutable run plus the same-job native binding.
+    jq -e --arg pr "$bound_pr" '
+      .repository.id as $rid | [.pull_requests[]? | select(.number == ($pr | tonumber))] as $association |
+      ($association | length) == 1 and $association[0].base.repo.id == $rid' <<<"$run" >/dev/null || return 1
+    echo other-pr-pass
+  fi
+}
+# Keep descriptions on one line and outside the native proof fields. A failed proof cannot clear a prior hold.
+records=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate --jq '.[]
+  | select(.context == "claude-review" or .context == "review-gate") | @base64')
+review_workflow='{}'
+if jq -Rse '[split("\n")[] | select(length > 0) | @base64d | fromjson] |
+     any(.[]; .context == "claude-review")' <<<"$records" >/dev/null; then
+  review_workflow=$(gh api "repos/$REPO/actions/workflows/review.yml") || review_workflow='{}'
+fi
+history=$(while IFS= read -r encoded; do
+  [ -n "$encoded" ] || continue
+  record=$(jq -rn --arg r "$encoded" '$r | @base64d | fromjson')
+  proof=none
+  if jq -e '.context == "claude-review" and (.state == "success" or
+       ((.description // "") | test("^Claude review: (PASS|BLOCK|ESCALATE|HELD) ")))' <<<"$record" >/dev/null; then
+    proof=$(native_claude_base "$record") || proof=untrusted
+  fi
+  jq -r --arg proof "$proof" '
+    "\(.context)|\(.state)|\(.updated_at)|\(.creator.login // "")|\(.id)|\($proof)|\(.description // "" | gsub("[\r\n]"; " "))"' <<<"$record"
+done <<<"$records")
+statuses=$(awk -F'|' '$6 != "other-pr-pass" && !seen[$1]++' <<<"$history")
+latest=$(cut -d'|' -f1,2,7- <<<"$statuses")
 # Which of the two statuses this run read, by id, so it can tell before it posts whether another one landed meanwhile.
 standing() {
   local s
@@ -73,22 +151,25 @@ standing() {
     | select(.context == "claude-review" or .context == "review-gate") | "\(.context)|\(.id)"') || return 1
   awk -F'|' '!seen[$1]++' <<<"$s" | sort
 }
-seen=$(cut -d'|' -f1,5 <<<"$statuses" | sort)
+# Publication races still track the actual standing status, including excluded different-PR evidence.
+seen=$(awk -F'|' '!seen[$1]++ {print $1 "|" $5}' <<<"$history" | sort)
 claude_at=$(awk -F'|' '$1 == "claude-review" { print $3; exit }' <<<"$statuses")
 claude_by=$(awk -F'|' '$1 == "claude-review" { print $4; exit }' <<<"$statuses")
+claude_base=$(awk -F'|' '$1 == "claude-review" { print $6; exit }' <<<"$statuses")
 claude=$( { grep '^claude-review|' <<<"$latest" || true; } | head -n 1 | cut -d'|' -f2-)
 claude=${claude:-none|}
 claude_state=${claude%%|*}; claude_desc=${claude#*|}
 # The verdict is the word right after "Claude review: ", read by position: the description also carries the PR's base
 # branch, and a branch named, say, release/ESCALATE-fix must not turn a BLOCK into an ESCALATE.
 claude_verdict=$(sed -nE 's/^Claude review: (PASS|BLOCK|ESCALATE) \(.*/\1/p' <<<"$claude_desc")
-if [ "$claude_state" != none ] && [ "$claude_by" != 'github-actions[bot]' ]; then
-  blockers+=("claude-review was not set by the review workflow"); claude_state=forged
+provenance_refused=false
+if [ "$claude_state" != none ] && { [ "$claude_by" != 'github-actions[bot]' ] || [ "$claude_base" = untrusted ]; }; then
+  blockers+=("claude-review was not set by the review workflow"); claude_state=forged; provenance_refused=true
 fi
 case $claude_state in
   # A pass counts only for the base it reviewed: the review records the PR's base branch in its description, so a
   # review that finished after a retarget, or one given to another PR with the same head, doesn't count here.
-  success) if fresh "$claude_at" && [[ $claude_desc == *", base $BASE_REF)" ]]; then passes+=("Claude")
+  success) if [ "$claude_base" = "$BASE_SHA" ] && fresh "$claude_at" && [[ $claude_desc == *", base $BASE_REF)" ]]; then passes+=("Claude")
            else stale+=("Claude"); fi ;;
   # A BLOCK holds the PR. An ESCALATE does not block by itself: it makes the PR risky, so it then needs one clean pass
   # from Codex or CodeRabbit and a clean Codex security review (ADR-0159). Any other failure, or one with no verdict
@@ -96,7 +177,7 @@ case $claude_state in
   # An ESCALATE, like a pass, speaks only for the base it reviewed: one given before a retarget blocks until the review
   # of the new base lands (Claude review on api 497).
   failure) if [ "$claude_verdict" != ESCALATE ]; then blockers+=("${claude_desc:-Claude review: not PASS}")
-           elif ! fresh "$claude_at" || [[ $claude_desc != *", base $BASE_REF)" ]]; then
+           elif [ "$claude_base" != "$BASE_SHA" ] || ! fresh "$claude_at" || [[ $claude_desc != *", base $BASE_REF)" ]]; then
              blockers+=("Claude escalated on an earlier base; waiting for a review of the current base"); fi ;;
 esac
 escalated=false; [[ $claude_state == failure && $claude_verdict == ESCALATE ]] && escalated=true
@@ -111,10 +192,26 @@ escalated=false; [[ $claude_state == failure && $claude_verdict == ESCALATE ]] &
 #   beneath it: one from before a retarget, read past here, would otherwise leave an exempt PR needing no review
 #   (Fable on platform 492).
 # Only statuses the review workflow set count, and an error is skipped: a run with no verdict said nothing.
-held=""
-while IFS='|' read -r ctx st at by sid desc; do
+held=""; pair_seen=false; claude_pair_stale=false
+# Q49's exception requires proved PASS-only history, including rows beyond an older clearing PASS.
+only_proven_passes=true
+if awk -F'|' '$1 == "claude-review" && $6 != "other-pr-pass" &&
+    ($2 != "success" || $6 == "none" || $6 == "untrusted") {bad=1} END {exit !bad}' <<<"$history"; then
+  only_proven_passes=false
+fi
+while IFS='|' read -r ctx st at by sid proof desc; do
   [ "$ctx" = claude-review ] && [ "$by" = 'github-actions[bot]' ] || continue
-  current=false; [[ $desc == *", base $BASE_REF)" ]] && fresh "$at" && current=true
+  [ "$proof" != other-pr-pass ] || continue
+  if [ "$proof" = untrusted ]; then
+    $provenance_refused || blockers+=("claude-review was not set by the review workflow")
+    provenance_refused=true; continue
+  fi
+  current=false; [ "$proof" = "$BASE_SHA" ] && [[ $desc == *", base $BASE_REF)" ]] && fresh "$at" && current=true
+  # Q47: only the newest authenticated verdict establishes pair freshness; another review cannot substitute for it.
+  if ! $pair_seen && [ "$proof" != none ] && { [ "$st" = success ] || [ "$st" = failure ]; }; then
+    pair_seen=true
+    $current || claude_pair_stale=true
+  fi
   case $st in
     success) $current && break ;;
     failure) if [[ $desc == "Claude review: ESCALATE ("* ]]; then escalated=true
@@ -366,6 +463,10 @@ fi
 
 if [ ${#blockers[@]} -gt 0 ]; then
   state=failure; desc="Blocked: $(IFS=';'; echo "${blockers[*]}")"
+elif ! $base_is_current; then
+  state=pending; desc="The live base tip changed or could not be verified; waiting for a review of the current pair"
+elif $claude_pair_stale && { $needs_review || $risky || ! $only_proven_passes; }; then
+  state=pending; desc="Waiting for a clean review of the current base (Claude reviewed an earlier one)"
 elif ! $needs_review && ! $risky; then
   state=success; desc="No review needed: $why"
 elif [ ${#passes[@]} -eq 0 ]; then
@@ -396,6 +497,21 @@ emit() {
 # newer: runs of one PR share a group that cancels the older one, but an older run can still post as it is cancelled.
 # This run posts a hold over it, so an older run's pass doesn't stand until the sweep (Claude review on app 98), but
 # never a pass, which could replace a newer run's hold (Codex on platform 492); the sweep settles that case.
+# A status belongs to the PR snapshot that was evaluated, including an advancing tip on the same base branch.
+same_pr_snapshot() {
+  local live_tip
+  jq -e --arg head "$HEAD" --arg base "$BASE_SHA" --arg ref "$BASE_REF" '
+    .state == "open" and .draft == false and .head.sha == $head and .base.sha == $base and .base.ref == $ref' \
+    <<<"$1" >/dev/null || return 1
+  live_tip=$(current_base_tip) || return 1
+  [ "$live_tip" = "$BASE_SHA" ]
+}
+if [ "$state" = success ]; then
+  live_pr=$(gh api "repos/$REPO/pulls/$PR") || live_pr='{}'
+  if ! same_pr_snapshot "$live_pr"; then
+    state=pending; desc="The PR head or base changed or could not be verified; waiting for the next check"
+  fi
+fi
 now=$(standing)
 if [ "$(grep '^claude-review|' <<<"$now" || true)" != "$(grep '^claude-review|' <<<"$seen" || true)" ]; then
   posted=true; echo "review-gate left as it is: the Claude review changed while this run read it"; exit 0
@@ -404,11 +520,23 @@ if [ "$state" = success ] && [ "$(grep "^$CONTEXT|" <<<"$now" || true)" != "$(gr
   posted=true; echo "review-gate left as it is: another gate run set it while this run read the PR"; exit 0
 fi
 # The sweep re-checks every 20 minutes; posting an identical status each time only adds noise.
-if [ "$now" = "$seen" ] && grep -qxF "$CONTEXT|$state|$desc" <<<"$latest"; then
-  posted=true; echo "review-gate unchanged"; emit; exit 0
+status_desc=$desc
+if [ "$state" = success ]; then
+  # GitHub associates the status with the full HEAD endpoint; keep room for ADR-0159's complete sentence.
+  binding="pr=$PR base=$BASE_SHA; "
+  [ "${#binding}" -le 140 ] || { echo 'review-gate pair cannot fit the status evidence' >&2; exit 1; }
+  status_desc="${binding}${desc}"
+  if $escalated && [ "${#status_desc}" -gt 140 ]; then
+    echo 'review-gate escalation cannot fit the status evidence' >&2; exit 1
+  fi
+  status_desc=${status_desc:0:140}
 fi
-gh api -X POST "repos/$REPO/statuses/$HEAD" -f state="$state" -f context="$CONTEXT" \
-  -f description="$desc" -f target_url="$RUN_URL" >/dev/null
+if [ "$now" = "$seen" ] && grep -qxF "$CONTEXT|$state|$status_desc" <<<"$latest"; then
+  echo "review-gate unchanged"
+else
+  gh api -X POST "repos/$REPO/statuses/$HEAD" -f state="$state" -f context="$CONTEXT" \
+  -f description="$status_desc" -f target_url="$RUN_URL" >/dev/null
+fi
 posted=true
 # A new Claude verdict can still land after that check. The review workflow resets review-gate after the verdict, so
 # a reset that lands after this post replaces the pass; if the reset landed first, so did the verdict, and this read
@@ -419,11 +547,18 @@ posted=true
 if [ "$state" = success ]; then
   now=$(standing || echo 'claude-review|unreadable')
   takeback=""
+  live_pr=$(gh api "repos/$REPO/pulls/$PR") || live_pr='{}'
   if [ "$(grep '^claude-review|' <<<"$now" || true)" != "$(grep '^claude-review|' <<<"$seen" || true)" ]; then
     takeback=pending; desc="The Claude review changed while review-gate read it; waiting for the next check"
+  elif ! same_pr_snapshot "$live_pr"; then
+    takeback=pending; desc="The PR head or base changed or could not be verified; waiting for the next check"
+    # Preserve the existing stricter escalation hold when the PR itself becomes unreadable.
+    if $escalated && ! jq -e '.head.sha and .base.sha' <<<"$live_pr" >/dev/null; then
+      takeback=failure; desc="Blocked: Claude escalated after unreadable armed auto-merge; turn it off and queue the PR yourself"
+    fi
   elif $escalated; then
-    armed=$(gh api "repos/$REPO/pulls/$PR" --jq 'if .auto_merge then "\(.auto_merge.enabled_by.type // "")|\(.auto_merge.enabled_by.login // "")"
-                                               else "" end') || armed="|unreadable"
+    armed=$(jq -r 'if .auto_merge then "\(.auto_merge.enabled_by.type // "")|\(.auto_merge.enabled_by.login // "")"
+                   else "" end' <<<"$live_pr") || armed="|unreadable"
     if [ -n "$armed" ] && ! trusted_armer "$armed"; then
       armed_by=${armed#*|}
       takeback=failure; desc="Blocked: Claude escalated after ${armed_by:-an unnamed account} armed auto-merge; turn it off and queue the PR yourself"
