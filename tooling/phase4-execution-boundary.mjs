@@ -318,6 +318,47 @@ export function sealPhase4Output(directory) {
   return {sha256: sha256(JSON.stringify(entries)), entries}
 }
 
+// Only these fixed gallery-owned data roots travel to the controller; dependencies never do.
+function galleryReportSeals(outputRoot) {
+  return Object.fromEntries(['test-results', 'playwright-report'].map(name => {
+    const root = resolve(outputRoot, 'tree/gallery/tests', name)
+    ownedOutputDirectory(outputRoot, root)
+    const seal = sealPhase4Output(root)
+    if (seal.entries.some(entry => entry.type === 'link')) throw new Error('gallery report data must not contain links')
+    return [name, seal]
+  }))
+}
+export function collectPhase4GalleryReports({outputRoot, destination, seals}) {
+  const current = galleryReportSeals(outputRoot)
+  if (JSON.stringify(current) !== JSON.stringify(seals)) throw new Error('completed gallery report data changed')
+  destination = resolve(destination)
+  if (inside(outputRoot, destination) || inside(destination, outputRoot)) throw new Error('gallery collection overlaps worker output')
+  ownedOutputDirectory(dirname(destination), dirname(destination))
+  if (existsSync(destination)) throw new Error('gallery collection destination must be fresh')
+  mkdirSync(destination)
+  const collected = {}
+  for (const name of ['test-results', 'playwright-report']) {
+    const target = resolve(destination, name)
+    cpSync(resolve(outputRoot, 'tree/gallery/tests', name), target, {recursive: true, errorOnExist: true, force: false})
+    collected[name] = sealPhase4Output(target)
+    // Report data must match; a controller umask may remove group-write from copied viewer assets.
+    const data = seal => seal.entries.map(({mode, ...entry}) => entry)
+    if (JSON.stringify(data(collected[name])) !== JSON.stringify(data(current[name])))
+      throw new Error('collected gallery report data differs')
+  }
+  return {directory: destination, seals: collected, sourceSeals: current}
+}
+
+export function assertPhase4QualificationIdentity({expectedPullRequest, repository, eventName, event, head, base}) {
+  const pr = event?.pull_request
+  if (typeof repository !== 'string' || !/^[^/\s]+\/[^/\s]+$/.test(repository)
+    || !Number.isSafeInteger(expectedPullRequest) || expectedPullRequest <= 0 || eventName !== 'pull_request'
+    || event?.number !== expectedPullRequest || pr?.number !== expectedPullRequest || pr.draft !== false
+    || pr.head?.repo?.full_name !== repository || pr.base?.repo?.full_name !== repository
+    || !/^[0-9a-f]{40}$/.test(head ?? '') || !/^[0-9a-f]{40}$/.test(base ?? '')
+    || pr.head.sha !== head || pr.base.sha !== base) throw new Error('unsigned qualification identity mismatch')
+}
+
 // Project and feed declarations are data. Only the pinned SDK imports participate in setup restore.
 const nugetPlanScript = String.raw`
 import pathlib, xml.etree.ElementTree as xml, json, re, hashlib, posixpath, sys, collections
@@ -920,7 +961,7 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
     ? env.HARBORLINE_API_REVISION ?? git(env.HARBORLINE_API_REPO, 'rev-parse', 'HEAD') : undefined
   const selectedEnv = phase4WorkerEnvironment(env)
   const scratch = createPhase4WorkerScratch({repositoryRoot, sourceRoot, env})
-  let state, model, sharedSchedule, nugetSetup, setupLog, setupReport, failed = false
+  let state, model, sharedSchedule, nugetSetup, setupLog, setupReport, galleryReports, reportExportFailure, failed = false
   try {
     const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})
     const files = phase4InputFiles(repositoryRoot, inventory)
@@ -1108,6 +1149,8 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         if (consumerScratch) mkdirSync(consumerScratch)
         const workerEnv = {...baseEnv, ...stepEnvironment,
           ...(consumerScratch ? {HARBORLINE_PACKAGE_CONSUMER_SCRATCH: '/outputs/package-consumer-scratch'} : {})}
+        if (id === 'gallery-gate' && !mergingGallery)
+          galleryReports = {outputRoot: directory, completed: false, collected: false}
         try {
           result = runPhase4Worker({image: provenance.image, inputRoot: view, outputRoot: directory, command,
             mounts, cwd: mapPath(cwd), env: workerEnv, registryRoot: env.HARBORLINE_PHASE4_WORKER_REGISTRY})
@@ -1119,6 +1162,11 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
             ownedOutputDirectory(directory, privateOutput)
             rmSync(privateOutput, {recursive: true})
           }
+        }
+        if (id === 'gallery-gate' && !mergingGallery && result.completed === true) {
+          galleryReports.result = result
+          galleryReports.seals = galleryReportSeals(directory)
+          galleryReports.completed = true
         }
         if (result.status !== 0) { failed = true; return result }
         // Installed dependencies retain empty mount points, never a later test's writable cache.
@@ -1170,18 +1218,57 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
       },
       receipt: () => ({schemaVersion: 1, completed: !failed && nugetSetup?.completed === true,
         testedTree: inventory.testedTree, ...provenance, steps, nugetSetup}),
-      exportReports: directory => {
-        if (setupLog !== undefined) {
-          mkdirSync(directory, {recursive: true})
-          writeFileSync(resolve(directory, 'nuget-setup.log'), setupLog)
-          if (setupReport) writeFileSync(resolve(directory, 'nuget-setup-dependencies.json'), setupReport)
+      exportReports: (directory, {passed} = {}) => {
+        if (reportExportFailure?.fatal) throw reportExportFailure.error
+        const preserveFailure = passed === false || (passed === undefined
+          && (failed || galleryReports?.result && galleryReports.result.status !== 0))
+        const exportFailure = error => {
+          failed = true
+          if (!preserveFailure) {
+            reportExportFailure = {error, fatal: true}
+            throw error
+          }
+          reportExportFailure ??= {error, fatal: false}
+          process.stderr.write(`phase-4 report export failed; scratch retained: ${error.message}\n`)
+          return {status: 'deferred', message: error.message}
         }
-        if (sharedSchedule) {
-          mkdirSync(directory, {recursive: true})
-          writeFileSync(resolve(directory, 'ui-shared-schedule.json'), sharedSchedule)
+        let playwright, reportExport
+        if (galleryReports) {
+          try {
+            if (!galleryReports.completed) throw new Error('gallery completion and report seals are unconfirmed; retain scratch')
+            mkdirSync(directory, {recursive: true})
+            playwright = collectPhase4GalleryReports({...galleryReports,
+              destination: resolve(directory, 'playwright-' + basename(scratch))})
+            galleryReports.collected = true
+          } catch (error) {
+            reportExport = exportFailure(error)
+          }
         }
+        try {
+          if (setupLog !== undefined) {
+            mkdirSync(directory, {recursive: true})
+            writeFileSync(resolve(directory, 'nuget-setup.log'), setupLog)
+            if (setupReport) writeFileSync(resolve(directory, 'nuget-setup-dependencies.json'), setupReport)
+          }
+          if (sharedSchedule) {
+            mkdirSync(directory, {recursive: true})
+            writeFileSync(resolve(directory, 'ui-shared-schedule.json'), sharedSchedule)
+          }
+        } catch (error) {
+          const diagnostic = exportFailure(error)
+          if (reportExport) reportExport.diagnosticExportError = diagnostic.message
+          else reportExport = diagnostic
+        }
+        return {playwright, ...(reportExport ? {reportExport} : {})}
       },
-      close: () => rmSync(scratch, {recursive: true, force: true})}
+      close: () => {
+        // finally also runs for subject/collection failures; deferral must not replace that diagnosis.
+        if (reportExportFailure) return {removed: false, reason: 'report export failed; scratch retained'}
+        if (galleryReports && !galleryReports.collected)
+          return {removed: false, reason: 'gallery report collection is required before scratch cleanup'}
+        rmSync(scratch, {recursive: true, force: true})
+        return {removed: true}
+      }}
   } catch (error) {
     rmSync(scratch, {recursive: true, force: true})
     throw error

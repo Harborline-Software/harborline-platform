@@ -225,13 +225,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # Q23: pre-main product-worker evidence only; never a release or Harness receipt.
+  # Q41: this follow-up PR only; pre-main product-worker evidence only; never a release or Harness receipt.
   t1138-worker-qualification:
     needs: phase-4-gate
     if: >-
       !cancelled() && needs.phase-4-gate.result == 'success' &&
       vars.ACTIONS_ENABLED == 'true' && github.event_name == 'pull_request' &&
-      github.event.pull_request.number == 548 &&
+      github.event.pull_request.number == 710 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.draft == false
     runs-on: ubuntu-latest
@@ -250,7 +250,7 @@ jobs:
           evidence = {'schemaVersion': 1, 'kind': 't1138-unsigned-worker-qualification',
               'releaseReceipt': False, 'harnessQualification': False, 'status': 'FAIL',
               'stage': 'checkout-and-toolchain', 'repository': os.environ['GITHUB_REPOSITORY'],
-              'pullRequest': 548, 'head': os.environ['QUALIFICATION_HEAD'], 'base': os.environ['QUALIFICATION_BASE'],
+              'pullRequest': 710, 'head': os.environ['QUALIFICATION_HEAD'], 'base': os.environ['QUALIFICATION_BASE'],
               'runId': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT'],
               'productionMainTrust': False}
           (output / 'unsigned-qualification.json').write_text(json.dumps(evidence, indent=2) + '\n')
@@ -300,15 +300,19 @@ jobs:
           import assert from 'node:assert/strict'
           import {execFileSync} from 'node:child_process'
           import {createHash} from 'node:crypto'
-          import {readFileSync, writeFileSync} from 'node:fs'
+          import {readFileSync, readdirSync, writeFileSync} from 'node:fs'
           import {resolve} from 'node:path'
-          import {createPhase4ExecutionBoundary, assertPhase4ExecutionReceipt, measureNugetSetupInputs} from './tooling/phase4-execution-boundary.mjs'
+          import {createPhase4ExecutionBoundary, assertPhase4ExecutionReceipt, measureNugetSetupInputs, assertPhase4QualificationIdentity} from './tooling/phase4-execution-boundary.mjs'
           import {createPhase4StepDispatcher} from './tooling/run-phase-4-gate.mjs'
           import {galleryReconciliationFailures} from './tooling/gate-contract.mjs'
           import {loadModuleCatalog} from './tooling/module-catalog.mjs'
+          import {observeGalleryRun} from './tooling/gallery-observations.mjs'
           const root = process.cwd(), output = resolve(process.env.QUALIFICATION_OUTPUT)
           const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim()
           const head = process.env.QUALIFICATION_HEAD, base = process.env.QUALIFICATION_BASE
+          assert.equal(process.env.GITHUB_REPOSITORY, 'Harborline-Software/harborline-platform')
+          assertPhase4QualificationIdentity({expectedPullRequest: 710, repository: process.env.GITHUB_REPOSITORY,
+            eventName: process.env.GITHUB_EVENT_NAME, event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH)), head, base})
           assert.match(head, /^[0-9a-f]{40}$/); assert.match(base, /^[0-9a-f]{40}$/)
           assert.equal(git('rev-parse', 'HEAD'), head)
           assert.equal(git('merge-base', head, base), base)
@@ -337,10 +341,10 @@ jobs:
           const required = plan.map(([id]) => id), results = [], reports = new Map(), raw = new Map()
           const evidence = {schemaVersion: 1, kind: 't1138-unsigned-worker-qualification',
             releaseReceipt: false, harnessQualification: false, status: 'FAIL',
-            repository: process.env.GITHUB_REPOSITORY, pullRequest: 548, head, base, testedTree,
+            repository: process.env.GITHUB_REPOSITORY, pullRequest: 710, head, base, testedTree,
             runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
             qualifiedControllerRevision: head, productionMainTrust: false, apiRevision, feedManifestSha256, required, results}
-          let worker, qualified = false
+          let worker, qualified = false, gallery
           evidence.stage = 'controller'
           try {
             // Candidate controller code is explicitly under qualification, not selected as trusted main.
@@ -370,7 +374,7 @@ jobs:
             assert.equal(execution.dockerfileSha256, recipeSha256)
             assertPhase4ExecutionReceipt(execution, {testedTree, revision: head, requiredStepIds: required,
               nugetSetupInputs: measureNugetSetupInputs(root)})
-            const packages = raw.get('package-consumers'), gallery = raw.get('gallery-gate')
+            const packages = raw.get('package-consumers'); gallery = raw.get('gallery-gate')
             assert.equal(packages.status, 'PASS'); assert.equal(packages.fixtures.length, 14)
             assert.deepEqual(galleryReconciliationFailures(gallery, raw.get('generation-smoke').scenarios), [])
             assert.ok(gallery.counts.browserTests > 0)
@@ -385,6 +389,21 @@ jobs:
             process.exitCode = 1
           } finally {
             try {
+              const collected = worker?.exportReports(resolve(output, 'reports'))
+              if (collected?.playwright) evidence.playwrightCollection = collected.playwright
+              if (qualified) {
+                assert.ok(collected?.playwright, 'gallery output was not collected')
+                const rawReport = JSON.parse(readFileSync(resolve(collected.playwright.directory, 'test-results/results.json')))
+                const scenarioIds = readdirSync(resolve(root, 'gallery/scenarios')).filter(name => /^hlp\.ui\..+\.json$/.test(name))
+                  .flatMap(name => JSON.parse(readFileSync(resolve(root, 'gallery/scenarios', name))).scenarios.map(row => row.id))
+                const observed = observeGalleryRun(rawReport, scenarioIds)
+                assert.equal(observed.reconciliation, 'exact')
+                assert.ok(observed.scenarioBrowserTests > 0)
+                assert.equal(observed.browserTests, gallery.counts.browserTests)
+                assert.deepEqual(observed.checks, gallery.counts.checks)
+                evidence.collectedBrowserTests = observed.browserTests
+                evidence.collectedScenarioBrowserTests = observed.scenarioBrowserTests
+              }
               worker?.close()
               if (qualified) { evidence.status = 'PASS'; evidence.stage = 'complete' }
             } catch (error) {

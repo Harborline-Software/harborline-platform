@@ -1,9 +1,13 @@
 import { defineConfig } from '@playwright/test'
 
 const jsonReportPath = process.env.PLAYWRIGHT_JSON_OUTPUT_NAME ?? 'test-results/results.json'
+// The mount roots survive; only shard-private children may be cleaned by Playwright.
+const isolated = process.env.HARBORLINE_PHASE4_WORKER === '1'
+const shard = /results-shard-([1-9][0-9]*)\.json$/.exec(jsonReportPath)?.[1] ?? 'single'
 
 export default defineConfig({
   testDir: './tests',
+  ...(isolated ? {outputDir: `test-results/artifacts-${shard}`} : {}),
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   // A single transient stall must not discard the whole gate. A retry does not hide
@@ -32,7 +36,7 @@ export default defineConfig({
   // results.json and raced -- four shards ran, all passed, and the merged report observed zero
   // tests. Reading the env var first is what lets each shard report separately for the merge.
   reporter: process.env.HARBORLINE_CI_GALLERY === '1'
-    ? [['line'], ['json', { outputFile: jsonReportPath }], ['html', { open: 'never', outputFolder: 'playwright-report' }]]
+    ? [['line'], ['json', { outputFile: jsonReportPath }], ['html', { open: 'never', outputFolder: isolated ? `playwright-report/shard-${shard}` : 'playwright-report' }]]
     : [['line'], ['json', { outputFile: jsonReportPath }]],
   // 45s locally. The comment on `retries` above rejected raising this to hide a story that has
   // become slow, and that still holds for the LOCAL gate, which is the binding one. CI is a
