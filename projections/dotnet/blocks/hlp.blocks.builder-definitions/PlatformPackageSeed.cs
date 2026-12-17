@@ -26,7 +26,7 @@ public static class PlatformPackageSeed
     /// </summary>
     public const string ReleasedNavigationIdentity = "platform.navigation.workshop";
 
-    /// <summary>The Workshop editor destinations and their navigation entries, released at the seed revision.</summary>
+    /// <summary>The Workshop editor destinations and their navigation entries; the definition carries its own published version, changed only when the navigation definition changes.</summary>
     public static ReleasedNavigationDefinition ReleasedNavigation { get; } = BuildReleasedNavigation();
 
     /// <summary>The sealed Allocation Record Type a Booking claim creates (DES-0025 <c>booking-ck-16</c>; T-606).</summary>
