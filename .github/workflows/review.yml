@@ -298,9 +298,12 @@ jobs:
             echo "::error::PR head or exact base changed or could not be read"
             return 1
           }
-          same_base || exit 1
+          pair_current=true
+          same_base || pair_current=false
           recorded=true
-          if [ "$st" = keep ]; then
+          if ! $pair_current && [ "$st" = success ]; then
+            echo "Not publishing a PASS for a stale or unreadable PR pair"
+          elif [ "$st" = keep ]; then
             echo "Leaving the earlier claude-review status on $HEAD_SHA as it is ($verdict this run)"
           elif ! gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$st" -f context=claude-review \
               -f description="$desc" \
@@ -311,20 +314,28 @@ jobs:
           # review-gate's status on this head may be one it set for an earlier verdict, perhaps a pass. Setting it
           # pending holds the PR until the gate reads this verdict: the run started here does, and failing that the
           # gate's 20-minute sweep.
-          cleared=true
-          if ! reset_id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=review-gate \
-              -f description="Waiting for review-gate to read the latest Claude review" \
-              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .id) \
-             || [ -z "$reset_id" ]; then
-            cleared=false
-            echo "::warning::could not reset the review-gate status"
-          fi
-          started=true
-          if ! gh workflow run review-gate.yml --repo "$GITHUB_REPOSITORY" \
-              --ref "${{ github.event.repository.default_branch }}" -f pr="$PR"; then
-            started=false
-            echo "::warning::could not start review-gate"
-          fi
+          recompute_gate() {
+            cleared=true
+            if ! reset_id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending -f context=review-gate \
+                -f description="Waiting for review-gate to read the latest Claude review" \
+                -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .id) \
+               || [ -z "$reset_id" ]; then
+              cleared=false
+              echo "::warning::could not reset the review-gate status"
+            fi
+            started=true
+            if ! gh workflow run review-gate.yml --repo "$GITHUB_REPOSITORY" \
+                --ref "${{ github.event.repository.default_branch }}" -f pr="$PR"; then
+              started=false
+              echo "::warning::could not start review-gate"
+            fi
+          }
+          # Q47: retain adverse evidence on the reviewed head, then reset even when the live pair is stale.
+          # Recompute from the live PR; no verdict or reset is transferred to a different head.
+          recompute_gate
+          $pair_current || exit 1
+          # A move during publication also invalidates a gate answer that raced the first reset.
+          same_base || { recompute_gate; exit 1; }
           # Enforced, the job fails like the gate holds: on a BLOCK or no verdict, and on an ESCALATE that kept an
           # earlier BLOCK or HELD or posted a HELD. Any other ESCALATE is left to review-gate,
           # which passes it only with a clean Codex security review (ADR-0159), but only where the base branch's rules
@@ -347,8 +358,7 @@ jobs:
             echo "::error::review verdict ESCALATE, and review-gate was not reset and started on $HEAD_SHA to read it"
             exit 1
           elif [ "$mode" = enforced ] && [ "$verdict" = ESCALATE ]; then
-            # Keep the exact PR diff current before the lookup and after the wait; a retarget needs a fresh native review.
-            same_base || exit 1
+            # The exact pair was checked after publication above and is checked again after the wait.
             # The name is encoded, keeping its slashes, so a branch like x#y or x%y is read as itself, not as x.
             base_path=$(jq -rn --arg b "$BASE_REF" '$b | @uri | gsub("%2F"; "/")')
             required=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/$base_path" --paginate \
@@ -372,11 +382,11 @@ jobs:
               [ "$gate_id" != "$reset_id" ] && [ "$gate_by" = 'github-actions[bot]' ] || continue
               if [ "$gate_state" != success ] || [[ $gate_desc == *"Claude escalated"* ]]; then answered=true; break; fi
             done
+            same_base || { recompute_gate; exit 1; }
             if ! $answered; then
               echo "::error::review verdict ESCALATE, and review-gate did not answer it on $HEAD_SHA within 10 minutes"
               exit 1
             fi
-            same_base || exit 1
           elif [ "$mode" = enforced ] && [ "$verdict" != PASS ]; then
             echo "::error::review verdict $verdict"
             exit 1

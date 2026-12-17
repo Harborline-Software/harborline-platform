@@ -165,7 +165,7 @@ escalated=false; [[ $claude_state == failure && $claude_verdict == ESCALATE ]] &
 #   beneath it: one from before a retarget, read past here, would otherwise leave an exempt PR needing no review
 #   (Fable on platform 492).
 # Only statuses the review workflow set count, and an error is skipped: a run with no verdict said nothing.
-held=""
+held=""; pair_seen=false; claude_pair_stale=false
 while IFS='|' read -r ctx st at by sid proof desc; do
   [ "$ctx" = claude-review ] && [ "$by" = 'github-actions[bot]' ] || continue
   if [ "$proof" = untrusted ]; then
@@ -173,6 +173,11 @@ while IFS='|' read -r ctx st at by sid proof desc; do
     provenance_refused=true; continue
   fi
   current=false; [ "$proof" = "$BASE_SHA" ] && [[ $desc == *", base $BASE_REF)" ]] && fresh "$at" && current=true
+  # Q47: only the newest authenticated verdict establishes pair freshness; another review cannot substitute for it.
+  if ! $pair_seen && [ "$proof" != none ] && { [ "$st" = success ] || [ "$st" = failure ]; }; then
+    pair_seen=true
+    $current || claude_pair_stale=true
+  fi
   case $st in
     success) $current && break ;;
     failure) if [[ $desc == "Claude review: ESCALATE ("* ]]; then escalated=true
@@ -424,6 +429,8 @@ fi
 
 if [ ${#blockers[@]} -gt 0 ]; then
   state=failure; desc="Blocked: $(IFS=';'; echo "${blockers[*]}")"
+elif $claude_pair_stale; then
+  state=pending; desc="Waiting for a clean review of the current base (Claude reviewed an earlier one)"
 elif ! $needs_review && ! $risky; then
   state=success; desc="No review needed: $why"
 elif [ ${#passes[@]} -eq 0 ]; then

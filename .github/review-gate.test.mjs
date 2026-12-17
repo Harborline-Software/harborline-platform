@@ -421,10 +421,12 @@ for (const file of ['review-gate-test.yml', 'review-gate-tests.yml']) {
       const sha = git(['rev-parse', 'HEAD']).stdout.trim(), base = '2'.repeat(40)
       const env = {...process.env, TEST_EVENT: event, PR_HEAD: event === 'pull_request' ? sha : '', PR_BASE: event === 'pull_request' ? base : '',
         QUEUE_HEAD: event === 'merge_group' ? sha : '', QUEUE_BASE: event === 'merge_group' ? base : '',
-        GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '401', GITHUB_RUN_ATTEMPT: '2'}
+        GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '401', GITHUB_RUN_ATTEMPT: '2',
+        GITHUB_OUTPUT: join(dir, 'revision-output')}
       const script = workflowRun(file, 'Record the exact tested revision')
       const run = overrides => spawnSync('bash', ['-e', '-c', script], {cwd: dir, encoding: 'utf8', env: {...env, ...overrides}})
       const initial = run({}); assert.equal(initial.status, 0, initial.stderr)
+      assert.equal(readFileSync(env.GITHUB_OUTPUT, 'utf8'), `tested_sha=${sha}\n`)
       const revision = JSON.parse(readFileSync(join(dir, 'review-gate-results/revision.json')))
       assert.equal(revision.tested_commit, sha); assert.equal(revision.event, event)
       assert.equal(revision.scope, event === 'merge_group' ? 'queue-only' : 'pr-head')
@@ -434,7 +436,8 @@ for (const file of ['review-gate-test.yml', 'review-gate-tests.yml']) {
       assert.equal(revision.queue_base, event === 'merge_group' ? base : null)
       assert.equal(revision.run_id, '401'); assert.equal(revision.attempt, '2')
       writeFileSync(join(dir, 'review-gate-results/fixed.xml'), '<testsuite tests="1" failures="1"><testcase name="ordinary"><failure message="ordinary failure"/></testcase></testsuite>')
-      const label = spawnSync('bash', ['-e', '-c', workflowRun(file, 'Label JUnit receipts with their tested event and revision')], {cwd: dir, encoding: 'utf8'})
+      const label = spawnSync('bash', ['-e', '-c', workflowRun(file, 'Label JUnit receipts with their tested event and revision')],
+        {cwd: dir, encoding: 'utf8', env: {...env, VERIFIED_SHA: sha}})
       assert.equal(label.status, 0, label.stderr)
       const xml = readFileSync(join(dir, 'review-gate-results/fixed.xml'), 'utf8')
       assert.match(xml, /tests="1" failures="1"/); assert.match(xml, /<failure message="ordinary failure"/)
@@ -448,6 +451,87 @@ for (const file of ['review-gate-test.yml', 'review-gate-tests.yml']) {
     } finally {rmSync(dir, {recursive: true, force: true})}
   })
 }
+
+// The real Node reporter is the fixture producer; names and outcomes below are literal independent oracles.
+for (const file of ['review-gate-test.yml', 'review-gate-tests.yml']) test(`Q43: ${file} labels every real Node testcase without changing failures or skips`, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-real-junit-'))
+  try {
+    const git = args => spawnSync('git', args, {cwd: dir, encoding: 'utf8'})
+    assert.equal(git(['init', '-b', 'main']).status, 0)
+    writeFileSync(join(dir, 'ordinary.txt'), 'ordinary evidence A'); assert.equal(git(['add', '.']).status, 0)
+    assert.equal(git(['-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'ordinary reporter fixture']).status, 0)
+    const names = ['Q43 ordinary pass', 'Q43 ordinary assertion failure', 'Q43 ordinary thrown failure', 'Q43 ordinary skip']
+    const fixture = join(dir, 'ordinary.test.mjs'), output = join(dir, 'review-gate-results')
+    mkdirSync(output)
+    writeFileSync(fixture, `import test from 'node:test';import assert from 'node:assert/strict';
+test('Q43 ordinary pass',()=>assert.equal(1,1));
+test('Q43 ordinary assertion failure',()=>assert.equal('ordinary A','ordinary B'));
+test('Q43 ordinary thrown failure',()=>{throw Error('ordinary thrown failure')});
+test.skip('Q43 ordinary skip',()=>{});`)
+    const xml = join(output, 'node.xml')
+    const childEnv = {...process.env}; delete childEnv.NODE_TEST_CONTEXT
+    const run = spawnSync(process.execPath, ['--test', '--test-reporter=junit', '--test-reporter-destination=' + xml, fixture], {encoding: 'utf8', env: childEnv})
+    assert.equal(run.status, 1, run.stderr)
+    const inspect = () => {
+      const r = spawnSync('python3', ['-c', `import json,xml.etree.ElementTree as x
+r=x.parse('review-gate-results/node.xml').getroot()
+cases=list(r.iter('testcase'))
+labels={id(c):{p.get('name'):p.get('value') for p in s.findall('./properties/property')} for s in r.iter('testsuite') for c in s.findall('testcase')}
+print(json.dumps({'cases':[{'name':c.get('name'),'attributes':c.attrib,'outcomes':[x.tostring(e,encoding='unicode') for e in c],'labels':labels.get(id(c),{})} for c in cases],'suites':[s.attrib for s in r.iter('testsuite')]}))`], {cwd: dir, encoding: 'utf8'})
+      assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout)
+    }
+    const before = inspect().cases
+    assert.deepEqual(before.map(c => c.name), names)
+    assert.equal(new Set(before.map(c => c.name)).size, 4)
+    assert.equal(before.filter(c => c.outcomes.some(x => x.startsWith('<failure'))).length, 2)
+    assert.equal(before.filter(c => c.outcomes.some(x => x.startsWith('<skipped'))).length, 1)
+    const sha = git(['rev-parse', 'HEAD']).stdout.trim()
+    writeFileSync(join(output, 'revision.json'), JSON.stringify({tested_commit: sha, event: 'pull_request', run_id: '401', attempt: '2'}))
+    const env = {...process.env, VERIFIED_SHA: sha, TEST_EVENT: 'pull_request', GITHUB_RUN_ID: '401', GITHUB_RUN_ATTEMPT: '2'}
+    const label = overrides => spawnSync('bash', ['-e', '-c', workflowRun(file, 'Label JUnit receipts with their tested event and revision')],
+      {cwd: dir, encoding: 'utf8', env: {...env, ...overrides}})
+    const labeled = label({}); assert.equal(labeled.status, 0, labeled.stderr)
+    const labeledReport = inspect(), after = labeledReport.cases
+    assert.equal(labeledReport.suites[0].tests, '4'); assert.equal(labeledReport.suites[0].failures, '2')
+    assert.equal(labeledReport.suites[0].errors, '0'); assert.equal(labeledReport.suites[0].skipped, '1')
+    assert.deepEqual(after.map(({labels, ...c}) => c), before.map(({labels, ...c}) => c))
+    for (const c of after) assert.deepEqual(c.labels, {'harborline.tested_commit': sha, 'harborline.event': 'pull_request',
+      'harborline.run_id': '401', 'harborline.attempt': '2'})
+    assert.notEqual(label({VERIFIED_SHA: '2'.repeat(40)}).status, 0, 'mismatched verified SHA must refuse labelling')
+    writeFileSync(xml, '<testsuites><group><testcase name="ordinary orphan"/></group></testsuites>')
+    const orphan = label({}); assert.notEqual(orphan.status, 0)
+    assert.match(orphan.stderr, /Unlabelled testcase/)
+  } finally {rmSync(dir, {recursive: true, force: true})}
+})
+
+test('Q43: revision verification guards all tests labels and upload while genuine test failures still upload', () => {
+  for (const file of ['review-gate-test.yml', 'review-gate-tests.yml']) {
+    const text = readFileSync(new URL('./workflows/' + file, import.meta.url), 'utf8')
+    assert.match(text, /name: Record the exact tested revision\n        id: revision/)
+    assert.match(text, /name: Label JUnit receipts with their tested event and revision\n        id: junit/)
+    const select = (name, revision, junit, earlierFailure = false) => {
+      const step = text.split('      - name: ' + name + '\n')[1]?.split('\n      - ')[0]
+      assert.ok(step, name)
+      let expression = /^        if: (.+)$/m.exec(step)?.[1]
+      assert.ok(expression, name + ' must explicitly depend on verified revision')
+      // GitHub implicitly adds success() unless the condition supplies a status function.
+      if (earlierFailure && !expression.includes('always()')) return false
+      expression = expression.replaceAll('always()', 'true').replaceAll('steps.revision.outcome', JSON.stringify(revision))
+        .replaceAll('steps.junit.outcome', JSON.stringify(junit))
+      assert.doesNotMatch(expression, /steps\.|github\./)
+      return Function('return (' + expression + ')')()
+    }
+    const steps = ['Test the review-gate rules', ...(file === 'review-gate-test.yml' ? ['Test verdict recording'] : []),
+      'Label JUnit receipts with their tested event and revision', 'Preserve named test results']
+    for (const revision of ['failure', 'skipped']) for (const step of steps) assert.equal(select(step, revision, 'success'), false, file + step)
+    // These conditions use always() where prior test failure must not hide a genuine failed testcase receipt.
+    assert.equal(select('Label JUnit receipts with their tested event and revision', 'success', 'skipped', true), true)
+    assert.equal(select('Preserve named test results', 'success', 'success', true), true)
+    if (file === 'review-gate-test.yml') assert.equal(select('Test verdict recording', 'success', 'skipped', true), true)
+    assert.equal(select('Preserve named test results', 'success', 'failure'), false)
+    assert.equal(select('Preserve named test results', 'success', 'skipped'), false)
+  }
+})
 
 // ADR-0159: a Claude BLOCK holds the PR; an ESCALATE makes it risky, so it passes once Codex's security review is clean
 // and one reviewer passed it.
@@ -570,6 +654,33 @@ test('Q42: a base tip move cannot release a previous BLOCK under ESCALATE', () =
   assert.match(g.desc, /earlier Claude verdict.*BLOCK/)
 })
 
+// Q47 freshness is independent of another reviewer's pass; expected outcomes come from Control 7fb4bd065.
+test('Q47: stale PASS or escalation cannot clear freshness with clean Codex reviews', () => {
+  for (const verdict of ['PASS', 'ESCALATE']) {
+    const g = runGate({files: ['src/App.cs'], baseSha: 'b2', status: claudeSays(verdict),
+      comments: codexState({code: 'clean', security: 'clean'}), native: nativeReview(1, verdict, 'b1')})
+    assert.notEqual(g.state, 'success', g.out)
+    assert.match(g.desc, /current base|current pair/)
+  }
+})
+
+test('Q47: an authenticated current pair clears freshness but stale native PASS cannot clear BLOCK or HELD', () => {
+  for (const earlier of ['BLOCK', 'HELD']) {
+    const g = runGate({files: ['src/App.cs'], baseSha: 'b2',
+      status: [...claudeAt(3, 'ESCALATE'), ...claudeAt(2, 'PASS'), ...claudeAt(1, earlier)],
+      comments: codexState({code: 'clean', security: 'clean'}),
+      native: id => nativeReview(id, id === 3 ? 'ESCALATE' : id === 2 ? 'PASS' : earlier, id === 3 ? 'b2' : 'b1')})
+    assert.equal(g.state, 'failure', g.out)
+    assert.match(g.desc, new RegExp('earlier Claude verdict.*' + earlier))
+  }
+  for (const verdict of ['PASS', 'ESCALATE']) {
+    const g = runGate({files: ['src/App.cs'], baseSha: 'b2', status: [...claudeAt(2, verdict), ...claudeAt(1, 'ESCALATE')],
+      comments: codexState({code: 'clean', security: 'clean'}),
+      native: id => nativeReview(id, id === 2 ? verdict : 'ESCALATE', id === 2 ? 'b2' : 'b1')})
+    assert.equal(g.state, 'success', g.out)
+  }
+})
+
 // Fable on platform #492: a PASS given to another PR with the same head, for another base, lands on top of this PR's
 // verdicts. It clears nothing, so the gate reads past it, whatever the standing verdict is.
 test('a Claude PASS for another base clears no BLOCK or ESCALATE beneath it', () => {
@@ -584,8 +695,9 @@ test('a Claude PASS for another base clears no BLOCK or ESCALATE beneath it', ()
   assert.equal(escPassBlock.desc, 'Blocked: an earlier Claude verdict on this head still holds: Claude review: BLOCK (shadow, base main)')
   // The escalation beneath a PASS for another base still makes the PR risky, so auto-merge stays off.
   const passEsc = runGate({files: ['src/App.cs'], comments: clean, status: [...at(2, 'PASS', 'develop'), ...at(1, 'ESCALATE')]})
-  assert.equal(passEsc.state, 'success', passEsc.out)
-  assert.equal(passEsc.desc, 'Passed by Codex; Claude escalated, Codex security review clean')
+  // Q47 supersedes the old pass here: no authenticated native proof for the current pair exists yet.
+  assert.equal(passEsc.state, 'pending', passEsc.out)
+  assert.equal(passEsc.desc, 'Waiting for a clean review of the current base (Claude reviewed an earlier one)')
   assert.match(passEsc.out, /risky=true/)
   // A BLOCK beneath a run with no verdict still holds, and its whole description is named, | and all.
   const errorBlock = runGate({files: ['src/App.cs'], comments: clean, status: [

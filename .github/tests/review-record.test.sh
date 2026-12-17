@@ -85,6 +85,7 @@ case "$1 $2" in
       case $a in context=*) ctx=${a#context=} ;; state=*) st=${a#state=} ;; description=*) desc=${a#description=} ;; esac
     done
     echo "POST $ctx $st $desc" >>"$LOG"
+    printf '%s\n' "$4" >>"$LOG.targets"
     if [ "$ctx" = review-gate ]; then [ "$RESET" = ok ] || exit 1; echo 100; exit 0; fi
     [ "$POST" = ok ]; exit ;;
 esac
@@ -97,7 +98,7 @@ case "$*" in
       | jq -r "$filter" ;;
   *"/pulls/1"*)
     echo BASE >>"$LOG"; b=$(nth "$BASES" BASE); [ "$b" = FAIL ] && exit 1
-    jq -n --arg b "${b%%|*}" --arg sha "${b#*|}" --arg head abc \
+    jq -n --arg b "${b%%|*}" --arg sha "${b#*|}" --arg head "${LIVE_HEAD:-abc}" \
       '{head:{sha:$head},base:{ref:$b,sha:(if $sha==$b then "b1" else $sha end)}}' | jq -r "${filter:-.}" ;;
   *"/commits/abc/statuses"*'"claude-review"'*)
     grep -qx FAIL "$PRIOR" && exit 1
@@ -155,9 +156,9 @@ grep -qx 'native_verdict=PASS' "$LAST_OUTPUT" || { echo 'FAIL native PASS bindin
 expect 'shadow PASS posts success' '^POST claude-review success Claude review: PASS (shadow, base main)$'
 expect 'every run resets review-gate' '^POST review-gate pending '
 expect 'every run starts review-gate' '^DISPATCH$'
-finish_case; case_name='Q42 current pair is checked before unchanged verdict reset and start ordering'; case_failures=$failures
-[ "$(cut -d' ' -f1-2 "$LAST_LOG" | tr '\n' ,)" = 'BASE,POST claude-review,POST review-gate,DISPATCH,' ] \
-  || { echo 'FAIL order: exact pair, claude-review, review-gate, then the start'; failures=$((failures + 1)); }
+finish_case; case_name='Q47 current pair is checked before and after verdict reset and start ordering'; case_failures=$failures
+[ "$(cut -d' ' -f1-2 "$LAST_LOG" | tr '\n' ,)" = 'BASE,POST claude-review,POST review-gate,DISPATCH,BASE,' ] \
+  || { echo 'FAIL order: exact pair, claude-review, review-gate, start, then exact pair'; failures=$((failures + 1)); }
 run 'shadow BLOCK passes the job' pass BLOCK ENFORCE=
 expect 'BLOCK posts failure' '^POST claude-review failure Claude review: BLOCK (shadow, base main)$'
 run 'shadow ESCALATE passes the job' pass ESCALATE ENFORCE=
@@ -243,8 +244,45 @@ run 'base changed during the wait' fail ESCALATE BASES='main~main~release/x'
 [ "$(polls)" -ge 1 ] || { echo 'FAIL the base was not read again after the wait'; failures=$((failures + 1)); }
 run 'base cannot be read' fail ESCALATE BASES=FAIL
 run 'Q42 same-branch base tip move before posting refuses a fresh verdict' fail ESCALATE BASES='main|b2'
-refute 'Q42 moved base posts no Claude verdict' '^POST claude-review'
+expect 'Q47 moved base preserves adverse Claude evidence' '^POST claude-review failure Claude review: ESCALATE'
 run 'Q42 same-branch base tip move during escalation wait refuses' fail ESCALATE BASES='main|b1~main|b1~main|b2'
+
+# Q47: literals from Control 7fb4bd065. Only the reviewed head receives evidence and a reset, never the new head.
+run 'Q47 moved base preserves reviewed BLOCK and holds freshness' fail BLOCK BASES='main|b2'
+expect 'Q47 reviewed BLOCK is recorded before stale refusal' '^POST claude-review failure Claude review: BLOCK'
+expect 'Q47 stale pair resets the gate' '^POST review-gate pending '
+expect 'Q47 stale pair starts existing recomputation' '^DISPATCH$'
+run 'Q47 unreadable pair preserves reviewed BLOCK' fail BLOCK BASES=FAIL
+expect 'Q47 unreadable pair retains adverse evidence' '^POST claude-review failure Claude review: BLOCK'
+expect 'Q47 unreadable pair resets freshness' '^POST review-gate pending '
+run 'Q47 moved head never transfers BLOCK' fail BLOCK LIVE_HEAD=def
+expect 'Q47 moved head retains reviewed adverse evidence' '^POST claude-review failure Claude review: BLOCK'
+finish_case; case_name='Q47 every status targets only the reviewed head'; case_failures=$failures
+[ "$(sort -u "$LAST_LOG.targets")" = 'repos/o/r/statuses/abc' ] \
+  || { echo 'FAIL a verdict or reset targeted another head'; failures=$((failures + 1)); }
+run 'Q47 stale PASS never clears an earlier BLOCK' fail PASS BASES='main|b2' \
+  PRIOR="failure|$B|Claude review: BLOCK (enforced, base main)"
+refute 'Q47 stale PASS never posts success' '^POST claude-review success '
+expect 'Q47 stale PASS resets freshness hold' '^POST review-gate pending '
+expect 'Q47 stale PASS recomputes safely' '^DISPATCH$'
+run 'Q47 stale ESCALATE keeps an earlier BLOCK' fail ESCALATE BASES='main|b2' \
+  PRIOR="failure|$B|Claude review: BLOCK (enforced, base main)"
+refute 'Q47 stale ESCALATE cannot replace a held verdict' '^POST claude-review'
+expect 'Q47 stale ESCALATE resets freshness hold' '^POST review-gate pending '
+run 'Q47 stale ESCALATE without a prior BLOCK still holds freshness' fail ESCALATE BASES='main|b2'
+expect 'Q47 stale escalation remains adverse evidence' '^POST claude-review failure Claude review: ESCALATE'
+expect 'Q47 stale escalation starts existing gate' '^DISPATCH$'
+run 'Q47 unreadable ESCALATE retains HELD' fail ESCALATE BASES=FAIL PRIOR=FAIL
+expect 'Q47 HELD persists when the pair cannot be read' '^POST claude-review failure Claude review: HELD'
+run 'Q47 a base move after PASS publication resets again' fail PASS BASES='main|b1~main|b2'
+finish_case; case_name='Q47 post-publication movement does not leave a previous gate pass standing'; case_failures=$failures
+[ "$(grep -c '^POST review-gate pending ' "$LAST_LOG")" = 2 ] \
+  || { echo 'FAIL post-publication freshness reset missing'; failures=$((failures + 1)); }
+run 'Q47 base movement after escalation answer resets again' fail ESCALATE BASES='main|b1~main|b1~main|b2' \
+  GATE="101|success|$B|Passed by Codex; Claude escalated, Codex security review clean"
+finish_case; case_name='Q47 an escalation answer cannot clear freshness after movement'; case_failures=$failures
+[ "$(grep -c '^POST review-gate pending ' "$LAST_LOG")" = 2 ] \
+  || { echo 'FAIL stale escalation answer left standing'; failures=$((failures + 1)); }
 
 # The rules are looked up for the base by name, encoded but keeping its slashes, so x#y is read as itself.
 run 'rules of a base named with # and /' pass ESCALATE BASE_REF='rel/x#y' BASES='rel/x#y'
