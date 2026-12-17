@@ -199,12 +199,12 @@ const claudeSays = (verdict, base = 'main') => [{context: 'claude-review', state
 
 // Synthetic positive protocol fixtures: T-1251 binding plus native source context fields.
 // Their shape follows GitHub jobs responses; actual observed review runs below have no jobs and prove refusals only.
-const nativeReview = (id = 1, verdict = 'PASS', base = 'b1') => ({
+const nativeReview = (id = 1, verdict = 'PASS', base = 'b1', prNumber = 1) => ({
   run: {id, workflow_id: 17, path: '.github/workflows/review.yml', event: 'pull_request_target',
     head_branch: 'slice/example', head_sha: 'h1', repository: {id: 3, full_name: 'o/r'},
     head_repository: {id: 3, full_name: 'o/r'},
-    pull_requests: [{number: 1, head: {sha: 'h1'}, base: {ref: 'main', sha: 'b1', repo: {id: 3}}}]},
-  jobs: {jobs: [{run_id: id, steps: [{name: 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=pull_request_target', status: 'completed', conclusion: 'success'}, {name: `claude-review pr=1 head=h1 base=${base} verdict=${verdict}`,
+    pull_requests: [{number: prNumber, head: {sha: 'h1'}, base: {ref: 'main', sha: 'b1', repo: {id: 3}}}]},
+  jobs: {jobs: [{run_id: id, steps: [{name: 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=d4ac9553798bd202f8847a8e1ba8033beada9c6b event=pull_request_target', status: 'completed', conclusion: 'success'}, {name: `claude-review pr=${prNumber} head=h1 base=${base} verdict=${verdict}`,
     status: 'completed', conclusion: 'success'}]}]},
 })
 const provenanceCase = native => runGate({files: ['src/App.cs'], status: claudeSays('PASS'), native})
@@ -681,6 +681,99 @@ test('Q47: an authenticated current pair clears freshness but stale native PASS 
   }
 })
 
+// Q48/Q49 owner rulings: PR 1 and PR 2 deliberately share h1, but their native verdict identities remain distinct.
+test('Q48: an authenticated PASS for PR 2 cannot approve PR 1 on the same head', () => {
+  const g = runGate({prNumber: 1, head: 'h1', files: ['src/App.cs'], status: claudeAt(2, 'PASS'),
+    native: nativeReview(2, 'PASS', 'b1', 2)})
+  assert.equal(g.state, 'pending', g.out)
+  assert.equal(g.desc, 'Waiting for one clean review from Claude, Codex or CodeRabbit')
+})
+
+test('Q48: an authenticated PASS for PR 2 cannot clear PR 1 BLOCK or HELD on their shared head', () => {
+  for (const adverse of ['BLOCK', 'HELD']) {
+    const g = runGate({prNumber: 1, head: 'h1', files: ['src/App.cs'], status: [...claudeAt(2, 'PASS'), ...claudeAt(1, adverse)],
+      comments: codexState({code: 'clean', security: 'clean'}),
+      native: id => id === 2 ? nativeReview(2, 'PASS', 'b1', 2) : nativeReview(1, adverse, 'b1', 1)})
+    assert.equal(g.state, 'failure', g.out)
+    assert.match(g.desc, new RegExp(adverse))
+  }
+})
+
+test('Q48: uncertain different-PR origin and dispatched PASS still fail closed', () => {
+  for (const mutate of [n => n.jobs.jobs[0].steps.shift(), n => n.run.pull_requests[0].number = 1,
+    n => n.run.event = 'workflow_dispatch', n => n.jobs.jobs[0].steps.push({
+      name: 'claude-review pr=1 head=h1 base=b1 verdict=PASS', status: 'completed', conclusion: 'success'})]) {
+    const n = nativeReview(2, 'PASS', 'b1', 2); mutate(n)
+    refused(runGate({prNumber: 1, head: 'h1', files: ['SUPPORT.md'], status: claudeAt(2, 'PASS'), native: n}))
+  }
+})
+
+test('Q48: only the other PR PASS is excluded and raw status race detection remains active', () => {
+  const status = [...claudeAt(2, 'PASS'), ...claudeAt(1, 'ESCALATE')]
+  const args = {prNumber: 1, head: 'h1', files: ['src/App.cs'], status, post: true,
+    comments: codexState({code: 'clean', security: 'clean'}),
+    native: id => id === 2 ? nativeReview(2, 'PASS', 'b1', 2) : nativeReview(1, 'ESCALATE', 'b1', 1)}
+  const stable = runGate(args)
+  assert.equal(stable.state, 'success', stable.out)
+  assert.equal(stable.posts.length, 1, stable.out)
+  assert.equal(stable.outputs.state, 'success', stable.out)
+  const changed = runGate({...args, statusAfter: [...claudeAt(3, 'PASS'), ...status]})
+  assert.deepEqual(changed.posts, [], changed.out)
+  assert.deepEqual(changed.outputs, {}, changed.out)
+  for (const verdict of ['BLOCK', 'HELD', 'ESCALATE']) {
+    refused(runGate({files: ['SUPPORT.md'], status: claudeSays(verdict), native: nativeReview(1, verdict, 'b1', 2)}))
+  }
+})
+
+test('Q49: an authenticated stale same-PR PASS alone preserves a non-risky live exemption without review credit', () => {
+  const g = runGate({files: ['SUPPORT.md'], baseSha: 'b2', status: claudeSays('PASS'), native: nativeReview(1, 'PASS', 'b1', 1)})
+  assert.equal(g.state, 'success', g.out)
+  assert.equal(g.desc, 'No review needed: every change is on the review-exempt list')
+  assert.doesNotMatch(g.desc, /Passed by Claude/)
+})
+
+test('Q49: the same authenticated stale PASS still holds review-required or risky changes under Q47', () => {
+  for (const files of [['src/App.cs'], ['.github/workflows/ordinary.yml']]) {
+    const g = runGate({files, baseSha: 'b2', status: claudeSays('PASS'), native: nativeReview(1, 'PASS', 'b1', 1),
+      comments: codexState({code: 'clean', security: 'clean'})})
+    assert.equal(g.state, 'pending', g.out)
+    assert.match(g.desc, /current base/)
+  }
+})
+
+test('Q49: stale PASS cannot exempt adverse or uncertain history', () => {
+  for (const earlier of ['BLOCK', 'HELD', 'ESCALATE']) {
+    const g = runGate({files: ['SUPPORT.md'], baseSha: 'b2', status: [...claudeAt(2, 'PASS'), ...claudeAt(1, earlier)],
+      native: id => nativeReview(id, id === 2 ? 'PASS' : earlier, 'b1', 1)})
+    assert.notEqual(g.state, 'success', g.out)
+  }
+  const missing = runGate({files: ['SUPPORT.md'], baseSha: 'b2', status: [...claudeAt(2, 'PASS'), ...claudeAt(1, 'PASS')],
+    native: id => id === 2 ? nativeReview(2, 'PASS', 'b1', 1) : {}})
+  refused(missing)
+  const unknown = runGate({files: ['SUPPORT.md'], baseSha: 'b2', status: [...claudeAt(2, 'PASS'),
+    {context: 'claude-review', id: 1, state: 'error', description: 'Claude review: no verdict'}], native: nativeReview(2, 'PASS', 'b1', 1)})
+  assert.notEqual(unknown.state, 'success', unknown.out)
+  const unreadable = runGate({files: ['SUPPORT.md'], status: claudeSays('PASS'), fail: 'commits/h1/statuses'})
+  assert.notEqual(unreadable.code, 0, unreadable.out)
+})
+
+test('Q49: uncertain history beyond an older current PASS still prevents the stale-PASS exception', () => {
+  const g = runGate({files: ['SUPPORT.md'], baseSha: 'b2', status: [...claudeAt(3, 'PASS'), ...claudeAt(2, 'PASS'),
+    {context: 'claude-review', id: 1, state: 'error', description: 'Claude review: no verdict'}],
+    native: id => nativeReview(id, 'PASS', id === 2 ? 'b2' : 'b1', 1)})
+  assert.equal(g.state, 'pending', g.out)
+  assert.match(g.desc, /current base/)
+})
+
+test('Q49: the stale-PASS exemption still verifies the live head and base before publication', () => {
+  for (const prAfter of [{base: {sha: 'b3'}}, {head: {sha: 'h2'}}, 'unreadable']) {
+    const g = runGate({files: ['SUPPORT.md'], baseSha: 'b2', status: claudeSays('PASS'),
+      native: nativeReview(1, 'PASS', 'b1', 1), post: true, prAfter})
+    assert.deepEqual(g.posts.map(row => /state=(\w+)/.exec(row)?.[1]), ['pending'], g.out)
+    assert.equal(g.outputs.state, 'pending', g.out)
+  }
+})
+
 // Fable on platform #492: a PASS given to another PR with the same head, for another base, lands on top of this PR's
 // verdicts. It clears nothing, so the gate reads past it, whatever the standing verdict is.
 test('a Claude PASS for another base clears no BLOCK or ESCALATE beneath it', () => {
@@ -694,10 +787,11 @@ test('a Claude PASS for another base clears no BLOCK or ESCALATE beneath it', ()
   assert.equal(escPassBlock.state, 'failure', escPassBlock.out)
   assert.equal(escPassBlock.desc, 'Blocked: an earlier Claude verdict on this head still holds: Claude review: BLOCK (shadow, base main)')
   // The escalation beneath a PASS for another base still makes the PR risky, so auto-merge stays off.
-  const passEsc = runGate({files: ['src/App.cs'], comments: clean, status: [...at(2, 'PASS', 'develop'), ...at(1, 'ESCALATE')]})
-  // Q47 supersedes the old pass here: no authenticated native proof for the current pair exists yet.
-  assert.equal(passEsc.state, 'pending', passEsc.out)
-  assert.equal(passEsc.desc, 'Waiting for a clean review of the current base (Claude reviewed an earlier one)')
+  const passEsc = runGate({prNumber: 1, head: 'h1', files: ['src/App.cs'], comments: clean,
+    status: [...at(2, 'PASS', 'develop'), ...at(1, 'ESCALATE')],
+    native: id => id === 2 ? nativeReview(2, 'PASS', 'b2', 2) : nativeReview(1, 'ESCALATE', 'b1', 1)})
+  assert.equal(passEsc.state, 'success', passEsc.out)
+  assert.equal(passEsc.desc, 'Passed by Codex; Claude escalated, Codex security review clean')
   assert.match(passEsc.out, /risky=true/)
   // A BLOCK beneath a run with no verdict still holds, and its whole description is named, | and all.
   const errorBlock = runGate({files: ['src/App.cs'], comments: clean, status: [

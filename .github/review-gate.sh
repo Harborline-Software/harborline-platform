@@ -59,7 +59,7 @@ fresh() { [[ -z $rebased_at || $1 > "$rebased_at" ]]; }   # ISO 8601 UTC times s
 # GitHub's 2025-11-07 source contract: pull_request_target always uses the default workflow, not the PR target.
 # REST run.head_sha is the immutable event head; nested pull_requests fields can change. Source is recorded natively below.
 native_claude_base() {
-  local record=$1 url id run jobs verdict expected prefix event default
+  local record=$1 url id run jobs verdict expected prefix event default binding bound_pr
   url=$(jq -r '.target_url // ""' <<<"$record")
   prefix="${GITHUB_SERVER_URL:-https://github.com}/$REPO/actions/runs/"
   [[ $url == "$prefix"* ]] || return 1
@@ -72,20 +72,18 @@ native_claude_base() {
   run=$(gh api "repos/$REPO/actions/runs/$id") || return 1
   event=$(jq -r .event <<<"$run")
   default=$(jq -r .base.repo.default_branch <<<"$pr")
-  jq -e --arg id "$id" --arg repo "$REPO" --arg pr "$PR" --arg head "$HEAD" \
+  jq -e --arg id "$id" --arg repo "$REPO" --arg head "$HEAD" \
     --arg default "$default" --argjson workflow "$review_workflow" '
     .id == ($id | tonumber) and .workflow_id == $workflow.id and $workflow.id != null and
     $workflow.path == ".github/workflows/review.yml" and .path == $workflow.path and
     .event == "pull_request_target" and .head_sha == $head and
     .repository.full_name == $repo and .head_repository.full_name == $repo and
-    .repository.id != null and (.repository.id as $rid | any(.pull_requests[]?;
-      .number == ($pr | tonumber) and .head.sha == $head and
-      .base.repo.id == $rid))' <<<"$run" >/dev/null || return 1
+    .repository.id != null' <<<"$run" >/dev/null || return 1
   jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --paginate --jq '.jobs[] | @base64') || return 1
   # No attempt/freshness policy here: the separate replay slice owns that. Authenticated holds keep their history.
-  jq -Rrse --arg id "$id" \
+  binding=$(jq -cRse --arg id "$id" \
     --arg sourcePrefix "review-source ref=$REPO/.github/workflows/review.yml@refs/heads/$default sha=" \
-    --arg sourceSuffix " event=$event" --arg prefix "claude-review pr=$PR head=$HEAD base=" --arg suffix " verdict=$verdict" '
+    --arg sourceSuffix " event=$event" --arg headSeparator " head=$HEAD base=" --arg suffix " verdict=$verdict" '
     [split("\n")[] | select(length > 0) | @base64d | fromjson |
       select(.run_id == ($id | tonumber)) | . as $job |
       [.steps[]? | select(.status == "completed" and .conclusion == "success") | .name |
@@ -94,8 +92,21 @@ native_claude_base() {
       select(($sources | length) == 1) |
       $job.steps[]? |
       select(.status == "completed" and .conclusion == "success") | .name |
-      select(startswith($prefix) and endswith($suffix)) | ltrimstr($prefix) | rtrimstr($suffix) |
-      select(test("^[A-Za-z0-9]+$"))] | unique | select(length == 1) | .[0]' <<<"$jobs"
+      select(startswith("claude-review pr=") and endswith($suffix)) | ltrimstr("claude-review pr=") | rtrimstr($suffix) |
+      split($headSeparator) | select(length == 2) |
+      select(.[0] | test("^[1-9][0-9]*$")) | select(.[1] | test("^[A-Za-z0-9]+$")) |
+      {pr: .[0], base: .[1]}] | unique | select(length == 1) | .[0]' <<<"$jobs") || return 1
+  bound_pr=$(jq -r .pr <<<"$binding")
+  jq -e --arg pr "$bound_pr" --arg head "$HEAD" '
+    .repository.id as $rid | any(.pull_requests[]?;
+      .number == ($pr | tonumber) and .head.sha == $head and .base.repo.id == $rid)' <<<"$run" >/dev/null || return 1
+  if [ "$bound_pr" = "$PR" ]; then
+    jq -r .base <<<"$binding"
+  else
+    # Q48 excludes only a positively authenticated different-PR PASS, never an ambiguous or adverse verdict.
+    [ "$verdict" = PASS ] || return 1
+    echo other-pr-pass
+  fi
 }
 # Keep descriptions on one line and outside the native proof fields. A failed proof cannot clear a prior hold.
 records=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate --jq '.[]
@@ -116,7 +127,7 @@ history=$(while IFS= read -r encoded; do
   jq -r --arg proof "$proof" '
     "\(.context)|\(.state)|\(.updated_at)|\(.creator.login // "")|\(.id)|\($proof)|\(.description // "" | gsub("[\r\n]"; " "))"' <<<"$record"
 done <<<"$records")
-statuses=$(awk -F'|' '!seen[$1]++' <<<"$history")
+statuses=$(awk -F'|' '$6 != "other-pr-pass" && !seen[$1]++' <<<"$history")
 latest=$(cut -d'|' -f1,2,7- <<<"$statuses")
 # Which of the two statuses this run read, by id, so it can tell before it posts whether another one landed meanwhile.
 standing() {
@@ -125,7 +136,8 @@ standing() {
     | select(.context == "claude-review" or .context == "review-gate") | "\(.context)|\(.id)"') || return 1
   awk -F'|' '!seen[$1]++' <<<"$s" | sort
 }
-seen=$(cut -d'|' -f1,5 <<<"$statuses" | sort)
+# Publication races still track the actual standing status, including excluded different-PR evidence.
+seen=$(awk -F'|' '!seen[$1]++ {print $1 "|" $5}' <<<"$history" | sort)
 claude_at=$(awk -F'|' '$1 == "claude-review" { print $3; exit }' <<<"$statuses")
 claude_by=$(awk -F'|' '$1 == "claude-review" { print $4; exit }' <<<"$statuses")
 claude_base=$(awk -F'|' '$1 == "claude-review" { print $6; exit }' <<<"$statuses")
@@ -166,8 +178,15 @@ escalated=false; [[ $claude_state == failure && $claude_verdict == ESCALATE ]] &
 #   (Fable on platform 492).
 # Only statuses the review workflow set count, and an error is skipped: a run with no verdict said nothing.
 held=""; pair_seen=false; claude_pair_stale=false
+# Q49's exception requires proved PASS-only history, including rows beyond an older clearing PASS.
+only_proven_passes=true
+if awk -F'|' '$1 == "claude-review" && $6 != "other-pr-pass" &&
+    ($2 != "success" || $6 == "none" || $6 == "untrusted") {bad=1} END {exit !bad}' <<<"$history"; then
+  only_proven_passes=false
+fi
 while IFS='|' read -r ctx st at by sid proof desc; do
   [ "$ctx" = claude-review ] && [ "$by" = 'github-actions[bot]' ] || continue
+  [ "$proof" != other-pr-pass ] || continue
   if [ "$proof" = untrusted ]; then
     $provenance_refused || blockers+=("claude-review was not set by the review workflow")
     provenance_refused=true; continue
@@ -429,7 +448,7 @@ fi
 
 if [ ${#blockers[@]} -gt 0 ]; then
   state=failure; desc="Blocked: $(IFS=';'; echo "${blockers[*]}")"
-elif $claude_pair_stale; then
+elif $claude_pair_stale && { $needs_review || $risky || ! $only_proven_passes; }; then
   state=pending; desc="Waiting for a clean review of the current base (Claude reviewed an earlier one)"
 elif ! $needs_review && ! $risky; then
   state=success; desc="No review needed: $why"
