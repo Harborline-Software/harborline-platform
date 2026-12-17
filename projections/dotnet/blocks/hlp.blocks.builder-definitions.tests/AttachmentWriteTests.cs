@@ -20,6 +20,19 @@ namespace Harborline.Blocks.BuilderDefinitions.Tests;
 
 public sealed class AttachmentWriteTests
 {
+    internal static async Task<(RecordWriteOutcome Outcome, int StoredCount)> WriteTicketAttachmentsAsync()
+    {
+        var fixture = Fixture.CreateTicket();
+        var stages = new List<Guid>();
+        for (var i = 0; i < 3; i++) stages.Add(await fixture.Runtime.PutAsync(fixture.Attachment, new("tenant-a"),
+            "attachment", new MemoryStream(Encoding.UTF8.GetBytes($"file-{i}")), "text/plain", null, Evidence()));
+        var body = new JsonObject { ["description"] = "broken", ["severity"] = "major", ["ticketType"] = "incident",
+            ["attachment"] = new JsonArray(stages.Select((stage, i) => (JsonNode)Stage(stage, $"file-{i}.txt")).ToArray()) };
+        var outcome = await fixture.Operation.CreateAsync(new("tenant-a", "operator-7"), new("tickets.ticket", "ticket", body));
+        if (!outcome.Committed) return (outcome, 0);
+        using var stored = JsonDocument.Parse(Assert.Single(fixture.Port.Rows).Body);
+        return (outcome, stored.RootElement.GetProperty("attachment").GetArrayLength());
+    }
     [Fact]
     public async Task Pack_limit_above_store_installs_with_named_warning_and_unchanged_limit_and_put_uses_store_limit()
     {
@@ -844,11 +857,12 @@ public sealed class AttachmentWriteTests
         public Port Port { get; }
         public RecordWriteOperation Operation { get; }
         public RecordTypePublication Publication { get; }
-        private Fixture(bool condition, bool composeRuntime, bool exposeSession, string fieldKey, bool temporalMode, string? conditionJson = null, bool formOnly = false, string? statusCondition = null, long fieldLimit = 200, NamedCalculation? calculation = null, bool attachmentResult = false, bool failWriteBinding = false)
+        private Fixture(bool condition, bool composeRuntime, bool exposeSession, string fieldKey, bool temporalMode, string? conditionJson = null, bool formOnly = false, string? statusCondition = null, long fieldLimit = 200, NamedCalculation? calculation = null, bool attachmentResult = false, bool failWriteBinding = false, bool ticketMode = false)
         {
             Store = new(new(100, 1000, 10000, TimeSpan.FromHours(1)), new Keys(), TimeProvider.System, Storage);
             Runtime = new(Store);
-            var kinds = new FieldKindRuntime(new FieldKindRegistry([new("attachment", "1.0.0", null, FieldScalarValueShape.ContentReference)]), Store.ItemLimitBytes);
+            var kinds = new FieldKindRuntime(new FieldKindRegistry([new("attachment", "1.0.0", null, FieldScalarValueShape.ContentReference),
+                new("text", "1.0.0", null), new("datetime", "1.0.0", null, TemporalFormat: "date-time")]), Store.ItemLimitBytes);
             var kind = new FieldKindReference("attachment", "1.0.0", new Dictionary<string, string> { ["item_limit_bytes"] = fieldLimit.ToString(System.Globalization.CultureInfo.InvariantCulture) });
             Attachment = (ICompiledAttachmentFieldKind)kinds.Bind(kind, "/kind");
             var validator = new RecordsIntentValidator();
@@ -871,13 +885,20 @@ public sealed class AttachmentWriteTests
             }
             FieldDefinition[] fields = conditionJson is null ? [field, status] : [field, status, new("documents", "Documents", new(kind, new(false, 0, null, [], null)))];
             fields = [.. fields, new("originator", "Client-supplied data, not identity")];
-            Records.CreateDraftAsync(new("tenant-a", "eam", "Evidence", "1.0.0", fields, new(1, 0),
+            if (ticketMode)
+            {
+                Records.CreateDraftAsync(new("tenant-a", "platform", "Party", "1.0.0", [], new(1, 0), ClassId: "eam.equipment", RecordClass: RecordClass.Master, PackageId: "eam-core", CreationGate: RecordCreationGate.Role, CreationRoleId: "asset-author"), "party").AsTask().GetAwaiter().GetResult();
+                Records.PublishAsync("tenant-a", "platform.party", "1.0.0", 1, "party-publish").AsTask().GetAwaiter().GetResult();
+                fields = [.. Harborline.Blocks.BuilderDefinitions.Tickets.TicketPackageSeed.RecordType.Fields];
+            }
+            Records.CreateDraftAsync(new("tenant-a", ticketMode ? "tickets" : "eam", ticketMode ? "Ticket" : "Evidence", "1.0.0", fields, new(1, 0),
                 ClassId: "eam.equipment", RecordClass: RecordClass.Master, PackageId: "eam-core", CreationGate: formOnly ? RecordCreationGate.FormOnly : RecordCreationGate.Role, CreationRoleId: formOnly ? null : "asset-author") { AmendmentPolicy = new(true) { Mode = temporalMode ? RecordAmendmentMode.Supersession : null } }, "type").AsTask().GetAwaiter().GetResult();
-            Publication = Records.PublishAsync("tenant-a", "eam.evidence", "1.0.0", 1, "publish").AsTask().GetAwaiter().GetResult();
+            Publication = Records.PublishAsync("tenant-a", ticketMode ? "tickets.ticket" : "eam.evidence", "1.0.0", 1, "publish").AsTask().GetAwaiter().GetResult();
             Port = new(Storage.Bookkeeping) { ExposeSession = exposeSession };
             var writeKinds = failWriteBinding ? new FieldKindRuntime(new FieldKindRegistry([new("attachment", "1.0.0", null, FieldScalarValueShape.ContentReference)])) : kinds;
             Operation = new(new AccessProvider(new Gate()), Records, Registry, Port, Port, TimeProvider.System, writeKinds, RecordWriteFieldRuntimeTests.FixtureDomains(TimeProvider.System), Port, Port, Port) { Attachments = composeRuntime ? Runtime : null, Calculations = calculation is null ? null : new([], [calculation]) };
         }
+        public static Fixture CreateTicket() => new(false, true, true, "attachment", false, ticketMode: true);
         public static Task<Fixture> CreateWithCalculation(NamedCalculation calculation, bool temporalMode, bool attachmentResult = false, bool addDocuments = false) =>
             Task.FromResult(new Fixture(false, true, true, "evidence", temporalMode, conditionJson: addDocuments ? """{"==":[1,2]}""" : null, calculation: calculation, attachmentResult: attachmentResult));
         public static Task<Fixture> CreateWithUnbindableCalculatedKind(NamedCalculation calculation, string path) =>
