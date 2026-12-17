@@ -1043,8 +1043,11 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
         ownedOutputDirectory(directory, resolve(directory, 'home'), true)
         // NuGet copies always start at setup; worker writes never become another worker's inputs.
         const mergingGallery = id === 'gallery-gate' && args.some(arg => arg.startsWith('--merge='))
+        const privateNativeDeclaration = resource => id === 'native-tests' && declarations.has(resource.path)
+          && ['projections/typescript/contracts/hlp.contracts.forms/dist',
+            'projections/typescript/application/hlp.copilot.contracts/dist'].includes(resource.path)
         const owns = resource => !mergingGallery && (resource.steps ? resource.steps.includes(id)
-          : phase4StepOwnsOutput(id, resource.path, declarations))
+          : phase4StepOwnsOutput(id, resource.path, declarations) || privateNativeDeclaration(resource))
         const visible = resources.filter(resource => resource.steps ? owns(resource)
           : !resource.readers || owns(resource) || resource.readers.includes(id))
         const writable = visible.filter(owns)
@@ -1094,10 +1097,11 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
             mounts, cwd: mapPath(cwd), env: workerEnv, registryRoot: env.HARBORLINE_PHASE4_WORKER_REGISTRY})
         } finally {
           if (consumerScratch) rmSync(consumerScratch, {recursive: true, force: true})
-          for (const resource of writable.filter(resource => resource.baseline && id !== 'nuget-setup')) {
-            const privateCache = resolve(directory, resource.key)
-            ownedOutputDirectory(directory, privateCache)
-            rmSync(privateCache, {recursive: true})
+          for (const resource of writable.filter(resource => resource.baseline && id !== 'nuget-setup'
+            || privateNativeDeclaration(resource))) {
+            const privateOutput = resolve(directory, resource.key)
+            ownedOutputDirectory(directory, privateOutput)
+            rmSync(privateOutput, {recursive: true})
           }
         }
         if (result.status !== 0) { failed = true; return result }
@@ -1107,7 +1111,8 @@ export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revis
             ownedOutputDirectory(directory, resolve(directory, 'tree', cache.path), true)
         const seal = sealPhase4Output(directory)
         const owner = {directory, seal}
-        for (const resource of writable.filter(resource => !resource.fresh && (!resource.baseline || id === 'nuget-setup')))
+        for (const resource of writable.filter(resource => !resource.fresh && !privateNativeDeclaration(resource)
+          && (!resource.baseline || id === 'nuget-setup')))
           owners.set(resource.key, owner)
         if (id === 'ui-gate-model') {
           const file = resolve(directory, 'reports/ui-gate-model.json'), bytes = regularTreeFile(directory, 'reports/ui-gate-model.json')

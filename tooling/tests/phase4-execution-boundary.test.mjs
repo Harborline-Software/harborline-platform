@@ -1235,6 +1235,64 @@ if (process.argv.includes('--nuget-baseline-conformance')) test('Q31: only setup
   t.diagnostic(JSON.stringify({kind:'benign-Q31-sealed-baseline',...worker.receipt()}))
 })
 
+if (process.argv.includes('--native-declaration-conformance')) test('native declarations: Forms and Copilot rebuild private outputs without changing the sealed build or later handoff', async t => {
+  const {sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const packages = ['projections/typescript/contracts/hlp.contracts.forms',
+    'projections/typescript/application/hlp.copilot.contracts']
+  const files = {}
+  for (const path of packages) {
+    for (const name of ['package.json', 'pnpm-lock.yaml', 'tsconfig.build.json'])
+      files[`${path}/${name}`] = readFileSync(resolve(source, path, name), 'utf8')
+    if (path === packages[0]) files[`${path}/tsconfig.json`] = readFileSync(resolve(source, path, 'tsconfig.json'), 'utf8')
+    files[`${path}/src/index.ts`] = 'export const value: number = 42;\n'
+    files[`${path}/tests/ordinary.test.mjs`] = "import test from 'node:test';import assert from 'node:assert/strict';import {value} from '../dist/index.js';test('fixed compiled value',()=>assert.equal(value,42));\n"
+  }
+  const {worker} = await consumerScratchWorker(t, files)
+  const execute = (id, body) => worker.execute({id, executable: process.execPath, args: ['-e', `
+    const f=require('fs'),a=require('assert/strict'),{spawnSync}=require('child_process');
+    const packages=${JSON.stringify(packages)};
+    const run=(path,args)=>{const r=spawnSync('npm',args,{cwd:'/workspace/'+path,encoding:'utf8'});if(r.status!==0)throw Error(r.stdout+r.stderr);};
+    ${body}`]})
+  for (const [index, id] of ['forms-contracts-clean-install', 'copilot-contracts-clean-install'].entries()) {
+    const result = worker.execute({id, executable: 'pnpm', args: ['install', '--frozen-lockfile', '--ignore-scripts'],
+      cwd: resolve(packages[index])})
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.equal(result.error, undefined)
+  }
+  const build = execute('build', `for(const path of packages)run(path,['run','build']);`)
+  assert.equal(build.status, 0, build.stdout + build.stderr)
+  assert.equal(build.error, undefined)
+  const sealed = sealPhase4Output(build.outputRoot).sha256
+  const native = execute('native-tests', `
+    for(const [i,path]of packages.entries()){
+      const flags=f.readFileSync('/proc/self/mountinfo','utf8').split('\\n').find(line=>line.split(' ')[4]==='/workspace/'+path+'/dist').split(' ')[5].split(',');
+      a.ok(flags.includes('rw'));
+      run(path,i===0?['run','test:native']:['test']);
+      f.writeFileSync('/workspace/'+path+'/dist/ordinary-native.txt','native private A');
+    }`)
+  assert.equal(native.status, 0, native.stdout + native.stderr)
+  assert.equal(native.error, undefined)
+  for (const path of packages) assert.equal(existsSync(resolve(native.outputRoot, 'tree', path, 'dist')), false)
+  assert.equal(sealPhase4Output(build.outputRoot).sha256, sealed)
+  const later = execute('ui-spec-authority', `for(const path of packages){
+    const flags=f.readFileSync('/proc/self/mountinfo','utf8').split('\\n').find(line=>line.split(' ')[4]==='/workspace/'+path+'/dist').split(' ')[5].split(',');
+    a.ok(flags.includes('ro'));
+    a.equal(f.existsSync('/workspace/'+path+'/dist/ordinary-native.txt'),false);
+    a.throws(()=>f.writeFileSync('/workspace/'+path+'/dist/ordinary-later.txt','later'),{code:'EROFS'});
+  }`)
+  assert.equal(later.status, 0, later.stdout + later.stderr)
+  assert.equal(later.error, undefined)
+  const failed = execute('native-tests', `
+    for(const path of packages)f.writeFileSync('/workspace/'+path+'/dist/ordinary-failed.txt','failed private A');
+    process.exitCode=7;`)
+  assert.equal(failed.status, 7)
+  assert.equal(failed.error, undefined)
+  for (const path of packages) assert.equal(existsSync(resolve(failed.outputRoot, 'tree', path, 'dist')), false)
+  assert.equal(sealPhase4Output(build.outputRoot).sha256, sealed)
+  t.diagnostic(JSON.stringify({kind: 'benign-native-private-declarations', packages,
+    typescript: '5.9.3', build: build.status, native: native.status, later: later.status, failed: failed.status}))
+})
+
 if (process.argv.includes('--nuget-baseline-conformance')) test('Q31: an ordinary failed writer discards its NuGet copy and leaves setup unchanged', async t => {
   const {sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
   const {worker} = await consumerScratchWorker(t)
