@@ -48,6 +48,7 @@ cat >"$work/bin/gh" <<'EOF'
 echo "$*" >>"$LOG"
 filter=; prev=; for a in "$@"; do [ "$prev" = --jq ] && filter=$a; prev=$a; done
 case "$*" in
+  *"/git/ref/heads/"*) echo '{"object":{"sha":"b1"}}' ;;
   *"/rules/branches/"*)
     case $PROTECTED in yes) echo 1 ;; no) echo 0 ;; *) echo "HTTP 502" >&2; exit 1 ;; esac ;;
   *"/contents/.github/review-risky-paths"*)

@@ -47,6 +47,17 @@ BASE_REF=$(jq -r .base.ref <<<"$pr")
 BASE_SHA=$(jq -r .base.sha <<<"$pr")
 OWNER=${REPO%%/*}; NAME=${REPO#*/}
 
+# pulls.base.sha can lag the branch tip; it is not an independent freshness observation.
+base_ref_path=$(jq -rn --arg ref "$BASE_REF" '$ref | @uri | gsub("%2F"; "/")')
+current_base_tip() {
+  local ref
+  ref=$(gh api "repos/$REPO/git/ref/heads/$base_ref_path") || return 1
+  jq -er '.object.sha | select(type == "string" and length > 0)' <<<"$ref"
+}
+base_tip=$(current_base_tip) || base_tip=''
+base_is_current=false
+if [ -n "$BASE_SHA" ] && [ "$base_tip" = "$BASE_SHA" ]; then base_is_current=true; fi
+
 passes=(); blockers=(); stale=()
 
 # A pass given before the PR's base last changed reviewed another diff, so it doesn't count. Blockers still do.
@@ -452,6 +463,8 @@ fi
 
 if [ ${#blockers[@]} -gt 0 ]; then
   state=failure; desc="Blocked: $(IFS=';'; echo "${blockers[*]}")"
+elif ! $base_is_current; then
+  state=pending; desc="The live base tip changed or could not be verified; waiting for a review of the current pair"
 elif $claude_pair_stale && { $needs_review || $risky || ! $only_proven_passes; }; then
   state=pending; desc="Waiting for a clean review of the current base (Claude reviewed an earlier one)"
 elif ! $needs_review && ! $risky; then
@@ -486,9 +499,12 @@ emit() {
 # never a pass, which could replace a newer run's hold (Codex on platform 492); the sweep settles that case.
 # A status belongs to the PR snapshot that was evaluated, including an advancing tip on the same base branch.
 same_pr_snapshot() {
+  local live_tip
   jq -e --arg head "$HEAD" --arg base "$BASE_SHA" --arg ref "$BASE_REF" '
     .state == "open" and .draft == false and .head.sha == $head and .base.sha == $base and .base.ref == $ref' \
-    <<<"$1" >/dev/null
+    <<<"$1" >/dev/null || return 1
+  live_tip=$(current_base_tip) || return 1
+  [ "$live_tip" = "$BASE_SHA" ]
 }
 if [ "$state" = success ]; then
   live_pr=$(gh api "repos/$REPO/pulls/$PR") || live_pr='{}'
@@ -504,11 +520,20 @@ if [ "$state" = success ] && [ "$(grep "^$CONTEXT|" <<<"$now" || true)" != "$(gr
   posted=true; echo "review-gate left as it is: another gate run set it while this run read the PR"; exit 0
 fi
 # The sweep re-checks every 20 minutes; posting an identical status each time only adds noise.
-if [ "$now" = "$seen" ] && grep -qxF "$CONTEXT|$state|$desc" <<<"$latest"; then
+status_desc=$desc
+if [ "$state" = success ]; then
+  binding="pr=$PR head=$HEAD base=$BASE_SHA; "
+  # review.yml waits for this exact answer marker; it must survive alongside the pair proof.
+  if $escalated; then binding+="Claude escalated; "; fi
+  [ "${#binding}" -le 140 ] || { echo 'review-gate pair cannot fit the status evidence' >&2; exit 1; }
+  # Q50 keeps the exact pair ahead of the human reason, so truncation cannot discard the proof.
+  status_desc="${binding}${desc}"; status_desc=${status_desc:0:140}
+fi
+if [ "$now" = "$seen" ] && grep -qxF "$CONTEXT|$state|$status_desc" <<<"$latest"; then
   echo "review-gate unchanged"
 else
   gh api -X POST "repos/$REPO/statuses/$HEAD" -f state="$state" -f context="$CONTEXT" \
-  -f description="$desc" -f target_url="$RUN_URL" >/dev/null
+  -f description="$status_desc" -f target_url="$RUN_URL" >/dev/null
 fi
 posted=true
 # A new Claude verdict can still land after that check. The review workflow resets review-gate after the verdict, so

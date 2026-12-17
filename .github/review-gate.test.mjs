@@ -34,6 +34,10 @@ if [ "$method" = POST ]; then
   if [ "$n" = "\${POST_FAIL:-0}" ]; then echo "FAILED $p$fields" >>"$FIX/posts"; echo "stub gh: POST failed" >&2; exit 1; fi
   echo "POST $p$fields" >>"$FIX/posts"; exit 0
 fi
+if [[ $p == repos/*/git/ref/heads/* ]]; then
+  echo read >>"$FIX/ref-reads"
+  if [ -f "$FIX/ref-after.json" ] && [ "$(wc -l <"$FIX/ref-reads")" -ge "\${REF_AFTER:-2}" ]; then cp "$FIX/ref-after.json" "$FIX/ref.json"; fi
+fi
 if [[ $p =~ ^repos/[^/]+/[^/]+/pulls/[0-9]+$ ]]; then
   echo read >>"$FIX/pr-reads"
   if [ -f "$FIX/pr-after.json" ] && [ "$(wc -l <"$FIX/pr-reads")" -ge "\${PR_AFTER:-2}" ]; then cp "$FIX/pr-after.json" "$FIX/pr.json"; fi
@@ -43,6 +47,7 @@ if [[ $p == repos/*/commits/*/statuses ]]; then
   if [ -f "$FIX/statuses-after.json" ] && [ "$(wc -l <"$FIX/status-reads")" -ge "\${AFTER:-2}" ]; then cp "$FIX/statuses-after.json" "$FIX/statuses.json"; fi
 fi
 case $p in
+  repos/*/git/ref/heads/*) f=ref.json ;;
   repos/*/actions/workflows/review.yml) f=workflow.json ;;
   repos/*/actions/runs/*/jobs) id=\${p%/jobs}; f=jobs-\${id##*/}.json ;;
   repos/*/actions/runs/*) f=run-\${p##*/}.json ;;
@@ -88,7 +93,8 @@ const dependabotCommit = (message = dependabotMessage('version-update:semver-pat
 function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.length ?? 0, comments, reviews, status, fail,
                   base = 'main', rules, baseLists = {}, snapshotFiles = files, totalCommits = commitCount,
                   post = false, statusAfter, afterRead = 2, postFail = 0, autoMerge = null, autoMergeAfter, events,
-                  roles = {ctwoodwa: 'admin'}, native, prAfter, prAfterRead = 2, head = 'h1', baseSha = 'b1', prNumber = 1, repo = 'o/r', workflowId = 17}) {
+                  roles = {ctwoodwa: 'admin'}, native, prAfter, prAfterRead = 2, head = 'h1', baseSha = 'b1', prNumber = 1, repo = 'o/r', workflowId = 17,
+                  refSha = baseSha, refAfter, refAfterRead = 2}) {
   const dir = mkdtempSync(join(tmpdir(), 'review-gate-'))
   try {
     const bin = join(dir, 'bin'); const fix = join(dir, 'fix'); mkdirSync(bin); mkdirSync(fix)
@@ -101,6 +107,8 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
                 base: {ref: base, sha: baseSha, repo: {default_branch: 'main'}},
                 user: {login: user}, changed_files: files.length, commits: commitCount, auto_merge: autoMerge}
     writeFileSync(join(fix, 'pr.json'), JSON.stringify(pr))
+    writeFileSync(join(fix, 'ref.json'), JSON.stringify({object: {sha: refSha}}))
+    if (refAfter !== undefined) writeFileSync(join(fix, 'ref-after.json'), JSON.stringify({object: {sha: refAfter}}))
     // autoMergeAfter is the auto-merge state every later read of the PR sees.
     // 'unreadable' serves a broken body, so the read fails.
     if (autoMergeAfter !== undefined) writeFileSync(join(fix, 'pr-after.json'),
@@ -140,7 +148,7 @@ function runGate({user = 'ctwoodwa', files, commits, commitCount = commits?.leng
     writeFileSync(join(dir, 'risky'), 'Directory.Packages.props\npackage.json\nscripts/release/\n')
     writeFileSync(join(dir, 'exempt'), '# docs that nothing builds or gates on\nSUPPORT.md\ndocs/guide/\n!docs/guide/evidence.md\n')
     const r = spawnSync('bash', [script, String(prNumber)], {encoding: 'utf8', env: {
-      ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: fix, FAIL: fail ?? '', AFTER: String(afterRead), POST_FAIL: String(postFail), PR_AFTER: String(prAfter === undefined ? 3 : prAfterRead),
+      ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: fix, FAIL: fail ?? '', AFTER: String(afterRead), POST_FAIL: String(postFail), PR_AFTER: String(prAfter === undefined ? 3 : prAfterRead), REF_AFTER: String(refAfterRead),
       GITHUB_OUTPUT: join(dir, 'outputs'), GITHUB_REPOSITORY: repo, DRY_RUN: post ? '' : '1', NO_GRAPHQL: '1',
       RISKY_LIST: join(dir, 'risky'), EXEMPT_LIST: join(dir, 'exempt')}})
     const m = new RegExp(`^PR ${prNumber} head ${head}: (\\w+): (.*) \\(claude=`, 'm').exec(r.stdout)
@@ -893,10 +901,69 @@ test('publication: an unreadable PR snapshot before or after publication refuses
   }
 })
 test('publication: an unchanged standing pass is rechecked before emitting success', () => {
-  const g = runGate({files: ['src/App.cs'], status: [...claudeAt(1, 'PASS'), gateIs(2, 'success', 'Passed by Claude')],
+  const g = runGate({files: ['src/App.cs'], status: [...claudeAt(1, 'PASS'), gateIs(2, 'success', 'pr=1 head=h1 base=b1; Passed by Claude')],
     post: true, prAfter: {base: {sha: 'b2'}}, prAfterRead: 3})
   assert.deepEqual(posted(g), ['pending'], g.out)
   assert.equal(g.outputs.state, 'pending', g.out)
+})
+
+test('Q50 producer: a lagging PR base or unreadable ref holds even an otherwise exempt change', () => {
+  for (const options of [{refSha: 'b2'}, {fail: 'git/ref/heads/'}]) {
+    const g = runGate({files: ['SUPPORT.md'], post: true, ...options})
+    assert.equal(g.state, 'pending', g.out)
+    assert.deepEqual(posted(g), ['pending'], g.out)
+    assert.equal(g.outputs.state, 'pending', g.out)
+  }
+})
+
+test('Q50 producer: moving live main is checked before publication and after success', () => {
+  for (const refAfterRead of [2, 3]) {
+    const g = runGate({files: ['SUPPORT.md'], post: true, refAfter: 'b2', refAfterRead})
+    assert.deepEqual(posted(g), refAfterRead === 2 ? ['pending'] : ['success', 'pending'], g.out)
+    assert.equal(g.outputs.state, 'pending', g.out)
+  }
+})
+
+test('Q50 producer: a mismatched live ref does not erase an existing adverse verdict', () => {
+  for (const options of [{refSha: 'b2'}, {fail: 'git/ref/heads/'}]) {
+    const g = runGate({files: ['SUPPORT.md'], status: claudeSays('BLOCK'), ...options})
+    assert.equal(g.state, 'failure', g.out)
+    assert.match(g.desc, /Claude review: BLOCK/)
+  }
+})
+
+test('Q50 producer: the emitted 140-character pair proof preserves the existing review workflow escalation answer', () => {
+  const head = 'a'.repeat(40), base = 'b'.repeat(40)
+  const native = nativeReview(1, 'ESCALATE', base, 1)
+  native.run.head_sha = head; native.run.pull_requests[0].head.sha = head
+  native.jobs.jobs[0].steps[1].name = `claude-review pr=1 head=${head} base=${base} verdict=ESCALATE`
+  const comments = codexState({code: 'clean', security: 'clean'}).map(c => ({...c, body: c.body.replaceAll('"h1"', '"' + head + '"')}))
+  const g = runGate({files: ['src/App.cs'], head, baseSha: base, native, post: true, status: claudeSays('ESCALATE'), comments,
+    reviews: [{user: {login: 'coderabbitai[bot]'}, commit_id: head, state: 'APPROVED', submitted_at: '2026-11-02T00:00:00Z'}]})
+  assert.equal(g.state, 'success', g.out)
+  assert.equal(g.desc, 'Passed by Codex CodeRabbit; Claude escalated, Codex security review clean')
+  const description = / description=(.*?) target_url=/.exec(g.posts.find(p => p.includes('state=success')) ?? '')?.[1]
+  assert.ok(description?.startsWith(`pr=1 head=${head} base=${base}; `), g.out)
+  assert.ok(description.length <= 140, 'GitHub commit-status description limit')
+  const dir = mkdtempSync(join(tmpdir(), 'review-bound-escalation-'))
+  try {
+    const bin = join(dir, 'bin'); mkdirSync(bin)
+    // Only the network boundary and wall-clock wait are mocked; execute the existing workflow consumer verbatim.
+    writeFileSync(join(bin, 'gh'), '#!/usr/bin/env bash\nif [ "$1" = workflow ]; then echo DISPATCH >>"$FIX/consumer-calls"; exit 0; fi\nif [ "$1" = api ] && [ "$2" = -X ]; then echo POST >>"$FIX/consumer-calls"; echo 100; exit 0; fi\n' + stub)
+    writeFileSync(join(bin, 'sleep'), '#!/usr/bin/env bash\nexit 0\n')
+    chmodSync(join(bin, 'gh'), 0o755); chmodSync(join(bin, 'sleep'), 0o755)
+    writeFileSync(join(dir, 'pr.json'), JSON.stringify({state: 'open', draft: false, head: {sha: head}, base: {ref: 'main', sha: base}}))
+    writeFileSync(join(dir, 'rules.json'), JSON.stringify([{type: 'required_status_checks', parameters: {required_status_checks: [{context: 'review-gate'}]}}]))
+    writeFileSync(join(dir, 'statuses.json'), JSON.stringify([{context: 'review-gate', id: 101, state: 'success', creator: {login: 'github-actions[bot]'}, description}]))
+    const script = workflowRun('review.yml', 'Record the verdict').replaceAll('${{ github.event.repository.default_branch }}', 'main')
+    const consumed = spawnSync('bash', ['-e', '-c', script], {cwd: dir, encoding: 'utf8', env: {...process.env,
+      PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: dir, GH_TOKEN: 'fixture', GITHUB_REPOSITORY: 'o/r',
+      GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '9', PR: '1', HEAD_SHA: head, BASE_REF: 'main', BASE_SHA: base,
+      verdict: 'ESCALATE', st: 'failure', desc: 'Claude review: ESCALATE (enforced, base main)', mode: 'enforced', held_before: 'false'}})
+    assert.equal(consumed.status, 0, consumed.stdout + consumed.stderr)
+    assert.match(description, /Claude escalated/)
+    assert.equal(readFileSync(join(dir, 'status-reads'), 'utf8').trim().split('\n').length, 1, 'the actual answer is consumed on its first read')
+  } finally {rmSync(dir, {recursive: true, force: true})}
 })
 
 test('the gate posts its pass when nothing changed while it read the PR', () => {

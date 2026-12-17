@@ -57,6 +57,19 @@ if [ "$(jq -r .state <<<"$pr")" != open ] || [ "$(jq -r .base.ref <<<"$pr")" != 
 fi
 [[ $HEAD =~ ^[0-9a-f]{40}$ ]] || { post failure "PR #$PR has no readable head"; exit 0; }
 
+base_path=$(jq -rn --arg ref "$BASE" '$ref | @uri | gsub("%2F"; "/")')
+current_pair() {
+  local ref
+  jq -e --arg head "$HEAD" --arg base "$GROUP_BASE_SHA" --arg branch "$BASE" '
+    .state == "open" and .draft == false and .head.sha == $head and .base.ref == $branch and .base.sha == $base' \
+    <<<"$1" >/dev/null || return 1
+  ref=$(gh api "repos/$REPO/git/ref/heads/$base_path") || return 1
+  jq -e --arg base "$GROUP_BASE_SHA" '.object.sha == $base' <<<"$ref" >/dev/null
+}
+if ! current_pair "$pr"; then
+  post failure "PR #$PR's live head or base does not match the group, or could not be verified"; exit 0
+fi
+
 # Statuses come newest first, so the first review-gate entry is the one standing on the head. The whole listing is
 # read before it is searched, so a failed request stops the script instead of looking like no status.
 listing=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate \
@@ -71,5 +84,21 @@ elif [ "$creator" != "$GATE_APP" ]; then
 elif [ "$state" != success ]; then
   post failure "PR #$PR's review-gate on $short is $state"
 else
-  post success "Carried from PR #$PR at $short: $desc"
+  # Q50 binds coverage under the existing gate-issuer check; it does not mint another review verdict.
+  binding_re='^pr=([1-9][0-9]*) head=([0-9a-f]{40}) base=([0-9a-f]{40}); (.+)$'
+  if ! [[ $desc =~ $binding_re ]] || [ "${BASH_REMATCH[1]}" != "$PR" ] \
+      || [ "${BASH_REMATCH[2]}" != "$HEAD" ] || [ "${BASH_REMATCH[3]}" != "$GROUP_BASE_SHA" ]; then
+    post failure "PR #$PR's review-gate has no unambiguous proof for this head and group base"; exit 0
+  fi
+  reason=${BASH_REMATCH[4]}
+  live=$(gh api "repos/$REPO/pulls/$PR") || live='{}'
+  if ! current_pair "$live"; then
+    post failure "PR #$PR's live pair changed or could not be verified before carry-forward"; exit 0
+  fi
+  post success "Carried from PR #$PR at $short: $reason"
+  live=$(gh api "repos/$REPO/pulls/$PR") || live='{}'
+  if ! current_pair "$live"; then
+    posted=false
+    post failure "PR #$PR's live pair changed or could not be verified during carry-forward"
+  fi
 fi
