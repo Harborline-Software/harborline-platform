@@ -97,14 +97,18 @@ native_claude_base() {
       select(.[0] | test("^[1-9][0-9]*$")) | select(.[1] | test("^[A-Za-z0-9]+$")) |
       {pr: .[0], base: .[1]}] | unique | select(length == 1) | .[0]' <<<"$jobs") || return 1
   bound_pr=$(jq -r .pr <<<"$binding")
-  jq -e --arg pr "$bound_pr" --arg head "$HEAD" '
-    .repository.id as $rid | any(.pull_requests[]?;
-      .number == ($pr | tonumber) and .head.sha == $head and .base.repo.id == $rid)' <<<"$run" >/dev/null || return 1
   if [ "$bound_pr" = "$PR" ]; then
+    jq -e --arg pr "$bound_pr" --arg head "$HEAD" '
+      .repository.id as $rid | any(.pull_requests[]?;
+        .number == ($pr | tonumber) and .head.sha == $head and .base.repo.id == $rid)' <<<"$run" >/dev/null || return 1
     jq -r .base <<<"$binding"
   else
     # Q48 excludes only a positively authenticated different-PR PASS, never an ambiguous or adverse verdict.
     [ "$verdict" = PASS ] || return 1
+    # Its nested head can advance. Historical head proof is the immutable run plus the same-job native binding.
+    jq -e --arg pr "$bound_pr" '
+      .repository.id as $rid | [.pull_requests[]? | select(.number == ($pr | tonumber))] as $association |
+      ($association | length) == 1 and $association[0].base.repo.id == $rid' <<<"$run" >/dev/null || return 1
     echo other-pr-pass
   fi
 }

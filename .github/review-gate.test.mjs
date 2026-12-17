@@ -708,6 +708,49 @@ test('Q48: uncertain different-PR origin and dispatched PASS still fail closed',
   }
 })
 
+// The real historical run 50026472487 keeps its event head while its nested PR head advances.
+// These are synthetic native positives, not a claim that the startup-failed observed run produced a verdict.
+test('Q48: PR 2 moving after the shared head cannot invalidate its proven historical PASS for PR 1', () => {
+  const historical = nativeReview(2, 'PASS', 'b2', 2)
+  historical.run.pull_requests[0].head.sha = 'h2'
+  const g = runGate({prNumber: 1, head: 'h1', files: ['src/App.cs'],
+    status: [...claudeAt(2, 'PASS'), ...claudeAt(1, 'ESCALATE')],
+    comments: codexState({code: 'clean', security: 'clean'}),
+    native: id => id === 2 ? historical : nativeReview(1, 'ESCALATE', 'b1', 1)})
+  assert.equal(g.state, 'success', g.out)
+  assert.equal(g.desc, 'Passed by Codex; Claude escalated, Codex security review clean')
+})
+
+test('Q48: historical other-PR PASS still requires an unambiguous repository association', () => {
+  for (const mutate of [n => n.run.pull_requests = [], n => n.run.pull_requests[0].number = 3,
+    n => n.run.pull_requests[0].base.repo.id = 99, n => n.run.pull_requests.push({...n.run.pull_requests[0], base: {repo: {id: 99}}}),
+    n => n.run.repository.id = null, n => n.run.head_sha = 'h2',
+    n => n.jobs.jobs[0].steps[1].name = 'claude-review pr=2 head=h2 base=b2 verdict=PASS']) {
+    const n = nativeReview(2, 'PASS', 'b2', 2); n.run.pull_requests[0].head.sha = 'h2'; mutate(n)
+    refused(runGate({prNumber: 1, head: 'h1', files: ['SUPPORT.md'], status: claudeAt(2, 'PASS'), native: n}))
+  }
+})
+
+test('Q48: historical other-PR PASS cannot substitute unproved or split-job source and verdict markers', () => {
+  for (const mutate of [n => n.jobs.jobs[0].steps.shift(),
+    n => n.jobs.jobs.push({run_id: 2, steps: [n.jobs.jobs[0].steps.pop()]}),
+    n => n.jobs.jobs[0].steps.push({name: 'review-source ref=o/r/.github/workflows/review.yml@refs/heads/main sha=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb event=pull_request_target', status: 'completed', conclusion: 'success'}),
+    n => n.jobs.jobs[0].steps.push({name: 'claude-review pr=3 head=h1 base=b2 verdict=PASS', status: 'completed', conclusion: 'success'}),
+    n => n.run.event = 'workflow_dispatch']) {
+    const n = nativeReview(2, 'PASS', 'b2', 2); n.run.pull_requests[0].head.sha = 'h2'; mutate(n)
+    refused(runGate({prNumber: 1, head: 'h1', files: ['SUPPORT.md'], status: claudeAt(2, 'PASS'), native: n}))
+  }
+})
+
+test('Q48: same-PR mutable-head and exact-base requirements remain intact', () => {
+  const moved = nativeReview(1, 'PASS', 'b1', 1); moved.run.pull_requests[0].head.sha = 'h2'
+  refused(provenanceCase(moved))
+  const stale = runGate({files: ['src/App.cs'], baseSha: 'b2', status: claudeSays('PASS'), native: nativeReview(1, 'PASS', 'b1', 1),
+    comments: codexState({code: 'clean', security: 'clean'})})
+  assert.equal(stale.state, 'pending', stale.out)
+  assert.match(stale.desc, /current base/)
+})
+
 test('Q48: only the other PR PASS is excluded and raw status race detection remains active', () => {
   const status = [...claudeAt(2, 'PASS'), ...claudeAt(1, 'ESCALATE')]
   const args = {prNumber: 1, head: 'h1', files: ['src/App.cs'], status, post: true,
