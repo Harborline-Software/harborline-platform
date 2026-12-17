@@ -387,7 +387,7 @@ emptyDerivedDirectory(out);writeFileSync(out+'/index.d.ts','export declare const
 })
 
 
-async function consumerScratchWorker(t, extraFiles = {}) {
+async function consumerScratchWorker(t, extraFiles = {}, extraEnvironment = {}) {
   const {createPhase4ExecutionBoundary} = await import('../phase4-execution-boundary.mjs')
   const root = fixture(t)
   const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim()
@@ -403,7 +403,7 @@ async function consumerScratchWorker(t, extraFiles = {}) {
   git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'fixed consumer source')
   const worker = createPhase4ExecutionBoundary({repositoryRoot: root, sourceRoot: source,
     revision: execFileSync('git', ['rev-parse', 'HEAD'], {cwd: source, encoding: 'utf8'}).trim(),
-    inventory: {files: [], testedTree: git('write-tree')}, env: feedCacheEnvironment()})
+    inventory: {files: [], testedTree: git('write-tree')}, env: {...feedCacheEnvironment(), ...extraEnvironment}})
   t.after(() => worker.close())
   worker.prepareNuget()
   return {worker, root}
@@ -1144,6 +1144,47 @@ test('NuGet setup plan preserves pinned SDK selection and the single existing so
   assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'source')), /unsupported NuGet source policy/)
 })
 
+if (process.argv.includes('--direct-gallery-conformance')) test('direct gallery scratch: a fresh real worker consumes read-only shards and normal close removes standalone storage', async t => {
+  const shards = fixture(t)
+  put(shards, 'ordinary-shard.json', '{"ordinary":42}')
+  const {worker, root} = await consumerScratchWorker(t, {
+    'fixture-gallery.mjs': `import assert from 'node:assert/strict';import{readFileSync,writeFileSync}from'node:fs';
+assert.equal(process.argv.find(arg=>arg.startsWith('--merge=')),'--merge=/external/shards');
+assert.equal(readFileSync('/external/shards/ordinary-shard.json','utf8'),'{"ordinary":42}');
+const mount=readFileSync('/proc/self/mountinfo','utf8').split('\\n').find(line=>line.split(' ')[4]==='/external/shards');
+assert.ok(mount.split(' ')[5].split(',').includes('ro'));
+writeFileSync('/outputs/ordinary-gallery.json','{"ordinary":42}');
+console.log('{"schemaVersion":1,"status":"PASS","ordinary":42}');`,
+  }, {HARBORLINE_RECEIPT_RUN: '1', HARBORLINE_CI_GALLERY: '1', HARBORLINE_GALLERY_SHARD_REPORTS: shards})
+  const result = worker.execute({id: 'gallery-gate', executable: process.execPath,
+    args: ['fixture-gallery.mjs', '--merge=' + shards]})
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(result.error, undefined)
+  assert.equal(readFileSync(resolve(result.outputRoot, 'ordinary-gallery.json'), 'utf8'), '{"ordinary":42}')
+  const scratch = dirname(result.outputRoot)
+  assert.equal(dirname(scratch), resolve(tmpdir()))
+  worker.close()
+  assert.equal(existsSync(scratch), false)
+  assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'consumer input A\n')
+  assert.equal(readFileSync(resolve(shards, 'ordinary-shard.json'), 'utf8'), '{"ordinary":42}')
+  t.diagnostic(JSON.stringify({kind: 'benign-fresh-direct-gallery', status: result.status, scratchRemoved: true}))
+})
+
+test('direct gallery scratch: freshness without a registry preserves standalone allocation and normal cleanup', async t => {
+  const {createPhase4WorkerScratch} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), env = {HARBORLINE_RECEIPT_RUN: '1', HARBORLINE_CI_GALLERY: '1'}
+  const scratch = createPhase4WorkerScratch({repositoryRoot: root, sourceRoot: root, env})
+  t.after(() => rmSync(scratch, {recursive: true, force: true}))
+  assert.equal(dirname(scratch), resolve(tmpdir()))
+  assert.equal(env.HARBORLINE_RECEIPT_RUN, '1')
+  put(scratch, 'ordinary-output.txt', 'direct gallery A')
+  const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')
+  const close = /close: (\(\) => rmSync\(scratch, \{recursive: true, force: true\}\))/.exec(text)?.[1]
+  assert.ok(close)
+  runInNewContext(`(${close})()`, {rmSync, scratch})
+  assert.equal(existsSync(scratch), false)
+})
+
 test('receipt scratch: worker storage is an owned sibling of the registry outside candidate inputs', async t => {
   const {createPhase4WorkerScratch} = await import('../phase4-execution-boundary.mjs')
   const root = fixture(t), receipt = resolve(root, 'receipt'), registry = resolve(receipt, 'registry')
@@ -1155,8 +1196,14 @@ test('receipt scratch: worker storage is an owned sibling of the registry outsid
   assert.notEqual(scratch, registry)
   assert.notEqual(scratch, repositoryRoot)
   assert.equal(lstatSync(scratch).isDirectory(), true)
-  assert.throws(() => createPhase4WorkerScratch({repositoryRoot, sourceRoot,
-    env: {HARBORLINE_RECEIPT_RUN: '1'}}), /requires its controller registry/)
+  // The receipt runner's existing lock-reentry argument identifies its child, not the freshness flag.
+  const missing = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import assert from 'node:assert/strict';
+    import {createPhase4WorkerScratch} from ${JSON.stringify(new URL('../phase4-execution-boundary.mjs', import.meta.url).href)};
+    assert.throws(()=>createPhase4WorkerScratch({repositoryRoot:${JSON.stringify(repositoryRoot)},
+      sourceRoot:${JSON.stringify(sourceRoot)},env:{HARBORLINE_RECEIPT_RUN:'1'}}),/requires its controller registry/);
+  `, '--', '--phase4-lock-reentry'], {encoding: 'utf8'})
+  assert.equal(missing.status, 0, missing.stderr)
   const inputRegistry = resolve(repositoryRoot, 'registry')
   mkdirSync(inputRegistry)
   assert.throws(() => createPhase4WorkerScratch({repositoryRoot, sourceRoot,
@@ -1165,6 +1212,17 @@ test('receipt scratch: worker storage is an owned sibling of the registry outsid
   const standalone = createPhase4WorkerScratch({repositoryRoot, sourceRoot, env: {}})
   t.after(() => rmSync(standalone, {recursive: true, force: true}))
   assert.equal(dirname(standalone), resolve(tmpdir()))
+})
+
+test('receipt scratch: an invalid supplied registry refuses for fresh and ordinary direct callers', async t => {
+  const {createPhase4WorkerScratch} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), file = put(root, 'registry-file', 'ordinary data')
+  for (const flag of [undefined, '1']) for (const [registry, expected] of [
+    ['', /requires its controller registry/], [null, /requires its controller registry/],
+    [resolve(root, 'missing'), {code: 'ENOENT'}], [file, /worker registry must be a controller directory/],
+  ])
+    assert.throws(() => createPhase4WorkerScratch({repositoryRoot: root, sourceRoot: root,
+      env: {HARBORLINE_RECEIPT_RUN: flag, HARBORLINE_PHASE4_WORKER_REGISTRY: registry}}), expected)
 })
 
 test('Q31: controller creates empty owned NuGet reader mount points before launch and scratch cleanup succeeds', async t => {

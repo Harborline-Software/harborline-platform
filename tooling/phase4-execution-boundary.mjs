@@ -899,7 +899,8 @@ export function phase4ViteOutputs(root, files) {
 
 export function createPhase4WorkerScratch({repositoryRoot, sourceRoot, env}) {
   let parent = tmpdir()
-  if (env.HARBORLINE_RECEIPT_RUN === '1') {
+  // Fresh direct gates share RECEIPT_RUN; only re-entry or an explicit registry owns this lifetime.
+  if (process.argv.includes('--phase4-lock-reentry') || env.HARBORLINE_PHASE4_WORKER_REGISTRY !== undefined) {
     if (!env.HARBORLINE_PHASE4_WORKER_REGISTRY) throw new Error('receipt worker scratch requires its controller registry')
     const registry = workerRegistry(env.HARBORLINE_PHASE4_WORKER_REGISTRY)
     parent = dirname(registry)
