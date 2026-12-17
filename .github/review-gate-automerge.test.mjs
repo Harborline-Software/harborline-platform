@@ -100,10 +100,38 @@ function groupStatus(r) {
 // Q50 queue-only inputs; the shared gate/arming fixtures above deliberately retain their original bytes.
 const queuePr = (o = {}) => prRecord({base: {ref: 'main', sha: BASE, repo: {default_branch: 'main'}}, ...o})
 const queueStatus = (state = 'success', creator = 'github-actions[bot]', description = 'Passed by Codex') =>
-  gateStatus(state, creator, state === 'success' ? `pr=7 base=${BASE}; ${description}` : description)
-const queue = (fixtures, ref = REF, fail, env = {}) => run('review-gate-queue.sh', {env: {MERGE_GROUP_SHA: GROUP,
-  MERGE_GROUP_REF: ref, MERGE_GROUP_BASE_REF: 'refs/heads/main', MERGE_GROUP_BASE_SHA: BASE, ...env},
-  fixtures: {'refs.json': {'repos/o/r/git/ref/heads/main': {object: {sha: BASE}}}, ...fixtures}, fail})
+  ({...gateStatus(state, creator, state === 'success' ? `pr=7 base=${BASE}; ${description}` : description), id: 11})
+// A queue-only adapter sequences fixed status responses; the shared stub and arm/gate harness stay untouched.
+function queue(fixtures, ref = REF, fail, env = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'review-queue-'))
+  try {
+    const bin = join(dir, 'bin'), fix = join(dir, 'fix'); mkdirSync(bin); mkdirSync(fix)
+    const queueStub = stub.replace('case $p in\n', `
+if [[ $p == repos/*/commits/*/statuses ]]; then
+  echo read >>"$FIX/status-reads"
+  if [ -f "$FIX/statuses-after.json" ] && [ "$(wc -l <"$FIX/status-reads")" -ge "\${STATUS_AFTER:-2}" ]; then
+    cp "$FIX/statuses-after.json" "$FIX/statuses.json"
+  fi
+fi
+case $p in
+`)
+    writeFileSync(join(bin, 'gh'), queueStub); chmodSync(join(bin, 'gh'), 0o755)
+    if (process.platform === 'win32') {
+      writeFileSync(join(bin, 'jq'), '#!/usr/bin/env bash\nexec jq.exe --binary "$@"\n'); chmodSync(join(bin, 'jq'), 0o755)
+    }
+    for (const [name, value] of Object.entries({'refs.json': {'repos/o/r/git/ref/heads/main': {object: {sha: BASE}}}, ...fixtures}))
+      writeFileSync(join(fix, name), JSON.stringify(value))
+    const log = join(dir, 'log'), out = join(dir, 'out'); writeFileSync(log, ''); writeFileSync(out, '')
+    // Match the workflow's one-file sparse checkout, with no sibling helper available.
+    const executable = join(dir, 'review-gate-queue.sh'); writeFileSync(executable, readFileSync(join(here, 'review-gate-queue.sh')))
+    const r = spawnSync('bash', [executable], {encoding: 'utf8', env: {...process.env,
+      PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: fix, LOG: log, FAIL: fail ?? '',
+      GITHUB_REPOSITORY: 'o/r', GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: '', DRY_RUN: '', MERGE_GROUP_SHA: GROUP,
+      MERGE_GROUP_REF: ref, MERGE_GROUP_BASE_REF: 'refs/heads/main', MERGE_GROUP_BASE_SHA: BASE, ...env}})
+    return {code: r.status, out: r.stdout + r.stderr, calls: readFileSync(log, 'utf8').split('\n').filter(Boolean),
+      outputs: Object.fromEntries(readFileSync(out, 'utf8').split('\n').filter(Boolean).map(l => l.split('=')))}
+  } finally {rmSync(dir, {recursive: true, force: true})}
+}
 
 test('queue: a pass the gate workflow set on the PR head carries to the group commit', () => {
   const r = queue({'pr.json': queuePr(), 'statuses.json': [queueStatus()]})
@@ -196,7 +224,8 @@ for (const [reviewer, text, carried] of [
   assert.deepEqual(actual, ['success', carried])
   assert.ok(actual[1].length <= 140, 'GitHub commit-status description limit')
   assert.deepEqual(r.calls.filter(c => c.includes('/commits/') && c.includes('/statuses')).map(c => c.split(' ')[1]),
-    [`repos/o/r/commits/${HEAD}/statuses?per_page=100`])
+    [`repos/o/r/commits/${HEAD}/statuses?per_page=100`, `repos/o/r/commits/${HEAD}/statuses?per_page=100`,
+      `repos/o/r/commits/${HEAD}/statuses?per_page=100`])
   assert.ok(r.calls.some(c => c.startsWith(`api -X POST repos/o/r/statuses/${GROUP} -f state=success `)), r.out)
 })
 
@@ -235,7 +264,20 @@ test('queue: Q50 a live ref moving during carry-forward never leaves success sta
       REF, undefined, {REF_AFTER: read})
     const posts = r.calls.filter(c => c.includes(`statuses/${GROUP}`))
     assert.ok(posts.at(-1)?.includes('state=failure'), r.out)
+    assert.deepEqual(posts.map(c => /state=(\w+)/.exec(c)?.[1]), read === '2' ? ['failure'] : ['success', 'failure'], r.out)
     assert.equal(r.outputs.state, undefined)
+  }
+})
+
+test('queue: the same standing head success is required before and after carry', () => {
+  for (const read of ['2', '3']) {
+    for (const replacement of [[queueStatus('failure')], [queueStatus('pending')], [], 'unreadable',
+      [{...queueStatus(), id: 12}], [{...queueStatus(), description: `pr=8 base=${BASE}; Passed by Codex`}]] ) {
+      const r = queue({'pr.json': queuePr(), 'statuses.json': [queueStatus()], 'statuses-after.json': replacement},
+        REF, undefined, {STATUS_AFTER: read})
+      const states = r.calls.filter(c => c.includes(`statuses/${GROUP}`)).map(c => /state=(\w+)/.exec(c)?.[1])
+      assert.deepEqual(states, read === '2' ? ['failure'] : ['success', 'failure'], JSON.stringify(replacement) + r.out)
+    }
   }
 })
 
@@ -256,6 +298,8 @@ test('queue: Q50 missing ambiguous or mismatched pair evidence holds without an 
 test('queue: Q50 unreadable evidence and standing adverse gate results still hold', () => {
   const unreadable = queue({'pr.json': queuePr(), 'statuses.json': [queueStatus()]}, REF, '/statuses')
   assert.equal(groupStatus(unreadable)[0], 'error', unreadable.out)
+  const missingIdentity = queue({'pr.json': queuePr(), 'statuses.json': [{...queueStatus(), id: null}]})
+  assert.equal(groupStatus(missingIdentity)[0], 'failure', missingIdentity.out)
   for (const state of ['failure', 'pending', 'error']) {
     const r = queue({'pr.json': queuePr(), 'statuses.json': [queueStatus(state), queueStatus()]})
     assert.equal(groupStatus(r)[0], 'failure', r.out)

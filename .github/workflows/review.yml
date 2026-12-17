@@ -290,11 +290,27 @@ jobs:
           held_before: ${{ steps.verdict.outputs.held_before }}
         run: |
           set -uo pipefail
+          # Q55: manual results remain in the summary/comment, but cannot replace a native verdict or reset its gate.
+          if [ "${GITHUB_EVENT_NAME:-}" != pull_request_target ]; then
+            echo "Review result remains visible in this run; non-native review does not publish a verdict or reset review-gate"
+            if [ "$mode" = enforced ] && [ "$verdict" != PASS ]; then
+              echo "::error::review verdict $verdict has no authenticated native gate answer"
+              exit 1
+            fi
+            exit 0
+          fi
+          if [ "${GITHUB_WORKFLOW_REF:-}" != "$GITHUB_REPOSITORY/.github/workflows/review.yml@refs/heads/${{ github.event.repository.default_branch }}" ]; then
+            echo "::error::review workflow source could not be authenticated"
+            exit 1
+          fi
           same_base() {
-            local now
+            local now tip base_path
             now=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR") &&
               jq -e --arg head "$HEAD_SHA" --arg ref "$BASE_REF" --arg sha "$BASE_SHA" \
-                '.head.sha == $head and .base.ref == $ref and .base.sha == $sha' <<<"$now" >/dev/null && return 0
+                '.head.sha == $head and .base.ref == $ref and .base.sha == $sha' <<<"$now" >/dev/null &&
+              base_path=$(jq -rn --arg b "$BASE_REF" '$b | @uri | gsub("%2F"; "/")') &&
+              tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$base_path" --jq .object.sha) &&
+              [ "$tip" = "$BASE_SHA" ] && return 0
             echo "::error::PR head or exact base changed or could not be read"
             return 1
           }
@@ -380,7 +396,10 @@ jobs:
                 || continue
               IFS='|' read -r gate_id gate_state gate_by gate_desc <<<"$gate"
               [ "$gate_id" != "$reset_id" ] && [ "$gate_by" = 'github-actions[bot]' ] || continue
-              if [ "$gate_state" != success ] || [[ $gate_desc == *"Claude escalated"* ]]; then answered=true; break; fi
+              if [ "$gate_state" != success ] || \
+                  [[ $gate_desc == "pr=$PR base=$BASE_SHA; Passed by "*"; Claude escalated, Codex security review clean" ]]; then
+                answered=true; break
+              fi
             done
             same_base || { recompute_gate; exit 1; }
             if ! $answered; then

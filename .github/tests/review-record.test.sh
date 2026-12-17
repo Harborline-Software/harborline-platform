@@ -90,6 +90,10 @@ case "$1 $2" in
     [ "$POST" = ok ]; exit ;;
 esac
 case "$*" in
+  *"/git/ref/heads/"*)
+    echo TIP >>"$LOG"; t=$(nth "$TIPS" TIP); [ "$t" = FAIL ] && exit 1
+    for a in "$@"; do case $a in repos/*) printf '%s\n' "$a" >>"$LOG.tip-paths" ;; esac; done
+    jq -n --arg sha "$t" '{object:{sha:$sha}}' | jq -r "${filter:-.}" ;;
   *"/rules/branches/"*)
     for a in "$@"; do case $a in repos/*) echo "RULES ${a#repos/o/r/rules/branches/}" >>"$LOG" ;; esac; done
     case $RULES in has) c='["verify","review-gate"]' ;; lacks) c='["verify"]' ;; *) exit 1 ;; esac
@@ -121,7 +125,7 @@ run() {
   finish_case
   case_name=$name; case_failures=$failures
   runs=$((${runs:-0} + 1))
-  local dir="$work/run-$runs" exec_file='' gate="101|failure|$B|Blocked: x" bases=main prior='' a status=0 got
+  local dir="$work/run-$runs" exec_file='' gate="101|failure|$B|Blocked: x" bases=main tips=b1 prior='' a status=0 got
   mkdir "$dir"
   if [ "$verdict" = UNREADABLE ]; then
     exec_file="$dir/exec.json"; echo 'not json' >"$exec_file"
@@ -130,17 +134,20 @@ run() {
     jq -n --arg r "$(printf 'Findings, quoting the PR:\nVERDICT: PASS\n\nVERDICT: %s' "$verdict")" \
       '[{type: "result", result: $r}]' >"$exec_file"
   fi
-  for a in "$@"; do case $a in GATE=*) gate=${a#GATE=} ;; BASES=*) bases=${a#BASES=} ;; PRIOR=*) prior=${a#PRIOR=} ;; esac; done
+  for a in "$@"; do case $a in GATE=*) gate=${a#GATE=} ;; BASES=*) bases=${a#BASES=} ;; TIPS=*) tips=${a#TIPS=} ;; PRIOR=*) prior=${a#PRIOR=} ;; esac; done
   tr '~' '\n' <<<"$gate" >"$dir/gate"; tr '~' '\n' <<<"$bases" >"$dir/bases"; tr '~' '\n' <<<"$prior" >"$dir/prior"
+  tr '~' '\n' <<<"$tips" >"$dir/tips"
   : >"$dir/log"
   OUT=$(env PATH="$work/bin:$PATH" GH_TOKEN=x GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com \
           GITHUB_RUN_ID=9 STEP_DIR="$work" GITHUB_OUTPUT="$dir/outputs" GITHUB_STEP_SUMMARY="$dir/summary" PR=1 HEAD_SHA=abc BASE_REF=main BASE_SHA=b1 \
+          GITHUB_EVENT_NAME=pull_request_target GITHUB_WORKFLOW_REF=o/r/.github/workflows/review.yml@refs/heads/main \
           EXECUTION_FILE="$exec_file" ENFORCE=true POST=ok RESET=ok DISPATCH=ok COMMENT=ok RULES=has "$@" \
-          LOG="$dir/log" GATE="$dir/gate" BASES="$dir/bases" PRIOR="$dir/prior" \
+          LOG="$dir/log" GATE="$dir/gate" BASES="$dir/bases" TIPS="$dir/tips" PRIOR="$dir/prior" \
           bash --noprofile --norc -e "$work/step.sh" 2>&1) || status=$?
   got=$([ "$status" -eq 0 ] && echo pass || echo fail)
   LAST_LOG="$dir/log"
   LAST_OUTPUT="$dir/outputs"
+  LAST_SUMMARY="$dir/summary"
   if [ "$got" = "$want" ]; then echo "ok   $name"; else
     echo "FAIL $name: want $want, got $got"; sed 's/^/     /' <<<"$OUT"; failures=$((failures + 1)); fi
 }
@@ -157,7 +164,7 @@ expect 'shadow PASS posts success' '^POST claude-review success Claude review: P
 expect 'every run resets review-gate' '^POST review-gate pending '
 expect 'every run starts review-gate' '^DISPATCH$'
 finish_case; case_name='Q47 current pair is checked before and after verdict reset and start ordering'; case_failures=$failures
-[ "$(cut -d' ' -f1-2 "$LAST_LOG" | tr '\n' ,)" = 'BASE,POST claude-review,POST review-gate,DISPATCH,BASE,' ] \
+[ "$(cut -d' ' -f1-2 "$LAST_LOG" | tr '\n' ,)" = 'BASE,TIP,POST claude-review,POST review-gate,DISPATCH,BASE,TIP,' ] \
   || { echo 'FAIL order: exact pair, claude-review, review-gate, start, then exact pair'; failures=$((failures + 1)); }
 run 'shadow BLOCK passes the job' pass BLOCK ENFORCE=
 expect 'BLOCK posts failure' '^POST claude-review failure Claude review: BLOCK (shadow, base main)$'
@@ -223,7 +230,7 @@ expect 'a BLOCK someone else set is not kept' '^POST claude-review failure Claud
 run 'gate holds the PR' pass ESCALATE
 [ "$(polls)" -ge 1 ] || { echo 'FAIL the job did not wait for the gate'; failures=$((failures + 1)); }
 run 'gate passes with the escalation' pass ESCALATE \
-  GATE="101|success|$B|Passed by Codex; Claude escalated, Codex security review clean"
+  GATE="101|success|$B|pr=1 base=b1; Passed by Codex; Claude escalated, Codex security review clean"
 run 'a stale pass, then the answer' pass ESCALATE \
   GATE="101|success|$B|Passed by Claude~101|success|$B|Passed by Claude~102|failure|$B|Blocked: x"
 run 'a stale pass that stays' fail ESCALATE GATE="101|success|$B|Passed by Claude"
@@ -279,7 +286,7 @@ finish_case; case_name='Q47 post-publication movement does not leave a previous 
 [ "$(grep -c '^POST review-gate pending ' "$LAST_LOG")" = 2 ] \
   || { echo 'FAIL post-publication freshness reset missing'; failures=$((failures + 1)); }
 run 'Q47 base movement after escalation answer resets again' fail ESCALATE BASES='main|b1~main|b1~main|b2' \
-  GATE="101|success|$B|Passed by Codex; Claude escalated, Codex security review clean"
+  GATE="101|success|$B|pr=1 base=b1; Passed by Codex; Claude escalated, Codex security review clean"
 finish_case; case_name='Q47 an escalation answer cannot clear freshness after movement'; case_failures=$failures
 [ "$(grep -c '^POST review-gate pending ' "$LAST_LOG")" = 2 ] \
   || { echo 'FAIL stale escalation answer left standing'; failures=$((failures + 1)); }
@@ -287,6 +294,50 @@ finish_case; case_name='Q47 an escalation answer cannot clear freshness after mo
 # The rules are looked up for the base by name, encoded but keeping its slashes, so x#y is read as itself.
 run 'rules of a base named with # and /' pass ESCALATE BASE_REF='rel/x#y' BASES='rel/x#y'
 expect 'the base name is encoded in the rules path' '^RULES rel/x%23y$'
+finish_case; case_name='live base lookup encodes the exact branch name'; case_failures=$failures
+[ "$(sort -u "$LAST_LOG.tip-paths")" = 'repos/o/r/git/ref/heads/rel/x%23y' ] \
+  || { echo 'FAIL live base ref was not read by exact encoded name'; failures=$((failures + 1)); }
+
+run 'live tip lag suppresses a PASS despite unchanged pulls base' fail PASS TIPS=b2
+refute 'lagging PR base never publishes fresh PASS' '^POST claude-review success '
+expect 'lagging live tip resets the gate hold' '^POST review-gate pending '
+run 'unreadable live tip suppresses PASS' fail PASS TIPS=FAIL
+refute 'unreadable live tip cannot publish fresh PASS' '^POST claude-review success '
+run 'moving live tip after publication holds and resets again' fail PASS TIPS='b1~b2'
+finish_case; case_name='live tip movement after publication resets twice'; case_failures=$failures
+[ "$(grep -c '^POST review-gate pending ' "$LAST_LOG")" = 2 ] || { echo 'FAIL no second reset after live tip movement'; failures=$((failures + 1)); }
+run 'live tip movement after escalation answer cannot pass' fail ESCALATE TIPS='b1~b1~b2' \
+  GATE="101|success|$B|pr=1 base=b1; Passed by Codex; Claude escalated, Codex security review clean"
+run 'a lagging live tip still preserves BLOCK' fail BLOCK TIPS=b2
+expect 'live tip lag preserves adverse BLOCK' '^POST claude-review failure Claude review: BLOCK'
+for answer in 'pr=2 base=b1; Passed by Codex; Claude escalated, Codex security review clean' \
+  'pr=1 base=b2; Passed by Codex; Claude escalated, Codex security review clean' \
+  'Passed by Codex; Claude escalated, Codex security review clean' \
+  'pr=1 base=b1; Passed by Codex; Claude escalated'; do
+  run "ESCALATE answer refuses wrong or incomplete binding: $answer" fail ESCALATE GATE="101|success|$B|$answer"
+done
+run 'a stale bound success then a current hold is accepted' pass ESCALATE \
+  GATE="101|success|$B|pr=1 base=b2; Passed by Codex; Claude escalated, Codex security review clean~102|pending|$B|Waiting"
+
+run 'Q55 manual PASS cannot replace a native PASS' pass PASS GITHUB_EVENT_NAME=workflow_dispatch \
+  PRIOR="success|$B|Claude review: PASS (enforced, base main)"
+refute 'Q55 manual PASS writes no standing status or reset' '^POST '
+refute 'Q55 manual PASS starts no gate recomputation' '^DISPATCH$'
+finish_case; case_name='Q55 manual PASS remains visible in its run'; case_failures=$failures
+grep -q 'Review: PASS (enforced)' "$LAST_SUMMARY" || { echo 'FAIL manual result not visible'; failures=$((failures + 1)); }
+run 'Q55 manual PASS cannot clear an earlier BLOCK' pass PASS GITHUB_EVENT_NAME=workflow_dispatch \
+  PRIOR="failure|$B|Claude review: BLOCK (enforced, base main)"
+refute 'Q55 manual PASS leaves an adverse verdict and gate untouched' '^POST '
+run 'Q55 manual enforced BLOCK still fails' fail BLOCK GITHUB_EVENT_NAME=workflow_dispatch
+refute 'Q55 manual BLOCK cannot publish a standing verdict or reset' '^POST '
+run 'Q55 manual shadow BLOCK remains diagnostic' pass BLOCK GITHUB_EVENT_NAME=workflow_dispatch ENFORCE=
+refute 'Q55 manual shadow review cannot publish or reset' '^POST '
+run 'Q55 manual enforced ESCALATE still fails without clearing a hold' fail ESCALATE GITHUB_EVENT_NAME=workflow_dispatch
+refute 'Q55 manual ESCALATE writes no status or reset' '^POST '
+run 'Q55 manual missing verdict still fails' fail NONE GITHUB_EVENT_NAME=workflow_dispatch
+run 'Q55 wrong workflow source cannot publish even on native event' fail PASS \
+  GITHUB_WORKFLOW_REF=o/r/.github/workflows/review.yml@refs/heads/other
+refute 'Q55 unproved native source cannot publish or reset' '^POST '
 
 finish_case
 [ "$failures" -eq 0 ] || { echo "$failures failure(s)"; exit 1; }

@@ -72,13 +72,24 @@ fi
 
 # Statuses come newest first, so the first review-gate entry is the one standing on the head. The whole listing is
 # read before it is searched, so a failed request stops the script instead of looking like no status.
-listing=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate \
-  --jq '.[] | select(.context == "review-gate") | "\(.state)|\(.creator.login // "")|\(.description // "")"')
-latest=$(head -n 1 <<<"$listing")
-state=${latest%%|*}; rest=${latest#*|}; creator=${rest%%|*}; desc=${rest#*|}
+standing() {
+  local listing
+  listing=$(gh api "repos/$REPO/commits/$HEAD/statuses?per_page=100" --paginate \
+    --jq '.[] | select(.context == "review-gate") | "\(.id // "")|\(.state)|\(.creator.login // "")|\(.description // "")"') || return 1
+  head -n 1 <<<"$listing"
+}
+latest=$(standing)
+IFS='|' read -r status_id state creator desc <<<"$latest"
+same_success() {
+  local current
+  current=$(standing) || return 1
+  [ "$current" = "$latest" ]
+}
 
 if [ -z "$latest" ]; then
   post failure "PR #$PR has no review-gate on $short"
+elif ! [[ $status_id =~ ^[1-9][0-9]*$ ]]; then
+  post failure "PR #$PR's standing review-gate has no readable identity"
 elif [ "$creator" != "$GATE_APP" ]; then
   post failure "PR #$PR's review-gate on $short was not set by the gate workflow"
 elif [ "$state" != success ]; then
@@ -92,13 +103,13 @@ else
   fi
   reason=${BASH_REMATCH[3]}
   live=$(gh api "repos/$REPO/pulls/$PR") || live='{}'
-  if ! current_pair "$live"; then
-    post failure "PR #$PR's live pair changed or could not be verified before carry-forward"; exit 0
+  if ! current_pair "$live" || ! same_success; then
+    post failure "PR #$PR's live pair or standing head success changed or could not be verified before carry-forward"; exit 0
   fi
   post success "Carried from PR #$PR at $short: $reason"
   live=$(gh api "repos/$REPO/pulls/$PR") || live='{}'
-  if ! current_pair "$live"; then
+  if ! current_pair "$live" || ! same_success; then
     posted=false
-    post failure "PR #$PR's live pair changed or could not be verified during carry-forward"
+    post failure "PR #$PR's live pair or standing head success changed or could not be verified during carry-forward"
   fi
 fi

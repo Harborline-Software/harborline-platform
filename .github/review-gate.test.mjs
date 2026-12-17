@@ -979,11 +979,13 @@ test('Q50 producer: the emitted 140-character pair proof preserves the existing 
     writeFileSync(join(bin, 'sleep'), '#!/usr/bin/env bash\nexit 0\n')
     chmodSync(join(bin, 'gh'), 0o755); chmodSync(join(bin, 'sleep'), 0o755)
     writeFileSync(join(dir, 'pr.json'), JSON.stringify({state: 'open', draft: false, head: {sha: head}, base: {ref: 'main', sha: base}}))
+    writeFileSync(join(dir, 'ref.json'), JSON.stringify({object: {sha: base}}))
     writeFileSync(join(dir, 'rules.json'), JSON.stringify([{type: 'required_status_checks', parameters: {required_status_checks: [{context: 'review-gate'}]}}]))
     writeFileSync(join(dir, 'statuses.json'), JSON.stringify([{context: 'review-gate', id: 101, state: 'success', creator: {login: 'github-actions[bot]'}, description}]))
     const script = workflowRun('review.yml', 'Record the verdict').replaceAll('${{ github.event.repository.default_branch }}', 'main')
     const consumed = spawnSync('bash', ['-e', '-c', script], {cwd: dir, encoding: 'utf8', env: {...process.env,
       PATH: `${bin}${delimiter}${process.env.PATH}`, FIX: dir, GH_TOKEN: 'fixture', GITHUB_REPOSITORY: 'o/r',
+      GITHUB_EVENT_NAME: 'pull_request_target', GITHUB_WORKFLOW_REF: 'o/r/.github/workflows/review.yml@refs/heads/main',
       GITHUB_SERVER_URL: 'https://github.com', GITHUB_RUN_ID: '9', PR: '1', HEAD_SHA: head, BASE_REF: 'main', BASE_SHA: base,
       verdict: 'ESCALATE', st: 'failure', desc: 'Claude review: ESCALATE (enforced, base main)', mode: 'enforced', held_before: 'false'}})
     assert.equal(consumed.status, 0, consumed.stdout + consumed.stderr)
