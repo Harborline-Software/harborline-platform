@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {resolve} from 'node:path'
 import test from 'node:test'
@@ -60,6 +60,31 @@ function write(root, filePath, content) {
   mkdirSync(resolve(target, '..'), {recursive: true})
   writeFileSync(target, content)
 }
+
+test('worker receipt measures the staged tree without locking or changing the input index', () => {
+  const {root, git, dispose} = release()
+  const worker = process.env.HARBORLINE_PHASE4_WORKER
+  try {
+    // The first fixture commit predates the evidence file. Its tree is a known staged
+    // subject different from HEAD, independent of the receipt's tree calculation.
+    const expected = git('rev-parse', 'HEAD^1^{tree}')
+    assert.notEqual(expected, git('rev-parse', 'HEAD^{tree}'))
+    git('read-tree', 'HEAD^1')
+    const index = resolve(root, '.git/index')
+    const bytes = readFileSync(index)
+    writeFileSync(index + '.lock', 'reserved')
+    process.env.HARBORLINE_PHASE4_WORKER = '1'
+    const emitted = emitReleaseReceipt(root)
+    assert.equal(JSON.parse(emitted).tree, expected)
+    assert.equal(checkReleaseReceipt(root, emitted, asGateStep), null)
+    assert.deepEqual(readFileSync(index), bytes)
+    assert.equal(readFileSync(index + '.lock', 'utf8'), 'reserved')
+  } finally {
+    if (worker === undefined) delete process.env.HARBORLINE_PHASE4_WORKER
+    else process.env.HARBORLINE_PHASE4_WORKER = worker
+    dispose()
+  }
+})
 
 test('a release emits a receipt carrying every eng-7 field and the checker accepts it', () => {
   const {root, dispose} = release()

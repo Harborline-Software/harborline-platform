@@ -14,10 +14,10 @@
 // validate-repository.mjs refuses a status claim the receipt does not support. Other unfinished
 // gates remain a worklist rather than making every non-terminal module fail this step.
 //
-// Usage: node run-ui-gate-model.mjs [<platform-root>] [--json|--canary]
+// Usage: node run-ui-gate-model.mjs [<platform-root>] [--json|--canary] [--output=<report-file>]
 
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
-import {resolve} from 'node:path'
+import {dirname, resolve} from 'node:path'
 
 import {createGateModel} from './gate-rows.mjs'
 import {designReviewMessage, designReviewSummary} from './design-review-status.mjs'
@@ -118,9 +118,13 @@ function canary() {
 if (argv.includes('--canary')) canary()
 
 const receipt = build()
-const receiptDirectory = resolve(platformRoot, 'docs/evidence/gate-model')
-mkdirSync(receiptDirectory, {recursive: true})
-writeFileSync(resolve(receiptDirectory, 'ui-gate-model.json'), `${JSON.stringify(receipt, null, 2)}\n`)
+const outputArgument = argv.find(argument => argument.startsWith('--output='))
+if (outputArgument === '--output=') throw new Error('UI model output path is empty')
+const receiptPath = outputArgument
+  ? resolve(outputArgument.slice('--output='.length))
+  : resolve(platformRoot, 'docs/evidence/gate-model/ui-gate-model.json')
+mkdirSync(dirname(receiptPath), {recursive: true})
+writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`)
 
 if (argv.includes('--json')) {
   process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`)

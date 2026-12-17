@@ -10,15 +10,17 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { inflateRawSync } from 'node:zlib'
 
+import { packageConsumerScratch, assertPackageConsumerAssets, emptyDerivedDirectory } from './phase4-execution-boundary.mjs'
 import { parsePackageFixtureArguments } from './package-fixture-selection.mjs'
 import { computePackageVersion, writePackageVersionProps } from './package-version.mjs'
 import { resolvePinnedDotnet } from './resolve-dotnet.mjs'
@@ -43,14 +45,22 @@ const ruleAuthoringRoot = resolve(root, 'projections/typescript/foundation/hlp.f
 const artifactRoot = resolve(root, 'artifacts/packages')
 const npmArtifacts = resolve(artifactRoot, 'npm')
 const nugetArtifacts = resolve(artifactRoot, 'nuget')
+// Refuse an unverified output before scratch setup can create or remove anything.
+assertPackageArtifactCleanup(root, artifactRoot)
 // Ticket 289: sweep orphans from a prior killed/failed run before minting this run's own tree.
 const CONSUMER_SCRATCH_PREFIX = 'harborline-platform-consumers-'
+const consumerOutput = packageConsumerScratch()
 for (const removed of sweepStaleScratchTrees(CONSUMER_SCRATCH_PREFIX)) {
   process.stderr.write(`removed stale consumer scratch tree (owner gone, older than 2h): ${removed}\n`)
 }
 const fixtureRoot = mkdtempSync(join(tmpdir(), CONSUMER_SCRATCH_PREFIX))
 writeScratchPidFile(fixtureRoot)
-const disposeSignalCleanup = cleanUpScratchOnSignal(() => { rmSync(fixtureRoot, { recursive: true, force: true }) })
+// Copied JavaScript exercises stay on the existing noexec temporary filesystem.
+const nugetFixtureRoot = consumerOutput ? mkdtempSync(join(consumerOutput, CONSUMER_SCRATCH_PREFIX)) : fixtureRoot
+const disposeSignalCleanup = cleanUpScratchOnSignal(() => {
+  rmSync(fixtureRoot, { recursive: true, force: true })
+  if (nugetFixtureRoot !== fixtureRoot) rmSync(nugetFixtureRoot, { recursive: true, force: true })
+})
 const dotnet = resolvePinnedDotnet(root)
 const globalNugetPackages = process.env.NUGET_PACKAGES
   ? resolve(process.env.NUGET_PACKAGES)
@@ -71,6 +81,65 @@ const publicThemeTokens = [
   '--hl-button-border',
   '--hl-button-focus',
 ]
+
+// One cleanup site only: the package step's assigned output, never a caller-selected parent.
+function assertPackageArtifactCleanup(root, directory) {
+  const refuse = reason => { throw new Error(`package artifact cleanup refused: ${reason}`) }
+  if (!isAbsolute(root) || resolve(root) !== root || resolve(directory) !== directory
+    || directory !== resolve(root, 'artifacts/packages')) refuse('output is not the assigned package directory')
+  let present = false
+  for (const path of [root, resolve(root, 'artifacts'), directory]) {
+    const stat = lstatSync(path, {throwIfNoEntry: false})
+    if (!stat) {
+      if (path === root) refuse('trusted root is absent')
+      continue
+    }
+    if (!stat.isDirectory() || stat.isSymbolicLink() || realpathSync(path) !== path)
+      refuse('output or parent is linked, ambiguous or not a directory')
+    if (path === directory) present = true
+  }
+  if (process.env.HARBORLINE_PHASE4_WORKER === '1' || root === '/workspace') {
+    if (process.platform !== 'linux' || root !== '/workspace' || !present)
+      refuse('worker output ownership is unverified')
+    const decode = text => text.replace(/\\([0-7]{3})/g, (_, octal) => String.fromCharCode(parseInt(octal, 8)))
+    const mounts = readFileSync('/proc/self/mountinfo', 'utf8').trim().split('\n').map(line => {
+      const parts = line.split(' - '), fields = parts[0].split(' ')
+      if (parts.length !== 2 || fields.length < 6) refuse('mount table is unreadable')
+      return {device: fields[2], root: decode(fields[3]), path: decode(fields[4]), flags: fields[5].split(',')}
+    })
+    const mount = path => {
+      const matches = mounts.filter(row => row.path === path)
+      if (matches.length !== 1) refuse('worker mount is absent or ambiguous')
+      return matches[0]
+    }
+    const workspace = mount(root), output = mount('/outputs'), packages = mount(directory)
+    const overlap = (left, right) => left === '/' || right === '/' || left === right
+      || left.startsWith(right + '/') || right.startsWith(left + '/')
+    const status = readFileSync('/proc/self/status', 'utf8')
+    if (!mount('/').flags.includes('ro') || !workspace.flags.includes('ro')
+      || !output.flags.includes('rw') || !packages.flags.includes('rw')
+      || packages.device !== output.device || !/\/output-\d+-package-consumers$/.test(output.root)
+      || packages.root !== resolve(output.root, 'tree/artifacts/packages')
+      || mounts.some(row => row.path.startsWith(root + '/') && directory.startsWith(row.path + '/'))
+      || mounts.some(row => row.path.startsWith(directory + '/'))
+      || mounts.some(row => row.flags.includes('rw') && row.device === workspace.device && overlap(row.root, workspace.root))
+      || typeof process.getuid !== 'function' || !(process.getuid() > 0)
+      || !['CapEff', 'CapPrm', 'CapBnd'].every(field => new RegExp('^' + field + ':\\s*0+$', 'm').test(status))
+      || !/^NoNewPrivs:\s*1$/m.test(status))
+      refuse('worker cannot establish a stable, exclusively assigned output boundary')
+  }
+  // Validate the entire existing tree before the first removal; do not partially clear a refused tree.
+  const inspect = parent => {
+    for (const name of readdirSync(parent)) {
+      const child = resolve(parent, name), stat = lstatSync(child)
+      if (!child.startsWith(directory + sep) || stat.isSymbolicLink()
+        || !stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1))
+        refuse('output contains linked or unverified entries')
+      if (stat.isDirectory()) inspect(child)
+    }
+  }
+  if (present) inspect(directory)
+}
 
 function assertPublicThemeSurface(css, artifact) {
   const missingTokens = publicThemeTokens.filter(token => !css.includes(`var(${token}`))
@@ -398,6 +467,7 @@ function runNugetConsumer(consumer, packageCache) {
   // fixture can never pin a version the pack step no longer produces.
   const packedVersion = `-p:HarborlinePackedVersion=${computePackageVersion(root)}`
   run(dotnet.executable, ['restore', 'Consumer.csproj', '--source', nugetArtifacts, '--packages', packageCache, '--force', '--no-cache', packedVersion, '-v:minimal'], { cwd: consumer })
+  if (consumerOutput) assertPackageConsumerAssets(JSON.parse(readFileSync(resolve(consumer, 'obj/project.assets.json'), 'utf8')))
   const output = run(dotnet.executable, ['run', '--project', 'Consumer.csproj', '--no-restore', packedVersion, '-v:minimal'], {
     cwd: consumer,
     env: { NUGET_PACKAGES: packageCache },
@@ -979,8 +1049,8 @@ function verifyNuget() {
   if (ambiguousAssemblies.length) throw new Error(`NuGet assembly ambiguity: ${JSON.stringify(ambiguousAssemblies)}`)
 
 
-  const consumer = resolve(fixtureRoot, 'nuget-consumer')
-  const packageCache = resolve(fixtureRoot, 'nuget-packages')
+  const consumer = resolve(nugetFixtureRoot, 'nuget-consumer')
+  const packageCache = resolve(nugetFixtureRoot, 'nuget-packages')
   for (const [id, version] of [
     // JsonSchema.Net comes from the central pin; keep its hand-listed transitive JsonPointer.Net
     // aligned with that package's dependency requirement (9.6.0 needs 7.0.4).
@@ -1054,8 +1124,8 @@ function verifyNuget() {
     return { id: 'platform-dotnet-package-group', status: 'PASS', packages: manifest }
   }
 
-  const formsEngineConsumer = resolve(fixtureRoot, 'forms-engine-nuget-consumer')
-  const formsEnginePackageCache = resolve(fixtureRoot, 'forms-engine-nuget-packages')
+  const formsEngineConsumer = resolve(nugetFixtureRoot, 'forms-engine-nuget-consumer')
+  const formsEnginePackageCache = resolve(nugetFixtureRoot, 'forms-engine-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/forms-engine-nuget'), formsEngineConsumer, { recursive: true })
   const formsEngineConsumerProject = readFileSync(resolve(formsEngineConsumer, 'Consumer.csproj'), 'utf8')
   const formsEngineDirectReferences = [...formsEngineConsumerProject.matchAll(/<PackageReference\s+Include="([^"]+)"/g)]
@@ -1101,8 +1171,8 @@ function verifyNuget() {
     throw new Error(`Forms Engine transitive package closure mismatch: ${JSON.stringify({ formsEngineHarborlineNodes, formsEngineExpectedNodes })}`)
   }
 
-  const inspectionReviewConsumer = resolve(fixtureRoot, 'inspection-review-nuget-consumer')
-  const inspectionReviewPackageCache = resolve(fixtureRoot, 'inspection-review-nuget-packages')
+  const inspectionReviewConsumer = resolve(nugetFixtureRoot, 'inspection-review-nuget-consumer')
+  const inspectionReviewPackageCache = resolve(nugetFixtureRoot, 'inspection-review-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/inspection-review-nuget'), inspectionReviewConsumer, { recursive: true })
   const inspectionReviewConsumerProject = readFileSync(resolve(inspectionReviewConsumer, 'Consumer.csproj'), 'utf8')
   const inspectionReviewDirectReferences = [...inspectionReviewConsumerProject.matchAll(/<PackageReference\s+Include="([^"]+)"/g)]
@@ -1147,8 +1217,8 @@ function verifyNuget() {
     throw new Error(`Inspection Review transitive package closure mismatch: ${JSON.stringify({ inspectionReviewHarborlineNodes, inspectionReviewExpectedNodes })}`)
   }
 
-  const workflowConsumer = resolve(fixtureRoot, 'workflow-nuget-consumer')
-  const workflowPackageCache = resolve(fixtureRoot, 'workflow-nuget-packages')
+  const workflowConsumer = resolve(nugetFixtureRoot, 'workflow-nuget-consumer')
+  const workflowPackageCache = resolve(nugetFixtureRoot, 'workflow-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/workflow-nuget'), workflowConsumer, { recursive: true })
   const workflowConsumerProject = readFileSync(resolve(workflowConsumer, 'Consumer.csproj'), 'utf8')
   const workflowDirectReferences = [...workflowConsumerProject.matchAll(/<PackageReference\s+Include="([^"]+)"/g)]
@@ -1244,8 +1314,8 @@ function verifyDynamicFormsCapability() {
     throw new Error(`Dynamic Forms renderer verdicts (${clientVerdicts.length}) do not cover the ${corpusCases}-case corpus`)
   }
 
-  const engineConsumer = resolve(fixtureRoot, 'dynamic-forms-nuget-consumer')
-  const enginePackageCache = resolve(fixtureRoot, 'dynamic-forms-nuget-packages')
+  const engineConsumer = resolve(nugetFixtureRoot, 'dynamic-forms-nuget-consumer')
+  const enginePackageCache = resolve(nugetFixtureRoot, 'dynamic-forms-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/dynamic-forms-nuget'), engineConsumer, { recursive: true })
   copyFileSync(corpusSource, resolve(engineConsumer, 'cases.json'))
   copyFileSync(resolve(rendererConsumer, 'client-verdicts.json'), resolve(engineConsumer, 'client-verdicts.json'))
@@ -1295,8 +1365,8 @@ function verifyWorkflowsCapability() {
     throw new Error(`Workflows renderer verdicts (${clientVerdicts.length}) do not cover the ${corpusCases}-case corpus`)
   }
 
-  const engineConsumer = resolve(fixtureRoot, 'workflow-capability-nuget-consumer')
-  const enginePackageCache = resolve(fixtureRoot, 'workflow-capability-nuget-packages')
+  const engineConsumer = resolve(nugetFixtureRoot, 'workflow-capability-nuget-consumer')
+  const enginePackageCache = resolve(nugetFixtureRoot, 'workflow-capability-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/workflow-nuget'), engineConsumer, { recursive: true })
   copyFileSync(corpusSource, resolve(engineConsumer, 'admission-mirror-cases.json'))
   copyFileSync(resolve(rendererConsumer, 'client-verdicts.json'), resolve(engineConsumer, 'client-verdicts.json'))
@@ -1347,8 +1417,8 @@ function verifyCalculationsCapability() {
     throw new Error(`Calculations renderer verdicts (${clientVerdicts.length}) do not cover the ${corpusCases}-case corpus`)
   }
 
-  const engineConsumer = resolve(fixtureRoot, 'calculations-nuget-consumer')
-  const enginePackageCache = resolve(fixtureRoot, 'calculations-nuget-packages')
+  const engineConsumer = resolve(nugetFixtureRoot, 'calculations-nuget-consumer')
+  const enginePackageCache = resolve(nugetFixtureRoot, 'calculations-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/calculations-nuget'), engineConsumer, { recursive: true })
   copyFileSync(corpusSource, resolve(engineConsumer, 'authoring-verdict-cases.json'))
   copyFileSync(intentSource, resolve(engineConsumer, 'definition-intent-cases.json'))
@@ -1426,8 +1496,8 @@ function verifyViewsCapability() {
     }
   }
 
-  const engineConsumer = resolve(fixtureRoot, 'views-capability-nuget-consumer')
-  const enginePackageCache = resolve(fixtureRoot, 'views-capability-nuget-packages')
+  const engineConsumer = resolve(nugetFixtureRoot, 'views-capability-nuget-consumer')
+  const enginePackageCache = resolve(nugetFixtureRoot, 'views-capability-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/views-nuget'), engineConsumer, { recursive: true })
   copyFileSync(corpusSource, resolve(engineConsumer, 'views-vertical-cases.json'))
   const engineDirectReferences = assertDirectPackageReferences(engineConsumer, ['Harborline.Blocks.EntityViews'], 'Views engine')
@@ -1448,8 +1518,8 @@ function verifyViewsCapability() {
     /Forms.*(?:Builder|Authoring)|(?:Builder|Authoring).*Forms/i,
   )
 
-  const blazorConsumer = resolve(fixtureRoot, 'views-blazor-nuget-consumer')
-  const blazorPackageCache = resolve(fixtureRoot, 'views-blazor-nuget-packages')
+  const blazorConsumer = resolve(nugetFixtureRoot, 'views-blazor-nuget-consumer')
+  const blazorPackageCache = resolve(nugetFixtureRoot, 'views-blazor-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/views-blazor-nuget'), blazorConsumer, { recursive: true })
   const blazorDirectReferences = assertDirectPackageReferences(blazorConsumer, ['Harborline.UIAdapters.Blazor'], 'Views Blazor authoring')
   const [blazorAuthoringBehavior] = proofLines(runNugetConsumer(blazorConsumer, blazorPackageCache), ['VIEWS_BLAZOR_AUTHORING_PASS:'], 'Views Blazor package-only authoring lane')
@@ -1484,8 +1554,8 @@ function verifySchedulingCapability() {
     throw new Error(`Scheduling corpus drift: ${JSON.stringify({ anchors: corpus.anchors.length, hostRows: corpus.httpExpectations.length, pairs: corpus.crossLanePairs.length })}`)
   }
 
-  const consumer = resolve(fixtureRoot, 'scheduling-capability-nuget-consumer')
-  const packageCache = resolve(fixtureRoot, 'scheduling-capability-nuget-packages')
+  const consumer = resolve(nugetFixtureRoot, 'scheduling-capability-nuget-consumer')
+  const packageCache = resolve(nugetFixtureRoot, 'scheduling-capability-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/scheduling-nuget'), consumer, { recursive: true })
   copyFileSync(corpusSource, resolve(consumer, 'scheduling-vertical-cases.json'))
   const direct = assertDirectPackageReferences(consumer, ['Harborline.Blocks.Calendar', 'Harborline.Blocks.Scheduling', 'Harborline.Foundation.Scheduling'], 'Scheduling')
@@ -1530,8 +1600,8 @@ function verifyReportsCapability() {
     throw new Error(`Reports corpus drift: ${JSON.stringify({ anchors: corpus.anchors.length, hostRows: corpus.httpExpectations.length, clientRows: corpus.clientContract.length, pairs: corpus.crossLanePairs.length })}`)
   }
 
-  const consumer = resolve(fixtureRoot, 'reports-capability-nuget-consumer')
-  const packageCache = resolve(fixtureRoot, 'reports-capability-nuget-packages')
+  const consumer = resolve(nugetFixtureRoot, 'reports-capability-nuget-consumer')
+  const packageCache = resolve(nugetFixtureRoot, 'reports-capability-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/reports-nuget'), consumer, { recursive: true })
   copyFileSync(corpusSource, resolve(consumer, 'reports-vertical-cases.json'))
   const direct = assertDirectPackageReferences(consumer, ['Harborline.Blocks.Reports'], 'Reports')
@@ -1580,8 +1650,8 @@ function verifyAggregatesCapability() {
 
   // NuGet lane runs FIRST here, unlike every sibling: the renderer's proof is that its timeline
   // matches the engine's byte for byte, so the engine's has to exist before the renderer runs.
-  const engineConsumer = resolve(fixtureRoot, 'aggregates-capability-nuget-consumer')
-  const enginePackageCache = resolve(fixtureRoot, 'aggregates-capability-nuget-packages')
+  const engineConsumer = resolve(nugetFixtureRoot, 'aggregates-capability-nuget-consumer')
+  const enginePackageCache = resolve(nugetFixtureRoot, 'aggregates-capability-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/aggregates-nuget'), engineConsumer, { recursive: true })
   copyFileSync(corpusSource, resolve(engineConsumer, 'aggregates-vertical-cases.json'))
   const engineDirectReferences = assertDirectPackageReferences(engineConsumer, ['Harborline.Blocks.ActivityTimeline'], 'Aggregates engine')
@@ -1695,8 +1765,8 @@ function verifyAppShellCapability() {
     throw new Error(`App-shell contract corpus drift: ${JSON.stringify(contract._header)}`)
   }
 
-  const engineConsumer = resolve(fixtureRoot, 'appshell-capability-nuget-consumer')
-  const engineCache = resolve(fixtureRoot, 'appshell-capability-nuget-packages')
+  const engineConsumer = resolve(nugetFixtureRoot, 'appshell-capability-nuget-consumer')
+  const engineCache = resolve(nugetFixtureRoot, 'appshell-capability-nuget-packages')
   cpSync(resolve(root, 'tests/package-consumers/appshell-nuget'), engineConsumer, { recursive: true })
   copyFileSync(corpusSource, resolve(engineConsumer, 'appshell-vertical-cases.json'))
   copyFileSync(contractSource, resolve(engineConsumer, 'appshell-contract-cases.json'))
@@ -1764,7 +1834,8 @@ function verifyAppShellCapability() {
 }
 
 try {
-  rmSync(artifactRoot, { recursive: true, force: true })
+  assertPackageArtifactCleanup(root, artifactRoot)
+  emptyDerivedDirectory(artifactRoot)
   mkdirSync(npmArtifacts, { recursive: true })
   mkdirSync(nugetArtifacts, { recursive: true })
   const completed = new Map()
