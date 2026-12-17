@@ -1,0 +1,230 @@
+{
+  "ticket": "T-1270",
+  "kind": "Reversible compiling hand mutants; not a Stryker score",
+  "baseCommit": "fa55fb1427d13f85ad849d9d08fbaa1f5cb06e47",
+  "sourceIdentityNote": "Tests added on the uncommitted candidate at baseCommit; source hashes below bind the restored production tree. Red logs are retained in the local receipt; restored tests ran after replay.",
+  "restoredSourceHashes": {
+    "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts": "cb26c1cf74de476e5f30b8c5a55798ecb5b93b69b0fcd0ffe7a43fbb93d869f0",
+    "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs": "8b2cfa13cc7873a9dabc3da3ae0cbfd0f9c71997dd2e974a0ebe2a7d9a4e780f",
+    "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs": "1022da485e4923b5bc367e983095eb7a1db4fa853927320710702e4113b13d6a",
+    "conformance/hlp.foundation.rule-runtime/graph-alias-fence.json": "9de9d0f99652aa3670b314a06dbd796850ce45708e817477c0a6f098a3dba8ee",
+    "projections/dotnet/foundation/hlp.foundation.rule-runtime.tests/GraphAliasFenceTests.cs": "7c24a1eb8ae95a506e30f669e6f03372e006b162bdaa6da1f808f01df97ca5b6",
+    "projections/typescript/foundation/hlp.foundation.rule-runtime/src/__tests__/graph-alias-fence.test.ts": "2f622c46bd249cbfa4577e834c92b91c6482204b474c673bc36ad773a949053e"
+  },
+  "mutations": [
+    {
+      "tier": "typescript",
+      "id": "field",
+      "changes": [
+        {
+          "path": "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts",
+          "before": "if (name.includes('.')) return refResolved(null)",
+          "after": "if (!path.startsWith('field.') && name.includes('.')) return refResolved(null)",
+          "sourceSha256": "cb26c1cf74de476e5f30b8c5a55798ecb5b93b69b0fcd0ffe7a43fbb93d869f0",
+          "mutantSourceSha256": "4c321c6f631768797a79b9771ef72978d78b6f417871a55d2d85706d5b2a3814"
+        }
+      ],
+      "killingTests": [
+        "field-var",
+        "field-missing",
+        "dotted computed field does not demand a cell",
+        "Forms cell resolver rejects dotted fields independently"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "typescript-field-red.log",
+        "logSha256": "221c06bd0a9400a1ce5cbc66765e14cf423ee48e820f9885c0b546cf4461fe8f",
+        "failed": 4,
+        "passed": 5
+      }
+    },
+    {
+      "tier": "typescript",
+      "id": "context",
+      "changes": [
+        {
+          "path": "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts",
+          "before": "if (name.includes('.')) return refResolved(null)",
+          "after": "if (path.startsWith('field.') && name.includes('.')) return refResolved(null)",
+          "sourceSha256": "cb26c1cf74de476e5f30b8c5a55798ecb5b93b69b0fcd0ffe7a43fbb93d869f0",
+          "mutantSourceSha256": "3dee480578dcaad88f6f90f3ae0afa24d867ba816295096ea1ebbac687cc690c"
+        }
+      ],
+      "killingTests": [
+        "candidate-var",
+        "candidate-missing"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "typescript-context-red.log",
+        "logSha256": "fab4f70dded95130b2d876439f87374f8fe14e78e6b54a8c7332f4e94b742554",
+        "failed": 2,
+        "passed": 7
+      }
+    },
+    {
+      "tier": "typescript",
+      "id": "demand",
+      "changes": [
+        {
+          "path": "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts",
+          "before": "if (name.includes('.')) return refResolved(null)",
+          "after": "",
+          "sourceSha256": "cb26c1cf74de476e5f30b8c5a55798ecb5b93b69b0fcd0ffe7a43fbb93d869f0",
+          "mutantSourceSha256": "6806398713547f807cb4c45a908ce844e271867138c8220485f2dc81feb230c3"
+        }
+      ],
+      "killingTests": [
+        "dotted computed field does not demand a cell"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "typescript-demand-red.log",
+        "logSha256": "4e8231c67dfdb1260d9ed7480cfc60c522496db2c86d72b89cbd053cde080a6c",
+        "failed": 1,
+        "passed": 8
+      }
+    },
+    {
+      "tier": "typescript",
+      "id": "cell",
+      "changes": [
+        {
+          "path": "projections/typescript/foundation/hlp.foundation.rule-runtime/src/graph.ts",
+          "before": "if (name.includes('.')) return refResolved(null)",
+          "after": "",
+          "sourceSha256": "cb26c1cf74de476e5f30b8c5a55798ecb5b93b69b0fcd0ffe7a43fbb93d869f0",
+          "mutantSourceSha256": "22fe92c8c3e9c223a918cc809333f52fbd3f1fa21081189dbb02f3abaa93d597"
+        }
+      ],
+      "killingTests": [
+        "Forms cell resolver rejects dotted fields independently"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "typescript-cell-red.log",
+        "logSha256": "ac67fc20ac5096e41a7f1cea75f8caaa1639797c2322fc4f46c5a89cd08e12c7",
+        "failed": 1,
+        "passed": 8
+      }
+    },
+    {
+      "tier": "dotnet",
+      "id": "field",
+      "changes": [
+        {
+          "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs",
+          "before": "if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "after": "if (!path.StartsWith(\"field.\", StringComparison.Ordinal) && name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "sourceSha256": "8b2cfa13cc7873a9dabc3da3ae0cbfd0f9c71997dd2e974a0ebe2a7d9a4e780f",
+          "mutantSourceSha256": "70add4437c9344595f7bdb0ea2dfbc2f87b17f9aa0b43a4ac6ff7ce5d2eb79a8"
+        },
+        {
+          "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs",
+          "before": "if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "after": "if (!path.StartsWith(\"field.\", StringComparison.Ordinal) && name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "sourceSha256": "1022da485e4923b5bc367e983095eb7a1db4fa853927320710702e4113b13d6a",
+          "mutantSourceSha256": "7b79decc8d2f7e61b575857ee137f00c778f339f022edc63df0097e76db11c70"
+        }
+      ],
+      "killingTests": [
+        "field-var",
+        "field-missing",
+        "Dotted_computed_field_does_not_demand_a_cell",
+        "Forms_cell_resolver_rejects_dotted_fields_independently"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "dotnet-field-red.log",
+        "logSha256": "44dd3abf9dec83eee9d35d894d5b9a09678b2fcfa24c75c8737c31bc3b31d06b",
+        "failed": 4,
+        "passed": 5
+      }
+    },
+    {
+      "tier": "dotnet",
+      "id": "context",
+      "changes": [
+        {
+          "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs",
+          "before": "if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "after": "if (path.StartsWith(\"field.\", StringComparison.Ordinal) && name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "sourceSha256": "8b2cfa13cc7873a9dabc3da3ae0cbfd0f9c71997dd2e974a0ebe2a7d9a4e780f",
+          "mutantSourceSha256": "2c354c19a2a8fa68ba4dc26b91fa537b7bbe7dea35b161d28bf94df08e7a0db1"
+        },
+        {
+          "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs",
+          "before": "if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "after": "if (path.StartsWith(\"field.\", StringComparison.Ordinal) && name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "sourceSha256": "1022da485e4923b5bc367e983095eb7a1db4fa853927320710702e4113b13d6a",
+          "mutantSourceSha256": "7f3ab63ff493988450e45a3f3ce406226ce1a06c508740b8a98a4e16da74fafd"
+        }
+      ],
+      "killingTests": [
+        "candidate-var",
+        "candidate-missing"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "dotnet-context-red.log",
+        "logSha256": "fbd904923ceec82bd3b77d0d43a5530685ff13bd2f097af004875e98c1efdbcb",
+        "failed": 2,
+        "passed": 7
+      }
+    },
+    {
+      "tier": "dotnet",
+      "id": "demand",
+      "changes": [
+        {
+          "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/FormRuleGraph.cs",
+          "before": "if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "after": "",
+          "sourceSha256": "1022da485e4923b5bc367e983095eb7a1db4fa853927320710702e4113b13d6a",
+          "mutantSourceSha256": "987a7eb378a56389e48d3a4cd856be2882982b6256e6e526a22d42f6f37b1ed2"
+        }
+      ],
+      "killingTests": [
+        "Dotted_computed_field_does_not_demand_a_cell"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "dotnet-demand-red.log",
+        "logSha256": "b42b4a0dfcf25b77e66aa060f861e0d5dc215840c2e50b31aef6e238da1a9d1d",
+        "failed": 1,
+        "passed": 8
+      }
+    },
+    {
+      "tier": "dotnet",
+      "id": "cell",
+      "changes": [
+        {
+          "path": "projections/dotnet/foundation/hlp.foundation.rule-runtime/Graph/EvaluationCore.cs",
+          "before": "if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);",
+          "after": "",
+          "sourceSha256": "8b2cfa13cc7873a9dabc3da3ae0cbfd0f9c71997dd2e974a0ebe2a7d9a4e780f",
+          "mutantSourceSha256": "c2fc75a06ac8989ab488532c8367ab54dece725ef5869e2ef25434c31516d9d2"
+        }
+      ],
+      "killingTests": [
+        "Forms_cell_resolver_rejects_dotted_fields_independently"
+      ],
+      "oracle": "T-1270 acceptance 1 literals and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4: null for dotted subject fields; 0 forbidden demands and raw reads; PUBLIC-CONTROL for plain field.",
+      "red": {
+        "exitCode": 1,
+        "log": "dotnet-cell-red.log",
+        "logSha256": "44dc061ac058b5c8d1666cf04f9bfcd04b9b635cfdb37b03ee51ee806245a5fa",
+        "failed": 1,
+        "passed": 8
+      }
+    }
+  ]
+}

@@ -48,6 +48,7 @@ internal sealed class CellResolver : IValueResolver
         }
         // "field.x" and a bare "x" (e.g. a missing/missing_some key) both address a top-level field.
         string name = path.StartsWith("field.", StringComparison.Ordinal) ? path["field.".Length..] : path;
+        if (name.Contains('.', StringComparison.Ordinal)) return RefValue.Resolved(null);
         string key = CellAddress.Field(name).Key;
         if (_computed.TryGetValue(key, out var cv)) return FromComputed(cv, key);
         return RawField(name);

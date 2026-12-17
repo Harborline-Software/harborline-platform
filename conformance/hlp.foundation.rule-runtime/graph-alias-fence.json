@@ -1,0 +1,13 @@
+{
+  "oracle": "T-1270 acceptance 1 and 2026-12-10 Log, control 580ae1a67216dc54a591786ff78ec15ee13902a4",
+  "instance": { "candidate.secret": "SECRET-CANARY", "plain": "PUBLIC-CONTROL", "items": [{ "_id": "r1", "x": "ROW-CONTROL" }] },
+  "cases": [
+    { "id": "field-var", "variable": "field", "expression": { "var": "field.candidate.secret" }, "expected": null },
+    { "id": "field-missing", "variable": "field", "expression": { "missing": [{ "cat": ["field.", "candidate.secret"] }] }, "expected": ["field.candidate.secret"] },
+    { "id": "plain-var", "variable": "field", "expression": { "var": "field.plain" }, "expected": "PUBLIC-CONTROL" },
+    { "id": "plain-missing", "variable": "field", "expression": { "missing": ["plain"] }, "expected": [] },
+    { "id": "candidate-var", "variable": "candidate", "expression": { "var": "candidate.secret" }, "expected": null },
+    { "id": "candidate-missing", "variable": "candidate", "expression": { "missing": [{ "cat": ["candidate.", "secret"] }] }, "expected": ["candidate.secret"] },
+    { "id": "row-var", "variable": "row", "expression": { "var": "row.x" }, "expected": "ROW-CONTROL" }
+  ]
+}
