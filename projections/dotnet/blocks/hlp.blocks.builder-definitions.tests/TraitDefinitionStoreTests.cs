@@ -147,7 +147,8 @@ public sealed class TraitDefinitionStoreTests
 
     // A blank package is never an owning package, even against published revisions that are blank in the same way. Only a
     // host Trait admission other than TraitDefinitionStore.Admission lets such a body reach the comparison, since that
-    // admission refuses records.package.required first. Oracle: the literal verdict false from the slice's contract.
+    // admission refuses records.package.required first. Oracle: records-ck-2 (a package_id is required at publication),
+    // so a revision with no package keeps no package; the expected verdict is the literal false.
     [Theory]
     [Trait("Holds", "records-ck-45")]
     [InlineData(null)]
@@ -159,6 +160,32 @@ public sealed class TraitDefinitionStoreTests
                 new TraitDocument(new(Tenant, "eam", Contract, package), "Locatable", "eam.locatable", [Site]))));
 
         Assert.False(TraitDefinitionStore.KeepsOwningPackage(Body("2.0.0"), [Body("1.0.0")]));
+    }
+
+    // The continuity check belongs to the store, not to the Trait admission a host registers: here the host admits Traits with
+    // a validator that refuses nothing. Oracle: the slice's contract (the raw store path stays covered whatever the host
+    // registers; interface.yaml traitStreamPackageContinuity), as literals.
+    [Fact]
+    [Trait("Holds", "records-ck-45")]
+    public async Task records_ck_45_the_raw_store_keeps_the_package_whatever_trait_admission_the_host_registers()
+    {
+        var store = new InMemoryVersionedDefinitionStore(
+            new Dictionary<DefinitionKind, DefinitionAdmission> { [DefinitionKind.Traits] = (_, _) => [] });
+        var key = TraitDefinitionStore.KeyOf(Tenant, "eam.locatable");
+        DefinitionDocument Body(string package, string version) => new(key, version, version,
+            Encoding.UTF8.GetString(RecordsJson.SerializeCanonical(
+                new TraitDocument(new(Tenant, "eam", Contract, package), "Locatable", "eam.locatable", [Site]))));
+        await store.SaveDraftAsync(Body("eam-core", "1.0.0"), 0, "draft-1");
+        var first = await store.PublishAsync(key, "1.0.0", 1, "publish-1");
+        var other = await store.SaveDraftAsync(Body("geo-core", "2.0.0"), first.Revision, "draft-2");
+        var before = (await store.ListHistoryAsync(key)).ToArray();
+
+        var refusal = await Assert.ThrowsAsync<DefinitionRefusalException>(
+            () => store.PublishAsync(key, "2.0.0", other.Revision, "publish-2").AsTask());
+
+        Assert.Equal([new DefinitionRefusal("records.trait.package_changed", "/envelope/package_id")], refusal.Refusals);
+        Assert.Equal(before, (await store.ListHistoryAsync(key)).ToArray());
+        Assert.Equal("1.0.0", (await store.GetPublishedHeadAsync(key))!.Document.VersionId);
     }
 
     // The comparison fails closed: a body it cannot read, on either side, keeps no package. Through the store the candidate's
