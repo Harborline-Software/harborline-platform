@@ -7,7 +7,7 @@ COPY --from=syft /syft /usr/local/bin/syft
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git python3 ca-certificates libglib2.0-0 libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 \
     libdbus-1-3 libx11-6 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libgbm1 \
-    libasound2t64 libcups2t64 libdrm2 libpango-1.0-0 libcairo2 \
+    libasound2t64 libcups2t64 libdrm2 libpango-1.0-0 libcairo2 libxkbcommon0 \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install --global --ignore-scripts pnpm@11.1.3 \
     && node -e "if(process.versions.node.split('.')[0]!=='24')process.exit(1)" \
