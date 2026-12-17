@@ -145,6 +145,22 @@ public sealed class TraitDefinitionStoreTests
         Assert.Equal(keeps, TraitDefinitionStore.KeepsOwningPackage(Body(candidate, "9.0.0"), stream));
     }
 
+    // A blank package is never an owning package, even against published revisions that are blank in the same way. Only a
+    // host Trait admission other than TraitDefinitionStore.Admission lets such a body reach the comparison, since that
+    // admission refuses records.package.required first. Oracle: the literal verdict false from the slice's contract.
+    [Theory]
+    [Trait("Holds", "records-ck-45")]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void records_ck_45_a_trait_without_a_package_keeps_none_even_against_a_stream_without_one(string? package)
+    {
+        DefinitionDocument Body(string version) => new(TraitDefinitionStore.KeyOf(Tenant, "eam.locatable"), version, version,
+            Encoding.UTF8.GetString(RecordsJson.SerializeCanonical(
+                new TraitDocument(new(Tenant, "eam", Contract, package), "Locatable", "eam.locatable", [Site]))));
+
+        Assert.False(TraitDefinitionStore.KeepsOwningPackage(Body("2.0.0"), [Body("1.0.0")]));
+    }
+
     // The comparison fails closed: a body it cannot read, on either side, keeps no package. Through the store the candidate's
     // body is validated first, so this pins the comparison itself. Oracle: the literal verdict false from the slice's
     // fail-closed contract; the first case is the readable control, so the test is not satisfied by refusing everything.
