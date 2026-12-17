@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import test from 'node:test'
 import {EventEmitter} from 'node:events'
+import {runInNewContext} from 'node:vm'
 import {createServer} from 'node:net'
 import {spawn, spawnSync} from 'node:child_process'
 
@@ -595,4 +596,32 @@ test('unreadable foreign proc records do not fail zombie-group cleanup', async (
   assert.equal(linuxGroupHasRunningMembers(1234, procFixture(records)), true)
   records[1234] = '1234 (owned) invalid 1 1234 0'
   assert.throws(() => linuxGroupHasRunningMembers(1234, procFixture(records)), /owned group 1234/)
+})
+
+// Oracle: Q41 requires deletable children of existing owned mounts and JSON outside cleaned directories.
+function playwrightConfig(env) {
+  const text = readFileSync(new URL('../../gallery/tests/playwright.config.ts', import.meta.url), 'utf8')
+    .replace(/^import .*from '@playwright\/test'\s*$/m, '')
+    .replace('export default defineConfig', 'globalThis.config = defineConfig')
+  const context = {process: {env}, defineConfig: value => value}
+  runInNewContext(text, context)
+  return context.config
+}
+test('Q41 isolated Playwright uses shard-private children and keeps JSON outside cleanup', () => {
+  for (const shard of ['1', '2']) {
+    const config = playwrightConfig({HARBORLINE_PHASE4_WORKER: '1', HARBORLINE_CI_GALLERY: '1',
+      PLAYWRIGHT_JSON_OUTPUT_NAME: `test-results/results-shard-${shard}.json`})
+    assert.equal(config.outputDir, `test-results/artifacts-${shard}`)
+    assert.equal(config.reporter.find(row => row[0] === 'html')[1].outputFolder, `playwright-report/shard-${shard}`)
+    assert.equal(config.reporter.find(row => row[0] === 'json')[1].outputFile, `test-results/results-shard-${shard}.json`)
+  }
+  const single = playwrightConfig({HARBORLINE_PHASE4_WORKER: '1', HARBORLINE_CI_GALLERY: '1'})
+  assert.equal(single.outputDir, 'test-results/artifacts-single')
+  assert.equal(single.reporter.find(row => row[0] === 'json')[1].outputFile, 'test-results/results.json')
+})
+test('Q41 ordinary Playwright keeps existing output and reporter defaults', () => {
+  const config = playwrightConfig({HARBORLINE_CI_GALLERY: '1'})
+  assert.equal(config.outputDir, undefined)
+  assert.equal(config.reporter.find(row => row[0] === 'html')[1].outputFolder, 'playwright-report')
+  assert.equal(config.reporter.find(row => row[0] === 'json')[1].outputFile, 'test-results/results.json')
 })

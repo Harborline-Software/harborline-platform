@@ -1179,9 +1179,9 @@ test('direct gallery scratch: freshness without a registry preserves standalone 
   assert.equal(env.HARBORLINE_RECEIPT_RUN, '1')
   put(scratch, 'ordinary-output.txt', 'direct gallery A')
   const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')
-  const close = /close: (\(\) => rmSync\(scratch, \{recursive: true, force: true\}\))/.exec(text)?.[1]
+  const close = /close: (\(\) => \{[\s\S]*?\n      \})/.exec(text)?.[1]
   assert.ok(close)
-  runInNewContext(`(${close})()`, {rmSync, scratch})
+  runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports: undefined})
   assert.equal(existsSync(scratch), false)
 })
 
@@ -1264,9 +1264,9 @@ test('Q31: controller creates empty owned NuGet reader mount points before launc
     }
     assert.equal(sealPhase4Output(baseline).sha256, initial.sha256)
   }
-  const close = /close: (\(\) => rmSync\(scratch, \{recursive: true, force: true\}\))/.exec(text)?.[1]
+  const close = /close: (\(\) => \{[\s\S]*?\n      \})/.exec(text)?.[1]
   assert.ok(close)
-  runInNewContext(`(${close})()`, {rmSync, scratch})
+  runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports: undefined})
   assert.equal(existsSync(scratch), false)
   assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'ordinary input A')
 })
@@ -1384,4 +1384,121 @@ if (process.argv.includes('--nuget-baseline-conformance')) test('Q31: an ordinar
   assert.equal(existsSync(resolve(result.outputRoot, 'home/.nuget/packages')), false)
   assert.equal(sealPhase4Output(resolve(dirname(result.outputRoot), 'output-0-nuget-setup')).sha256, initial)
   assert.equal(worker.receipt().completed, false)
+})
+
+// Q41 is data collection, not a claim that these ordinary fixture bytes are a browser pass.
+test('Q41 collection preserves ordinary JSON HTML and attachment bytes outside worker scratch', async t => {
+  const {collectPhase4GalleryReports, sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), destination = resolve(fixture(t), 'collected')
+  put(root, 'tree/gallery/tests/test-results/results.json', 'abc')
+  put(root, 'tree/gallery/tests/test-results/artifacts-1/trace.zip', 'ordinary trace A')
+  put(root, 'tree/gallery/tests/playwright-report/shard-1/index.html', '<p>ordinary report A</p>')
+  put(root, 'tree/gallery/tests/playwright-report/shard-1/data/image.png', 'ordinary image A')
+  const seals = Object.fromEntries(['test-results', 'playwright-report'].map(name =>
+    [name, sealPhase4Output(resolve(root, 'tree/gallery/tests', name))]))
+  const collected = collectPhase4GalleryReports({outputRoot: root, destination, seals})
+  assert.equal(readFileSync(resolve(destination, 'test-results/results.json'), 'utf8'), 'abc')
+  assert.equal(readFileSync(resolve(destination, 'playwright-report/shard-1/data/image.png'), 'utf8'), 'ordinary image A')
+  assert.equal(collected.seals['test-results'].entries.find(e => e.path === 'results.json').sha256,
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+  rmSync(root, {recursive: true})
+  assert.equal(readFileSync(resolve(destination, 'test-results/artifacts-1/trace.zip'), 'utf8'), 'ordinary trace A')
+})
+test('Q41 collection refuses changed completed output before copying or deleting anything', async t => {
+  const {collectPhase4GalleryReports, sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), destination = resolve(fixture(t), 'collected')
+  put(root, 'tree/gallery/tests/test-results/results.json', 'ordinary report A')
+  put(root, 'tree/gallery/tests/playwright-report/index.html', 'ordinary html A')
+  const seals = Object.fromEntries(['test-results', 'playwright-report'].map(name =>
+    [name, sealPhase4Output(resolve(root, 'tree/gallery/tests', name))]))
+  put(root, 'tree/gallery/tests/test-results/results.json', 'ordinary report B')
+  assert.throws(() => collectPhase4GalleryReports({outputRoot: root, destination, seals}), /gallery report.*changed/)
+  assert.equal(existsSync(destination), false)
+  assert.equal(readFileSync(resolve(root, 'tree/gallery/tests/test-results/results.json'), 'utf8'), 'ordinary report B')
+})
+
+test('Q41 uncertain completion or uncollected gallery data retains scratch', t => {
+  const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')
+  const close = /close: (\(\) => \{[\s\S]*?\n      \})/.exec(text)?.[1]
+  const exportReports = /exportReports: (directory => \{[\s\S]*?\n      \}),\n      close:/.exec(text)?.[1]
+  assert.ok(close); assert.ok(exportReports)
+  const scratch = fixture(t)
+  put(scratch, 'ordinary-report.json', 'ordinary report A')
+  for (const completed of [false, true]) {
+    const galleryReports = {completed, collected: false}
+    assert.throws(() => runInNewContext(`(${close})()`, {rmSync, scratch, galleryReports}), /collection is required/)
+    assert.equal(readFileSync(resolve(scratch, 'ordinary-report.json'), 'utf8'), 'ordinary report A')
+  }
+  assert.throws(() => runInNewContext(`(${exportReports})('unused')`, {galleryReports: {completed: false}}),
+    /completion.*unconfirmed; retain scratch/)
+})
+
+if (process.argv.includes('--gallery-output-conformance')) test('Q41 real Playwright cleans shard children in the unchanged worker and collects before cleanup', async t => {
+  const pinned = Object.fromEntries(['package.json', 'pnpm-lock.yaml', 'playwright.config.ts'].map(name =>
+    ['gallery/tests/' + name, readFileSync(resolve(source, 'gallery/tests', name), 'utf8')]))
+  pinned['gallery/tests/playwright.legacy.config.ts'] = execFileSync('git',
+    ['show', 'd4ac9553798bd202f8847a8e1ba8033beada9c6b:gallery/tests/playwright.config.ts'], {cwd: source, encoding: 'utf8'})
+  pinned['gallery/tests/tests/q41.spec.ts'] = `import {test,expect} from '@playwright/test';
+for(const label of ['A','B']) test('ordinary page '+label,async({page},info)=>{
+ await page.setContent('<h1>ordinary page '+label+'</h1>');await expect(page.locator('h1')).toHaveText('ordinary page '+label);
+ await info.attach('ordinary-image',{body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j5ioAAAAASUVORK5CYII=','base64'),contentType:'image/png'});
+});`
+  pinned['fixture-playwright.mjs'] = String.raw`import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';import{readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync}from'node:fs';
+const cwd='/workspace/gallery/tests';
+function run(args,extra={}){const r=spawnSync('pnpm',args,{cwd,env:{...process.env,...extra},encoding:'utf8'});process.stderr.write((r.stdout??'')+(r.stderr??''));return r}
+for(const args of [['install','--frozen-lockfile','--ignore-scripts'],['exec','playwright','install','chromium']]){
+ const r=run(args);assert.equal(r.status,0,'pinned Playwright setup failed');}
+writeFileSync(cwd+'/test-results/retained.json','ordinary retained JSON');
+writeFileSync(cwd+'/playwright-report/neighbor.txt','ordinary HTML neighbor');
+const legacy=run(['exec','playwright','test','--config=playwright.legacy.config.ts'],{PLAYWRIGHT_JSON_OUTPUT_NAME:'test-results/legacy.json'});
+assert.notEqual(legacy.status,0);assert.match(legacy.stdout+legacy.stderr,/EROFS.*rmdir.*test-results/s);
+for(const shard of [1,2]){
+ for(const path of ['test-results/artifacts-'+shard,'playwright-report/shard-'+shard]){
+  mkdirSync(cwd+'/'+path,{recursive:true});writeFileSync(cwd+'/'+path+'/stale.txt','ordinary stale artifact');}
+ const r=run(['exec','playwright','test','--config=playwright.config.ts','--shard='+shard+'/2','--trace=on'],{
+  PLAYWRIGHT_JSON_OUTPUT_NAME:'test-results/results-shard-'+shard+'.json'});
+ assert.equal(r.status,0,'ordinary browser shard failed');
+ const report=JSON.parse(readFileSync(cwd+'/test-results/results-shard-'+shard+'.json'));
+ assert.equal(report.stats.expected,1);
+ assert.equal(existsSync(cwd+'/test-results/artifacts-'+shard+'/stale.txt'),false);
+ assert.equal(existsSync(cwd+'/playwright-report/shard-'+shard+'/stale.txt'),false);
+ assert.ok(existsSync(cwd+'/playwright-report/shard-'+shard+'/index.html'));
+}
+assert.equal(readFileSync(cwd+'/test-results/retained.json','utf8'),'ordinary retained JSON');
+assert.equal(readFileSync(cwd+'/playwright-report/neighbor.txt','utf8'),'ordinary HTML neighbor');
+assert.equal(readFileSync('/workspace/input.txt','utf8'),'consumer input A\n');
+const mounts=readFileSync('/proc/self/mountinfo','utf8').split('\n').filter(line=>['/workspace','/outputs','/tmp','/run',cwd+'/test-results',cwd+'/playwright-report'].includes(line.split(' ')[4]));
+console.log(JSON.stringify({legacyExit:legacy.status,shards:2,mounts}));`
+  const {worker, root} = await consumerScratchWorker(t, pinned, {HARBORLINE_CI_GALLERY: '1', PW_WORKERS: '1'})
+  const result = worker.execute({id: 'gallery-gate', executable: process.execPath, args: ['fixture-playwright.mjs']})
+  assert.equal(result.status, 0, result.stdout + result.stderr)
+  assert.equal(result.error, undefined)
+  const observation = JSON.parse(result.stdout)
+  assert.equal(observation.shards, 2)
+  assert.throws(() => worker.close(), /collection is required/)
+  const scratch = dirname(result.outputRoot); assert.equal(existsSync(scratch), true)
+  const collection = worker.exportReports(fixture(t)).playwright
+  assert.ok(collection)
+  assert.equal(collection.seals['test-results'].entries.filter(e => /artifacts-[12]\/.*\/trace\.zip$/.test(e.path)).length, 2)
+  assert.ok(collection.seals['playwright-report'].entries.some(e => /data\/.+\.png$/.test(e.path)))
+  worker.close(); assert.equal(existsSync(scratch), false)
+  assert.equal(readFileSync(resolve(collection.directory, 'test-results/retained.json'), 'utf8'), 'ordinary retained JSON')
+  assert.equal(readFileSync(resolve(root, 'input.txt'), 'utf8'), 'consumer input A\n')
+  t.diagnostic(JSON.stringify({kind: 'Q41-benign-Playwright-replay', image: result.image,
+    collected: collection.seals, scratchRemoved: true, ...observation}))
+})
+
+if (process.argv.includes('--gallery-output-conformance')) test('Q41 failed ordinary gallery output is collected before scratch cleanup', async t => {
+  const {worker} = await consumerScratchWorker(t, {'fixture-gallery-failure.mjs': `import{writeFileSync}from'node:fs';
+writeFileSync('/workspace/gallery/tests/test-results/results.json','ordinary failed report A');
+writeFileSync('/workspace/gallery/tests/playwright-report/index.html','ordinary failed HTML A');process.exitCode=7;`})
+  const result = worker.execute({id: 'gallery-gate', executable: process.execPath, args: ['fixture-gallery-failure.mjs']})
+  assert.equal(result.status, 7, result.stdout + result.stderr)
+  assert.throws(() => worker.close(), /collection is required/)
+  const scratch = dirname(result.outputRoot), collected = worker.exportReports(fixture(t)).playwright
+  assert.equal(readFileSync(resolve(collected.directory, 'test-results/results.json'), 'utf8'), 'ordinary failed report A')
+  worker.close();assert.equal(existsSync(scratch),false)
+  assert.equal(readFileSync(resolve(collected.directory, 'playwright-report/index.html'), 'utf8'), 'ordinary failed HTML A')
+  t.diagnostic(JSON.stringify({kind:'Q41-benign-failed-gallery-replay',status:result.status,scratchRemoved:true}))
 })

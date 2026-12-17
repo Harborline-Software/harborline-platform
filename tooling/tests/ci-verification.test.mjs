@@ -536,10 +536,11 @@ test('Q23 unsigned evidence survives setup and controller failure and never pres
   const checkout = resolve(root, 'checkout')
   mkdirSync(checkout)
   const modules = {
-    'phase4-execution-boundary.mjs': `export const createPhase4ExecutionBoundary=()=>({prepareNuget(){throw Error('ordinary setup failure')},close(){throw Error('ordinary cleanup failure')}});export const assertPhase4ExecutionReceipt=()=>{};export const measureNugetSetupInputs=()=>({});`,
+    'phase4-execution-boundary.mjs': `export const createPhase4ExecutionBoundary=()=>({prepareNuget(){throw Error('ordinary setup failure')},exportReports(){return {}},close(){throw Error('ordinary cleanup failure')}});export const assertPhase4ExecutionReceipt=()=>{};export const measureNugetSetupInputs=()=>({});export const assertPhase4QualificationIdentity=()=>{};`,
     'run-phase-4-gate.mjs': 'export const createPhase4StepDispatcher=()=>()=>{};',
     'gate-contract.mjs': 'export const galleryReconciliationFailures=()=>[];',
     'module-catalog.mjs': 'export const loadModuleCatalog=()=>({modules:{}});',
+    'gallery-observations.mjs': 'export const observeGalleryRun=()=>({});',
   }
   mkdirSync(resolve(checkout, 'tooling'))
   for (const [name, text] of Object.entries(modules)) writeFileSync(resolve(checkout, 'tooling', name), text)
@@ -550,11 +551,80 @@ test('Q23 unsigned evidence survives setup and controller failure and never pres
   git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit', '-m', 'ordinary Q23 failure fixture')
   const head = git('rev-parse', 'HEAD')
+  const eventFile = resolve(root, 'event.json'); writeFileSync(eventFile, '{}')
   const cleanup = spawnSync(process.execPath, ['--input-type=module', '-e', controller], {cwd: checkout,
-    env: {...env, QUALIFICATION_HEAD: head, QUALIFICATION_BASE: head, HARBORLINE_API_REPO: checkout}, encoding: 'utf8'})
+    env: {...env, QUALIFICATION_HEAD: head, QUALIFICATION_BASE: head, HARBORLINE_API_REPO: checkout, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: eventFile}, encoding: 'utf8'})
   assert.equal(cleanup.status, 1, cleanup.stderr)
   record = JSON.parse(readFileSync(file))
   assert.equal(record.status, 'FAIL'); assert.equal(record.stage, 'cleanup')
   assert.equal(record.error, 'ordinary setup failure')
   assert.equal(record.cleanupError, 'ordinary cleanup failure')
+})
+
+test('Q41 qualification is exclusively PR 710 and preserves normal verification triggers', () => {
+  const job = workflow.split('\n  t1138-worker-qualification:\n')[1].split('\n  # T-349.')[0]
+  assert.match(job, /github\.event\.pull_request\.number == 710/)
+  assert.doesNotMatch(job, /pullRequest: 548|'pullRequest': 548/)
+  assert.match(job, /expectedPullRequest: 710/)
+  assert.match(job, /worker\?\.exportReports\(/)
+  assert.ok(job.indexOf('worker?.exportReports(') < job.indexOf('worker?.close()'))
+  assert.match(workflow, /^  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]/m)
+})
+test('Q41 qualification refuses a different PR repository head base or event', async () => {
+  const {assertPhase4QualificationIdentity} = await import('../phase4-execution-boundary.mjs')
+  const event = {number: 710, pull_request: {number: 710, draft: false, head: {sha: '1'.repeat(40), repo: {full_name: repository}}, base: {sha: '2'.repeat(40), repo: {full_name: repository}}}}
+  const fixed = {expectedPullRequest: 710, repository, eventName: 'pull_request', head: '1'.repeat(40), base: '2'.repeat(40), event}
+  assert.doesNotThrow(() => assertPhase4QualificationIdentity(fixed))
+  for (const override of [{repository: undefined}, {repository: ''}, {eventName: 'workflow_dispatch'}, {head: '3'.repeat(40)}, {base: '4'.repeat(40)},
+    {event: {...event, number: 548}}, {event: {...event, pull_request: {...event.pull_request, head: {...event.pull_request.head, repo: {full_name: 'other/repository'}}}}}])
+    assert.throws(() => assertPhase4QualificationIdentity({...fixed, ...override}), /qualification identity/)
+})
+
+// Fixed ordinary data tests the real embedded collection controller; worker/isolation proof is separate.
+test('Q41 controller requires collected matching scenario observations before cleanup and PASS', t => {
+  const job = block('t1138-worker-qualification')
+  const controller = job.split("          node --input-type=module <<'NODE'\n")[1]
+    .split('          NODE')[0].replace(/^          /gm, '')
+  const scratch = mkdtempSync(resolve(tmpdir(), 'q41-controller-'))
+  t.after(() => rmSync(scratch, {recursive: true, force: true}))
+  const checkout = resolve(scratch, 'checkout')
+  mkdirSync(resolve(checkout, 'tooling'), {recursive: true})
+  mkdirSync(resolve(checkout, 'gallery/scenarios'), {recursive: true})
+  const modules = {
+    'phase4-execution-boundary.mjs': `import{mkdirSync,readFileSync,writeFileSync}from'node:fs';import{resolve}from'node:path';import{createHash}from'node:crypto';
+export const measureNugetSetupInputs=()=>({}),assertPhase4ExecutionReceipt=()=>{},assertPhase4QualificationIdentity=()=>{};
+export const createPhase4ExecutionBoundary=()=>({prepareNuget(){},appshellFeedEnvironment(){return{}},
+ execute({id}){return{status:0,stdout:JSON.stringify(id==='gallery-gate'?{counts:{browserTests:process.env.Q41_CASE==='different-count'?2:1,checks:{ordinary:1}}}:id==='package-consumers'?{status:'PASS',fixtures:Array(14).fill('ordinary')}:{} )}},
+ receipt(){return{dockerfileSha256:createHash('sha256').update(readFileSync('tooling/phase4-execution.Dockerfile')).digest('hex')}},
+ exportReports(output){if(process.env.Q41_CASE==='missing')return{};const directory=resolve(output,'playwright');mkdirSync(resolve(directory,'test-results'),{recursive:true});
+ writeFileSync(resolve(directory,'test-results/results.json'),JSON.stringify({suites:[{specs:[{title:'ordinary.one is accessible and visually conformant',tests:[{annotations:[{type:'hlp-check',description:'ordinary'}]}]}]}]}));return{playwright:{directory}}},
+ close(){writeFileSync(resolve(process.env.QUALIFICATION_OUTPUT,'closed'),'ordinary cleanup A')}});`,
+    'run-phase-4-gate.mjs': `export const createPhase4StepDispatcher=({results,executionBoundary})=>(id,executable,args)=>{executionBoundary.execute({id,executable,args});results.push({id,passed:true,exitCode:0})};`,
+    'gate-contract.mjs': 'export const galleryReconciliationFailures=()=>[];',
+    'module-catalog.mjs': 'export const loadModuleCatalog=()=>({modules:{}});',
+    'gallery-observations.mjs': readFileSync(resolve(root, 'tooling/gallery-observations.mjs'), 'utf8'),
+  }
+  for (const [name, text] of Object.entries(modules)) writeFileSync(resolve(checkout, 'tooling', name), text)
+  writeFileSync(resolve(checkout, 'tooling/appshell-feed-provenance.json'), '{}')
+  writeFileSync(resolve(checkout, 'tooling/phase4-execution.Dockerfile'), 'ordinary recipe A')
+  writeFileSync(resolve(checkout, 'gallery/scenarios/hlp.ui.ordinary.json'), '{"scenarios":[{"id":"ordinary.one"}]}')
+  const git = (...args) => execFileSync('git', args, {cwd: checkout, encoding: 'utf8'}).trim()
+  git('init', '-b', 'main');git('add', '.')
+  git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'ordinary controller fixture')
+  const head = git('rev-parse', 'HEAD'), eventFile = resolve(scratch, 'event.json')
+  writeFileSync(eventFile, '{}')
+  for (const mode of ['matching', 'missing', 'different-count']) {
+    const output = resolve(scratch, mode);mkdirSync(output)
+    const run = spawnSync(process.execPath, ['--input-type=module', '-e', controller], {cwd: checkout, encoding: 'utf8',
+      env: {...process.env, Q41_CASE: mode, QUALIFICATION_HEAD: head, QUALIFICATION_BASE: head, QUALIFICATION_OUTPUT: output,
+        GITHUB_REPOSITORY: repository, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: eventFile, HARBORLINE_API_REPO: checkout}})
+    const evidence = JSON.parse(readFileSync(resolve(output, 'unsigned-qualification.json')))
+    assert.equal(run.status, mode === 'matching' ? 0 : 1, run.stderr)
+    assert.equal(evidence.status, mode === 'matching' ? 'PASS' : 'FAIL')
+    assert.equal(evidence.releaseReceipt, false);assert.equal(evidence.harnessQualification, false)
+    if (mode === 'matching') {
+      assert.equal(evidence.collectedBrowserTests, 1);assert.equal(evidence.collectedScenarioBrowserTests, 1)
+      assert.equal(readFileSync(resolve(output, 'closed'), 'utf8'), 'ordinary cleanup A')
+    } else assert.equal(evidence.stage, 'cleanup')
+  }
 })
