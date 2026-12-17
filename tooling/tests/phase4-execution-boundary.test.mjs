@@ -1144,6 +1144,29 @@ test('NuGet setup plan preserves pinned SDK selection and the single existing so
   assert.throws(() => writePhase4NugetPlan(root, resolve(fixture(t), 'source')), /unsupported NuGet source policy/)
 })
 
+test('receipt scratch: worker storage is an owned sibling of the registry outside candidate inputs', async t => {
+  const {createPhase4WorkerScratch} = await import('../phase4-execution-boundary.mjs')
+  const root = fixture(t), receipt = resolve(root, 'receipt'), registry = resolve(receipt, 'registry')
+  const repositoryRoot = resolve(receipt, 'tested-tree'), sourceRoot = resolve(root, 'trusted-source')
+  for (const path of [registry, repositoryRoot, sourceRoot]) mkdirSync(path, {recursive: true})
+  const scratch = createPhase4WorkerScratch({repositoryRoot, sourceRoot,
+    env: {HARBORLINE_RECEIPT_RUN: '1', HARBORLINE_PHASE4_WORKER_REGISTRY: registry}})
+  assert.equal(dirname(scratch), receipt)
+  assert.notEqual(scratch, registry)
+  assert.notEqual(scratch, repositoryRoot)
+  assert.equal(lstatSync(scratch).isDirectory(), true)
+  assert.throws(() => createPhase4WorkerScratch({repositoryRoot, sourceRoot,
+    env: {HARBORLINE_RECEIPT_RUN: '1'}}), /requires its controller registry/)
+  const inputRegistry = resolve(repositoryRoot, 'registry')
+  mkdirSync(inputRegistry)
+  assert.throws(() => createPhase4WorkerScratch({repositoryRoot, sourceRoot,
+    env: {HARBORLINE_RECEIPT_RUN: '1', HARBORLINE_PHASE4_WORKER_REGISTRY: inputRegistry}}), /overlaps/)
+  assert.deepEqual(readdirSync(repositoryRoot), ['registry'])
+  const standalone = createPhase4WorkerScratch({repositoryRoot, sourceRoot, env: {}})
+  t.after(() => rmSync(standalone, {recursive: true, force: true}))
+  assert.equal(dirname(standalone), resolve(tmpdir()))
+})
+
 test('Q31: controller creates empty owned NuGet reader mount points before launch and scratch cleanup succeeds', async t => {
   const {phase4StepOwnsOutput, sealPhase4Output} = await import('../phase4-execution-boundary.mjs')
   const text = readFileSync(resolve(source, 'tooling/phase4-execution-boundary.mjs'), 'utf8')

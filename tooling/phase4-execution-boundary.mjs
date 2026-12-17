@@ -897,13 +897,28 @@ export function phase4ViteOutputs(root, files) {
   return [...outputs].map(([path, steps]) => ({path, steps: [...steps].sort()})).sort((a, b) => a.path.localeCompare(b.path))
 }
 
+export function createPhase4WorkerScratch({repositoryRoot, sourceRoot, env}) {
+  let parent = tmpdir()
+  if (env.HARBORLINE_RECEIPT_RUN === '1') {
+    if (!env.HARBORLINE_PHASE4_WORKER_REGISTRY) throw new Error('receipt worker scratch requires its controller registry')
+    const registry = workerRegistry(env.HARBORLINE_PHASE4_WORKER_REGISTRY)
+    parent = dirname(registry)
+    ownedOutputDirectory(parent, registry)
+    if (process.getuid && lstatSync(parent).uid !== process.getuid())
+      throw new Error('receipt worker scratch parent is not controller-owned')
+    if ([repositoryRoot, sourceRoot].some(root => inside(realpathSync(root), realpathSync(parent))))
+      throw new Error('receipt worker scratch parent overlaps candidate or orchestration inputs')
+  }
+  return mkdtempSync(resolve(parent, 'harborline-phase4-workers-'))
+}
+
 export function createPhase4ExecutionBoundary({repositoryRoot, sourceRoot, revision, inventory, env}) {
   // Snapshot checked host bytes before image preparation or any worker can start.
   const appshellFeed = preparePhase4AppshellFeed({sourceRoot, env})
   const apiRevision = env.HARBORLINE_API_REPO
     ? env.HARBORLINE_API_REVISION ?? git(env.HARBORLINE_API_REPO, 'rev-parse', 'HEAD') : undefined
   const selectedEnv = phase4WorkerEnvironment(env)
-  const scratch = mkdtempSync(resolve(tmpdir(), 'harborline-phase4-workers-'))
+  const scratch = createPhase4WorkerScratch({repositoryRoot, sourceRoot, env})
   let state, model, sharedSchedule, nugetSetup, setupLog, setupReport, failed = false
   try {
     const provenance = preparePhase4WorkerImage({sourceRoot, revision, scratch})

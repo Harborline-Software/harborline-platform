@@ -330,7 +330,7 @@ export {trustedOrchestrationInventory,applyTrustedOrchestration,createTrustedSte
 if(import.meta.main)process.once('message',()=>{
   const root=process.env.HARBORLINE_GATE_ROOT,sourceRoot=resolve(import.meta.dirname,'..');
   const inventory=mainLogic.trustedOrchestrationInventory({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION});
-  const worker=createPhase4ExecutionBoundary({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,inventory,env:{HARBORLINE_FEED_CACHE:process.env.HARBORLINE_FEED_CACHE}});
+  const worker=createPhase4ExecutionBoundary({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,inventory,env:{HARBORLINE_FEED_CACHE:process.env.HARBORLINE_FEED_CACHE,HARBORLINE_RECEIPT_RUN:process.env.HARBORLINE_RECEIPT_RUN,HARBORLINE_PHASE4_WORKER_REGISTRY:process.env.HARBORLINE_PHASE4_WORKER_REGISTRY}});
   const results=[],reports=new Map();
   const dispatch=mainLogic.createPhase4StepDispatcher({repositoryRoot:root,sourceRoot,revision:process.env.HARBORLINE_ORCHESTRATION_REVISION,results,reports,executionBoundary:worker});
   let status='PASS';
@@ -735,6 +735,7 @@ cp.execFileSync=(command,args,options)=>{
     EXPECTED_RELEASE_STEPS.map(id => [id, 0, true]))
   assert.notEqual(receipt.gate.fixtureWorkingDirectory, f.root)
   assert.match(receipt.gate.fixtureWorkingDirectory, /tested-tree$/)
+  assert.equal(existsSync(dirname(receipt.gate.fixtureWorkingDirectory)), false, 'normal receipt cleanup removes its owned scratch')
   for (const id of ['dotnet-restore', 'build', 'native-tests'])
     assert.equal(receipt.gate.results.find(result => result.id === id).report.fixtureSdkCommand, id)
   assert.equal(existsSync(join(f.root, '.git/harborline-release-receipt.json')), true)
@@ -1536,40 +1537,48 @@ if (process.platform === 'linux') for (const [action, expectedExit] of [
   const receipt = readFileSync(join(repository, 'tooling/run-phase4-receipt.mjs'), 'utf8')
   const registration = /const disposeSignalCleanup = (\w+)\(removeScratch\)/.exec(receipt)
   const wrapper = new RegExp(`function ${registration[1]}\\(cleanup\\) \\{[\\s\\S]*?\\n\\}`).exec(receipt)?.[0]
-  const stop = receipt.split('\n').find(line => line.trim().startsWith('cleanupPhase4WorkerRegistry(workerRegistry,'))?.trim()
-  assert.ok(wrapper && stop)
+  const removalStart = receipt.indexOf('    function removeScratch() {')
+  const removalEnd = receipt.indexOf('    // Finish once-only scratch cleanup', removalStart)
+  const removal = receipt.slice(removalStart, removalEnd).replace('function removeScratch()', 'function removeReceiptScratch()')
+  assert.ok(wrapper && removalStart >= 0 && removalEnd > removalStart)
   const root = mkdtempSync(join(tmpdir(), 'receipt-linux-child-'))
   t.after(() => rmSync(root, {recursive: true, force: true}))
   execFileSync('git', ['init', '--quiet', '-b', 'main'], {cwd: root})
   const ordinaryWriter = String.raw`const f=require('fs'),d=process.argv[1],waiting=process.argv[2]==='true';
+    (async()=>{const {createPhase4WorkerScratch}=await import(${JSON.stringify(pathToFileURL(join(repository, 'tooling/phase4-execution-boundary.mjs')).href)});
+    const boundary=createPhase4WorkerScratch({repositoryRoot:process.argv[4],sourceRoot:process.argv[5],
+      env:{HARBORLINE_RECEIPT_RUN:'1',HARBORLINE_PHASE4_WORKER_REGISTRY:process.argv[3]}});
     if(waiting)process.on('SIGTERM',()=>{});
-    f.writeFileSync(d+'/ordinary-writer.txt','ready');process.stdout.write('READY\n');
-    setInterval(()=>{if(f.existsSync(d+'/release'))process.exit(0);f.writeFileSync(d+'/ordinary-writer.txt','ordinary running writer')},20);
-    setTimeout(()=>process.exit(0),15000);`
-  const script = `import {spawn} from 'node:child_process';
-    import {readFileSync,writeFileSync,mkdirSync,rmSync,existsSync} from 'node:fs';import {join} from 'node:path';
+    f.writeFileSync(boundary+'/ordinary-writer.txt','ready');process.stdout.write(JSON.stringify({boundary})+'\n');
+    setInterval(()=>{if(f.existsSync(d+'/release'))process.exit(0);f.writeFileSync(boundary+'/ordinary-writer.txt','ordinary running writer')},20);
+    setTimeout(()=>process.exit(0),15000);})().catch(e=>{console.error(e);process.exitCode=1});`
+  const script = `import {spawn,execFileSync} from 'node:child_process';
+    import {readFileSync,writeFileSync,mkdirSync,rmSync as removeTree,existsSync} from 'node:fs';import {join} from 'node:path';
     import {acquirePhase4GateLock} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/phase4-gate-lock.mjs')).href)};
     import {cleanUpScratchOnSignal,killProcessTreeSync} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/resolve-command.mjs')).href)};
     import {cleanupPhase4WorkerRegistry} from ${JSON.stringify(pathToFileURL(join(repository, 'tooling/phase4-execution-boundary.mjs')).href)};
     const root=${JSON.stringify(root)},action=${JSON.stringify(action)},scratch=join(root,'scratch'),workerRegistry=join(scratch,'registry');
     mkdirSync(workerRegistry,{recursive:true});const events=[];
+    const platform=root,testedCheckout=join(scratch,'tested-tree'),sourceRoot=join(root,'trusted-source');
+    mkdirSync(testedCheckout);mkdirSync(sourceRoot);writeFileSync(join(root,'neighbor.txt'),'ordinary neighbor A');
     const lock=await acquirePhase4GateLock({repositoryRoot:root});
     const waiting=action==='live-writer'||action==='identity-ambiguity';
     const writer=${JSON.stringify(ordinaryWriter)};
-    const child=spawn(process.execPath,['-e',writer,scratch,String(waiting)],{detached:true,stdio:['ignore','pipe','pipe']});
+    const child=spawn(process.execPath,['-e',writer,scratch,String(waiting),workerRegistry,testedCheckout,sourceRoot],{detached:true,stdio:['ignore','pipe','pipe']});
     const childClosed=new Promise(resolve=>child.once('close',(code,signal)=>resolve({code,signal})));
-    await new Promise((resolve,reject)=>{child.stdout.once('data',resolve);child.once('error',reject);child.once('exit',()=>reject(Error('ordinary child exited before readiness')))});
+    let boundary;
+    await new Promise((resolve,reject)=>{child.stdout.once('data',data=>{boundary=JSON.parse(data).boundary;resolve()});child.once('error',reject);child.once('exit',()=>reject(Error('ordinary child exited before readiness')))});
     let gateChild=action==='identity-ambiguity'?{pid:process.pid}:child;
     const owned=()=>existsSync(lock.lockDirectory)&&JSON.parse(readFileSync(join(lock.lockDirectory,'owner.json'),'utf8')).pid===process.pid;
     const childState=()=>{try{return /^State:\\s+(\\S+)/m.exec(readFileSync('/proc/'+child.pid+'/status','utf8'))?.[1]??'unknown'}catch(e){return e.code==='ENOENT'?'gone':'unknown'}};
-    function removeScratch(){
-      events.push({event:'cleanup',owned:owned()});
-      ${stop}
+    function rmSync(file,options){
       const state=childState();if(!['Z','gone'].includes(state))throw Error('ordinary child still executes or is unknown');
       events.push({event:'confirmed',owned:owned(),state,registryClosed:existsSync(join(workerRegistry,'closed'))});
-      rmSync(scratch,{recursive:true,force:true});
+      return removeTree(file,options);
     }
-    process.once('exit',code=>writeFileSync(join(root,'result.json'),JSON.stringify({code,events,scratchExists:existsSync(scratch),lockPresentAtExit:existsSync(lock.lockDirectory)})));
+    ${removal}
+    function removeScratch(){events.push({event:'cleanup',owned:owned()});removeReceiptScratch()}
+    process.once('exit',code=>writeFileSync(join(root,'result.json'),JSON.stringify({code,events,scratchExists:existsSync(scratch),boundary,boundaryExists:existsSync(boundary),neighbor:readFileSync(join(root,'neighbor.txt'),'utf8'),lockPresentAtExit:existsSync(lock.lockDirectory)})));
     if(waiting){
       let refused=false;try{removeScratch()}catch(e){refused=e.message==='gate termination unconfirmed; receipt scratch retained'}
       events.push({event:'refused',refused,owned:owned(),scratchExists:existsSync(scratch),childStillRunning:!['Z','gone','unknown'].includes(childState())});
@@ -1585,20 +1594,25 @@ if (process.platform === 'linux') for (const [action, expectedExit] of [
   assert.equal(run.signal, null)
   assert.equal(run.status, expectedExit, run.stderr)
   const observed = JSON.parse(readFileSync(join(root, 'result.json'), 'utf8'))
+  t.after(() => rmSync(observed.boundary, {recursive: true, force: true}))
+  t.diagnostic(JSON.stringify({kind: 'benign-Linux-owned-child-cleanup', action, ...observed}))
+  assert.equal(dirname(observed.boundary), join(root, 'scratch'))
+  assert.equal(observed.neighbor, 'ordinary neighbor A')
   assert.deepEqual(observed.events.filter(e => e.event === 'cleanup'), [{event: 'cleanup', owned: true}])
   assert.equal(observed.lockPresentAtExit, false)
   if (action === 'live-writer' || action === 'identity-ambiguity') {
     assert.deepEqual(observed.events.find(e => e.event === 'refused'),
       {event: 'refused', refused: true, owned: true, scratchExists: true, childStillRunning: true})
     assert.equal(observed.scratchExists, true)
+    assert.equal(observed.boundaryExists, true)
   } else {
     const confirmed = observed.events.find(e => e.event === 'confirmed')
     assert.ok(confirmed && ['Z', 'gone'].includes(confirmed.state))
     assert.equal(confirmed.owned, true)
     assert.equal(confirmed.registryClosed, true)
     assert.equal(observed.scratchExists, false)
+    assert.equal(observed.boundaryExists, false)
   }
-  t.diagnostic(JSON.stringify({kind: 'benign-Linux-owned-child-cleanup', action, ...observed}))
 })
 
 // Oracle: real child close values, literal POSIX signals and unchanged rejection of PASS-shaped data.
