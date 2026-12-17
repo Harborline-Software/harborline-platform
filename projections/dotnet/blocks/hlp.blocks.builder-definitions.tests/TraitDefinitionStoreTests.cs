@@ -145,6 +145,25 @@ public sealed class TraitDefinitionStoreTests
         Assert.Equal(keeps, TraitDefinitionStore.KeepsOwningPackage(Body(candidate, "9.0.0"), stream));
     }
 
+    // The comparison fails closed: a body it cannot read, on either side, keeps no package. Through the store the candidate's
+    // body is validated first, so this pins the comparison itself. Oracle: the literal verdict false from the slice's
+    // fail-closed contract; the first case is the readable control, so the test is not satisfied by refusing everything.
+    [Theory]
+    [Trait("Holds", "records-ck-45")]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void records_ck_45_an_unreadable_trait_body_on_either_side_keeps_no_package(bool candidateReadable, bool publishedReadable,
+        bool keeps)
+    {
+        var readable = Encoding.UTF8.GetString(RecordsJson.SerializeCanonical(
+            new TraitDocument(new(Tenant, "eam", Contract, "eam-core"), "Locatable", "eam.locatable", [Site])));
+        DefinitionDocument Body(bool isReadable, string version) => new(TraitDefinitionStore.KeyOf(Tenant, "eam.locatable"),
+            version, version, isReadable ? readable : "{not json");
+
+        Assert.Equal(keeps, TraitDefinitionStore.KeepsOwningPackage(Body(candidateReadable, "2.0.0"), [Body(publishedReadable, "1.0.0")]));
+    }
+
     [Theory]
     [Trait("Holds", "records-ck-29")]
     [InlineData("eam-core", true)]
