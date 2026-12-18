@@ -118,6 +118,29 @@ for (const [name, mutate] of [
   assert.throws(() => slice.validateReceipt(receipt), /slice acceptance:/)
 })
 
+// A pass is a pass: exit zero, every recorded step passed, and no gate step but the ledger listed as not covered.
+for (const [name, mutate, message] of [
+  ['claims a pass with a nonzero exit', r => { r.gate.exitCode = 1 }, /a gate pass needs exit 0/],
+  ['claims a pass with a failed step it lists', r => { r.gate.steps[1].passed = false
+    r.notCovered.push({scope: 'gate-step', name: 'build', reason: 'did not pass (exit 1)'}) }, /a gate pass needs exit 0 and every recorded step passed/],
+  ['claims a pass with no steps', r => { r.gate.steps = []; r.notCovered = r.notCovered.filter(row => row.scope !== 'gate-step-tests') }, /a gate pass needs exit 0/],
+  ['claims a pass and lists an unreached step', r => { r.notCovered.push({scope: 'gate-step', name: 'native-tests', reason: 'not reached'}) }, /a gate pass lists a gate step as not covered/],
+]) test(`a receipt that ${name} is refused`, () => {
+  const receipt = goodReceipt()
+  mutate(receipt)
+  assert.throws(() => slice.validateReceipt(receipt), message)
+})
+
+test('a failed gate that lists its failed and unreached steps is accepted', () => {
+  const receipt = goodReceipt()
+  receipt.gate.status = 'FAIL'
+  receipt.gate.exitCode = 1
+  receipt.gate.steps[1].passed = false
+  receipt.notCovered.push({scope: 'gate-step', name: 'build', reason: 'did not pass (exit 1)'},
+    {scope: 'gate-step', name: 'native-tests', reason: 'not reached'})
+  assert.equal(slice.validateReceipt(receipt), receipt)
+})
+
 // Named evidence exists: each result file and mutation report a receipt names is one of its census files.
 for (const [name, mutate, message] of [
   ['names a test result file it does not hold', r => { r.slices[0].tests[0].entries[0].file = 'results/0/dotnet-9/run.trx' }, /name a file the receipt does not hold/],

@@ -156,6 +156,13 @@ export function validateReceipt(receipt) {
   need(new Set(notCovered.map(row => JSON.stringify([row.scope, row.slice ?? null, row.name]))).size === notCovered.length,
     'not-covered list repeats an entry')
   need(listed('gate-step', LEDGER_STEP), 'the receipt must state that the dependency-ledger step did not run')
+  // A pass exits zero, every recorded step passed, and no gate step but the ledger is listed as not covered. Which
+  // steps a pass must hold is not checked here: that needs the gate's full step list in every mode.
+  if (gate.status === 'PASS_WITHOUT_DEPENDENCY_LEDGER') {
+    need(gate.exitCode === 0 && gate.steps.length > 0 && gate.steps.every(step => step.passed),
+      'a gate pass needs exit 0 and every recorded step passed')
+    need(notCovered.every(row => row.scope !== 'gate-step' || row.name === LEDGER_STEP), 'a gate pass lists a gate step as not covered')
+  }
   for (const step of gate.steps) {
     if (!step.passed) need(listed('gate-step', step.id), `gate step ${step.id} did not pass and is not listed`)
     need(listed('gate-step-tests', step.id), `gate step ${step.id} records no per-test outcomes and must say so`)
