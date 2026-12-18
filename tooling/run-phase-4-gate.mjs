@@ -18,6 +18,12 @@ import {loadModuleCatalog} from './module-catalog.mjs'
 import {createPhase4ExecutionBoundary, preparePhase4AppshellFeed, mergePhase4ToolingProof, runPhase4HostReceiptProof} from './phase4-execution-boundary.mjs'
 
 const controllerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+// T-1358 (ADR-0221 decisions 1 and 2): hosted slice acceptance runs the dependency ledger in a main-side job, so its
+// runner passes this argument. It also makes every step run fresh: no step is reused from recorded evidence. Off by
+// default: without it the gate runs, reuses and requires every step exactly as before.
+export const WITHOUT_DEPENDENCY_LEDGER = '--without-dependency-ledger'
+export const gateStepIds = (argv = process.argv) => argv.includes(WITHOUT_DEPENDENCY_LEDGER)
+  ? requiredStepIds.filter(id => id !== 'dependency-ledger') : requiredStepIds
 const root = process.env.HARBORLINE_ORCHESTRATION_REVISION && process.env.HARBORLINE_GATE_ROOT
   ? resolve(process.env.HARBORLINE_GATE_ROOT) : controllerRoot
 // Importing the step runner must not acquire the gate lock or launch phase 4.
@@ -330,6 +336,7 @@ async function launchGate(inputAttempt) {
     const dotnet = resolvePinnedDotnet(root)
     const results = []
     const reports = new Map()
+    const withoutLedger = process.argv.includes(WITHOUT_DEPENDENCY_LEDGER), stepIds = gateStepIds()
     const baseHead = process.env.HARBORLINE_BASE_HEAD
       ?? execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim()
     const testedTree = process.env.HARBORLINE_TESTED_TREE
@@ -389,7 +396,7 @@ async function launchGate(inputAttempt) {
           evidencePath: resolve(failureEvidenceDirectory, 'tooling-host-receipt.tap')}) : undefined})
 
       const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
-        testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})
+        testedTree, previousPass: executionBoundary || withoutLedger ? null : previousPass, results, reports, run})
 
       executionBoundary?.prepareNuget()
       // The root has its own devDependency (typescript, the parser tooling/gates/render-digest.mjs
@@ -398,7 +405,7 @@ async function launchGate(inputAttempt) {
       // tooling self-tests passed there and failed in the receipt's detached tested tree, where the
       // five files that reach render-digest.mjs could not resolve 'typescript' (ticket 138 s3).
       run('root-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], root)
-      run('dependency-ledger', process.execPath, ['tooling/dependency-ledger.mjs'], root)
+      if (!withoutLedger) run('dependency-ledger', process.execPath, ['tooling/dependency-ledger.mjs'], root)
       run('npm-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], reactRoot)
       run('forms-contracts-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], formsContractsRoot)
       run('rule-runtime-clean-install', 'pnpm', ['install', '--frozen-lockfile', '--ignore-scripts'], ruleRuntimeRoot)
@@ -451,9 +458,9 @@ async function launchGate(inputAttempt) {
     const byId = Object.fromEntries(reports)
     const sharedResults = byId['ui-shared-conformance']?.counts?.passedResults ?? 0
     const galleryCounts = byId['gallery-gate']?.counts ?? {}
-    const interruption = interruptionDetails(results, requiredStepIds)
-    const passed = results.length === requiredStepIds.length
-      && requiredStepIds.every((id, index) => results[index]?.id === id && results[index].passed)
+    const interruption = interruptionDetails(results, stepIds)
+    const passed = results.length === stepIds.length
+      && stepIds.every((id, index) => results[index]?.id === id && results[index].passed)
       && byId['ui-shared-conformance']?.counts?.expectedModules === moduleIds.length
       && sharedResults === expectedSharedResults
       && byId['generation-smoke']?.modules === generationSmokeModuleIds.length
@@ -475,7 +482,9 @@ async function launchGate(inputAttempt) {
       ...(inputAttempt ? {inputPreflight: projectPhase4InputEvidence(inputAttempt.preflight)} : {}),
       moduleIds,
       requiredStepIds,
-      status: passed ? 'PASS' : 'FAIL',
+      // Never a PASS without the ledger step, so nothing records or reuses it as the full gate.
+      status: passed ? (withoutLedger ? 'PASS_WITHOUT_DEPENDENCY_LEDGER' : 'PASS') : 'FAIL',
+      ...(withoutLedger ? {notRun: [{id: 'dependency-ledger', reason: `omitted by ${WITHOUT_DEPENDENCY_LEDGER}`}]} : {}),
       ...(caughtGateError ? {gateError: gateErrorDetails(caughtGateError)} : {}),
       ...interruption,
       designReview: byId['ui-gate-model']?.designReview,

@@ -1,0 +1,84 @@
+# Hosted slice acceptance, the acceptance run (control T-1358/hosted-acceptance-receipt, Step A; ADR-0221).
+#
+# Reusable only. Nothing on main calls it: the thin dispatch caller and the signer's caller are Step B
+# (T-1358/hosted-acceptance-callers). The job runs candidate code, so it is read-only and holds no secret, no token for
+# another repository and no Control checkout (ADR-0198 decisions 1, 2 and 5). The signer, a separate main-side job,
+# re-reads this run from GitHub's own metadata before it attests anything; nothing here is proof by itself.
+name: slice-acceptance-run
+on:
+  workflow_call:
+    inputs:
+      candidate:
+        description: Full commit id of the Platform main commit to accept
+        type: string
+        required: true
+      slices:
+        description: JSON list of {id, merge, base, tests, mutants}; checked for form only
+        type: string
+        required: true
+permissions: {}
+jobs:
+  slice-acceptance:
+    name: slice-acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      # Items 11 and 33-34: fail closed before any checkout. Inputs and contexts arrive as data in variables only.
+      # Item 9: no step refers to the secrets context, so GitHub passes this job no secret beyond the job token.
+      # The runner refuses a secret-named variable, and the signer refuses a caller that passes or inherits a secret.
+      - name: Admit only a main dispatch, a full harness revision and a GitHub-hosted Linux runner
+        env:
+          HARNESS_REPOSITORY: ${{ job.workflow_repository }}
+          HARNESS_REVISION: ${{ job.workflow_sha }}
+          SLICE_ACCEPTANCE_CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == Harborline-Software/harborline-platform ]]
+          [[ "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]
+          [[ "$HARNESS_REPOSITORY" == Harborline-Software/harborline-platform ]]
+          [[ "$HARNESS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SLICE_ACCEPTANCE_CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == Linux ]]
+      - name: Check out the harness at the acceptance workflow's own revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: harness
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.candidate }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      # Toolchains only. No candidate code runs outside the cleared launch: the gate installs its own browser.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          package_json_file: candidate/package.json
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: candidate/global.json
+      - name: Run the candidate's gate and the slices' checks under the cleared launch
+        env:
+          HARNESS_REPOSITORY: ${{ job.workflow_repository }}
+          HARNESS_REVISION: ${{ job.workflow_sha }}
+          SLICE_ACCEPTANCE_CANDIDATE: ${{ inputs.candidate }}
+          SLICE_ACCEPTANCE_SLICES: ${{ inputs.slices }}
+        run: node harness/tooling/run-slice-acceptance.mjs
+      - name: Keep the receipt for the signer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: slice-acceptance-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/slice-acceptance-receipt
+          if-no-files-found: error
+          retention-days: 90

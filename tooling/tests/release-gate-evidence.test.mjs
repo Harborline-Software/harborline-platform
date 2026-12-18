@@ -1679,3 +1679,83 @@ if (process.platform !== 'win32') for (const mode of ['nonzero', 'signal']) {
     assert.deepEqual(JSON.parse(readFileSync(reportFile, 'utf8')), data)
   })
 }
+
+// T-1358/hosted-acceptance-receipt items 19, 24, 26, 28 and 37: the regression proof, text half. Oracle: the signer's
+// steps and their `if` conditions as they stood on platform main 16a3e783, written out as literals, with the two
+// conditions Step A adds stated beside them. Text cannot show what `job.workflow_sha` resolves to at run time (item 28).
+const SIGNER_STEPS_16A3E783 = [
+  ['uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7', null],
+  ['uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7', null],
+  ['name: Fetch candidate only as Git data', null],
+  ['id: plan', null],
+  ['name: Validate exact gallery artifact before download', "steps.plan.outputs.changed == 'true'"],
+  ['uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8', "steps.plan.outputs.changed == 'true'"],
+  ['id: predicate', "steps.plan.outputs.changed == 'true'"],
+  ['id: attest', "steps.plan.outputs.changed == 'true'"],
+  ['name: Retain the bundle beside the reports', "steps.attest.outcome == 'success'"],
+  ['id: verify', "steps.plan.outputs.changed == 'true'"],
+  ['id: evidence', "steps.verify.outcome == 'success'"],
+  ['name: Require exact producer output IDs and byte digests', "steps.plan.outputs.release-eligible == 'true'"],
+  ['uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8', "steps.plan.outputs.release-eligible == 'true'"],
+  ['id: release-predicate', "steps.plan.outputs.release-eligible == 'true'"],
+  ['id: release-attest', "steps.plan.outputs.release-eligible == 'true'"],
+  ['name: Keep release gate bundle without changing receipt bytes', "steps.plan.outputs.release-eligible == 'true'"],
+  ['name: Independently verify the produced release statement', "steps.plan.outputs.release-eligible == 'true'"],
+  ['uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7', "steps.plan.outputs.release-eligible == 'true'"],
+]
+// Step A adds a condition to the two steps that start the gallery path, and nothing else changes for them.
+const STEP_A_CONDITIONS = {'name: Fetch candidate only as Git data': "inputs.receipt-kind == 'gallery'", 'id: plan': "inputs.receipt-kind == 'gallery'"}
+const signerSteps = () => `\n${job(workflow('sign-gallery-receipt'), 'sign').split('\n    steps:\n')[1]}`.split(/\n      - /).slice(1).map(text => ({
+  text, label: /^(?:if: [^\n]*\n\s*)?((?:id|name|uses): [^\n]+)/.exec(text)[1], condition: /^(?:\s*)if: ([^\n]+)$/m.exec(text)?.[1] ?? null,
+  id: /^\s*id: ([a-z-]+)$/m.exec(text)?.[1]}))
+// Evaluates the conditions these steps use: `a == 'b'`, `a != 'b'` and their conjunction, over inputs and step results.
+function executedSteps(steps, {kind, changed, eligible}) {
+  const results = {}, ran = []
+  const value = path => {
+    if (path === 'inputs.receipt-kind') return kind
+    const [, id, field, key] = /^steps\.([a-z-]+)\.(outputs|outcome)(?:\.([a-z-]+))?$/.exec(path)
+    const result = results[id] ?? {outcome: 'skipped', outputs: {}}
+    return field === 'outcome' ? result.outcome : result.outputs[key] ?? ''
+  }
+  for (const step of steps) {
+    const run = step.condition === null || step.condition.split(' && ').every(term => {
+      const [, path, operator, literal] = /^([a-z.-]+) (==|!=) '([^']*)'$/.exec(term)
+      return operator === '==' ? value(path) === literal : value(path) !== literal
+    })
+    if (run) ran.push(step.label)
+    if (step.id) results[step.id] = {outcome: run ? 'success' : 'skipped',
+      outputs: run && step.id === 'plan' ? {changed, 'release-eligible': eligible} : {}}
+  }
+  return ran
+}
+
+test('T-1358: every existing signer step keeps its condition, except the two stated gallery-path conditions', () => {
+  const steps = signerSteps()
+  const existing = steps.filter(step => !/receipt-kind == 'slice-acceptance'|receipt-kind != 'gallery'/.test(step.condition ?? ''))
+  assert.deepEqual(existing.map(step => [step.label, step.condition]),
+    SIGNER_STEPS_16A3E783.map(([label, condition]) => [label, STEP_A_CONDITIONS[label] ?? condition]))
+})
+
+for (const [changed, eligible] of [['true', 'true'], ['true', 'false'], ['false', 'false'], ['false', 'true']]) {
+  test(`T-1358: with the default kind the signer runs exactly the steps it ran before (changed=${changed}, release-eligible=${eligible})`, () => {
+    const before = SIGNER_STEPS_16A3E783.map(([label, condition]) => ({label, condition,
+      id: /^id: (.+)$/.exec(label)?.[1]}))
+    assert.deepEqual(executedSteps(signerSteps(), {kind: 'gallery', changed, eligible}), executedSteps(before, {kind: 'gallery', changed, eligible}))
+  })
+}
+
+test('T-1358: the slice kind runs no gallery or release step, and the gallery kind runs no slice step', () => {
+  const steps = signerSteps()
+  assert.deepEqual(executedSteps(steps, {kind: 'slice-acceptance', changed: 'true', eligible: 'true'}), [
+    'name: Admit only a known receipt kind at a full signer revision',
+    'uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7',
+    'uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7',
+    'id: slice-source', 'id: slice-attest', 'name: Keep the slice acceptance bundle beside the receipt',
+    'name: Verify the slice acceptance statement under its own contract',
+    'uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7'])
+  const gallery = executedSteps(steps, {kind: 'gallery', changed: 'true', eligible: 'true'})
+  assert.ok(!gallery.some(label => /slice|Admit only/.test(label)))
+  // The job-level guard, permissions and the one attestation identity are untouched (items 21 and 26).
+  const sign = job(workflow('sign-gallery-receipt'), 'sign')
+  assert.match(sign, /^    if: github.event_name == 'workflow_run' && github.ref == 'refs\/heads\/main'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n      actions: read\n      id-token: write\n      attestations: write\n    env:\n/)
+})
