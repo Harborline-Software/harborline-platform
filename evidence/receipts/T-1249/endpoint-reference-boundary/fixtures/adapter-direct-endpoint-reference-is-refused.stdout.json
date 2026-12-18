@@ -1,0 +1,51 @@
+{
+  "roots": [
+    {
+      "path": "Engine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureRules.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureWorkflow.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "Adapter.csproj",
+      "kind": "browser-adapter",
+      "production": false
+    }
+  ],
+  "productionBrowserApplicationCount": 0,
+  "endpointPackageCount": 0,
+  "discoveryComplete": true,
+  "engineInventoryScope": "Catalogue-authorized Forms Engine, Rules Runtime and Workflow Interpreter; other engine roots have not been exhaustively classified.",
+  "endpointPackages": [],
+  "violations": [
+    {
+      "root": "Adapter.csproj",
+      "kind": "browser-adapter",
+      "production": false,
+      "dependency": "Example.Endpoints",
+      "path": [
+        "Adapter.csproj",
+        "Example.Endpoints"
+      ]
+    }
+  ],
+  "unexamined": [
+    {
+      "root": "Adapter.csproj",
+      "kind": "browser-adapter",
+      "production": false,
+      "reasons": [
+        "Adapter.csproj: resolved project.assets.json is missing"
+      ]
+    }
+  ]
+}

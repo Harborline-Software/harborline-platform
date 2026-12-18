@@ -1,0 +1,58 @@
+{
+  "roots": [
+    {
+      "path": "Engine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureRules.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureWorkflow.csproj",
+      "kind": "engine",
+      "production": true
+    }
+  ],
+  "productionBrowserApplicationCount": 0,
+  "endpointPackageCount": 0,
+  "discoveryComplete": true,
+  "engineInventoryScope": "Catalogue-authorized Forms Engine, Rules Runtime and Workflow Interpreter; other engine roots have not been exhaustively classified.",
+  "endpointPackages": [],
+  "violations": [
+    {
+      "root": "Engine.csproj",
+      "kind": "engine",
+      "production": true,
+      "dependency": "Example.Endpoints",
+      "path": [
+        "Engine.csproj",
+        "Example.A",
+        "Example.B",
+        "Example.Endpoints"
+      ]
+    }
+  ],
+  "unexamined": [
+    {
+      "root": "Harborline.UIAdapters.Blazor",
+      "kind": "browser-adapter",
+      "production": false,
+      "reasons": [
+        "adapter project not found or not evaluated"
+      ]
+    },
+    {
+      "root": "Engine.csproj",
+      "kind": "engine",
+      "production": true,
+      "reasons": [
+        "restore graph generation failed: /usr/local/share/dotnet/sdk/11.0.100/NuGet.targets(1302,5): error MSB4006: There is a circular dependency in the target dependency graph involving target \"_GenerateRestoreProjectPathWalk\". [/private/var/folders/bh/_jx8khmd797c29yx18l9651r0000gn/T/endpoint-boundary-7FnrhL/Middle.csproj]",
+        "Engine.csproj: restore graph specification missing for net11.0",
+        "Middle.csproj: restore graph specification missing for net11.0"
+      ]
+    }
+  ]
+}

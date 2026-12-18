@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: discovers future browser from evaluated imported package reference
+ok 1 - discovers future browser from evaluated imported package reference
+  ---
+  duration_ms: 17320.94516
+  type: 'test'
+  ...
+# Subtest: nonproduction gallery is checked and refused for endpoint package
+ok 2 - nonproduction gallery is checked and refused for endpoint package
+  ---
+  duration_ms: 17170.991302
+  type: 'test'
+  ...
+# Subtest: engine direct project reference is refused
+ok 3 - engine direct project reference is refused
+  ---
+  duration_ms: 9775.005491
+  type: 'test'
+  ...
+# Subtest: adapter transitive project and package paths are refused
+ok 4 - adapter transitive project and package paths are refused
+  ---
+  duration_ms: 20465.051827
+  type: 'test'
+  ...
+# Subtest: adapter direct endpoint reference is refused
+ok 5 - adapter direct endpoint reference is refused
+  ---
+  duration_ms: 10375.014086
+  type: 'test'
+  ...
+# Subtest: server composition and ordinary browser component references are allowed
+ok 6 - server composition and ordinary browser component references are allowed
+  ---
+  duration_ms: 22873.926486
+  type: 'test'
+  ...
+# Subtest: missing package graph is unexamined and cannot pass
+ok 7 - missing package graph is unexamined and cannot pass
+  ---
+  duration_ms: 13193.179264
+  type: 'test'
+  ...
+# Subtest: cyclic project and package graphs terminate without hiding endpoints
+ok 8 - cyclic project and package graphs terminate without hiding endpoints
+  ---
+  duration_ms: 9920.447071
+  type: 'test'
+  ...
+# Subtest: failed restore assets never establish a checked graph
+ok 9 - failed restore assets never establish a checked graph
+  ---
+  duration_ms: 19351.007482
+  type: 'test'
+  ...
+# Subtest: catalogue-backed Rules and Workflow engines are checked without treating all runtime packages as engines
+ok 10 - catalogue-backed Rules and Workflow engines are checked without treating all runtime packages as engines
+  ---
+  duration_ms: 20977.060853
+  type: 'test'
+  ...
+# Subtest: Release-only engine project references are checked
+ok 11 - Release-only engine project references are checked
+  ---
+  duration_ms: 9703.072232
+  type: 'test'
+  ...
+# Subtest: a missing empty dependency graph is unexamined
+ok 12 - a missing empty dependency graph is unexamined
+  ---
+  duration_ms: 18386.45441
+  type: 'test'
+  ...
+# Subtest: a newer assets file with a stale requested package version is unexamined
+ok 13 - a newer assets file with a stale requested package version is unexamined
+  ---
+  duration_ms: 19346.659866
+  type: 'test'
+  ...
+# Subtest: central NuGet ranges accept matching restore specifications
+ok 14 - central NuGet ranges accept matching restore specifications
+  ---
+  duration_ms: 13322.092626
+  type: 'test'
+  ...
+# Subtest: changed central NuGet version makes a restored graph unexamined
+ok 15 - changed central NuGet version makes a restored graph unexamined
+  ---
+  duration_ms: 19636.018827
+  type: 'test'
+  ...
+# Subtest: changed central transitive pinning makes a restored graph unexamined
+ok 16 - changed central transitive pinning makes a restored graph unexamined
+  ---
+  duration_ms: 19260.374848
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 261217.301378

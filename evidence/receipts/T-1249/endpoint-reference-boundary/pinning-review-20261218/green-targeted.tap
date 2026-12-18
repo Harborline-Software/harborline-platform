@@ -1,0 +1,12 @@
+✔ a newer assets file with a stale requested package version is unexamined (30235.897967ms)
+✔ central NuGet ranges accept matching restore specifications (20808.037876ms)
+✔ changed central NuGet version makes a restored graph unexamined (14078.70062ms)
+✔ changed central transitive pinning makes a restored graph unexamined (6586.709429ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71886.44867

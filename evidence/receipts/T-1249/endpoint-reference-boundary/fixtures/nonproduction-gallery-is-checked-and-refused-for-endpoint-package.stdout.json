@@ -1,0 +1,59 @@
+{
+  "roots": [
+    {
+      "path": "Engine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureRules.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureWorkflow.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "gallery/Gallery.csproj",
+      "kind": "browser-wasm",
+      "production": false
+    }
+  ],
+  "productionBrowserApplicationCount": 0,
+  "endpointPackageCount": 0,
+  "discoveryComplete": true,
+  "engineInventoryScope": "Catalogue-authorized Forms Engine, Rules Runtime and Workflow Interpreter; other engine roots have not been exhaustively classified.",
+  "endpointPackages": [],
+  "violations": [
+    {
+      "root": "gallery/Gallery.csproj",
+      "kind": "browser-wasm",
+      "production": false,
+      "dependency": "Example.Endpoints",
+      "path": [
+        "gallery/Gallery.csproj",
+        "Example.Endpoints"
+      ]
+    }
+  ],
+  "unexamined": [
+    {
+      "root": "Harborline.UIAdapters.Blazor",
+      "kind": "browser-adapter",
+      "production": false,
+      "reasons": [
+        "adapter project not found or not evaluated"
+      ]
+    },
+    {
+      "root": "gallery/Gallery.csproj",
+      "kind": "browser-wasm",
+      "production": false,
+      "reasons": [
+        "gallery/Gallery.csproj: resolved project.assets.json is missing"
+      ]
+    }
+  ]
+}

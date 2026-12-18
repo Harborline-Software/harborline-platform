@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: discovers future browser from evaluated imported package reference
+ok 1 - discovers future browser from evaluated imported package reference
+  ---
+  duration_ms: 15622.535855
+  type: 'test'
+  ...
+# Subtest: nonproduction gallery is checked and refused for endpoint package
+ok 2 - nonproduction gallery is checked and refused for endpoint package
+  ---
+  duration_ms: 14389.56535
+  type: 'test'
+  ...
+# Subtest: engine direct project reference is refused
+ok 3 - engine direct project reference is refused
+  ---
+  duration_ms: 8597.295903
+  type: 'test'
+  ...
+# Subtest: adapter transitive project and package paths are refused
+ok 4 - adapter transitive project and package paths are refused
+  ---
+  duration_ms: 17243.849321
+  type: 'test'
+  ...
+# Subtest: adapter direct endpoint reference is refused
+ok 5 - adapter direct endpoint reference is refused
+  ---
+  duration_ms: 8803.527545
+  type: 'test'
+  ...
+# Subtest: server composition and ordinary browser component references are allowed
+ok 6 - server composition and ordinary browser component references are allowed
+  ---
+  duration_ms: 19904.552108
+  type: 'test'
+  ...
+# Subtest: missing package graph is unexamined and cannot pass
+ok 7 - missing package graph is unexamined and cannot pass
+  ---
+  duration_ms: 6098.837067
+  type: 'test'
+  ...
+# Subtest: cyclic project and package graphs terminate without hiding endpoints
+ok 8 - cyclic project and package graphs terminate without hiding endpoints
+  ---
+  duration_ms: 8301.034229
+  type: 'test'
+  ...
+# Subtest: failed restore assets never establish a checked graph
+ok 9 - failed restore assets never establish a checked graph
+  ---
+  duration_ms: 16299.556896
+  type: 'test'
+  ...
+# Subtest: catalogue-backed Rules and Workflow engines are checked without treating all runtime packages as engines
+ok 10 - catalogue-backed Rules and Workflow engines are checked without treating all runtime packages as engines
+  ---
+  duration_ms: 18597.857302
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 134210.044133

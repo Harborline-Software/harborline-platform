@@ -1,0 +1,48 @@
+{
+  "roots": [
+    {
+      "path": "Engine.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureRules.csproj",
+      "kind": "engine",
+      "production": true
+    },
+    {
+      "path": "FixtureWorkflow.csproj",
+      "kind": "engine",
+      "production": true
+    }
+  ],
+  "productionBrowserApplicationCount": 0,
+  "endpointPackageCount": 0,
+  "discoveryComplete": true,
+  "engineInventoryScope": "Catalogue-authorized Forms Engine, Rules Runtime and Workflow Interpreter; other engine roots have not been exhaustively classified.",
+  "endpointPackages": [],
+  "violations": [
+    {
+      "root": "Engine.csproj",
+      "kind": "engine",
+      "production": true,
+      "dependency": "Example.Endpoints",
+      "path": [
+        "Engine.csproj",
+        "Example.A",
+        "Example.B",
+        "Example.Endpoints"
+      ]
+    }
+  ],
+  "unexamined": [
+    {
+      "root": "Harborline.UIAdapters.Blazor",
+      "kind": "browser-adapter",
+      "production": false,
+      "reasons": [
+        "adapter project not found or not evaluated"
+      ]
+    }
+  ]
+}
