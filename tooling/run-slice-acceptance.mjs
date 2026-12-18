@@ -11,7 +11,8 @@
 //
 // Then, in the candidate checkout and always under `/usr/bin/env -i` with exactly PATH, HOME, TMPDIR, DOTNET_ROOT
 // and NUGET_PACKAGES (T-594 "Cleared-environment gate evidence", without the Control key):
-//   1. restores the solution into the fresh NuGet cache and checks the licence metadata is there (licence preflight);
+//   1. builds the pinned app-shell feed the gate requires, restores the solution into the fresh NuGet cache and checks
+//      the licence metadata is there (licence preflight);
 //   2. runs the candidate's own gate with --without-dependency-ledger (the ledger runs in a main-side job);
 //   3. for each slice: its focused tests with result files (TRX, JUnit), its named Stryker.NET mutants, and the
 //      provenance check as a merge-parent reconstruction over the paths the slice's merge changed;
@@ -351,6 +352,9 @@ export function runAcceptance({env, candidateRoot, harnessRoot, out, workspaces 
   const tmpdir = mkdtempSync(resolve(temp, 'slice-acceptance-tmp-')), nugetPackages = mkdtempSync(resolve(temp, 'slice-acceptance-nuget-'))
   const launch = clearedEnvironment({home, tmpdir, dotnetRoot: env.DOTNET_ROOT, nugetPackages, nodePath,
     pnpmPath, checkouts: [candidateRoot, harnessRoot]})
+  // The gate's host prerequisite: the pinned app-shell feed in HOME's cache. The gate refuses to start without it and
+  // names this command; it runs here from the candidate, under the same cleared launch.
+  exec(clearedCommand(launch, [nodePath, 'tooling/resolve-appshell-feed.mjs']), {cwd: candidateRoot})
   exec(clearedCommand(launch, ['dotnet', 'restore', SOLUTION]), {cwd: candidateRoot})
   const licence = licencePreflight({root: candidateRoot, nugetPackages, home})
   need(licence.missing.length === 0, `licence preflight: nuspec metadata missing for ${licence.missing.join(', ')}`)

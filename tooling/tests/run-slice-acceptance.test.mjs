@@ -302,6 +302,11 @@ test('a run writes a receipt that records what ran, what did not, and nothing mo
     assert.deepEqual(argv.slice(2, 7).map(word => word.split('=')[0]), KEYS)
     assert.ok(!argv.slice(7).some(word => /^[A-Z_]+=/.test(word)))
   }
+  // The feed and the restore come first, from the candidate, under the same launch.
+  assert.deepEqual(f.calls.slice(0, 3).map(call => [call.argv.slice(7), call.cwd]), [
+    [['/opt/node/bin/node', 'tooling/resolve-appshell-feed.mjs'], f.candidateRoot],
+    [['dotnet', 'restore', 'Harborline.Platform.slnx'], f.candidateRoot],
+    [['/opt/node/bin/node', 'tooling/run-phase-4-gate.mjs', '--without-dependency-ledger'], f.candidateRoot]])
   const gate = f.calls.find(call => call.argv.includes('tooling/run-phase-4-gate.mjs'))
   assert.deepEqual(gate.argv.slice(7), ['/opt/node/bin/node', 'tooling/run-phase-4-gate.mjs', '--without-dependency-ledger'])
   assert.equal(gate.cwd, f.candidateRoot)
