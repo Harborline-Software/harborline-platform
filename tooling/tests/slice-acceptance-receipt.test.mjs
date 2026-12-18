@@ -392,7 +392,8 @@ for (const [form, texts] of [
   ['a character outside printable ASCII', ['name: slic\u00e9\n', 'name:\tslice\n', 'name: slice\r\n', '# caf\u00e9\nname: slice\n']],
   ['a quote or a backslash escape', ['name: "slice"\n', "name: 'slice'\n", 'name: a\\b\n']],
   ['an anchor, an alias or a tag', ['name: &n slice\n', 'name: *n\n', 'name: !!str slice\n']],
-  ['a flow collection or an expression of another form', ['permissions: {}\n', 'needs: [a]\n', 'slices: ${{ format(inputs.slices) }}\n', 'x: $HOME\n']],
+  ['a flow collection or an expression of another form', ['permissions: {}\n', 'needs: [a]\n', 'slices: ${{ format(inputs.slices) }}\n', 'x: $HOME\n',
+    'candidate: ${{ github.token }}\n', 'slices: ${{ inputs.other }}\n', 'candidate: ${{ inputs.candidates }}\n']],
   ['a complex key or a merge key', ['? name\n: slice\n', 'base: x\n<<: y\n']],
   ['a block scalar, a directive or a document marker', ['description: |\n  text\n', 'description: >-\n  text\n', '%YAML 1.2\nname: x\n', 'name: x\n---\nname: y\n', 'name: x\n...\n']],
 ]) test(`the caller check names ${form}`, () => {

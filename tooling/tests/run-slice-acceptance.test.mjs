@@ -399,7 +399,7 @@ test('a failed dotnet tool restore runs no mutant and says why', t => {
   assert.deepEqual(receipt.slices[0].mutants.find(mutant => mutant.id === MUTANT), {id: MUTANT, status: 'NotRun', killedBy: [], report: null})
   assert.deepEqual(receipt.notCovered.find(row => row.scope === 'mutant' && row.name === MUTANT),
     {scope: 'mutant', slice: 'T-1/one', name: MUTANT, reason: 'dotnet tool restore exited 1'})
-  assert.equal(runner.defaultExec(['/bin/sh', '-c', 'exit 3'], {cwd: f.top}).status, 3)
+  assert.equal(runner.defaultExec([process.execPath, '-e', 'process.exit(3)'], {cwd: f.top}).status, 3)
 })
 
 for (const [name, options, message] of [

@@ -262,9 +262,10 @@ export const callerPassesSecret = text => /secrets/i.test(withoutComments(text))
 // The two text checks above hold only for plain block-style YAML. A caller that uses any YAML form that can hide or
 // build a key is refused, so neither check can be read around: quotes and escapes can spell `secrets` another way,
 // anchors and aliases can reuse it, and flow collections can add a job or a `uses:` on one line. Outside comments only
-// the `${{ name.path }}` expression form a thin caller needs for its inputs is allowed. This is no approval of the
-// caller: Control compares the recorded caller blob with its pin.
-const CALLER_EXPRESSION = /\$\{\{ *[A-Za-z0-9_.-]+ *\}\}/g
+// the two expressions a thin caller needs are allowed, `${{ inputs.candidate }}` and `${{ inputs.slices }}`, so no other
+// context, such as `github.token`, can reach the acceptance job as an input. This is no approval of the caller: Control
+// compares the recorded caller blob with its pin.
+const CALLER_EXPRESSION = /\$\{\{ *inputs\.(?:candidate|slices) *\}\}/g
 const CALLER_FORMS = [
   ['a character outside printable ASCII', (raw, plain) => /[^\n\x20-\x7e]/.test(raw)],
   ['a quote or a backslash escape', (raw, plain) => /["'\\]/.test(plain)],
