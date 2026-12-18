@@ -31,9 +31,9 @@ jobs:
           HARNESS_REPOSITORY: ${{ job.workflow_repository }}
           HARNESS_REVISION: ${{ job.workflow_sha }}
           SLICE_ACCEPTANCE_CANDIDATE: ${{ inputs.candidate }}
-          # True only when the job token is the one secret the job can see: a caller that passes or inherits any
-          # secret fails here. Only the comparison's result reaches the step, never a value.
-          ONLY_JOB_TOKEN: ${{ toJSON(secrets.*) == toJSON(fromJSON(format('["{0}"]', github.token))) }}
+          # A caller that passes or inherits any secret fails here: the job token must be the only name. This step
+          # runs nothing but bash and the runner's jq, and no later step reads the secrets context.
+          VISIBLE_SECRETS: ${{ toJSON(secrets) }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REPOSITORY" == Harborline-Software/harborline-platform ]]
@@ -43,7 +43,7 @@ jobs:
           [[ "$HARNESS_REVISION" =~ ^[0-9a-f]{40}$ ]]
           [[ "$SLICE_ACCEPTANCE_CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == Linux ]]
-          [[ "$ONLY_JOB_TOKEN" == true ]]
+          jq -e 'keys | map(ascii_downcase) == ["github_token"]' <<<"$VISIBLE_SECRETS" >/dev/null
       - name: Check out the harness at the acceptance workflow's own revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

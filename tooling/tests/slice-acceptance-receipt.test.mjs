@@ -435,13 +435,17 @@ test('the acceptance guard runs before any checkout and fails closed (items 11, 
   const script = runScript(list[guard])
   const env = {GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'workflow_dispatch',
     HARNESS_REPOSITORY: REPO, HARNESS_REVISION: HARNESS, SLICE_ACCEPTANCE_CANDIDATE: CANDIDATE,
-    RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Linux', ONLY_JOB_TOKEN: 'true'}
+    RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Linux', VISIBLE_SECRETS: '{\n  "github_token": "***"\n}'}
   assert.equal(runGuard(script, env), 0)
   for (const change of [{GITHUB_REPOSITORY: 'fork/harborline-platform'}, {GITHUB_REF: 'refs/heads/feature'},
     {GITHUB_EVENT_NAME: 'push'}, {HARNESS_REPOSITORY: ''}, {HARNESS_REPOSITORY: 'fork/harborline-platform'},
     {HARNESS_REVISION: ''}, {HARNESS_REVISION: 'abc123'}, {SLICE_ACCEPTANCE_CANDIDATE: 'C'.repeat(40)},
     {SLICE_ACCEPTANCE_CANDIDATE: `${CANDIDATE}$(id)`}, {RUNNER_ENVIRONMENT: 'self-hosted'}, {RUNNER_OS: 'Windows'},
-    {ONLY_JOB_TOKEN: 'false'}]) assert.notEqual(runGuard(script, {...env, ...change}), 0, JSON.stringify(change))
+    {VISIBLE_SECRETS: '{"github_token": "***", "HARBORLINE_PINS_TOKEN": "***"}'}, {VISIBLE_SECRETS: '{}'}, {VISIBLE_SECRETS: ''}])
+    assert.notEqual(runGuard(script, {...env, ...change}), 0, JSON.stringify(change))
+  // Only the guard reads the secrets context, and only to count it.
+  assert.deepEqual(list.filter(step => /secrets/.test(step.replace(/^\s*#.*$/gm, ''))).map(step => /VISIBLE_SECRETS: (.+)/.exec(step)?.[1]),
+    ['${{ toJSON(secrets) }}'])
 })
 
 test('the signer slice path: an unknown kind or signer revision fails, and no slice step reads the four inputs (items 33 and 37)', () => {
