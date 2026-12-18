@@ -78,7 +78,7 @@
     "specs/modules/blocks/hlp.blocks.workflow/interface.yaml": "8a6bc7fe07565a61651f207673ca1bd3fe1b13bcee0f8d597e2f53ce3ee5ef02",
     "tests/package-consumers/workflow-npm/exercise.mjs": "766b3faee252de6023bb7aff76c31d765080f0816089dde0eac79fcb5018db60",
     "tests/package-consumers/workflow-npm/package.json": "c608aa6a839cf1a24f62d6c3959de372b48eeb36eaa83d60a2d2451a7250c207",
-    "tests/package-consumers/workflow-nuget/Consumer.csproj": "58009b64876ea91eb8d74831f018769f6724ff959296060169e0735ce13f361b",
+    "tests/package-consumers/workflow-nuget/Consumer.csproj": "cff6d5bacabf757761b0421ed2c2fcd479b187b2f1430e33c7027380903cb160",
     "tests/package-consumers/workflow-nuget/Program.cs": "a94319ceb035f77f422c06f383041301c77dd6e355c9fc5b884da3bb890b1a8e",
     "projections/dotnet/blocks/hlp.blocks.workflow.tests/WorkflowGateIntentTests.cs": "4052669b70d1ee38119de4d15e484572b34388f986499b63d297fc2fc3ae0be1",
     "projections/dotnet/blocks/hlp.blocks.workflow/Durable/IWorkflowGateAccess.cs": "4f3015c0e75a2e134d1ef09a98d9b931ffe0d98a8f5d563b387f2b6f35257307",

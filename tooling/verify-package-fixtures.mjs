@@ -1053,10 +1053,10 @@ function verifyNuget() {
   const packageCache = resolve(nugetFixtureRoot, 'nuget-packages')
   for (const [id, version] of [
     // JsonSchema.Net comes from the central pin; keep its hand-listed transitive JsonPointer.Net
-    // aligned with that package's dependency requirement (9.6.0 needs 7.0.4).
+    // aligned with that package's dependency requirement (9.7.3 needs 7.1.1).
     ['jsonschema.net', /Include="JsonSchema\.Net" Version="([^"]+)"/.exec(readFileSync(resolve(root, 'Directory.Packages.props'), 'utf8'))[1]],
-    ['jsonpointer.net', '7.0.4'],
-    ['json.more.net', '3.0.1'],
+    ['jsonpointer.net', '7.1.1'],
+    ['json.more.net', '3.1.1'],
     ['humanizer.core', '3.0.10'],
     ['ical.net', /Include="Ical\.Net" Version="([^"]+)"/.exec(readFileSync(resolve(root, 'Directory.Packages.props'), 'utf8'))[1]],
     ['nodatime', /Include="NodaTime" Version="([^"]+)"/.exec(readFileSync(resolve(root, 'Directory.Packages.props'), 'utf8'))[1]],
@@ -1064,7 +1064,7 @@ function verifyNuget() {
     ['microsoft.extensions.dependencyinjection', '10.0.10'],
     ['microsoft.extensions.logging.abstractions', '10.0.10'],
     ['microsoft.extensions.dependencyinjection.abstractions', '11.0.0'],
-    ['microsoft.extensions.dependencyinjection', '11.0.0'],
+    ['microsoft.extensions.dependencyinjection', '11.0.1'],
   ]) {
     const packagePath = resolve(globalNugetPackages, id, version, `${id}.${version}.nupkg`)
     const artifactPath = resolve(nugetArtifacts, `${id}.${version}.nupkg`)
