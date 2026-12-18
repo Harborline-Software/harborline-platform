@@ -311,7 +311,7 @@ public sealed class BookingAllocationWriteTests
     public async Task T1334_Party_alone_does_not_grant_records_write()
     {
         var events = new InMemoryCalendarEventStore();
-        var pipeline = AllocationPipeline.Create(allow: false);
+        var pipeline = AllocationPipeline.Create(principalAllowed: principal => principal == "7a6f3c2e-0000-4000-8000-000000000007");
         var claims = pipeline.Claims(await RuntimeAsync(events), events, new AuthenticatedRequester());
         var result = await claims.Claim(Acme, Write("denied-party"), Induction, All, Utc(10), Utc(11));
         Assert.Equal("booking.claim.allocation_refused", result.Refusal);
@@ -824,7 +824,7 @@ internal sealed class AllocationPipeline
             new BookingAllocationWrite(Records, occupancy ?? events as ICalendarOccupancyCommit ?? NoOccupancy.Instance),
             requester as IAuthenticatedActorContext ?? new FixtureActor(tenant ?? new TenantId("acme"), principal ?? "7a6f3c2e-0000-4000-8000-000000000007"));
 
-    public static AllocationPipeline Create(bool allow = true)
+    public static AllocationPipeline Create(bool allow = true, Func<string, bool>? principalAllowed = null)
     {
         var kinds = new FieldKindRuntime(new FieldKindRegistry([
             new("text", "1.0.0", new FieldGovernanceDefinition(true, false, true, "internal"), FieldScalarValueShape.Text),
@@ -855,7 +855,7 @@ internal sealed class AllocationPipeline
         var store = new FileJournalRecordWriteStore(journal);
         var clock = new FixedClock(new(2026, 3, 4, 9, 0, 0, TimeSpan.Zero));
         var asked = new System.Collections.Concurrent.ConcurrentQueue<AccessRequest>();
-        var records = new RecordWriteOperation(new AccessProvider(new Gate(allow, asked)), types, registry, store, store, clock, kinds,
+        var records = new RecordWriteOperation(new AccessProvider(new Gate(allow, asked, principalAllowed)), types, registry, store, store, clock, kinds,
             new ValueDomainRuntime(new NoDomains(), new NoDomainReads(), clock));
         return new(journal, records, types, asked);
     }
@@ -906,13 +906,14 @@ internal sealed class AllocationPipeline
             CancellationToken cancellationToken = default) => ValueTask.FromResult(false);
     }
 
-    private sealed class Gate(bool allow, System.Collections.Concurrent.ConcurrentQueue<AccessRequest> asked) : IAuthorizationDecider
+    private sealed class Gate(bool allow, System.Collections.Concurrent.ConcurrentQueue<AccessRequest> asked, Func<string, bool>? principalAllowed) : IAuthorizationDecider
     {
         public ValueTask<AuthorizationDecisionEvidence> DecideAsync(AccessRequest request, CancellationToken cancellationToken = default)
         {
             asked.Enqueue(request);
-            return ValueTask.FromResult(new AuthorizationDecisionEvidence(request, allow, "None",
-                allow ? "grant:booking-claimant" : "deny:booking-claimant", [], []));
+            var permitted = allow && (principalAllowed?.Invoke(request.Principal) ?? true);
+            return ValueTask.FromResult(new AuthorizationDecisionEvidence(request, permitted, "None",
+                permitted ? "grant:booking-claimant" : "deny:booking-claimant", [], []));
         }
     }
 
