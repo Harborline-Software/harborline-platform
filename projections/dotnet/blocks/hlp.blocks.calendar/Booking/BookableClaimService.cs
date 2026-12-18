@@ -117,9 +117,10 @@ public sealed class BookableClaimService
         _actor = actor;
     }
 
-    internal string? ValidateTenant(TenantId? requestedTenant)
+    internal string? ValidateTenant(TenantId? requestedTenant, out TenantId tenantId, out string actorId)
     {
-        var actorId = _actor.UserId;
+        actorId = _actor.UserId;
+        tenantId = default;
         var currentTenant = _actor.Tenant;
         if (currentTenant is null)
             return BookableClaimCodes.NoRequester;
@@ -127,6 +128,7 @@ public sealed class BookableClaimService
             return BookableClaimCodes.NoRequester;
         if (requestedTenant.HasValue && requestedTenant.Value != currentTenant.Id)
             return BookableClaimCodes.TenantMismatch;
+        tenantId = currentTenant.Id;
         return null;
     }
 
@@ -148,14 +150,9 @@ public sealed class BookableClaimService
         ArgumentNullException.ThrowIfNull(bookable);
         ArgumentNullException.ThrowIfNull(resources);
 
-        var refusal = ValidateTenant(tenant);
+        var refusal = ValidateTenant(tenant, out var tenantId, out var actorId);
         if (refusal is not null)
             return BookableClaimOutcome.Refused(refusal);
-        var authenticatedTenant = _actor.Tenant;
-        if (authenticatedTenant is null)
-            return BookableClaimOutcome.Refused(BookableClaimCodes.NoRequester);
-        var actorId = _actor.UserId;
-        var tenantId = authenticatedTenant.Id;
 
         if (claim.Bookable.Key.Tenant != tenantId.Value || claim.Bookable.Key.Kind != DefinitionKind.Bookables)
             return BookableClaimOutcome.Refused(BookableClaimCodes.RequirementUnresolved);

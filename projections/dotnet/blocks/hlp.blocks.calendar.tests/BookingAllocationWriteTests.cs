@@ -31,7 +31,7 @@ public sealed class BookingAllocationWriteTests
     private static readonly TenantId Acme = new("acme");
     private static readonly TenantId Globex = new("globex");
     private static readonly Guid Actor = Guid.Parse("7a6f3c2e-0000-4000-8000-000000000007");
-    private const string ActorId = "7a6f3c2e-0000-4000-8000-000000000007";
+    private const string ActorId = "oidc:claimant";
     private static readonly DateOnly Day = new(2026, 3, 4);
 
     private static readonly ParticipantRef RoomRef = ParticipantRef.Asset("asset-room");
@@ -110,7 +110,7 @@ public sealed class BookingAllocationWriteTests
         // The occupancy joined the record's execution: its evidence names the record and the record's operation.
         var evidence = Assert.Single(await events.OccupancyEvidenceAsync(Acme));
         Assert.Equal($"booking-occupancy:{outcome.Allocation.RecordId}", evidence.Operation.CommandId);
-        Assert.Equal("booking-occupancy:4:acme36:7a6f3c2e-0000-4000-8000-0000000000077:claim:1", evidence.Operation.IdempotencyKey);
+        Assert.Equal("booking-occupancy:4:acme13:oidc:claimant7:claim:1", evidence.Operation.IdempotencyKey);
         Assert.Equal(ActorId, evidence.Audit.ActorId);
         Assert.Equal(outcome.Events.Select(e => e.Id.Value).Order(), evidence.EventIds.Order());
         var payload = JsonNode.Parse(evidence.Audit.Payload.Span)!.AsObject();
@@ -143,6 +143,7 @@ public sealed class BookingAllocationWriteTests
 
         Assert.True(outcome.Claimed);
         Assert.Equal(["records:0", "operation:absent", "events:0", "epoch:0"], seen);
+        Assert.Equal("oidc:claimant", Assert.Single(pipeline.Asked).Principal);
         Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
         Assert.Equal(2, (await events.ListAsync(Acme)).Count);
         Assert.Equal(1, await events.GetCapacityEpochAsync(Acme, RoomRef));
@@ -271,9 +272,13 @@ public sealed class BookingAllocationWriteTests
     {
         var events = new InMemoryCalendarEventStore();
         var pipeline = AllocationPipeline.Create();
-        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new AuthenticatedRequester());
+        var runtime = System.Reflection.DispatchProxy.Create<IAvailabilityRuntime, ReadCounter>();
+        var requester = new AuthenticatedRequester();
+        var claims = pipeline.Claims(runtime, events, requester);
 
         var outcome = await claims.Claim(Globex, Write("cross-tenant", Globex), Induction, All, Utc(10), Utc(11));
+        Assert.Equal(0, ((ReadCounter)runtime).Reads);
+        Assert.Equal(0, requester.PartyReads);
 
         Assert.Equal("booking.claim.tenant_mismatch", outcome.Refusal);
         Assert.Empty(pipeline.Asked);
@@ -305,6 +310,7 @@ public sealed class BookingAllocationWriteTests
         Assert.True((await second.Claim(Acme, Write("bob"), Induction, All, Utc(13), Utc(14))).Claimed);
         Assert.Equal(new[] { "oidc:alice", "oidc:bob" }, pipeline.Asked.Select(x => x.Principal));
         Assert.All(await events.ListAsync(Acme), e => Assert.Equal(Actor, e.CreatedBy));
+        Assert.Equal(new[] { "oidc:alice", "oidc:bob" }, (await events.OccupancyEvidenceAsync(Acme)).Select(e => e.Audit.ActorId));
     }
 
     [Fact]
@@ -320,16 +326,23 @@ public sealed class BookingAllocationWriteTests
         Assert.Empty(await RowsAsync(pipeline.Reopen(), Acme));
     }
 
+    public class ReadCounter : System.Reflection.DispatchProxy
+    {
+        public int Reads { get; private set; }
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args) { Reads++; throw new InvalidOperationException("Unexpected availability read"); }
+    }
+
     private sealed class AuthenticatedRequester(string principal = "oidc:alice") : IPartyContext, IAuthenticatedActorContext
     {
+        public int PartyReads { get; private set; }
         public string UserId => principal;
         public IReadOnlyList<string> Roles => [];
         public Harborline.Foundation.MultiTenancy.TenantMetadata Tenant => new() { Id = Acme, Name = "acme" };
-        public ValueTask<Guid> GetCurrentPartyIdAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Actor);
+        public ValueTask<Guid> GetCurrentPartyIdAsync(CancellationToken cancellationToken = default) { PartyReads++; return ValueTask.FromResult(Actor); }
     }
 
     // The question Records puts to the host gate (RecordCreationAuthorization): the create act on the sealed Allocation type,
-    // in the claim's tenant, for the principal BookingAllocationWrite names, which today is the requester's Party id.
+    // in the claim's tenant, for the authenticated principal, distinct from the requester Party id.
     [Fact]
     [Trait("Holds", "ADR-0052")]
     [Trait("Holds", "records-eng-28")]
@@ -617,6 +630,8 @@ public sealed class BookingAllocationWriteTests
         AllocationPipeline pipeline, InMemoryCalendarEventStore events, string operationId, Guid[] expectedEvents)
     {
         var reopened = pipeline.Reopen();
+        Assert.NotEmpty(pipeline.Asked);
+        Assert.All(pipeline.Asked, request => Assert.Equal("oidc:claimant", request.Principal));
         Assert.Empty(await reopened.ReadCommittedAsync("acme", 0));
         Assert.Null(await reopened.FindAsync(new RecordWriteOperationKey("acme", ActorId, operationId) { Origin = BookingAllocationWrite.OperationOrigin }));
         Assert.Equal(expectedEvents.Order(), (await events.ListAsync(Acme)).Select(e => e.Id.Value).Order());
@@ -779,7 +794,7 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
 /// and registry, the published sealed Allocation type, enforcing access and a file journal a test can reopen. Only the
 /// access decision and the (empty) value-domain answers are fixtures.
 /// </summary>
-internal sealed class FixtureActor(TenantId tenant, string principal = "7a6f3c2e-0000-4000-8000-000000000007") : IAuthenticatedActorContext
+internal sealed class FixtureActor(TenantId tenant, string principal = "oidc:claimant") : IAuthenticatedActorContext
 {
     public string UserId => principal;
     public IReadOnlyList<string> Roles => [];
@@ -822,7 +837,7 @@ internal sealed class AllocationPipeline
         IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester, ICalendarOccupancyCommit? occupancy = null, TenantId? tenant = null, string? principal = null)
         => new(runtime, events, requester,
             new BookingAllocationWrite(Records, occupancy ?? events as ICalendarOccupancyCommit ?? NoOccupancy.Instance),
-            requester as IAuthenticatedActorContext ?? new FixtureActor(tenant ?? new TenantId("acme"), principal ?? "7a6f3c2e-0000-4000-8000-000000000007"));
+            requester as IAuthenticatedActorContext ?? new FixtureActor(tenant ?? new TenantId("acme"), principal ?? "oidc:claimant"));
 
     public static AllocationPipeline Create(bool allow = true, Func<string, bool>? principalAllowed = null)
     {

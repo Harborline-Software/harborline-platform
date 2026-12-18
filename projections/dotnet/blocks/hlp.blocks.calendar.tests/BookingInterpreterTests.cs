@@ -232,6 +232,30 @@ public sealed class BookingInterpreterTests
         Assert.Empty(await events.ListAsync(Tenant));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task T1334_Sentinel_or_suspended_tenant_refuses_before_reads(bool sentinel)
+    {
+        var definitions = System.Reflection.DispatchProxy.Create<IVersionedDefinitionStore, DefinitionReadCounter>();
+        var events = new InMemoryCalendarEventStore();
+        var runtime = new Probe();
+        var requester = new FixedRequester(Guid.Parse("7a6f3c2e-0000-4000-8000-000000000007"));
+        var actor = new InvalidTenantActor(sentinel);
+        var claims = new BookableClaimService(runtime, events, requester, new BookingAllocationWrite(AllocationPipeline.Create().Records, events), actor);
+        var result = await new BookingInterpreter(definitions, claims).Claim(Tenant, "op", "class", "subject", new Dictionary<string, ParticipantRef>(), Start, End);
+        Assert.Equal("booking.claim.no_requester", result.Refusal);
+        Assert.Equal(0, ((DefinitionReadCounter)definitions).Reads);
+        Assert.Equal(0, runtime.Calls);
+    }
+
+    private sealed class InvalidTenantActor(bool sentinel) : IAuthenticatedActorContext
+    {
+        public string UserId => "oidc:alice";
+        public IReadOnlyList<string> Roles => [];
+        public Harborline.Foundation.MultiTenancy.TenantMetadata Tenant => new() { Id = sentinel ? TenantId.System : new TenantId("tenant.a"), Name = "tenant", Status = sentinel ? Harborline.Foundation.MultiTenancy.TenantStatus.Active : Harborline.Foundation.MultiTenancy.TenantStatus.Suspended };
+    }
+
     public class DefinitionReadCounter : System.Reflection.DispatchProxy
     {
         public int Reads { get; private set; }

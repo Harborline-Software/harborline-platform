@@ -38,7 +38,7 @@ public sealed class BookingInterpreter(IVersionedDefinitionStore definitions, Bo
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(suppliers);
-        var refusal = claims.ValidateTenant(tenant);
+        var refusal = claims.ValidateTenant(tenant, out _, out _);
         if (refusal is not null)
             return BookableClaimOutcome.Refused(refusal);
         var head = await definitions.GetPublishedHeadAsync(new(tenant.Value, DefinitionKind.Bookables, bookableId), ct).ConfigureAwait(false);
