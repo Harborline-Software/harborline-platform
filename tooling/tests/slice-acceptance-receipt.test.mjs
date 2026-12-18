@@ -205,7 +205,7 @@ function source() {
   const routes = {
     'actions/runs/4242': run,
     'actions/runs/4242/attempts/2': run,
-    'actions/runs/4242/attempts/2/jobs?per_page=100': {total_count: 2, jobs: [{...job, id: 76, name: 'run / admit'}, job]},
+    'actions/runs/4242/attempts/2/jobs?per_page=100': {total_count: 1, jobs: [job]},
     [`contents/${CALLER}?ref=${DISPATCH}`]: {type: 'file', path: CALLER, sha: BLOB, encoding: 'base64',
       content: Buffer.from(callerText(HARNESS)).toString('base64')},
     [`compare/${DISPATCH}...main`]: {status: 'identical'},
@@ -262,15 +262,20 @@ for (const [name, mutate, message] of [
   // Item 36: the caller and the event are constants.
   ['another caller workflow', f => { f.routes['actions/runs/4242'].path = '.github/workflows/other.yml' }, /not the slice-acceptance caller/],
   ['another event', f => { f.routes['actions/runs/4242'].event = 'push' }, /not dispatched/],
-  ['an unsuccessful acceptance job', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].jobs[1].conclusion = 'failure' }, /did not succeed/],
-  ['a skipped acceptance job', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].jobs[1].conclusion = 'skipped' }, /did not succeed/],
+  ['an unsuccessful acceptance job', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].jobs[0].conclusion = 'failure' }, /did not succeed/],
+  ['a skipped acceptance job', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].jobs[0].conclusion = 'skipped' }, /did not succeed/],
   ['no acceptance job', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'] = {total_count: 1, jobs: [f.job].map(job => ({...job, name: 'run / other'}))} }, /exactly one acceptance job/],
+  // B2: GitHub's own listing binds the artifact to the one job; a sibling job could upload an artifact of that name.
+  ['a second job in the attempt', f => { const listing = f.routes['actions/runs/4242/attempts/2/jobs?per_page=100']
+    listing.jobs.push({...f.job, id: 76, name: 'other'}); listing.total_count = 2 }, /the source attempt must hold exactly one job/],
+  ['a second job named like the acceptance job', f => { const listing = f.routes['actions/runs/4242/attempts/2/jobs?per_page=100']
+    listing.jobs.unshift({...f.job, id: 76, name: 'run / admit'}); listing.total_count = 2 }, /the source attempt must hold exactly one job/],
   ['an incomplete jobs listing', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].total_count = 101 }, /incomplete jobs listing/],
   // Items 22 and 35: the attempt is bound in four steps.
   ['a newer attempt', f => { f.routes['actions/runs/4242'] = {...f.run, run_attempt: 3, status: 'in_progress', conclusion: null} }, /newer attempt/],
   ['an unfinished attempt', f => { f.routes['actions/runs/4242'] = {...f.run, status: 'in_progress', conclusion: null} }, /has not succeeded/],
   ['an attempt document that differs', f => { f.routes['actions/runs/4242/attempts/2'] = {...f.run, head_sha: MERGE} }, /attempt differs/],
-  ['an acceptance job from another attempt', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].jobs[1].run_attempt = 1 }, /another run or attempt/],
+  ['an acceptance job from another attempt', f => { f.routes['actions/runs/4242/attempts/2/jobs?per_page=100'].jobs[0].run_attempt = 1 }, /another run or attempt/],
   ['a wrong artifact name', f => { f.routes['actions/runs/4242/artifacts?per_page=100&name=slice-acceptance-receipt-4242-2'].artifacts[0].name = 'slice-acceptance-receipt-4242-1' }, /exactly one receipt artifact/],
   ['a second artifact', f => { const listing = f.routes['actions/runs/4242/artifacts?per_page=100&name=slice-acceptance-receipt-4242-2']; listing.artifacts.push({...f.artifact, id: 910}); listing.total_count = 2 }, /exactly one receipt artifact/],
   ['an artifact from another run', f => { f.routes['actions/runs/4242/artifacts?per_page=100&name=slice-acceptance-receipt-4242-2'].artifacts[0].workflow_run.id = 4241 }, /another run/],
@@ -300,6 +305,65 @@ for (const [name, mutate, message] of [
   const f = source()
   mutate(f)
   assert.throws(() => f.observe(), message)
+})
+
+// B1 of the Opus review: four caller texts that read as `secrets: inherit` or as a second job to a YAML parser, while the
+// two text checks miss them. Each must be refused by the plain-YAML rule.
+const calls = revision => `    uses: ${REPO}/${RUN_FILE}@${revision}\n`
+for (const [name, text] of [
+  ['an escaped key in double quotes', revision => `name: slice-acceptance\non:\n  workflow_dispatch:\njobs:\n  run:\n${calls(revision)}    "s\\x65crets": inherit\n`],
+  ['a unicode-escaped key in double quotes', revision => `name: slice-acceptance\non:\n  workflow_dispatch:\njobs:\n  run:\n${calls(revision)}    "secr\\u0065ts": inherit\n`],
+  ['an alias as a key', revision => `x-k: &k "s\\x65crets"\nname: slice-acceptance\non:\n  workflow_dispatch:\njobs:\n  run:\n${calls(revision)}    *k : inherit\n`],
+  ['a flow-style second job', revision => `name: slice-acceptance\non:\n  workflow_dispatch:\njobs:\n  run:\n${calls(revision)}  other: {needs: run, runs-on: ubuntu-latest, steps: [{uses: actions/upload-artifact@${SIGNER}}]}\n`],
+]) test(`the signer refuses a caller with ${name} (B1)`, () => {
+  assert.equal(slice.callerAgrees(text(HARNESS), HARNESS), true, 'the uses check alone misses it')
+  assert.equal(slice.callerPassesSecret(text(HARNESS)), false, 'the secrets check alone misses it')
+  const f = source()
+  f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(text(HARNESS)).toString('base64')
+  assert.throws(() => f.observe(), /the caller must be plain block-style YAML/)
+})
+
+// One case per rule, each matching that rule only.
+for (const [form, texts] of [
+  ['a character outside printable ASCII', ['name: slic\u00e9\n', 'name:\tslice\n', 'name: slice\r\n', '# caf\u00e9\nname: slice\n']],
+  ['a quote or a backslash escape', ['name: "slice"\n', "name: 'slice'\n", 'name: a\\b\n']],
+  ['an anchor, an alias or a tag', ['name: &n slice\n', 'name: *n\n', 'name: !!str slice\n']],
+  ['a flow collection or an expression of another form', ['permissions: {}\n', 'needs: [a]\n', 'slices: ${{ format(inputs.slices) }}\n', 'x: $HOME\n']],
+  ['a complex key or a merge key', ['? name\n: slice\n', 'base: x\n<<: y\n']],
+  ['a block scalar, a directive or a document marker', ['description: |\n  text\n', 'description: >-\n  text\n', '%YAML 1.2\nname: x\n', 'name: x\n---\nname: y\n', 'name: x\n...\n']],
+]) test(`the caller check names ${form}`, () => {
+  for (const text of texts) assert.equal(slice.callerForm(text), form, JSON.stringify(text))
+})
+
+// A realistic thin caller: workflow_dispatch with the two inputs, one step-free job that calls the acceptance workflow
+// at a full commit id and passes the inputs as expressions. Comments may use any printable ASCII character.
+const THIN_CALLER = revision => `# Hosted slice acceptance: the thin dispatch caller. It passes no secrets: "none", {} & [].
+name: slice-acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Full commit id of the Platform main commit to accept
+        type: string
+        required: true
+      slices:
+        description: JSON list of slices to accept
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  call:
+    uses: ${REPO}/${RUN_FILE}@${revision} # acceptance workflow
+    with:
+      candidate: \${{ inputs.candidate }}
+      slices: \${{inputs.slices}}
+`
+test('the signer accepts a realistic thin caller in plain block-style YAML', () => {
+  assert.equal(slice.callerForm(THIN_CALLER(HARNESS)), undefined)
+  const f = source()
+  f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(THIN_CALLER(HARNESS)).toString('base64')
+  assert.equal(f.observe().predicate.source.callerBlob, BLOB)
 })
 
 test('the signer accepts a caller that names secrets only in a comment (item 9)', () => {

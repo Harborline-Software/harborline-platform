@@ -1477,6 +1477,31 @@ test('T-1358: the release verifier still asks for its own type and refuses a sli
   assert.equal(flags[flags.indexOf('--predicate-type') + 1], 'https://harborline.software/attestations/release-gate/v1')
 })
 
+// The behavioural partner of item 31: whatever revision the checkout resolves to, the gallery plan step refuses to run
+// unless HEAD equals the workflow's own GITHUB_SHA (scan-evidence-provenance.mjs workflowContext). The setup is the
+// planning test's above. The CLI hides the reason, so the two runs differ only in the commit checked out.
+test('T-1358 item 31: the gallery plan step refuses a checkout that is not the workflow revision', t => {
+  const f = fixture(t)
+  put(f.root, 'gallery/scenarios/hlp.ui.button.json', {moduleId: 'hlp.ui.button', qualityFixture: 'conformance/hlp.ui.button/quality-fixtures.yaml', scenarios: [{id: 'button.one'}, {id: 'button.two'}, {id: 'button.three'}]})
+  put(f.root, 'specs/modules/ui/hlp.ui.button/scenarios.json', {moduleId: 'hlp.ui.button', qualityFixture: 'conformance/hlp.ui.button/quality-fixtures.yaml', scenarios: [{id: 'button.one'}, {id: 'button.two'}, {id: 'button.three'}]})
+  git(f.root, 'add', 'gallery', 'specs'); git(f.root, '-c', 'core.hooksPath=', 'commit', '-m', 'changed gallery B')
+  const candidate = git(f.root, 'rev-parse', 'HEAD')
+  git(f.root, 'checkout', '--detach', f.head)
+  const value = '{"schemaVersion":1,"apiRevision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}'
+  const env = {RELEASE_APPROVED_COMMIT: '', RELEASE_POLICY_SHA256: createHash('sha256').update(value).digest('hex'),
+    RELEASE_POLICY_ENVELOPE: Buffer.from(JSON.stringify({schemaVersion: 1, repository: REPO, runId: '202', attempt: '1',
+      revision: f.head, response: {name: 'RELEASE_GATE_POLICY', value}})).toString('base64')}
+  const same = runReceiptCli(f, 'plan', {queueHead: candidate, env: {...env, GITHUB_OUTPUT: resolve(f.root, 'same-outputs')}})
+  assert.equal(same.status, 0, same.stderr)
+  assert.match(readFileSync(resolve(f.root, 'same-outputs'), 'utf8'), /changed=true/)
+  // The checkout moves to another commit, and GITHUB_SHA and the policy envelope still name the workflow revision.
+  git(f.root, 'checkout', '--detach', candidate)
+  const differs = runReceiptCli(f, 'plan', {queueHead: candidate, env: {...env, GITHUB_OUTPUT: resolve(f.root, 'differs-outputs')}})
+  assert.notEqual(differs.status, 0)
+  assert.match(differs.stderr, /gallery receipt refused/)
+  assert.equal(existsSync(resolve(f.root, 'differs-outputs')), false, 'a refused plan writes no output')
+})
+
 test('T-1358 item 31: the signer checks out its own revision, and its one caller keeps the local reference and the default kind', () => {
   const signer = readWorkflow('sign-gallery-receipt.yml')
   const checkouts = signer.split('\n    steps:\n')[1].split(/\n      - /).filter(step => step.includes('actions/checkout@'))

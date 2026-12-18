@@ -243,6 +243,25 @@ const withoutComments = text => text.split('\n').map(line => {
 }).join('\n')
 export const callerPassesSecret = text => /secrets/i.test(withoutComments(text)) || /\$\{\{[^}]*secrets/i.test(text)
 
+// The two text checks above hold only for plain block-style YAML. A caller that uses any YAML form that can hide or
+// build a key is refused, so neither check can be read around: quotes and escapes can spell `secrets` another way,
+// anchors and aliases can reuse it, and flow collections can add a job or a `uses:` on one line. Outside comments only
+// the `${{ name.path }}` expression form a thin caller needs for its inputs is allowed. This is no approval of the
+// caller: Control compares the recorded caller blob with its pin.
+const CALLER_EXPRESSION = /\$\{\{ *[A-Za-z0-9_.-]+ *\}\}/g
+const CALLER_FORMS = [
+  ['a character outside printable ASCII', (raw, plain) => /[^\n\x20-\x7e]/.test(raw)],
+  ['a quote or a backslash escape', (raw, plain) => /["'\\]/.test(plain)],
+  ['an anchor, an alias or a tag', (raw, plain) => /[&*!]/.test(plain)],
+  ['a flow collection or an expression of another form', (raw, plain) => /[{}[\]$]/.test(plain)],
+  ['a complex key or a merge key', (raw, plain) => /[?<]/.test(plain)],
+  ['a block scalar, a directive or a document marker', (raw, plain) => /[|>%`]/.test(plain) || /^(?:---|\.\.\.)/m.test(plain)],
+]
+export function callerForm(text) {
+  const plain = text.split('\n').map(line => line.replace(/(^|\s)#.*$/, '$1').replace(CALLER_EXPRESSION, 'x')).join('\n')
+  return CALLER_FORMS.find(([, refuses]) => refuses(text, plain))?.[0]
+}
+
 export function observeSource({api, download, extract, runId, attempt, signerRevision}) {
   const base = `repos/${REPOSITORY}`
   const run = api(`${base}/actions/runs/${runId}`)
@@ -265,6 +284,9 @@ export function observeSource({api, download, extract, runId, attempt, signerRev
   const calledRevision = referenced[0].sha
   const jobs = api(`${base}/actions/runs/${runId}/attempts/${attempt}/jobs?per_page=100`)
   need(Array.isArray(jobs?.jobs) && jobs.total_count === jobs.jobs.length, 'incomplete jobs listing')
+  // Only the acceptance job may run in the attempt: the receipt artifact is bound to the run, not to a job, so a second
+  // job could upload an artifact of the same name.
+  need(jobs.total_count === 1 && jobs.jobs.length === 1, 'the source attempt must hold exactly one job, the acceptance job')
   const accepted = jobs.jobs.filter(job => job.name === ACCEPTANCE_JOB || String(job.name ?? '').endsWith(` / ${ACCEPTANCE_JOB}`))
   need(accepted.length === 1, 'exactly one acceptance job required')
   const job = accepted[0]
@@ -276,6 +298,8 @@ export function observeSource({api, download, extract, runId, attempt, signerRev
   const callerText = Buffer.from(caller.content, 'base64').toString('utf8')
   need(callerAgrees(callerText, calledRevision), 'caller blob and called revision disagree')
   need(!callerPassesSecret(callerText), 'the caller passes or inherits a secret')
+  const form = callerForm(callerText)
+  need(form === undefined, `the caller blob uses ${form}: the caller must be plain block-style YAML`)
   const onMain = api(`${base}/compare/${run.head_sha}...main`)
   need(['ahead', 'identical'].includes(onMain?.status), 'dispatch commit is not on main')
   const name = receiptArtifactName(runId, attempt)
