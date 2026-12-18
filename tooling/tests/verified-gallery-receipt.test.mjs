@@ -1456,3 +1456,37 @@ test('Q26: receipt production still refuses a missing shard and accepts the comp
   assert.equal(complete.shardResults.value.length, 6)
   assert.throws(() => buildGalleryPredicate({...f.args, shards: shards.filter(row => row.shard !== 4)}), /missing shard/)
 })
+
+// T-1358/hosted-acceptance-receipt items 7, 19, 23 and 31. Oracles: the record's proposed slice predicate type and the
+// owner's Q31 ruling naming `job.workflow_repository` and `job.workflow_sha`, both as literals.
+const SLICE_PREDICATE_TYPE = 'https://harborline.software/attestations/slice-acceptance/v1'
+
+test('T-1358: the gallery verifier still asks for its own type and refuses a slice-acceptance statement', t => {
+  const f = fixture(t)
+  f.result.verificationResult.statement.predicateType = SLICE_PREDICATE_TYPE
+  assert.throws(() => f.verify(), /gallery receipt: statement subject differs/)
+  const flags = f.commands[0][1]
+  assert.equal(flags[flags.indexOf('--predicate-type') + 1], 'https://harborline.software/attestations/gallery-run/v1')
+})
+
+test('T-1358: the release verifier still asks for its own type and refuses a slice-acceptance statement', t => {
+  const f = releaseFixture(t)
+  f.result.verificationResult.statement.predicateType = SLICE_PREDICATE_TYPE
+  assert.throws(f.verify, /release statement type or exact subject differs/)
+  const flags = f.commands[0][1]
+  assert.equal(flags[flags.indexOf('--predicate-type') + 1], 'https://harborline.software/attestations/release-gate/v1')
+})
+
+test('T-1358 item 31: the signer checks out its own revision, and its one caller keeps the local reference and the default kind', () => {
+  const signer = readWorkflow('sign-gallery-receipt.yml')
+  const checkouts = signer.split('\n    steps:\n')[1].split(/\n      - /).filter(step => step.includes('actions/checkout@'))
+  assert.equal(checkouts.length, 1)
+  assert.equal(checkouts[0], 'uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n'
+    + '          repository: ${{ job.workflow_repository }}\n          ref: ${{ job.workflow_sha }}\n          fetch-depth: 0\n'
+    + '          persist-credentials: false')
+  const producer = readWorkflow('verify-gallery-receipt.yml')
+  const caller = producer.split('\n  sign:\n')[1].split(/\n  [a-z][a-z0-9-]*:\n/)[0]
+  assert.match(caller, /\n    uses: \.\/\.github\/workflows\/sign-gallery-receipt\.yml\n/)
+  assert.doesNotMatch(caller, /receipt-kind/)
+  assert.match(signer, /\n      receipt-kind:\n[^]*?\n        default: gallery\n/)
+})
