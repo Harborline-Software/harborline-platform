@@ -42,7 +42,6 @@ export const LAUNCH_KEYS = ['DOTNET_ROOT', 'HOME', 'NUGET_PACKAGES', 'PATH', 'TM
 export const LEDGER_SWITCH = '--without-dependency-ledger'
 export const LEDGER_STEP = 'dependency-ledger'
 export const receiptArtifactName = (runId, attempt) => `slice-acceptance-receipt-${runId}-${attempt}`
-export const attestationArtifactName = (runId, attempt) => `slice-acceptance-attestation-${runId}-${attempt}`
 
 const OBJECT_ID = /^[0-9a-f]{40}$/
 const SHA256 = /^[0-9a-f]{64}$/
