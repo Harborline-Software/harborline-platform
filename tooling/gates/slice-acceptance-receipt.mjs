@@ -223,6 +223,16 @@ export function callerAgrees(text, revision) {
   return uses.length === 1 && uses[0] === `${REPOSITORY}/${ACCEPTANCE_WORKFLOW}@${revision}`
 }
 
+// Item 9 at the signer: the acceptance workflow refers to no secret, so only its caller can hand it one, with
+// `secrets: inherit` or a `secrets:` map. A YAML comment may name the word. Anything else that does fails closed: a
+// `#` counts as a comment only at the start of a line or after a space, with no quote before it on the line, and an
+// expression that names the secrets context fails even inside a comment, since a block scalar keeps it.
+const withoutComments = text => text.split('\n').map(line => {
+  const at = line.search(/(?:^|\s)#/)
+  return at < 0 || /["']/.test(line.slice(0, at)) ? line : line.slice(0, at)
+}).join('\n')
+export const callerPassesSecret = text => /secrets/i.test(withoutComments(text)) || /\$\{\{[^}]*secrets/i.test(text)
+
 export function observeSource({api, download, extract, runId, attempt, signerRevision}) {
   const base = `repos/${REPOSITORY}`
   const run = api(`${base}/actions/runs/${runId}`)
@@ -255,6 +265,7 @@ export function observeSource({api, download, extract, runId, attempt, signerRev
     'caller blob unreadable')
   const callerText = Buffer.from(caller.content, 'base64').toString('utf8')
   need(callerAgrees(callerText, calledRevision), 'caller blob and called revision disagree')
+  need(!callerPassesSecret(callerText), 'the caller passes or inherits a secret')
   const onMain = api(`${base}/compare/${run.head_sha}...main`)
   need(['ahead', 'identical'].includes(onMain?.status), 'dispatch commit is not on main')
   const name = receiptArtifactName(runId, attempt)

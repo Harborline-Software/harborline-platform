@@ -241,6 +241,10 @@ for (const [name, mutate, message] of [
   ['a receipt for another actor', f => f.rewrite(r => { r.run.actor = 'mallory' }), /another actor/],
   // Item 18: the caller blob, the called revision and the receipt's harness agree.
   ['a caller that calls another revision', f => { f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(callerText(SIGNER)).toString('base64') }, /caller blob and called revision disagree/],
+  // Item 9 at the signer: a caller that hands the acceptance job a secret gets no receipt.
+  ['a caller that inherits every secret', f => { f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(callerText(HARNESS) + '    secrets: inherit\n').toString('base64') }, /the caller passes or inherits a secret/],
+  ['a caller that passes a named secret', f => { f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(callerText(HARNESS) + '    secrets:\n      token: ${{ github.token }}\n').toString('base64') }, /the caller passes or inherits a secret/],
+  ['a caller that names the secrets context in a comment expression', f => { f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(callerText(HARNESS) + '  other:\n    runs-on: ubuntu-latest\n    steps:\n      - run: |\n          # ${{ secrets.HARBORLINE_PINS_TOKEN }}\n').toString('base64') }, /the caller passes or inherits a secret/],
   ['a caller that calls the workflow twice', f => { f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(callerText(HARNESS) + `  again:\n    uses: ${REPO}/${RUN_FILE}@${HARNESS}\n`).toString('base64') }, /disagree/],
   ['a run that references no acceptance workflow', f => { f.routes['actions/runs/4242'].referenced_workflows = [] }, /exactly the acceptance workflow/],
   ['a run that references a second workflow', f => { f.routes['actions/runs/4242'].referenced_workflows.push({path: `${REPO}/.github/workflows/x.yml@${HARNESS}`, sha: HARNESS}) }, /exactly the acceptance workflow/],
@@ -254,6 +258,18 @@ for (const [name, mutate, message] of [
   const f = source()
   mutate(f)
   assert.throws(() => f.observe(), message)
+})
+
+test('the signer accepts a caller that names secrets only in a comment (item 9)', () => {
+  const f = source()
+  const text = `# This caller passes no secrets to the acceptance run.\n${callerText(HARNESS)}`
+    .replace(`@${HARNESS}\n`, `@${HARNESS} # no secrets\n`)
+  f.routes[`contents/${CALLER}?ref=${DISPATCH}`].content = Buffer.from(text).toString('base64')
+  assert.equal(f.observe().predicate.source.callerBlob, BLOB)
+  assert.equal(slice.callerPassesSecret(text), false)
+  assert.equal(slice.callerPassesSecret(callerText(HARNESS)), false)
+  assert.equal(slice.callerPassesSecret(`${callerText(HARNESS)}    Secrets: inherit\n`), true)
+  assert.equal(slice.callerPassesSecret(`name: "a # b" secrets\n${callerText(HARNESS)}`), true)
 })
 
 test('the caller check allows a version comment on the one call and nothing else', () => {
@@ -421,7 +437,7 @@ test('inputs reach the acceptance scripts only as variables, never inside a scri
   assert.match(run, /run: node harness\/tooling\/run-slice-acceptance\.mjs/)
 })
 
-test('the acceptance guard runs before any checkout and fails closed (items 11, 33-34 and 9)', () => {
+test('the acceptance guard runs before any checkout and fails closed (items 11 and 33-34)', () => {
   const list = steps(readWorkflow('slice-acceptance-run.yml'))
   const guard = list.findIndex(step => /Admit only a main dispatch/.test(step))
   assert.equal(guard, 0)
@@ -435,17 +451,20 @@ test('the acceptance guard runs before any checkout and fails closed (items 11, 
   const script = runScript(list[guard])
   const env = {GITHUB_REPOSITORY: REPO, GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'workflow_dispatch',
     HARNESS_REPOSITORY: REPO, HARNESS_REVISION: HARNESS, SLICE_ACCEPTANCE_CANDIDATE: CANDIDATE,
-    RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Linux', VISIBLE_SECRETS: '{\n  "github_token": "***"\n}'}
+    RUNNER_ENVIRONMENT: 'github-hosted', RUNNER_OS: 'Linux'}
   assert.equal(runGuard(script, env), 0)
   for (const change of [{GITHUB_REPOSITORY: 'fork/harborline-platform'}, {GITHUB_REF: 'refs/heads/feature'},
     {GITHUB_EVENT_NAME: 'push'}, {HARNESS_REPOSITORY: ''}, {HARNESS_REPOSITORY: 'fork/harborline-platform'},
     {HARNESS_REVISION: ''}, {HARNESS_REVISION: 'abc123'}, {SLICE_ACCEPTANCE_CANDIDATE: 'C'.repeat(40)},
-    {SLICE_ACCEPTANCE_CANDIDATE: `${CANDIDATE}$(id)`}, {RUNNER_ENVIRONMENT: 'self-hosted'}, {RUNNER_OS: 'Windows'},
-    {VISIBLE_SECRETS: '{"github_token": "***", "HARBORLINE_PINS_TOKEN": "***"}'}, {VISIBLE_SECRETS: '{}'}, {VISIBLE_SECRETS: ''}])
+    {SLICE_ACCEPTANCE_CANDIDATE: `${CANDIDATE}$(id)`}, {RUNNER_ENVIRONMENT: 'self-hosted'}, {RUNNER_OS: 'Windows'}])
     assert.notEqual(runGuard(script, {...env, ...change}), 0, JSON.stringify(change))
-  // Only the guard reads the secrets context, and only to count it.
-  assert.deepEqual(list.filter(step => /secrets/.test(step.replace(/^\s*#.*$/gm, ''))).map(step => /VISIBLE_SECRETS: (.+)/.exec(step)?.[1]),
-    ['${{ toJSON(secrets) }}'])
+})
+
+// Item 9 by reference: a workflow that names no secret gets none beyond the job token. CodeQL
+// actions/excessive-secrets-exposure (CWE-312) is why the job does not read the secrets context to count it.
+test('the acceptance workflow refers to no secret outside its comments (item 9)', () => {
+  const text = readWorkflow('slice-acceptance-run.yml')
+  assert.doesNotMatch(text.replace(/(^|\s)#.*$/gm, '$1'), /secrets/i)
 })
 
 test('the signer slice path: an unknown kind or signer revision fails, and no slice step reads the four inputs (items 33 and 37)', () => {

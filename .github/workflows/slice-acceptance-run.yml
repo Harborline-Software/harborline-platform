@@ -25,15 +25,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Items 11, 33-34 and 9: fail closed before any checkout. Inputs and contexts arrive as data in variables only.
-      - name: Admit only a main dispatch, a full harness revision and no secret
+      # Items 11 and 33-34: fail closed before any checkout. Inputs and contexts arrive as data in variables only.
+      # Item 9: no step refers to the secrets context, so GitHub passes this job no secret beyond the job token.
+      # The runner refuses a secret-named variable, and the signer refuses a caller that passes or inherits a secret.
+      - name: Admit only a main dispatch, a full harness revision and a GitHub-hosted Linux runner
         env:
           HARNESS_REPOSITORY: ${{ job.workflow_repository }}
           HARNESS_REVISION: ${{ job.workflow_sha }}
           SLICE_ACCEPTANCE_CANDIDATE: ${{ inputs.candidate }}
-          # A caller that passes or inherits any secret fails here: the job token must be the only name. This step
-          # runs nothing but bash and the runner's jq, and no later step reads the secrets context.
-          VISIBLE_SECRETS: ${{ toJSON(secrets) }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REPOSITORY" == Harborline-Software/harborline-platform ]]
@@ -43,7 +42,6 @@ jobs:
           [[ "$HARNESS_REVISION" =~ ^[0-9a-f]{40}$ ]]
           [[ "$SLICE_ACCEPTANCE_CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
           [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$RUNNER_OS" == Linux ]]
-          jq -e 'keys | map(ascii_downcase) == ["github_token"]' <<<"$VISIBLE_SECRETS" >/dev/null
       - name: Check out the harness at the acceptance workflow's own revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
