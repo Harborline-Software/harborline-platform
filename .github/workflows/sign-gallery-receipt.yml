@@ -49,6 +49,11 @@ on:
         type: string
         required: false
         default: ''
+      receipt-kind:
+        description: gallery (the default) or slice-acceptance; any other value fails the job
+        type: string
+        required: false
+        default: gallery
     outputs:
       artifact-id:
         description: Verified gallery evidence artifact from this producer attempt
@@ -70,19 +75,36 @@ jobs:
     outputs:
       artifact-id: ${{ steps.evidence.outputs.artifact-id }}
     steps:
+      # Slice acceptance only (T-1358 items 33 and 37): fail closed on an unknown kind or a missing or malformed signer
+      # revision, before the checkout below could fall back to another ref.
+      - name: Admit only a known receipt kind at a full signer revision
+        if: inputs.receipt-kind != 'gallery'
+        env:
+          RECEIPT_KIND: ${{ inputs.receipt-kind }}
+          SIGNER_REPOSITORY: ${{ job.workflow_repository }}
+          SIGNER_SHA: ${{ job.workflow_sha }}
+        run: |
+          [[ "$RECEIPT_KIND" == slice-acceptance ]]
+          [[ "$SIGNER_REPOSITORY" == Harborline-Software/harborline-platform ]]
+          [[ "$SIGNER_SHA" =~ ^[0-9a-f]{40}$ ]]
+      # The signer's helpers come from its own revision, not the calling run's (T-1358 item 16). For the gallery and
+      # release calls, a local reference from this repository's workflow_run, these name the same commit as github.sha.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.sha }}
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 24
       - name: Fetch candidate only as Git data
+        if: inputs.receipt-kind == 'gallery'
         env:
           QUEUE_HEAD: ${{ github.event.workflow_run.head_sha }}
         run: git fetch --no-tags origin "$QUEUE_HEAD"
       - id: plan
+        if: inputs.receipt-kind == 'gallery'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_POLICY_ENVELOPE: ${{ inputs.policy-envelope }}
@@ -196,5 +218,45 @@ jobs:
         with:
           name: release-gate-receipt-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-evidence
+          if-no-files-found: error
+          retention-days: 90
+      # Slice acceptance only. Re-reads the source run, attempt, acceptance job and receipt artifact from GitHub, and
+      # reads none of this workflow's inputs; it never runs candidate code (T-1358 items 18, 22, 35, 36 and 37).
+      - id: slice-source
+        if: inputs.receipt-kind == 'slice-acceptance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SIGNER_REPOSITORY: ${{ job.workflow_repository }}
+          SIGNER_SHA: ${{ job.workflow_sha }}
+        run: node tooling/gates/slice-acceptance-receipt.mjs observe slice-receipt
+      - id: slice-attest
+        if: inputs.receipt-kind == 'slice-acceptance'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-name: slice-acceptance-receipt
+          subject-digest: ${{ steps.slice-source.outputs.digest }}
+          predicate-type: https://harborline.software/attestations/slice-acceptance/v1
+          predicate-path: slice-receipt/predicate.json
+      - name: Keep the slice acceptance bundle beside the receipt
+        if: inputs.receipt-kind == 'slice-acceptance'
+        env:
+          BUNDLE: ${{ steps.slice-attest.outputs.bundle-path }}
+        run: cp "$BUNDLE" slice-receipt/receipt.sigstore.json
+      - name: Verify the slice acceptance statement under its own contract
+        if: inputs.receipt-kind == 'slice-acceptance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SIGNER_REPOSITORY: ${{ job.workflow_repository }}
+          SIGNER_SHA: ${{ job.workflow_sha }}
+        run: node tooling/gates/slice-acceptance-receipt.mjs verify slice-receipt
+      - if: inputs.receipt-kind == 'slice-acceptance'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: slice-acceptance-attestation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: slice-receipt
           if-no-files-found: error
           retention-days: 90

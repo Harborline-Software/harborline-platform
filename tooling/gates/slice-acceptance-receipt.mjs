@@ -394,7 +394,7 @@ export function main(argv, {env = process.env, root = process.cwd(), readApi = a
       writeFileSync(resolve(out, path), bytes)
     }
     writeFileSync(resolve(out, 'predicate.json'), `${JSON.stringify(predicate, null, 2)}\n`)
-    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `digest=${sha256(receiptBytes)}\n`)
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `digest=sha256:${sha256(receiptBytes)}\n`)
     return predicate
   }
   const receiptPath = resolve(out, RECEIPT_FILE)
