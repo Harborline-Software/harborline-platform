@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync, mkdirSync, writeFileSync, rmSync} from 'node:fs'
+import {mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join, dirname, resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
@@ -26,12 +26,20 @@ function run(t, files, assets = {}) {
     'catalog/modules/hlp.blocks.workflow-interpreter.json': authority('hlp.blocks.workflow-interpreter', 'dotnet', 'Harborline.Blocks.Workflow.Interpreter', 'FixtureWorkflow.csproj'),
     ...files,
   }
+  const props = files['Directory.Build.props'] ?? '<Project></Project>'
+  files['Directory.Build.props'] = props.replace('<Project>', '<Project><PropertyGroup><MSBuildProjectExtensionsPath>$(MSBuildThisFileDirectory)obj/$(MSBuildProjectName)/</MSBuildProjectExtensionsPath></PropertyGroup>')
   for (const [name, text] of Object.entries(files)) put(name, text)
   if (files['Engine.csproj']) put('catalog/modules/hlp.foundation.forms-engine.json', JSON.stringify({moduleId: 'hlp.foundation.forms-engine', module: {projections: {dotnet: {artifact: {type: 'nuget', id: 'Harborline.Foundation.Forms.Engine', manifest: 'Engine.csproj'}}}}}))
-  for (const [name, targets] of Object.entries(assets)) {
+  for (const name of Object.keys(files).filter(name => name.endsWith('.csproj'))) {
+    if ((t.name === 'a missing empty dependency graph is unexamined' || t.name === 'missing package graph is unexamined and cannot pass') && name === 'Engine.csproj') continue
     const file = join(root, name)
-    const {__logs: logs = [], ...entries} = targets
-    put(join(dirname(name), 'obj/project.assets.json'), JSON.stringify({version: 3, logs, targets: {'net11.0': entries}, project: {restore: {projectPath: file}, frameworks: {'net11.0': {dependencies: {}}}}}))
+    const graphFile = join(root, 'fixture-graph.json')
+    const graph = spawnSync('dotnet', ['msbuild', file, '-nologo', '-t:GenerateRestoreGraphFile', '-p:Configuration=Release', `-p:RestoreGraphOutputPath=${graphFile}`, '-v:quiet'], {cwd: root, encoding: 'utf8'})
+    const spec = graph.status === 0 ? JSON.parse(readFileSync(graphFile, 'utf8')).projects[file]?.frameworks?.['net11.0'] : null
+    const {__logs: logs = [], __dependencies, __centralPackageVersions, ...entries} = assets[name] ?? {}
+    const framework = {...(spec ?? {dependencies: {}}), ...(__dependencies ? {dependencies: __dependencies} : {}), ...(__centralPackageVersions ? {centralPackageVersions: __centralPackageVersions} : {})}
+    const projectName = name.split('/').pop().replace(/\.csproj$/, '')
+    put(`obj/${projectName}/project.assets.json`, JSON.stringify({version: 3, logs, targets: {'net11.0': entries}, project: {restore: {projectPath: file}, frameworks: {'net11.0': framework}}}))
   }
   const r = spawnSync(process.execPath, [checker, '--root', root], {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024})
   if (process.env.T1249_RECEIPT_DIR) {
@@ -117,4 +125,33 @@ test('catalogue-backed Rules and Workflow engines are checked without treating a
   assert.ok(entry(r.output, 'Workflow.csproj', 'engine')?.production)
   assert.ok(r.output.violations.some(v => v.root === 'Rules.csproj' && v.dependency === 'Example.Endpoints'))
   assert.equal(r.output.roots.some(x => x.path === 'NotEngine.csproj'), false)
+})
+
+test('Release-only engine project references are checked', t => {
+  const r = run(t, {'Engine.csproj': project(`<ProjectReference Include="Endpoint.csproj" Condition="'$(Configuration)' == 'Release'" />`, '<PackageId>Harborline.Foundation.Forms.Engine</PackageId>'), 'Endpoint.csproj': endpoint})
+  assert.ok(r.output.violations.some(v => JSON.stringify(v.path) === JSON.stringify(['Engine.csproj', 'Endpoint.csproj'])))
+})
+
+test('a missing empty dependency graph is unexamined', t => {
+  const r = run(t, {'Engine.csproj': engine, 'gallery/Gallery.csproj': browser(''), 'Adapter.csproj': adapter('')})
+  assert.equal(r.status, 1)
+  assert.ok(r.output.unexamined.some(x => x.root === 'Engine.csproj' && x.reasons.some(s => s.includes('project.assets.json is missing'))))
+})
+
+test('a newer assets file with a stale requested package version is unexamined', t => {
+  const r = run(t, {'Engine.csproj': project('<PackageReference Include="Example.Middle" Version="2.0.0" />', '<PackageId>Harborline.Foundation.Forms.Engine</PackageId>'), 'gallery/Gallery.csproj': browser(''), 'Adapter.csproj': adapter('')}, {'Engine.csproj': {'Example.Middle/1.0.0': {type: 'package'}, __dependencies: {'Example.Middle': {target: 'Package', version: '[1.0.0, )'}}}})
+  assert.equal(r.status, 1)
+  assert.ok(r.output.unexamined.some(x => x.root === 'Engine.csproj'))
+})
+
+
+test('central NuGet ranges accept matching restore specifications', t => {
+  const r = run(t, {'Directory.Packages.props': '<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageVersion Include="Example.Middle" Version="[1.0.0, 3.0.0)" /></ItemGroup></Project>', 'Engine.csproj': project('<PackageReference Include="Example.Middle" />', '<PackageId>Harborline.Foundation.Forms.Engine</PackageId>'), 'gallery/Gallery.csproj': browser(''), 'Adapter.csproj': adapter('')}, {'Engine.csproj': {'Example.Middle/2.0.0': {type: 'package'}}})
+  assert.equal(r.status, 0, JSON.stringify(r.output.unexamined))
+})
+
+test('changed central NuGet version makes a restored graph unexamined', t => {
+  const r = run(t, {'Directory.Packages.props': '<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageVersion Include="Example.Middle" Version="2.0.0" /></ItemGroup></Project>', 'Engine.csproj': project('<PackageReference Include="Example.Middle" />', '<PackageId>Harborline.Foundation.Forms.Engine</PackageId>'), 'gallery/Gallery.csproj': browser(''), 'Adapter.csproj': adapter('')}, {'Engine.csproj': {'Example.Middle/1.0.0': {type: 'package'}, __centralPackageVersions: {'Example.Middle': '1.0.0'}}})
+  assert.equal(r.status, 1)
+  assert.ok(r.output.unexamined.some(x => x.root === 'Engine.csproj' && x.reasons.some(s => s.includes('centralPackageVersions'))))
 })

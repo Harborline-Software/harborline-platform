@@ -6,7 +6,8 @@
 // restored project.assets.json, per target framework. Missing, stale, mismatched or incomplete
 // assets are unexamined, never a pass. No restore or build is performed by this checker.
 import {spawnSync} from 'node:child_process'
-import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs'
+import {existsSync, readdirSync, readFileSync, mkdtempSync, rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import {resolve, relative, join, isAbsolute} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -27,7 +28,7 @@ function files(dir, extension) {
 function evaluate(file, tfm) {
   const key = `${file}|${tfm ?? ''}`
   if (evaluations.has(key)) return evaluations.get(key)
-  const cmd = ['msbuild', file, '-nologo', '-getProperty:PackageId,TargetFramework,TargetFrameworks,UsingMicrosoftNETSdkWebAssembly,IsTestProject,OutputType,ProjectAssetsFile,MSBuildAllProjects', '-getItem:ProjectReference,PackageReference']
+  const cmd = ['msbuild', file, '-nologo', '-getProperty:PackageId,TargetFramework,TargetFrameworks,UsingMicrosoftNETSdkWebAssembly,IsTestProject,OutputType,ProjectAssetsFile,MSBuildAllProjects', '-getItem:ProjectReference,PackageReference', '-p:Configuration=Release']
   if (tfm) cmd.push(`-p:TargetFramework=${tfm}`)
   const run = spawnSync('dotnet', cmd, {cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024})
   if (run.status !== 0) throw new Error(`MSBuild evaluation failed for ${label(file)}: ${(run.stderr || run.stdout).trim().slice(0, 500)}`)
@@ -75,26 +76,39 @@ if (!adapterFound) unexamined.push({root: 'Harborline.UIAdapters.Blazor', kind: 
 const packageId = key => key.slice(0, key.lastIndexOf('/'))
 for (const r of roots) {
   const name = label(r.file), reasons = new Set(), seen = new Set(), reported = new Set()
+  let graph
+  const temp = mkdtempSync(join(tmpdir(), 't1249-restore-graph-'))
+  try {
+    const output = join(temp, 'graph.json')
+    const run = spawnSync('dotnet', ['msbuild', r.file, '-nologo', '-t:GenerateRestoreGraphFile', '-p:Configuration=Release', `-p:RestoreGraphOutputPath=${output}`, '-v:quiet'], {cwd: root, encoding: 'utf8'})
+    if (run.status !== 0) throw new Error(`restore graph generation failed: ${(run.stderr || run.stdout).trim().slice(0, 500)}`)
+    graph = JSON.parse(readFileSync(output, 'utf8')).projects
+  } catch (error) { reasons.add(error.message) } finally { rmSync(temp, {recursive: true, force: true}) }
+  const normalizeSpecs = (items, versionField) => Object.fromEntries(Object.entries(items ?? {}).map(([id, value]) => [id.toLowerCase(), String(versionField ? value?.version ?? '' : value).replace(/\s+/g, '').toLowerCase()]).sort(([a], [b]) => a.localeCompare(b)))
   function violation(dependency, path) {
     const key = JSON.stringify(path)
     if (!reported.has(key)) { reported.add(key); violations.push({root: name, kind: r.kind, production: r.production, dependency, path}) }
   }
   function packages(file, result, path) {
     const direct = (result.Items.PackageReference ?? []).map(x => x.Identity)
-    if (!direct.length) return
     for (const id of direct) if (endpoint(id)) violation(id, [...path, id])
     const fileName = result.Properties.ProjectAssetsFile
     let assets
     try {
       if (!fileName || !existsSync(fileName)) throw new Error('resolved project.assets.json is missing')
-      const time = statSync(fileName).mtimeMs
-      const inputs = [file, ...(result.Properties.MSBuildAllProjects || '').split(';').filter(Boolean)]
-      if (inputs.some(p => existsSync(p) && statSync(p).mtimeMs > time)) throw new Error('resolved project.assets.json predates an evaluated input')
       assets = JSON.parse(readFileSync(fileName, 'utf8'))
       if ((assets.logs ?? []).some(x => String(x.level).toLowerCase() === 'error')) throw new Error('assets contain restore errors')
       if (resolve(assets.project?.restore?.projectPath ?? '') !== file) throw new Error('assets project path does not match evaluated project')
     } catch (error) { reasons.add(`${label(file)}: ${error.message}`); return }
     const tfm = result.Properties.TargetFramework
+    const wanted = graph?.[file]?.frameworks?.[tfm]
+    const restored = assets.project?.frameworks?.[tfm]
+    if (!wanted || !restored) reasons.add(`${label(file)}: restore graph specification missing for ${tfm}`)
+    for (const [key, versionField] of [['dependencies', true], ['centralPackageVersions', false]]) {
+      if (wanted && restored && JSON.stringify(normalizeSpecs(wanted[key], versionField)) !== JSON.stringify(normalizeSpecs(restored[key], versionField))) {
+        reasons.add(`${label(file)}: restored ${key} do not match evaluated restore graph for ${tfm}`)
+      }
+    }
     const targets = Object.entries(assets.targets ?? {}).filter(([key]) => key.toLowerCase() === tfm.toLowerCase() || key.toLowerCase().startsWith(`${tfm.toLowerCase()}/`))
     if (!targets.length) { reasons.add(`${label(file)}: assets missing target ${tfm}`); return }
     for (const [targetName, entries] of targets) {
