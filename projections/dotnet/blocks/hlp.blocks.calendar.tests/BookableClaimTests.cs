@@ -430,6 +430,7 @@ public sealed class BookableClaimTests
         Assert.Equal("events", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, null!, requester, allocations, actor)).ParamName);
         Assert.Equal("requester", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, null!, allocations, actor)).ParamName);
         Assert.Equal("allocations", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, requester, null!, actor)).ParamName);
+        Assert.Equal("actor", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, requester, allocations, null!)).ParamName);
 
         var claims = new BookableClaimService(runtime, store, requester, allocations, actor);
         await Assert.ThrowsAsync<ArgumentNullException>(() => claims.Claim(Acme, null!, All, Utc(10), Utc(11)));
