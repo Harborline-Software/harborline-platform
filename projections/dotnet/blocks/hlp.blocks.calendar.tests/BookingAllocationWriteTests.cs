@@ -251,6 +251,44 @@ public sealed class BookingAllocationWriteTests
         Assert.False(retry.Replayed);
     }
 
+    [Fact]
+    public async Task T1334_Records_gate_and_audit_use_authenticated_principal_not_party()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var context = new AuthenticatedRequester();
+        var claims = pipeline.Claims(await RuntimeAsync(events), events, context);
+
+        var outcome = await claims.Claim(Acme, Write("authenticated-actor"), Induction, All, Utc(10), Utc(11));
+
+        Assert.True(outcome.Claimed);
+        Assert.Equal("oidc:alice", Assert.Single(pipeline.Asked).Principal);
+        Assert.Equal("oidc:alice", Assert.Single(await events.OccupancyEvidenceAsync(Acme)).Audit.ActorId);
+    }
+
+    [Fact]
+    public async Task T1334_Cross_tenant_claim_refuses_before_reading_or_writing()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new AuthenticatedRequester());
+
+        var outcome = await claims.Claim(Globex, Write("cross-tenant", Globex), Induction, All, Utc(10), Utc(11));
+
+        Assert.Equal("booking.claim.tenant_mismatch", outcome.Refusal);
+        Assert.Empty(pipeline.Asked);
+        Assert.Empty(await events.ListAsync(Globex));
+        Assert.Empty(await RowsAsync(pipeline.Reopen(), Globex));
+    }
+
+    private sealed class AuthenticatedRequester : IPartyContext, IAuthenticatedActorContext
+    {
+        public string UserId => "oidc:alice";
+        public IReadOnlyList<string> Roles => [];
+        public Harborline.Foundation.MultiTenancy.TenantMetadata Tenant => new() { Id = Acme, Name = "acme" };
+        public ValueTask<Guid> GetCurrentPartyIdAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Actor);
+    }
+
     // The question Records puts to the host gate (RecordCreationAuthorization): the create act on the sealed Allocation type,
     // in the claim's tenant, for the principal BookingAllocationWrite names, which today is the requester's Party id.
     [Fact]
@@ -260,7 +298,7 @@ public sealed class BookingAllocationWriteTests
     {
         var events = new InMemoryCalendarEventStore();
         var pipeline = AllocationPipeline.Create();
-        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new FixedRequester(Actor));
+        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new FixedRequester(Actor), tenant: Globex);
 
         var outcome = await claims.Claim(Globex, Write("claim-asked", Globex), Induction, All, Utc(10), Utc(11));
 
@@ -328,7 +366,7 @@ public sealed class BookingAllocationWriteTests
         var events = new InMemoryCalendarEventStore();
         var pipeline = AllocationPipeline.Create();
         var tenantId = new TenantId(tenant);
-        var claims = pipeline.Claims(await RuntimeAsync(events, tenantId), events, new FixedRequester(Actor));
+        var claims = pipeline.Claims(await RuntimeAsync(events, tenantId), events, new FixedRequester(Actor), tenant: tenantId);
 
         var outcome = await claims.Claim(tenantId, Write(operationId, tenantId), Induction, All, Utc(10), Utc(11));
 
@@ -440,7 +478,7 @@ public sealed class BookingAllocationWriteTests
         var losing = pipeline.Claims(delayed, events, new FixedRequester(Actor))
             .Claim(Acme, Write("actor-scope"), Induction, All, Utc(10), Utc(11));
         await delayed.Arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        var winner = await pipeline.Claims(runtime, events, new FixedRequester(Guid.NewGuid()))
+        var winner = await pipeline.Claims(runtime, events, new FixedRequester(Guid.NewGuid()), principal: "oidc:other")
             .Claim(Acme, Write("actor-scope"), Induction, All, Utc(10), Utc(11));
         Assert.True(winner.Claimed);
         delayed.Release.TrySetResult();
@@ -476,7 +514,7 @@ public sealed class BookingAllocationWriteTests
     {
         var events = new InMemoryCalendarEventStore();
         var pipeline = AllocationPipeline.Create();
-        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new FixedRequester(Actor));
+        var claims = pipeline.Claims(await RuntimeAsync(events, Globex), events, new FixedRequester(Actor), tenant: Globex);
 
         var outcome = await claims.Claim(Globex, Write("claim-globex", Globex), Induction, All, Utc(10), Utc(11));
 
@@ -702,6 +740,13 @@ internal sealed class ObservedOccupancy(ICalendarOccupancyCommit inner) : ICalen
 /// and registry, the published sealed Allocation type, enforcing access and a file journal a test can reopen. Only the
 /// access decision and the (empty) value-domain answers are fixtures.
 /// </summary>
+internal sealed class FixtureActor(TenantId tenant, string principal = "7a6f3c2e-0000-4000-8000-000000000007") : IAuthenticatedActorContext
+{
+    public string UserId => principal;
+    public IReadOnlyList<string> Roles => [];
+    public Harborline.Foundation.MultiTenancy.TenantMetadata Tenant => new() { Id = tenant, Name = tenant.Value };
+}
+
 internal sealed class AllocationPipeline
 {
     /// <summary>The role the sealed Allocation type's creation gate names in these tests.</summary>
@@ -735,9 +780,10 @@ internal sealed class AllocationPipeline
         => Create().Claims(runtime, events, requester);
 
     public BookableClaimService Claims(
-        IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester, ICalendarOccupancyCommit? occupancy = null)
+        IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester, ICalendarOccupancyCommit? occupancy = null, TenantId? tenant = null, string? principal = null)
         => new(runtime, events, requester,
-            new BookingAllocationWrite(Records, occupancy ?? events as ICalendarOccupancyCommit ?? NoOccupancy.Instance));
+            new BookingAllocationWrite(Records, occupancy ?? events as ICalendarOccupancyCommit ?? NoOccupancy.Instance),
+            requester as IAuthenticatedActorContext ?? new FixtureActor(tenant ?? new TenantId("acme"), principal ?? "7a6f3c2e-0000-4000-8000-000000000007"));
 
     public static AllocationPipeline Create(bool allow = true)
     {

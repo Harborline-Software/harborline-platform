@@ -45,6 +45,7 @@ public sealed class BookingInterpreterTests
         services.AddSingleton<IAvailabilityRuntime>(runtime);
         services.AddSingleton<ICalendarEventStore>(events);
         services.AddScoped<IPartyContext>(_ => new FixedRequester(Guid.NewGuid()));
+        services.AddScoped<IAuthenticatedActorContext>(_ => new FixtureActor(Tenant));
         services.AddSingleton(AllocationPipeline.Create().Records);
         services.AddBlocksCalendar();
         using var provider = services.BuildServiceProvider();
@@ -93,7 +94,7 @@ public sealed class BookingInterpreterTests
         var definitions = Store();
         var runtime = new Probe();
         var events = new InMemoryCalendarEventStore();
-        var interpreter = new BookingInterpreter(definitions, AllocationPipeline.Service(runtime, events, new FixedRequester(Guid.NewGuid())));
+        var interpreter = new BookingInterpreter(definitions, AllocationPipeline.Create().Claims(runtime, events, new FixedRequester(Guid.NewGuid()), tenant: Tenant));
         await Assert.ThrowsAsync<ArgumentNullException>(() => interpreter.Claim(Tenant, "claim-null", "class", "learner.7", null!, Start, End));
         var suppliers = new Dictionary<string, ParticipantRef> { ["room"] = Room, ["instructor"] = Instructor };
         await definitions.SaveDraftAsync(Fixtures.Document(DefinitionKind.Bookables, Fixtures.Bookable(), "class"), 0, "draft");
@@ -129,7 +130,7 @@ public sealed class BookingInterpreterTests
         var pipeline = AllocationPipeline.Create();
         var events = new InMemoryCalendarEventStore();
         var interpreter = new BookingInterpreter(definitions,
-            pipeline.Claims(new Probe(), events, new FixedRequester(Guid.Parse("7a6f3c2e-0000-4000-8000-000000000007"))));
+            pipeline.Claims(new Probe(), events, new FixedRequester(Guid.Parse("7a6f3c2e-0000-4000-8000-000000000007")), tenant: Tenant));
         var suppliers = new Dictionary<string, ParticipantRef> { ["room"] = Room, ["instructor"] = Instructor };
 
         var underV1 = await interpreter.Claim(Tenant, "claim-v1", "class", "learner.7", suppliers, Start, End);
