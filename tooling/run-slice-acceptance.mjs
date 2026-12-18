@@ -93,10 +93,12 @@ export function landingCommit(harnessRoot, revision) {
   return added[0]
 }
 
-export function checkCandidate({root, candidate, landing, harnessRevision, slices, main = 'refs/remotes/origin/main'}) {
+export function checkCandidate({root, candidate, landing, harnessRevision, dispatch, slices, main = 'refs/remotes/origin/main'}) {
   need(git(root, 'rev-parse', 'HEAD') === candidate, 'candidate checkout differs from the candidate')
   need(spawnSync('git', ['rev-parse', '--verify', '--quiet', main], {cwd: root, stdio: 'ignore'}).status === 0, 'no main history to check against')
   need(isAncestor(root, candidate, main), 'the candidate is not on main')
+  // The signer refuses the same at signing. Checking it here stops the run before any candidate code runs.
+  need(OBJECT_ID.test(dispatch ?? '') && isAncestor(root, candidate, dispatch), 'the candidate is not an ancestor of the dispatch commit')
   need(isAncestor(root, harnessRevision, main), 'the harness revision is not on main')
   need(isAncestor(root, landing, candidate), 'the candidate does not contain the commit that landed slice acceptance')
   const tree = git(root, 'rev-parse', `${candidate}^{tree}`)
@@ -134,13 +136,14 @@ const attribute = (text, name) => new RegExp(`\\b${name}="([^"]*)"`).exec(text)?
 const unescape = value => value?.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 
 // Every statically versioned external central pin must already have its nuspec in the launch cache before the gate
-// (T-594; ADR-0086 decision 5). The pins are read as data from the candidate's Directory.Packages.props.
+// (T-594; ADR-0086 decision 5). The pins are read as data from the candidate's Directory.Packages.props. NuGet's
+// global packages folder lowercases the id folder, the version folder and the nuspec file name.
 export function licencePreflight({root, nugetPackages, home}) {
   const props = readFileSync(resolve(root, 'Directory.Packages.props'), 'utf8')
   const pins = (props.match(/<PackageVersion\b[^>]*\/>/g) ?? []).map(line => ({id: attribute(line, 'Include'), version: attribute(line, 'Version')}))
     .filter(pin => pin.id && pin.version && !pin.id.startsWith('Harborline.') && !pin.version.includes('$'))
   const missing = pins.filter(pin => ![nugetPackages, resolve(home, '.nuget', 'packages')]
-    .some(base => existsSync(resolve(base, pin.id.toLowerCase(), pin.version.toLowerCase(), `${pin.id}.nuspec`))))
+    .some(base => existsSync(resolve(base, pin.id.toLowerCase(), pin.version.toLowerCase(), `${pin.id.toLowerCase()}.nuspec`))))
     .map(pin => `${pin.id} ${pin.version}`)
   return {checked: pins.length, missing}
 }
@@ -279,7 +282,15 @@ function namedMutants({root, slice, index, out, launch, exec, tmpdir, toolsResto
   }
   let run = 0
   for (const {test, config, project, mutants} of byProject.values()) {
-    if (!toolsRestored.done) { exec(clearedCommand(launch, ['dotnet', 'tool', 'restore']), {cwd: root}); toolsRestored.done = true }
+    // exec reports a nonzero exit and does not throw, so a failed restore leaves these mutants NotRun with its reason.
+    if (!toolsRestored.done) {
+      const restored = exec(clearedCommand(launch, ['dotnet', 'tool', 'restore']), {cwd: root})
+      toolsRestored.done = restored.status === 0
+      if (!toolsRestored.done) {
+        for (const mutant of mutants) rows.get(mutant).reason = `dotnet tool restore exited ${restored.status ?? 'without a status'}`
+        continue
+      }
+    }
     const work = resolve(tmpdir, `stryker-${index}-${run += 1}`), output = resolve(work, 'output')
     mkdirSync(output, {recursive: true})
     const mutate = [...new Set(mutants.map(mutant => posix.relative(posix.dirname(project), parseMutantId(mutant).file)))]
@@ -344,7 +355,8 @@ export function runAcceptance({env, candidateRoot, harnessRoot, out, workspaces 
   refuseControlCheckouts(workspaces)
   const landing = landingCommit(harnessRoot, context.harness.revision)
   const {candidate, slices} = context.inputs
-  const subject = checkCandidate({root: candidateRoot, candidate, landing, harnessRevision: context.harness.revision, slices})
+  const subject = checkCandidate({root: candidateRoot, candidate, landing, harnessRevision: context.harness.revision,
+    dispatch: context.run.sha, slices})
   mkdirSync(out, {recursive: true})
   need(readdirSync(out).length === 0, 'receipt directory must start empty')
   const temp = env.RUNNER_TEMP
@@ -365,6 +377,8 @@ export function runAcceptance({env, candidateRoot, harnessRoot, out, workspaces 
   need(report?.subject?.testedTree === subject.tree, 'the gate tested another tree')
   need(report.status !== 'PASS', 'the gate reported a full PASS, so it did not honour the ledger switch')
   need(!(report.results ?? []).some(step => step.id === LEDGER_STEP), 'the gate ran the dependency-ledger step')
+  need(!(report.results ?? []).some(step => Object.hasOwn(step ?? {}, 'reusedFrom')),
+    'the gate reused a step from recorded evidence, so that step did not run in this job')
   mkdirSync(resolve(out, 'gate'), {recursive: true})
   writeFileSync(resolve(out, 'gate', 'phase4.json'), gateRun.stdout)
   const steps = (report.results ?? []).map(step => ({id: step.id, passed: step.passed === true}))
@@ -372,6 +386,10 @@ export function runAcceptance({env, candidateRoot, harnessRoot, out, workspaces 
     reason: `not run in the acceptance job: the gate ran with ${LEDGER_SWITCH}, and the ledger belongs to a main-side job`}]
   for (const step of (report.results ?? []).filter(step => step.passed !== true))
     notCovered.push({scope: 'gate-step', name: step.id, reason: `did not pass (exit ${step.exitCode ?? 'unknown'})`})
+  // The gate names the step it stopped at in stoppedAt and leaves it out of unreachedRequiredStepIds
+  // (phase4-step-runner.mjs interruptionDetails). A step there without a result gets its own row.
+  if (typeof report.stoppedAt === 'string' && report.stoppedAt !== LEDGER_STEP && !steps.some(step => step.id === report.stoppedAt))
+    notCovered.push({scope: 'gate-step', name: report.stoppedAt, reason: 'the gate stopped at this step and recorded no result'})
   for (const id of report.unreachedRequiredStepIds ?? []) if (id !== LEDGER_STEP && !steps.some(step => step.id === id))
     notCovered.push({scope: 'gate-step', name: id, reason: 'not reached'})
   for (const step of steps) notCovered.push({scope: 'gate-step-tests', name: step.id,

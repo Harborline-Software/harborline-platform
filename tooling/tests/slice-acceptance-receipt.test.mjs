@@ -118,6 +118,25 @@ for (const [name, mutate] of [
   assert.throws(() => slice.validateReceipt(receipt), /slice acceptance:/)
 })
 
+// Named evidence exists: each result file and mutation report a receipt names is one of its census files.
+for (const [name, mutate, message] of [
+  ['names a test result file it does not hold', r => { r.slices[0].tests[0].entries[0].file = 'results/0/dotnet-9/run.trx' }, /name a file the receipt does not hold/],
+  ['drops a named result file from its census', r => { r.files = r.files.filter(file => file.path !== 'results/0/vitest-1.xml') }, /name a file the receipt does not hold/],
+  ['names a mutation report it does not hold', r => { r.slices[0].mutants[0].report = 'mutation/9-9.json' }, /names a report the receipt does not hold/],
+  ['names no report for a mutant that ran', r => { r.slices[0].mutants[0].report = null }, /a mutant that ran must name its report/],
+]) test(`a receipt that ${name} is refused`, () => {
+  const receipt = goodReceipt()
+  mutate(receipt)
+  assert.throws(() => slice.validateReceipt(receipt), message)
+})
+
+test('a mutant that did not run may name no report', () => {
+  const receipt = goodReceipt()
+  receipt.slices[0].mutants[0] = {id: MUTANT, status: 'NotRun', killedBy: [], report: null}
+  receipt.notCovered.push({scope: 'mutant', slice: 'T-1/one', name: MUTANT, reason: 'dotnet tool restore exited 1'})
+  assert.equal(slice.validateReceipt(receipt), receipt)
+})
+
 // Item 12: inputs are checked for form, then used as data.
 const SLICES = [{id: 'T-1/one', merge: MERGE, base: BASE, tests: [DOTNET_TEST], mutants: [MUTANT]}]
 test('well-formed inputs are accepted unchanged', () => {

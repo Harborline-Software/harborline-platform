@@ -19,7 +19,8 @@ import {createPhase4ExecutionBoundary, preparePhase4AppshellFeed, mergePhase4Too
 
 const controllerRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // T-1358 (ADR-0221 decisions 1 and 2): hosted slice acceptance runs the dependency ledger in a main-side job, so its
-// runner passes this argument. Off by default: without it the gate runs and requires every step exactly as before.
+// runner passes this argument. It also makes every step run fresh: no step is reused from recorded evidence. Off by
+// default: without it the gate runs, reuses and requires every step exactly as before.
 export const WITHOUT_DEPENDENCY_LEDGER = '--without-dependency-ledger'
 export const gateStepIds = (argv = process.argv) => argv.includes(WITHOUT_DEPENDENCY_LEDGER)
   ? requiredStepIds.filter(id => id !== 'dependency-ledger') : requiredStepIds
@@ -395,7 +396,7 @@ async function launchGate(inputAttempt) {
           evidencePath: resolve(failureEvidenceDirectory, 'tooling-host-receipt.tap')}) : undefined})
 
       const runReusable = createReusableStepRunner({env: process.env, repositoryRoot: root,
-        testedTree, previousPass: executionBoundary ? null : previousPass, results, reports, run})
+        testedTree, previousPass: executionBoundary || withoutLedger ? null : previousPass, results, reports, run})
 
       executionBoundary?.prepareNuget()
       // The root has its own devDependency (typescript, the parser tooling/gates/render-digest.mjs

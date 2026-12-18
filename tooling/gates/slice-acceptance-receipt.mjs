@@ -146,6 +146,8 @@ export function validateReceipt(receipt) {
     && receipt.files.some(file => file?.path === gate.report), 'gate result malformed, claims the full gate, or tested another tree')
   need(gate.steps.every(step => keysAre(step, ['id', 'passed']) && typeof step.id === 'string' && typeof step.passed === 'boolean')
     && !gate.steps.some(step => step.id === LEDGER_STEP), 'the receipt cannot record a dependency-ledger result')
+  // Named evidence exists: a result file or mutation report a receipt names must be one of its census files.
+  const inCensus = path => safePath(path) && Array.isArray(receipt.files) && receipt.files.some(file => file?.path === path)
   const notCovered = receipt.notCovered
   need(Array.isArray(notCovered) && notCovered.every(row => keysAre(row, row.slice === undefined ? ['name', 'reason', 'scope']
     : ['name', 'reason', 'scope', 'slice']) && SCOPES.includes(row.scope) && typeof row.name === 'string'
@@ -168,7 +170,7 @@ export function validateReceipt(receipt) {
     for (const test of slice.tests) {
       need(keysAre(test, ['entries', 'id', 'status']) && Array.isArray(test.entries) && test.entries.every(entry =>
         keysAre(entry, ['file', 'name', 'outcome']) && typeof entry.name === 'string' && typeof entry.outcome === 'string'
-        && safePath(entry.file)), `${test.id}: entries malformed`)
+        && inCensus(entry.file)), `${test.id}: entries malformed or name a file the receipt does not hold`)
       need(test.status === testStatus(test.entries), `${test.id}: status does not follow from its result entries`)
       need(test.status === 'not-run' ? listed('test', test.id, slice.id) : !listed('test', test.id, slice.id),
         `${test.id}: not-covered listing differs from its status`)
@@ -176,9 +178,10 @@ export function validateReceipt(receipt) {
     need(Array.isArray(slice.mutants) && isDeepStrictEqual(slice.mutants.map(mutant => mutant.id), requested.mutants), `${slice.id}: mutants differ from the request`)
     for (const mutant of slice.mutants) {
       need(keysAre(mutant, ['id', 'killedBy', 'report', 'status']) && typeof mutant.status === 'string' && Array.isArray(mutant.killedBy)
-        && (mutant.report === null || safePath(mutant.report)), `${mutant.id}: mutant result malformed`)
+        && (mutant.report === null || inCensus(mutant.report)), `${mutant.id}: mutant result malformed or names a report the receipt does not hold`)
       need(mutant.status === 'Killed' || mutant.status === 'Timeout' || mutant.killedBy.length === 0, `${mutant.id}: only a killed mutant names killing tests`)
       const ran = RAN_MUTANT.includes(mutant.status)
+      need(!ran || mutant.report !== null, `${mutant.id}: a mutant that ran must name its report`)
       need(ran ? !listed('mutant', mutant.id, slice.id) : listed('mutant', mutant.id, slice.id), `${mutant.id}: not-covered listing differs from its status`)
     }
     const provenance = slice.provenance
