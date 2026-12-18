@@ -1,3 +1,5 @@
+import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
@@ -52,41 +54,43 @@ function ControlledExample({ scenarioId }: { scenarioId: ScenarioId }) {
 
   if (scenarioId === 'numeric-text-box.content') {
     return <div className="hl-gallery-feedback-grid">
-      <LabeledValue label="Awaiting third-party structural certification review"><NumericTextBox aria-label="Awaiting third-party structural certification review" decimals={0} value={1284905} /></LabeledValue>
-      <LabeledValue label="Ordnance Survey — Niño Ångström" note={'Bay 4 <grid C-7> & 8'}><NumericTextBox aria-label="Ordnance Survey — Niño Ångström" decimals={0} value={8} /></LabeledValue>
+      <LabeledValue label="Awaiting third-party structural certification review"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Awaiting third-party structural certification review" decimals={0} value={1284905} /></LabeledValue>
+      <LabeledValue label="Ordnance Survey — Niño Ångström" note={'Bay 4 <grid C-7> & 8'}><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Ordnance Survey — Niño Ångström" decimals={0} value={8} /></LabeledValue>
     </div>
   }
 
   if (scenarioId === 'numeric-text-box.error-state') {
-    return <LabeledValue label="Total amount"><NumericTextBox aria-label="Total amount" error value={125.5} /></LabeledValue>
+    return <LabeledValue label="Total amount"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Total amount" error value={125.5} /></LabeledValue>
   }
 
   if (scenarioId === 'numeric-text-box.formats') {
     return <div className="hl-gallery-feedback-grid">
-      <LabeledValue label="Plain"><NumericTextBox aria-label="Plain amount" locale="en-US" value={1234.5} /></LabeledValue>
-      <LabeledValue label="Currency, zero decimals"><NumericTextBox aria-label="Replacement cost" currency="USD" format="c0" locale="en-US" value={1234.5} /></LabeledValue>
-      <LabeledValue label="Percentage"><NumericTextBox aria-label="Completion" format="p2" locale="en-US" value={0.125} /></LabeledValue>
+      <LabeledValue label="Plain"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Plain amount" locale="en-US" value={1234.5} /></LabeledValue>
+      <LabeledValue label="Currency, zero decimals"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Replacement cost" currency="USD" format="c0" locale="en-US" value={1234.5} /></LabeledValue>
+      <LabeledValue label="Percentage"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Completion" format="p2" locale="en-US" value={0.125} /></LabeledValue>
     </div>
   }
 
   if (scenarioId === 'numeric-text-box.disabled-readonly') {
     return <div className="hl-gallery-feedback-grid">
-      <LabeledValue label="Disabled"><NumericTextBox aria-label="Disabled amount" disabled value={42} /></LabeledValue>
-      <LabeledValue label="Readonly"><NumericTextBox aria-label="Readonly amount" readOnly value={42} /></LabeledValue>
+      <LabeledValue label="Disabled"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Disabled amount" disabled value={42} /></LabeledValue>
+      <LabeledValue label="Readonly"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Readonly amount" readOnly value={42} /></LabeledValue>
     </div>
   }
 
   if (scenarioId === 'numeric-text-box.appearance-reflow') {
     return <div className="hl-gallery-feedback-stack" style={{ maxWidth: 320 }}>
-      <LabeledValue label="Small · flat"><NumericTextBox aria-label="Small amount" fillMode="flat" rounded="small" size="sm" value={12.5} /></LabeledValue>
-      <LabeledValue label="Medium · solid"><NumericTextBox aria-label="Medium amount" fillMode="solid" rounded="medium" size="md" value={12.5} /></LabeledValue>
-      <LabeledValue label="Large · outline"><NumericTextBox aria-label="Large amount" fillMode="outline" rounded="full" size="lg" value={12.5} /></LabeledValue>
+      <LabeledValue label="Small · flat"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Small amount" fillMode="flat" rounded="small" size="sm" value={12.5} /></LabeledValue>
+      <LabeledValue label="Medium · solid"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Medium amount" fillMode="solid" rounded="medium" size="md" value={12.5} /></LabeledValue>
+      <LabeledValue label="Large · outline"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Large amount" fillMode="outline" rounded="full" size="lg" value={12.5} /></LabeledValue>
     </div>
   }
 
   if (scenarioId === 'numeric-text-box.locale-pseudo') {
     return <LabeledValue label="⟦ Řëþļåçëmëñţ çøšţ ······ ⟧">
       <NumericTextBox
+        onFocus={() => action('NumericTextBox.onFocus')()}
+        onBlur={() => action('NumericTextBox.onBlur')()}
         aria-label="⟦ Řëþļåçëmëñţ çøšţ ······ ⟧"
         decrementLabel="⟦ Đëçřëåšë ṽåļûë ···· ⟧"
         incrementLabel="⟦ Îñçřëåšë ṽåļûë ···· ⟧"
@@ -98,15 +102,15 @@ function ControlledExample({ scenarioId }: { scenarioId: ScenarioId }) {
 
   if (scenarioId === 'numeric-text-box.locale-ar') {
     return <LabeledValue label="تكلفة الاستبدال" note="French formatting locale inside Arabic layout direction">
-      <NumericTextBox aria-label="تكلفة الاستبدال" currency="EUR" format="c2" locale="fr-FR" value={1234.5} />
+      <NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="تكلفة الاستبدال" currency="EUR" format="c2" locale="fr-FR" value={1234.5} />
     </LabeledValue>
   }
 
   if (scenarioId === 'numeric-text-box.defaults') {
     return <div className="hl-gallery-feedback-grid">
-      <LabeledValue label="Controlled value"><NumericTextBox aria-label="Controlled amount" id="controlled-amount" name="controlledAmount" required value={42} /></LabeledValue>
-      <LabeledValue label="Controlled null"><NumericTextBox aria-label="Nullable amount" placeholder="Amount" value={null} /></LabeledValue>
-      <LabeledValue label="Uncontrolled default"><NumericTextBox aria-label="Initial amount" defaultValue={99} /></LabeledValue>
+      <LabeledValue label="Controlled value"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Controlled amount" id="controlled-amount" name="controlledAmount" required value={42} /></LabeledValue>
+      <LabeledValue label="Controlled null"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Nullable amount" placeholder="Amount" value={null} /></LabeledValue>
+      <LabeledValue label="Uncontrolled default"><NumericTextBox onFocus={() => action('NumericTextBox.onFocus')()} onBlur={() => action('NumericTextBox.onBlur')()} aria-label="Initial amount" defaultValue={99} /></LabeledValue>
     </div>
   }
 
@@ -118,12 +122,14 @@ function ControlledExample({ scenarioId }: { scenarioId: ScenarioId }) {
       note={replacement ? 'Requests are logged without changing the controlled value.' : 'Focus to edit; press Enter or move focus to commit.'}
     >
       <NumericTextBox
+        onFocus={() => action('NumericTextBox.onFocus')()}
+        onBlur={() => action('NumericTextBox.onBlur')()}
         aria-label="Replacement cost"
         currency={stepping ? undefined : 'USD'}
         format={stepping ? undefined : 'c2'}
         max={stepping ? 10 : undefined}
         min={stepping ? 2 : 0}
-        onChange={requestValue}
+        onChange={withAction('NumericTextBox.onChange', requestValue)}
         step={stepping ? 2 : 1}
         value={value}
       />

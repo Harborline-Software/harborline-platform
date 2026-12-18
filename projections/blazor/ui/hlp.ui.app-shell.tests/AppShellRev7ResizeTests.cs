@@ -107,11 +107,14 @@ public sealed class AppShellRev7ResizeTests : BunitContext
     }
 
     [Fact]
-    public void The_stylesheet_hides_every_handle_at_phone_width()
+    public async Task No_resize_handle_is_reachable_at_phone_width()
     {
-        var css = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../../", "projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7.css")));
-        var phone = css[css.IndexOf("@media (max-width: 640px)", StringComparison.Ordinal)..];
-        Assert.Matches(@"\.hl-app-shell\[data-revision=""7""\] \.hl-app-shell__split \{\s*display: none;", phone);
+        var cut = Shell();
+        Assert.NotEmpty(cut.FindAll("[data-split]"));
+        await cut.Instance.SetFrameWidth(640, null);
+        Assert.Empty(cut.FindAll("[data-split]"));
+        await cut.Instance.SetFrameWidth(641, null);
+        Assert.NotEmpty(cut.FindAll("[data-split]"));
     }
 
     // The prototype fades only the bar's scrolling destinations (.v7-rmid), so the account at the bar's end stays clear; the rail's
@@ -120,9 +123,11 @@ public sealed class AppShellRev7ResizeTests : BunitContext
     public void The_phone_rail_is_a_bar_without_a_fade_over_the_whole_rail()
     {
         var css = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../../", "projections/blazor/ui/hlp.ui.app-shell/rev7/wwwroot/app-shell-rev7.css")));
-        var phone = css[css.IndexOf("@media (max-width: 640px)", StringComparison.Ordinal)..];
-        Assert.Matches(@"\.hl-app-shell__rail \{[^}]*flex-direction: row;", phone);
-        Assert.DoesNotContain("mask-image", phone, StringComparison.Ordinal);
+        var bar = System.Text.RegularExpressions.Regex.Match(css,
+            @"\.hl-app-shell\[data-revision=""7""\]\[data-frame=""phone""\](?:\[data-rail-mode\])? \.hl-app-shell__rail[^\{]*\{(?<rules>[^}]*)\}");
+        Assert.True(bar.Success);
+        Assert.Contains("flex-direction: row;", bar.Groups["rules"].Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("mask-image", bar.Groups["rules"].Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -147,6 +152,25 @@ public sealed class AppShellRev7ResizeTests : BunitContext
             ("bottom-panel", 250.0), ("bottom-panel", 120.0), ("bottom-panel", 520.0),
             ("rail", 336.0), ("rail", 360.0),
         }, resizes);
+    }
+
+    [Fact]
+    public void Structured_end_panel_resizes_and_resets_the_primary_width_not_the_capped_dock()
+    {
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        var panels = Enumerable.Range(1, 5).Select(id =>
+            new AppShellRev7EndPanelContent($"p{id}", $"Panel {id}", 100, Text($"Body {id}"))).ToArray();
+        var cut = Shell(p => p.Add(x => x.PanelWidth, 560).Add(x => x.OpenEndPanels, panels[..3]));
+        Split(cut, "end-panel").KeyDown(new KeyboardEventArgs { Key = "Enter" });
+        Split(cut, "end-panel").DoubleClick();
+        Assert.Equal(new[] { ("end-panel", 480.0), ("end-panel", 480.0) }, resizes);
+
+        cut.Render(p => p.Add(x => x.PanelWidth, 480).Add(x => x.OpenEndPanels, panels));
+        resizes.Clear();
+        Drag(cut, "end-panel", 50, 50, 40);
+        Split(cut, "end-panel").KeyDown(new KeyboardEventArgs { Key = "ArrowLeft" });
+        Assert.Equal(new[] { ("end-panel", 480.0), ("end-panel", 490.0), ("end-panel", 496.0) }, resizes);
+        Assert.Equal("480", Split(cut, "end-panel").GetAttribute("aria-valuenow"));
     }
 
     [Fact]

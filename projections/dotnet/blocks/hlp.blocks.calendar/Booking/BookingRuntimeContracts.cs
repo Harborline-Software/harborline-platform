@@ -6,9 +6,12 @@ namespace Harborline.Blocks.Calendar.Booking;
 /// <summary>
 /// An Allocation: a catalogue record, not a definition, because instances are tenant data
 /// (DES-0025 booking-ck-16, L499, L531). It never travels in a pack. Its state is workflow-governed.
+/// <see cref="BookableVersionId"/> pins the exact published Bookable revision the claim read (ADR-0196 decision 1): the
+/// Allocation resolves that revision, never the head.
 /// </summary>
 public sealed record BookingAllocation(
     string BookableId,
+    string BookableVersionId,
     string SubjectId,
     TimeInterval Window,
     string State,

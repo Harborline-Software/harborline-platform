@@ -131,8 +131,55 @@ export function cleanUpScratchOnSignal(cleanup) {
 // processes first and WAIT for it, synchronously, because the only callers are signal handlers and
 // `finally` blocks. The pid must be a detached process-group leader on POSIX (spawn with
 // `detached: true`), otherwise `-pid` would name our own group.
-export function killProcessTreeSync(pid, { timeoutMs = 5000 } = {}) {
+function linuxProcessState(pid) {
+  let text
+  try { text = readFileSync(`/proc/${pid}/stat`, 'utf8') }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error }
+  const end = text.lastIndexOf(')')
+  if (!text.startsWith(`${pid} (`) || end < text.indexOf('(')) throw new Error('Linux process identity is unverified')
+  const fields = text.slice(end + 2).trim().split(/\s+/)
+  if (Number(text.slice(0, text.indexOf(' '))) !== pid || !/^[A-Za-z]$/.test(fields[0])
+    || ![fields[1], fields[2], fields[19]].every(value => /^\d+$/.test(value ?? '')))
+    throw new Error('Linux process identity is unverified')
+  return {pid, state: fields[0], parent: Number(fields[1]), group: Number(fields[2]), start: fields[19]}
+}
+
+function stopOwnedLinuxGroup(pid, timeoutMs) {
+  try {
+    const original = linuxProcessState(pid)
+    if (!original || original.parent !== process.pid || original.group !== pid) return false
+    try { process.kill(-pid, 'SIGTERM') }
+    catch (error) { if (error.code !== 'ESRCH') return false }
+    const idle = new Int32Array(new SharedArrayBuffer(4)), deadline = Date.now() + timeoutMs
+    let previous
+    while (Date.now() < deadline) {
+      const leader = linuxProcessState(pid)
+      if (leader && (leader.start !== original.start || leader.parent !== process.pid || leader.group !== pid))
+        return false
+      const members = []
+      for (const name of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
+        const member = linuxProcessState(Number(name))
+        if (member?.group === pid) members.push(member)
+      }
+      // Zombies cannot write, but a terminated leader alone does not prove its group stopped.
+      const snapshot = (!leader || leader.state === 'Z') && members.every(member => {
+        if (member.state !== 'Z') return false
+        const tasks = readdirSync(`/proc/${member.pid}/task`).filter(name => /^\d+$/.test(name))
+        return tasks.length === 1 && tasks[0] === String(member.pid)
+      })
+        ? members.map(member => `${member.pid}:${member.start}`).sort().join(',') : undefined
+      if (snapshot !== undefined && snapshot === previous) return true
+      previous = snapshot
+      Atomics.wait(idle, 0, 0, 50)
+    }
+  } catch {} // Missing identity, inaccessible process state and other ambiguities never confirm cleanup.
+  return false
+}
+
+export function killProcessTreeSync(pid, { timeoutMs = 5000, confirmLinuxTermination = false } = {}) {
   if (!Number.isInteger(pid) || pid <= 0) return false
+  // Only the receipt opts in for its owned detached child; legacy callers retain their existing path.
+  if (confirmLinuxTermination === true && process.platform === 'linux') return stopOwnedLinuxGroup(pid, timeoutMs)
   try {
     if (isWindows) execFileSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
     else process.kill(-pid, 'SIGTERM')

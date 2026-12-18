@@ -83,7 +83,7 @@ test('the general Phase4 evidence upload retains its original hidden-file behavi
   const evidence = block('phase-4-gate').split('      - name: Evidence\n')[1]
     .split('\n      - name:')[0]
   assert.match(evidence, /^        if: always\(\)\n/)
-  assert.match(evidence, /\n        uses: actions\/upload-artifact@v7\n/)
+  assert.match(evidence, /\n        uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n/)
   assert.ok(evidence.includes('          name: verify-evidence-${{ github.run_id }}\n'))
   assert.doesNotMatch(evidence, /include-hidden-files:/)
   assert.match(evidence, /\n          if-no-files-found: ignore\n/)
@@ -99,7 +99,7 @@ test('only manual shared scheduling uploads the one exact hidden report with the
   const condition = upload.match(/^        if: ([^\n]+)$/m)?.[1]
   assert.equal(condition, "always() && github.event_name == 'workflow_dispatch'")
   assert.doesNotMatch(condition, /pull_request|merge_group|push/)
-  assert.match(upload, /\n        uses: actions\/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7\n/)
+  assert.match(upload, /\n        uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7\n/)
   assert.ok(upload.includes('          name: ui-shared-schedule-${{ github.run_id }}\n'))
   assert.deepEqual([...upload.matchAll(/^          path: ([^\n]+)$/gm)].map(match => match[1]),
     ['.claude/gate-evidence/ui-shared-schedule.json'])
@@ -107,6 +107,14 @@ test('only manual shared scheduling uploads the one exact hidden report with the
   assert.match(upload, /\n          if-no-files-found: error\n/)
   assert.match(upload, /\n          retention-days: 14\n/)
   assert.equal(workflow.match(/- name: Shared schedule evidence \(manual\)/g)?.length, 1)
+})
+
+test('F2: every governed upload-artifact uses the R-0223 v7 commit', () => {
+  for (const name of ['verify', 'license-sbom', 'verify-gallery-receipt', 'sign-gallery-receipt', 'release-platform', 'review', 'review-gate']) {
+    const text = readFileSync(resolve(root, `.github/workflows/${name}.yml`), 'utf8')
+    for (const line of text.split('\n').filter(line => /uses: actions\/upload-artifact@/.test(line)))
+      assert.match(line, /uses: actions\/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7$/, name)
+  }
 })
 
 test('implementation and uncertain inputs retain early headless behavioral validation', () => {
@@ -477,4 +485,76 @@ test('an existing base aggregator decides; its failure or error blocks and never
   } finally {
     rmSync(base.dir, {recursive: true, force: true})
   }
+})
+
+// Oracles: literal attempt identity and FAIL on setup/controller/cleanup failure, per Q23.
+test('Q23 unsigned evidence survives setup and controller failure and never preserves a failed PASS', t => {
+  const job = workflow.split('\n  t1138-worker-qualification:\n')[1].split('\n  # T-349.')[0]
+  const root = mkdtempSync(resolve(tmpdir(), 'q23-failure-record-'))
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const output = resolve(root, 't1138-unsigned-qualification')
+  const env = {...process.env, QUALIFICATION_OUTPUT: output, RUNNER_TEMP: root,
+    QUALIFICATION_HEAD: '1'.repeat(40), QUALIFICATION_BASE: '2'.repeat(40),
+    GITHUB_REPOSITORY: 'Harborline-Software/harborline-platform', GITHUB_RUN_ID: '901', GITHUB_RUN_ATTEMPT: '3'}
+  const step = name => job.split('      - name: ' + name + '\n')[1]?.split(/\n      - /)[0]
+  const python = name => {
+    const block = step(name)?.split("          python3 - <<'PYTHON'\n")[1]?.split('          PYTHON')[0]
+    assert.ok(block, 'workflow must contain ' + name)
+    return block.replace(/^          /gm, '')
+  }
+  assert.ok(job.indexOf('Initialize unsigned qualification failure evidence') < job.indexOf('uses: actions/checkout@'))
+  const run = (script, overrides = {}) => {
+    const result = spawnSync('python3', ['-c', script], {env: {...env, ...overrides}, encoding: 'utf8'})
+    assert.equal(result.status, 0, result.stderr)
+  }
+  const file = resolve(output, 'unsigned-qualification.json')
+  run(python('Initialize unsigned qualification failure evidence'))
+  let record = JSON.parse(readFileSync(file))
+  assert.equal(record.status, 'FAIL'); assert.equal(record.stage, 'checkout-and-toolchain')
+  assert.equal(record.head, '1'.repeat(40)); assert.equal(record.base, '2'.repeat(40))
+  assert.equal(record.runId, '901'); assert.equal(record.attempt, '3')
+  run(python('Build the pinned public feed outside workers'))
+  assert.equal(JSON.parse(readFileSync(file)).stage, 'host-feed-build')
+  run(python('Qualify actual product packages and gallery in isolated workers'))
+  assert.equal(JSON.parse(readFileSync(file)).stage, 'controller')
+  // Execute the real embedded controller from a directory without its imports: the initial FAIL survives.
+  const controller = step('Qualify actual product packages and gallery in isolated workers')
+    .split("          node --input-type=module <<'NODE'\n")[1].split('          NODE')[0].replace(/^          /gm, '')
+  const refused = spawnSync(process.execPath, ['--input-type=module', '-e', controller], {cwd: root, env, encoding: 'utf8'})
+  assert.notEqual(refused.status, 0)
+  assert.match(refused.stderr, /ERR_MODULE_NOT_FOUND/)
+  run(python('Finalize unsigned qualification failure evidence'), {QUALIFICATION_JOB_STATUS: 'failure'})
+  record = JSON.parse(readFileSync(file))
+  assert.equal(record.status, 'FAIL'); assert.equal(record.stage, 'controller')
+  assert.equal(record.releaseReceipt, false); assert.equal(record.harnessQualification, false)
+  // A job failure (including cleanup) must downgrade an otherwise PASS record.
+  writeFileSync(file, JSON.stringify({...record, status: 'PASS'}))
+  run(python('Finalize unsigned qualification failure evidence'), {QUALIFICATION_JOB_STATUS: 'failure'})
+  assert.equal(JSON.parse(readFileSync(file)).status, 'FAIL')
+  assert.ok(controller.indexOf('worker?.close()') < controller.indexOf("evidence.status = 'PASS'"))
+  assert.match(controller, /evidence.cleanupError = error.message/)
+  const checkout = resolve(root, 'checkout')
+  mkdirSync(checkout)
+  const modules = {
+    'phase4-execution-boundary.mjs': `export const createPhase4ExecutionBoundary=()=>({prepareNuget(){throw Error('ordinary setup failure')},close(){throw Error('ordinary cleanup failure')}});export const assertPhase4ExecutionReceipt=()=>{};export const measureNugetSetupInputs=()=>({});`,
+    'run-phase-4-gate.mjs': 'export const createPhase4StepDispatcher=()=>()=>{};',
+    'gate-contract.mjs': 'export const galleryReconciliationFailures=()=>[];',
+    'module-catalog.mjs': 'export const loadModuleCatalog=()=>({modules:{}});',
+  }
+  mkdirSync(resolve(checkout, 'tooling'))
+  for (const [name, text] of Object.entries(modules)) writeFileSync(resolve(checkout, 'tooling', name), text)
+  writeFileSync(resolve(checkout, 'tooling/appshell-feed-provenance.json'), '{}')
+  writeFileSync(resolve(checkout, 'tooling/phase4-execution.Dockerfile'), 'ordinary fixed recipe text')
+  const git = (...args) => execFileSync('git', args, {cwd: checkout, encoding: 'utf8'}).trim()
+  git('init', '-b', 'main'); git('add', '.')
+  git('-c', 'core.hooksPath=', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-m', 'ordinary Q23 failure fixture')
+  const head = git('rev-parse', 'HEAD')
+  const cleanup = spawnSync(process.execPath, ['--input-type=module', '-e', controller], {cwd: checkout,
+    env: {...env, QUALIFICATION_HEAD: head, QUALIFICATION_BASE: head, HARBORLINE_API_REPO: checkout}, encoding: 'utf8'})
+  assert.equal(cleanup.status, 1, cleanup.stderr)
+  record = JSON.parse(readFileSync(file))
+  assert.equal(record.status, 'FAIL'); assert.equal(record.stage, 'cleanup')
+  assert.equal(record.error, 'ordinary setup failure')
+  assert.equal(record.cleanupError, 'ordinary cleanup failure')
 })

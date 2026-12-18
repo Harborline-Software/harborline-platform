@@ -15,7 +15,9 @@
     },
     "owner": "platform-ui",
     "dependencies": [
-      "hlp.ui.button"
+      "hlp.ui.button",
+      "hlp.ui.default-strings",
+      "hlp.ui.locale-provider"
     ],
     "status": "gap-implemented",
     "depth": {

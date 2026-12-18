@@ -9,12 +9,18 @@
         <legend>@Resolve(Item.Title)</legend>
     }
     <div class="hl-schema-form__collection-rows">
-        @for (var index = 0; index < Rows.Count; index++)
+        @{
+            var rowKeys = RowKeys;
+            var rowCount = Rows.Count;
+        }
+        @for (var index = 0; index < rowCount; index++)
         {
             var rowIndex = index;
             var rowPath = CollectionPath.Append<object>(rowIndex).ToArray();
+            var rowKey = rowKeys[rowIndex];
+            var rowInstancePath = InstancePath.Append<object>(rowKey).ToArray();
             var itemText = Strings.ItemLabel.Replace("{n}", (rowIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
-            <fieldset @key="rowKeys[rowIndex]" class="hl-schema-form__collection-row"
+            <fieldset @key="rowKey" class="hl-schema-form__collection-row"
                       data-testid="@($"collection-{Item.Key}-instance")">
                 <legend>@itemText</legend>
                 @foreach (var note in RowNotes(rowPath))
@@ -26,7 +32,7 @@
                     @Strings.RemoveItem
                 </HarborlineButton>
                 <HarborlineSchemaItems Action="@Action" Disabled="@Disabled" FieldFocused="@FieldFocused"
-                                     Items="@Item.Items" LocaleChain="@LocaleChain"
+                                     InstancePath="@rowInstancePath" Items="@Item.Items" LocaleChain="@LocaleChain"
                                      Path="@rowPath" Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
             </fieldset>
         }
@@ -41,6 +47,7 @@
     [CascadingParameter] private SchemaFormValueStore Store { get; set; } = default!;
     [Parameter, EditorRequired] public SchemaFormCollectionItem Item { get; set; } = default!;
     [Parameter, EditorRequired] public IReadOnlyList<object> ParentPath { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<object> InstancePath { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<string> LocaleChain { get; set; } = [];
     [Parameter, EditorRequired] public SchemaFormStrings Strings { get; set; } = new();
     [Parameter, EditorRequired] public SchemaFormControlRegistry Registry { get; set; } = default!;
@@ -50,8 +57,7 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public Action<string>? FieldFocused { get; set; }
 
-    private readonly List<long> rowKeys = [];
-    private long sequence;
+    private long[] RowKeys => Store.RowKeys(InstancePath, CollectionPath);
     private IDisposable? subscription;
     private IReadOnlyList<object>? subscribedPath;
     private IReadOnlyList<object> CollectionPath => ParentPath.Append<object>(Item.Key).ToArray();
@@ -71,31 +77,26 @@
             subscription = Store.Subscribe(CollectionPath, StoreChanged);
             subscribedPath = CollectionPath.ToArray();
         }
-        SynchronizeKeys();
-    }
-
-    protected override void OnAfterRender(bool firstRender) => SynchronizeKeys();
-
-    private void SynchronizeKeys()
-    {
-        while (rowKeys.Count < Rows.Count) rowKeys.Add(++sequence);
-        if (rowKeys.Count > Rows.Count) rowKeys.RemoveRange(Rows.Count, rowKeys.Count - Rows.Count);
     }
 
     private async Task AddAsync()
     {
         var rows = Rows;
         if (Disabled || !CanAdd) return;
-        rowKeys.Add(++sequence);
-        await SetValue(CollectionPath, rows.Append<object?>(new Dictionary<string, object?>(StringComparer.Ordinal)).ToList());
+        var keys = RowKeys;
+        var next = rows.Append<object?>(new Dictionary<string, object?>(StringComparer.Ordinal)).ToList();
+        Store.ProposeRows(CollectionPath, next, [.. keys, Store.NewRowKey()], keys);
+        await SetValue(CollectionPath, next);
     }
 
     private async Task RemoveAsync(int index)
     {
         var rows = Rows;
         if (Disabled || !CanRemove || index < 0 || index >= rows.Count) return;
-        rowKeys.RemoveAt(index);
-        await SetValue(CollectionPath, rows.Where((_, candidate) => candidate != index).ToList());
+        var keys = RowKeys;
+        var next = rows.Where((_, candidate) => candidate != index).ToList();
+        Store.ProposeRows(CollectionPath, next, keys.Where((_, candidate) => candidate != index).ToArray(), keys);
+        await SetValue(CollectionPath, next);
     }
 
     private string Resolve(SchemaFormText text) => SchemaFormTextResolver.Resolve(text, LocaleChain);

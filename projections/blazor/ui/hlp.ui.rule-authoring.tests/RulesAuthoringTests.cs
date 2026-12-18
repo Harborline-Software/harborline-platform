@@ -13,6 +13,196 @@ namespace Harborline.UIAdapters.Blazor.Tests;
 
 public sealed class RulesAuthoringTests : BunitContext
 {
+    [Fact(DisplayName = "rules-auth-8: raise a sealed floor and refuse a lowering or invalid binding")]
+    public async Task SafetyFloorUsesSealedBindingAndProducer()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "repository.yaml"))) dir = dir.Parent;
+        var content = JsonSerializer.Deserialize<RulesFloorPackageContent>(File.ReadAllText(Path.Combine(dir!.FullName, "conformance", "hlp.ui.rule-authoring", "safety-floor.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var binding = Assert.Single(content.Bindings["retention"]);
+        var calls = new List<RulesFloorRequest>();
+        async Task<RulesFloorResult> Author(RulesFloorRequest request)
+        {
+            calls.Add(request);
+            var seed = JsonNode.Parse("""{"safetyFloors":{"retention":3}}""")!;
+            var candidate = new JsonObject { ["safetyFloors"] = new JsonObject { ["retention"] = request.Candidate } };
+            var result = await Harborline.Blocks.BuilderDefinitions.SafetyFloorAuthoring.AuthorAsync(seed, candidate, (_, _) => ValueTask.FromResult(true));
+            return new(result.Content is not null, result.Refusals.Count == 0 ? null : new RulesRefusalEnvelope("author", result.Refusals.Select(r => new RulesRefusal(r.Code, r.Pointer)).ToArray()));
+        }
+        var authority = new RulesEditorAuthority(["rules:author-floor"]);
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.PackageContent, content).Add(x => x.Authority, authority).Add(x => x.AuthorFloor, Author));
+        var input = cut.Find("[aria-label='Floor for retention']");
+        Assert.Equal("3", input.GetAttribute("value"));
+        Assert.Empty(cut.FindAll("[role='alert']"));
+        input.Change("5");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Equal(new RulesFloorRequest("retention", "package-v1", 5), Assert.Single(calls));
+        Assert.Contains("Floor accepted.", cut.Markup);
+        input.Change("2");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+        Assert.Equal("rules.floor.lowered", refusal.GetAttribute("data-code"));
+        Assert.Equal("/safetyFloors/retention", refusal.GetAttribute("data-pointer"));
+        Assert.Equal("author", cut.Find("[aria-label='Refusals']").GetAttribute("data-stage"));
+        Assert.Equal("author: rules.floor.lowered at /safetyFloors/retention", refusal.TextContent);
+        foreach (var bindings in new IReadOnlyDictionary<string, IReadOnlyList<RulesFloorBinding>>[] { new Dictionary<string, IReadOnlyList<RulesFloorBinding>>(), new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [binding, binding] }, new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [binding with { PackageVersion = "other" }] }, new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [binding with { RequirementId = "other" }] } })
+        {
+            calls.Clear();
+            cut.Render(p => p.Add(x => x.PackageContent, content with { Bindings = bindings }));
+            cut.Find("[aria-label='Floor for retention']").Change("5");
+            await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+            Assert.Contains("retention", cut.Find("[role='alert']").TextContent);
+            Assert.Empty(calls);
+        }
+        var missingFloor = JsonSerializer.Deserialize<RulesFloorPackageContent>("""{"requirementId":"retention","sealedVersion":"package-v1","bindings":{"retention":[{"requirementId":"retention","packageVersion":"package-v1"}]}}""", new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        object? missingFloorValue = missingFloor.Bindings["retention"][0].Floor;
+        Assert.Null(missingFloorValue);
+        calls.Clear();
+        cut.Render(p => p.Add(x => x.PackageContent, missingFloor));
+        cut.Find("[aria-label='Floor for retention']").Change("5");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Contains("retention", cut.Find("[role='alert']").TextContent);
+        Assert.Empty(calls);
+        var wrongKey = new Dictionary<string, IReadOnlyList<RulesFloorBinding>>(StringComparer.OrdinalIgnoreCase) { ["RETENTION"] = [binding] };
+        cut.Render(p => p.Add(x => x.PackageContent, content with { Bindings = wrongKey }));
+        cut.Find("[aria-label='Floor for retention']").Change("5");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Contains("retention", cut.Find("[role='alert']").TextContent);
+        Assert.Empty(calls);
+        foreach (var value in new[] { "", "1.5", "2147483648" })
+        {
+            calls.Clear();
+            cut.Render(p => p.Add(x => x.PackageContent, content));
+            cut.Find("[aria-label='Floor for retention']").Change(value);
+            await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+            Assert.Contains("retention", cut.Find("[role='alert']").TextContent);
+            Assert.Empty(calls);
+        }
+        cut.Find("[aria-label='Floor for retention']").Change("10");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Equal(10, calls[^1].Candidate);
+        Assert.Empty(cut.FindAll("[role='alert']"));
+        foreach (var invalid in new[] { content with { SealedVersion = "", Bindings = new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [binding with { PackageVersion = "" }] } }, content with { RequirementId = "", Bindings = new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { [""] = [binding with { RequirementId = "" }] } }, content with { SealedVersion = null! }, content with { Bindings = null! }, content with { RequirementId = "" }, content with { RequirementId = null! } })
+        {
+            calls.Clear();
+            cut.Render(p => p.Add(x => x.PackageContent, invalid));
+            cut.Find($"[aria-label='Floor for {invalid.RequirementId}']").Change("5");
+            await cut.FindAll("button").Single(b => b.TextContent.Trim().StartsWith("Set floor for", StringComparison.Ordinal)).ClickAsync(new());
+            Assert.Contains("binding unavailable", cut.Find("[role='alert']").TextContent);
+            Assert.Empty(calls);
+        }
+        cut.Render(p => p.Add(x => x.PackageContent, content).Add(x => x.AuthorFloor, (Func<RulesFloorRequest, Task<RulesFloorResult>>?)null));
+        cut.Find("[aria-label='Floor for retention']").Change("5");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Contains("retention", cut.Find("[role='alert']").TextContent);
+        cut.Render(p => p.Add(x => x.AuthorFloor, Author).Add(x => x.Authority, (RulesEditorAuthority?)null));
+        Assert.Empty(cut.FindAll("[aria-label='Floor for retention']"));
+        cut.Render(p => p.Add(x => x.Authority, authority));
+        var mutable = new List<RulesFloorBinding> { binding };
+        cut.Render(p => p.Add(x => x.PackageContent, content with { Bindings = new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = mutable } }));
+        mutable.Clear();
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Contains("retention", cut.Find("[role='alert']").TextContent);
+        Assert.Empty(calls);
+        cut.Render(p => p.Add(x => x.Authority, new RulesEditorAuthority(["rules:author"])));
+        Assert.Empty(cut.FindAll("[aria-label='Floor for retention']"));
+    }
+    [Fact(DisplayName = "rules-auth-8: equivalent package content retains an in-flight refusal")]
+    public async Task SafetyFloorEquivalentPackageRetainsPendingRefusal()
+    {
+        var original = new RulesFloorPackageContent("retention", "package-v1", new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [new("retention", "package-v1", 3)] });
+        var equivalent = new RulesFloorPackageContent("retention", "package-v1", new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [new("retention", "package-v1", 3)] });
+        var pending = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.PackageContent, original).Add(x => x.Authority, new RulesEditorAuthority(["rules:author-floor"])).Add(x => x.AuthorFloor, _ => pending.Task));
+        var click = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Render(p => p.Add(x => x.PackageContent, equivalent));
+        pending.SetResult(new RulesFloorResult(false, new RulesRefusalEnvelope("author", [new("rules.floor.lowered", "/safetyFloors/retention")])));
+        await click;
+        cut.WaitForAssertion(() => Assert.Equal("author: rules.floor.lowered at /safetyFloors/retention", cut.Find("[aria-label='Refusals'] li").TextContent));
+        Assert.Equal("author", cut.Find("[aria-label='Refusals']").GetAttribute("data-stage"));
+    }
+
+    [Fact(DisplayName = "rules-auth-8: floor callback failure is retryable and stale failures are ignored")]
+    public async Task SafetyFloorFaultIsRetryableAndStaleFaultIgnored()
+    {
+        var content = new RulesFloorPackageContent("retention", "package-v1", new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [new("retention", "package-v1", 3)] });
+        var attempts = 0;
+        Task<RulesFloorResult> Author(RulesFloorRequest _) => ++attempts == 1 ? Task.FromException<RulesFloorResult>(new InvalidOperationException("private diagnostic")) : Task.FromResult(new RulesFloorResult(true));
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.PackageContent, content).Add(x => x.Authority, new RulesEditorAuthority(["rules:author-floor"])).Add(x => x.AuthorFloor, Author));
+        cut.Find("[aria-label='Floor for retention']").Change("5");
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Equal("Floor authoring failed for retention. Try again.", cut.Find("[role='alert']").TextContent);
+        Assert.DoesNotContain("private diagnostic", cut.Markup);
+        Assert.Empty(cut.FindAll("[aria-label='Refusals']"));
+        Assert.Equal("5", cut.Find("[aria-label='Floor for retention']").GetAttribute("value"));
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Contains("Floor accepted.", cut.Markup);
+        Assert.Empty(cut.FindAll("[role='alert']"));
+        var stale = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cut.Render(p => p.Add(x => x.AuthorFloor, _ => stale.Task));
+        var click = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Find("[aria-label='Floor for retention']").Change("10");
+        stale.SetException(new InvalidOperationException("stale diagnostic"));
+        await click;
+        Assert.Empty(cut.FindAll("[role='alert']"));
+        Assert.DoesNotContain("stale diagnostic", cut.Markup);
+    }
+
+    [Fact(DisplayName = "rules-auth-8: floor refusal target and stale response fencing")]
+    public async Task SafetyFloorRefusalTargetAndStaleResponses()
+    {
+        var content = new RulesFloorPackageContent("retention", "package-v1", new Dictionary<string, IReadOnlyList<RulesFloorBinding>> { ["retention"] = [new("retention", "package-v1", 3)] });
+        var authority = new RulesEditorAuthority(["rules:author-floor"]);
+        var linked = new List<string>();
+        RenderFragment<string> link = target => builder => { linked.Add(target); builder.AddContent(0, "definition link"); };
+        Task<RulesFloorResult> Refuse(RulesFloorRequest _) => Task.FromResult(new RulesFloorResult(false, new RulesRefusalEnvelope("author", [new("rules.floor.lowered", "/safetyFloors/retention", "requirement:retention")])));
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.PackageContent, content).Add(x => x.Authority, authority).Add(x => x.AuthorFloor, Refuse).Add(x => x.DefinitionLink, link));
+        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        Assert.Equal("author", cut.Find("[aria-label='Refusals']").GetAttribute("data-stage"));
+        Assert.Contains("author: rules.floor.lowered at /safetyFloors/retention", cut.Find("[aria-label='Refusals'] li").TextContent);
+        Assert.Contains("requirement:retention", linked);
+        Assert.Contains("definition link", cut.Markup);
+        var pending = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cut.Render(p => p.Add(x => x.AuthorFloor, _ => pending.Task));
+        var click = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Render(p => p.Add(x => x.Authority, new RulesEditorAuthority(["rules:author-floor", "unrelated"])));
+        Assert.Equal("3", cut.Find("[aria-label='Floor for retention']").GetAttribute("value"));
+        pending.SetResult(new RulesFloorResult(true));
+        await click;
+        cut.WaitForAssertion(() => Assert.Contains("Floor accepted.", cut.Markup));
+        var stale = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cut.Render(p => p.Add(x => x.AuthorFloor, _ => stale.Task));
+        var click2 = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Render(p => p.Add(x => x.PackageContent, content with { SealedVersion = "package-v2" }));
+        stale.SetResult(new RulesFloorResult(true));
+        await click2;
+        Assert.DoesNotContain("Floor accepted.", cut.Markup);
+        var edited = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cut.Render(p => p.Add(x => x.PackageContent, content).Add(x => x.AuthorFloor, _ => edited.Task));
+        var editedClick = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Find("[aria-label='Floor for retention']").Change("10");
+        edited.SetResult(new RulesFloorResult(true));
+        await editedClick;
+        Assert.DoesNotContain("Floor accepted.", cut.Markup);
+        var liveGrants = new List<string> { "rules:author-floor" };
+        var live = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cut.Render(p => p.Add(x => x.Authority, new RulesEditorAuthority(liveGrants)).Add(x => x.AuthorFloor, _ => live.Task));
+        var liveClick = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        liveGrants.Clear();
+        live.SetResult(new RulesFloorResult(true));
+        await liveClick;
+        liveGrants.Add("rules:author-floor");
+        cut.Render();
+        Assert.DoesNotContain("Floor accepted.", cut.Markup);
+        var revoked = new TaskCompletionSource<RulesFloorResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cut.Render(p => p.Add(x => x.PackageContent, content).Add(x => x.AuthorFloor, _ => revoked.Task));
+        var click3 = cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").ClickAsync(new());
+        cut.Render(p => p.Add(x => x.Authority, new RulesEditorAuthority([])));
+        revoked.SetResult(new RulesFloorResult(true));
+        await click3;
+        cut.Render(p => p.Add(x => x.Authority, authority));
+        Assert.DoesNotContain("Floor accepted.", cut.Markup);
+    }
     [Theory(DisplayName = "rules-auth-17: preset writes an editable catalogue rule matching the shared fixture")]
     [InlineData(ColumnValueType.Number, "NonNegative")]
     [InlineData(ColumnValueType.Text, "NotBlank")]
@@ -133,6 +323,7 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.FindButton("Promote Check").Click();
         Assert.Null(changed);
         var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+        Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
         Assert.Equal("rule.promote.missing_call", refusal.GetAttribute("data-code"));
         Assert.Equal("/draft", refusal.GetAttribute("data-pointer"));
     }
@@ -177,6 +368,7 @@ public sealed class RulesAuthoringTests : BunitContext
             cut.FindButton("Promote Amount check").Click();
             Assert.Null(changed);
             var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+            Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
             Assert.Equal("rule.promote.ineligible", refusal.GetAttribute("data-code"));
             Assert.Equal("/draft", refusal.GetAttribute("data-pointer"));
             Assert.DoesNotContain("Promoted Amount check.", cut.Markup, StringComparison.Ordinal);
@@ -262,6 +454,7 @@ public sealed class RulesAuthoringTests : BunitContext
         Assert.Null(changed);
         Assert.Equal("Edited", cut.Find("input[aria-label='Rule name']").GetAttribute("value"));
         var refusal = Assert.Single(cut.FindAll("[aria-label='Refusals'] li"));
+        Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
         Assert.Equal("rule.promote.unsaved_edits", refusal.GetAttribute("data-code"));
         Assert.Equal("/draft", refusal.GetAttribute("data-pointer"));
     }
@@ -365,6 +558,7 @@ public sealed class RulesAuthoringTests : BunitContext
             // The lineage case has its own oracle, so it must not pass on the lifecycle replay below.
             if (caseId == "rule-authoring.lineage") { AssertLineageNavigation(); return; }
             if (caseId == "rule-authoring.promotion") { PromotesFieldCheck(); RefusesSavedIneligibleSnapshots(); return; }
+            if (caseId == "rule-authoring.safety-floor") { AssertSharedSafetyFloor(); return; }
             var sharedFixture = SharedFixtureBatch.Current;
             if (!string.IsNullOrWhiteSpace(sharedFixture))
             {
@@ -397,6 +591,22 @@ public sealed class RulesAuthoringTests : BunitContext
                 Assert.Contains(outcome.Kind switch { "Value" => outcome.Value!, "Validity" => outcome.Validity!, "Visibility" => outcome.Visibility!, "Presentation" => outcome.Presentation!, "Pending" => "Preview pending.", _ => outcome.Code! }, cut.Markup);
             }
         });
+    }
+
+    private void AssertSharedSafetyFloor()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "repository.yaml"))) dir = dir.Parent;
+        var content = JsonSerializer.Deserialize<RulesFloorPackageContent>(File.ReadAllText(Path.Combine(dir!.FullName, "conformance", "hlp.ui.rule-authoring", "safety-floor.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var requests = new List<RulesFloorRequest>();
+        Task<RulesFloorResult> Author(RulesFloorRequest request) { requests.Add(request); return Task.FromResult(new RulesFloorResult(false, new RulesRefusalEnvelope("author", [new("rules.floor.lowered", "/safetyFloors/retention")]))); }
+        var cut = Render<HarborlineRulesAuthoringEditor>(p => p.Add(x => x.PackageContent, content).Add(x => x.Authority, new RulesEditorAuthority(["rules:author-floor"])).Add(x => x.AuthorFloor, Author));
+        Assert.Equal("3", cut.Find("[aria-label='Floor for retention']").GetAttribute("value"));
+        cut.Find("[aria-label='Floor for retention']").Change("2");
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Set floor for retention").Click();
+        Assert.Equal(new RulesFloorRequest("retention", "package-v1", 2), Assert.Single(requests));
+        Assert.Equal("author", cut.Find("[aria-label='Refusals']").GetAttribute("data-stage"));
+        Assert.Contains("author: rules.floor.lowered at /safetyFloors/retention", cut.Find("[aria-label='Refusals']").TextContent);
     }
 
     [Fact]
@@ -690,12 +900,12 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.FindButton("Save draft").Click();
         var request = Assert.Single(requests);
         Assert.Equal(item.GetProperty("operation").GetString(), request.Operation);
-        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusals: refusals)));
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusal: new RulesRefusalEnvelope("author", refusals))));
 
         Assert.Equal(3, refusals.Length);
         var rendered = cut.FindAll("ul[aria-label='Refusals'] li");
         Assert.Equal(
-            refusals.Select(refusal => ((string?)refusal.Code, (string?)refusal.Pointer, $"{refusal.Code} at {refusal.Pointer}")).ToArray(),
+            refusals.Select(refusal => ((string?)refusal.Code, (string?)refusal.Pointer, $"author: {refusal.Code} at {refusal.Pointer}")).ToArray(),
             rendered.Select(entry => (entry.GetAttribute("data-code"), entry.GetAttribute("data-pointer"), entry.TextContent)).ToArray());
     }
 
@@ -714,7 +924,7 @@ public sealed class RulesAuthoringTests : BunitContext
             .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
         cut.FindButton("Save draft").Click();
         var request = Assert.Single(requests);
-        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, new("amount-rule", "2", "Draft"), new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "kept"), Refusals: refusals)));
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, new("amount-rule", "2", "Draft"), new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "kept"), Refusal: new RulesRefusalEnvelope("author", refusals))));
 
         // The host binds Value to what ValueChanged reported, as @bind-Value does.
         cut.Render(parameters => parameters.Add(component => component.Value, changes[^1]));
@@ -737,6 +947,123 @@ public sealed class RulesAuthoringTests : BunitContext
                 .Add(component => component.Authority, new RulesEditorAuthority(granted)));
             var enabled = cut.FindAll("[aria-label='Rule lifecycle'] button").Where(button => !button.HasAttribute("disabled")).Select(button => button.TextContent).ToArray();
             Assert.True(item.GetProperty("enabled").EnumerateArray().Select(name => name.GetString()!).SequenceEqual(enabled), $"{string.Join(",", granted)}: {string.Join(",", enabled)}");
+        }
+    }
+
+    // T-740 authority-and-refusal completion: DES-0014 C3, A5, A6 and A9, from the fixture shared with the React lane.
+    [Fact]
+    public void one_admitted_publish_control_publishes_exactly_once()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("publishOnce");
+        var requests = new List<RulesOperationRequest>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, RulesDraft.Empty with { Identity = "amount-rule", ExpectedRevision = "1" })
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.Authority, Granted(item))
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+        var live = cut.FindAll("[aria-label='Rule lifecycle'] button").Where(button => !button.HasAttribute("disabled")).Select(button => button.TextContent).ToArray();
+        Assert.Equal(Strings(item, "enabled"), live);
+
+        cut.FindButton(live[0]).Click();
+        Assert.Equal([item.GetProperty("operation").GetString()!], requests.Select(request => request.Operation).ToArray());
+        // Repeating the act on the same snapshot re-sends the same intent, so the producer publishes once.
+        cut.FindButton(live[0]).Click();
+        Assert.Equal([(item.GetProperty("operation").GetString(), requests[0].RequestId), (item.GetProperty("operation").GetString(), requests[0].RequestId)], requests.Select(request => ((string?)request.Operation, request.RequestId)).ToArray());
+    }
+
+    [Fact]
+    public void a5_stage_bearing_refusal_renders_its_stage_and_definition_link()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("stageBearing");
+        var envelope = item.GetProperty("refusal");
+        var refusal = new RulesRefusalEnvelope(envelope.GetProperty("stage").GetString()!, [.. envelope.GetProperty("refusals").EnumerateArray().Select(entry => new RulesRefusal(entry.GetProperty("code").GetString()!, entry.GetProperty("pointer").GetString()!, Read(entry, "target")))]);
+        var linked = new List<string>();
+        RenderFragment<string> definitionLink = target => builder => { linked.Add(target); builder.OpenElement(0, "a"); builder.AddAttribute(1, "href", "#definition"); builder.AddContent(2, target); builder.CloseElement(); };
+        var requests = new List<RulesOperationRequest>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, RulesDraft.Empty with { Identity = "amount-rule", ExpectedRevision = "1" })
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.Authority, Granted(item))
+            .Add(component => component.DefinitionLink, definitionLink)
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+        cut.FindButton("Publish").Click();
+        var request = Assert.Single(requests);
+        Assert.Equal(item.GetProperty("operation").GetString(), request.Operation);
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusal: refusal)));
+
+        var list = cut.Find("ul[aria-label='Refusals']");
+        Assert.Equal(envelope.GetProperty("stage").GetString(), list.GetAttribute("data-stage"));
+        var expected = item.GetProperty("expected").EnumerateArray().Select(entry => { var target = Read(entry, "definitionTarget"); var text = entry.GetProperty("text").GetString()!; return (code: Read(entry, "code"), pointer: Read(entry, "pointer"), target, text: target is null ? text : $"{text} {target}", link: target); }).ToArray();
+        Assert.Equal(expected, list.QuerySelectorAll("li").Select(entry => (entry.GetAttribute("data-code"), entry.GetAttribute("data-pointer"), entry.GetAttribute("data-target"), entry.TextContent, entry.QuerySelector("a")?.TextContent)).ToArray());
+        // An omitted target asks the host for no definition, so nothing hidden is fetched (DES-0014 C3).
+        Assert.Equal(expected.Where(entry => entry.target is not null).Select(entry => entry.target!).ToArray(), linked.Distinct().ToArray());
+    }
+
+    [Fact]
+    public void an_empty_refusal_envelope_renders_no_refusal_list()
+    {
+        var requests = new List<RulesOperationRequest>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, RulesDraft.Empty with { Identity = "amount-rule", ExpectedRevision = "1" })
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+        cut.FindButton("Publish").Click();
+        var request = Assert.Single(requests);
+        cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation, Refusal: new RulesRefusalEnvelope("publish", []))));
+        Assert.Empty(cut.FindAll("ul[aria-label='Refusals']"));
+    }
+
+    [Fact]
+    public void a6_deny_all_authority_with_full_rule_data_renders_read_only_with_no_live_control()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("adversarial");
+        var loaded = item.GetProperty("loaded");
+        var requests = new List<RulesOperationRequest>(); var catalogues = new List<RulesRuleCatalogue>();
+        var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+            .Add(component => component.Value, AdversarialRule(item))
+            .Add(component => component.ExpressionContracts, Contracts)
+            .Add(component => component.Authority, Granted(item))
+            .Add(component => component.FieldBindings, [AdversarialField(item)])
+            .Add(component => component.Catalogue, AdversarialCatalogue(item))
+            .Add(component => component.CatalogueChanged, EventCallback.Factory.Create<RulesRuleCatalogue>(this, catalogues.Add))
+            .Add(component => component.OperationRequested, EventCallback.Factory.Create<RulesOperationRequest>(this, requests.Add)));
+
+        Assert.True(cut.Find("form").HasAttribute("data-read-only"));
+        // The full rule data still renders.
+        Assert.Equal(Read(loaded, "name"), cut.Find("input[aria-label='Rule name']").GetAttribute("value"));
+        Assert.Equal(Read(loaded, "scopeTarget"), cut.Find("input[aria-label='Target']").GetAttribute("value"));
+        Assert.Equal(Read(loaded, "outputType"), cut.Find("select[aria-label='Rule action']").GetAttribute("value"));
+        Assert.Equal(Read(loaded, "identity"), cut.Find("output[aria-label='Rule identity']").TextContent);
+        Assert.Equal(Read(loaded, "expectedRevision"), cut.Find("output[aria-label='Expected revision']").TextContent);
+        cut.FindButton($"Edit {Read(item.GetProperty("catalogue")[2], "name")}");
+        var controls = cut.FindAll("input, select, textarea, button");
+        Assert.True(controls.Count > item.GetProperty("catalogue").GetArrayLength() + 4, controls.Count.ToString());
+        Assert.All(controls, control => Assert.True(control.HasAttribute("disabled") || control.Closest("fieldset[disabled]") is not null, control.OuterHtml));
+        cut.FindButton("Publish").Click();
+        Assert.Empty(requests);
+        Assert.Empty(catalogues);
+    }
+
+    [Fact]
+    public void a9_returned_catalogue_renders_every_rule_without_client_filtering()
+    {
+        using var fixture = SliceFixture();
+        var item = fixture.RootElement.GetProperty("adversarial");
+        var expected = item.GetProperty("catalogue").EnumerateArray().Select(rule => (Read(rule, "identity"), Read(rule, "name"))).ToArray();
+        foreach (var granted in new[] { Granted(item), Granted(fixture.RootElement.GetProperty("stageBearing")) })
+        {
+            var cut = Render<HarborlineRulesAuthoringEditor>(parameters => parameters
+                .Add(component => component.Value, AdversarialRule(item))
+                .Add(component => component.ExpressionContracts, Contracts)
+                .Add(component => component.Authority, granted)
+                .Add(component => component.FieldBindings, [AdversarialField(item)])
+                .Add(component => component.Catalogue, AdversarialCatalogue(item))
+                .Add(component => component.CatalogueChanged, EventCallback.Factory.Create<RulesRuleCatalogue>(this, _ => { })));
+            var listed = cut.Find("ul[aria-label='Rule catalogue']").QuerySelectorAll("li").Select(entry => (entry.GetAttribute("data-rule-id"), (string?)entry.ChildNodes[0].TextContent)).ToArray();
+            Assert.True(expected.SequenceEqual(listed), $"{string.Join(",", granted.Granted)}: {string.Join(",", listed)}");
         }
     }
 
@@ -822,8 +1149,9 @@ public sealed class RulesAuthoringTests : BunitContext
         cut.FindButton("Preview").Click();
         var request = requests[^1];
         cut.Render(parameters => parameters.Add(component => component.Response, new RulesOperationResponse(request.RequestId, request.Identity, request.ExpectedRevision, request.Generation,
-            Outcome: new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "stale"), Refusals: [new RulesRefusal("rules.stale", "/draft")])));
+            Outcome: new RulesOutcome("Value", "sample", "2026-06-30T00:00:00.0000000Z", Value: "stale"), Refusal: new RulesRefusalEnvelope("author", [new RulesRefusal("rules.stale", "/draft")]))));
         Assert.Contains("Value: stale", cut.Markup);
+        Assert.Equal("author", cut.Find("ul[aria-label='Refusals']").GetAttribute("data-stage"));
 
         cut.FindButton("Edit Rule B").Click();
         cut.FindButton("Discard edits").Click();
@@ -855,6 +1183,16 @@ public sealed class RulesAuthoringTests : BunitContext
         Assert.Equal("amount", cut.Find("input[aria-label='Target']").GetAttribute("value"));
     }
 
+    private static JsonDocument SliceFixture() => JsonDocument.Parse(File.ReadAllText(FindFixture("authority-and-refusal.json", "hlp.ui.rule-authoring")));
+    private static RulesEditorAuthority Granted(JsonElement item) => new(Strings(item, "granted"));
+    private static string[] Strings(JsonElement item, string name) => [.. item.GetProperty(name).EnumerateArray().Select(value => value.GetString()!)];
+    private static RulesFieldBinding AdversarialField(JsonElement item) => new(Read(item.GetProperty("field"), "key")!, Read(item.GetProperty("field"), "label")!);
+    private static RulesDraft AdversarialRule(JsonElement item)
+    {
+        var loaded = item.GetProperty("loaded"); var input = Read(loaded, "inputRef")!;
+        return RulesDraft.Empty with { Identity = Read(loaded, "identity")!, ExpectedRevision = Read(loaded, "expectedRevision")!, Name = Read(loaded, "name")!, Draft = new FormulaDraft { Scope = RuleScope.Field, ScopeTarget = Read(loaded, "scopeTarget")!, OutputType = Enum.Parse<RuleActionKind>(Read(loaded, "outputType")!), Inputs = [new(input, input, ColumnValueType.Number)], Expression = new FormulaExpr.Ref(input) } };
+    }
+    private static RulesRuleCatalogue AdversarialCatalogue(JsonElement item) => new([.. item.GetProperty("catalogue").EnumerateArray().Select(rule => Read(rule, "identity") == Read(item.GetProperty("loaded"), "identity") ? AdversarialRule(item) : RulesDraft.Empty with { Identity = Read(rule, "identity")!, ExpectedRevision = Read(rule, "expectedRevision")!, Name = Read(rule, "name")! })]);
     private static RulesEditorAuthority ReadAuthority(JsonElement item) => new([.. item.GetProperty("authority").GetProperty("granted").EnumerateArray().Select(permission => permission.GetString()!)]);
 
     private static readonly RulesExpressionContract[] Contracts = [new("rule", "typed value", "preview", [new("amount", "Amount", ColumnValueType.Number)])];

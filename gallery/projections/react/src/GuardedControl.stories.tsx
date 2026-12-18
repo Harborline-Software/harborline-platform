@@ -1,3 +1,5 @@
+import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { GuardedControl, HarborlineLocaleProvider } from '@harborline-software/ui-react'
@@ -58,7 +60,7 @@ const guardCatalogs: Record<string, Record<string, string>> = {
   },
 }
 
-function GuardFixture({ label, disabled = false }: { label: string; disabled?: boolean }) {
+function GuardFixture({ label, disabled = false, observeRecovery = false }: { label: string; disabled?: boolean; observeRecovery?: boolean }) {
   const [commits, setCommits] = useState(0)
   return (
     <div className="hl-gallery-feedback-stack">
@@ -68,7 +70,8 @@ function GuardFixture({ label, disabled = false }: { label: string; disabled?: b
         label={label}
         disabled={disabled}
         describedBy={disabled ? 'guard-denial' : undefined}
-        onCommit={async () => setCommits(value => value + 1)}
+        observe={observeRecovery ? action('GuardedControl.observe') : undefined}
+        onCommit={withAction('GuardedControl.onCommit', async () => setCommits(value => value + 1))}
       />
       {disabled && <p id="guard-denial">Complete the affirmation before signing.</p>}
       <output className="hl-gallery-activation" aria-live="polite">Commit requests: {commits}</output>
@@ -95,7 +98,7 @@ function GuardedControlScenario({ scenarioId }: { scenarioId: ScenarioId }) {
         <HarborlineLocaleProvider locale={locale} catalog={guardCatalogs[locale]}>
           {scenarioId === 'guarded-control.content'
             ? contentLabels.map(contentLabel => <GuardFixture key={contentLabel} label={contentLabel} />)
-            : <><GuardFixture label={label} />{(scenarioId === 'guarded-control.covered' || theme) && <GuardFixture label={label} disabled />}</>}
+            : <><GuardFixture label={label} observeRecovery={scenarioId === 'guarded-control.keyboard-recovery'} />{(scenarioId === 'guarded-control.covered' || theme) && <GuardFixture label={label} disabled />}</>}
         </HarborlineLocaleProvider>
       </div>
     </section>

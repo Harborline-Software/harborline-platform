@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "description": "T-740 authority-and-refusal-completion fixtures shared by both UI lanes. `refusal` is the DES-0014 C3 envelope { stage, refusals: [{ code, pointer, target? }] }; stage is one of author, publish, install or render and is never defaulted (DES-0018 rules-eng-28). `expected` is the rendered text written by hand from that contract, not read from the editor. `granted` lists the host's Access verdicts over the RulesPermissions names (DES-0018 section 6).",
+  "publishOnce": {
+    "granted": [
+      "rules:publish"
+    ],
+    "enabled": [
+      "Publish"
+    ],
+    "operation": "publish"
+  },
+  "stageBearing": {
+    "granted": [
+      "rules:author",
+      "rules:publish",
+      "rules:evaluate-explain",
+      "records:read"
+    ],
+    "operation": "publish",
+    "refusal": {
+      "stage": "publish",
+      "refusals": [
+        {
+          "code": "rules.reference.dependency_undeclared",
+          "pointer": "/draft/expression",
+          "target": "calc.tax-rate"
+        },
+        {
+          "code": "rules.lint.overlap",
+          "pointer": "/draft/rows/1"
+        }
+      ]
+    },
+    "expected": [
+      {
+        "stage": "publish",
+        "code": "rules.reference.dependency_undeclared",
+        "pointer": "/draft/expression",
+        "text": "publish: rules.reference.dependency_undeclared at /draft/expression",
+        "definitionTarget": "calc.tax-rate"
+      },
+      {
+        "stage": "publish",
+        "code": "rules.lint.overlap",
+        "pointer": "/draft/rows/1",
+        "text": "publish: rules.lint.overlap at /draft/rows/1",
+        "definitionTarget": null
+      }
+    ]
+  },
+  "adversarial": {
+    "granted": [],
+    "field": {
+      "key": "amount",
+      "label": "Amount"
+    },
+    "loaded": {
+      "identity": "amount-check",
+      "expectedRevision": "4",
+      "name": "Amount must be positive",
+      "scopeTarget": "amount",
+      "outputType": "Validate",
+      "inputRef": "amount"
+    },
+    "catalogue": [
+      {
+        "identity": "amount-check",
+        "expectedRevision": "4",
+        "name": "Amount must be positive"
+      },
+      {
+        "identity": "field.amount.hidden",
+        "expectedRevision": "2",
+        "name": "Amount Visibility"
+      },
+      {
+        "identity": "calc.tax-rate",
+        "expectedRevision": "7",
+        "name": "Tax rate"
+      }
+    ]
+  }
+}

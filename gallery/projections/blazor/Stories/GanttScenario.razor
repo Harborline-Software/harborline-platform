@@ -24,6 +24,8 @@
 </section>
 
 @code {
+    [Parameter] public EventCallback<GanttZoom> ZoomChanged { get; set; }
+
   [Parameter, EditorRequired] public string ScenarioId { get; set; } = "gantt.overview";
   private GanttZoom? requestedZoom;
 
@@ -140,5 +142,5 @@
   private IReadOnlyList<GanttTask> Tasks => IsLarge ? LargeTasks : IsEmpty ? [] : IsReplacement
     ? [new("revision-96", "Latest replacement only", new(2026, 8, 19), new(2026, 8, 20), 96)] : IsArabic ? ArabicTasks : BaseTasks;
   private IReadOnlyList<GanttDependency> Dependencies => IsLarge ? LargeDependencies : IsEmpty || IsReplacement ? [] : BaseDependencies;
-  private Task HandleZoomChanged(GanttZoom next) { requestedZoom = next; return Task.CompletedTask; }
+  private Task HandleZoomChanged(GanttZoom next) { requestedZoom = next; return ZoomChanged.InvokeAsync(next); }
 }

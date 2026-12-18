@@ -28,6 +28,42 @@ public sealed class ContextMenuConformanceTests : BunitContext
     [Fact, Trait("ConformanceCase", "context-menu.closed")]
     public void Closed() => Assert.Empty(RenderMenu().FindAll("[role=menu]"));
 
+    [Theory]
+    [InlineData("F10", true)]
+    [InlineData("ContextMenu", false)]
+    public async Task KeyboardOpenBindsDefaultCancellationAndEmitsOneShow(string key, bool shift)
+    {
+        var module = JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/context-menu.js");
+        module.SetupVoid("bindKeyboardOpen", _ => true).SetVoidResult();
+        var shows = 0;
+        var cut = Render<HarborlineContextMenu>(parameters => parameters
+            .Add(component => component.Groups, Groups)
+            .Add(component => component.OnShow, () => { shows++; })
+            .AddChildContent("Target"));
+
+        await cut.Find(".hl-context-menu-trigger").KeyDownAsync(new KeyboardEventArgs { Key = key, ShiftKey = shift });
+
+        Assert.Equal(1, shows);
+        Assert.Single(cut.FindAll("[role=menu]"));
+        module.VerifyInvoke("bindKeyboardOpen");
+    }
+
+    [Fact]
+    public async Task ModuleImportCompletingAfterUnmountReleasesTheReferenceWithoutBinding()
+    {
+        var importing = new PendingReference("import");
+        JSInterop.AddInvocationHandler(importing);
+        RenderMenu();
+        Assert.Single(JSInterop.Invocations, call => call.Identifier == "import");
+
+        await DisposeComponentsAsync();
+        var late = new RecordingReference();
+        importing.SetResult(late);
+
+        await late.SettleAsync(1);
+        Assert.Equal(["DisposeAsync"], late.Calls);
+    }
+
     [Fact, Trait("ConformanceCase", "context-menu.pointer-open")]
     public async Task PointerOpen() { var module=JSInterop.SetupModule("./_content/Harborline.UIAdapters.Blazor/context-menu.js"); module.SetupVoid("focusActive",_=>true); var cut=RenderMenu(); await cut.Find(".hl-context-menu-trigger").TriggerEventAsync("oncontextmenu",new MouseEventArgs{ClientX=40,ClientY=60}); Assert.Contains("left:40px;top:60px",cut.Find("[role=menu]").GetAttribute("style")); module.VerifyInvoke("focusActive"); }
 

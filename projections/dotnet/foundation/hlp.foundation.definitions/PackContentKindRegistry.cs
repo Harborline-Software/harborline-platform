@@ -89,6 +89,9 @@ public static class PackContentKindRegistry
         new("AssistanceDefinition", 20, "Other", PackContentKindStatus.Reserved),
         // Owner ruling 2026-09-29: the next free value; 18 is Resource's. Active since platform seed 2.0.0 emits it (T-584).
         new("ReleasedNavigationDefinition", 21, "Navigation", PackContentKindStatus.Shipped),
+        // ADR-0214 decision 6 (owner ruling 2026-12-07): Views' record set kind at 22. Reserved until the registry and both
+        // generated runtimes recognize it and signed transport is proven (T-486/record-set-content-kind).
+        new("RecordSetDefinition", 22, "Views", PackContentKindStatus.Reserved),
     ];
 
     private static readonly Dictionary<string, PackContentKindEntry> KindsByName =

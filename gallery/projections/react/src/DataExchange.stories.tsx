@@ -1,3 +1,5 @@
+import { action } from 'storybook/actions'
+import { withAction } from './gallery-actions'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { DataExchangeAuthoringEditor, emptyDataExchangeDraft, type DataExchangeAuthoringCatalogue, type DataExchangeAuthoringDraft, type DataExchangeRunSummary } from '@harborline-software/ui-react'
@@ -31,7 +33,7 @@ function DataExchangeScenario({ scenarioId }: { scenarioId: ScenarioId }) {
   const [title, description] = copy[scenarioId]
   const [value, setValue] = useState(() => scenarioId === 'data-exchange.from-empty' ? emptyDataExchangeDraft() : draft)
   const run = scenarioId === 'data-exchange.from-empty' ? undefined : scenarioId === 'data-exchange.partial-failure' ? partialRun : scenarioId === 'data-exchange.stale-review' ? staleRun : currentRun
-  return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><DataExchangeAuthoringEditor value={value} catalogue={catalogue} run={run} canCommit onChange={setValue} onDiscoverSource={() => setValue(current => ({ ...current, discoveredColumns: draft.discoveredColumns }))} onDryRun={() => undefined} onCommit={() => undefined} /></div></section>
+  return <section className="hl-gallery-scene" data-gallery-probe data-gallery-scenario={scenarioId}><header className="hl-gallery-heading"><h2>{title}</h2><p>{description}</p></header><div className="hl-gallery-stage"><DataExchangeAuthoringEditor value={value} catalogue={catalogue} run={run} canCommit onChange={withAction('DataExchangeAuthoringEditor.onChange', setValue)} onDiscoverSource={withAction('DataExchangeAuthoringEditor.onDiscoverSource', () => setValue(current => ({ ...current, discoveredColumns: draft.discoveredColumns })))} onDryRun={action('DataExchangeAuthoringEditor.onDryRun')} onCommit={action('DataExchangeAuthoringEditor.onCommit')} onSaveDraft={action('DataExchangeAuthoringEditor.onSaveDraft')} /></div></section>
 }
 const meta = { title: 'Platform/Data Exchange', component: DataExchangeScenario, tags: ['autodocs'], parameters: { layout: 'padded', controls: { disable: true } } } satisfies Meta<typeof DataExchangeScenario>
 export default meta

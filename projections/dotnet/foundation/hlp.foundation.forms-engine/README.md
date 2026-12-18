@@ -168,3 +168,17 @@ revision introduces neither stronger promise nor API host adoption.
 This is an implementation checkpoint, not HLF-055 completion. All 80 captured source cases and all
 38 migration-gap cases pass. The package and its destination-neutral authoring-host boundary are
 package/consumer green. HLF-055 remains open for the authenticated inspection-review vertical slice.
+
+## Submission stamps (revision 26)
+
+The submitter comes from the engine's current execution scope. The engine clock stamps
+the acceptance, audit, and projection instant. Set the optional typed
+FormSubmitRequest.CapturedAt only for evidence of when the client captured the form.
+It is never used for rules, backdating, or command time. Without it the stored stamp is
+the engine instant. Replays return the first receipt without changing either stamp.
+Candidates cannot set submitter or submitted_at; the engine returns
+form.engine.stamp-override with the reserved field before staging any mutation.
+The journal preserves capture evidence, and older rows with no capture stamp read back
+as captured at their submitted instant. The result does not add device or location
+stamping or change how an API maps incoming requests. The full-projection audit
+snapshot keeps its own UTC generation instant, separate from device evidence.

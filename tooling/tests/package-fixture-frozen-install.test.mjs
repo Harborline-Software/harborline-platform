@@ -1597,7 +1597,9 @@ function runAggregatesRendererInstall(state, { failCopy, failMkdir } = {}) {
   const renderer = body.slice(rendererStart, end)
   assert.equal(Buffer.byteLength(guards), 908)
   assert.equal(createHash('sha256').update(guards).digest('hex'), 'e2240922fe8beca78c1a8fd016fc1d285b328bc977bbb33ac87092437baff0c9')
-  assert.equal(createHash('sha256').update(body.slice(engineStart, rendererStart)).digest('hex'), 'fed64890d196ec339e790b423c397532e900596260a9e68fe59d6661d0e69f5e')
+  // T-1138 oracle: c124c5415's engine block with only the Aggregates NuGet consumer and package
+  // cache paths moved from fixtureRoot to nugetFixtureRoot under the approved scratch policy.
+  assert.equal(createHash('sha256').update(body.slice(engineStart, rendererStart)).digest('hex'), 'f16458ac77b661baabe8dfdd7daffa6d36ae318841b6d6b0b09d9f01b9b3f1c3')
   assert.equal(createHash('sha256').update(body.slice(end)).digest('hex'), '2dbbdf2bda60b586f127fdc58069e38bdb9d0ded0fc089f90ad38e501abef01e')
   assert.doesNotMatch(guards + renderer, /engineTimeline|engineConsumer|runNugetConsumer|proofLines|clientRun/,
     'unit slices supply no engine timeline and invoke no native or client proof')

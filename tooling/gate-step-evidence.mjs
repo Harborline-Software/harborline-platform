@@ -52,6 +52,7 @@ export const reusableStepInputs = {
   ],
   'ui-shared-conformance': [
     ...BUILD_INPUTS,
+    'tooling/phase4-execution-boundary.mjs',
     'tooling/run-shared.mjs',
     'tooling/run-ui-module-shared.mjs',
     // HLP-0009: both runners read the catalog through its loader.
@@ -85,6 +86,7 @@ export const reusableStepInputs = {
     'docs/evidence/design-review',
     'tooling/validate-gallery.mjs',
     'tooling/verify-package-fixtures.mjs',
+    'tooling/phase4-execution-boundary.mjs',
     'tooling/fetch-nuget-package.mjs',
     'tooling/package-fixture-frozen-install.mjs',
     'tooling/library-promotion-proof.mjs',

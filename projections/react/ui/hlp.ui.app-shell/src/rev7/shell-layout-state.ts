@@ -127,10 +127,10 @@ export function resolveRev7ShellGeometry({
   navWidth = 260,
   panelWidth = REV7_SHELL_BUDGETS.dockedPanelDefaultWidthPx,
   bottomWidth = 0,
-  detailsWidth = 280,
-  detailsGap = 12,
-  detailsClear = 24,
-  detailsLane = 520,
+  detailsWidth = 340,
+  detailsGap = 0,
+  detailsClear = 32,
+  detailsLane = 640,
 }: Rev7ShellGeometryInput): Rev7ShellGeometry {
   const safeHostWidth = Number.isFinite(hostWidth) ? Math.max(0, hostWidth) : 1280
   const isPhone = isRev7PhoneWidth(safeHostWidth)

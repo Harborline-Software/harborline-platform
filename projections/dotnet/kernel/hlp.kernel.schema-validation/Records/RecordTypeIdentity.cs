@@ -132,12 +132,13 @@ public enum ReferenceDeleteBehavior
 }
 
 /// <summary>
-/// A record reference: a real foreign key to records of exactly one target Record Type or of one target Class,
-/// whose membership is derived (records-ck-10; ADR-0026; ADR-0054; L091, L1424). Its stored value is qualified,
-/// carrying the target's type with its id (L1426). Cardinality and delete behaviour are declared, never defaulted.
+/// A record reference: a real foreign key to records of exactly one target Record Type, of one target Class or of one
+/// target Trait, whose membership is derived (records-ck-10, records-ck-46; ADR-0026; ADR-0054; ADR-0207 decision 4; L091,
+/// L1424). Its stored value is qualified, carrying the target's type with its id (L1426). Cardinality and delete behaviour
+/// are declared, never defaulted.
 /// </summary>
-/// <param name="TargetTypeId">The one target Record Type; exclusive with <paramref name="TargetClassId"/>.</param>
-/// <param name="TargetClassId">The one target Class; exclusive with <paramref name="TargetTypeId"/>.</param>
+/// <param name="TargetTypeId">The one target Record Type; exclusive with the Class and Trait targets.</param>
+/// <param name="TargetClassId">The one target Class; exclusive with the type and Trait targets.</param>
 /// <param name="Cardinality">One or many target records.</param>
 /// <param name="OnDelete">Block, orphan or cascade, applied when a target's tombstone is written (DES-0046).</param>
 /// <param name="RequiredTraitId">
@@ -150,6 +151,11 @@ public enum ReferenceDeleteBehavior
 /// current state, publication refuses unless it still matches, and installation checks it against the pinned
 /// dependency closure.
 /// </param>
+/// <param name="TargetTraitId">
+/// The one target Trait (records-ck-46; ADR-0207 decision 4); exclusive with the type and Class targets. A record satisfies
+/// it when its concrete Record Type declares the Trait in the current catalogue, checked at write time. Publication and
+/// installation refuse it until ADR-0207 decision 9's tests pass (T-615/trait-target-resolution-and-history).
+/// </param>
 public sealed record RecordReferenceDefinition(
     string? TargetTypeId,
     string? TargetClassId,
@@ -157,7 +163,8 @@ public sealed record RecordReferenceDefinition(
     ReferenceDeleteBehavior? OnDelete,
     string? RequiredTraitId = null,
     bool Parent = false,
-    RecordReferencePin? Pin = null);
+    RecordReferencePin? Pin = null,
+    string? TargetTraitId = null);
 
 /// <summary>
 /// One sealed cross-package edge (records-ck-41): the target's package, definition id, exact published version and
@@ -376,10 +383,10 @@ public sealed class RecordsIntentValidator
                 "A reference field's value is a record reference, so it has no field-kind binding."));
         }
 
-        if (string.IsNullOrWhiteSpace(reference.TargetTypeId) == string.IsNullOrWhiteSpace(reference.TargetClassId))
+        if (RecordReferenceEligibility.TargetKinds(reference) != 1)
         {
             refusals.Add(new("records.reference.target_ambiguous", pointer,
-                "A reference names exactly one target type or one target class."));
+                "A reference names exactly one target type, one target class or one target trait."));
         }
 
         if (reference.Cardinality is null)
@@ -999,7 +1006,7 @@ public sealed class RecordTypeSchemaCompiler
     }
 
     // L1426 / ADR-0054: a stored reference is qualified, carrying the target's type with its id. A type-targeted
-    // reference pins the type; a class target admits any type here, and membership is checked at write time.
+    // reference pins the type; a class or trait target admits any type here, and membership is checked at write time.
     private static object ReferenceSchema(RecordReferenceDefinition reference)
     {
         object type = string.IsNullOrWhiteSpace(reference.TargetTypeId)

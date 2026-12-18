@@ -196,33 +196,33 @@ try {
   process.exit(2)
 }
 
+// A forced exit can truncate a large report when the catalog reads stdout through a pipe.
 if (asJson) {
   process.stdout.write(`${JSON.stringify({generated: true, ...scan}, null, 2)}\n`)
-  process.exit(0)
+} else {
+  const tally = rows => rows.reduce((counts, row) => {
+    const key = `${row.category}/${row.kind}`
+    counts[key] = (counts[key] ?? 0) + 1
+    return counts
+  }, {})
+  const total = category => scan.modules.reduce((sum, row) =>
+    sum + [...row.react, ...row.blazor].filter(entry => entry.category === category).length, 0)
+
+  process.stdout.write(`${scan.moduleCount} modules, ${scan.sheetCount} stylesheets across both lanes\n`)
+  process.stdout.write(`  direct-literal      ${String(total('direct-literal')).padStart(4)}  a value with no token behind it\n`)
+  process.stdout.write(`  module-local-token  ${String(total('module-local-token')).padStart(4)}  a module defining its own palette from literals\n\n`)
+
+  for (const row of scan.modules.sort((a, b) =>
+    (b.react.length + b.blazor.length) - (a.react.length + a.blazor.length))) {
+    const r = tally(row.react)
+    const b = tally(row.blazor)
+    const fmt = counts => Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ') || '-'
+    const asymmetric = row.react.length !== row.blazor.length ? '  ASYMMETRIC' : ''
+    process.stdout.write(`  ${row.moduleId.padEnd(28)} react[${fmt(r)}]\n`)
+    process.stdout.write(`  ${''.padEnd(28)} blazor[${fmt(b)}]${asymmetric}\n`)
+  }
+
+  process.stdout.write('\nvar(--token, #fallback) is the CORRECT pattern and is not reported: the token is\n'
+    + 'read, the literal is only the default. 582 of this corpus\'s 637 colour literals are that\n'
+    + 'shape, which is why a raw count would have been off by a factor of thirty.\n')
 }
-
-const tally = rows => rows.reduce((counts, row) => {
-  const key = `${row.category}/${row.kind}`
-  counts[key] = (counts[key] ?? 0) + 1
-  return counts
-}, {})
-const total = category => scan.modules.reduce((sum, row) =>
-  sum + [...row.react, ...row.blazor].filter(entry => entry.category === category).length, 0)
-
-process.stdout.write(`${scan.moduleCount} modules, ${scan.sheetCount} stylesheets across both lanes\n`)
-process.stdout.write(`  direct-literal      ${String(total('direct-literal')).padStart(4)}  a value with no token behind it\n`)
-process.stdout.write(`  module-local-token  ${String(total('module-local-token')).padStart(4)}  a module defining its own palette from literals\n\n`)
-
-for (const row of scan.modules.sort((a, b) =>
-  (b.react.length + b.blazor.length) - (a.react.length + a.blazor.length))) {
-  const r = tally(row.react)
-  const b = tally(row.blazor)
-  const fmt = counts => Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(' ') || '-'
-  const asymmetric = row.react.length !== row.blazor.length ? '  ASYMMETRIC' : ''
-  process.stdout.write(`  ${row.moduleId.padEnd(28)} react[${fmt(r)}]\n`)
-  process.stdout.write(`  ${''.padEnd(28)} blazor[${fmt(b)}]${asymmetric}\n`)
-}
-
-process.stdout.write('\nvar(--token, #fallback) is the CORRECT pattern and is not reported: the token is\n'
-  + 'read, the literal is only the default. 582 of this corpus\'s 637 colour literals are that\n'
-  + 'shape, which is why a raw count would have been off by a factor of thirty.\n')

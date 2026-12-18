@@ -110,9 +110,65 @@ These totals describe registrations, not passing tests or production readiness. 
 - **Node.js 24**, the version the CI workflows set up.
 - **pnpm**, pinned by the `packageManager` field in [package.json](package.json).
 - **.NET SDK**, pinned exactly by [global.json](global.json) (roll-forward is disabled).
+- **Docker with a running Linux daemon**, for the tooling self-tests and the positive
+  internal-checkout receipt proof. The worker requires a non-root host user and a
+  Linux kernel with recursive read-only bind support (5.12 or newer). Tests build
+  the repository-pinned worker image; allow the normal pinned toolchain restore.
 - **Git Bash on Windows**, for the scripts that run under `bash`.
 
 The [gate implementation](tooling/run-phase-4-gate.mjs) defines any further prerequisites. Consult it when preparing an environment or investigating a failure.
+
+### Provision the tooling scanner
+
+The tooling self-tests (including the full local Phase 4 gate) require
+[Syft 1.57.2](https://github.com/anchore/syft/releases/tag/v1.57.2). Install the
+pinned executable for your host before running the tests, and set
+`HARBORLINE_TEST_SYFT` to its absolute path in the shell running the checks.
+
+For Bash:
+
+```sh
+export HARBORLINE_TEST_SYFT=/absolute/path/to/syft
+"$HARBORLINE_TEST_SYFT" version -o json
+```
+
+For PowerShell:
+
+```powershell
+$env:HARBORLINE_TEST_SYFT = 'C:\path\to\syft.exe'
+& $env:HARBORLINE_TEST_SYFT version -o json
+```
+
+Confirm the reported `version` is `1.57.2`, then run your check. The tests
+fail if the executable is missing or the version differs; they do not install it.
+
+### Prepare the app-shell feed on a fresh gate host
+
+Before the gate, build the two pinned public API tarballs once on the host,
+outside any Phase 4 worker. From the trusted Platform checkout, replacing the
+absolute checkout paths below with your own:
+
+```sh
+cd /absolute/path/to/harborline-platform
+HARBORLINE_API_REPO=/absolute/path/to/harborline-api node tooling/resolve-appshell-feed.mjs
+```
+
+For PowerShell:
+
+```powershell
+Set-Location -LiteralPath 'C:\absolute\path\to\harborline-platform'
+$env:HARBORLINE_API_REPO = 'C:\absolute\path\to\harborline-api'
+node tooling/resolve-appshell-feed.mjs
+```
+
+The resolver checks both SHA-256 pins in
+[`tooling/appshell-feed-provenance.json`](tooling/appshell-feed-provenance.json)
+and caches the matching bytes in `~/.harborline/feed-cache`. If you set
+`HARBORLINE_FEED_CACHE` to another absolute directory, use the same setting for
+this prerequisite and the gate. The gate verifies both cached tarballs before
+starting a worker and prints a checkout-specific build command if either is
+missing or mismatched. Workers receive the checked bytes through their existing
+owned output handoff; they never build the feed. `/tmp` remains no-execute.
 
 ### Full gate
 
