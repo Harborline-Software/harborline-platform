@@ -196,6 +196,59 @@ public sealed class BookingInterpreterTests
         await store.PublishAsync(document.Key, document.VersionId, 1, "publish");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task T1334_Interpreter_refuses_missing_or_mismatched_tenant_before_definition_read(bool missing)
+    {
+        var definitions = System.Reflection.DispatchProxy.Create<IVersionedDefinitionStore, DefinitionReadCounter>();
+        var counter = (DefinitionReadCounter)definitions;
+        var events = new InMemoryCalendarEventStore();
+        var runtime = new Probe();
+        var requester = new FixedRequester(Guid.Parse("7a6f3c2e-0000-4000-8000-000000000007"));
+        var actor = new RequestActor("oidc:alice", missing ? null : new TenantId("other"));
+        var claims = new BookableClaimService(runtime, events, requester, new BookingAllocationWrite(AllocationPipeline.Create().Records, events), actor);
+        var interpreter = new BookingInterpreter(definitions, claims);
+        var result = await interpreter.Claim(Tenant, "op", "class", "subject", new Dictionary<string, ParticipantRef>(), Start, End);
+        Assert.Equal(missing ? "booking.claim.no_requester" : "booking.claim.tenant_mismatch", result.Refusal);
+        Assert.Equal(0, counter.Reads);
+        Assert.Equal(0, runtime.Calls);
+        Assert.Empty(await events.ListAsync(Tenant));
+    }
+
+    [Fact]
+    public async Task T1334_Missing_principal_refuses_before_definition_and_window_reads()
+    {
+        var definitions = System.Reflection.DispatchProxy.Create<IVersionedDefinitionStore, DefinitionReadCounter>();
+        var counter = (DefinitionReadCounter)definitions;
+        var events = new InMemoryCalendarEventStore();
+        var runtime = new Probe();
+        var requester = new FixedRequester(Guid.Parse("7a6f3c2e-0000-4000-8000-000000000007"));
+        var claims = new BookableClaimService(runtime, events, requester, new BookingAllocationWrite(AllocationPipeline.Create().Records, events), new RequestActor("", Tenant));
+        var result = await new BookingInterpreter(definitions, claims).Claim(Tenant, "op", "class", "subject", new Dictionary<string, ParticipantRef>(), Start, End);
+        Assert.Equal("booking.claim.no_requester", result.Refusal);
+        Assert.Equal(0, counter.Reads);
+        Assert.Equal(0, runtime.Calls);
+        Assert.Empty(await events.ListAsync(Tenant));
+    }
+
+    public class DefinitionReadCounter : System.Reflection.DispatchProxy
+    {
+        public int Reads { get; private set; }
+        protected override object? Invoke(System.Reflection.MethodInfo? targetMethod, object?[]? args)
+        {
+            Reads++;
+            throw new InvalidOperationException("Unexpected definition read");
+        }
+    }
+
+    private sealed class RequestActor(string userId, TenantId? tenant) : IAuthenticatedActorContext
+    {
+        public string UserId => userId;
+        public IReadOnlyList<string> Roles => [];
+        public Harborline.Foundation.MultiTenancy.TenantMetadata? Tenant => tenant.HasValue ? new() { Id = tenant.Value, Name = tenant.Value.Value } : null;
+    }
+
     private sealed class Probe : IAvailabilityRuntime
     {
         public bool Deny { get; set; }

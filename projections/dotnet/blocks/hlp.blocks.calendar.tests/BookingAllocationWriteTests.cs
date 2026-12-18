@@ -281,9 +281,48 @@ public sealed class BookingAllocationWriteTests
         Assert.Empty(await RowsAsync(pipeline.Reopen(), Globex));
     }
 
-    private sealed class AuthenticatedRequester : IPartyContext, IAuthenticatedActorContext
+    [Fact]
+    public async Task T1334_Absent_tenant_uses_authenticated_tenant()
     {
-        public string UserId => "oidc:alice";
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var claims = pipeline.Claims(await RuntimeAsync(events), events, new AuthenticatedRequester());
+        var outcome = await claims.Claim(null, Write("no-tenant"), Induction, All, Utc(10), Utc(11));
+        Assert.True(outcome.Claimed);
+        Assert.Equal("acme", Assert.Single(pipeline.Asked).Tenant);
+        Assert.Single(await RowsAsync(pipeline.Reopen(), Acme));
+    }
+
+    [Fact]
+    public async Task T1334_Two_principals_for_one_party_are_distinct_actors()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create();
+        var runtime = await RuntimeAsync(events);
+        var first = pipeline.Claims(runtime, events, new AuthenticatedRequester("oidc:alice"));
+        var second = pipeline.Claims(runtime, events, new AuthenticatedRequester("oidc:bob"));
+        Assert.True((await first.Claim(Acme, Write("alice"), Induction, All, Utc(10), Utc(11))).Claimed);
+        Assert.True((await second.Claim(Acme, Write("bob"), Induction, All, Utc(13), Utc(14))).Claimed);
+        Assert.Equal(new[] { "oidc:alice", "oidc:bob" }, pipeline.Asked.Select(x => x.Principal));
+        Assert.All(await events.ListAsync(Acme), e => Assert.Equal(Actor, e.CreatedBy));
+    }
+
+    [Fact]
+    public async Task T1334_Party_alone_does_not_grant_records_write()
+    {
+        var events = new InMemoryCalendarEventStore();
+        var pipeline = AllocationPipeline.Create(allow: false);
+        var claims = pipeline.Claims(await RuntimeAsync(events), events, new AuthenticatedRequester());
+        var result = await claims.Claim(Acme, Write("denied-party"), Induction, All, Utc(10), Utc(11));
+        Assert.Equal("booking.claim.allocation_refused", result.Refusal);
+        Assert.Equal("oidc:alice", Assert.Single(pipeline.Asked).Principal);
+        Assert.Empty(await events.ListAsync(Acme));
+        Assert.Empty(await RowsAsync(pipeline.Reopen(), Acme));
+    }
+
+    private sealed class AuthenticatedRequester(string principal = "oidc:alice") : IPartyContext, IAuthenticatedActorContext
+    {
+        public string UserId => principal;
         public IReadOnlyList<string> Roles => [];
         public Harborline.Foundation.MultiTenancy.TenantMetadata Tenant => new() { Id = Acme, Name = "acme" };
         public ValueTask<Guid> GetCurrentPartyIdAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Actor);
