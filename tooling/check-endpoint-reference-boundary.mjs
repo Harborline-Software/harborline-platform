@@ -84,7 +84,11 @@ for (const r of roots) {
     if (run.status !== 0) throw new Error(`restore graph generation failed: ${(run.stderr || run.stdout).trim().slice(0, 500)}`)
     graph = JSON.parse(readFileSync(output, 'utf8')).projects
   } catch (error) { reasons.add(error.message) } finally { rmSync(temp, {recursive: true, force: true}) }
-  const normalizeSpecs = (items, versionField) => Object.fromEntries(Object.entries(items ?? {}).map(([id, value]) => [id.toLowerCase(), String(versionField ? value?.version ?? '' : value).replace(/\s+/g, '').toLowerCase()]).sort(([a], [b]) => a.localeCompare(b)))
+  // Compare the complete NuGet package specification: no fields are excluded. Sort object keys
+  // only; array order and all values remain significant, including sources and pinning settings.
+  const stableSpec = value => Array.isArray(value) ? value.map(stableSpec)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, stableSpec(item)])) : value
+
   function violation(dependency, path) {
     const key = JSON.stringify(path)
     if (!reported.has(key)) { reported.add(key); violations.push({root: name, kind: r.kind, production: r.production, dependency, path}) }
@@ -101,14 +105,11 @@ for (const r of roots) {
       if (resolve(assets.project?.restore?.projectPath ?? '') !== file) throw new Error('assets project path does not match evaluated project')
     } catch (error) { reasons.add(`${label(file)}: ${error.message}`); return }
     const tfm = result.Properties.TargetFramework
-    const wanted = graph?.[file]?.frameworks?.[tfm]
-    const restored = assets.project?.frameworks?.[tfm]
+    const wanted = graph?.[file]
+    const restored = assets.project
     if (!wanted || !restored) reasons.add(`${label(file)}: restore graph specification missing for ${tfm}`)
-    for (const [key, versionField] of [['dependencies', true], ['centralPackageVersions', false]]) {
-      if (wanted && restored && JSON.stringify(normalizeSpecs(wanted[key], versionField)) !== JSON.stringify(normalizeSpecs(restored[key], versionField))) {
-        reasons.add(`${label(file)}: restored ${key} do not match evaluated restore graph for ${tfm}`)
-      }
-    }
+    else if (JSON.stringify(stableSpec(wanted)) !== JSON.stringify(stableSpec(restored)))
+      reasons.add(`${label(file)}: restored project specification does not match evaluated restore graph for ${tfm}`)
     const targets = Object.entries(assets.targets ?? {}).filter(([key]) => key.toLowerCase() === tfm.toLowerCase() || key.toLowerCase().startsWith(`${tfm.toLowerCase()}/`))
     if (!targets.length) { reasons.add(`${label(file)}: assets missing target ${tfm}`); return }
     for (const [targetName, entries] of targets) {

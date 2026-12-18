@@ -35,11 +35,11 @@ function run(t, files, assets = {}) {
     const file = join(root, name)
     const graphFile = join(root, 'fixture-graph.json')
     const graph = spawnSync('dotnet', ['msbuild', file, '-nologo', '-t:GenerateRestoreGraphFile', '-p:Configuration=Release', `-p:RestoreGraphOutputPath=${graphFile}`, '-v:quiet'], {cwd: root, encoding: 'utf8'})
-    const spec = graph.status === 0 ? JSON.parse(readFileSync(graphFile, 'utf8')).projects[file]?.frameworks?.['net11.0'] : null
-    const {__logs: logs = [], __dependencies, __centralPackageVersions, ...entries} = assets[name] ?? {}
-    const framework = {...(spec ?? {dependencies: {}}), ...(__dependencies ? {dependencies: __dependencies} : {}), ...(__centralPackageVersions ? {centralPackageVersions: __centralPackageVersions} : {})}
+    const spec = graph.status === 0 ? JSON.parse(readFileSync(graphFile, 'utf8')).projects[file] : null
+    const {__logs: logs = [], __dependencies, __centralPackageVersions, __restore, ...entries} = assets[name] ?? {}
+    const framework = {...(spec?.frameworks?.['net11.0'] ?? {dependencies: {}}), ...(__dependencies ? {dependencies: __dependencies} : {}), ...(__centralPackageVersions ? {centralPackageVersions: __centralPackageVersions} : {})}
     const projectName = name.split('/').pop().replace(/\.csproj$/, '')
-    put(`obj/${projectName}/project.assets.json`, JSON.stringify({version: 3, logs, targets: {'net11.0': entries}, project: {restore: {projectPath: file}, frameworks: {'net11.0': framework}}}))
+    put(`obj/${projectName}/project.assets.json`, JSON.stringify({version: 3, logs, targets: {'net11.0': entries}, project: {...(spec ?? {}), restore: {...(spec?.restore ?? {}), projectPath: file, ...(__restore ?? {})}, frameworks: {'net11.0': framework}}}))
   }
   const r = spawnSync(process.execPath, [checker, '--root', root], {encoding: 'utf8', maxBuffer: 8 * 1024 * 1024})
   if (process.env.T1249_RECEIPT_DIR) {
@@ -153,5 +153,12 @@ test('central NuGet ranges accept matching restore specifications', t => {
 test('changed central NuGet version makes a restored graph unexamined', t => {
   const r = run(t, {'Directory.Packages.props': '<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup><ItemGroup><PackageVersion Include="Example.Middle" Version="2.0.0" /></ItemGroup></Project>', 'Engine.csproj': project('<PackageReference Include="Example.Middle" />', '<PackageId>Harborline.Foundation.Forms.Engine</PackageId>'), 'gallery/Gallery.csproj': browser(''), 'Adapter.csproj': adapter('')}, {'Engine.csproj': {'Example.Middle/1.0.0': {type: 'package'}, __centralPackageVersions: {'Example.Middle': '1.0.0'}}})
   assert.equal(r.status, 1)
-  assert.ok(r.output.unexamined.some(x => x.root === 'Engine.csproj' && x.reasons.some(s => s.includes('centralPackageVersions'))))
+  assert.ok(r.output.unexamined.some(x => x.root === 'Engine.csproj' && x.reasons.some(s => s.includes('project specification'))))
+})
+
+
+test('changed central transitive pinning makes a restored graph unexamined', t => {
+  const r = run(t, {'Directory.Packages.props': '<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally><CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled></PropertyGroup><ItemGroup><PackageVersion Include="Example.Middle" Version="1.0.0"/><PackageVersion Include="Example.Transitive" Version="2.0.0"/></ItemGroup></Project>', 'Engine.csproj': project('<PackageReference Include="Example.Middle" />', '<PackageId>Harborline.Foundation.Forms.Engine</PackageId>'), 'gallery/Gallery.csproj': browser(''), 'Adapter.csproj': adapter('')}, {'Engine.csproj': {'Example.Middle/1.0.0': {type: 'package', dependencies: {'Example.Transitive': '1.0.0'}}, 'Example.Transitive/1.0.0': {type: 'package'}, __restore: {CentralPackageTransitivePinningEnabled: false}}})
+  assert.equal(r.status, 1)
+  assert.ok(r.output.unexamined.some(x => x.root === 'Engine.csproj'))
 })
