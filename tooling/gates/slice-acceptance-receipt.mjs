@@ -216,9 +216,10 @@ export function signerContext(env) {
 
 const sameRepository = (run, field) => run?.[field]?.full_name === REPOSITORY
 
-// The caller must call exactly the acceptance workflow, at exactly the revision GitHub reports it ran.
+// The caller must call exactly the acceptance workflow, at exactly the revision GitHub reports it ran. A trailing YAML
+// comment on that line is allowed; any other `uses:` is not.
 export function callerAgrees(text, revision) {
-  const uses = [...text.matchAll(/^\s*(?:-\s+)?uses:\s*(\S+)\s*$/gm)].map(match => match[1])
+  const uses = [...text.matchAll(/^\s*(?:-\s+)?uses:\s*(\S+)(?:\s+#.*)?\s*$/gm)].map(match => match[1])
   return uses.length === 1 && uses[0] === `${REPOSITORY}/${ACCEPTANCE_WORKFLOW}@${revision}`
 }
 

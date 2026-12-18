@@ -256,6 +256,14 @@ for (const [name, mutate, message] of [
   assert.throws(() => f.observe(), message)
 })
 
+test('the caller check allows a version comment on the one call and nothing else', () => {
+  assert.equal(slice.callerAgrees(`jobs:\n  run:\n    uses: ${REPO}/${RUN_FILE}@${HARNESS} # approved\n`, HARNESS), true)
+  assert.equal(slice.callerAgrees(`jobs:\n  run:\n    uses: ${REPO}/${RUN_FILE}@main\n`, HARNESS), false)
+  assert.equal(slice.callerAgrees(`jobs:\n  run:\n    uses: ./${RUN_FILE}\n`, HARNESS), false)
+  assert.equal(slice.callerAgrees(`jobs:\n  run:\n    uses: fork/harborline-platform/${RUN_FILE}@${HARNESS}\n`, HARNESS), false)
+  assert.equal(slice.callerAgrees(`jobs:\n  run:\n    steps:\n      - uses: actions/checkout@${SIGNER}\n  call:\n    uses: ${REPO}/${RUN_FILE}@${HARNESS}\n`, HARNESS), false)
+})
+
 test('the signer context admits only workflow_run on main with a full signer revision', () => {
   const env = {GITHUB_EVENT_NAME: 'workflow_run', GITHUB_REF: 'refs/heads/main', GITHUB_REPOSITORY: REPO,
     SIGNER_REPOSITORY: REPO, SIGNER_SHA: SIGNER, SOURCE_RUN_ID: '4242', SOURCE_RUN_ATTEMPT: '2'}
