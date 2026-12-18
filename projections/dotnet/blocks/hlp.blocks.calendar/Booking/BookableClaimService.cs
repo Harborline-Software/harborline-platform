@@ -4,6 +4,7 @@ using Harborline.Blocks.Calendar.Models;
 using Harborline.Blocks.Calendar.Services;
 using Harborline.Foundation.Assets.Common;
 using Harborline.Foundation.Authorization;
+using Harborline.Foundation.MultiTenancy;
 using Harborline.Blocks.BuilderDefinitions;
 
 namespace Harborline.Blocks.Calendar.Booking;
@@ -23,6 +24,8 @@ public static class BookableClaimCodes
     public const string RequirementUnresolved = "booking.claim.requirement_unresolved";
     /// <summary>No authenticated requester could be resolved.</summary>
     public const string NoRequester = "booking.claim.no_requester";
+    /// <summary>The requested tenant differs from the authenticated tenant.</summary>
+    public const string TenantMismatch = "booking.claim.tenant_mismatch";
     /// <summary>The window is not inside a required Resource's supply.</summary>
     public const string OutsideSupply = "booking.claim.outside_supply";
     /// <summary>A required Resource has no place left over its buffered footprint.</summary>
@@ -95,20 +98,38 @@ public sealed class BookableClaimService
     private readonly IAvailabilityRuntime _runtime;
     private readonly ICalendarEventStore _events;
     private readonly IPartyContext _requester;
+    private readonly IAuthenticatedActorContext _actor;
     private readonly BookingAllocationWrite _allocations;
 
     /// <summary>Creates the claim service from availability, event-store, requester and Allocation-write collaborators.</summary>
     public BookableClaimService(
-        IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester, BookingAllocationWrite allocations)
+        IAvailabilityRuntime runtime, ICalendarEventStore events, IPartyContext requester, BookingAllocationWrite allocations, IAuthenticatedActorContext actor)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(allocations);
+        ArgumentNullException.ThrowIfNull(actor);
         _runtime = runtime;
         _events = events;
         _requester = requester;
         _allocations = allocations;
+        _actor = actor;
+    }
+
+    internal string? ValidateTenant(TenantId? requestedTenant, out TenantId tenantId, out string actorId)
+    {
+        actorId = _actor.UserId;
+        tenantId = default;
+        var currentTenant = _actor.Tenant;
+        if (currentTenant is null)
+            return BookableClaimCodes.NoRequester;
+        if (string.IsNullOrWhiteSpace(actorId) || currentTenant.Id.IsSystemSentinel || currentTenant.Status != TenantStatus.Active)
+            return BookableClaimCodes.NoRequester;
+        if (requestedTenant.HasValue && requestedTenant.Value != currentTenant.Id)
+            return BookableClaimCodes.TenantMismatch;
+        tenantId = currentTenant.Id;
+        return null;
     }
 
     /// <summary>
@@ -117,7 +138,7 @@ public sealed class BookableClaimService
     /// event per required Resource and the claim's Allocation commit together; on refusal nothing is written.
     /// </summary>
     public async Task<BookableClaimOutcome> Claim(
-        TenantId tenantId,
+        TenantId? tenant,
         BookingClaimWrite claim,
         BookingBookableDefinition bookable,
         IReadOnlyList<BookableClaimResource> resources,
@@ -128,6 +149,10 @@ public sealed class BookableClaimService
         ArgumentNullException.ThrowIfNull(claim);
         ArgumentNullException.ThrowIfNull(bookable);
         ArgumentNullException.ThrowIfNull(resources);
+
+        var refusal = ValidateTenant(tenant, out var tenantId, out var actorId);
+        if (refusal is not null)
+            return BookableClaimOutcome.Refused(refusal);
 
         if (claim.Bookable.Key.Tenant != tenantId.Value || claim.Bookable.Key.Kind != DefinitionKind.Bookables)
             return BookableClaimOutcome.Refused(BookableClaimCodes.RequirementUnresolved);
@@ -176,7 +201,7 @@ public sealed class BookableClaimService
 
         for (var attempt = 1; attempt <= MaxCapacityAttempts; attempt++)
         {
-            var result = await _allocations.AttemptAsync(tenantId, claimedBy, claim.OperationId, allocation, async token =>
+            var result = await _allocations.AttemptAsync(tenantId, actorId, claim.OperationId, allocation, async token =>
             {
                 // Epochs first: the capacity read below is advisory until the joined commit accepts it.
                 var epochs = new Dictionary<ParticipantRef, long>(required.Count);

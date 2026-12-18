@@ -161,7 +161,7 @@ public sealed partial class BookingAllocationWrite
     /// </summary>
     internal async Task<BookingAllocationAttempt> AttemptAsync(
         TenantId tenantId,
-        Guid claimedBy,
+        string actorId,
         string operationId,
         BookingAllocation allocation,
         Func<CancellationToken, Task<BookingOccupancyPlan>> plan,
@@ -172,7 +172,7 @@ public sealed partial class BookingAllocationWrite
         try
         {
             outcome = await _records.CreateJoinedAsync(
-                new RecordWriteScope(tenantId.Value, claimedBy.ToString("D")),
+                new RecordWriteScope(tenantId.Value, actorId),
                 new RecordCreateRequest(BookingAllocationRecord.RecordTypeId, operationId, BookingAllocationRecord.ToBody(allocation)),
                 participant,
                 OperationOrigin,

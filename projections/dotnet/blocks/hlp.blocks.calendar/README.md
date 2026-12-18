@@ -262,6 +262,11 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
   `requires` by name, reads capacity through `IAvailabilityRuntime` (exclusive: any overlap refuses;
   pool: overlap depth up to the size; the required set as a conjunction), and commits one `Bookable`
   event per Resource. Refusals are stable `booking.claim.*` codes and write nothing.
+  - **Authenticated scope.** The host supplies `IAuthenticatedActorContext` to the claim service. Its
+    principal is the Records gate and audit actor; `IPartyContext` resolves the requester Party for
+    the booking. A null service tenant uses the authenticated tenant; a supplied tenant that differs
+    refuses `booking.claim.tenant_mismatch`. The interpreter requires a tenant and checks it before
+    reading definitions. A missing principal or authenticated tenant refuses `booking.claim.no_requester`.
   - **Buffers are the Resource's `SetupMinutes` and `CleanupMinutes`.** Each Resource's footprint is
     widened by its own buffers, and each committed event carries them as its padding, so the next read
     sees the full buffered footprint. This is the owner's ruling of 2026-09-29 (DES-0025 open ruling 5,
@@ -300,7 +305,7 @@ S0/S1 left these `null`/empty; **S2 (below) populates them** — the participati
     resolves exactly that revision and returns null for a missing or unresolvable pin; it never falls back
     to the current head.
   - **Host wiring.** `AddBlocksCalendar` registers `ICalendarOccupancyCommit` from the registered event store and
-    `BookingAllocationWrite`; the host registers `RecordWriteOperation`. Before the first claim, the host must publish the tenant's Class and creation role, then create and publish `platform.allocation` using `PlatformPackageSeed.AllocationRecordType(tenant, version, classId, creationRoleId)` through `RecordTypeDefinitionStore.CreateDraftAsync` and `PublishAsync`. Installing the pack alone does not publish this Records type. The in-memory store cannot lose
+    `BookingAllocationWrite`; the host registers `RecordWriteOperation` and `IAuthenticatedActorContext`. Before the first claim, the host must publish the tenant's Class and creation role, then create and publish `platform.allocation` using `PlatformPackageSeed.AllocationRecordType(tenant, version, classId, creationRoleId)` through `RecordTypeDefinitionStore.CreateDraftAsync` and `PublishAsync`. Installing the pack alone does not publish this Records type. The in-memory store cannot lose
     an acknowledgement between the two stores; a durable host commits both in one physical transaction and
     proves that case itself.
 

@@ -425,12 +425,14 @@ public sealed class BookableClaimTests
         var runtime = await RuntimeAsync(store);
         var requester = new FixedRequester(Actor);
         var allocations = new BookingAllocationWrite(AllocationPipeline.Create().Records, store);
-        Assert.Equal("runtime", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(null!, store, requester, allocations)).ParamName);
-        Assert.Equal("events", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, null!, requester, allocations)).ParamName);
-        Assert.Equal("requester", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, null!, allocations)).ParamName);
-        Assert.Equal("allocations", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, requester, null!)).ParamName);
+        var actor = new FixtureActor(Acme);
+        Assert.Equal("runtime", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(null!, store, requester, allocations, actor)).ParamName);
+        Assert.Equal("events", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, null!, requester, allocations, actor)).ParamName);
+        Assert.Equal("requester", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, null!, allocations, actor)).ParamName);
+        Assert.Equal("allocations", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, requester, null!, actor)).ParamName);
+        Assert.Equal("actor", Assert.Throws<ArgumentNullException>(() => new BookableClaimService(runtime, store, requester, allocations, null!)).ParamName);
 
-        var claims = new BookableClaimService(runtime, store, requester, allocations);
+        var claims = new BookableClaimService(runtime, store, requester, allocations, actor);
         await Assert.ThrowsAsync<ArgumentNullException>(() => claims.Claim(Acme, null!, All, Utc(10), Utc(11)));
         Assert.Equal("claim", (await Assert.ThrowsAsync<ArgumentNullException>(
             () => claims.Claim(Acme, (BookingClaimWrite)null!, Procedure, All, Utc(10), Utc(11)))).ParamName);
