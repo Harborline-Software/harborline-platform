@@ -111,6 +111,17 @@ public sealed class TraitDefinitionStore
         string requestId, CancellationToken cancellationToken = default)
         => _store.PublishAsync(KeyOf(tenant, traitId), version, expectedRevision, requestId, cancellationToken);
 
+    internal static bool KeepsOwningPackage(DefinitionDocument document, IReadOnlyList<DefinitionDocument> published)
+    {
+        try
+        {
+            var package = Parse(document.BodyJson ?? "").Envelope?.PackageId;
+            return !string.IsNullOrWhiteSpace(package) && published.All(revision =>
+                StringComparer.Ordinal.Equals(package, Parse(revision.BodyJson ?? "").Envelope?.PackageId));
+        }
+        catch (JsonException) { return false; }
+    }
+
     internal static TraitDocument Parse(string bodyJson) => RecordsJson.Deserialize<TraitDocument>(Encoding.UTF8.GetBytes(bodyJson));
 
     private static DefinitionDocument Catalogue(TraitDocument document, string traitId, string version)

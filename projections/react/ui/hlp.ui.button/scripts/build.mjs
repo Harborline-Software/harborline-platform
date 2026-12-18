@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { emptyDerivedDirectory } from '../../../../../tooling/phase4-execution-boundary.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const dist = resolve(root, 'dist')
@@ -11,8 +12,7 @@ const contextRoot = resolve(root, '../hlp.ui.context-menu')
 const ruleRuntimeRoot = resolve(root, '../../../typescript/foundation/hlp.foundation.rule-runtime')
 const ruleAuthoringRoot = resolve(root, '../../../typescript/foundation/hlp.foundation.rule-authoring')
 
-rmSync(dist, { recursive: true, force: true })
-mkdirSync(dist, { recursive: true })
+emptyDerivedDirectory(dist)
 
 function compile(cwd, args) {
   const result = spawnSync(process.execPath, [typeScript, ...args], { cwd, encoding: 'utf8' })
@@ -131,7 +131,7 @@ const contributions = [
 
 for (const [name, contributionRoot] of contributions) {
   const contributionDist = resolve(contributionRoot, 'dist')
-  rmSync(contributionDist, { recursive: true, force: true })
+  emptyDerivedDirectory(contributionDist)
   compile(contributionRoot, [
     '-p', 'tsconfig.build.json', '--declaration', '--emitDeclarationOnly',
     '--outDir', contributionDist, '--rootDir', resolve(contributionRoot, 'src'),

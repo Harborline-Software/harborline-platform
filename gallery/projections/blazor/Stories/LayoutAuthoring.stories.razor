@@ -1,0 +1,10 @@
+@attribute [Stories("Platform/Layout Authoring")]
+
+<Stories TComponent="LayoutAuthoringScenario">
+    <Story Name="Layout draft">
+        <Template><LayoutAuthoringScenario @attributes="context.Args" /></Template>
+    </Story>
+    <Story Name="Screen layout draft">
+        <Template><LayoutAuthoringScenario @attributes="context.Args" UseScreen="true" /></Template>
+    </Story>
+</Stories>

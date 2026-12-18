@@ -8,11 +8,42 @@
    authority stylesheet (app-shell-rev7.css), which scopes itself to data-revision="7" while rev7 is staged beside rev5.
    Pane order: Navigation, Banner, Infobar, Start sidebar, Main, End sidebar, End panel, Bottom panel. *@
 <div @ref="root" @attributes="RootAttributes">
-    @if (Navigation is not null && RailMode != AppShellRev7RailMode.NoRail)
+    @if (HasNavigation && RailMode != AppShellRev7RailMode.NoRail)
     {
-        <div class="hl-app-shell__rail" data-pane="navigation">@Navigation</div>
+        <div class="hl-app-shell__rail" data-pane="navigation">
+            @if (NavigationZones is { } zones)
+            {
+                <nav aria-label="Navigation">
+                    @Zone("head", zones.Head)
+                    @Zone("mode-switch", zones.ModeSwitch)
+                    @if (zones.Create is not null || zones.CreateGuidance is not null)
+                    {
+                        <div data-navigation-zone="create">@zones.Create@zones.CreateGuidance</div>
+                    }
+                    @if (OnSelectWorkspace.HasDelegate && zones.Workspaces is { Count: > 0 } workspaces)
+                    {
+                        <div data-navigation-zone="workspaces">
+                            @foreach (var workspace in workspaces)
+                            {
+                                <button @ref="workspaceButtons[workspace.Id]" data-v7-shell-shortcut-control="" @key="workspace.Id" type="button" aria-current="@(zones.ActiveWorkspaceId == workspace.Id ? "page" : null)"
+                                        @onclick="() => OnSelectWorkspace.InvokeAsync(workspace.Id)">@workspace.Label</button>
+                            }
+                        </div>
+                    }
+                    @Zone("pinned", zones.Pinned)
+                    @Zone("groups", zones.Groups)
+                    @Zone("recent", zones.Recent)
+                    @Zone("suggested", zones.Suggested)
+                    @Zone("footer", zones.Footer)
+                </nav>
+            }
+            else
+            {
+                @Navigation
+            }
+        </div>
     }
-    @if (Navigation is not null && RailMode == AppShellRev7RailMode.Rail)
+    @if (HasNavigation && RailMode == AppShellRev7RailMode.Rail)
     {
         @Split(AppShellRev7ResizablePane.Rail, RailWidth)
     }
@@ -23,13 +54,13 @@
                 @Banner
                 @if (IsPhone && StartSidebar is not null)
                 {
-                    <button @ref="startSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
+                    <button data-v7-shell-shortcut-control="" @ref="startSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
                             aria-expanded="@AriaValue(startSidebarOpen)" aria-controls="@StartSidebarId"
                             @onclick="ToggleStartSidebar">@StartSidebarLabel</button>
                 }
                 @if (EndSidebarIsPopover)
                 {
-                    <button @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
+                    <button data-v7-shell-shortcut-control="" @ref="endSidebarTrigger" class="hl-app-shell__details-trigger" type="button" aria-haspopup="dialog"
                             aria-expanded="@AriaValue(endSidebarOpen)" aria-controls="@EndSidebarId"
                             @onclick="ToggleEndSidebar">@EndSidebarLabel</button>
                 }
@@ -55,7 +86,7 @@
                          tabindex="-1" hidden="@(IsPhone && !startSidebarOpen)">
                         @if (IsPhone)
                         {
-                            <button type="button" class="hl-app-shell__details-close" @onclick="ToggleStartSidebar">Back</button>
+                            <button @ref="startSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" @onclick="ToggleStartSidebar">Back</button>
                         }
                         <nav aria-label="@StartSidebarLabel">@StartSidebar</nav>
                     </div>
@@ -69,18 +100,63 @@
                          tabindex="-1" hidden="@(EndSidebarIsPopover && !endSidebarOpen)">
                         @if (EndSidebarIsPopover)
                         {
-                            <button type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
+                            <button @ref="endSidebarClose" data-v7-shell-shortcut-control="" type="button" class="hl-app-shell__details-close" @onclick="ToggleEndSidebar">@(IsPhone ? "Back" : $"Close {EndSidebarLabel}")</button>
                         }
                         <div>@EndSidebar</div>
                     </div>
                 }
-                @if (EndPanel is not null)
+                @if (HasEndPanel)
                 {
                     @if (!EffectiveEndPanelOverlay)
                     {
-                        @Split(AppShellRev7ResizablePane.EndPanel, PanelWidth)
+                        @Split(AppShellRev7ResizablePane.EndPanel, DockWidth?.Primary ?? PanelWidth)
                     }
-                    <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EffectiveEndPanelOverlay ? "true" : null)">@EndPanel</div>
+                    <div class="hl-app-shell__end-panel" data-pane="end-panel" data-overlay="@(EffectiveEndPanelOverlay ? "true" : null)">
+                        @if (OpenEndPanels is { } panels)
+                        {
+                            <div @ref="endDockColumnSource" hidden><div><slot></slot></div></div>
+                            <div @ref="endDock" class="hl-app-shell__end-dock" style="@FormattableString.Invariant($"--hl-end-dock-primary-size:{DockWidth!.Value.Primary}px")">
+                                @if (!RendererInfo.IsInteractive)
+                                {
+                                    <template shadowrootmode="open">
+                                        <style>:host{--hl-end-dock-flow:column;--hl-end-dock-rows:minmax(0,1fr);--hl-end-dock-overflow-y:hidden}</style>
+                                        @for (var column = 1; column <= (panels.Count + 1) / 2; column++)
+                                        {
+                                            <div part="column"><slot name="@($"end-column-{column}")"></slot></div>
+                                        }
+                                    </template>
+                                }
+                                @for (var i = 0; i < panels.Count; i++)
+                                {
+                                    var panel = panels[i];
+                                    var column = i / 2 + 1;
+                                    var row = i % 2 + 1;
+                                    var gridRow = row == 1 && i == panels.Count - 1 ? "1 / 3" : row == 1 ? "1" : "2";
+                                    <section @key="panel.Id" slot="@($"end-column-{column}")" class="hl-app-shell__end-dock-panel" aria-label="@panel.Title" data-end-dock-panel="@panel.Id"
+                                             data-end-dock-column="@column" data-end-dock-row="@row"
+                                             style="@FormattableString.Invariant($"grid-column:{column};grid-row:{gridRow};min-block-size:{panel.MinHeight}px")">
+                                        <header class="hl-app-shell__end-dock-heading">
+                                            <h2>@panel.Title</h2>
+                                            @panel.Toolbar
+                                            @if (OnCloseEndPanel.HasDelegate)
+                                            {
+                                                <button @ref="panelCloseButtons[panel.Id]" data-v7-shell-shortcut-control="" type="button" data-end-dock-close="" aria-label="@($"Close {panel.Title}")" @onclick="() => CloseEndDockPanel(panel.Id)">×</button>
+                                            }
+                                        </header>
+                                        <div class="hl-app-shell__end-dock-body">@panel.Body</div>
+                                        @if (panel.Footer is not null)
+                                        {
+                                            <footer>@panel.Footer</footer>
+                                        }
+                                    </section>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            @EndPanel
+                        }
+                    </div>
                 }
             </div>
         </div>
@@ -124,6 +200,8 @@
     [Parameter] public bool EndPanelOverlay { get; set; }
     /// <summary>Pane 1: the Navigation rail, or the settings or Workshop sidebar.</summary>
     [Parameter] public RenderFragment? Navigation { get; set; }
+    /// <summary>Structured, admitted Navigation zones rendered in canonical order.</summary>
+    [Parameter] public AppShellRev7NavigationZones? NavigationZones { get; set; }
     /// <summary>Pane 2: the Banner.</summary>
     [Parameter] public RenderFragment? Banner { get; set; }
     /// <summary>A notice strip between the Banner and the Infobar.</summary>
@@ -144,6 +222,10 @@
     [Parameter] public string EndSidebarLabel { get; set; } = "End sidebar";
     /// <summary>Pane 7: the End panel.</summary>
     [Parameter] public RenderFragment? EndPanel { get; set; }
+    /// <summary>Already admitted panels, in opening order. If provided, owns the End panel presentation.</summary>
+    [Parameter] public IReadOnlyList<AppShellRev7EndPanelContent>? OpenEndPanels { get; set; }
+    /// <summary>Requests closing an admitted panel; the host updates its controlled list.</summary>
+    [Parameter] public EventCallback<string> OnCloseEndPanel { get; set; }
     /// <summary>Pane 8: the Bottom panel.</summary>
     [Parameter] public RenderFragment? BottomPanel { get; set; }
     /// <summary>Menus, previews, the palette and tooltips anchored to the shell root.</summary>
@@ -154,6 +236,10 @@
     [Parameter] public string LiveId { get; set; } = "hl-shell-rev7-live";
     /// <summary>Called when Escape reaches the shell and no responsive sidebar is open.</summary>
     [Parameter] public EventCallback<KeyboardEventArgs> OnEscape { get; set; }
+    /// <summary>Requests the host's End dock toggle for Mod+Alt+B.</summary>
+    [Parameter] public EventCallback OnToggleEndDock { get; set; }
+    /// <summary>Requests selection of an admitted workspace.</summary>
+    [Parameter] public EventCallback<string> OnSelectWorkspace { get; set; }
     /// <summary>
     /// Called when a pane's resize handle sets a new size (drag, arrows, Home, End, Enter or double-click). The frame
     /// stays controlled: the host stores the size and passes it back as RailWidth, NavWidth, PanelWidth or BottomWidth.
@@ -168,8 +254,13 @@
     /// <summary>The main region, for focus moves.</summary>
     public ElementReference MainElement { get; private set; }
 
-    private ElementReference root;
+    private ElementReference root, endDock, endDockColumnSource;
+    private (ElementReference Dock, int Columns)? installedDock;
     private ElementReference startSidebarTrigger, startSidebarElement, endSidebarTrigger, endSidebarElement;
+    // Only refs captured from our native buttons can own a shortcut. Slotted content cannot opt itself in.
+    private readonly Dictionary<string, ElementReference> workspaceButtons = new(), panelCloseButtons = new();
+    private ElementReference startSidebarClose, endSidebarClose;
+    private ElementReference[] installedControls = [];
     private IJSObjectReference? module;
     private IJSObjectReference? observer;
     private DotNetObjectReference<HarborlineAppShellRev7>? self;
@@ -177,15 +268,32 @@
     private double? hostWidth;
     private bool startSidebarOpen, endSidebarOpen;
     private ElementReference? nextFocus;
+    private string? requestedDockClose;
 
     private AppShellRev7Geometry? Geometry => hostWidth is not { } width ? null :
-        AppShellRev7Layout.Resolve(new(width, RailVisible: Navigation is not null && RailMode != AppShellRev7RailMode.NoRail,
+        AppShellRev7Layout.Resolve(new(width, RailVisible: HasNavigation && RailMode != AppShellRev7RailMode.NoRail,
             RailLabels: RailMode is AppShellRev7RailMode.Settings or AppShellRev7RailMode.Workshop || RailLabels,
-            PanelOpen: EndPanel is not null && !EndPanelOverlay,
+            PanelOpen: HasEndPanel && !EndPanelOverlay,
             RailWidth: RailMode is AppShellRev7RailMode.Settings or AppShellRev7RailMode.Workshop
                 ? NavWidth ?? AppShellRev7Layout.DefaultNavWidthPx : RailWidth ?? 0,
-            NavWidth: NavWidth ?? 0, PanelWidth: PanelWidth ?? 0, BottomWidth: BottomWidth ?? 0));
+            NavWidth: NavWidth ?? 0, PanelWidth: DockWidth?.Width ?? PanelWidth ?? 0, BottomWidth: BottomWidth ?? 0));
 
+    private bool HasNavigation => NavigationZones is not { } zones ? Navigation is not null :
+        zones.Head is not null || zones.ModeSwitch is not null || zones.Create is not null || zones.CreateGuidance is not null ||
+        (OnSelectWorkspace.HasDelegate && zones.Workspaces is { Count: > 0 }) || zones.Pinned is not null || zones.Groups is not null ||
+        zones.Recent is not null || zones.Suggested is not null || zones.Footer is not null;
+
+    private static RenderFragment? Zone(string name, RenderFragment? content) => content is null ? null : builder =>
+    {
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "data-navigation-zone", name);
+        builder.AddContent(2, content);
+        builder.CloseElement();
+    };
+
+    private (double Primary, double Width, double Extra)? DockWidth => OpenEndPanels is null ? null :
+        AppShellRev7Layout.ResolveEndDockWidth(OpenEndPanels.Count, PanelWidth);
+    private bool HasEndPanel => OpenEndPanels is null ? EndPanel is not null : OpenEndPanels.Count > 0;
     private bool IsPhone => Geometry?.IsPhone == true;
     private bool EndSidebarIsPopover => EndSidebar is not null && Geometry?.EndSidebarMode == AppShellRev7EndSidebarMode.Popover;
     private bool EffectiveEndPanelOverlay => EndPanelOverlay || Geometry?.PanelDocked == false;
@@ -213,7 +321,8 @@
                 if (disposed) { await Release(imported, false); return; }
                 module = imported;
                 self = DotNetObjectReference.Create(this);
-                var attached = await module.InvokeAsync<IJSObjectReference>("observeShell", root, self);
+                installedControls = ShortcutControls();
+                var attached = await module.InvokeAsync<IJSObjectReference>("observeShell", root, self, installedControls);
                 if (disposed)
                 {
                     if (attached is not null) await Release(attached, true);
@@ -225,6 +334,30 @@
             {
                 // Static rendering and a failed browser asset keep the initial desktop frame.
             }
+        }
+
+        var columns = ((OpenEndPanels?.Count ?? 0) + 1) / 2;
+        if (columns == 0) installedDock = null;
+        else if (module is not null && (installedDock is not { } prior || !prior.Dock.Equals(endDock) || prior.Columns != columns))
+        {
+            installedDock = (endDock, columns);
+            await module.InvokeVoidAsync("syncEndDockColumns", endDock, endDockColumnSource);
+        }
+
+        if (observer is not null)
+        {
+            var controls = ShortcutControls();
+            if (!controls.SequenceEqual(installedControls))
+            {
+                installedControls = controls;
+                await observer.InvokeVoidAsync("setControls", (object)controls);
+            }
+        }
+
+        if (requestedDockClose is { } panelId && OpenEndPanels?.Any(panel => panel.Id == panelId) != true)
+        {
+            requestedDockClose = null;
+            if (module is not null) await module.InvokeVoidAsync("focusAfterDockClose", root);
         }
 
         if (focusAfterResize is { } request)
@@ -244,6 +377,27 @@
             // Opening creates no duplicate pane; focus its existing element after its hidden flag changes.
             // Closing keeps the disclosure button, so return focus there before the next key press.
             await target.FocusAsync(preventScroll: true);
+        }
+    }
+
+    private ElementReference[] ShortcutControls()
+    {
+        List<ElementReference> controls = [];
+        var workspaces = OnSelectWorkspace.HasDelegate && RailMode != AppShellRev7RailMode.NoRail ? NavigationZones?.Workspaces : null;
+        RetainButtons(workspaceButtons, workspaces?.Select(workspace => workspace.Id), controls);
+        RetainButtons(panelCloseButtons, OnCloseEndPanel.HasDelegate ? OpenEndPanels?.Select(panel => panel.Id) : null, controls);
+        if (IsPhone && StartSidebar is not null) { controls.Add(startSidebarTrigger); controls.Add(startSidebarClose); }
+        if (EndSidebarIsPopover) { controls.Add(endSidebarTrigger); controls.Add(endSidebarClose); }
+        return [.. controls];
+    }
+
+    private static void RetainButtons(Dictionary<string, ElementReference> refs, IEnumerable<string>? rendered, List<ElementReference> controls)
+    {
+        var live = (rendered ?? []).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in refs.Keys.ToArray())
+        {
+            if (live.Contains(id)) controls.Add(refs[id]);
+            else refs.Remove(id);
         }
     }
 
@@ -267,6 +421,25 @@
             focusAfterResize = "start-sidebar";
         StateHasChanged();
     });
+
+    /// <summary>Routes a handled browser shortcut against the currently supplied commands.</summary>
+    [JSInvokable]
+    public Task RouteShellShortcut(string? workspaceId) => InvokeAsync(async () =>
+    {
+        if (disposed) return;
+        if (workspaceId is null)
+        {
+            if (OnToggleEndDock.HasDelegate) await OnToggleEndDock.InvokeAsync();
+        }
+        else if (OnSelectWorkspace.HasDelegate && NavigationZones?.Workspaces?.Any(workspace => workspace.Id == workspaceId) == true)
+            await OnSelectWorkspace.InvokeAsync(workspaceId);
+    });
+
+    private Task CloseEndDockPanel(string id)
+    {
+        requestedDockClose = id;
+        return OnCloseEndPanel.InvokeAsync(id);
+    }
 
     private string? focusAfterResize;
 
@@ -319,6 +492,10 @@
             attributes["data-frame"] = IsPhone ? "phone" : "desktop";
             if (EndSidebar is not null) attributes["data-end-sidebar-mode"] = EndSidebarIsPopover ? "popover" : "inline";
             if (Past) attributes["data-past"] = "true";
+            if (OnToggleEndDock.HasDelegate) attributes["data-end-dock-shortcut"] = "true";
+            if (OnSelectWorkspace.HasDelegate && NavigationZones?.Workspaces is { Count: > 0 } workspaces)
+                for (var i = 0; i < Math.Min(9, workspaces.Count); i++)
+                    attributes[FormattableString.Invariant($"data-workspace-shortcut-{i + 1}")] = workspaces[i].Id;
             if (!string.IsNullOrEmpty(Dir)) attributes["dir"] = Dir;
             if (OnEscape.HasDelegate || startSidebarOpen || endSidebarOpen) attributes["onkeydown"] = EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDown);
             return attributes;
@@ -329,7 +506,7 @@
     {
         get
         {
-            var vars = AppShellRev7Layout.CssVars(RailWidth ?? 0, NavWidth ?? 0, PanelWidth ?? 0, BottomWidth ?? 0);
+            var vars = AppShellRev7Layout.CssVars(RailWidth ?? 0, NavWidth ?? 0, DockWidth?.Width ?? PanelWidth ?? 0, BottomWidth ?? 0);
             return string.Join("; ", vars.Select(v => v.Key + ": " + v.Value).Append(Style).Where(s => !string.IsNullOrEmpty(s)));
         }
     }
@@ -356,7 +533,10 @@
 
     private async Task ApplyResize(AppShellRev7ResizablePane pane, AppShellRev7PaneSizeChange change)
     {
-        if (change.Size is { } size) await OnPaneResize.InvokeAsync(new AppShellRev7PaneResize(pane, size));
+        if (change.Size is { } size)
+        {
+            await OnPaneResize.InvokeAsync(new AppShellRev7PaneResize(pane, size));
+        }
         if (change.RailLabels is { } labels && labels != RailLabels) await RailLabelsChanged.InvokeAsync(labels);
     }
 

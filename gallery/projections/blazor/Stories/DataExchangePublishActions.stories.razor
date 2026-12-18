@@ -1,0 +1,10 @@
+@attribute [Stories("Actions/Data Exchange")]
+
+<Stories TComponent="DataExchangePublishActionsScenario">
+    <Story Name="Publish definition">
+        <Template><DataExchangePublishActionsScenario @attributes="context.Args" /></Template>
+    </Story>
+    <Story Name="Publish refused">
+        <Template><DataExchangePublishActionsScenario @attributes="context.Args" Refused="true" /></Template>
+    </Story>
+</Stories>

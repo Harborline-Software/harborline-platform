@@ -15,9 +15,12 @@ on:
       - .github/review-risky-paths
       - .github/review-exempt-paths
       - .github/workflows/review-gate-tests.yml
+  merge_group:
+    types: [checks_requested]
+    branches: [main]
 
 concurrency:
-  group: review-gate-tests-${{ github.event.pull_request.number }}
+  group: review-gate-tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -31,7 +34,101 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
           sparse-checkout: .github
           persist-credentials: false
+      - name: Record the exact tested revision
+        id: revision
+        env:
+          TEST_EVENT: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          case "$TEST_EVENT" in
+            pull_request) expected=$PR_HEAD; base=$PR_BASE; scope=pr-head; QUEUE_HEAD=''; QUEUE_BASE='' ;;
+            merge_group) expected=$QUEUE_HEAD; base=$QUEUE_BASE; scope=queue-only; PR_HEAD=''; PR_BASE='' ;;
+            *) echo 'Unsupported evidence event' >&2; exit 1 ;;
+          esac
+          [[ $expected =~ ^[0-9a-f]{40}$ && $base =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$expected"
+          mkdir -p review-gate-results
+          jq -n --arg sha "$expected" --arg event "$TEST_EVENT" --arg scope "$scope" \
+            --arg head "$PR_HEAD" --arg base "$PR_BASE" --arg queue "$QUEUE_HEAD" --arg queueBase "$QUEUE_BASE" \
+            --arg id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{tested_commit:$sha,event:$event,scope:$scope,pr_head:(($head|select(length>0))//null),
+              pr_base:(($base|select(length>0))//null),queue_head:(($queue|select(length>0))//null),
+              queue_base:(($queueBase|select(length>0))//null),run_id:$id,attempt:$attempt,run_url:$run}' > review-gate-results/revision.json
+          printf 'tested_sha=%s\n' "$expected" >> "$GITHUB_OUTPUT"
       - name: Test the review-gate rules
-        run: node --test .github/review-gate.test.mjs .github/review-gate-automerge.test.mjs
+        if: steps.revision.outcome == 'success'
+        run: >-
+          node --test --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=junit --test-reporter-destination=review-gate-results/node.xml
+          .github/review-gate.test.mjs .github/review-gate-automerge.test.mjs
+      - name: Label JUnit receipts with their tested event and revision
+        id: junit
+        if: always() && steps.revision.outcome == 'success'
+        env:
+          VERIFIED_SHA: ${{ steps.revision.outputs.tested_sha }}
+          TEST_EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, subprocess, xml.etree.ElementTree as xml
+          root = pathlib.Path('review-gate-results')
+          revision = json.loads((root / 'revision.json').read_text())
+          expected = {'tested_commit': os.environ['VERIFIED_SHA'], 'event': os.environ['TEST_EVENT'],
+                      'run_id': os.environ['GITHUB_RUN_ID'], 'attempt': os.environ['GITHUB_RUN_ATTEMPT']}
+          if any(not value or revision.get(key) != value for key, value in expected.items()):
+              raise SystemExit('JUnit revision does not match the verified event and attempt')
+          if subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != expected['tested_commit']:
+              raise SystemExit('Checkout changed after revision verification')
+          reports = sorted(root.glob('*.xml'))
+          if not reports:
+              raise SystemExit('No executed JUnit receipt to label')
+          for report in reports:
+              tree = xml.parse(report)
+              cases = list(tree.iter('testcase'))
+              original = [xml.tostring(case) for case in cases]
+              if not cases:
+                  raise SystemExit('No executed testcase in JUnit receipt')
+              # Node emits testcase directly under testsuites; shell harnesses already emit testsuite.
+              for parent in list(tree.iter('testsuites')):
+                  direct = parent.findall('testcase')
+                  if direct:
+                      suite = xml.Element('testsuite', name=report.stem, tests=str(len(direct)),
+                          failures=str(sum(case.find('failure') is not None for case in direct)),
+                          errors=str(sum(case.find('error') is not None for case in direct)),
+                          skipped=str(sum(case.find('skipped') is not None for case in direct)))
+                      parent.insert(list(parent).index(direct[0]), suite)
+                      for case in direct:
+                          parent.remove(case)
+                          suite.append(case)
+              covered = []
+              for suite in tree.iter('testsuite'):
+                  properties = suite.find('properties')
+                  if properties is None:
+                      properties = xml.Element('properties')
+                      suite.insert(0, properties)
+                  for prop in list(properties):
+                      if prop.get('name', '').startswith('harborline.'):
+                          properties.remove(prop)
+                  for key, value in revision.items():
+                      xml.SubElement(properties, 'property', name='harborline.' + key, value='' if value is None else str(value))
+                  covered.extend(suite.findall('testcase'))
+              if len(covered) != len(cases) or set(map(id, covered)) != set(map(id, cases)):
+                  raise SystemExit('Unlabelled testcase in JUnit receipt')
+              if [xml.tostring(case) for case in tree.iter('testcase')] != original:
+                  raise SystemExit('JUnit testcase or outcome changed while labelling')
+              tree.write(report, encoding='utf-8', xml_declaration=True)
+          PYTHON
+      - name: Preserve named test results
+        if: always() && steps.revision.outcome == 'success' && steps.junit.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: review-gate-node-${{ github.event_name }}-${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review-gate-results/
+          if-no-files-found: error

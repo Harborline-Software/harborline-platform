@@ -121,7 +121,7 @@ Until a Trait's package can allow outside implementation (`records-ck-45`, ADR-0
 
 Revision 43 replaces the blanket cross-package refusal above (`records-ck-45`; ADR-0207 decisions 5 and 6). A Trait allows other packages' Record Types to join it only by its own declaration, `exposes.implementable: true` (`RecordsExposure.Implementable`, written only when true); exposure alone permits a reference, never a join. A join of such a Trait carries the `records-ck-41` pin on its trait entry (`TraitReference.Pin`, a `RecordReferencePin` of the Trait's package, id, exact declared version, body digest and exposed interface version), written by `PinReferencesAsync` from the exact declared revision in the caller's tenant and checked at publication exactly as a cross-package reference's pin is (`records.reference.pin_required`, `dependency_undeclared`, `not_exposed`, `pin_stale`, `interface_incompatible`). A Trait without the declaration still refuses `records.trait.cross_package_join` at `/traits/{i}`, whatever pin the join carries: a signed pin proves what was joined and is not permission to implement. A same-package join needs no pin and refuses one (`records.reference.pin_unexpected`). The pin is checked only at real publication, its preview (`PreflightAsync`) and `DiagnoseAsync`; binding a published type (`ResolvePublishedSchemaAsync`, `ResolveStoredPublishedSchemaAsync`) re-checks only that the joined revision still allows outside implementation, since an installed join's pin was sealed against its producer's catalogue, whose Trait digest covers another tenant. A pinned join is a `Declared` dependency edge at its pinned version, and a Trait resolves only when its version label equals its version id, which the pin names.
 
-The Trait's own package is read from each Trait revision's envelope, so the publication rule is exactly as strong as the host's authorization over who may write a Trait stream; the install-side equivalent is the recorded hand-off in T-615/trait-pack-transport.
+The store has no caller identity. It keeps a published Trait stream in one package, but it cannot tell whether a writer acts for that package. A writer of the stream can still publish a revision under the owning package that declares `exposes.implementable: true`. The join rule is therefore exactly as strong as the host's authorization over who may publish for the owning package. The host must enforce that for each package. The install-side ownership check remains in T-615/trait-pack-transport.
 
 `AdmitInstallAsync` re-resolves a pinned join from the pack's pinned dependency closure only, through the same check as a pinned reference: `PinnedExposure.Implementable` carries the pinned revision's declaration, a missing exposure refuses `records.reference.closure_missing`, a different version, digest or interface version (or a target declared twice with any difference; identical repeats collapse) `closure_changed`, a pin of another revision than the one joined `pin_stale`, and an exposure that is not implementable `records.trait.cross_package_join`. An unpinned Trait must ship in the pack. Every refusal comes back together and nothing is written. Building the closure's declaration from the producer's signed pack, and the Trait source an installing host composes, are the api's (T-615/trait-pack-transport).
 
@@ -132,6 +132,10 @@ A reference may name a Trait as its one target, `target_trait_id`, beside `targe
 The capability is fenced. A draft may hold a Trait target, but publication through the store, `PreflightAsync`, the raw store's registered admission and `AdmitInstallAsync` refuse it with `records.reference.trait_target_unavailable` at `…/target_trait_id`. T-615/trait-target-resolution-and-history removes that refusal, and only once every ADR-0207 decision 9 proof passes in one gate run.
 
 Beneath the refusal the definition and write sides mirror a Class target. Publication resolves the Trait's published head, a Trait of another package takes the `records-ck-41` pin, the dependency derivation adds a `reference_target_trait_id` edge, and installation finds an unpinned Trait target in the pack. A write admits a target only when its type's current published head declares the Trait, through `RecordReferenceEligibility.Admits`, the predicate a picker uses (`records-eng-16`), and otherwise refuses `records.reference.trait_absent` at the field's pointer. A type a pack drops from the Trait is refused for every new write; a stored link to it is left as it is (ADR-0207 decision 7). `TraitReferenceTargetTests` proves the write side on a host whose registered Records admission drops only the fence code. ADR-0212 decision 17 requires an exact revision and digest match. The interim id-only comparison is non-conforming and unreachable while `records.reference.trait_target_unavailable` holds; T-615/trait-target-resolution-and-history owns the exact match and lift. Catalogue snapshots for reads are not built here.
+
+### Trait stream package continuity (T-615/trait-stream-package-continuity, interface revision 52)
+
+The first publication fixes a Trait stream's owning package. A draft can change the package, but the versioned store refuses publication unless its package matches every published revision, including revisions with higher version numbers. The refusal is `records.trait.package_changed` at `/envelope/package_id`; it contains no information about the published revisions. This applies to direct and wrapped publication without changing how hosts register Trait admission.
 
 ## Layout producer (T-580)
 
@@ -497,6 +501,20 @@ enforced before anything is staged, whatever the gate answered and whatever form
 - `engine` refuses `records.write.engine_only`;
 - `role` proceeds on the decider's allow.
 
+**Host-provisioned record identity (T-1339, ADR-0219).** `ProvisionHostIdentityAsync` takes the authenticated
+host's scope and the authoritative tenant, source and exact id the host resolved. Records admits only
+`platform.party` with source `People` in R1. The published Party type is identity-only and uses the
+`engine` creation gate. The host's authorization decider evaluates the dedicated `records:provision-identity`
+act for the ambient tenant and typed target with the source in `AccessRecord.Fields["identity_source"]`.
+The decider evaluates each call, including replay. Ordinary creates of other types continue to mint UUIDv7 ids.
+
+The transaction reads the exact tenant and id with the existing Records write lock. An exact match of tenant,
+type, id and stored source returns the original receipt. A conflicting or missing source on an existing row
+refuses the write. A new identity uses the shared schema validation and commits its source with the row and
+audit. The file journal's `provisioned/4` entry binds the exact id and source to the published definition
+binding. Existing `legacy/1`, `bound/2` and `temporal/3` entry encodings still apply to their corresponding writes.
+The API host supplies the People binding and production authorization under T-1340.
+
 Both refusals are in the **bind** stage at `/record_type_id`, because the refusing fact belongs to the bound revision,
 not to the principal (ADR 0038 order: authorize, bind, ...). They return `Decision`, which is the authorize stage's own
 verdict on the typed act, exactly as `entity.validation.schema_unknown` does at bind. No refusal is ever reported in the
@@ -818,9 +836,20 @@ the versioned eight-field binding and all seven receipt fields, and refuses corr
 without a `/1` fallback. Legacy provenance and raw spans remain legacy. The binding hash supplies
 integrity evidence, not authentication or valid-downgrade detection.
 
+The first successful host-provisioned create writes the pre-release
+`records-write-file-journal/4` envelope. It appends the row, identity binding, audit and receipt in
+the same replacement and retains the raw legacy, bound and temporal entry spans from /1, /2 or /3.
+Legacy entries retain their original provenance. Subsequent ordinary, accepted and temporal commits
+preserve /4 and its host identity bindings. A pre-replacement failure leaves the journal bytes intact.
+After replacement, a retry with the matching authoritative identity returns the original receipt values.
+This pre-release format adds coverage for existing source fixtures. There are no released journals
+or deployed data requiring a migration or older-binary interoperability qualification for /4.
+
 Current, effective, history and amendment-target reads share the existing async 16 MiB bound;
-constructor, receipt and commit loads remain uncapped. Even target metadata can refuse an oversized
-journal before authorization or replay. Legacy `/1` retains JSON depth 64; `/2` and `/3` allow 65 for
+constructor, receipt and commit loads of existing state remain uncapped. A completed candidate
+containing a host-provisioned row must pass the same bounded read before it can replace the current
+journal, including when a later ordinary or temporal write appends to it. Even target metadata can refuse an oversized
+journal before authorization or replay. Legacy `/1` retains JSON depth 64. Formats `/2` through `/4` allow 65 for
 the retained legacy wrapper, and the writer validates its complete temporary output before replacement. Cancellation and I/O errors keep their distinct
 behavior. These source limits and replacement behavior require qualification on the final head.
 
@@ -886,6 +915,8 @@ Explicit temporal reads distinguish `NoEffectiveRevision` and `UnsupportedLegacy
 current read retains its public miss semantics. Direct untimed journal `FindAsync` on a temporal
 identity requires an explicit authority clock; effective/history reads need no implicit clock.
 
+Interface revision 46 adds hidden-reference-target redaction. Every one of those reads redacts a reference value whose target the reader may not read now (records-eng-35, ADR-0207 decisions 7 and 8). Each distinct target is looked up once, at the revision the same read selects (current effective for `ReadAsync` and `ReadHistoryAsync`, `AsOf` for `ReadAtAsync`), and asked about once through `records:read` at the read's current instant: `AsOf` picks the revision, never the grants. A hidden cardinality-one value is omitted, a many value keeps only readable targets in stored order, and a Structured List row whose reference part is hidden is dropped whole. Per T-617/hidden-reference-target, an array emptied by redaction is omitted like a never-set field regardless of requiredness; an array stored empty remains unchanged. When the published schema requires a value, omission remains the accepted disclosure that a target is hidden. A missing target, one the read cannot serve, a type mismatch and any target-side fault redact the same way, so hidden and absent are byte-identical; none throws or refuses the read. Where the published schema requires a value, omission still shows that some target is hidden, never which. The returned `Decision`, refusal, miss and `schema_unknown` stay the referring record's. A reader who may read every target gets the stored bytes; otherwise the redacted body is re-serialized in stored member order. An editor must not send a redacted body back as a whole-record amend. Each distinct target costs one store lookup and one gate question; an allowed target also costs one publication resolution, without per-type memoization, and up to two schema registrations. A target allowed by the gate whose publication cannot be served is redacted for permitted readers too. On the file journal each lookup loads the journal and takes its mutation lock. A many-valued reference has no item bound, so a writer can make a read cost N lookups once a host enables it; a batch target-lookup port is the upgrade path when that cost matters. A temporal result's `BindingHash` still commits to the unredacted stored body mixed with writer-side audit inputs a reader does not hold, so a reader can neither recompute it nor check a redacted body against it.
+
 All current/effective/history/target, constructor, receipt and commit routes validate the whole
 local journal before returning data. Missing owned members, malformed unrelated entries and broken
 receipt/binding/chain evidence refuse as existing journal corruption; dependency, I/O and
@@ -895,3 +926,12 @@ This is an additive producer library, with no host enablement/cutover, accepted-
 temporal adoption, broad queries/paging, historical grants, retention/legal hold, offline policy,
 cross-process/power-loss durability or full T-617/M11 qualification. T-616 literal defaults remain
 outside this implementation slice.
+
+`DefinitionKind.RecordSets` (17) reserves a distinct namespace for record sets. The in-memory store requires both a catalogue admission and dependency derivation when admitting it. RecordSetPinResolver resolves an exact published version and checks its body digest; it never resolves a head.
+`RecordSetPinResolver` compares the consumer package id to the published body packageId using ordinal equality with null treated as empty, refusing `record_set.cross_package_pin` when they differ.
+
+`InMemoryVersionedDefinitionStore.SelectPublishedHead` applies the store semantic-version head rule to a supplied closure.
+
+The published-head selector and version validation use the same semantic-version grammar as the store.
+
+Interface revision 47 adds an optional activation receipt to schema-version 2 install receipts. A catalogue constructed with a caller-supplied tenant and operation identity records the closure digest in the apply that commits. Existing constructors supply neither value and emit no activation receipt. The caller supplies both identities; this module chooses no default tenant.

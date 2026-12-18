@@ -5,7 +5,7 @@
     @if (Section.Items is { Count: > 0 } items)
     {
         <HarborlineSchemaItems Action="@Action" Disabled="@Disabled" FieldFocused="@FieldFocused"
-                             Items="@items" LocaleChain="@LocaleChain"
+                             InstancePath="@SectionInstancePath" Items="@items" LocaleChain="@LocaleChain"
                              Path="@RootPath" Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
     }
     else
@@ -14,7 +14,8 @@
             @foreach (var field in Section.Fields)
             {
                 <HarborlineSchemaField @key="field.Name" Disabled="@Disabled"
-                                     Field="@field" Focused="@FieldFocused" LocaleChain="@LocaleChain" Path="@Path(field.Name)"
+                                     Field="@field" Focused="@FieldFocused" InstancePath="@FieldInstancePath(field.Name)"
+                                     LocaleChain="@LocaleChain" Path="@Path(field.Name)"
                                      Registry="@Registry" SetValue="@SetValue" Strings="@Strings" />
             }
         </div>
@@ -37,6 +38,8 @@
     private string Resolve(SchemaFormText text) => SchemaFormTextResolver.Resolve(text, LocaleChain);
     private static IReadOnlyList<object> RootPath { get; } = [];
     private static IReadOnlyList<object> Path(string name) => [name];
+    private IReadOnlyList<object> SectionInstancePath => [Section.Id];
+    private IReadOnlyList<object> FieldInstancePath(string name) => [Section.Id, name];
 
     protected override void OnAfterRender(bool firstRender) => RegisterElement?.Invoke(Section.Id, sectionElement);
 }

@@ -1,3 +1,4 @@
+import { withAction } from './gallery-actions'
 import { useState, type ReactNode } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { SegmentedControl, HarborlineLocaleProvider } from '@harborline-software/ui-react'
@@ -33,7 +34,7 @@ function ContentSegmentFixture() {
       { value: 'unusual-name', label: 'Ordnance Survey — Niño Ångström' },
     ]}
     value={value}
-    onValueChange={setValue}
+    onValueChange={withAction('SegmentedControl.onValueChange', setValue)}
   /></div>
 }
 
@@ -54,7 +55,7 @@ function SegmentFixture({ scenarioId, size = 'md', fullWidth = false }: { scenar
       { value: 'month', label: labels.month, disabled: scenarioId === 'segmented-control.activation' || scenarioId === 'segmented-control.keyboard' },
     ]}
     value={value}
-    onValueChange={setValue}
+    onValueChange={withAction('SegmentedControl.onValueChange', setValue)}
     size={size}
     fullWidth={fullWidth}
     data-case="schedule-range"

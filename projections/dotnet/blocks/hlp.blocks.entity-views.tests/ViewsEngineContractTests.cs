@@ -28,6 +28,20 @@ public sealed class ViewsEngineContractTests
         Assert.Equal(("Views", 9), (pillar.Name, pillar.Value));
     }
 
+    [Fact(DisplayName = "T-486/record-set-content-kind views-ck-1: Views owns a second kind, RecordSetDefinition 22, under the same Views pillar 9")]
+    [Trait("Holds", "views-ck-1")]
+    public void T486_record_set_content_kind_views_ck_1_RecordSetDefinitionIsContentKindTwentyTwoUnderTheViewsPillarNine()
+    {
+        // Oracle, literal: ADR-0214 decision 6 (RecordSetDefinition, Views, 22) and DES-0017 views-ck-1 as amended (Views
+        // owns two kinds once allocated); view content stays at 10.
+        Assert.Equal(22, ViewsPackIdentity.RecordSetContentKind);
+        Assert.Equal(10, ViewsPackIdentity.ContentKind);
+        Assert.Equal(9, ViewsPackIdentity.Primitive);
+
+        var kind = PackContentKindRegistry.Kind("RecordSetDefinition");
+        Assert.Equal((22, "Views", PackContentKindStatus.Reserved), (kind.Value, kind.Pillar, kind.Status));
+    }
+
     [Fact(DisplayName = "views-ck-13: a view result is not a content kind and carries no owner, signatory, edition or basis")]
     public void AViewResultIsNotContentAndCarriesNoOwnerSignatoryEditionOrBasis()
     {

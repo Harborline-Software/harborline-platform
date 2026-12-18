@@ -23,7 +23,7 @@ public sealed class PickerCreateTests : BunitContext
             .Add(c => c.InitialValues, new Dictionary<string, object?> { ["primaryAsset"] = "Beta", ["other"] = "unsaved" })
             .Add(c => c.RecordCreateCapabilities, capability is null ? new Dictionary<string, RecordCreateCapability>()
                 : new Dictionary<string, RecordCreateCapability> { ["primaryAsset"] = capability })
-            .Add(c => c.OnRecordCreate, value => request?.Invoke(value))
+            .Add(c => c.OnRecordCreate, value => { request?.Invoke(value); return Task.FromResult(RecordCreateOutcome.Cancelled); })
             .Add(c => c.OnSubmit, _ => ValueTask.FromResult<SchemaFormValidationResult?>(null)));
 
     [Fact]

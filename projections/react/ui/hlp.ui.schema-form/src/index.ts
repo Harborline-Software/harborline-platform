@@ -3,6 +3,7 @@ export { DEFAULT_CONTROLS } from './controls'
 export { projectRuleOutcomes } from './useFormRuleGraph'
 export type {
   RecordCreateCapability,
+  RecordCreateOutcome,
   RecordCreateRequest,
   ControlArgs,
   ControlRegistry,

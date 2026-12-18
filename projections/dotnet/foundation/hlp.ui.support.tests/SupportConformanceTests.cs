@@ -105,10 +105,10 @@ public sealed class DefaultStringsConformanceTests
     [Fact]
     public void NativeCatalogHasExactDigestAndInterpolation()
     {
-        Assert.Equal(742, HarborlineDefaultStrings.Values.Count);
+        Assert.Equal(828, HarborlineDefaultStrings.Values.Count);
         Assert.Equal("Loading", HarborlineDefaultStrings.Get("common.loading"));
         Assert.Equal("Step 2 of {total}", HarborlineDefaultStrings.Interpolate("Step {current} of {total}", new Dictionary<string, object?> { ["current"] = 2 }));
-        Assert.Equal("cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f", CatalogDigest());
+        Assert.Equal("269cae8ce4dae3d67c7fb2d11507788347eb7d263e09823795fdb38a0d734539", CatalogDigest());
     }
 
     // Revision 2 appends 20 platform keys; revision 1 is every other entry, by identity and in catalog order.
@@ -120,10 +120,13 @@ public sealed class DefaultStringsConformanceTests
     // Revision 4 appends the five Scheduler label templates (T-1319) after revision 3.
     private static readonly string[] Revision4Keys = ["scheduler.agendaWhen", "scheduler.deleteEventNamed", "scheduler.eventLabel", "scheduler.eventLabelWithNote", "scheduler.weekRange"];
 
+    // Revision 5 appends the 86 Schedule editor keys (T-1321) after revision 4; the shared fixture lists them exactly.
+    private static bool IsRevision5Key(string key) => key.StartsWith("schedulingAuthoring.", StringComparison.Ordinal);
+
     [Fact]
     public void RevisionOneIsPreservedExactly()
     {
-        var revision1 = HarborlineDefaultStrings.Values.Where(pair => !Revision2Keys.Contains(pair.Key) && !Revision3Keys.Contains(pair.Key) && !Revision4Keys.Contains(pair.Key)).ToArray();
+        var revision1 = HarborlineDefaultStrings.Values.Where(pair => !Revision2Keys.Contains(pair.Key) && !Revision3Keys.Contains(pair.Key) && !Revision4Keys.Contains(pair.Key) && !IsRevision5Key(pair.Key)).ToArray();
         Assert.Equal(713, revision1.Length);
         Assert.Equal("73c7cec0b07f0058d0a48784e76fe8aa86f8e421f85716ff2ea9cc53975c3f7c", Digest(revision1));
         Assert.Equal(Revision2Keys, HarborlineDefaultStrings.Values.Keys.Skip(713).Take(20).ToArray());
@@ -140,7 +143,19 @@ public sealed class DefaultStringsConformanceTests
     public void RevisionThreeIsPreservedAndRevisionFourAppendsTheSchedulerTemplates()
     {
         Assert.Equal("46506932519d30decab36c2e682ea20a526f37ec8328e82e476f7f70941e10f6", Digest(HarborlineDefaultStrings.Values.Take(737)));
-        Assert.Equal(Revision4Keys, HarborlineDefaultStrings.Values.Keys.Skip(737).ToArray());
+        Assert.Equal(Revision4Keys, HarborlineDefaultStrings.Values.Keys.Skip(737).Take(5).ToArray());
+    }
+
+    [Fact]
+    public void RevisionFourIsPreservedAndRevisionFiveAppendsTheScheduleEditorKeys()
+    {
+        Assert.Equal("cbe02fdb78763a71bcb1e92a165bb4f389b3ed37548de4a08c874f87cb669b6f", Digest(HarborlineDefaultStrings.Values.Take(742)));
+        var additions = HarborlineDefaultStrings.Values.Skip(742).ToArray();
+        Assert.Equal(86, additions.Length);
+        Assert.All(additions, pair => Assert.True(IsRevision5Key(pair.Key), pair.Key));
+        Assert.Equal(new KeyValuePair<string, string>("schedulingAuthoring.addNode", "Add node"), additions[0]);
+        Assert.Equal(new KeyValuePair<string, string>("schedulingAuthoring.workBudget", "Work budget"), additions[^1]);
+        Assert.Equal("{code} at {pointer}", HarborlineDefaultStrings.Get("schedulingAuthoring.refusalAt"));
     }
 
     [Theory]
@@ -159,7 +174,7 @@ public sealed class DefaultStringsConformanceTests
                 case "default-strings.digest": Assert.Equal(fixture.RootElement.GetProperty("expected").GetProperty("sha256").GetString(), CatalogDigest()); break;
                 case "default-strings.revision-1-subset":
                 {
-                    var revision1 = HarborlineDefaultStrings.Values.Where(pair => !Revision2Keys.Contains(pair.Key) && !Revision3Keys.Contains(pair.Key) && !Revision4Keys.Contains(pair.Key)).ToArray();
+                    var revision1 = HarborlineDefaultStrings.Values.Where(pair => !Revision2Keys.Contains(pair.Key) && !Revision3Keys.Contains(pair.Key) && !Revision4Keys.Contains(pair.Key) && !IsRevision5Key(pair.Key)).ToArray();
                     var expected = fixture.RootElement.GetProperty("expected");
                     Assert.Equal(expected.GetProperty("count").GetInt32(), revision1.Length);
                     Assert.Equal(expected.GetProperty("first").GetString(), revision1[0].Key);
@@ -191,12 +206,16 @@ public sealed class DefaultStringsConformanceTests
                     break;
                 }
                 case "default-strings.revision-4-additions":
+                case "default-strings.revision-5-additions":
                 {
-                    // The revision-4 entries are the catalog's tail, so dropping them leaves revision 3 byte for byte.
+                    // Each revision's entries are one contiguous block, located by its first key, so dropping the block
+                    // and everything after it leaves the prior revision byte for byte.
                     var expected = fixture.RootElement.GetProperty("expected");
                     var entries = expected.GetProperty("entries").EnumerateArray().Select(entry => (entry[0].GetString(), entry[1].GetString())).ToArray();
-                    Assert.Equal(entries, HarborlineDefaultStrings.Values.Skip(HarborlineDefaultStrings.Values.Count - entries.Length).Select(pair => ((string?)pair.Key, (string?)pair.Value)).ToArray());
-                    Assert.Equal(expected.GetProperty("revision3Sha256").GetString(), Digest(HarborlineDefaultStrings.Values.Take(HarborlineDefaultStrings.Values.Count - entries.Length)));
+                    var start = HarborlineDefaultStrings.Values.Keys.TakeWhile(key => key != entries[0].Item1).Count();
+                    Assert.Equal(entries, HarborlineDefaultStrings.Values.Skip(start).Take(entries.Length).Select(pair => ((string?)pair.Key, (string?)pair.Value)).ToArray());
+                    var priorDigest = id == "default-strings.revision-4-additions" ? "revision3Sha256" : "revision4Sha256";
+                    Assert.Equal(expected.GetProperty(priorDigest).GetString(), Digest(HarborlineDefaultStrings.Values.Take(start)));
                     var notesFile = Path.Combine(Fixture.FindRepositoryRoot(), "projections/dotnet/foundation/hlp.ui.default-strings/default-strings.notes.json");
                     var notes = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(notesFile))!;
                     Assert.Equal(expected.GetProperty("everyKeyNoted").GetBoolean(), entries.All(entry => notes.TryGetValue(entry.Item1!, out var note) && !string.IsNullOrWhiteSpace(note)));

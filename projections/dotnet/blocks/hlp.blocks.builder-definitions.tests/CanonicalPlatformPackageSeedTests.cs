@@ -40,7 +40,7 @@ public sealed class CanonicalPlatformPackageSeedTests
         Assert.Equal(1, contract.GetProperty("major").GetInt32());
         Assert.Equal(0, contract.GetProperty("minor").GetInt32());
         Assert.Equal([1, 1], contract.GetProperty("window").EnumerateArray().Select(value => value.GetInt32()));
-        Assert.Equal(34, Members("platform-package-ck-2").GetArrayLength());
+        Assert.Equal(36, Members("platform-package-ck-2").GetArrayLength());
         Assert.Equal(4, Members("platform-package-ck-3").GetArrayLength());
         Assert.Equal(2, Members("platform-package-ck-4").GetArrayLength());
         Assert.Equal(13, Members("platform-package-ck-6").GetArrayLength());
@@ -75,8 +75,8 @@ public sealed class CanonicalPlatformPackageSeedTests
             Assert.True(allocation.GetProperty("sealedType").GetBoolean());
             Assert.Equal("platform.allocation", allocation.GetProperty("recordTypeId").GetString());
             Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(allocation.GetProperty("fields").GetRawText())));
-            // Only the Allocation gains a declaration; the other 33 sealed types are unchanged.
-            Assert.All(members.Where(member => member.GetProperty("id").GetString() != "platform.definition-type.allocation"),
+            Assert.All(members.Where(member => member.GetProperty("id").GetString() is
+                not ("platform.definition-type.allocation" or "platform.definition-type.party")),
                 member => Assert.False(member.TryGetProperty("fields", out _)));
         }
 
@@ -86,6 +86,25 @@ public sealed class CanonicalPlatformPackageSeedTests
         Assert.Equal(declared.Select(field => field!["key"]!.GetValue<string>()), type.Fields.Select(field => field.FieldKey));
         Assert.Equal(declared.Select(field => (field!["required"]!.GetValue<bool>(), field["minimum"]!.GetValue<int>(), field["maximum"]?.GetValue<int>())),
             type.Fields.Select(field => (field.Binding!.Constraints.Required, field.Binding.Constraints.MinimumCount, field.Binding.Constraints.MaximumCount)));
+    }
+
+    [Fact]
+    [Trait("Holds", "T-1339")]
+    public void T1339_ck_2_declares_the_identity_only_Party_type()
+    {
+        foreach (var export in new[] { PlatformPackageSeed.Export(), PlatformPackageSeed.LoadCheckedInExport() })
+        {
+            using var document = JsonDocument.Parse(export);
+            var members = document.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "platform-package-ck-2")
+                .GetProperty("content").GetProperty("payload").GetProperty("members").EnumerateArray();
+            var party = Assert.Single(members, member => member.GetProperty("id").GetString() == "platform.definition-type.party");
+
+            Assert.True(party.GetProperty("sealedType").GetBoolean());
+            Assert.Equal("platform.party", party.GetProperty("recordTypeId").GetString());
+            Assert.Empty(party.GetProperty("fields").EnumerateArray());
+        }
+        Assert.Empty(PlatformPackageSeed.PartyRecordType("tenant-a", "1.0.0", "eam.equipment").Fields);
     }
 
     [Fact]
@@ -108,14 +127,44 @@ public sealed class CanonicalPlatformPackageSeedTests
         }
     }
 
-    [Fact]
-    public void The_seed_is_revision_2_1_0_in_its_export_its_package_record_and_its_navigation_definition()
+    [Fact(DisplayName = "T-486/record-set-content-kind platform-package-ck-2: the seed is revision 2.2.0 in its export and its package record; its navigation definition stays 2.1.0")]
+    [Trait("Holds", "platform-package-ck-2")]
+    public void The_seed_is_revision_2_2_0_in_its_export_and_its_package_record_and_its_navigation_definition_stays_2_1_0()
     {
+        // Oracle, literal: SemVer 2.0.0 item 7, an added ck-2 member is the next minor revision after main's 2.1.0
+        // (T-486/record-set-content-kind). The released navigation definition did not change, so it keeps 2.1.0.
         using var export = JsonDocument.Parse(PlatformPackageSeed.Export());
 
-        Assert.Equal("2.1.0", export.RootElement.GetProperty("revision").GetString());
-        Assert.Equal("2.1.0", Payload("platform-package-ck-1").GetProperty("version").GetString());
+        Assert.Equal("2.2.0", export.RootElement.GetProperty("revision").GetString());
+        Assert.Equal("2.2.0", Payload("platform-package-ck-1").GetProperty("version").GetString());
         Assert.Equal("2.1.0", PlatformPackageSeed.ReleasedNavigation.Version);
+        using var checkedIn = JsonDocument.Parse(PlatformPackageSeed.LoadCheckedInExport());
+        Assert.Equal("2.2.0", checkedIn.RootElement.GetProperty("revision").GetString());
+    }
+
+    [Fact(DisplayName = "T-486/record-set-content-kind platform-package-ck-2: ck-2 seeds the sealed platform.definition-type.record-set with the platform provenance and policies")]
+    [Trait("Holds", "platform-package-ck-2")]
+    public void T486_record_set_content_kind_platform_package_ck_2_seeds_the_sealed_record_set_definition_type()
+    {
+        // Oracle, literal: DES-0007 platform-package-ck-2 and ADR-0212 Consequences; the provenance and policies are the
+        // ones every plain ck-2 definition type carries in the released 2.1.0 export.
+        const string expected = """
+            {"id":"platform.definition-type.record-set","sealedType":true,"provenance":{"kind":"platform"},
+             "policies":{"retention":"unset-warning","visibility":"tenant-authority","history":"enabled","amendment":"reason-required"}}
+            """;
+        foreach (var export in new[] { PlatformPackageSeed.Export(), PlatformPackageSeed.LoadCheckedInExport() })
+        {
+            using var document = JsonDocument.Parse(export);
+            var members = document.RootElement.GetProperty("items").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetString() == "platform-package-ck-2")
+                .GetProperty("content").GetProperty("payload").GetProperty("members").EnumerateArray().ToArray();
+            var recordSet = Assert.Single(members, member => member.GetProperty("id").GetString() == "platform.definition-type.record-set");
+            var view = Assert.Single(members, member => member.GetProperty("id").GetString() == "platform.definition-type.view");
+
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(recordSet.GetRawText())));
+            Assert.Equal(36, members.Length);
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(view.GetProperty("policies").GetRawText()), JsonNode.Parse(recordSet.GetProperty("policies").GetRawText())));
+        }
     }
 
     [Fact]
@@ -171,7 +220,8 @@ public sealed class CanonicalPlatformPackageSeedTests
         var definition = Assert.Single(definitions);
         ReleasedNavigationDefinitionAdmission.Validate(definition, DefinitionAdmissionPhase.Install);
         var entry = Assert.Single(ReleasedNavigationDefinitionPackageExporter.Read(export, "platform.navigation.workshop"));
-        Assert.Equal(("platform.navigation.workshop", "2.1.0"), (entry.DefinitionId, entry.Version));
+        // The package entry carries the export's revision; the released definition keeps its own 2.1.0.
+        Assert.Equal(("platform.navigation.workshop", "2.2.0"), (entry.DefinitionId, entry.Version));
         Assert.Equal(("platform.navigation.workshop", "2.1.0", "platform.workspace.workshop"), (definition.Identity, definition.Version, definition.Workspace));
         Assert.Equal(
             [("platform.navigation.views.author", "Create view", "views", "platform.editor.views"),
@@ -258,7 +308,7 @@ public sealed class CanonicalPlatformPackageSeedTests
             ReleasedNavigationLookup.Install(ReleasedNavigationDefinitionPackageExporter.Read(export, "platform.navigation.workshop")));
 
         Assert.Equal(DefinitionAdmissionPhase.Install, refused.Stage);
-        Assert.Equal([new DefinitionRefusal("released-navigation.definition.invalid", "/", "platform.navigation.workshop@2.1.0")], refused.Refusals);
+        Assert.Equal([new DefinitionRefusal("released-navigation.definition.invalid", "/", "platform.navigation.workshop@2.2.0")], refused.Refusals);
     }
 
     [Fact]
@@ -298,9 +348,9 @@ public sealed class CanonicalPlatformPackageSeedTests
             Replacing(ReleasedNavigationDefinitionPackageExporter.Export(relabelled).Content)));
 
         Assert.Equal(first, second);
-        Assert.Equal("2.1.0", first.Version);
+        Assert.Equal("2.2.0", first.Version);
         Assert.Matches("^[0-9a-f]{64}$", first.Digest);
-        Assert.Equal("2.1.0", changed.Version);
+        Assert.Equal("2.2.0", changed.Version);
         Assert.NotEqual(first.Digest, changed.Digest);
     }
 
