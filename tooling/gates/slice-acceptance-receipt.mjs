@@ -22,6 +22,7 @@ import {createHash} from 'node:crypto'
 import {lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync, appendFileSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
 import {resolve} from 'node:path'
+import {browserStepIds, requiredStepIds} from '../gate-contract.mjs'
 
 export const REPOSITORY = 'Harborline-Software/harborline-platform'
 export const PREDICATE_TYPE = 'https://harborline.software/attestations/slice-acceptance/v1'
@@ -41,6 +42,10 @@ export const OIDC_ISSUER = 'https://token.actions.githubusercontent.com'
 export const LAUNCH_KEYS = ['DOTNET_ROOT', 'HOME', 'NUGET_PACKAGES', 'PATH', 'TMPDIR']
 export const LEDGER_SWITCH = '--without-dependency-ledger'
 export const LEDGER_STEP = 'dependency-ledger'
+// The gate's steps without the ledger, the same in every mode of this process: headless mode only drops the browser
+// steps, so the ordered list holds every other step, and the set adds the browser steps back.
+const ORDERED_STEPS = requiredStepIds.filter(id => !browserStepIds.includes(id) && id !== LEDGER_STEP)
+const SELECTED_STEPS = new Set([...ORDERED_STEPS, ...browserStepIds])
 export const receiptArtifactName = (runId, attempt) => `slice-acceptance-receipt-${runId}-${attempt}`
 
 const OBJECT_ID = /^[0-9a-f]{40}$/
@@ -162,6 +167,17 @@ export function validateReceipt(receipt) {
     need(gate.exitCode === 0 && gate.steps.length > 0 && gate.steps.every(step => step.passed),
       'a gate pass needs exit 0 and every recorded step passed')
     need(notCovered.every(row => row.scope !== 'gate-step' || row.name === LEDGER_STEP), 'a gate pass lists a gate step as not covered')
+  }
+  // Every recorded step is one of the gate's steps, once. A pass holds every one of them, with the steps that are not
+  // browser steps in the gate's order. A browser step's position is not checked. A failure accounts for every step:
+  // recorded, or listed as not covered.
+  const ids = gate.steps.map(step => step.id)
+  need(new Set(ids).size === ids.length && ids.every(id => SELECTED_STEPS.has(id)), 'the gate records an unknown or repeated step')
+  if (gate.status === 'PASS_WITHOUT_DEPENDENCY_LEDGER') {
+    need(ids.length === SELECTED_STEPS.size, 'a gate pass does not hold every gate step')
+    need(isDeepStrictEqual(ids.filter(id => !browserStepIds.includes(id)), ORDERED_STEPS), 'a gate pass holds its steps out of order')
+  } else {
+    for (const id of SELECTED_STEPS) need(ids.includes(id) || listed('gate-step', id), `gate step ${id} is neither recorded nor listed as not covered`)
   }
   for (const step of gate.steps) {
     if (!step.passed) need(listed('gate-step', step.id), `gate step ${step.id} did not pass and is not listed`)

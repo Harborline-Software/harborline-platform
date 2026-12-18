@@ -26,6 +26,15 @@ const clone = value => structuredClone(value)
 const KEYS = ['DOTNET_ROOT', 'HOME', 'NUGET_PACKAGES', 'PATH', 'TMPDIR']
 const LAUNCH = {DOTNET_ROOT: '/usr/share/dotnet', HOME: '/home/runner', NUGET_PACKAGES: '/tmp/r/nuget', PATH: '/usr/bin:/bin', TMPDIR: '/tmp/r/tmp'}
 
+// The gate's steps without the ledger, as gate-contract.mjs lists them at 16a3e783 in its full (not headless) mode. A
+// literal: the validator reads gate-contract.mjs, so the tests must not.
+const GATE_STEPS = ['root-clean-install', 'npm-clean-install', 'forms-contracts-clean-install',
+  'rule-runtime-clean-install', 'rule-authoring-clean-install', 'copilot-contracts-clean-install', 'dotnet-restore',
+  'generation-smoke', 'ui-spec-authority', 'catalog-preflight', 'tooling-selftests', 'sibling-package-origins',
+  'prop-vocabulary', 'ui-gate-model', 'build', 'native-tests', 'perf-budgets', 'ui-shared-conformance', 'package-consumers',
+  'gallery-gate', 'release-receipt', 'catalog-final']
+const stepIn = (r, id) => r.gate.steps.find(step => step.id === id)
+
 // The artifact's member files, as an independent fixture.
 function artifactFiles() {
   return new Map([
@@ -49,7 +58,7 @@ function receiptFor(files) {
       'tooling/run-phase-4-gate.mjs', '--without-dependency-ledger']},
     licencePreflight: {checked: 3, missing: []},
     gate: {status: 'PASS_WITHOUT_DEPENDENCY_LEDGER', exitCode: 0, testedTree: TREE, report: 'gate/phase4.json',
-      steps: [{id: 'root-clean-install', passed: true}, {id: 'build', passed: true}]},
+      steps: GATE_STEPS.map(id => ({id, passed: true}))},
     slices: [{id: 'T-1/one', merge: MERGE, base: BASE, commitTested: CANDIDATE,
       tests: [
         {id: DOTNET_TEST, status: 'passed', entries: [{file: 'results/0/dotnet-1/run.trx', name: 'Harborline.Foo.Tests.BarTests.Refuses_unknown_kind', outcome: 'passed'}]},
@@ -60,8 +69,7 @@ function receiptFor(files) {
         command: ['/usr/bin/node', 'tooling/refresh-provenance-hashes.mjs', '--changed-from', BASE, '--check']}}],
     notCovered: [
       {scope: 'gate-step', name: 'dependency-ledger', reason: 'left to the main-side ledger job'},
-      {scope: 'gate-step-tests', name: 'root-clean-install', reason: 'no result files'},
-      {scope: 'gate-step-tests', name: 'build', reason: 'no result files'},
+      ...GATE_STEPS.map(name => ({scope: 'gate-step-tests', name, reason: 'no result files'})),
       {scope: 'test', slice: 'T-1/one', name: VITEST_TEST, reason: 'skipped: needs a Control checkout'},
     ],
     files: [...files].map(([path, bytes]) => ({path, sha256: hash(bytes)})),
@@ -83,7 +91,7 @@ for (const [name, mutate] of [
   ['claims a test with no result entry passed', r => { r.slices[0].tests[0].entries = [] }],
   ['hides a not-run test', r => { r.notCovered.pop() }],
   ['lists a passed test as not covered', r => { r.notCovered.push({scope: 'test', slice: 'T-1/one', name: DOTNET_TEST, reason: 'x'}) }],
-  ['hides a failed gate step', r => { r.gate.steps[1].passed = false }],
+  ['hides a failed gate step', r => { stepIn(r, 'build').passed = false }],
   ['drops a gate step per-test row', r => { r.notCovered.splice(1, 1) }],
   ['hides a mutant that did not run', r => { r.slices[0].mutants[0] = {id: MUTANT, status: 'NoCoverage', killedBy: [], report: 'mutation/0-1.json'} }],
   ['lists an unrequested test', r => { r.notCovered.push({scope: 'test', slice: 'T-1/one', name: 'dotnet:A.B.C', reason: 'x'}) }],
@@ -121,7 +129,7 @@ for (const [name, mutate] of [
 // A pass is a pass: exit zero, every recorded step passed, and no gate step but the ledger listed as not covered.
 for (const [name, mutate, message] of [
   ['claims a pass with a nonzero exit', r => { r.gate.exitCode = 1 }, /a gate pass needs exit 0/],
-  ['claims a pass with a failed step it lists', r => { r.gate.steps[1].passed = false
+  ['claims a pass with a failed step it lists', r => { stepIn(r, 'build').passed = false
     r.notCovered.push({scope: 'gate-step', name: 'build', reason: 'did not pass (exit 1)'}) }, /a gate pass needs exit 0 and every recorded step passed/],
   ['claims a pass with no steps', r => { r.gate.steps = []; r.notCovered = r.notCovered.filter(row => row.scope !== 'gate-step-tests') }, /a gate pass needs exit 0/],
   ['claims a pass and lists an unreached step', r => { r.notCovered.push({scope: 'gate-step', name: 'native-tests', reason: 'not reached'}) }, /a gate pass lists a gate step as not covered/],
@@ -133,12 +141,68 @@ for (const [name, mutate, message] of [
 
 test('a failed gate that lists its failed and unreached steps is accepted', () => {
   const receipt = goodReceipt()
+  const reached = GATE_STEPS.slice(0, GATE_STEPS.indexOf('build') + 1)
   receipt.gate.status = 'FAIL'
   receipt.gate.exitCode = 1
-  receipt.gate.steps[1].passed = false
+  receipt.gate.steps = reached.map(id => ({id, passed: id !== 'build'}))
+  receipt.notCovered = receipt.notCovered.filter(row => row.scope !== 'gate-step-tests' || reached.includes(row.name))
   receipt.notCovered.push({scope: 'gate-step', name: 'build', reason: 'did not pass (exit 1)'},
-    {scope: 'gate-step', name: 'native-tests', reason: 'not reached'})
+    ...GATE_STEPS.slice(reached.length).map(name => ({scope: 'gate-step', name, reason: 'not reached'})))
   assert.equal(slice.validateReceipt(receipt), receipt)
+  const hidden = structuredClone(receipt)
+  hidden.notCovered = hidden.notCovered.filter(row => row.name !== 'catalog-final')
+  assert.throws(() => slice.validateReceipt(hidden), /gate step catalog-final is neither recorded nor listed as not covered/)
+})
+
+// The step set: every recorded step is a gate step, once. A pass holds all of them, the steps that are not browser
+// steps in the gate's order. Only a browser step's position is free.
+const TWO_STEP_PASS = r => { r.gate.steps = [{id: 'root-clean-install', passed: true}, {id: 'build', passed: true}]
+  r.notCovered = r.notCovered.filter(row => row.scope !== 'gate-step-tests' || ['root-clean-install', 'build'].includes(row.name)) }
+for (const [name, mutate, message] of [
+  ['claims a pass with two steps', TWO_STEP_PASS, /a gate pass does not hold every gate step/],
+  ['claims a pass without the browser step', r => { r.gate.steps = r.gate.steps.filter(step => step.id !== 'gallery-gate')
+    r.notCovered = r.notCovered.filter(row => row.name !== 'gallery-gate') }, /a gate pass does not hold every gate step/],
+  ['claims a pass with its steps out of order', r => { const [a, b] = [r.gate.steps.indexOf(stepIn(r, 'build')), r.gate.steps.indexOf(stepIn(r, 'native-tests'))]
+    ;[r.gate.steps[a], r.gate.steps[b]] = [r.gate.steps[b], r.gate.steps[a]] }, /a gate pass holds its steps out of order/],
+  ['records an unknown step', r => { r.gate.steps.push({id: 'extra-step', passed: true})
+    r.notCovered.push({scope: 'gate-step-tests', name: 'extra-step', reason: 'no result files'}) }, /the gate records an unknown or repeated step/],
+  ['records a step twice', r => { r.gate.steps.push({id: 'build', passed: true}) }, /the gate records an unknown or repeated step/],
+  ['fails with an unknown step', r => { r.gate.status = 'FAIL'; r.gate.exitCode = 1; r.gate.steps.push({id: 'extra-step', passed: false})
+    r.notCovered.push({scope: 'gate-step', name: 'extra-step', reason: 'x'}, {scope: 'gate-step-tests', name: 'extra-step', reason: 'x'}) },
+  /the gate records an unknown or repeated step/],
+]) test(`a receipt that ${name} is refused`, () => {
+  const receipt = goodReceipt()
+  mutate(receipt)
+  assert.throws(() => slice.validateReceipt(receipt), message)
+})
+
+test('a pass may hold the browser step anywhere', () => {
+  const receipt = goodReceipt()
+  const browser = stepIn(receipt, 'gallery-gate')
+  receipt.gate.steps = [browser, ...receipt.gate.steps.filter(step => step !== browser)]
+  assert.equal(slice.validateReceipt(receipt), receipt)
+})
+
+// gate-contract.mjs reads HARBORLINE_GATE_HEADLESS once, at import. A child process fixes the mode, and the step set
+// and order the validator asks for must be the same in both.
+test('the validator asks for the same step set in every mode of the gate contract', () => {
+  const twoStep = goodReceipt()
+  TWO_STEP_PASS(twoStep)
+  const cases = [goodReceipt(), twoStep]
+  const script = `const slice = await import(${JSON.stringify(new URL('../gates/slice-acceptance-receipt.mjs', import.meta.url).href)})
+const cases = JSON.parse(process.env.RECEIPT_CASES)
+process.stdout.write('\\n' + JSON.stringify(cases.map(receipt => { try { slice.validateReceipt(receipt); return 'accepted' } catch (error) { return error.message } })))`
+  const outcomes = mode => {
+    const env = {...process.env, RECEIPT_CASES: JSON.stringify(cases)}
+    delete env.HARBORLINE_GATE_HEADLESS
+    if (mode !== undefined) env.HARBORLINE_GATE_HEADLESS = mode
+    return JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], {env, encoding: 'utf8'}).split('\n').at(-1))
+  }
+  for (const mode of [undefined, '1']) {
+    const [full, short] = outcomes(mode)
+    assert.equal(full, 'accepted', `HARBORLINE_GATE_HEADLESS=${mode}`)
+    assert.match(short, /a gate pass does not hold every gate step/, `HARBORLINE_GATE_HEADLESS=${mode}`)
+  }
 })
 
 // Named evidence exists: each result file and mutation report a receipt names is one of its census files.

@@ -247,7 +247,13 @@ const SKIPPED = 'vitest:gallery/tests/slice.spec.ts::slice > skips without contr
 const ODD = `vitest:gallery/tests/slice.spec.ts::${VITEST_NAME}`
 const MUTANT = 'src/Harborline.Foo/Gate.cs:1:Equality mutation'
 const NOT_RUN_MUTANT = 'gallery/tests/slice.spec.ts:1:String mutation'
-const GATE_STEPS = ['root-clean-install', 'npm-clean-install', 'build', 'native-tests']
+// The gate's steps without the ledger, as a literal (gate-contract.mjs at 16a3e783, full mode).
+const GATE_STEPS = ['root-clean-install', 'npm-clean-install', 'forms-contracts-clean-install',
+  'rule-runtime-clean-install', 'rule-authoring-clean-install', 'copilot-contracts-clean-install', 'dotnet-restore',
+  'generation-smoke', 'ui-spec-authority', 'catalog-preflight', 'tooling-selftests', 'sibling-package-origins',
+  'prop-vocabulary', 'ui-gate-model', 'build', 'native-tests', 'perf-budgets', 'ui-shared-conformance', 'package-consumers',
+  'gallery-gate', 'release-receipt', 'catalog-final']
+const AFTER_NPM = GATE_STEPS.slice(GATE_STEPS.indexOf('npm-clean-install') + 1)
 const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 function acceptance(t, {report = tree => ({status: 'PASS_WITHOUT_DEPENDENCY_LEDGER', subject: {testedTree: tree},
@@ -368,20 +374,20 @@ test('a run writes a receipt that records what ran, what did not, and nothing mo
 
 test('a failing gate step is recorded as not covered, never as a pass', t => {
   const f = acceptance(t, {report: tree => ({status: 'FAIL', subject: {testedTree: tree}, results: [{id: 'root-clean-install', passed: true},
-    {id: 'npm-clean-install', passed: false, exitCode: 1}], stoppedAt: 'npm-clean-install', unreachedRequiredStepIds: ['build', 'dependency-ledger']})})
+    {id: 'npm-clean-install', passed: false, exitCode: 1}], stoppedAt: 'npm-clean-install', unreachedRequiredStepIds: [...AFTER_NPM, 'dependency-ledger']})})
   const receipt = f.run()
   assert.equal(receipt.gate.status, 'FAIL')
-  assert.deepEqual(receipt.notCovered.filter(row => row.scope === 'gate-step').map(row => row.name), ['dependency-ledger', 'npm-clean-install', 'build'])
+  assert.deepEqual(receipt.notCovered.filter(row => row.scope === 'gate-step').map(row => row.name), ['dependency-ledger', 'npm-clean-install', ...AFTER_NPM])
 })
 
 // phase4-step-runner.mjs interruptionDetails: the step the gate stopped at is in stoppedAt and not in
 // unreachedRequiredStepIds. Without a result it still gets a row.
 test('a step the gate stopped at without a result is recorded as not covered', t => {
   const f = acceptance(t, {report: tree => ({status: 'FAIL', subject: {testedTree: tree}, results: [{id: 'root-clean-install', passed: true, exitCode: 0}],
-    stoppedAt: 'npm-clean-install', unreachedRequiredStepIds: ['build']})})
+    stoppedAt: 'npm-clean-install', unreachedRequiredStepIds: AFTER_NPM})})
   const receipt = f.run()
   const rows = receipt.notCovered.filter(row => row.scope === 'gate-step')
-  assert.deepEqual(rows.map(row => row.name), ['dependency-ledger', 'npm-clean-install', 'build'])
+  assert.deepEqual(rows.map(row => row.name), ['dependency-ledger', 'npm-clean-install', ...AFTER_NPM])
   assert.equal(rows[1].reason, 'the gate stopped at this step and recorded no result')
 })
 
