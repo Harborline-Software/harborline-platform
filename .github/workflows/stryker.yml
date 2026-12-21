@@ -102,7 +102,7 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Build exact complete-file ownership plan
@@ -162,7 +162,7 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Download exact Builder plan
@@ -283,7 +283,7 @@ jobs:
           clean: true
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Require admitted PR dependencies
@@ -395,7 +395,7 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - uses: actions/setup-dotnet@v6
@@ -460,7 +460,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Plan the parts
@@ -498,7 +498,7 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - uses: actions/setup-dotnet@v6
@@ -567,7 +567,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - uses: actions/download-artifact@v8
@@ -610,7 +610,7 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Require exact plan dependency
@@ -666,7 +666,7 @@ jobs:
           fetch-depth: 0
           clean: true
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Require exact plan dependency
