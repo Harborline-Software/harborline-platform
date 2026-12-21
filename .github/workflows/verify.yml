@@ -63,7 +63,7 @@ jobs:
           path: .base-policy
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       # Planned before the preflight so a preflight failure cannot leave the plan unset. The wrapper
@@ -101,7 +101,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - id: test-syft
-        uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           syft-version: v1.57.2
       - name: Export required scanner to the gate and its child
@@ -132,7 +132,7 @@ jobs:
           node tooling/gates/scan-evidence-provenance.mjs .
 
       - uses: pnpm/action-setup@v6  # version comes from package.json packageManager
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -260,7 +260,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -455,7 +455,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v6  # version comes from package.json packageManager
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: pnpm
@@ -552,7 +552,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - uses: pnpm/action-setup@v6  # version comes from package.json packageManager
@@ -618,7 +618,7 @@ jobs:
           ref: ${{ github.event.merge_group.base_sha }}
           path: .base-policy
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
       - name: Required validation for this event ran and passed
